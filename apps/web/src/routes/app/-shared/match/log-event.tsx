@@ -7,7 +7,6 @@ import { LookIcon, lookLabel, type Look } from './event-look'
 import { type AttachMedia } from '../media/line-media'
 import { EventSheet, type EventDraft, type FormStart, type MatchLength } from './event-sheet'
 
-/** What is being logged: still choosing, a substitution, or a line in its form. */
 export type LogDraft =
   { step: 'pick' } | { step: 'substitution' } | { step: 'form'; draft: EventDraft }
 
@@ -19,7 +18,7 @@ type Choice = {
   named?: 'event.pick.otherCard'
 }
 
-/* The common lines first, each one tap: goals, then cards, then substitutions. */
+/* The common lines, each one tap. */
 const common: readonly Choice[] = [
   { look: { type: 'goal', penalty: false }, start: { type: 'goal' }, testId: 'pick-goal' },
   {
@@ -48,10 +47,6 @@ const rarer: readonly Choice[] = [
   })),
 ]
 
-/**
- * Everything needed to log a line of one match, from any screen: the choice of
- * what happened, its form, and the substitution sheet.
- */
 export function LogEvent({
   draft,
   onDraftChange,
@@ -67,11 +62,9 @@ export function LogEvent({
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  /** How long its matches are meant to last: the pelada's or the championship's. */
   session: MatchLength
-  /** Which match, when the screen does not already say it: "Partida 2". */
+  /** Which match, when the screen does not already say it. */
   subject?: string
-  /** Offers photos and videos with a line, for whoever may add them. */
   onAttach?: AttachMedia | undefined
 }) {
   const intl = useIntl()

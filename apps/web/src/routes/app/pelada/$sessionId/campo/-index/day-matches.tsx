@@ -22,11 +22,9 @@ import { MatchLines } from './match-lines'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * Every match of the day already played, each one tap from being fixed: its
- * row opens its lines (the score is the goals among them), the pin changes
- * where it was, and the clipboard leads to the match's page for the lineups
- * and the rest. One editor per thing: the lines are `MatchLines`, the place
- * is `MatchPlaceLine`, the lineups are the match page's.
+ * Every match of the day already played, each one tap from being fixed. One
+ * editor per thing: the lines are `MatchLines`, the place is
+ * `MatchPlaceLine`, the lineups are the match page's.
  */
 export function DayMatches({
   day,
@@ -36,9 +34,8 @@ export function DayMatches({
 }: {
   day: SessionDay
   onAttach: AttachMedia | undefined
-  /** The match just played on top, as between matches; in the day's order otherwise. */
+  /** The match just played on top, as between matches. */
   newestFirst?: boolean
-  /** The match whose lines start open. */
   opened?: Match['id'] | undefined
 }) {
   const intl = useIntl()
@@ -80,7 +77,7 @@ export function DayMatches({
                 }}
                 className="flex min-h-16 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3 text-left active:bg-surface-muted"
               >
-                {/* One side a line, as the day's match cards: at 360 a name keeps its room. */}
+                {/* One side a line: at 360 a name keeps its room. */}
                 <span className="flex min-w-0 flex-1 flex-col gap-1 py-2">
                   <span className="text-xs font-semibold tracking-wide text-text-muted uppercase">
                     {title}

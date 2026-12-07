@@ -11,7 +11,7 @@ import { useFormat } from '@/lib/format'
  * same projection on its own).
  */
 
-/** What the viewer owes the group: zero when settled or owed money back. */
+/** Zero when settled or owed money back. */
 function useOwed(groupId: GroupId, playerId: PlayerId): Centavos | 0 {
   const ledger = useLedger(groupId)
   return useMemo(() => {
@@ -20,7 +20,7 @@ function useOwed(groupId: GroupId, playerId: PlayerId): Centavos | 0 {
   }, [ledger, playerId])
 }
 
-/** Whole reais, rounded up, for a badge too small for cents: never less than is owed. */
+/** Rounded up: never less than is owed. */
 function useShortMoney() {
   const intl = useIntl()
   return function shortMoney(amount: Centavos): string {
@@ -34,12 +34,8 @@ function useShortMoney() {
 }
 
 /**
- * The Caixa item's nudge while the viewer owes: assertive (filled, with the
- * amount wherever it fits) but in the base register. On the phone's bar, the
- * amount in whole reais on the icon's corner; on a closed rail, which has no
- * room for it, a dot there, the amount being in the tooltip and the name; on
- * an open rail, the exact amount at the end of the row. Screen readers hear
- * "Voce deve" before the amount, inside the link's own name.
+ * Assertive but in the base register. On a closed rail, which has no room for
+ * the amount, a dot, the amount being in the tooltip and the name.
  */
 export function NavDebt({
   groupId,

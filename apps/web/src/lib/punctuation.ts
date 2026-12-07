@@ -1,7 +1,6 @@
 /*
- * Punctuation that sits between translated pieces. It is not translatable text,
- * so it lives here as named values instead of as literals in JSX (which the
- * i18n lint rule rejects on purpose).
+ * Not translatable text, so it lives here as named values instead of as
+ * literals in JSX (which the i18n lint rule rejects on purpose).
  */
 
 /** Separator between two facts on one line: "Meia (dot) Mensalista". */
@@ -35,10 +34,10 @@ export const colon = ': '
 /** Beside a place that is shared with another team: "3=". */
 export const sharedPlace = '='
 
-/** Between parts of a list that is not a sentence: "pror., 4-3 pên.". */
+/** Between parts of a list that is not a sentence: "pror., 4-3 pen.". */
 export const comma = ', '
 
-/** "(pror., 4-3 pên.)": what follows a score, in parentheses. */
+/** "(pror., 4-3 pen.)": what follows a score, in parentheses. */
 export function parens(text: string): string {
   return `(${text})`
 }

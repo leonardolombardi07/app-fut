@@ -10,7 +10,6 @@ import { colon, dot, versus } from '@/lib/punctuation'
 import { TeamMark } from '../../-shared/team-mark'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function RefereeSheet(props: ComponentProps<typeof RefereeSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -20,9 +19,8 @@ export function RefereeSheet(props: ComponentProps<typeof RefereeSheetContent>) 
 }
 
 /**
- * Referees for the games that have a time and none yet: the least used one
- * who is free and has no tie to either team. A proposal, applied as one
- * change, like auto-scheduling.
+ * For the games that have a time and no referee: the least used one who is
+ * free and has no tie to either team. A proposal, applied as one change.
  */
 function RefereeSheetContent({
   open,

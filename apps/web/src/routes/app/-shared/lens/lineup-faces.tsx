@@ -5,9 +5,8 @@ import { Chip } from '@/components/ui/chip'
 import { Tooltip } from '@/components/ui/tooltip'
 
 /*
- * Whether a lineup's marks hold the players' faces instead of their initials
- * (C16.5): a view of this person on this device, kept for every lineup (a
- * pelada's and a championship's) and never part of the match.
+ * Faces or initials in a lineup's marks: a choice of this person on this
+ * device, for every lineup, never part of the match.
  */
 
 const storageKey = 'lineup:faces'
@@ -41,7 +40,6 @@ function setLineupFaces(faces: boolean): void {
   for (const listener of listeners) listener()
 }
 
-/** The lineup's control: faces in the marks, or initials. */
 export function FacesToggle() {
   const intl = useIntl()
   const faces = useLineupFaces()

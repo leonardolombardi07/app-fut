@@ -33,11 +33,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
 
-/*
- * The link-in flow: the screen that decides whether players leave the WhatsApp
- * list. One field, one tap, no account. Outsiders see this session only: no
- * profiles, no group history, no ledger.
- */
+/* No account. Outsiders see this session only: no profiles, no group history, no ledger. */
 export const Route = createFileRoute('/i/$inviteId/')({
   ssr: false,
   params: { parse: (raw) => ({ inviteId: InviteId.parse(raw.inviteId) }) },
@@ -59,7 +55,7 @@ function GatedInvite() {
   )
 }
 
-/** The guest created from this link, remembered by this browser only. */
+/** Remembered by this browser only. */
 function useGuestId(inviteId: InviteId) {
   const key = `mock:guest:${inviteId}`
   const [guestId, setGuestId] = useState<PlayerId | undefined>(() => {
@@ -84,7 +80,6 @@ function Frame({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** A dead end for the link: say what happened and what to do next. */
 function Closed({ title, description }: { title: string; description?: string }) {
   return (
     <Frame>
@@ -126,7 +121,7 @@ function InviteScreen() {
   )
 }
 
-/** A standing link to the group: it leads to the group's next session. */
+/** It leads to the group's next session. */
 function GroupInvite({ invite }: { invite: Invite }) {
   const intl = useIntl()
   const sessions = useSessions(invite.groupId)
@@ -163,7 +158,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   const [phoneStep, setPhoneStep] = useState<'idle' | 'code' | 'verified'>('idle')
   const [code, setCode] = useState('')
   const [phone, setPhone] = useState('')
-  /* A Brazilian mobile with its area code, however it is punctuated. */
+  /* With its area code, however it is punctuated. */
   const validPhone = phone.replace(/\D/g, '').length >= 10
 
   if (!group || !session) return null

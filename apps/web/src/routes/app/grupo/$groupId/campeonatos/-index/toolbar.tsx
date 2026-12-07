@@ -39,11 +39,8 @@ const shows: readonly { value: Show; label: MessageKey }[] = [
 const anyValue = 'any'
 
 /**
- * Search, filters and order for the list of championships, in one line: the count
- * as a badge on the left, the search and the filters on the right. On a
- * narrow toolbar the search is an icon that opens leftwards into the field
- * and the filters wait behind one icon in a sheet; from 2xl up they sit
- * inline as a row of chips.
+ * On a narrow toolbar the search is an icon that opens leftwards into the field
+ * and the filters wait behind one icon in a sheet.
  */
 export function Toolbar({
   filters,
@@ -54,9 +51,8 @@ export function Toolbar({
 }: {
   filters: Filters
   onChange: (next: Partial<Filters>) => void
-  /** Where this group's championships are played. A choice only when there is more than one. */
+  /** Where this group's championships are played. */
   venues: readonly { id: VenueId; name: string }[]
-  /** The kinds of football they are. A choice only when there is more than one. */
   formats: readonly GameFormat[]
   /** How many championships match, said as it changes. */
   count: number
@@ -65,7 +61,6 @@ export function Toolbar({
   const sort = sorts.find((option) => option.value === filters.sort) ?? sorts[0]
   const venue = venues.find((option) => option.id === filters.venue)
 
-  /* The same filters inline on a wide toolbar and in the sheet behind one icon on a narrow one. */
   const chips = (
     <>
       {sort ? (

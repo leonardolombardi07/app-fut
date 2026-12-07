@@ -25,13 +25,10 @@ import {
   useViewer,
 } from '@/lib/data'
 
-/** Whether the viewer may review someone, optionally about something; `null` when they may. */
+/** `null` when the viewer may review them. */
 export type ReviewRefusalOf = (playerId: PlayerId, about?: ReviewAbout) => ReviewRefusal | null
 
-/**
- * The group's peladas as review links read them, from the history the screen
- * already derived. Championship links need `useAboutHistory`.
- */
+/** Championship links need `useAboutHistory`. */
 function usePeladaHistory(groupId: GroupId, insights: GroupInsights): AboutHistory {
   const sessions = useSessions(groupId)
   const { history } = insights
@@ -51,11 +48,7 @@ function usePeladaHistory(groupId: GroupId, insights: GroupInsights): AboutHisto
   )
 }
 
-/**
- * Everything a review may be about in a group: its peladas and its
- * championships' games. Reads the championships' games and logs, so only the
- * review sheet and championship screens ask for it.
- */
+/** Reads the championships' games and logs, so only the review sheet and championship screens ask for it. */
 export function useAboutHistory(groupId: GroupId, insights: GroupInsights): AboutHistory {
   const peladas = usePeladaHistory(groupId, insights)
   const competitions = useGroupCompetitions(groupId)
@@ -80,10 +73,8 @@ export function useAboutHistory(groupId: GroupId, insights: GroupInsights): Abou
 }
 
 /**
- * Whether the viewer may review someone, by the rule the API enforces
- * (`reviewRefusal`), read from the group's finished history the screen has
- * already derived. A link to a championship needs `history` from
- * `useAboutHistory`; without it only peladas and their games are known.
+ * The rule the API enforces (`reviewRefusal`). A link to a championship needs
+ * `history` from `useAboutHistory`; without it only peladas are known.
  */
 export function useReviewRefusal(
   groupId: GroupId,
@@ -121,10 +112,7 @@ export function useReviewRefusal(
   }, [groupId, known, memberships, players, viewer.playerId])
 }
 
-/**
- * What a players table needs to offer reviews from each row's menu: who the
- * viewer may review there, about what the table is of or at all.
- */
+/** Who the viewer may review from a players table's rows, about what the table is of or at all. */
 export function useTableReview(
   groupId: GroupId,
   insights: GroupInsights,

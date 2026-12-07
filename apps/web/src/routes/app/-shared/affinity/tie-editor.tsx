@@ -34,10 +34,8 @@ const looks = {
   apart: { icon: Ban, label: 'ties.choice.apart', on: 'bg-surface text-danger ring-2 ring-danger' },
 } as const satisfies Record<TieChoice, { icon: LucideIcon; label: MessageKey; on: string }>
 
-/** A row's usual height: two lines of text beside a 44px control. */
 const rowHeight = 56
 
-/** What the history says about two people, in one short line. */
 export function evidenceOf(intl: ReturnType<typeof useIntl>, bond: Bond): string {
   const facts = [
     ...(bond.invited ? [intl.formatMessage({ id: 'ties.evidence.invited' })] : []),
@@ -55,9 +53,8 @@ export function evidenceOf(intl: ReturnType<typeof useIntl>, bond: Bond): string
 }
 
 /**
- * The three levels as one row of radios: one tap sets a tie, arrows move
- * between them. Icons, so a row stays one line on a phone; each says its
- * level to screen readers and in a tooltip.
+ * Icons, so a row stays one line on a phone; each says its level to screen
+ * readers and in a tooltip.
  */
 export function TieToggle({
   name,
@@ -117,7 +114,7 @@ export function TieToggle({
   )
 }
 
-/** A level as words, for who may see ties but not change them. */
+/** For who may see ties but not change them. */
 export function TieLabel({ value }: { value: TieChoice }) {
   const { icon: Icon, label } = looks[value]
   return (
@@ -176,7 +173,7 @@ function Row({
   )
 }
 
-/** One part of the list, windowed: a group can be large and every row has three radios. */
+/** Windowed: a group can be large and every row has three radios. */
 function Part({
   title,
   others,
@@ -217,14 +214,7 @@ function Part({
   )
 }
 
-/**
- * One player's ties with everyone else in the group, for organizers: a
- * search, then a row per person with what the history shows and the three
- * levels, set with one tap. Who already has a tie comes first, then who is
- * closest; inside a pelada its players come before the rest of the group.
- * The order is fixed while it is open, so a row never jumps away when it is
- * changed. Lays itself out by the room it gets: two columns where wide.
- */
+/** Who already has a tie comes first, then who is closest. */
 export function TieEditor({
   groupId,
   playerId,
@@ -236,11 +226,10 @@ export function TieEditor({
   groupId: GroupId
   playerId: PlayerId
   bonds: Bonds
-  /** Organizers with `ties.edit`; anyone else with `ties.view` reads the levels. */
   editable: boolean
   /** The people of the pelada it is opened from: they come first. */
   first?: readonly PlayerId[] | undefined
-  /** Focus the search at once, in a sheet opened for this. Not on phones' first tap. */
+  /** Not on phones. */
   autoFocus?: boolean
 }) {
   const intl = useIntl()

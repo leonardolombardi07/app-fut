@@ -7,9 +7,8 @@ import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 
 /*
- * How tall a half is for the lines it draws, the goal included: as small as
- * it can be while every place keeps a face and a name (C12.31). Two of them
- * sit side by side on a 360px phone, each as wide as a column of the list.
+ * A half's height by its lines, the goal included: as small as it can be while
+ * every place keeps a face and a name. Two sit side by side on a 360px phone.
  */
 const heights = ['h-28', 'h-40', 'h-48', 'h-56', 'h-64', 'h-72'] as const
 
@@ -21,11 +20,8 @@ function placeSize(across: number): { avatar: string; name: string } {
 }
 
 /**
- * One side of the next match as a small half pitch: the goal at the bottom,
- * the formation's lines above it, each place a face with a first name under
- * it. Nobody is moved here: a tap on a player is the same "sai" as on the
- * list, and a tap on an open place lists who can take it. Moving people
- * between places stays in "Ajustar escalação".
+ * Nobody is moved here: a tap on a player is the same "sai" as on the list.
+ * Moving people between places stays in "Ajustar escalacao".
  */
 export function SidePitch({
   side,
@@ -47,7 +43,6 @@ export function SidePitch({
   const intl = useIntl()
   const teamName = useTeamName()
   const { formation, slots } = team.lineup
-  /* From the goal out: the goal alone, then each line of the formation. */
   const lines: (PlayerId | null)[][] = [[slots[0] ?? null]]
   let from = 1
   for (const count of formation) {

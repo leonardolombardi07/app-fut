@@ -28,20 +28,14 @@ import {
 import { type PlayersTab } from './search'
 import { PhoneViewButton, rosterViews, useView, ViewSwitch } from './views'
 
-/* Adding someone is a drawer with photo and country pickers: loaded as its button is neared. */
+/* A drawer with photo and country pickers: loaded as its button is neared. */
 const addPerson = lazySheet(() =>
   import('../add-person-sheet').then((module) => module.AddPersonSheet),
 )
 
 /**
- * The people of the scope, the first view of Jogadores, under the same row
- * of tabs as the numbers: the group's, who comes to a pelada, who plays a
- * championship. For the group's people, as a list, one line each in order of
- * overall, or as the attribute table: both are the same table's rows, so
- * search, filters, order and an organizer's draft of scores carry across.
- * Without a choice in the address, a phone opens on the list and a wide
- * window on the table. Someone from outside reads names only, in blocks (the
- * group's sections, a championship's teams): attributes are the group's.
+ * The list and the attribute table are the same table's rows. Someone from
+ * outside reads names only: attributes are the group's.
  */
 export function Roster({
   place,
@@ -124,9 +118,9 @@ function MemberRoster({
   const { groupId, insights, can } = member
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<OpenPlayer>()
-  /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
+  /* One column beside the table at a time: an attribute replaces the player. */
   const [attribute, setAttribute] = useState<AttributeRef>()
-  /* A championship's squads: the table narrowed to one team, or everyone. */
+  /* A championship's team the table is narrowed to. */
   const [team, setTeam] = useState<string>()
   const rows = useMemo(
     () => place.sections?.find((section) => section.key === team)?.people ?? place.people,
@@ -134,9 +128,8 @@ function MemberRoster({
   )
   const split = useSplitView()
   const closeSide = useCloseSide()
-  /* The screen and what opens beside it: a player opened does not turn the table into the list. */
   const view = useView(routing.search.vista, container)
-  /* Adding to the group is the group's page; a pelada and a championship add from their own boards. */
+  /* A pelada and a championship add from their own boards. */
   const adds = place.scope === 'group' && can('roster.edit')
   const inline = inlineActions(place)
 
@@ -175,10 +168,7 @@ function MemberRoster({
         open={adding}
         onOpenChange={setAdding}
         onAdded={(playerId) => {
-          /*
-           * Beside the table, show who was just added, where their details can be
-           * filled in. On a phone that would be a second sheet right after this one.
-           */
+          /* Not on a phone: that would be a second sheet right after this one. */
           if (split) setOpen({ playerId, view: { kind: 'player' } })
         }}
       />
@@ -217,7 +207,6 @@ function MemberRoster({
     </>
   )
 
-  /* A player opened from anywhere on the page takes the column beside the table. */
   return (
     <PeekProvider peek={openFromPage}>
       <PlayersFrame
@@ -272,7 +261,6 @@ function MemberRoster({
                       onValueChange={onViewChange}
                       testId="roster-view"
                     />
-                    {/* Inside a hub the header has no room: the phone's switch is the toolbar's first tool. */}
                     {inline ? switchToOther : null}
                   </>
                 }
@@ -285,11 +273,7 @@ function MemberRoster({
   )
 }
 
-/**
- * A championship's squads over its table: one chip a team, sliding sideways
- * on a phone. The table, its search and its draft are the same whichever is
- * picked; outsiders read the same blocks as sections of the list.
- */
+/** The table, its search and its draft are the same whichever team is picked. */
 function TeamChips({
   sections,
   value,
@@ -328,9 +312,8 @@ function TeamChips({
 }
 
 /**
- * Who someone from outside sees: names by block, as the roster always showed
- * them. The group's people by where they stand in it, a championship's by
- * team, a pelada's in one list.
+ * Who someone from outside sees: the group's people by where they stand in
+ * it, a championship's by team, a pelada's in one list.
  */
 function PeopleList({
   place,
@@ -374,7 +357,6 @@ function PeopleList({
 
   return (
     <>
-      {/* The compact line every list has: the count as a badge, the search on the right. */}
       <div className="@container flex items-center gap-2">
         <CountBadge
           shown={visible}

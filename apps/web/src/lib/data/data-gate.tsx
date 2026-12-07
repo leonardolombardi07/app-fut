@@ -25,7 +25,6 @@ function Skeleton() {
   )
 }
 
-/** The data could not be loaded: say so, and offer to try again. */
 function Failed() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-3 px-6">
@@ -46,17 +45,12 @@ function Failed() {
   )
 }
 
-/**
- * Renders its children only once all of the app's data has arrived, so a
- * screen never mistakes "still loading" for "does not exist". Shows a skeleton
- * meanwhile and a way out if the data cannot be loaded. For the pages outside
- * the signed-in area; that area loads progressively (`DataBoundary`).
- */
+/** For the pages outside the signed-in area; that area loads progressively (`DataBoundary`). */
 export function DataGate({ children }: { children: ReactNode }) {
   /*
    * Before the first read: what changes while it loads must not be missed.
-   * During render on purpose, since the read starts in an effect below; it
-   * only adds a listener once, so rendering twice changes nothing.
+   * During render on purpose; it only adds a listener once, so rendering twice
+   * changes nothing.
    */
   startRealtime()
   const state = useDataState()
@@ -65,13 +59,6 @@ export function DataGate({ children }: { children: ReactNode }) {
   return <Failed />
 }
 
-/**
- * Progressive loading: each read waits for its own resource (`useReady`), so
- * whatever is inside renders as soon as what it reads has arrived. Suspense
- * boundaries further in show skeletons shaped like their screens; this one
- * shows `fallback` until the outermost reads are in, and a way out when a
- * resource cannot be loaded. Any other error goes on to the router's handling.
- */
 export function DataBoundary({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   /* Before the first read, as in `DataGate`. */
   startRealtime()
@@ -88,7 +75,6 @@ function DataError({ error }: ErrorComponentProps) {
   throw error
 }
 
-/** The data could not be loaded, and the boundary caught it: say so, and report it. */
 function ReportedFailure({ error }: { error: DataLoadFailed }) {
   useEffect(() => {
     reportCaught(error)

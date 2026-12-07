@@ -1,15 +1,10 @@
 import { type GroupLook } from '../group-mark'
 import { Bar, Block, ScreenSkeleton } from '../screen-skeleton'
 
-/**
- * The statistics while their reads arrive, laid out as the screen: the tabs,
- * the filters under them, then the overview's tiles and its first chart.
- */
 export function StatsSkeleton({ group, title }: { group: GroupLook | undefined; title: string }) {
   return (
     <ScreenSkeleton group={group} title={title}>
       <div className="flex flex-col gap-4">
-        {/* The tabs are underlined words, not chips. */}
         <div className="flex min-h-11 items-center gap-6 overflow-hidden border-b border-border">
           {Array.from({ length: 7 }, (_, index) => (
             <Bar key={index} className="h-4 w-20 shrink-0" />

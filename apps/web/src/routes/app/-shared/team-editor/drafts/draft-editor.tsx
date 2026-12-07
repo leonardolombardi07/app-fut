@@ -37,10 +37,9 @@ import { BoardEditor } from '../board-editor'
 import { useBoardTeams } from '../use-board-teams'
 import { ago, draftCheck, draftName, draftWords } from './draft-words'
 
-/** How the teams of the place are numbered, as its own board numbers them. */
 type NamesPlace = ComponentProps<typeof TeamNamesProvider>['place']
 
-/** The place's own board, as a draft of it is drawn: what differs between a day and a championship. */
+/** What differs between a day's board and a championship's. */
 export type DraftBoard = {
   context: TeamDraftContext
   place: BoardPlace
@@ -54,15 +53,12 @@ export type DraftBoard = {
    * championship's rosters keep who left the group. Never counted as gone.
    */
   stays: ReadonlySet<PlayerId>
-  /** Whether people on a team who can no longer play are pointed out, as on the place's board. */
   checksGone: boolean
-  /** What "Começar em branco" starts from: nothing, or a championship's teams with nobody on them. */
+  /** What "Comecar em branco" starts from: nothing, or a championship's teams with nobody on them. */
   blank: readonly BoardTeam[]
   /** Whether a draft may hold a team the place does not have: a championship may stop taking teams. */
   mayAddTeams: boolean
-  /** The ways a draft's teams may be made automatically. */
   setups: readonly TeamSetup[]
-  /** How the teams are made where there is only one way, behind the generate sheet's "?". */
   generateAbout?: string | undefined
   ties: { view: boolean; edit: boolean }
   onParticipants: () => void
@@ -75,26 +71,17 @@ export type DraftBoard = {
 export type DraftUse = {
   /** The place's teams as stored: what using a draft replaces. */
   current: readonly BoardTeam[]
-  /**
-   * Why these teams cannot become the place's, said where it is used.
-   * `undefined`: they can.
-   */
+  /** Why these teams cannot become the place's. `undefined`: they can. */
   blockedBy: (teams: readonly BoardTeam[]) => string | undefined
   /** What else the question before using these teams says (a match being played does not change). */
   notes: (teams: readonly BoardTeam[]) => string[]
-  /** Stores the teams as the place's: `editTeams`, `editCompetitionTeams`. */
   apply: (teams: BoardTeam[]) => Promise<boolean>
 }
 
 /**
- * A draft of a place's teams (a pelada day's, a championship's) on the shared
- * board (`BoardEditor`), in place of the place's own board (design/
- * day-teams.md section 7): the same drag, tap and keyboard moves, stored in
- * the draft with `editTeamDraft` and never in the place's teams. A banner
- * above the toolbar says it is a draft, so nobody takes it for the real
- * teams; "Usar estes times" makes it them, through the command the owner
- * passes in `use`. What is about the real teams (the day strip, the marks of
- * who is playing, marking someone absent, adding people from a column, a
+ * A draft of a place's teams on the shared board (design/day-teams.md 7),
+ * stored with `editTeamDraft` and never in the place's teams. What is about
+ * the real teams (marking someone absent, adding people from a column, a
  * team's page, sharing) is left out.
  */
 export function DraftEditor({
@@ -109,11 +96,9 @@ export function DraftEditor({
   draft: TeamDraft
   /** How many drafts the place keeps, for whether one more fits. */
   count: number
-  /** At the start of the board's toolbar: the way to the list of drafts. */
   lead: ReactNode
   /** Back to the place's teams: on leaving, after using it and after deleting it. */
   onClose: () => void
-  /** Puts another draft on screen: the copy just made. */
   onOpen: (draftId: TeamDraftId) => void
   board: DraftBoard
   use: DraftUse
@@ -143,7 +128,6 @@ export function DraftEditor({
 
   async function apply(): Promise<void> {
     setApplying(true)
-    /* Compare-and-set against the place's teams as they are seen here. */
     const stored = await using.apply(after)
     setApplying(false)
     setAsking(false)
@@ -151,7 +135,6 @@ export function DraftEditor({
   }
 
   function use(): void {
-    /* Already the place's teams: there is nothing to change. */
     if (check.gone.length === 0 && sameBoard(draft.teams, current)) {
       onClose()
       return
@@ -265,7 +248,6 @@ export function DraftEditor({
       <p className="text-sm text-text-muted" data-testid="draft-meta">
         {meta}
       </p>
-      {/* Must be read before trying to use it: what keeps it from becoming the teams. */}
       {blocked === undefined ? null : (
         <p className="text-sm font-semibold text-warning" data-testid="draft-blocked">
           {blocked}
@@ -300,7 +282,6 @@ export function DraftEditor({
         above={banner}
         lead={lead}
         foot={
-          /* A phone's main action: pinned over the navigation, within the thumb's reach. */
           <div className="bottom-over-nav sticky z-10 md:hidden">
             <Button
               fullWidth
@@ -348,7 +329,7 @@ export function DraftEditor({
   )
 }
 
-/** The draft's name: a press opens it for typing, and leaving the field stores it. */
+/** A press opens the name for typing, and leaving the field stores it. */
 function DraftName({ draft, name }: { draft: TeamDraft; name: string }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)
@@ -373,7 +354,6 @@ function DraftName({ draft, name }: { draft: TeamDraft; name: string }) {
   }
   return (
     <input
-      /* Opened by pressing the name: the caret belongs in it. */
       ref={(input) => {
         input?.focus()
       }}

@@ -10,7 +10,7 @@ import {
 } from '@repo/domain'
 import { amendKick, recordKick, removeKick, undoLastKick } from '@/lib/data'
 
-/** A kick as the board shows it, live or in a draft. `order` is its place, from 1, both sides together. */
+/** `order` is its place, from 1, both sides together. */
 export type BoardKick = {
   order: number
   side: Side
@@ -19,7 +19,6 @@ export type BoardKick = {
   keeperId?: PlayerId | undefined
 }
 
-/** What a kick says once taken, as an edit gives it. */
 export type KickChange = {
   outcome: KickOutcome
   takerId: PlayerId | undefined
@@ -27,9 +26,9 @@ export type KickChange = {
 }
 
 /**
- * One set of props behind the board's two write modes (section 3.2 of the
- * design): live, where each tap goes through the data layer, and a draft,
- * kept on the screen and saved whole.
+ * One set of props behind the board's two write modes
+ * (design/match-deciders.md 3.2): live, where each tap goes through the data
+ * layer, and a draft, kept on the screen and saved whole.
  */
 export type ShootoutModel = {
   style: ShootoutStyle
@@ -44,11 +43,7 @@ export type ShootoutModel = {
   undo: () => void
 }
 
-/**
- * The live board over a standing shoot-out played kick by kick. A new kick's
- * order is the highest standing order plus 1. Every write is optimistic, as
- * a goal's.
- */
+/** A new kick's order is the highest standing order plus 1. Every write is optimistic, as a goal's. */
 export function useShootout(
   match: Pick<Match, 'id' | 'homeTeamId' | 'awayTeamId'>,
   shootout: Shootout & { state: ShootoutState },

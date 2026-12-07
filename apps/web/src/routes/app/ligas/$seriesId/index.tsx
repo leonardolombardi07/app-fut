@@ -46,7 +46,6 @@ function SeriesScreen() {
 
 type Season = { season: number; divisions: { competition: Competition; view: ChampionshipView }[] }
 
-/** Every competition of a series with its championship view, season by season. */
 function useSeasons(series: Series): Season[] {
   const competitions = useCompetitions()
   const own = useMemo(
@@ -84,11 +83,7 @@ function useSeasons(series: Series): Season[] {
   }, [own, matches, log, rulings])
 }
 
-/**
- * A league of divisions: each season's divisions with their champions, and
- * the next season proposed from the last one's tables, promotion and
- * relegation shown before it starts.
- */
+/** The next season proposed from the last one's tables, promotion and relegation shown before it starts. */
 function SeriesView({ series }: { series: Series }) {
   const intl = useIntl()
   const seasons = useSeasons(series)

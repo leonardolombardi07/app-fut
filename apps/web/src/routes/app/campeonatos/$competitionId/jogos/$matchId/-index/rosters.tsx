@@ -7,10 +7,6 @@ import { nameOf, type Squad } from '../../../../../-shared/use-squad'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * Each side's people as a list, faces first, the reforcos marked: what a
- * game shows before its lineups exist. Side by side where there is room.
- */
 export function Rosters({
   sides,
   squad,

@@ -25,7 +25,6 @@ export type CardFacts = {
   /** In more than one team. */
   shared: boolean
   relation: Relation
-  /** What the board's owner says about them now. Absent on a board with nothing going on. */
   mark?: CardMark | undefined
 }
 
@@ -130,7 +129,7 @@ export function CardGhost(facts: CardFacts) {
   )
 }
 
-/** Where the card would land, as tall as the cards. */
+/** As tall as the cards. */
 export function CardShadow() {
   const size = cardSize(useCardDisplay())
   return (
@@ -142,10 +141,7 @@ export function CardShadow() {
   )
 }
 
-/**
- * One player on the board. The whole card drags; a click opens the player.
- * Comparing and the menu are its two buttons.
- */
+/** The whole card drags; a click opens the player. */
 export function PlayerCard({
   facts,
   testId,

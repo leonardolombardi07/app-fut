@@ -14,10 +14,7 @@ import {
 import { ConfirmDelete, DeleteItem, MoreMenu } from '../../../-shared/confirm-delete'
 import { type VenueAccess } from './access'
 
-/**
- * The venue's "more" menu, with deleting it: for whoever added it or may edit
- * it, and only once nothing uses it, as the API checks.
- */
+/** Deleting: for whoever added it or may edit it, and only once nothing uses it, as the API checks. */
 export function DeleteVenue({ venue, access }: { venue: Venue; access: VenueAccess }) {
   const viewer = useViewer()
   const added = useVenueChanges(venue.id).some(

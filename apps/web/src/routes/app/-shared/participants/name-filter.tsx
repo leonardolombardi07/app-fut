@@ -1,7 +1,6 @@
 import { displayName, type Player } from '@repo/domain'
 import { Search } from 'lucide-react'
 
-/** Accents and case do not matter when looking for a name. */
 function plain(text: string): string {
   return text
     .normalize('NFD')
@@ -10,24 +9,20 @@ function plain(text: string): string {
     .trim()
 }
 
-/** The words typed, each of which a name must contain. Empty: nothing is filtered. */
+/** Empty: nothing is filtered. */
 export function filterWords(filter: string): string[] {
   return plain(filter)
     .split(/\s+/)
     .filter((word) => word !== '')
 }
 
-/** Whether a person's name has every word typed. */
 export function nameMatches(player: Player, words: readonly string[]): boolean {
   if (words.length === 0) return true
   const name = plain(displayName(player))
   return words.every((word) => name.includes(word))
 }
 
-/**
- * A box that narrows the lists below it to the names typed. Escape on an
- * empty box closes it, through `onClose`.
- */
+/** Escape on an empty box closes it, through `onClose`. */
 export function NameFilter({
   value,
   onChange,

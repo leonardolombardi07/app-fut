@@ -16,11 +16,7 @@ type Role = PlayerAvailability['role']
 /** Monday first, as a week is read in Brazil. */
 const weekOrder = [1, 2, 3, 4, 5, 6, 0]
 
-/**
- * The viewer's own "free to play" post, at the top of the feed where a status
- * box sits in a social feed. It is how organizers find them: nobody outside
- * their groups can invite them without it.
- */
+/** Nobody outside their groups can invite them without it. */
 export function MyPost({ post }: { post: PlayerAvailability | undefined }) {
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)

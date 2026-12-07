@@ -51,7 +51,7 @@ import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
 
-/* What an offer can ask of people outside the group, from lightest to strictest. */
+/* From lightest to strictest. */
 const policies = {
   open: { kind: 'open' },
   phone: { kind: 'signal', signal: 'phone' },
@@ -67,10 +67,6 @@ const policies = {
 type PolicyKey = keyof typeof policies
 const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies PolicyKey[]
 
-/**
- * The organizer's side: the offer (or opening one), who is booked, who
- * accepted it side by side, and goalkeepers who said they are free.
- */
 export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
   const live = calls.filter((call) => call.status !== 'closed')
@@ -276,7 +272,6 @@ function OfferSummary({ call }: { call: KeeperCall }) {
   )
 }
 
-/** The goalkeepers the organizer said yes to: how to reach them, paying them, cancelling. */
 function Booked({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
   const format = useFormat()
@@ -459,7 +454,6 @@ function CancelBooking({ callId, playerId }: { callId: string; playerId: PlayerI
   )
 }
 
-/** Who accepted the offer, side by side, with approve and decline under each. */
 function Candidates({ call }: { call: KeeperCall }) {
   const intl = useIntl()
   const at = useNow()
@@ -500,10 +494,7 @@ function Candidates({ call }: { call: KeeperCall }) {
   )
 }
 
-/**
- * Goalkeepers who told the network they are free, not yet on the offer:
- * the organizer may ask them. Only people who posted can be asked.
- */
+/** Only people who posted that they are free can be asked. */
 function FreeKeepers({ session, call }: { session: Session; call: KeeperCall | undefined }) {
   const intl = useIntl()
   const players = usePlayers()

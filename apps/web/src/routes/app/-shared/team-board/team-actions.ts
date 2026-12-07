@@ -29,14 +29,11 @@ import { type TeamNamer } from '@/lib/team-label'
 import { type Squad } from '../use-squad'
 import { levelOf } from './board-state'
 
-/*
- * Every edit of teams, as the next teams. The board, its menus and the team
- * page all come through here.
- */
+/* Every edit of teams, as the next teams. */
 
 export type Edit<Team extends TeamSheet = BoardTeam> = {
   teams: Team[]
-  /** Set by the one edit that deletes a team: its toast offers to put the team back. */
+  /** Set when the edit deletes or empties a team: its toast offers to put it back. */
   removed?: RemovedLabel
 }
 
@@ -44,7 +41,7 @@ function isKeeper(squad: Squad, pick: BoardPick): boolean {
   return squad.byId.get(pick.playerId)?.position === 'goalkeeper'
 }
 
-/** A player moved to a target. `undefined` when that changes nothing. */
+/** `undefined` when that changes nothing. */
 export function moved<Team extends TeamSheet>(
   teams: Team[],
   squad: Squad,
@@ -56,10 +53,8 @@ export function moved<Team extends TeamSheet>(
 }
 
 /**
- * A player put at a spot on a team's half. Someone from elsewhere (the bench,
- * another team, the waiting list) joins the team first, as a drop on the team
- * would, and then stands there, as one edit. The formation is
- * read again from where people stand. `undefined` when nothing changes or the
+ * Someone from elsewhere joins the team first, as a drop on the team would,
+ * and then stands there, as one edit. `undefined` when nothing changes or the
  * spot would crowd a line past what a pitch can draw.
  */
 export function placed<Team extends TeamSheet>(
@@ -98,7 +93,6 @@ export function placed<Team extends TeamSheet>(
   }
 }
 
-/** A card dropped among a team's cards. */
 export function inserted(
   teams: BoardTeam[],
   squad: Squad,
@@ -143,8 +137,7 @@ export function renamed<Team extends TeamSheet>(
 }
 
 /**
- * How a new team starts: the first palette colour no team wears, and that
- * colour's name, so the board tells teams apart before anyone picks. Past the
+ * The first palette colour no team wears, and that colour's name. Past the
  * palette a colour comes round again, and the team has no name: it is called
  * by its place (`team-label.ts`), never by a stored "Time 9".
  */
@@ -194,14 +187,13 @@ export function pictured<Team extends TeamSheet>(
   }
 }
 
-/** A team's size or formations, as a whole new version of it. */
+/** A whole new version of a team. */
 export function reformed<Team extends TeamSheet>(teams: Team[], next: Team): Edit<Team> {
   return {
     teams: teams.map((row) => (row.id === next.id ? next : row)),
   }
 }
 
-/** A team's size or formation. */
 export function reshaped<Team extends TeamSheet>(
   teams: Team[],
   team: Team,
@@ -212,7 +204,6 @@ export function reshaped<Team extends TeamSheet>(
   }
 }
 
-/** Ways to order a column's cards, as Trello sorts a list. */
 export const cardSorts = ['ratingUp', 'ratingDown', 'defenceFirst', 'attackFirst', 'name'] as const
 export type CardSort = (typeof cardSorts)[number]
 
@@ -255,10 +246,7 @@ function cardComparer(
   }
 }
 
-/**
- * People in a sort's order, for a column with no stored order of its own:
- * the people waiting, sorted only for whoever looks.
- */
+/** For a column with no stored order of its own: the people waiting, sorted only for whoever looks. */
 export function sortedIds(
   intl: IntlShape,
   squad: Squad,
@@ -268,7 +256,6 @@ export function sortedIds(
   return [...ids].sort(cardComparer(intl, squad, sort))
 }
 
-/** A team with its cards in a sort's order, or the same team when they already are. */
 function inOrder(team: BoardTeam, compare: (a: PlayerId, b: PlayerId) => number): BoardTeam {
   const cards = cardsOf(team)
   const cardOrder = [...cards].sort(compare)
@@ -293,7 +280,6 @@ export function sorted(
   }
 }
 
-/** Every team's cards in a sort's order, as one edit. */
 export function sortedAll(
   intl: IntlShape,
   teams: BoardTeam[],
@@ -306,7 +292,6 @@ export function sortedAll(
   return { teams: next }
 }
 
-/** Ways to order the teams themselves, from the board's header. */
 export const teamSorts = ['ratingDown', 'ratingUp', 'name'] as const
 export type TeamSort = (typeof teamSorts)[number]
 
@@ -317,10 +302,8 @@ export const teamSortLabels: Record<TeamSort, MessageKey> = {
 }
 
 /**
- * The teams in a sort's order, as moving columns by hand would leave them:
  * `order` from 0. By the average the header shows; a team with nobody has
- * none and goes last; ties keep the order they had. `undefined` when they
- * already are in that order.
+ * none and goes last; ties keep the order they had.
  */
 export function sortedTeams(
   intl: IntlShape,
@@ -376,7 +359,6 @@ export function duplicated(intl: IntlShape, teams: BoardTeam[], team: BoardTeam,
   }
 }
 
-/** Everyone in a team back to waiting. `undefined` when it is empty already. */
 export function emptied(teams: BoardTeam[], team: BoardTeam): Edit | undefined {
   if (team.lineup.slots.every((id) => id === null) && team.lineup.bench.length === 0) {
     return undefined

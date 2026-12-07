@@ -20,15 +20,11 @@ import { pageHead } from '@/lib/head'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { cookieValue, viewerCookie } from '@/lib/data/wire'
 
-/* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
+/* Signed-in area, rendered in the browser only: its data and the viewer's cookie are read there. */
 export const Route = createFileRoute('/app')({
   head: () => pageHead({ hidden: true }),
   ssr: false,
-  /*
-   * With the real API the app is for someone signed in: anyone else is told
-   * how to get in. Only the page can tell (the cookie), and only these two
-   * small files are needed for it in the first script.
-   */
+  /* Only the page can tell (the cookie), and only these two small files are needed for it in the first script. */
   beforeLoad: () => {
     if (prototypeEnabled || typeof document === 'undefined') return
     if (cookieValue(document.cookie, viewerCookie) === undefined) {
@@ -37,8 +33,7 @@ export const Route = createFileRoute('/app')({
   },
   /*
    * Not awaited, and imported on demand: the data starts loading beside the
-   * screen's code instead of after it has rendered, and the data layer stays
-   * out of the first script, which every public page loads too.
+   * screen's code, and the data layer stays out of the first script.
    */
   loader: () => {
     void import('@/lib/data/warm').then((module) => {
@@ -54,11 +49,7 @@ function AppLayout() {
   useHistoryTrail()
   const pathname = useLocation({ select: (location) => location.pathname })
   return (
-    /*
-     * Progressive: the shell shows once its own reads are in, and each screen
-     * once its are, behind a skeleton shaped like it (its route's own
-     * Suspense, else the one around the outlet below).
-     */
+    /* The shell shows once its own reads are in, and each screen once its are. */
     <DataBoundary fallback={<AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />}>
       <Shell />
     </DataBoundary>
@@ -71,10 +62,8 @@ function isImmersive(pathname: string): boolean {
 }
 
 /**
- * The group the navigation is about. The screen decides: a group's own
- * screens name it in the address, and an open pelada or championship belongs
- * to one. Only the viewer's own groups count; on any other screen (the
- * person's own, or another group's page) it is the group they were last in.
+ * The group the navigation is about. Only the viewer's own groups count; on
+ * any other screen it is the group they were last in.
  */
 function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
   const params = useParams({ strict: false })
@@ -95,10 +84,8 @@ function Shell() {
   return (
     <>
       {/*
-       * A row on wide screens, also where the screen owns the window: a column may open beside it.
-       * The page never scrolls sideways: a carousel scrolls inside itself. Clipping here is only the
-       * guard behind that rule (positioned, so it also clips what is absolutely placed without a
-       * positioned parent); what sticks out is fixed where it is.
+       * The page never scrolls sideways; clipping here is only the guard behind that rule
+       * (positioned, so it also clips what is absolutely placed without a positioned parent).
        */}
       <div className="relative min-h-dvh w-full overflow-x-clip bg-surface md:flex">
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
@@ -107,7 +94,6 @@ function Shell() {
             <BottomNav viewerId={viewer.playerId} groupId={groupId} />
           </Suspense>
         )}
-        {/* A player opened from any screen shows beside it, or over it where it owns the window. */}
         <PeekHost groupId={groupId} full={immersive}>
           <div className="min-w-0 flex-1">
             {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}

@@ -2,13 +2,12 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react
 import { z } from 'zod'
 
 /*
- * Which columns a league table shows. Until someone chooses, the table's own
- * width decides (a card in a three-column grid is as narrow as a phone); once
- * they show or hide a column, that choice holds on every league table on this
- * device, until they go back to the defaults.
+ * Until someone chooses, the table's own width decides (a card in a
+ * three-column grid is as narrow as a phone); once they show or hide a column,
+ * that choice holds on every league table on this device.
  */
 
-/** In the order a league table reads in Brazil: points, games, goals, their balance, then the extras. */
+/** In the order a league table reads in Brazil. */
 export const standingsColumns = [
   'points',
   'played',
@@ -95,7 +94,6 @@ function serverSnapshot(): ColumnChoices {
 }
 
 export type ColumnSettings = {
-  /** Shown at the table's current width, by choice or by default. */
   shows: (column: StandingsColumn) => boolean
   /** The classes a column's cells take: a choice wins over the width. */
   className: (column: StandingsColumn) => string
@@ -105,7 +103,6 @@ export type ColumnSettings = {
   reset: () => void
 }
 
-/** The column choices of league tables, read against one table's width. */
 export function useColumnSettings(box: RefObject<HTMLElement | null>): ColumnSettings {
   const choices = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
   const width = useWidth(box)
@@ -141,7 +138,7 @@ export function useColumnSettings(box: RefObject<HTMLElement | null>): ColumnSet
   }
 }
 
-/** The width of an element, followed as it changes. `undefined` until measured. */
+/** `undefined` until measured. */
 function useWidth(box: RefObject<HTMLElement | null>): number | undefined {
   const [width, setWidth] = useState<number>()
   useEffect(() => {

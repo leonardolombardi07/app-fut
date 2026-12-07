@@ -16,10 +16,7 @@ const quickLabel: Record<QuickRange, MessageKey> = {
   last90: 'stats.period.last90',
 }
 
-/**
- * Any stretch of days: a quick range in one tap, or two dates. Applied with
- * a button, since a range is two values and the half-typed one means nothing.
- */
+/** Applied with a button, since a range is two values and the half-typed one means nothing. */
 export function PeriodSheet({
   open,
   onOpenChange,

@@ -42,10 +42,10 @@ export const rarityTone: Record<Rarity, string> = {
   open: 'text-on-stage-muted',
 }
 
-/* How long, in milliseconds, a mouse rests on a card before it turns. */
+/** How long, in milliseconds, a mouse rests on a card before it turns. */
 const hoverDwell = 300
 
-/* Shown on a card's back at most; the rest are counted. */
+/** Shown on a card's back at most; the rest are counted. */
 const shownHolders = 6
 
 /** Both faces share a cell, so the card is as tall as its taller face and never clips. */
@@ -53,9 +53,8 @@ const face =
   'col-start-1 row-start-1 flex min-h-64 min-w-0 flex-col gap-3 rounded-2xl border bg-stage p-4 text-on-stage backface-hidden scanlines'
 
 /**
- * One ability as a card that turns over to show who has it. A mouse turns it
- * by resting on it; a click, a tap, Enter or Space turn it and keep it turned.
- * Turning it adds it to the viewer's collection.
+ * A mouse turns it by resting on it; a click, a tap, Enter or Space turn it
+ * and keep it turned. Turning it adds it to the viewer's collection.
  */
 export function AbilityCard({
   card,
@@ -338,7 +337,6 @@ function You({
   return player.id === viewerId ? <span className="text-volt">{children}</span> : <>{children}</>
 }
 
-/** A card not dealt yet: its back, a shape to fill. */
 export function FaceDown({ testId }: { testId: string }) {
   const intl = useIntl()
   return (

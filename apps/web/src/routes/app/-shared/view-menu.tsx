@@ -8,10 +8,7 @@ import { colon } from '@/lib/punctuation'
 
 export type ViewOption<View extends string> = { value: View; label: MessageKey; icon: LucideIcon }
 
-/**
- * How an area is looked at, as Trello switches a board's view: one control at
- * the start of a toolbar that names the current view and opens the others.
- */
+/** As Trello switches a board's view: one control that names the current view and opens the others. */
 export function ViewMenu<View extends string>({
   value,
   onValueChange,
@@ -23,13 +20,9 @@ export function ViewMenu<View extends string>({
   value: View
   onValueChange: (view: View) => void
   options: readonly ViewOption<View>[]
-  /** What the choice is about, e.g. "Ver times como". */
   about: MessageKey
   testId: string
-  /**
-   * Only the view's icon on a phone, as the toolbar's other controls there:
-   * the name stays for screen readers, and the list says it in full.
-   */
+  /** Only the view's icon on a phone; the name stays for screen readers. */
   collapse?: boolean
 }) {
   const intl = useIntl()

@@ -31,17 +31,13 @@ export type Contender = {
   score: SkillScore | null
   attributes: Attributes
   record: PlayerRecord | undefined
-  /** Their place in the group; none for a guest of one session. */
+  /** None for a guest of one session. */
   membership: Membership | undefined
 }
 
 type Pair<T> = readonly [T, T]
 
-/**
- * One number for each, the higher one bold and marked for a screen reader.
- * Its bar takes the colour of its side's line on the radar, so who leads
- * a row reads at a glance; a tie colours nobody.
- */
+/** The leader's bar takes the colour of its side's line on the radar; a tie colours nobody. */
 function Row({
   label,
   values,
@@ -82,7 +78,6 @@ function Row({
             ) : null}
           </span>
           {bars && value !== null ? (
-            /* A picture of the number beside it. */
             <progress
               aria-hidden="true"
               max={100}
@@ -115,7 +110,6 @@ function Row({
   )
 }
 
-/** A column's owner: their face and name. */
 function Face({ player, name }: { player: Player; name: string }) {
   return (
     <span className="flex min-w-0 items-center justify-center gap-2 text-sm">
@@ -223,10 +217,7 @@ function GroupRows({
   )
 }
 
-/**
- * Level and the attribute groups, each opening to its details. On its own
- * where the record would contradict numbers beside it (the duel reads a period).
- */
+/** On its own where the record would contradict numbers beside it (the duel reads a period). */
 export function SkillsTable({
   pair,
   groups,
@@ -256,7 +247,6 @@ export function SkillsTable({
   )
 }
 
-/** One to five stars, read out as a number. */
 function Stars({ count }: { count: number }) {
   return (
     <span className="inline-flex items-center gap-px">
@@ -274,7 +264,6 @@ function Stars({ count }: { count: number }) {
   )
 }
 
-/** A fact about a player: what it is called and how it reads, or nothing when unknown. */
 type Fact = {
   id: string
   label: ReactNode
@@ -403,9 +392,8 @@ function useFacts(): readonly Fact[] {
 }
 
 /**
- * Who the two are: everything known of either, the same facts the profile
- * shows. A fact neither has is left out; one only one has shows a dash for
- * the other. Nobody is ahead in any of it.
+ * A fact neither has is left out; one only one has shows a dash for the
+ * other. Nobody is ahead in any of it.
  */
 export function AboutTable({ pair }: { pair: Pair<Contender> }) {
   const [at] = useState(now)

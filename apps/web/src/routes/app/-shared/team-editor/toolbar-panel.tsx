@@ -31,11 +31,7 @@ function onServer(): boolean {
   return true
 }
 
-/**
- * A panel behind a toolbar button: beside the button on a desktop, so the
- * board stays in sight while it changes; a sheet from the bottom on a phone,
- * in reach of the thumb.
- */
+/** Beside the button on a desktop, so the board stays in sight while it changes; a sheet on a phone. */
 export function ToolbarPanel({
   trigger,
   title,
@@ -93,10 +89,7 @@ export function ToolbarPanel({
   )
 }
 
-/**
- * An icon button for the toolbar with a small count over its corner, as
- * Trello marks a filter that is on. Its name says the count in words.
- */
+/** An icon button with a small count over its corner. Its name says the count in words. */
 export function ToolbarButton({
   label,
   icon,
@@ -110,7 +103,6 @@ export function ToolbarButton({
   label: string
   icon: ReactNode
   count: number
-  /** The count in words, for assistive technology. */
   countText: string
   tone?: 'default' | 'warning' | 'danger'
   /** Shown over the corner when there is nothing to count. */

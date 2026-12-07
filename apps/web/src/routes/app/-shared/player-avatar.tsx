@@ -7,15 +7,14 @@ import { photoSrcSet, photoUrl } from '@/lib/data'
 type Props = Omit<ComponentProps<typeof Avatar>, 'initials' | 'src' | 'srcSet' | 'zoom'> & {
   player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'photo'>
   /**
-   * The photo opens full screen when clicked. Off only where clicking the
-   * avatar already does something: inside a link, a button, a combobox option
-   * or a draggable card, where a button of its own would be invalid nesting
-   * and would steal that click.
+   * Off only where clicking the avatar already does something (a link, a
+   * button, a combobox option, a draggable card): a button of its own would be
+   * invalid nesting and would steal that click.
    */
   zoomable?: boolean
 }
 
-/** A player's avatar: their photo when they have one (never a minor's), else their initials. */
+/** Never a minor's photo. */
 export function PlayerAvatar({ player, zoomable = true, ...props }: Props) {
   const intl = useIntl()
   const photo = shownPhoto(player)

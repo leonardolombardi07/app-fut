@@ -14,75 +14,55 @@ import { PlayerPanel, opened, preloadPlayerPanel, type OpenPlayer } from './play
 import { type ProfileTab } from './player-view/profile-tab'
 
 /*
- * A player is looked at beside the screen, not on a page of their own: the
- * screen stays in view and people can be opened one after another. The app's
- * shell hosts one panel for every screen; a screen that keeps its own panel
- * (the statistics, the squad) provides its own opener instead, so its panel
- * and its other side views stay one.
+ * The shell hosts one panel for every screen; a screen that keeps its own
+ * panel (the statistics, the squad) provides its own opener instead, so its
+ * panel and its other side views stay one.
  */
 
 export type PeekOptions = {
-  /** The profile tab it opens at, e.g. the statistics from a ranking. */
   tab?: ProfileTab
-  /**
-   * Over something that fills the window (a table in full screen, a sheet), a
-   * column beside the screen would be hidden: the player opens to the whole screen.
-   */
+  /** Over something that fills the window, a column beside it would be hidden. */
   full?: boolean
-  /** Open on a comparison of the player with this one. */
   compareWith?: PlayerId
-  /** Where the comparison was opened from: that session's guests count too. */
+  /** That session's guests count too. */
   sessionId?: SessionId
 }
 
-/** Opens a player beside the screen. */
 export type Peek = (playerId: PlayerId, options?: PeekOptions) => void
 
 const PeekContext = createContext<Peek | undefined>(undefined)
 
-/**
- * Draws a view in the shell's panel: usually a `SideView` (or a panel of its
- * own, like the ranking) closed with `close`. A function, so what it reads is
- * only read while it is shown.
- */
+/** A function, so what it reads is only read while it is shown. */
 export type SideRender = (close: () => void) => ReactNode
 
 /**
- * Opens anything beside the screen: a list behind a number, a ranking, a
- * form. `key` names what is shown, so opening the same thing again redraws it
- * fresh and opening something else replaces it.
+ * `key` names what is shown, so opening the same thing again redraws it fresh
+ * and opening something else replaces it.
  */
 export type OpenSide = (key: string, render: SideRender) => void
 
 const SideContext = createContext<OpenSide | undefined>(undefined)
 const CloseSideContext = createContext<(() => void) | undefined>(undefined)
 
-/** How to open a view beside the screen; `undefined` outside the signed-in shell. */
+/** `undefined` outside the signed-in shell. */
 export function useOpenSide(): OpenSide | undefined {
   return useContext(SideContext)
 }
 
 /**
- * Closes what the shell shows beside the screen, a view or a player: for a
- * screen that opens something in a column of its own, so the two never stack.
+ * Closes the shell's view or player, for a screen that opens something in a
+ * column of its own, so the two never stack.
  */
 export function useCloseSide(): (() => void) | undefined {
   return useContext(CloseSideContext)
 }
 
-/**
- * A screen's own way to open a view, over the shell's: a screen with a column
- * of its own (the statistics) shows views there, in place of its ranking or
- * player, so the two never stand side by side.
- */
+/** A screen's own way to open a view, over the shell's. */
 export function SideProvider({ open, children }: { open: OpenSide; children: ReactNode }) {
   return <SideContext value={open}>{children}</SideContext>
 }
 
-/**
- * A screen's own way to open a player, over the shell's; with `side`, its own
- * way to open any view too (see `SideProvider`).
- */
+/** A screen's own way to open a player, over the shell's; with `side`, any view too. */
 export function PeekProvider({
   peek,
   side,
@@ -99,37 +79,26 @@ export function PeekProvider({
 const SideGroupContext = createContext<GroupId | undefined>(undefined)
 const SideFullContext = createContext(false)
 
-/**
- * Whether the screen owns the whole window (the board, the scoreboard), so a
- * view beside it would have no column to stand in and opens over it instead.
- */
+/** The screen owns the whole window (the board, the scoreboard): a view opens over it. */
 export function useSideFull(): boolean {
   return useContext(SideFullContext)
 }
 
-/**
- * The group the shell's panel reads (the one on screen, else the viewer's
- * last), for a view beside the screen that is about the group, such as an
- * attribute's ranking.
- */
+/** The group the shell's panel reads: the one on screen, else the viewer's last. */
 export function useSideGroupId(): GroupId | undefined {
   return useContext(SideGroupContext)
 }
 
-/** How to open a player here, or `undefined` where only the player's page can show them. */
+/** `undefined` where only the player's page can show them. */
 export function usePeek(): Peek | undefined {
   return useContext(PeekContext)
 }
 
-/** A click that asks for something else than following the link here: a new tab, a download. */
+/** A click that asks for a new tab or a download. */
 function isModified(event: MouseEvent): boolean {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 }
 
-/**
- * A click handler for a link to a player's page that opens them beside the
- * screen instead, when it can and the click asks for nothing else.
- */
 export function peekOnClick(
   peek: Peek | undefined,
   playerId: PlayerId,
@@ -144,11 +113,7 @@ export function peekOnClick(
   }
 }
 
-/**
- * A click handler for a link to a page that, where the screen can, opens
- * what it leads to beside the screen instead (a match, a team). A modified
- * click still follows the link, so it opens in a new tab as asked.
- */
+/** A modified click still follows the link, so it opens in a new tab as asked. */
 export function besideOnClick(open: (() => void) | undefined): (event: MouseEvent) => void {
   return function onClick(event) {
     if (open === undefined || isModified(event)) return
@@ -157,10 +122,7 @@ export function besideOnClick(open: (() => void) | undefined): (event: MouseEven
   }
 }
 
-/**
- * A link to a player that opens them beside the screen. It stays a real link
- * to their page, so it can be opened in a new tab, copied or shared.
- */
+/** A real link to their page, so it can be opened in a new tab, copied or shared. */
 export function PlayerLink({
   playerId,
   tab,
@@ -177,11 +139,7 @@ export function PlayerLink({
   testId?: string
   /** Only when the content has no text of its own to name the link. */
   label?: string
-  /**
-   * A second way to the same player beside a link with their name, such as
-   * their photo: a pointer target only, so keyboards and screen readers meet
-   * the player once.
-   */
+  /** A second way to the same player: a pointer target only, so keyboards and screen readers meet them once. */
   redundant?: boolean
 }) {
   const peek = usePeek()
@@ -203,7 +161,6 @@ export function PlayerLink({
   )
 }
 
-/** Fetches the panel's code as a pointer, a finger or focus comes to a player. */
 const intentToPeek = {
   onPointerEnter: preloadPlayerPanel,
   onFocus: preloadPlayerPanel,
@@ -213,19 +170,15 @@ const intentToPeek = {
 type Shown = OpenPlayer & { tab: ProfileTab; full: boolean }
 
 /**
- * The shell's panel. Beside the screen on a desktop; over it on a phone, or
- * on a screen that owns the whole window (`full`), where there is no column
- * to share. Going to another screen closes it.
- *
- * It holds one view and, over it, a player: someone opened from a list in
- * the panel shows instead of the list, and closing them goes back to it.
+ * The shell's panel. Going to another screen closes it. It holds one view
+ * and, over it, a player: closing the player goes back to the view.
  */
 export function PeekHost({
   groupId,
   full,
   children,
 }: {
-  /** Whose view of a player: the group on screen, else the viewer's. None: no players. */
+  /** None: no players. */
   groupId: GroupId | undefined
   full: boolean
   children: ReactNode
@@ -238,10 +191,9 @@ export function PeekHost({
     setSide(undefined)
   }, [pathname])
   /*
-   * Rows and avatars open players too, not only links: a while after the
-   * first screen is drawn, once the browser is idle, the panel's code is
-   * fetched for them. No deadline: on a slow phone still drawing the screen,
-   * it waits rather than compete with it.
+   * Rows and avatars open players too, not only links, so the panel's code is
+   * fetched once idle. No deadline: on a slow phone it waits rather than
+   * compete with the screen.
    */
   useEffect(() => {
     let idle: number | undefined

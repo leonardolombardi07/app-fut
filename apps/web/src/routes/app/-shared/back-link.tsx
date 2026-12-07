@@ -7,15 +7,10 @@ import { cn } from '@/lib/cn'
 import { stepsOut } from './history-trail'
 
 /**
- * The header's back arrow. It returns to the screen the person came from, the
- * way the browser's own back does; `to` is only where it goes when there is no
- * earlier screen in the app (a shared link, a reload on a fresh tab). It stays
- * a real link to `to`, so opening it in a new tab still lands somewhere sane.
- *
- * A pelada's or a championship's header passes `leave`, the area's own path:
- * its arrow then returns to the last page outside the area in one step, never
- * to another of its tabs or pages (C10.2), and goes to `to` when the area was
- * opened from a link.
+ * Returns as the browser's back does; `to` is only where it goes when there is
+ * no earlier screen in the app. It stays a real link to `to`, so opening it in
+ * a new tab still lands somewhere sane. With `leave`, it returns to the last
+ * page outside the area in one step.
  */
 export function BackLink({
   className,
@@ -23,10 +18,7 @@ export function BackLink({
   ...to
 }: Pick<LinkProps, 'to' | 'params' | 'search'> & {
   className?: string | undefined
-  /**
-   * The path of the area this arrow leaves, such as `/app/pelada/<id>`; ending
-   * in `/`, only the pages under it, such as a day's team pages.
-   */
+  /** Such as `/app/pelada/<id>`; ending in `/`, only the pages under it. */
   leave?: string
 }) {
   const intl = useIntl()

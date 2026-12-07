@@ -25,11 +25,7 @@ import { useMetricFormat } from './metric-format'
 import { type PointsNote } from './points'
 import { type Sample } from './sample'
 
-/*
- * Every highlight is the top of a full ranking: the card shows who is first,
- * the ranking sheet shows everyone, and both come from the same rows, so they
- * can never disagree.
- */
+/* Every highlight is the top of a full ranking: card and sheet come from the same rows, so they never disagree. */
 
 /** One line of a ranking: a player, a group playing together, or two facing each other. */
 export type RankRow = {
@@ -42,7 +38,7 @@ export type RankRow = {
   detail: string
   /** Wins, draws and losses, said after `detail` as discs. */
   record?: ResultCounts
-  /** Names without accents or case, for the sheet's filter. */
+  /** For the sheet's filter. */
   haystack: string
   /** Shared by equals. */
   place: number
@@ -61,7 +57,7 @@ export type Board = {
   least: number
   /** Why the board is empty, when what would fill it is a setting. */
   missing?: string
-  /** The rule the ranking follows, for the sheet's description. */
+  /** For the sheet's description. */
   rule: string
   /** When its numbers are points: the card says how they are counted. */
   points?: PointsNote
@@ -90,9 +86,8 @@ function placed<T>(
 }
 
 /*
- * A name without accents or case, worked out once: the pairs, trios and
- * quartets put the same few names in thousands of rows, and stripping accents
- * was a visible part of opening the statistics.
+ * Worked out once: pairs, trios and quartets put the same few names in
+ * thousands of rows, and stripping accents was a visible part of opening them.
  */
 const searchableNames = new Map<string, string>()
 function searchable(name: string): string {
@@ -112,21 +107,16 @@ const comboTitle: Record<ComboSize, MessageKey> = {
   4: 'stats.highlight.quartet',
 }
 
-/** Better aproveitamento first; over more games; then more wins. */
 function byRecord(a: ComboStats, b: ComboStats): number {
   return recordRate(b) - recordRate(a) || b.games - a.games || b.won - a.won
 }
 
-/**
- * Better points rate first, then more games. At module scope because React
- * Compiler cannot yet lower `??` inside `||` in a hook.
- */
+/** At module scope because React Compiler cannot yet lower `??` inside `||` in a hook. */
 function byPointsRate(a: PlayerStats, b: PlayerStats): number {
   const rateOrder = (pointsRate(b) ?? 0) - (pointsRate(a) ?? 0)
   return rateOrder || b.games - a.games
 }
 
-/** Who leads a head-to-head, from the leader's side. */
 function dominance(rivalry: RivalryStats): {
   winner: PlayerId
   loser: PlayerId
@@ -139,11 +129,7 @@ function dominance(rivalry: RivalryStats): {
     : { winner: second, loser: first, wins: rivalry.lost, losses: rivalry.won }
 }
 
-/**
- * The rankings behind the highlights, for one period and minimum of games.
- * Without statistics there is nothing to rank and it is `undefined`, so a
- * second copy costs nothing while it is not needed.
- */
+/** Without statistics it is `undefined`, so a second copy costs nothing while it is not needed. */
 export function useBoards<Stats extends GroupStats | undefined>(
   stats: Stats,
   players: ReadonlyMap<PlayerId, Player>,
@@ -182,7 +168,6 @@ export function useBoards(
     const qualified = rows.filter((row) => regular(row, minGames) && row.games > 0)
     const boards: Board[] = []
 
-    /** A ranking of single players by one number. */
     function playerBoard(
       id: string,
       title: MessageKey,

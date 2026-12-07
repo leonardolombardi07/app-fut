@@ -10,12 +10,7 @@ import { dot } from '@/lib/punctuation'
 import { Section } from '../../../-shared/screen'
 import { type Agenda } from '../-shared/use-agenda'
 
-/**
- * Today at the venue, court by court: what takes it from now on, or that it
- * is free. Read from the same projection as the agenda, so a pelada nobody
- * booked the court for is never shown as a free court. The way into the
- * agenda, where the week is.
- */
+/** The same projection as the agenda, so a pelada nobody booked the court for is never shown as free. */
 export function Today({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const intl = useIntl()
   const nowMs = Date.parse(useNow())

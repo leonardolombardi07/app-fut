@@ -40,11 +40,7 @@ function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
 const row =
   'flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border px-3 font-semibold hover:bg-surface-muted'
 
-/**
- * What one block of the agenda stands for, and what the viewer may do about
- * it: the venue answers a request, and whoever asked gives a booking up.
- * Confirmed first, never undone: the other side is told (section 19).
- */
+/** Confirmed first (architecture.md 25 "Bookings"). */
 export function BlockSheet({
   venue,
   access,
@@ -58,7 +54,7 @@ export function BlockSheet({
   access: VenueAccess
   agenda: Agenda
   item: Occupied
-  /** The groups the viewer is in: only they open a pelada's page. */
+  /** Only these open a pelada's page. */
   memberOf: ReadonlySet<GroupId>
   onBook: (start: BookingStart) => void
   onClose: () => void

@@ -2,13 +2,7 @@ import { z } from 'zod'
 import { currentRequest, note } from './context'
 import { recentReports, recordEvent } from './events'
 
-/*
- * `POST /api/v1/telemetry`: what browsers report about themselves (errors the
- * page did not handle, what an error boundary caught, and the page's web
- * vitals), kept in `store_events`. Open to visitors too, so everything about
- * it is bounded: the size of a batch, how many reports it holds, how long each
- * text is, and how many one client and everyone may send in ten minutes.
- */
+/* Open to visitors too, so everything about it is bounded. */
 
 /** The biggest batch accepted, in characters of JSON. */
 const maxBody = 32_000
@@ -31,7 +25,6 @@ const Vital = z.number().nonnegative().max(600_000).nullable()
 const Report = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('error'),
-    /** Where it was caught: `window.onerror`, an unhandled rejection, or an error boundary. */
     source: z.enum(['error', 'rejection', 'boundary']),
     name: z.string().max(200),
     message: z.string().max(1000),
@@ -39,7 +32,6 @@ const Report = z.discriminatedUnion('kind', [
     route: RoutePattern,
     /** The last API request this page made before it, to join the two. */
     lastRequestId: z.string().max(100).nullable(),
-    /** The same error again, counted instead of sent twice. */
     count: z.number().int().min(1).max(10_000),
   }),
   z.object({
@@ -67,7 +59,6 @@ const Batch = z.object({
 let windowStarted = 0
 let inWindow = 0
 
-/** A cheap guard against a flood before the database is asked. */
 function instanceAllows(count: number): boolean {
   const now = Date.now()
   if (now - windowStarted > 60_000) {
@@ -82,7 +73,7 @@ function answer(status: number): Response {
   return new Response(null, { status, headers: { 'cache-control': 'no-store' } })
 }
 
-/** Take in a batch of reports. Anything wrong with it is refused without a word kept. */
+/** Anything wrong with a batch is refused without a word kept. */
 export async function receiveReports(request: Request, actor: string | null): Promise<Response> {
   const length = Number(request.headers.get('content-length') ?? 0)
   if (length > maxBody) return answer(413)

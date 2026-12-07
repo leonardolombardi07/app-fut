@@ -6,13 +6,7 @@ import { dot, space, unknownValue } from '@/lib/punctuation'
 import { levelOfPeople, strengthOf } from '../../../-shared/team-board/board-state'
 import { type Squad } from '../../../-shared/use-squad'
 
-/**
- * The confirmed players' average level in the pelada's header, as a team's
- * badge on the board shows its own: who is coming tells how strong the day
- * will be. Resting a pointer on it (or tapping it) shows the strength per
- * group of attributes. Read from the screen's squad, so the group's insights
- * stay computed once per screen.
- */
+/** Read from the screen's squad, so the group's insights stay computed once per screen. */
 export function SessionLevel({ squad }: { squad: Squad }) {
   const intl = useIntl()
   const { level, shown } = useLevel(squad)
@@ -50,7 +44,7 @@ export function SessionLevel({ squad }: { squad: Squad }) {
   )
 }
 
-/** The average level, and how it is shown: a dash while nobody has a rating. */
+/** The average level, and how it is shown: a dash while there is nobody to count. */
 export function useLevel(squad: Squad): {
   level: ReturnType<typeof levelOfPeople>
   shown: string
@@ -60,11 +54,7 @@ export function useLevel(squad: Squad): {
   return { level, shown: level.average === null ? unknownValue : format.average(level.average) }
 }
 
-/**
- * The level in full: how many it counts and the strength per group of
- * attributes. Beside the chip on a wide header, in a sheet from the "..."
- * menu where the header is narrow.
- */
+/** Beside the chip on a wide header, in a sheet from the "..." menu where the header is narrow. */
 export function LevelCard({ squad }: { squad: Squad }) {
   const intl = useIntl()
   const format = useFormat()

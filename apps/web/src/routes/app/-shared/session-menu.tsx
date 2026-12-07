@@ -5,10 +5,7 @@ import { useIntl } from 'react-intl'
 import { deleteSession, useAttendances, useLedger, useViewer } from '@/lib/data'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
-/**
- * A pelada's "more" menu, for whoever manages it: deleting it. On its card in
- * the list; the pelada's own screen has it in its settings.
- */
+/** On its card in the list; the pelada's own screen has it in its settings. */
 export function SessionMenu({
   session,
   label,
@@ -18,9 +15,8 @@ export function SessionMenu({
   session: Session
   /** Names the pelada, where several cards sit side by side. */
   label?: string
-  /** On the pelada's own screen: go back to the list once it is gone. A card just leaves the list. */
+  /** On the pelada's own screen: go back to the list once it is gone. */
   leave?: boolean
-  /** Sizes the trigger beside its neighbours. */
   className?: string
 }) {
   const intl = useIntl()
@@ -48,7 +44,6 @@ export function SessionMenu({
   )
 }
 
-/** The question before deleting a pelada, from its card's menu or its settings. */
 export function DeleteSession({
   session,
   open,

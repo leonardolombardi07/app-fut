@@ -13,15 +13,9 @@ import {
 import { recordEvent } from './events'
 
 /*
- * Every request to the server's own routes goes through `observe`: it opens
- * the request's context (`context.ts`), answers, keeps what went wrong in
- * `store_events`, writes one wide JSON line on stdout with everything the
- * request did, and returns the request id and the timings in headers.
- *
- * The line is the request's whole story in one place: a log search for a
- * request id, an actor or a time finds it, and a vendor's log drain reads it
- * as is. It never holds a body, a cookie, a token, a URL as it was asked for,
- * a name, or anything else a person typed.
+ * Every request to the server's own routes goes through `observe`. Its stdout
+ * line never holds a body, a cookie, a token, a URL as it was asked for, a
+ * name, or anything else a person typed.
  */
 
 /** A request or client id the caller sent, if it is a sane one: short, and nothing that could break a log line. */
@@ -83,7 +77,7 @@ export function routePattern(pathname: string): string {
   return ':other'
 }
 
-/** Where this instance runs, from Vercel's own variables; `local` off Vercel. */
+/** `local` off Vercel. */
 export function deployment(): {
   commit: string
   deployment: string | undefined
@@ -145,14 +139,11 @@ async function keepIfFailed(context: RequestContext, status: number): Promise<vo
   })
 }
 
-/**
- * Answer `request` with `handle`, observed. Never throws: what `handle` throws
- * is answered as a 500 and written down.
- */
+/** Never throws: what `handle` throws is answered as a 500 and written down. */
 export async function observe(
   request: Request,
   handle: () => Promise<Response>,
-  /** Who the caller is when that is known before `handle` runs (the operator). */
+  /** Who the caller is when that is known before `handle` runs. */
   caller?: Caller,
 ): Promise<Response> {
   const vercelId = request.headers.get('x-vercel-id')

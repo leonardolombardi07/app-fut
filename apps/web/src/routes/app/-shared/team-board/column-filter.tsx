@@ -14,9 +14,8 @@ import {
 } from './board-filter'
 
 /**
- * One column's filter as a nested menu, so the column's menu stays one short
- * list: the lines and score bands on its first level, the thirteen positions
- * one level further in. Choices stay open to pick several.
+ * A nested menu, so the column's menu stays one short list. Choices stay open
+ * to pick several.
  */
 export function ColumnFilterMenu({
   filter,
@@ -115,10 +114,7 @@ export function ColumnFilterItems({
   )
 }
 
-/**
- * Under a filtered column's head: what it is narrowed to, in words, and a way
- * back. Without it a short column would read as a short team.
- */
+/** Without it a short column would read as a short team. */
 export function ColumnFilterCue({
   filter,
   onClear,

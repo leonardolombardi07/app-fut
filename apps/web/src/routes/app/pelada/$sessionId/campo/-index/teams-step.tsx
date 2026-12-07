@@ -3,10 +3,7 @@ import { Button } from '@/components/ui/button'
 import { TeamEditor } from '../../-shared/team-editor/team-editor'
 import { type SessionDay } from '../../-shared/use-session-day'
 
-/**
- * Step 2. A suggestion from whoever is present, adjustable on the board; or no
- * teams at all for who only wants the score.
- */
+/** Step 2. No teams at all is a way too, for who only wants the score. */
 export function TeamsStep({ day, onDone }: { day: SessionDay; onDone: () => void }) {
   return (
     <div className="flex flex-col gap-3">

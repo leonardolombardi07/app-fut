@@ -11,10 +11,7 @@ import { useStats } from '../stats/use-stats'
 /** A player's numbers on their profile cover their whole history in the group. */
 export const wholeHistory: Period = { kind: 'all' }
 
-/**
- * A player's games in the group, behind the counts on their profile: the
- * same projection those counts read, so "10 jogos" lists ten games.
- */
+/** The same projection the profile's counts read, so "10 jogos" lists ten games. */
 export function PlayerGames({
   groupId,
   insights,
@@ -24,7 +21,7 @@ export function PlayerGames({
   groupId: GroupId
   insights: GroupInsights
   playerId: PlayerId
-  /** The games listed first, as the count pressed: the wins from the wins. */
+  /** As the count pressed: the wins from the wins. */
   filter: MatchFilter
 }) {
   const { stats, input } = useStats(groupId, insights, wholeHistory, allSources, 'players')
@@ -34,9 +31,8 @@ export function PlayerGames({
 }
 
 /**
- * The games opened beside the screen (from the player's page). It reads the
- * group's history itself, like the shell's player panel, so it follows new
- * results while open instead of keeping what was there when it was opened.
+ * Reads the group's history itself, so it follows new results while open
+ * instead of keeping what was there when it was opened.
  */
 export function PlayerGamesSide({
   groupId,

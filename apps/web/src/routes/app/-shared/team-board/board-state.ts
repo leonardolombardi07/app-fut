@@ -39,9 +39,9 @@ export function levelOfPeople(ids: readonly PlayerId[], squad: Squad): TeamLevel
 export type GroupStrength = { group: AttributeGroup; value: number | null }
 
 /**
- * Strength per group of attributes: the average over the outfield players
- * whose group is known. A goalkeeper's outfield numbers say little of the
- * team, and an unknown group counts nowhere rather than as zero.
+ * Over the outfield players whose group is known. A goalkeeper's outfield
+ * numbers say little of the team, and an unknown group counts nowhere rather
+ * than as zero.
  */
 export function strengthOf(ids: readonly PlayerId[], squad: Squad): GroupStrength[] {
   return fieldGroups.map((group) => {
@@ -66,7 +66,6 @@ export function spreadOf(teams: readonly TeamSheet[], squad: Squad): number | nu
   return averages.length < 2 ? null : Math.max(...averages) - Math.min(...averages)
 }
 
-/** Who is in more than one team. */
 export function useSharedPlayers(teams: readonly TeamSheet[]): ReadonlySet<PlayerId> {
   return useMemo(() => {
     const seen = new Set<PlayerId>()
@@ -81,7 +80,6 @@ export function useSharedPlayers(teams: readonly TeamSheet[]): ReadonlySet<Playe
   }, [teams])
 }
 
-/** How someone relates to the player who is in hand. */
 export type Relation = 'apart' | 'friend' | 'known' | 'none'
 
 export function relationOf(bonds: Bonds, a: PlayerId, b: PlayerId): Relation {
@@ -96,9 +94,8 @@ function unrelated(): Relation {
 }
 
 /**
- * Everyone's relation to whoever is in hand. Regulars all know each other, and
- * a mark on everyone says nothing: who they know is marked only for someone
- * who knows less than half the people.
+ * Regulars all know each other, and a mark on everyone says nothing: who they
+ * know is marked only for someone who knows less than half the people.
  */
 export function useRelationTo(
   focusId: PlayerId | undefined,

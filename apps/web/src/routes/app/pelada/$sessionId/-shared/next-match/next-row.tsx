@@ -16,10 +16,8 @@ function missingOf(shown: Record<Side, PreviewSide>): number {
 }
 
 /**
- * "Próxima: Verde x quem ganhar · faltam 2" under "Encerrar jogo": one row in
- * the thumb zone that opens the next match's step, so it can be settled while
- * the ball rolls. Read-only for whoever may not run the board: the same
- * picture, and nobody is told about themself (the step is the organizer's).
+ * "Proxima: Verde x quem ganhar - faltam 2" under "Encerrar jogo", so the next
+ * match can be settled while the ball rolls.
  */
 export function NextRow({
   matchUp,

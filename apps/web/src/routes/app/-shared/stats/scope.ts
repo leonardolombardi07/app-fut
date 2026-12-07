@@ -1,20 +1,9 @@
 import { CompetitionId, SessionId } from '@repo/domain'
 import { z } from 'zod'
 
-/*
- * What the statistics count besides the period: which peladas, which
- * championships and on which days of the week. In the address beside the
- * period, so every tab reads the same selection and a shared link shows the
- * same numbers:
- *
- * - `peladas`: `nenhuma`, or the chosen peladas' ids joined by commas
- * - `campeonatos`: `nenhum`, or the chosen championships' ids
- * - `dias`: the weekdays as digits, Sunday 0 (`46` is Thursday and Saturday)
- *
- * Each left out means all of them, so the default address stays clean.
- */
+/* `dias`: the weekdays as digits, Sunday 0 (`46` is Thursday and Saturday). */
 
-/** All of a kind, none, or the ones picked. Picks outside the period count for nothing. */
+/** Picks outside the period count for nothing. */
 export type Choice<Id extends string> =
   { kind: 'all' } | { kind: 'none' } | { kind: 'some'; ids: ReadonlySet<Id> }
 
@@ -88,7 +77,6 @@ export function sourcesOf(params: {
   }
 }
 
-/** The address form; what is left at "all" is left out. */
 export function sourcesParams(sources: Sources): {
   peladas: SessionsParam | undefined
   campeonatos: CompetitionsParam | undefined
@@ -112,14 +100,14 @@ export function allows<Id extends string>(choice: Choice<Id>, id: Id): boolean {
   return choice.kind === 'all' || (choice.kind === 'some' && choice.ids.has(id))
 }
 
-/** Whether a day of the week counts, in the browser's calendar. */
+/** In the browser's calendar. */
 export function onWeekday(sources: Sources, instant: string): boolean {
   if (sources.weekdays.size === 0) return true
   const day = new Date(instant).getDay()
   return isWeekday(day) && sources.weekdays.has(day)
 }
 
-/** How many filters differ from "all", for the count on the filters button. */
+/** For the count on the filters button. */
 export function sourcesCount(sources: Sources): number {
   return (
     Number(sources.sessions.kind !== 'all') +

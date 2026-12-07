@@ -16,18 +16,14 @@ import { useMyGroups, useNextSessions, type MyGroup } from './my-groups'
 const rowClass =
   'flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
-/**
- * A rounded card of rows, as an account switcher groups them (C15.4): one
- * card for the groups, one for a group's screens, one for the person's own.
- * Each row is a whole target of at least 44px (`sheetRowClass`).
- */
+/** Each row is a whole target of at least 44px (`sheetRowClass`). */
 export const sheetCardClass =
   'flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border'
 
 export const sheetRowClass =
   'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action'
 
-/** An icon in a row of a sheet's card, on a tile the size of a group's mark beside it. */
+/** On a tile the size of a group's mark beside it. */
 export function RowIcon({ children }: { children: ReactNode }) {
   return (
     <span
@@ -39,13 +35,7 @@ export function RowIcon({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * The first card of the account sheets: the group on screen, marked with a
- * check, then the person's other groups, each a tap away, and last the way to
- * one more. The same card in the phone's "Mais" and in the switcher that the
- * rail's head and the group tab open, for every group and every role. Reads
- * only the memberships the shell already has, so it costs the sheet nothing.
- */
+/** Reads only the memberships the shell already has, so it costs the sheet nothing. */
 export function GroupsCard({
   groups,
   currentId,
@@ -107,11 +97,7 @@ export function GroupsCard({
   )
 }
 
-/**
- * The groups a person is in, each a way into its home with its next pelada
- * in view, so picking one rarely needs a look inside first. The same list is
- * the switcher's and the one on the person's own screen.
- */
+/** Each with its next pelada in view, so picking one rarely needs a look inside first. */
 export function GroupList({
   viewerId,
   currentId,
@@ -119,10 +105,9 @@ export function GroupList({
   columns = false,
 }: {
   viewerId: PlayerId
-  /** The group on screen, marked as where the person is. */
   currentId?: GroupId | undefined
   onPick?: () => void
-  /** As many columns as fit the room, for a screen; a sheet keeps one. */
+  /** As many columns as fit, for a screen; a sheet keeps one. */
   columns?: boolean
 }) {
   const intl = useIntl()
@@ -188,10 +173,7 @@ export function GroupSwitcherSheet(props: ComponentProps<typeof GroupSwitcherShe
 /**
  * Switching group is going to that group's home: the address says which group
  * the app shows, so there is nothing else to set. The same cards as the
- * phone's "Mais" (C15.4), without the group's screens, which the rail and the
- * screen's own header already show: the groups, ending with the way to one
- * more, then what is the person's and not one group's. The same sheet for
- * someone in one group as for someone in many.
+ * phone's "Mais", without the group's screens.
  */
 function GroupSwitcherSheetContent({
   viewerId,
@@ -202,7 +184,6 @@ function GroupSwitcherSheetContent({
 }: {
   viewerId: PlayerId
   currentId: GroupId | undefined
-  /** For the person's own row. */
   initials: string
   open: boolean
   onOpenChange: (open: boolean) => void

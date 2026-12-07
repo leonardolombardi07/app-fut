@@ -4,11 +4,6 @@ import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { reportCaught } from '@/lib/telemetry'
 
-/*
- * What every route falls back to: a crash inside a screen, or an address that
- * matches nothing. Plain, calm, with one way forward.
- */
-
 export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter()
   useEffect(() => {

@@ -56,7 +56,6 @@ export type TableRow = {
   ranked: ReadonlySet<MetricId>
 }
 
-/** What a column is, so headers and menus know what they can offer. */
 export type ColumnInfo =
   | { kind: 'player' }
   | { kind: 'metric'; metric: MetricId }
@@ -64,7 +63,7 @@ export type ColumnInfo =
   /** Only there to filter by: never shown. */
   | { kind: 'facet' }
 
-/** What the cells and headers need from the component; the columns themselves never change. */
+/** What the cells and headers need from the component; the columns never change. */
 export type TableMeta = {
   /** Place in the current order, shared by equal values. */
   places: ReadonlyMap<string, number>
@@ -72,11 +71,9 @@ export type TableMeta = {
   podium: boolean
   /** How many columns the order uses: more than one shows each one's place in it. */
   sortCount: number
-  /** Shows a player beside the table; a modified click still goes to the profile. */
   openPlayer: (playerId: PlayerId) => void
   openId: PlayerId | undefined
   hide: (id: HideableColumnId) => void
-  /** Opens the filters with a range on this column. */
   filter: (id: MetricId) => void
 }
 
@@ -166,7 +163,6 @@ function ValueCell({ row, column }: CellContext<Features, TableRow, number | und
   return ranked || value === null ? (
     text
   ) : (
-    /* Too few games to rank: shown, muted, and said why. */
     <Tooltip label={intl.formatMessage({ id: 'stats.table.fewGames' })}>
       <span tabIndex={0} className="text-text-muted underline decoration-dotted underline-offset-4">
         {text}
@@ -188,7 +184,7 @@ function FormCell({ row }: CellContext<Features, TableRow>) {
   )
 }
 
-/** Main and other positions alike, as the roster's position filter finds them. */
+/** As the roster's position filter finds them. */
 function positionsOf(player: Player): readonly Position[] {
   return playedPositions(player)
 }
@@ -235,15 +231,14 @@ export const columns = helper.columns([
     /*
      * A rate under the minimum of games has no value here, though its cell
      * shows it muted: it sorts last and a range filter leaves it out, as a
-     * ranking would. A filter asks who is in the ranking, not who once
-     * scored twice in their only game.
+     * ranking would.
      */
     helper.accessor(
       (row): number | undefined =>
         row.ranked.has(id) ? (row.values.get(id) ?? undefined) : undefined,
       {
         id,
-        /* Room for the longest letters (Craque, Golaço), the sort arrow and the menu. */
+        /* Room for the longest letters (Craque, Golaco), the sort arrow and the menu. */
         size: 88,
         minSize: 48,
         maxSize: 240,

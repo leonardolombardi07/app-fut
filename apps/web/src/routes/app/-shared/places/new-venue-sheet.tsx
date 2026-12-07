@@ -16,16 +16,14 @@ import { PlaceMap } from './place-map'
 const fallback: GeoPoint = { lat: -22.9068, lng: -43.1729 }
 
 /**
- * Where the pin is and how it got there: put by hand (a tap, a drag, the
- * centre button), or at an address found, which a later search may move
- * again until a hand puts it.
+ * Where the pin is and how it got there: put by hand, or at an address found,
+ * which a later search may move again until a hand puts it.
  */
 type Pin =
   | { kind: 'none' }
   | { kind: 'found'; point: GeoPoint; key: string }
   | { kind: 'hand'; point: GeoPoint }
 
-/** What the address search has to show. */
 type Lookup =
   | { kind: 'idle' }
   | { kind: 'searching' }
@@ -42,10 +40,7 @@ export function NewVenueSheet(props: ComponentProps<typeof NewVenueSheetContent>
   )
 }
 
-/**
- * Put a venue in the app that is not there yet: its name, where it is (the
- * address and the pin, tied both ways) and its courts, all sent at once.
- */
+/** The address and the pin are tied both ways; name, place and courts are sent at once. */
 function NewVenueSheetContent({
   open,
   onOpenChange,
@@ -56,11 +51,9 @@ function NewVenueSheetContent({
   onOpenChange: (open: boolean) => void
   /** A venue the group knows, to start the city and the map from. */
   near: VenueId | undefined
-  /** The venue, and its first court. */
   onCreated: (venueId: VenueId, courtId: CourtId) => void
 }) {
   const intl = useIntl()
-  /* The name is what everyone types first. */
   const nameField = useRef<HTMLInputElement>(null)
   const formId = useId()
   const nearby = useVenues().find((venue) => venue.id === near)
@@ -114,9 +107,8 @@ function NewVenueSheetContent({
   }
 
   /*
-   * Ask where the typed address is: when a field of it is left, on Enter, or
-   * by the button. The first answer takes the view, and the pin unless a hand
-   * put it; the others are listed to pick from.
+   * The first answer takes the view, and the pin unless a hand put it; the
+   * others are listed to pick from.
    */
   function look(force = false): void {
     if (query.length < 3 || (!force && query === searched.current)) return
@@ -140,7 +132,6 @@ function NewVenueSheetContent({
     })
   }
 
-  /** An address picked from the list: the pin goes there, and its names fill what is empty. */
   function pick(found: FoundAddress): void {
     setLooking(found.point)
     setPin({ kind: 'found', point: found.point, key: found.key })
@@ -159,7 +150,6 @@ function NewVenueSheetContent({
     if (found.city !== undefined && shownCity.trim() === '') setCity(found.city)
   }
 
-  /** The pin put by hand: the address at that point fills the empty fields, when known. */
   function place(at: GeoPoint): void {
     setPin({ kind: 'hand', point: at })
     if (lookup.kind === 'searching') {

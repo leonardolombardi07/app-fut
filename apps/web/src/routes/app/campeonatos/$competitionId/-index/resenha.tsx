@@ -46,7 +46,6 @@ const awardWords: Record<CompetitionAward, { title: MessageKey; ballot: MessageK
   },
 }
 
-/** One line of the resenha's card: what it is, and who or how much. */
 function Fact({
   label,
   testId,
@@ -75,13 +74,8 @@ function leaders<Row>(
 }
 
 /**
- * The championship's resenha (C16.22), in the celebration register: how it
- * went by its numbers (the champion and the podium, the top scorer, the best
- * attack and defence) and the vote for its awards, the pelada's ranked ballot
- * about the whole championship. Voting opens when the championship ends;
- * until then each award says so. It closes by itself after `awardVoteDays`,
- * or when an organizer closes it (asked first: nothing reopens it); closed,
- * the card names who won each award and nobody votes.
+ * Closing the vote asks first: nothing reopens it (architecture.md 11 "The
+ * best of a championship").
  */
 export function Resenha({
   championship,

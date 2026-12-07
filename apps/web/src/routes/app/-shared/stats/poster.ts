@@ -1,29 +1,18 @@
 /*
- * A card as a picture: a 9:16 poster drawn on a canvas, the size a story
- * takes. Drawn by hand and not copied from the page, so it looks the same from
- * any screen and never depends on how the card happened to wrap. Colours and
- * faces come from the tokens the page already carries.
+ * A card as a 9:16 poster drawn on a canvas. Drawn by hand and not copied
+ * from the page, so it never depends on how the card happened to wrap.
  */
 
-/** What every poster says around its subject. */
 type Frame = {
-  /** The group's name, on top. */
   group: string
-  /** The period, at the bottom. */
   period: string
-  /** The product's name, at the bottom. */
   app: string
   title: string
 }
 
-/**
- * A face on a poster: the photo's address when there is one that may be
- * shown, else the initials on a disc. A photo that cannot be drawn (it fails
- * to load, or its server refuses to lend it to a canvas) falls back to them.
- */
+/** A photo that cannot be drawn (it fails to load, or its server refuses to lend it to a canvas) falls back to the initials. */
 export type PosterFace = { initials: string; photo?: string }
 
-/** One place on the team poster's pitch. */
 export type PosterPlace = { name: string; note: string; face?: PosterFace }
 
 export type Poster = Frame &
@@ -91,11 +80,10 @@ type Pen = {
   ctx: CanvasRenderingContext2D
   palette: Palette
   faces: Faces
-  /** The photos that loaded, by address. */
   photos: ReadonlyMap<string, HTMLImageElement>
 }
 
-/** A face as a disc centred on (x, y): the photo cropped square to fill it, else the initials. */
+/** A face as a disc centred on (x, y). */
 function disc(pen: Pen, face: PosterFace, x: number, y: number, radius: number): void {
   const { ctx, palette } = pen
   const photo = face.photo === undefined ? undefined : pen.photos.get(face.photo)
@@ -134,7 +122,7 @@ function disc(pen: Pen, face: PosterFace, x: number, y: number, radius: number):
   ctx.stroke()
 }
 
-/** Every photo the poster shows, loaded; those that fail are left out. */
+/** Photos that fail are left out. */
 async function loadPhotos(poster: Poster): Promise<Map<string, HTMLImageElement>> {
   const faces: (PosterFace | undefined)[] =
     poster.kind === 'award'
@@ -253,13 +241,11 @@ function frame(pen: Pen, poster: Frame): number {
   const { ctx, palette } = pen
   ctx.fillStyle = palette.stage
   ctx.fillRect(0, 0, width, height)
-  /* The stage card: a hard volt shadow behind it, as on the screen. */
   const shadow = 20
   ctx.fillStyle = palette.volt
   ctx.fillRect(margin + shadow, margin + shadow, width - 2 * margin, height - 2 * margin)
   ctx.fillStyle = palette.stage
   ctx.fillRect(margin, margin, width - 2 * margin, height - 2 * margin)
-  /* Broadcast scanlines. */
   ctx.globalAlpha = 0.04
   ctx.fillStyle = palette.text
   for (let y = margin; y < height - margin; y += 8) {
@@ -270,7 +256,6 @@ function frame(pen: Pen, poster: Frame): number {
   ctx.lineWidth = 4
   ctx.strokeRect(margin, margin, width - 2 * margin, height - 2 * margin)
 
-  /* Bottom: the period on the left, the product on the right. */
   const foot = height - margin - pad
   ctx.fillStyle = palette.line
   ctx.fillRect(left, foot - 96, inner, 4)
@@ -286,7 +271,6 @@ function frame(pen: Pen, poster: Frame): number {
   ctx.textAlign = 'left'
   ctx.fillText(clip(ctx, poster.period.toUpperCase(), inner - taken), left, foot - 4)
 
-  /* Top: the group, then what the poster is about. */
   teletext(pen, 56)
   let y = block(
     pen,
@@ -306,7 +290,7 @@ const bottom = height - margin - pad - 96 - 48
 
 function award(pen: Pen, poster: Extract<Poster, { kind: 'award' }>, top: number): void {
   const { ctx, palette } = pen
-  /* The number stands on the footer, the explanation above it, the names on top. */
+  /* Laid out from the footer up. */
   body(pen, 44)
   const detail = wrap(ctx, poster.detail, inner).slice(0, 4)
   const detailTop = bottom - detail.length * 44 * 1.3
@@ -321,7 +305,6 @@ function award(pen: Pen, poster: Extract<Poster, { kind: 'award' }>, top: number
   const valueBottom = detailTop - 16
   ctx.fillText(value.lines[0] ?? '', left, valueBottom)
 
-  /* The faces on top, in a row: large for one or two, smaller for a group. */
   const faces = (poster.faces ?? []).slice(0, 4)
   let namesTop = top
   if (faces.length > 0) {
@@ -336,7 +319,6 @@ function award(pen: Pen, poster: Extract<Poster, { kind: 'award' }>, top: number
     namesTop = top + radius * 2 + 40
   }
 
-  /* The names take what is left: as large as fits the room, in width and in height. */
   const room = valueBottom - value.size - 24 - namesTop
   const text = poster.names.toUpperCase()
   let names = fit(pen, stencil, text, inner, 64, 64, Math.max(1, Math.floor(room / 61)))
@@ -363,7 +345,6 @@ function team(pen: Pen, poster: Extract<Poster, { kind: 'team' }>, top: number):
 
   const pitchBottom = detailTop - 40
   const tall = pitchBottom - top
-  /* Mown bands across the pitch. */
   const bands = 8
   for (let band = 0; band < bands; band++) {
     ctx.fillStyle = band % 2 === 0 ? palette.pitch : palette.stripe
@@ -382,7 +363,6 @@ function team(pen: Pen, poster: Extract<Poster, { kind: 'team' }>, top: number):
   rows.forEach((row, rowIndex) => {
     const cell = (inner - 40) / row.length
     const centre = top + 40 + rowHeight * rowIndex + rowHeight / 2
-    /* The face above the name; the pair is centred on the row. */
     const radius = Math.max(24, Math.min(80, rowHeight * 0.27, cell / 2 - 16))
     const hasFace = row.some((place) => place.face !== undefined)
     const middle = hasFace ? centre + radius * 0.7 : centre
@@ -426,7 +406,6 @@ function team(pen: Pen, poster: Extract<Poster, { kind: 'team' }>, top: number):
 
 function summary(pen: Pen, poster: Extract<Poster, { kind: 'summary' }>, top: number): void {
   const { ctx, palette } = pen
-  /* The face on the left, the name beside it, centred on it. */
   const radius = poster.face === undefined ? 0 : 110
   const nameLeft = poster.face === undefined ? 0 : radius * 2 + 40
   const name = fit(pen, stencil, poster.name.toUpperCase(), inner - nameLeft, 160, 80, 2)
@@ -488,7 +467,6 @@ function duel(pen: Pen, poster: Extract<Poster, { kind: 'duel' }>, from: number)
   const detailTop = bottom - rule.lines.length * rule.size * 1.3
   block(pen, rule.lines, detailTop, rule.size, palette.muted, 1.3)
 
-  /* A face and a name on each edge, the count between them below. */
   if (poster.leftFace !== undefined || poster.rightFace !== undefined) {
     const radius = 110
     if (poster.leftFace !== undefined)

@@ -1,10 +1,6 @@
 import { z } from 'zod'
 
-/*
- * What the Você tab shows: the summary, or the games one by one. In the
- * address (`?ver=jogos`) so the list can be linked; the summary is left out.
- * Apart from the view: the route reads it for its address (see `profile-tab.ts`).
- */
+/* In the address so the games list can be linked; apart from the view, for the route's schema. */
 export const YouView = z.enum(['resumo', 'jogos'])
 export type YouView = z.infer<typeof YouView>
 

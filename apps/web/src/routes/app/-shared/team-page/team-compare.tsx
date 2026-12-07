@@ -20,10 +20,7 @@ import { teamFacts } from './team-details'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * The other teams of the day, to see one beside this team. Kept in the
- * address, so the pair can be shared and Back undoes the choice.
- */
+/** Kept in the address, so the pair can be shared. */
 export function CompareWith({
   place,
   team,
@@ -35,7 +32,6 @@ export function CompareWith({
   team: BoardTeam
   teams: readonly BoardTeam[]
   compared: TeamId | undefined
-  /** The tab open, kept across the switch. */
   tab?: TeamTab | undefined
 }) {
   const intl = useIntl()
@@ -85,23 +81,16 @@ export function CompareWith({
 type Row = {
   key: string
   label: MessageKey
-  /** How each team reads, for the screen. */
   values: readonly [string, string]
-  /** What is compared: higher leads. `null`: not known for that team. */
+  /** Higher leads. `null`: not known for that team. */
   scores: readonly [number | null, number | null]
 }
 
-/** Which side leads a row, if either. */
 function leaderOf([a, b]: readonly [number | null, number | null]): 0 | 1 | undefined {
   if (a === null || b === null || a === b) return undefined
   return a > b ? 0 : 1
 }
 
-/**
- * Two teams' numbers side by side: their level, their strength per group of
- * attributes and how well they know each other. The better of each row is
- * marked in its team's colours, with its word for screen readers.
- */
 export function TeamComparison({
   teams,
   day,
@@ -217,12 +206,7 @@ export function TeamComparison({
   )
 }
 
-/**
- * Pick two players, from this team or from both compared, and see them side by
- * side: lightly here, the main numbers with the better marked; fully in the
- * panel beside the screen, a tap away. From there each one's own view is a
- * tap on their name.
- */
+/** Two players side by side: lightly here, fully in the panel beside the screen. */
 export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; day: TeamPageData }) {
   const peek = usePeek()
   const teamName = useTeamName()

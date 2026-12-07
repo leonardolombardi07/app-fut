@@ -20,11 +20,7 @@ import { buzz } from '../../../../-shared/match/buzz'
 import { CourtCostSheet } from './court-cost-sheet'
 import { DayMatches } from './day-matches'
 
-/**
- * Step 4. Review and fix the day's data, who still owes, and the handoff to
- * the recap. The numbers of the day are the recap's; here the organizer
- * checks what was logged while everyone is still around to ask.
- */
+/** Step 4: the organizer checks what was logged while everyone is still around to ask. */
 export function WrapStep({
   day,
   group,
@@ -33,7 +29,6 @@ export function WrapStep({
 }: {
   day: SessionDay
   group: Group
-  /** Back to the list of who came, to mark who missed. */
   onPresence: () => void
   onFinished: () => void
 }) {
@@ -49,7 +44,7 @@ export function WrapStep({
   const [split, setSplit] = useState(false)
   const [pricing, setPricing] = useState(false)
   const ledger = useLedger(group.id)
-  /* Once the court expense stands in the caixa it is the record: the value is no longer edited here. */
+  /* Once the court expense stands in the caixa it is the record: the value is not edited here. */
   const recorded = useMemo(
     () =>
       effectiveEntries(ledger).some(
@@ -114,11 +109,7 @@ export function WrapStep({
       </section>
 
       <DayTableCard table={play.table} sessionId={sessionId} pages={teamPages} />
-      {/*
-        A match left out is added here, while everyone is still around:
-        "Nova partida" first, as everywhere a match is added (C15.11),
-        outlined: finishing the day is this step's filled button.
-      */}
+      {/* Outlined: finishing the day is this step's filled button. */}
       <section className="@container flex flex-col gap-2" data-testid="wrap-record">
         <NewMatchWay onClick={recording.match} quiet />
         <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">

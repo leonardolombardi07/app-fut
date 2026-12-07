@@ -34,11 +34,6 @@ import { cn } from '@/lib/cn'
 import { nameOf, type Squad } from '../use-squad'
 import { type TeamNamer } from '@/lib/team-label'
 
-/*
- * How each kind of line looks and reads, wherever a match shows it: the
- * timeline, the header's summary, the pickers that log one.
- */
-
 /** What a mark stands for, apart from who and when. */
 export type Look =
   | { type: 'goal'; penalty: boolean }
@@ -62,7 +57,7 @@ export const momentIcons: Record<MomentKind, LucideIcon> = {
 
 const sizes = { sm: 'size-4', base: 'size-5' } as const
 
-/** The icon of a line. Decorative: the words beside it say the same. */
+/** Decorative: the words beside it say the same. */
 export function LookIcon({ look, size = 'base' }: { look: Look; size?: keyof typeof sizes }) {
   const box = sizes[size]
   switch (look.type) {
@@ -129,7 +124,6 @@ export function lookOf(event: PlayEvent): Look {
   }
 }
 
-/** The look in words, for a screen reader beside an icon or a picker's label. */
 export function lookLabel(intl: IntlShape, look: Look): string {
   switch (look.type) {
     case 'goal':
@@ -145,10 +139,7 @@ export function lookLabel(intl: IntlShape, look: Look): string {
   }
 }
 
-/**
- * A line in words: what happened, and who else took part. `person` draws each
- * name, so a screen can make them links to the player; plain names otherwise.
- */
+/** `person` draws each name, so a screen can make them links to the player. */
 export function describe(
   intl: IntlShape,
   context: {
@@ -156,7 +147,6 @@ export function describe(
     match: Pick<Match, 'homeTeamId' | 'awayTeamId'>
     home: TeamSheet
     away: TeamSheet
-    /** Words for a side: `useTeamName()`. */
     teamName: TeamNamer
     /** Goals as claims credited them. */
     credited: ReadonlyMap<string, GoalEvent>

@@ -14,9 +14,8 @@ import { newId } from '@/lib/data'
 import { customPlaystyleIcons } from './playstyle-picker'
 
 /**
- * A playstyle in the group's own words: a name, a line about it and an icon.
  * Kept with a button, unlike the catalog's chips: a half-typed name is not a
- * playstyle yet. `current` edits one that exists; without it a new one is made.
+ * playstyle yet.
  */
 export function PlaystyleSheet({
   open,

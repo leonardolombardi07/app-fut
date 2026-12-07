@@ -8,10 +8,9 @@ import { categoryIcon } from './model'
 const Icon = categoryIcon.court
 
 /**
- * The price set when the pelada was marked, before it is money: a line in the
- * pelada's expenses that says what each one will carry, recorded among those
- * present when the day is finished. Derived, never stored, and outside every
- * total, since nothing has moved yet. Dashed so it never reads as an entry.
+ * The price set when the pelada was marked, before it is money. Derived, never
+ * stored, and outside every total, since nothing has moved yet. Dashed so it
+ * never reads as an entry.
  */
 export function PlannedCourt({
   amount,
@@ -31,7 +30,6 @@ export function PlannedCourt({
   const index = among.indexOf(viewer)
   const mine = index === -1 ? undefined : shares[index]
   return (
-    /* Laid out by its own width, like the list it heads. */
     <div className="@container/planned">
       <div
         className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-3 @lg/planned:flex-row @lg/planned:items-center"
@@ -41,7 +39,6 @@ export function PlannedCourt({
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text">
             <Icon aria-hidden="true" className="size-5" />
           </span>
-          {/* The title shares its line with the amount only; the details wrap beneath. */}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate font-semibold">

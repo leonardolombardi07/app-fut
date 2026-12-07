@@ -24,7 +24,6 @@ import {
 import { useCompetitionSquad } from './competition-squad'
 import { gameDeciders } from './game-deciders'
 
-/** What a game already says about how it was settled, as the fields' draft. */
 function draftOf(match: Match, events: readonly MatchEvent[]): DeciderDraft {
   const period = extraTimeOf(events)
   const decider = deciderOf(match, events)
@@ -58,11 +57,8 @@ function draftOf(match: Match, events: readonly MatchEvent[]): DeciderDraft {
 }
 
 /**
- * "Desempate", for an organizer, on a finished game that something may
- * settle (design/match-deciders.md section 3.4): extra time, the shoot-out's
- * score or kicks, or only who went through. Open while a level game (or a
- * tie's level aggregate) waits for it, behind "Editar desempate" once said.
- * Saved together, confirmed; a new shoot-out replaces the earlier one.
+ * design/match-deciders.md section 3.4. Saved together, confirmed; a new
+ * shoot-out replaces the earlier one.
  */
 export function Decider({ championship, match }: { championship: Championship; match: Match }) {
   const intl = useIntl()

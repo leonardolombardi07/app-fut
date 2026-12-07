@@ -84,7 +84,6 @@ export const playstyleIcons: Record<Playstyle, LucideIcon> = {
   sweeperKeeper: Footprints,
 }
 
-/** How each icon a group can pick for its own playstyle is drawn. */
 export const customPlaystyleIcons: Record<PlaystyleIcon, LucideIcon> = {
   star: Star,
   sparkles: Sparkles,
@@ -135,7 +134,6 @@ export const customPlaystyleIcons: Record<PlaystyleIcon, LucideIcon> = {
   music: Music,
 }
 
-/** The icon of any playstyle: the catalog's own, or the one the group picked. */
 export function playstyleIconOf(playstyle: AnyPlaystyle): LucideIcon {
   return isCustomPlaystyle(playstyle)
     ? customPlaystyleIcons[playstyle.icon]
@@ -143,11 +141,8 @@ export function playstyleIconOf(playstyle: AnyPlaystyle): LucideIcon {
 }
 
 /**
- * Toggle chips: the player's own playstyles first, then the catalog with the
- * position's usual ones ahead. Full means pick one off first. Controlled: the
- * caller decides whether a tap is a live write or part of a person not added
- * yet. With `onCreate`, a last chip opens the form for a playstyle of the
- * group's own.
+ * Full means pick one off first. Controlled: the caller decides whether a tap
+ * is a live write or part of a person not added yet.
  */
 export function PlaystylePicker({
   position,

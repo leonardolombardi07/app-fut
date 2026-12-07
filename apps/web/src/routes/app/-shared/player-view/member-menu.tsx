@@ -7,10 +7,9 @@ import { removeMember, useStanding, useViewer } from '@/lib/data'
 import { ConfirmDelete, MoreMenu } from '../confirm-delete'
 
 /**
- * The "more" button beside a player's name, in the panel and on the profile:
- * the rare things an organizer does about the member, such as taking them out
- * of the group. It asks first; the change history can bring them back. Not
- * shown to anyone who could not do any of it, nor for oneself.
+ * Taking a member out asks first; their games and money stay, and they can be
+ * brought back in. Not shown to anyone who could not do any of it, nor for
+ * oneself.
  */
 export function MemberMenu({
   groupId,

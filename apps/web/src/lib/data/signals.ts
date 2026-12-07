@@ -6,14 +6,10 @@ import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
 import { changesPath } from './wire'
 
 /*
- * Realtime, as docs/architecture.md section 9 has it: a signal says which
- * resources changed and never carries data. The client reads them again
- * through the API.
- *
- * In the prototype a BroadcastChannel stands in, which reaches the other tabs
- * and windows of this browser. With the real API the page asks the change
- * feed every little while (docs/backend.md: interim, until a sync engine).
- * Either way only `subscribe` knows which.
+ * Realtime (architecture.md 9): a signal names the resources that changed and
+ * carries no data. The prototype uses a BroadcastChannel (this browser's other
+ * tabs); the real API polls the change feed, an interim step (docs/backend.md
+ * "Shape"). Only `subscribe` knows which.
  */
 
 const channelName = 'mock:signals'
@@ -21,7 +17,7 @@ const Signal = z.array(z.enum(resourceNames))
 
 let channel: BroadcastChannel | undefined
 
-/*
+/**
  * One object for both directions: a channel never delivers to the object that
  * posted, so a tab does not read again after each of its own optimistic writes.
  */
@@ -30,7 +26,6 @@ function openChannel(): BroadcastChannel {
   return channel
 }
 
-/** The mock backend's `SignalPublisher`. */
 export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
@@ -42,7 +37,6 @@ const signedInEvery = 1_500
 const visitorEvery = 5_000
 
 /**
- * The real API's change feed, asked again and again from the change cursor.
  * It never names what this page wrote itself (the server leaves out changes
  * by the same client id), so an optimistic command is not read back.
  */
@@ -113,9 +107,8 @@ const gatherFor = 60
 let listening = false
 
 /**
- * Keep this client up to date with everyone else's changes, from now until the
- * page goes. Safe to call many times. It must run before the first read
- * (`warm`, `DataBoundary`, `DataGate`), so nothing that changes while loading is missed.
+ * Safe to call many times. It must run before the first read (`warm`,
+ * `DataBoundary`, `DataGate`), so nothing that changes while loading is missed.
  */
 export function startRealtime(): void {
   /* Rendering on the server has nobody to hear from. */

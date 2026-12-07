@@ -21,53 +21,33 @@ type SheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  /** Small caps above the title, e.g. what kind of thing this is. */
   kicker?: string
-  /**
-   * One line under the title, when the title alone is not enough to act: a
-   * question's body, who or what it is about. An explanation goes in `help`.
-   */
+  /** One line, when the title alone is not enough to act. An explanation goes in `help`. */
   description?: string
-  /** What the sheet is for or how it works, behind a "?" beside the title. */
   help?: string
-  /** Controls at the right of the title, before the close button. */
+  /** Before the close button. */
   actions?: ReactNode
-  /**
-   * Details shown in a sheet (a side panel on a phone): a link inside may open
-   * its target over it, as the side panel would, instead of following the link.
-   */
+  /** A link inside may open its target over it, as the side panel would. */
   openOver?: boolean
-  /** For what needs two columns on a wide screen. */
   size?: 'base' | 'wide'
-  /**
-   * `full`: the whole screen on a phone, for filters and view options, which
-   * are a place of their own rather than a quick question. A centred dialog
-   * from tablet width up either way.
-   */
+  /** `full`: the whole screen on a phone, for filters and view options. */
   phone?: 'sheet' | 'full'
   labels: { close: string }
   /** Left out for a question whose answers are all in the footer. */
   children?: ReactNode
-  /**
-   * The main action and its alternatives. Pinned below the scrolling body, so
-   * it stays in sight however long the content is. Content that owns the
-   * state its actions need renders them with `SheetFooter` instead.
-   */
+  /** Content that owns the state its actions need renders them with `SheetFooter` instead. */
   footer?: ReactNode
-  /** Where focus lands on opening, when it is not the first control (the close button). */
+  /** When it is not the first control (the close button). */
   initialFocus?: RefObject<HTMLElement | null>
   testId?: string
 }
 
-/** Tells the nearest `WhileOpen` that a modal inside it has finished closing. */
 const Settled = createContext<(() => void) | undefined>(undefined)
 
 /**
- * Renders a modal and whatever reads data for it only from the first time it
- * opens, and drops them again once it has finished closing, so its closing
- * animation still plays. A screen with many sheets then pays for none of them
- * until one is used. A sheet inside that never closes keeps them mounted, as
- * before.
+ * Mounts a modal from its first opening and drops it once it has finished
+ * closing, so the closing animation still plays. A sheet inside that never
+ * reports its close keeps it mounted.
  */
 export function WhileOpen({ open, children }: { open: boolean; children: ReactNode }) {
   const [state, setState] = useState({ open, mounted: open })
@@ -79,10 +59,7 @@ export function WhileOpen({ open, children }: { open: boolean; children: ReactNo
   return state.mounted || open ? <Settled value={settle}>{children}</Settled> : null
 }
 
-/**
- * For a modal built on `Dialog.Root` directly: give the result to its
- * `onOpenChangeComplete`, so a `WhileOpen` around it unmounts once it has closed.
- */
+/** For a modal built on `Dialog.Root` directly, so a `WhileOpen` around it unmounts. */
 export function useOpenChangeComplete(): (open: boolean) => void {
   const settle = use(Settled)
   return function onOpenChangeComplete(open) {
@@ -91,10 +68,9 @@ export function useOpenChangeComplete(): (open: boolean) => void {
 }
 
 /**
- * A heavy sheet whose code loads on demand: not with the screen, but as a
- * pointer, a finger or focus comes to what opens it (spread `intent` on the
- * trigger), or at the latest when it opens. It is drawn only while open, as
- * with `WhileOpen`. Declare it once, at module scope.
+ * Code loads as a pointer, a finger or focus comes to what opens it (spread
+ * `intent` on the trigger), or at the latest when it opens. Declare it once,
+ * at module scope.
  */
 export function lazySheet<Props extends { open: boolean }>(
   load: () => Promise<ComponentType<Props>>,
@@ -117,28 +93,17 @@ export function lazySheet<Props extends { open: boolean }>(
   }
 }
 
-/** Where `SheetFooter` puts its actions: the open sheet's footer. */
 const FooterSlot = createContext<HTMLElement | null>(null)
 
-/**
- * Actions for the footer of the sheet this renders in, for content that keeps
- * the state they act on (a form below the sheet). A submit button here sits
- * outside the form's markup, so it names the form with `form`.
- */
+/** A submit button here sits outside the form's markup, so it names the form with `form`. */
 export function SheetFooter({ children }: { children: ReactNode }) {
   const slot = use(FooterSlot)
   return slot === null ? null : createPortal(children, slot)
 }
 
 /**
- * A panel that slides up from the bottom edge, reachable by thumb. From tablet
- * width up it comes in from the right edge, as tall as the window, so the page
- * it came from stays in sight beside it. Only a question with no body (all of
- * it in the footer) is a centred dialog there. Placed by insets and margins,
- * never by a transform at rest, which would capture anything `fixed` inside it.
- *
- * Every sheet has a close button in its header and keeps its footer in view:
- * only the body between them scrolls.
+ * Placed by insets and margins, never by a transform at rest, which would
+ * capture anything `fixed` inside it.
  */
 export function Sheet({
   open,
@@ -222,7 +187,6 @@ export function Sheet({
               <X aria-hidden="true" />
             </IconButton>
           </div>
-          {/* A failure of what is done in here shows in here, under the header. */}
           <ToastAnchor />
           {children === undefined ? (
             <div className="h-3 shrink-0" />

@@ -2,10 +2,8 @@ import { type GamesBound, type GamesFilter } from '@repo/domain'
 import { z } from 'zod'
 
 /*
- * The peladas filter in the address, so a shared card opens on the same
- * rankings: `min-max`, each end a number of peladas (`5`) or a share of the
- * period's (`50p`), either one left out. `50p` is half or more, `-10` ten or
- * fewer, `5-50p` both. Without it the minimum is the default one.
+ * The peladas filter in the address: `min-max`, each end a number of peladas
+ * (`5`) or a share of the period's (`50p`), either one left out.
  */
 
 const bound = '[0-9]{1,3}p?'

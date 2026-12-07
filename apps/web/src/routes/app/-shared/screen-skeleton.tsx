@@ -4,21 +4,17 @@ import { cn } from '@/lib/cn'
 import { GroupMark, type GroupLook } from './group-mark'
 
 /*
- * What a screen shows while its own reads arrive: the frame of `Screen` (a
- * header of the same height, the same paddings) and blocks shaped like the
- * screen's body, so nothing moves when the real one replaces it. Reads no
- * data: whatever it shows is handed to it.
+ * The frame of `Screen` (a header of the same height, the same paddings), so
+ * nothing moves when the real one replaces it. Reads no data.
  */
 
 const bar = 'block animate-pulse rounded bg-surface-muted'
 const block = 'block animate-pulse rounded-2xl bg-surface-muted'
 
-/** A pulsing bar standing in for a line of text or a control. */
 export function Bar({ className }: { className: string }) {
   return <span className={cn(bar, className)} />
 }
 
-/** A pulsing block standing in for a card. */
 export function Block({ className }: { className: string }) {
   return <span className={cn(block, className)} />
 }
@@ -28,9 +24,8 @@ export function ScreenSkeleton({
   title,
   children,
 }: {
-  /** The group the screen belongs to, when already known: its mark and name lead the header. */
   group?: GroupLook | undefined
-  /** The screen's title, when it does not depend on what is loading. */
+  /** When it does not depend on what is loading. */
   title?: string | undefined
   /** Blocks shaped like the screen's body; a generic column of cards without. */
   children?: ReactNode
@@ -73,16 +68,12 @@ export function ScreenSkeleton({
   )
 }
 
-/**
- * The frame of `SessionHub` (a pelada's pages) while their reads arrive: the
- * header with its title and facts, the areas as chips, then the day's cards.
- */
+/** The frame of `SessionHub` (a pelada's pages). */
 export function HubSkeleton({
   group,
   title,
 }: {
   group?: GroupLook | undefined
-  /** The pelada's name or date, when already known. */
   title?: ReactNode
 }) {
   return (
@@ -108,7 +99,6 @@ export function HubSkeleton({
                 <Bar className="my-0.5 h-3 w-56 max-w-full" />
               </div>
             </div>
-            {/* The areas: chips from a tablet up, the bottom bar below. */}
             <div className="hidden gap-1.5 overflow-hidden px-4 md:flex @2xl/hub:px-8 @6xl/hub:px-0">
               {Array.from({ length: 5 }, (_, index) => (
                 <Bar key={index} className="h-9 w-24 shrink-0 rounded-full" />
@@ -143,17 +133,13 @@ export function HubSkeleton({
   )
 }
 
-/**
- * Whichever frame the screen at this address has, before anything about it
- * is known: the shell's fallback, so the frame does not change on arrival.
- */
+/** The shell's fallback, so the frame does not change on arrival. */
 export function SkeletonFor({ pathname }: { pathname: string }) {
   /* The board and the scoreboard own the whole screen, with no hub. */
   const hub = pathname.startsWith('/app/pelada/') && !/\/(campo|placar)$/.test(pathname)
   return hub ? <HubSkeleton /> : <ScreenSkeleton />
 }
 
-/** A screen's body when its shape is not known: a few cards. */
 export function CardsSkeleton() {
   return (
     <>
@@ -164,7 +150,7 @@ export function CardsSkeleton() {
   )
 }
 
-/** A section's title over its content, as `Section` lays them out. */
+/** As `Section` lays them out. */
 export function SectionSkeleton({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">

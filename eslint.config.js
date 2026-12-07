@@ -3,15 +3,13 @@ import formatjs from 'eslint-plugin-formatjs'
 import tseslint from 'typescript-eslint'
 
 /*
- * In flat config, a later block that sets the same rule REPLACES the earlier
- * options for the files it matches. Each file set therefore gets exactly one
- * entry per rule, built from the lists below.
+ * A later block that sets the same rule REPLACES the earlier options for the
+ * files it matches, so each file set gets exactly one entry per rule.
  */
 
-/** No package may import from an app. */
 const appImports = { group: ['**/apps/**', '@repo/web'], message: 'Packages never import an app.' }
 
-/** @repo/domain is pure (docs/architecture.md section 3). */
+/** @repo/domain is pure (architecture.md 3 "Repository"). */
 const impureForDomain = {
   group: [
     'react',
@@ -31,7 +29,6 @@ const impureForDomain = {
   message: '@repo/domain is pure: no framework, database, network or Node imports.',
 }
 
-/** Components never write to collections; they call commands from @/lib/data. */
 const collectionInternals = {
   group: ['@/lib/data/collections', '**/lib/data/collections'],
   message: 'Read with the hooks and write with the commands exported from @/lib/data.',
@@ -42,7 +39,7 @@ const defaultExport = {
   message: 'Named exports only (AGENTS.md).',
 }
 
-/** UI code uses semantic design tokens only (docs/architecture.md section 12). */
+/** UI code uses semantic design tokens only (architecture.md 12 "Quality gate"). */
 const rawColour = String.raw`#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(`
 const arbitraryValue = String.raw`[a-z]-\[[^\]]+\]`
 const paletteClass = String.raw`\b(bg|text|border|outline|ring|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-(black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)(-[0-9]{2,3})?\b`

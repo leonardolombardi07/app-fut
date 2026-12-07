@@ -19,63 +19,40 @@ const widths = { form: 'mx-auto max-w-2xl', wide: '' } as const
 
 type ScreenProps = {
   title: string
-  /** Shown above the title in small caps. Without it, the group's name is. */
+  /** Without it, the group's name. */
   kicker?: string | undefined
   /**
-   * The group the screen belongs to: its mark leads the header and its name is
-   * the kicker unless one is given. The header itself is the same in every
-   * group: a group's colour is on its mark, never on the chrome. Left out, the
-   * screen is the person's or the app's. With its `id`, and no way back, the
-   * header is also where its people switch group.
+   * A group's colour is on its mark, never on the chrome. With its `id`, and
+   * no way back, the header is also where its people switch group.
    */
   group?: (GroupLook & { id?: GroupId }) | null | undefined
-  /** What leads the header of a screen with no group, such as the person's avatar. */
+  /** What leads the header of a screen with no group. */
   mark?: ReactNode
-  /**
-   * Where the back arrow goes when there is no earlier screen to return to;
-   * otherwise it returns to that screen. Top-level screens have none.
-   */
+  /** Only when there is no earlier screen to return to. Top-level screens have none. */
   back?: Pick<LinkProps, 'to' | 'params' | 'search'>
-  /**
-   * The paths the back arrow leaves in one step, however many of them were
-   * opened since (`BackLink`'s `leave`), such as every page of one team.
-   */
+  /** `BackLink`'s `leave`. */
   leave?: string
-  /**
-   * The screen is also on the desktop rail, so from tablets up the rail is the
-   * way out and the back arrow only shows on phones.
-   */
+  /** The screen is also on the desktop rail, the way out from tablets up. */
   backOnPhone?: boolean
-  /** Controls at the right edge of the header. */
   actions?: ReactNode
   children: ReactNode
-  /** `form` for one column to read or fill in; otherwise a screen uses the room it is given. */
   width?: keyof typeof widths
   /**
-   * From desktop width up, the screen is exactly as tall as the window and the
-   * page itself never scrolls: its columns (panes beside a main column) each
-   * scroll on their own. Phones keep the one scrolling page.
+   * From desktop width up the page never scrolls: its panes each scroll on
+   * their own. Phones keep the one scrolling page.
    */
   columns?: boolean
   /**
    * Once the screen's own heading has scrolled away, what stands in the
-   * header's place instead, such as the tab being read and its filters. It
-   * covers the header rather than replacing it, so nothing below it moves.
+   * header's place. It covers the header rather than replacing it, so nothing
+   * below it moves.
    */
   condensed?: ReactNode
-  /**
-   * Off for a page one step under an area that is worked on, such as a match:
-   * a phone then shows no bottom bar under it (styles.css, `data-no-bar`).
-   */
+  /** Off: a phone shows no bottom bar under it (styles.css, `data-no-bar`). */
   bottomBar?: boolean
   className?: string
 }
 
-/**
- * The frame every signed-in screen shares: a header and a scrolling column.
- * A group's screens lead with that group's mark and name, the same way in
- * every group; everything else leads with the person's or nothing.
- */
 export function Screen({
   title,
   kicker,
@@ -104,7 +81,6 @@ export function Screen({
         <div className="border-b border-border bg-surface">
           <header
             data-testid="screen-header"
-            /* Full width at every size: the title holds the left edge and the controls the right. */
             className={cn(
               'flex min-h-16 w-full items-center gap-2 px-4 @2xl/screen:px-8',
               group && '@2xl/screen:gap-3',
@@ -136,14 +112,12 @@ export function Screen({
                       {above}
                     </p>
                   )}
-                  {/* A long title takes a second line on a phone instead of being cut. */}
                   <h1 className="line-clamp-2 font-display text-xl leading-tight break-words uppercase sm:text-2xl">
                     {title}
                   </h1>
                 </div>
               </div>
             </div>
-            {/* A group's hubs offer an organizer's quick actions wherever they are. */}
             {group?.id !== undefined && back === undefined ? (
               <QuickActionsMenu groupId={group.id} />
             ) : null}
@@ -171,7 +145,6 @@ export function Screen({
       >
         {children}
       </main>
-      {/* A page that scrolls as a whole, with a header that scrolls away, gets a way back up. */}
       {columns || condensed !== undefined ? null : <ScrollTop />}
     </div>
   )
@@ -180,11 +153,8 @@ export function Screen({
 const kickerClass = 'truncate text-xs font-semibold tracking-wide text-text-muted uppercase'
 
 /**
- * The kicker of a group's top-level screen. For anyone in the group it is the
- * switcher, in one group or in many (the sheet also leads to a new group and
- * to finding one), and its target covers the whole identity (mark, name and
- * title) while the title stays a heading outside the button. Someone looking
- * in from outside has nothing of theirs here to switch from.
+ * For anyone in the group, the switcher, even in one group. Its target covers
+ * mark, name and title while the title stays a heading outside the button.
  */
 function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
   const viewer = useViewer()
@@ -232,7 +202,6 @@ function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
   )
 }
 
-/** A titled group of content inside a screen. */
 export function Section({
   id,
   title,
@@ -240,12 +209,10 @@ export function Section({
   action,
   children,
 }: {
-  /** An anchor a link can land on (`#id`); kept clear of the sticky header when it does. */
+  /** An anchor, kept clear of the sticky header. */
   id?: string
   title: string
-  /** An explanation of the whole section behind a "?" beside its title. */
   help?: string
-  /** A link or button aligned with the title, e.g. "Ver tudo". */
   action?: ReactNode
   children: ReactNode
 }) {
@@ -280,9 +247,8 @@ function subscribePhone(listener: () => void): () => void {
 }
 
 /**
- * A screen's main action in its header. On a phone it is a round icon with
- * its words as the tooltip and as hidden text, so the title beside it keeps
- * the width; from tablets up it shows its words beside the icon.
+ * On a phone a round icon with its words as the tooltip and as hidden text,
+ * so the title beside it keeps the width.
  */
 export function HeaderAction({
   icon,
@@ -295,7 +261,7 @@ export function HeaderAction({
   icon: ReactNode
   label: string
   onClick: () => void
-  /** As a pointer, a finger or focus comes to it: to fetch what it opens ahead of the press. */
+  /** To fetch what it opens ahead of the press. */
   onIntent?: () => void
   variant?: ButtonVariant
   testId?: string

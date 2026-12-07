@@ -7,24 +7,21 @@ import { reportFailure } from './errors'
 import { beginWrite, inOrder } from './write-queue'
 
 /*
- * How a command leaves this client. Two styles, on purpose:
+ * Two write styles (architecture.md 9), through one queue so the API sees
+ * commands in the order they were made:
  *
  * - Confirmed first (default): wait for the API, then read back what it
- *   touched. Money, trust and anything with rules; nothing shows before it is true.
- * - Optimistic (session-day events, presence, team management and the live
- *   edits of attributes): the rows are written locally at once, identical to
- *   what the API stores, then sent.
- *
- * Both go through one queue, so the API sees them in the order they were made.
+ *   touched. Nothing shows before it is true.
+ * - Optimistic: the rows are written locally at once, then sent, and never
+ *   read back on success. For match events and presence the local row is
+ *   exactly the row the API stores.
  */
 
-/** How long a command may go unanswered before it counts as failed. */
 const answerWithin = 20_000
 
 /**
- * Rejects if `request` has not settled in time. Commands go one at a time, so
- * a request that never answers would hold back every write after it without
- * a word: it fails as a lost connection instead, and the queue moves on.
+ * Commands go one at a time, so a request that never answers would hold back
+ * every write after it: it fails as a lost connection instead.
  */
 function answered(
   request: (gaveUp: () => boolean) => Promise<void>,
@@ -51,7 +48,6 @@ function answered(
   })
 }
 
-/** How many times a command is sent before its failure is believed. */
 const tries = 3
 const retryAfter = 400
 
@@ -112,12 +108,8 @@ async function deliver<Name extends CommandName>(
     return true
   } catch (error) {
     reportFailure(error)
-    /* The notice speaks to the person; this keeps what the API said, for whoever looks into it. */
     console.error(`Command "${name}" failed`, error)
-    /*
-     * Replace whatever is on screen with what the API really has. A conflict or
-     * a missing row means this client's picture is stale, so everything reloads.
-     */
+    /* A conflict or a missing row means this client's picture is stale, so everything reloads. */
     const stale =
       error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
     await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
@@ -135,9 +127,8 @@ export function send<Name extends CommandName>(
 }
 
 /**
- * Optimistic: `write` puts the rows on screen now, and the command follows.
- * `shown` resolves when they are on screen, `saved` when the API has answered.
- * A refusal reads the truth back.
+ * `shown` resolves when the rows are on screen, `saved` when the API has
+ * answered. A refusal reads the truth back.
  */
 export function sendOptimistic<Name extends CommandName>(
   name: Name,

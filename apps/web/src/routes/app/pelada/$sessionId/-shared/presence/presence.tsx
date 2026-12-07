@@ -6,10 +6,7 @@ import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 const shownFaces = 5
 
-/**
- * The way into the list of who is going: a few faces and one line of text.
- * The list itself opens beside the screen, so the overview keeps its room for the day.
- */
+/** The list itself opens beside the screen, so the overview keeps its room for the day. */
 export function PresenceButton({
   roster,
   players,
@@ -62,7 +59,6 @@ export function PresenceButton({
   )
 }
 
-/** How many of the group have said nothing yet. */
 export function unansweredCount(roster: Roster, memberships: readonly Membership[]): number {
   const answered = new Set(
     [...roster.confirmed, ...roster.waitlist, ...roster.out].map((row) => row.playerId),

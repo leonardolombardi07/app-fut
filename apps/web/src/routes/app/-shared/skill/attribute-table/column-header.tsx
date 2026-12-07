@@ -50,7 +50,6 @@ function factSortLabels(fact: Fact) {
   }
 }
 
-/** What each way of sorting is called: scores go best or worst first, names A to Z. */
 function sortLabels(info: ColumnInfo) {
   switch (info.kind) {
     case 'player':
@@ -90,17 +89,15 @@ function hideableId(info: ColumnInfo): HideableColumnId | undefined {
   }
 }
 
-/** The column's id where it has a filter of its own: a position or a score. */
 function filterableId(info: ColumnInfo): ScoreColumnId | 'position' | undefined {
   const id = hideableId(info)
   return id === undefined || info.kind === 'fact' ? undefined : (scoreColumnOf(id) ?? 'position')
 }
 
 /**
- * A column's header. Pressing its name sorts by it, best first, and pressing
- * it again flips to worst first; shift adds it as a tiebreak. Its menu says
- * all of that in words, for touch and for screen readers, and also filters,
- * hides, and opens a group into its details.
+ * Pressing its name sorts by it, best first, and pressing it again flips to
+ * worst first; shift adds it as a tiebreak. Its menu says all of that in
+ * words, for touch and for screen readers.
  */
 export function ColumnHeader<Value>({
   column,
@@ -123,7 +120,6 @@ export function ColumnHeader<Value>({
   const group = info.kind === 'group' ? info.group : undefined
   const open = group !== undefined && meta.isOpen(group)
   const groupName = group === undefined ? '' : label
-  /* A group's or a detail's column is an attribute that can be explained. */
   const attribute = info.kind === 'group' || info.kind === 'detail' ? info : undefined
 
   return (

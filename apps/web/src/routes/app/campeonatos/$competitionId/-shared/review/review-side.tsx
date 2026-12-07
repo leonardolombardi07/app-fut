@@ -36,7 +36,6 @@ import { useCompetitionSquad } from '../competition-squad'
 import { useChampionshipReview } from './use-championship-review'
 import { TeamNamesProvider, teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
-/** The assistant's list beside the screen. Loaded on demand: the header carries only the icon. */
 const looks: Record<ReviewItem['severity'], { icon: LucideIcon; text: string }> = {
   danger: { icon: CircleAlert, text: 'text-danger' },
   warning: { icon: TriangleAlert, text: 'text-warning' },
@@ -221,7 +220,6 @@ function Fixes({
   }
 }
 
-/** The lines an item is about, game by game, each a tap from its form. */
 function LinesFix({
   matches,
   championship,
@@ -252,7 +250,6 @@ function LinesFix({
         const context = { squad, match, home, away, teamName, credited }
         return (
           <div key={row.matchId} className="flex flex-col">
-            {/* The game's page, where the rest of it is completed. */}
             <Link
               to="/app/campeonatos/$competitionId/jogos/$matchId"
               params={{ competitionId: championship.competition.id, matchId: match.id }}

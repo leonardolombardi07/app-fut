@@ -19,7 +19,6 @@ const problemText: Record<UploadProblem, MessageKey> = {
   failed: 'ledger.files.error.failed',
 }
 
-/** A file as a tile: the photo itself, or a document icon with its name. Opens in a new tab. */
 function Tile({ attachment }: { attachment: Attachment }) {
   const intl = useIntl()
   const image = attachment.contentType !== 'application/pdf'
@@ -49,7 +48,6 @@ function Tile({ attachment }: { attachment: Attachment }) {
   )
 }
 
-/** The files of an entry, read-only. */
 export function AttachmentList({ ids }: { ids: readonly AttachmentId[] }) {
   const attachments = useAttachments(ids)
   if (attachments.length === 0) return null
@@ -64,10 +62,7 @@ export function AttachmentList({ ids }: { ids: readonly AttachmentId[] }) {
   )
 }
 
-/**
- * Add photos or PDFs to what is being recorded. Each file is uploaded as soon
- * as it is picked, so saving the form only sends their ids.
- */
+/** Each file is uploaded as soon as it is picked, so saving the form only sends their ids. */
 export function AttachmentPicker({
   groupId,
   value,

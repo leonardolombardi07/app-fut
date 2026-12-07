@@ -1,10 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { sessionCookie, viewerCookie } from '@/lib/data/wire'
 
-/*
- * Signing out of this browser: both cookies go, and the entry page follows.
- * The sign-in link itself stays good, so opening it again signs back in.
- */
+/* The sign-in link stays good (docs/backend.md), so opening it again signs back in. */
 export const Route = createFileRoute('/sair')({
   server: {
     handlers: {

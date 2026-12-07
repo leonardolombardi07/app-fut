@@ -9,15 +9,10 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { scheduleLabel } from '../../../-shared/game-menu'
 
-/**
- * The page's one main action (C14.14). On a phone it is pinned to the bottom
- * of the screen, in reach of a thumb, with room kept at the end of the page for it (`mainActionRoom`);
- * from a tablet up it sits in place. The game page has no bottom bar
- * (`data-no-bar`) for it to cover.
- */
 /** The pinned bar's room at the end of the page, so nothing ends under it. */
 export const mainActionRoom = 'max-md:pb-24'
 
+/** Pinned to the bottom on a phone (the game page has no bottom bar for it to cover). */
 export function MainAction({ children }: { children: ReactNode }) {
   return (
     <div
@@ -29,13 +24,6 @@ export function MainAction({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * When and where a game not yet played is, for an organizer (C14.14). With a
- * date: the date, time and court, and "Reagendar" beside them; the next step
- * is starting it. With none: "Sem data" (or why it was postponed), and the
- * page's main action is "Agendar" (`MainAction`); starting stays possible, a
- * step aside.
- */
 export function When({
   match,
   court,
@@ -43,7 +31,7 @@ export function When({
 }: {
   match: Match
   court: string | undefined
-  /** Opens the scheduling sheet; with no date the page's main action does it. */
+  /** Unused with no date: the page's main action does it. */
   onSchedule: () => void
 }) {
   const intl = useIntl()

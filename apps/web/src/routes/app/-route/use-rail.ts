@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/*
- * Whether the side rail shows its labels. Someone's choice is kept on this
- * device; until they choose, a desktop shows labels and a tablet only icons.
- */
+/* Kept on this device; until someone chooses, a desktop shows labels and a tablet only icons. */
 
 const storageKey = 'nav:rail'
 const wide = '(min-width: 64rem)'

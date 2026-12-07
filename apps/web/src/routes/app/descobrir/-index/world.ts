@@ -27,10 +27,7 @@ import {
   useVenues,
 } from '@/lib/data'
 
-/*
- * The rows every card and panel of the screen looks things up in, read once
- * for the whole screen instead of once per card.
- */
+/* Read once for the whole screen instead of once per card. */
 export type World = {
   groups: ReadonlyMap<GroupId, Group>
   sessions: ReadonlyMap<string, Session>
@@ -57,7 +54,7 @@ export function useWorld(): World {
   )
 }
 
-/** What a call is about, with the rows it points at. `undefined` if one is gone. */
+/** `undefined` if a row it points at is gone. */
 export type Subject =
   | { kind: 'session'; group: Group; session: Session; venue: Venue | undefined }
   | {
@@ -104,7 +101,6 @@ export function isAhead(subject: Subject, now: string): boolean {
   }
 }
 
-/** Who the viewer is to the network: their card, and how each group sees them. */
 export type Viewer = {
   playerId: PlayerId
   /** `undefined` for a minor, who never plays across groups. */
@@ -132,10 +128,7 @@ export function useViewerStanding(playerId: PlayerId) {
   }, [memberships])
 }
 
-/**
- * What the call's policy makes of the viewer. A hint only: the server decides,
- * and it holds members to the group's own facts about them.
- */
+/** A hint only: the server decides, and it holds members to the group's own facts about them. */
 export function decisionFor(call: OpenCall, viewer: Viewer): EntryDecision | 'minor' {
   if (!viewer.card) return 'minor'
   const standing = viewer.standingIn(call.groupId)

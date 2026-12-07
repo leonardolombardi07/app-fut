@@ -10,11 +10,9 @@ const VenuesMapCanvas = lazy(() =>
   import('./venues-map-canvas').then((module) => ({ default: module.VenuesMapCanvas })),
 )
 
-/** A venue that has a place on the map. */
 export type VenuePin = { id: VenueId; name: string; point: GeoPoint }
 
 export type VenuesMapLabels = {
-  /** What the map is, for assistive tech. */
   map: string
   /** Names a pin's button: "Escolher Campo do Aterro". */
   pin: (venue: string) => string
@@ -22,7 +20,6 @@ export type VenuesMapLabels = {
   zoomOut: string
 }
 
-/** A map of venues to pick from by their pins. */
 export function VenuesMap({
   className,
   ...props

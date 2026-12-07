@@ -8,19 +8,17 @@ import { useTeamName } from '@/lib/team-label'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { TeamMark } from '@/lib/team-mark'
 
-/** One side of the next match as the strip names it. */
 export type StripSide =
-  /** A team, and how many of the places it plays with are filled. */
   | { kind: 'team'; team: TeamSheet; have: number; size: number }
   /** Not known before the whistle: whoever wins the match being played. */
   | { kind: 'winner' }
 
 export type DayStripProps = {
-  /** The match being played. Absent between matches. */
+  /** Absent between matches. */
   now?: { home: TeamSheet; away: TeamSheet; result: MatchResult } | undefined
   /** The match's clock, drawn by whoever owns it. */
   clock?: ReactNode
-  /** The next match as it stands. Absent: nothing is known about it. */
+  /** Absent: nothing is known about it. */
   next?: { home: StripSide; away: StripSide; sameTeams?: boolean } | undefined
   /** The day's line; only who is outside is read. */
   line: readonly DayLineRow[]
@@ -52,11 +50,7 @@ function Side({ side }: { side: StripSide }) {
   )
 }
 
-/**
- * "Agora / Próxima / De fora" in one row: the match being played, the next
- * one and who is outside. It says more as it gets room, and the whole row
- * opens the panel.
- */
+/** "Agora / Proxima / De fora" in one row that says more as it gets room. */
 export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProps) {
   const intl = useIntl()
   const teamName = useTeamName()

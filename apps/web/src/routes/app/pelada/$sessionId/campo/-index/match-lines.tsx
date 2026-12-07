@@ -13,12 +13,7 @@ import { type SessionDay } from '../../-shared/use-session-day'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * Every line of one match, on the board: a tap on a line opens it to fix
- * (name who scored a goal tapped in a hurry), the bin takes it out, and the
- * "+" adds any kind of line, with photos or videos. Simple on purpose: the
- * full timeline lives on the match's page.
- */
+/** A match's lines on the board, simple on purpose: the full timeline lives on the match's page. */
 export function MatchLines({
   match,
   events,
@@ -30,9 +25,8 @@ export function MatchLines({
   match: Match
   events: readonly MatchEvent[]
   day: SessionDay
-  /** "Partida 2", over the list. */
   title: string
-  /** False where the match is already named just above, as in the day's review. */
+  /** False where the match is already named just above. */
   titled?: boolean
   onAttach: AttachMedia | undefined
 }) {

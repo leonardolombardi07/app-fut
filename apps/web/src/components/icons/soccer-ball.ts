@@ -1,12 +1,8 @@
 import { createLucideIcon } from 'lucide-react'
 
-/*
- * Lucide has no football. Drawn on its 24px grid and 2px stroke so it sits
- * among its icons: the ball, the centre pentagon, and a seam from each of the
- * pentagon's corners out to the edge.
- */
+/* Lucide has no football. Drawn on its 24px grid and 2px stroke so it sits among its icons. */
 
-/** A session (pelada): the app's mark for a day of football. */
+/** A session (pelada). */
 export const SoccerBall = createLucideIcon('soccer-ball', [
   ['circle', { cx: '12', cy: '12', r: '10', key: 'ball' }],
   ['path', { d: 'M12 8 L15.8 10.76 L14.35 15.24 L9.65 15.24 L8.2 10.76 Z', key: 'pentagon' }],

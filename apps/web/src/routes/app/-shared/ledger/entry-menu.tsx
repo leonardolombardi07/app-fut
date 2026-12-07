@@ -8,10 +8,8 @@ import { ConfirmDelete, MoreMenu } from '../confirm-delete'
 import { editableOf, type EditableEntry, type FeedItem } from './model'
 
 /**
- * A caixa row's "more" menu: correcting or reversing an expense or a payment
- * where it is listed, for whoever may amend it. Correcting opens the same
- * sheet that recorded it, filled in. Money is never deleted and never in the
- * change history, so reversing asks first and stays in the record.
+ * Money is never deleted and has no "Desfazer", so reversing asks first and
+ * stays in the record.
  */
 export function EntryMenu({
   item,
@@ -25,7 +23,6 @@ export function EntryMenu({
   title: string
   access: LedgerAccess
   viewer: PlayerId
-  /** Opens the entry's sheet to correct it. */
   onEdit: (entry: EditableEntry) => void
 }) {
   const intl = useIntl()

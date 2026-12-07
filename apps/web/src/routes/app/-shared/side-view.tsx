@@ -8,11 +8,7 @@ import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { peekOver } from './peek-over'
 import { useSideFull } from './player-peek'
 
-/**
- * The usual body of something opened with `useOpenSide`: a titled, resizable
- * column beside the screen on a desktop, which can open to the whole screen
- * and back, and a sheet on a phone.
- */
+/** The usual body of something opened with `useOpenSide`. */
 export function SideView({
   title,
   kicker,
@@ -27,15 +23,12 @@ export function SideView({
   title: string
   kicker?: string
   actions?: ReactNode
-  /** Opened from a list in the same panel: the way back to it. */
+  /** Opened from a list in the same panel. */
   back?: { label: string; onBack: () => void }
   footer?: ReactNode
   onClose: () => void
   testId?: string
-  /**
-   * Stays a resizable column even beside a screen that owns the window (the
-   * participants, C7.2.6), which lays out beside it; others open over it.
-   */
+  /** Stays a column even beside a screen that owns the window (the participants). */
   column?: boolean
   children: ReactNode
 }) {

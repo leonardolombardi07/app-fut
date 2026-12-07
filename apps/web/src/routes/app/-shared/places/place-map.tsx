@@ -19,9 +19,9 @@ export type PlaceMapLabels = {
 }
 
 /**
- * A map with one pin. With `onMove` the pin can be put somewhere else: by
- * tapping the map, by dragging the pin, or with the keyboard (the arrows move
- * the map, and a button outside puts the pin at its centre through `centre`).
+ * With `onMove` the pin can be put somewhere else: by tapping the map, by
+ * dragging the pin, or with the keyboard (the arrows move the map, and a
+ * button outside puts the pin at its centre through `centre`).
  */
 export function PlaceMap({
   className,
@@ -29,7 +29,6 @@ export function PlaceMap({
 }: {
   /** Where the pin is. `undefined`: no pin yet, and the map opens on `around`. */
   point: GeoPoint | undefined
-  /** Where to look when there is no pin. */
   around: GeoPoint
   onMove?: ((point: GeoPoint) => void) | undefined
   /** Told the map's centre whenever it settles, so a button can put the pin there. */

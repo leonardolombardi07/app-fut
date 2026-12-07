@@ -8,9 +8,8 @@ import { useEffect, useRef } from 'react'
 import { type PlaceMapLabels } from './place-map'
 
 /*
- * Streets drawn by MapLibre from OpenFreeMap's public tiles (OpenStreetMap
- * data): no key and no account. Nothing about the viewer is sent but the
- * tiles their map asks for.
+ * OpenFreeMap's public tiles: no key and no account. Nothing about the viewer
+ * is sent but the tiles their map asks for.
  */
 const streets = 'https://tiles.openfreemap.org/styles/liberty'
 
@@ -25,7 +24,7 @@ function pointOf(lngLat: { lng: number; lat: number }): GeoPoint {
   return { lat: Number(lngLat.lat.toFixed(5)), lng: Number(lngLat.lng.toFixed(5)) }
 }
 
-/** The map itself. Loaded on demand by `PlaceMap`, which sizes and frames it. */
+/** Loaded on demand by `PlaceMap`, which sizes and frames it. */
 export function MapCanvas({
   point,
   around,

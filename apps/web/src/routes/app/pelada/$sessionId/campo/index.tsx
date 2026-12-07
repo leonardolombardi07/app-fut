@@ -31,11 +31,7 @@ const stepLabel: Record<Step, MessageKey> = {
   wrap: 'board.step.wrap',
 }
 
-/*
- * The session-day board: the most important screen in the product. Used
- * one-handed, in sunlight or under floodlights, so it has its own high-contrast
- * themes, 64pt+ targets and no bottom navigation.
- */
+/** Used one-handed, in sunlight or under floodlights: high-contrast themes, no bottom navigation. */
 function BoardScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
@@ -57,11 +53,7 @@ function Board({ session }: { session: Session }) {
   const { can, roster, play } = day
 
   const [theme, setTheme] = useState<'court' | 'court-night'>('court')
-  /*
-   * Resume where the session is: mid-game goes straight to the scoreboard. The
-   * default is derived on every render because the data arrives after mount;
-   * an explicit choice by the admin wins over it.
-   */
+  /* Derived on every render because the data arrives after mount; a step chosen by hand wins. */
   const [chosen, setChosen] = useState<Step>()
   const step: Step = chosen ?? (play.teams.length + play.matches.length > 0 ? 'play' : 'presence')
 

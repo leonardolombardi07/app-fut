@@ -10,7 +10,6 @@ export const Route = createFileRoute('/app/campo/$venueId/equipe/')({
   component: TeamScreen,
 })
 
-/** The venue's people: who answers for it in the app, and who works there. */
 function TeamScreen() {
   const { venueId } = Route.useParams()
   const clubs = useClubs()

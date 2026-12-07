@@ -19,7 +19,6 @@ import { dot } from '@/lib/punctuation'
 import { type Scope } from '../../../../-shared/ledger/filters'
 import { Pending } from '../../../../-shared/ledger/pending'
 
-/** A pelada, championship or rateio in the list, with what it cost. */
 export type ScopeChoice<Id> = {
   id: Id
   label: string
@@ -53,7 +52,6 @@ function useFolded(section: Section): [boolean, () => void] {
   ]
 }
 
-/** One view as a line of the list. Marked when it is the one shown. */
 function ViewButton({
   active,
   onClick,
@@ -68,7 +66,6 @@ function ViewButton({
   icon: LucideIcon
   label: string
   detail?: string | undefined
-  /** What is still missing there, beside the detail. */
   pending?: number | undefined
   testId: string
 }) {
@@ -98,7 +95,6 @@ function ViewButton({
   )
 }
 
-/** A foldable part of the list: Peladas, Campeonatos, Rateios. */
 function Group({
   section,
   title,
@@ -143,11 +139,7 @@ function Group({
   )
 }
 
-/**
- * Where to look, as Splitwise's left column: the summary and everything, then
- * the peladas, championships and rateios, each a section that folds away.
- * The icons are the app's own, so a pelada looks like a pelada everywhere.
- */
+/** The icons are the app's own, so a pelada looks like a pelada everywhere. */
 export function ViewsPanel({
   scope,
   onScope,
@@ -246,7 +238,7 @@ export function ViewsPanel({
         )}
       </Group>
 
-      {/* Both groups are there in every group: one with nothing in it says so, like the pools. */}
+      {/* Peladas and championships show in every group: an empty one says so, as rateios do. */}
       <Group
         section="sessions"
         title={intl.formatMessage({ id: 'ledger.filter.sessions' })}

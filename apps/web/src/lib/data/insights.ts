@@ -100,7 +100,6 @@ type Scope = {
   memberIds: ReadonlySet<PlayerId>
 }
 
-/** One group's insights, shared by every screen, panel and menu that reads them. */
 type Shared = {
   /** `undefined` once a change reached what it was derived from. */
   value: GroupInsights | undefined
@@ -112,7 +111,6 @@ type Shared = {
 
 const shared = new Map<GroupId, Shared>()
 
-/** Derive a group's insights from the rows held now, with the scope they were read in. */
 function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
   const all = collections()
   const sessions = all.sessions.toArray.filter((session) => session.groupId === groupId)
@@ -191,7 +189,6 @@ function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
   }
 }
 
-/** Whether a changed row is one the group's insights were, or would be, derived from. */
 function reaches(groupId: GroupId, scope: Scope) {
   return {
     sessions: (row: { groupId: GroupId }) => row.groupId === groupId,
@@ -220,9 +217,9 @@ function anyReaches<Row>(
 }
 
 /**
- * The group's shared insights. Created on first read and kept for the page's
- * life: a handful of groups at most. It listens to the collections from the
- * start, so no change is missed between a first render and its subscription.
+ * Kept for the page's life: a handful of groups at most. It listens to the
+ * collections from the start, so no change is missed between a first render
+ * and its subscription.
  */
 function sharedInsights(groupId: GroupId): Shared {
   const known = shared.get(groupId)
@@ -291,21 +288,15 @@ function sharedInsights(groupId: GroupId): Shared {
   return entry
 }
 
-/**
- * Derives a group's insights ahead of their first reader, e.g. when the
- * pointer rests on a player who will open beside the screen. Does nothing
- * until what they are derived from has arrived.
- */
+/** Does nothing until what the insights are derived from has arrived. */
 export function primeGroupInsights(groupId: GroupId): void {
   const all = collections()
   if (insightsReads.every((name) => all[name].isReady())) sharedInsights(groupId).read()
 }
 
 /**
- * Everything derived from a group's history: results, ratings, reliability and
- * balances. Computed from the logs by the domain's projection functions, once
- * per change to the group's history, and shared by every caller: a screen and
- * the player opened beside it read the same object.
+ * Computed once per change to the group's history, and shared by every
+ * caller: a screen and the player opened beside it read the same object.
  */
 export function useGroupInsights(groupId: GroupId): GroupInsights {
   useReady(...insightsReads)
@@ -317,9 +308,9 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
 type BondsInput = Parameters<typeof computeBonds>[0] & { history: GroupHistory }
 
 /**
- * The last bonds derived, whoever asked. Every screen of a pelada reads them
- * (`useSessionDay`), and each mounts its own hook: without this, each tab
- * opened derived the group's whole history again.
+ * The last four bonds derived, whoever asked: every screen of a pelada mounts
+ * its own hook (`useSessionDay`), and none should derive the group's whole
+ * history again.
  */
 const keptBonds: { input: BondsInput; bonds: Bonds }[] = []
 
@@ -346,10 +337,7 @@ function sharedBonds(input: BondsInput): Bonds {
   return bonds
 }
 
-/**
- * Who knows and likes whom in a group. What organizers declared is left out
- * for anyone who may not see it.
- */
+/** What organizers declared is left out for anyone who may not see it. */
 export function useBonds(groupId: GroupId, insights: GroupInsights, seesTies: boolean): Bonds {
   const ties = useTies(groupId)
   const memberships = useMemberships(groupId)
@@ -404,16 +392,12 @@ export function useStanding(groupId: GroupId, playerId: PlayerId) {
   }, [memberships, playerId])
 }
 
-/** The derived roster of one session: confirmed, waitlist and out. */
 export function useRoster(sessionId: SessionId, capacity: number | undefined): Roster {
   const attendances = useAttendances(sessionId)
   return useMemo(() => rosterOf(capacity, attendances), [capacity, attendances])
 }
 
-/**
- * The facts an entry policy can ask about one person in one group. Takes the
- * group's insights from the caller, so a screen computes them once and shares them.
- */
+/** Takes the group's insights from the caller, so a screen computes them once. */
 export function useTrustProfile(
   groupId: GroupId,
   player: Player | undefined,

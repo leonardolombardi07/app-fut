@@ -4,7 +4,7 @@ import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 
-/** One player's line: its points, oldest first, and the colour class of its slot. */
+/** Points oldest first. */
 export type Series = {
   id: string
   name: string
@@ -31,7 +31,6 @@ function valueAt(points: readonly TimelinePoint[], at: number): number | undefin
   return value
 }
 
-/** A name that fits the tooltip, cut with an ellipsis. */
 function shortName(name: string): string {
   return name.length > 16 ? name.slice(0, 15).concat('…') : name
 }
@@ -71,11 +70,9 @@ function useWidth() {
 }
 
 /**
- * How numbers moved over time, one step line per player: a snapshot's value
- * holds until the next one, so the line steps rather than slopes. A dot marks
- * each save. Hovering shows everyone's value at the save nearest the pointer.
- * The list of snapshots beside it is its table view, so the chart itself is
- * hidden from assistive technology.
+ * A snapshot's value holds until the next one, so the line steps rather than
+ * slopes. The list of snapshots beside it is its table view, so the chart
+ * itself is hidden from assistive technology.
  */
 export function HistoryChart({ series, end }: { series: readonly Series[]; end: Instant }) {
   const intl = useIntl()

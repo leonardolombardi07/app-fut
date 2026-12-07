@@ -16,11 +16,9 @@ import { Switch } from '@/components/ui/switch'
 const firstWinLimit = 3
 
 /**
- * The five rules a group, or one pelada, prepares its next match by: the
- * usual change of match, a draw, a limit of wins in a row, who leaves and who
- * comes in. Only the controls: the group's page edits them live, a pelada's
- * settings hold them in its form. What reads only under "quem ganha fica" is
- * disabled under the other two, with the reason behind its "?".
+ * Only the controls: the group's page edits them live, a pelada's settings
+ * hold them in its form. What reads only under "quem ganha fica" is disabled
+ * under the other two, with the reason behind its "?".
  */
 export function RotationRulesFields({
   value,

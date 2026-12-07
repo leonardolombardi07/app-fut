@@ -31,12 +31,7 @@ import { GameDateFields, type GameDateDraft } from './game-date-fields'
 type Draft = GameDateDraft & { courtId: CourtId | null; refereeId: RefereeId | null }
 
 /**
- * Scheduling one game (C14.14): its day, time, court and referee, or
- * postponing it. Only that: starting a game is a separate step on its page,
- * never here. Saved once from the footer, as one change; a date set clears a
- * postponement, so this is also how a postponed game comes back ("Reagendar",
- * C16.15). The kick-off is checked against the championship's start and end
- * on the championship's own clock. Mount it only while open (`WhileOpen`), so
+ * A date set clears a postponement. Mount it only while open (`WhileOpen`), so
  * each opening starts from the game as it is.
  */
 export function ScheduleSheet({
@@ -73,7 +68,6 @@ export function ScheduleSheet({
     at === undefined
       ? draft.day !== '' && gameDayProblem(competition, draft.day) !== undefined
       : gameDateProblem(competition, at) !== undefined
-  /* A game that had a date, or lost it to a postponement, is rescheduled; one that never had is scheduled. */
   const again = match.scheduledAt !== undefined || plan.postponed !== null
   const clashes =
     clashesOf(slotsOf(championship.matches, competition.matchMinutes), competition).get(match.id) ??

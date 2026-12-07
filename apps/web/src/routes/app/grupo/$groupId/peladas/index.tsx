@@ -68,7 +68,6 @@ const sectionTitle = {
 
 type Row = { session: Session; facts: SessionFacts; phase: Phase }
 
-/** Every session of the group: what is coming, what waits to be written up, and the history. */
 function SessionsScreen() {
   const { groupId } = Route.useParams()
   const viewer = useViewer()
@@ -108,7 +107,6 @@ function Sessions({ groupId }: { groupId: GroupId }) {
       })
   }, [sessions, venueNames])
 
-  /* What a search reads for each day: its name, place, date and who was crowned. */
   const haystacks = useMemo(() => {
     const texts = new Map<SessionId, string>()
     for (const session of sessions) {
@@ -180,7 +178,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
         ) : null
       }
     >
-      {/* The same toolbar in every group, over whatever it holds: an empty one offers the first pelada. */}
+      {/* The same toolbar in every group, over whatever it holds. */}
       <Toolbar filters={filters} onChange={change} venues={playedAt} count={rows.length} />
       {sessions.length === 0 ? (
         <EmptyState
@@ -310,7 +308,7 @@ type CardProps = {
   insights: GroupInsights
 }
 
-/** A grid of days that draws only the rows near the screen: a group plays every week for years. */
+/** Draws only the rows near the screen: a group plays every week for years. */
 function Cards({
   listKey,
   list,

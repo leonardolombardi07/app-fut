@@ -21,12 +21,6 @@ import { PlayerLink } from '../../../-shared/player-peek'
 const linkClass =
   'rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-action'
 
-/**
- * "Sobre o campeonato": what its organizers wrote, then what is always known
- * about it, the same block for everyone: its format, its rules in short, its
- * places, its dates and who organizes it. Organizers write the text in place
- * and reach each fact's own screen from its name.
- */
 export function AboutBlock({
   competition,
   manages,

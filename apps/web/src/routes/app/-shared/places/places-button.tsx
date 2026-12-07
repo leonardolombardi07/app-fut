@@ -9,11 +9,6 @@ import { type PlacesTarget } from './places-sheet'
 
 const editor = lazySheet(() => import('./places-sheet').then((module) => module.PlacesSheet))
 
-/**
- * The header's way to the venues and courts of a pelada or championship. One
- * piece, so a header places it with one line beside its other icons. With
- * more than one venue in use, it says how many.
- */
 export function PlacesButton({
   target,
   open: openElsewhere,

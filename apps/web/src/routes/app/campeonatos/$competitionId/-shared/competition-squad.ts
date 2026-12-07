@@ -10,8 +10,7 @@ import { usePlayers } from '@/lib/data'
 import { type Squad, type SquadPlayer } from '../../../-shared/use-squad'
 
 /**
- * Everyone who may be named in a game, as the line form needs them: each
- * team's roster. Skill is not read here, so nothing about the group is
+ * Each team's roster. Skill is not read here, so nothing about the group is
  * computed: what a championship with no group, or the data assistant, reads.
  */
 export function useCompetitionSquad(competition: Competition): Squad {

@@ -6,13 +6,6 @@ import { sameRecord, type ResultCounts } from '../result-disc'
 import { type OpenRanking } from './ranking-panel'
 import { type Board, type RankRow } from './use-boards'
 
-/*
- * The period's bragging rights, one card each, in the celebration register:
- * made to be screenshotted and sent to the group. Each card is the top of a
- * full ranking, one tap away. Equals at the top share the card; nobody is
- * picked out of a tie.
- */
-
 /** Equal players named on one card before the rest are counted. */
 const namedTies = 3
 
@@ -55,7 +48,7 @@ function cardOf(board: Board): Highlight | undefined {
   }
 }
 
-/** A row's names with the player each stands for: the ids are in the names' order. */
+/** The ids are in the names' order. */
 function subjectsOf(
   rows: readonly RankRow[],
   players: ReadonlyMap<PlayerId, Player>,
@@ -70,7 +63,6 @@ function subjectsOf(
   )
 }
 
-/** The period's highlights, what the data cannot say yet and why, and each one's full ranking. */
 export function Highlights({
   boards,
   players,
@@ -84,7 +76,6 @@ export function Highlights({
   /** Where a shared card says it is from, and leads back to. */
   origin: CardOrigin
   onOpenRanking: (ranking: OpenRanking) => void
-  /** What stands above the cards: the period's best team. */
   children?: ReactNode
 }) {
   const intl = useIntl()

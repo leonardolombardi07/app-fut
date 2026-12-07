@@ -34,9 +34,8 @@ import { PointsHelp, usePointsText } from '../../../-shared/stats/points'
 type Tile = { id: string; label: string; value: string; note: ReactNode }
 
 /**
- * The games a number counts, from the person's own: the ones they scored in
- * for what is made of goals, all of them otherwise. Their days open the days.
- * Never a ranking: this page crosses groups, and places are a group's.
+ * What is made of goals opens the games they scored in. Never a ranking: this
+ * page crosses groups, and places are a group's.
  */
 const scoredTiles: ReadonlySet<string> = new Set([
   'goals',
@@ -45,7 +44,6 @@ const scoredTiles: ReadonlySet<string> = new Set([
   'minutesPerGoal',
 ])
 
-/** One group's share of the period, added up from the person's days there. */
 type GroupShare = {
   key: string
   group: Group | undefined
@@ -93,10 +91,8 @@ function sharesOf(
 }
 
 /**
- * The person's period across groups: their numbers on the stage, the last
- * games beside them on a wide window, where they played group by group, and
- * their days. No places and no partners: those are relative to one group, and
- * each group's card leads to them.
+ * No places and no partners: those are relative to one group, and each
+ * group's card leads to them.
  */
 export function Summary({
   name,
@@ -112,7 +108,6 @@ export function Summary({
   onSeeGames,
 }: {
   name: string
-  /** The period and where it is read from, above the name. */
   kicker: string
   stats: GroupStats
   row: PlayerStats
@@ -121,7 +116,7 @@ export function Summary({
   groups: ReadonlyMap<GroupId, Group>
   /** The groups whose own statistics the person may open. */
   memberOf: ReadonlySet<GroupId>
-  /** Whether to split the period by group: not when one group is picked. */
+  /** Not when one group is picked. */
   byGroup: boolean
   range: DayRange
   onSeeGames: () => void
@@ -193,7 +188,6 @@ export function Summary({
       id: 'pointsRate',
       label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
       value: rate === null ? unknownValue : format.percent(rate),
-      /* What the percentage is of, said in points: it was read as a mystery. */
       note: row.games === 0 ? '' : pointsText(row),
     },
     {
@@ -288,7 +282,7 @@ export function Summary({
                       {body}
                     </button>
                   )}
-                  {/* Right under the percentage: what it is of was not obvious. */}
+                  {/* Right under the percentage, to say what it is of. */}
                   {tile.id === 'pointsRate' ? (
                     <PointsHelp record={row} tone="stage" testId="career-points-help" short />
                   ) : null}
@@ -336,7 +330,6 @@ function Figure({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** A group's share as a card; for a group the person is in, the way to their numbers there. */
 function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
   const intl = useIntl()
   const format = useFormat()

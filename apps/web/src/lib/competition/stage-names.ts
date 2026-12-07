@@ -2,7 +2,6 @@ import { type StageNames } from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 
-/** The names a championship's stages get, in the organizer's language. */
 export function useStageNames(): StageNames {
   const intl = useIntl()
   return useMemo(

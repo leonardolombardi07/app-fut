@@ -12,9 +12,8 @@ import { useReady } from './ready'
 
 /*
  * The team a side of a match plays for, as it stands now: a pelada's board
- * team or a championship's roster. Read only when a lineup changes during a
- * match, to say who comes in as a reforco (design/day-teams.md 3.1). The
- * answer is stamped on the event, so nothing here is read again for the past.
+ * team or a championship's roster. A reforco is stamped on the event
+ * (design/day-teams.md 3.1), so nothing here is read again for the past.
  */
 
 export type SideTeam = {
@@ -41,7 +40,7 @@ export function isLoan(team: SideTeam, playerId: PlayerId): boolean {
   return team.own === undefined ? team.elsewhere.includes(playerId) : !team.own.includes(playerId)
 }
 
-/** The same answer outside a component, as the collections hold it now: for the command. */
+/** Outside a component, as the collections hold it now: for the command. */
 export function sideTeamNow(match: Match, teamId: TeamId): SideTeam {
   const { context } = match
   if (context.kind === 'session') {
@@ -54,10 +53,6 @@ export function sideTeamNow(match: Match, teamId: TeamId): SideTeam {
   return sideTeamOf(teamId, collections().competitions.get(context.competitionId)?.teams ?? [])
 }
 
-/**
- * The teams a match's sides play for, live: a pelada's board teams or a
- * championship's. What the lineup sheet repaints a team through.
- */
 export function useMatchTeams(match: Match): readonly BoardTeam[] {
   useReady('teams', 'competitions')
   const { context } = match
@@ -73,7 +68,6 @@ export function useMatchTeams(match: Match): readonly BoardTeam[] {
   return competition?.teams ?? sessionTeams
 }
 
-/** Each side's team, live: who the lineup sheet lists as the team's own and who as a reforco. */
 export function useSideTeams(match: Match): Record<Side, SideTeam> {
   const teams = useMatchTeams(match)
   return {

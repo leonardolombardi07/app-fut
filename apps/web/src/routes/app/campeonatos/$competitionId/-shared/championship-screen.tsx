@@ -7,10 +7,7 @@ import { ChampionshipHub, useManages, type ChampionshipArea } from './championsh
 import { TeamNamesProvider } from '../../../-shared/team-names'
 import { TeamLinksStanding } from './team-link'
 
-/**
- * One area of a championship: the frame, and the championship computed once
- * for everything in it.
- */
+/** The championship computed once for everything in it. */
 export function ChampionshipScreen({
   competitionId,
   area,
@@ -22,7 +19,6 @@ export function ChampionshipScreen({
   competitionId: string
   area: ChampionshipArea
   fill?: boolean
-  /** A page under an area (a game): its back arrow returns to the area, not out of the championship. */
   deep?: boolean
   children: (championship: Championship, manages: boolean) => ReactNode
 }) {

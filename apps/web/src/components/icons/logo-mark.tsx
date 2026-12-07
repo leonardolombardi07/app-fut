@@ -1,14 +1,13 @@
 import { logoBall, logoLines, logoPanel, logoSize, logoTile } from './logo-geometry'
 
 /*
- * The four shapes as one path filled even-odd: the tile, with the ball and its
- * speed lines cut out of it and the ball's centre panel filled back in. One
- * colour, `currentColor`, so the mark takes the text colour of the base
- * register; the volt version is only in the favicons and the share image.
+ * One path filled even-odd: the ball and its lines cut out of the tile, the
+ * panel filled back in. The volt version is only in the favicons and the
+ * share image.
  */
 const knockout = `${logoTile}${logoLines}${logoBall}${logoPanel}`
 
-/** The brand mark: decorative, so the name beside it (or a hidden one) does the naming. */
+/** Decorative: the name beside it (or a hidden one) does the naming. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg

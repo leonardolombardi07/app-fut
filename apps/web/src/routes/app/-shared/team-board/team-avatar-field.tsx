@@ -10,11 +10,8 @@ import { pictured, type Edit } from './team-actions'
 import { useTeamName } from '@/lib/team-label'
 
 /**
- * A team's picture, with the same controls as a player's photo: take, choose,
- * drop or paste one, then frame the square. Saved as soon as it is framed, as
- * one of the group's files set on the team by an edit of teams, like a
- * name. Without one, the team shows its abbreviation on its
- * colours, which the field previews.
+ * Saved as soon as it is framed, as one of the group's files set on the team
+ * by an edit of teams, like a name.
  */
 export function TeamAvatarField({
   team,
@@ -27,7 +24,6 @@ export function TeamAvatarField({
   groupId: GroupId
   /** Leave out the field's name, when what holds it already says it. */
   bare?: boolean
-  /** The team with its new picture, or none. */
   onChange: (avatar: MediaFileId | undefined) => void
 }) {
   const teamName = useTeamName()
@@ -79,10 +75,7 @@ export function TeamAvatarField({
   )
 }
 
-/**
- * A board team's picture in a sheet of its own: change it, frame it again or
- * remove it. The column's head and its "..." open the same one.
- */
+/** The column's head and its "..." open the same one. */
 export function TeamPictureSheet({
   team,
   teams,

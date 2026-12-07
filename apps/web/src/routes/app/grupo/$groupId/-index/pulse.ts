@@ -14,11 +14,9 @@ import {
 } from '@repo/domain'
 
 /*
- * What is happening in the group right now, read from its whole history: the
- * stories people bring up at the bar. Each one has a minimum before it is
- * told (one lucky day is not a story), vanishes when the logging cannot say
- * it (a day kept only as a total has no line-ups, so no duos or rivalries),
- * and names equals together: nobody is picked out of a tie.
+ * Each story has a minimum before it is told, vanishes when the logging cannot
+ * say it (a day kept only as a total has no line-ups, so no duos or
+ * rivalries), and names equals together: nobody is picked out of a tie.
  */
 
 /** Wins in a row worth a card. */
@@ -123,7 +121,6 @@ function formOf(rows: readonly PlayerStats[]): Pulse['form'] {
   }
 }
 
-/** Everything the home tells about the group now, from statistics over its whole history. */
 export function pulseOf(stats: GroupStats, viewerId: PlayerId): Pulse {
   const rows = [...stats.players.values()]
   const duos = leaders(

@@ -45,22 +45,17 @@ type Props = {
   posts: readonly PlayerAvailability[]
   cards: ReadonlyMap<PlayerId, NetworkCard>
   players: ReadonlyMap<PlayerId, Player>
-  /** How a group sees someone: the role they have there, or outsider. */
   standingOf: (groupId: GroupId, playerId: PlayerId) => Standing
   /** The group new calls are opened for. */
   groupId: GroupId | undefined
   now: string
-  /** Who is in the panel, in order. */
+  /** In order. */
   selected: readonly PlayerId[]
   onOpenPlayer: (playerId: PlayerId) => void
   onTogglePlayer: (playerId: PlayerId) => void
   onOpenCall: (callId: string) => void
 }
 
-/*
- * Reforços: who asked to play, call by call, and who said they are free. A
- * person opens in the panel; the compare toggle adds them beside the others.
- */
 export function Inbox(props: Props) {
   const intl = useIntl()
   const [opening, setOpening] = useState(false)
@@ -223,7 +218,7 @@ function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
   )
 }
 
-/** Whether the person meets the call's policy, as far as the network knows them. */
+/** As far as the network knows them. */
 function meets(call: OpenCall, card: NetworkCard, standing: Standing): boolean {
   return evaluateEntry(
     ruleForStanding(call.policy, standing),
@@ -331,10 +326,6 @@ function InviteChoice({
   )
 }
 
-/**
- * A person in a list: tapping them opens their card in the panel, the compare
- * toggle keeps the others there too, and the row's own action sits at the end.
- */
 function PersonRow({
   player,
   card,

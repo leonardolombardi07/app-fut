@@ -12,10 +12,9 @@ import { occasionLink } from './occasion'
 import { CardPointsHelp, type PointsNote } from './points'
 import { PosterShare, posterFace } from './poster-share'
 
-/** Who or what a card is about: a player, with their photo and a way to them, or a team, a day. */
 export type CardSubject = { kind: 'player'; player: Player } | { kind: 'text'; text: string }
 
-/** A player by id, as a card names them: their name alone when they are no longer known. */
+/** `fallback` alone when the player is no longer known. */
 export function playerSubject(
   players: ReadonlyMap<PlayerId, Player>,
   playerId: PlayerId,
@@ -33,7 +32,6 @@ export function subjectName(subject: CardSubject): string {
   return subject.kind === 'player' ? displayName(subject.player) : subject.text
 }
 
-/** What one card says: who, how much, and the line that explains it. */
 export type CardFact = {
   id: string
   title: string
@@ -47,16 +45,15 @@ export type CardFact = {
   record?: ResultCounts
   /** Others with exactly the same numbers. */
   tied: number
-  /** The day it happened on, when it is one game or one night: the card leads there. */
+  /** When it is one game or one night: the card leads there. */
   occasion?: Occasion
-  /** When its number is points: a "?" beside it says how they are counted. Not shared. */
+  /** A "?" beside the points says how they are counted. Not shared. */
   points?: PointsNote
 }
 
-/** Where a card is from, for what leaves the app. */
+/** For what leaves the app. */
 export type CardOrigin = { groupName: string; periodLabel: string; url: string }
 
-/** One card worth posting: the title in teletext, the names in stencil, the number in volt. */
 export function HighlightCard({
   fact,
   index,
@@ -64,10 +61,9 @@ export function HighlightCard({
   onOpenRanking,
 }: {
   fact: CardFact
-  /** Its place in the grid: neighbours tilt opposite ways. */
+  /** Neighbours tilt opposite ways. */
   index: number
   origin: CardOrigin
-  /** When the card is the top of a ranking with more to show. */
   onOpenRanking?: () => void
 }) {
   const intl = useIntl()
@@ -113,7 +109,7 @@ export function HighlightCard({
           {fact.title}
         </p>
         {people.length === 0 ? null : (
-          /* Faces first: the group knows them before it reads them. Each opens its player. */
+          /* Faces first: the group knows them before it reads them. */
           <ul
             className="relative z-10 flex flex-wrap gap-2"
             data-testid={`highlight-${fact.id}-faces`}

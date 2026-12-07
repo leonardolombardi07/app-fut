@@ -50,7 +50,7 @@ function Tile({
   detail?: ReactNode
   trend?: readonly (number | null)[]
   testId: string
-  /** Opens what the number counts beside the screen; the whole card is the button. */
+  /** The whole card is the button. */
   onOpen?: () => void
 }) {
   const body = (
@@ -86,16 +86,12 @@ function Tile({
   )
 }
 
-/** What a number of the overview opens: the days behind it, a ranking, or the players. */
 export type OverviewOpeners = {
-  /** The ranking of a statistic, in the screen's own column. */
+  /** In the screen's own column. */
   onOpenRanking?: (metric: MetricId) => void
-  /** Everyone's numbers, in the table. */
   onOpenTable?: () => void
 }
 
-/** `oneDay`: a single pelada, where a count of days and trend lines say nothing. */
-/** Each value plus all before it. */
 function runningTotal(values: readonly number[]): number[] {
   let sum = 0
   return values.map((value) => {
@@ -112,6 +108,7 @@ function Tiles({
   onOpenTable,
 }: {
   stats: GroupStats
+  /** A single pelada, where a count of days and trend lines say nothing. */
   oneDay: boolean
   periodLabel: string | undefined
 } & OverviewOpeners) {
@@ -120,10 +117,7 @@ function Tiles({
   const format = useFormat()
   const { totals, days } = stats
 
-  /**
-   * A number counted from the days opens them: the list over a period, the
-   * day itself on a single pelada's page, where a list of one says nothing.
-   */
+  /** On a single pelada's page the day itself opens: a list of one says nothing. */
   function daysOf(title: string): { onOpen: () => void } | Record<string, never> {
     if (openSide === undefined || days.length === 0) return {}
     const [only] = days
@@ -290,7 +284,6 @@ const measureLabel: Record<DayMeasure, MessageKey> = {
   draws: 'stats.measure.draws',
 }
 
-/** The group's days by a measure: a calendar cell per date, a bar per day. */
 function useDays(days: readonly DatedDay[], measure: DayMeasure) {
   const intl = useIntl()
   const format = useFormat()
@@ -406,10 +399,6 @@ function Score({ moment }: { moment: MatchMoment }) {
 const recordClass =
   'flex h-full min-h-11 w-full flex-col gap-2 rounded-2xl border border-border bg-surface p-4 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
-/**
- * A record, and what it points at: its day (and match) beside the screen,
- * still a link to the pelada; or, for a run, the ranking of runs.
- */
 function Record({
   title,
   occasion,
@@ -455,10 +444,8 @@ function Record({
 }
 
 /**
- * The period's records, each leading to its day and match. On one pelada they
- * are the day's own (most goals in a match, the widest win, the team that
- * went longest unbeaten, the fastest goal), never a period's (the pelada with
- * most goals), and without a date: there is one.
+ * On one pelada the records are the day's own, never a period's (the pelada
+ * with most goals), and without a date: there is one.
  */
 function Records({
   stats,
@@ -795,10 +782,6 @@ function Records({
   )
 }
 
-/**
- * The group as a whole: totals with their trend, the days and the records.
- * How the days were logged is not shown for now (backlog B2.18).
- */
 export function Overview({
   stats,
   players,
@@ -810,9 +793,8 @@ export function Overview({
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
-  /** The calendar the period covers; without it (one pelada) there are no days to compare. */
+  /** Without it (one pelada) there are no days to compare. */
   range: DayRange | undefined
-  /** One pelada: its records are the day's own. */
   oneDay?: boolean
   /** What the numbers cover, said again on what a card opens. */
   periodLabel?: string

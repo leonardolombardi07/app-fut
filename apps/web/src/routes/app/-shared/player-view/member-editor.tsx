@@ -21,10 +21,7 @@ import { removeMember, setMemberPosition, updateMember } from '@/lib/data'
 const roles: readonly MemberRole[] = ['admin', 'member', 'guest']
 const billings: readonly Billing[] = ['monthly', 'dropIn', 'hired']
 
-/**
- * What an organizer can change about a member: role, how they pay, position,
- * or end the membership. The player and their history are never deleted.
- */
+/** The player and their history are never deleted. */
 export function MemberEditor({ membership, player }: { membership: Membership; player: Player }) {
   const intl = useIntl()
   const navigate = useNavigate()
@@ -63,7 +60,6 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
         }))}
       />
       {/* Thirteen positions read faster grouped by line, in pitch order. */}
-      {/* Optional: a player may have no position, and one can be taken off. */}
       <Combobox
         label={intl.formatMessage({ id: 'member.edit.position' })}
         value={player.position ?? ''}
@@ -98,7 +94,7 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
         <FormattedMessage id="member.remove" />
       </Button>
 
-      {/* Ending a membership is not undone with one tap, so it asks first. */}
+      {/* Ending a membership cannot be put back with one tap, so it asks first. */}
       <Sheet
         labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={confirming}

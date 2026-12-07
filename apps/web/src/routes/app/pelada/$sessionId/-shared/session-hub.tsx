@@ -41,12 +41,10 @@ import { useSessionAccess, type SessionAccess } from './use-session-access'
 import { StripArrows } from '@/components/ui/strip-arrows'
 import { SessionTeamNames } from './session-team-names'
 
-/* One sheet for every setting of the day, opened at the part the header's date, pin or cog names. */
 const settingsSheet = lazySheet(() =>
   import('./settings/settings-sheet').then((module) => module.SettingsSheet),
 )
 
-/** The area open now is brought into view in the row of chips, never cut off. */
 function revealInStrip(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
@@ -56,10 +54,7 @@ const tool = 'sm:size-9 [&>svg]:size-4.5'
 
 export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'recap' | 'media' | 'ledger'
 
-/*
- * In the order of the phone's bar, whose first four are the day itself: the
- * resenha, the media and the caixa come after, under "Mais" there.
- */
+/** In the order of the phone's bar, whose first four are the day itself. */
 const tabs = [
   {
     tab: 'overview',
@@ -95,11 +90,10 @@ const tabs = [
   Icon: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>
 }[]
 
-/*
+/**
  * The day's numbers are about what everyone on the pitch did, so whoever
  * played sees them under Jogadores (without the group's attribute table);
- * the caixa is the group's money, for its people only. The resenha is the
- * finished day's, for anyone who opens it.
+ * the caixa is the group's money, for its people only.
  */
 const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
   member: ['overview', 'matches', 'teams', 'players', 'recap', 'media', 'ledger'],
@@ -124,11 +118,7 @@ function opens(tab: HubTab, session: Session, access: SessionAccess): boolean {
   }
 }
 
-/**
- * The frame of one session (a pelada): when, where and how it is played, and
- * its four areas as chips at the side, wrapping under the title where there is
- * no room. Each area is its own URL, so it can be shared and reloaded.
- */
+/** Each area is its own URL, so it can be shared and reloaded. */
 export function SessionHub({
   session,
   tab,
@@ -140,13 +130,8 @@ export function SessionHub({
   session: Session
   /** `null` for a page reached from the overview, such as hiring a goalkeeper: no chip is current. */
   tab: HubTab | null
-  /** Links of the area, at the far end of the header. */
   actions?: ReactNode
-  /**
-   * The screen's squad (`useSessionDay`, or `useSessionSquad` where a screen
-   * needs nothing else of the day): the header shows the confirmed players'
-   * average level from it, so the group's insights are read once per screen.
-   */
+  /** The screen's squad, so the group's insights are read once per screen. */
   squad?: Squad | undefined
   /** The area takes exactly the screen's height on wide screens, as a board does. */
   fill?: boolean
@@ -196,17 +181,10 @@ export function SessionHub({
   return (
     <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
       {/* On a phone it scrolls away: with its chips it is too tall to keep. */}
-      {/* The same plain header in every group: the group's colour is on its mark (C14.1). */}
+      {/* The same plain header in every group: the group's colour is on its mark. */}
       <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
           <div className="flex w-full flex-col md:gap-1 md:pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
-            {/*
-              One row on a phone (C12.24): the title over its facts, and at
-              the end only sharing and "...", which holds the rest. From
-              `@lg/hub` the day's tools sit right beside the title and the
-              facts run under them all (`hub-title`). How it is played (team
-              size, match length) lives in the settings.
-            */}
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
               {/* A page reached from an area (hiring a goalkeeper) goes back to it; an area leaves the pelada. */}
               {tab === null ? (
@@ -249,9 +227,7 @@ export function SessionHub({
                     ))}
                 </h1>
                 {/*
-                  The day's tools: sharing, its settings (where deleting it is
-                  too), the data assistant, who comes, where, how strong. On a
-                  narrow hub all but sharing fold into "..." and sit at the
+                  On a narrow hub all but sharing fold into "..." and sit at the
                   row's end, touching, so they read as one group.
                 */}
                 <div
@@ -328,7 +304,7 @@ export function SessionHub({
                   className="col-start-1 row-start-2 flex min-h-5 min-w-0 items-center text-xs text-text-muted @lg/hub:col-span-3"
                   data-testid="hub-facts"
                 >
-                  {/* Once the day started, where it stands leads: the overview no longer repeats it. */}
+                  {/* Once the day started, where it stands leads: the overview does not repeat it. */}
                   {session.status === 'scheduled' ? null : (
                     <Badge
                       tone={

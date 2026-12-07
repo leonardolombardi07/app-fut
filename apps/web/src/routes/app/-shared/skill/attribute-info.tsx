@@ -19,7 +19,6 @@ import { PlayerRow } from '../player-row'
 import { SideView } from '../side-view'
 import { ScoreChip } from './score-chip'
 
-/** The attribute's name as shown everywhere else. */
 export function attributeName(intl: IntlShape, attribute: AttributeRef): string {
   return attribute.kind === 'group'
     ? intl.formatMessage({ id: `attribute.group.${attribute.group}` })
@@ -27,12 +26,9 @@ export function attributeName(intl: IntlShape, attribute: AttributeRef): string 
 }
 
 /**
- * The "?" beside an attribute's name. Pressing it opens everything about the
- * attribute (its meaning, its weight and the group's ranking) beside the
- * screen, or stacked in the panel it sits in; resting a mouse on it shows the
- * one-line summary first. A mouse finds it by hovering what it is about
- * (`reveal-on-hover`); on touch it always shows. Where there is nowhere to
- * open (`inline`, or outside a group), it opens a card that says it all.
+ * A mouse finds it by hovering what it is about (`reveal-on-hover`); on touch
+ * it always shows. Where there is nowhere to open (`inline`, or outside a
+ * group), it opens a card that says it all.
  */
 export function AttributeHelp({
   attribute,
@@ -135,7 +131,7 @@ export function AttributeHelp({
 
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
 
-/** Everyone in the group rated for the attribute, best first, sharing places on ties. */
+/** Best first, sharing places on ties. */
 function Ranking({
   groupId,
   attribute,
@@ -207,11 +203,7 @@ function Ranking({
   )
 }
 
-/**
- * All about one attribute: what it is, what it weighs in its group, and who
- * in the group is best at it. The body of the panel, and of a view stacked in
- * another panel.
- */
+/** The body of the panel, and of a view stacked in another panel. */
 export function AttributeDetails({
   groupId,
   attribute,
@@ -219,7 +211,6 @@ export function AttributeDetails({
 }: {
   groupId: GroupId
   attribute: AttributeRef
-  /** The player being looked at, marked in the ranking. */
   highlight?: PlayerId | undefined
 }) {
   const intl = useIntl()
@@ -270,7 +261,6 @@ export function AttributeDetails({
   )
 }
 
-/** What sits above the attribute's name: the group it belongs to, or that it is a group. */
 export function attributeKicker(intl: IntlShape, attribute: AttributeRef): string {
   return attribute.kind === 'group'
     ? intl.formatMessage({ id: 'attribute.info.kicker.group' })
@@ -280,11 +270,7 @@ export function attributeKicker(intl: IntlShape, attribute: AttributeRef): strin
       )
 }
 
-/**
- * One attribute beside the page, in a column the reader can widen and that
- * leaves the page usable; on a phone it comes up as a sheet. The host puts it
- * at the end of its page-level row, as with any side panel.
- */
+/** The host puts it at the end of its page-level row, as with any side panel. */
 export function AttributePanel({
   groupId,
   attribute,

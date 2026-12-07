@@ -16,10 +16,7 @@ const sizes = {
   lg: 'h-6 w-4.5',
 } as const
 
-/**
- * A card drawn in its own colour, slightly tilted like one held up. Decorative:
- * the colour is always said in words next to it.
- */
+/** Decorative: the colour is always said in words next to it. */
 export function CardMark({
   colour,
   size = 'base',

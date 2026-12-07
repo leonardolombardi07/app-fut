@@ -12,7 +12,7 @@ import { type SessionDay } from '../../../-shared/use-session-day'
 import { SquadList } from './squad-list'
 import { TeamMark } from '@/lib/team-mark'
 
-/** A shirt's badge and name, leading to the team as it played that day. */
+/** Leads to the team as it played that day. */
 export function ShirtName({
   sheet,
   sessionId,
@@ -46,10 +46,6 @@ export function ShirtName({
   )
 }
 
-/**
- * One match of the day as a card: its number and score, which open it, and
- * its two teams side by side as they played.
- */
 export function MatchCard({
   row,
   day,
@@ -66,7 +62,6 @@ export function MatchCard({
   side: ResenhaSide | undefined
   /** What whoever runs the board can do with one of its sides. */
   menu: (story: TeamStoryRow) => ReactNode
-  /** Under the live match: who is outside now. */
   footer?: ReactNode
 }) {
   const { match, events, number } = row

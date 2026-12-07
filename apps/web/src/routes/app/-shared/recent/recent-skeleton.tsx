@@ -8,11 +8,6 @@ import { cn } from '@/lib/cn'
 
 const bar = 'animate-pulse rounded bg-surface-muted'
 
-/**
- * The latest peladas and championships while they load, shaped like their
- * rows (icon, date, a muted line, the facts), so nothing jumps when they
- * arrive. One skeleton for the group's home and the rail's cards.
- */
 export function RecentSkeleton({
   count = 3,
   density = 'page',

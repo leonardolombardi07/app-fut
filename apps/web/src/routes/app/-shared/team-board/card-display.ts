@@ -1,16 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
-/*
- * What a board card shows, as this person likes to read the board: a view,
- * never part of the teams, kept on this device for every board it shows.
- */
+/* What a board card shows: a view, never part of the teams, kept on this device for every board. */
 
 export const cardPositions = ['formation', 'main', 'none'] as const
 export type CardPosition = (typeof cardPositions)[number]
 
 const schema = z.object({
-  /** The player's score. */
   score: z.boolean().catch(true),
   /** The player's photo, else their initials. */
   photo: z.boolean().catch(true),
@@ -76,8 +72,8 @@ export function setCardDisplay(next: CardDisplay): void {
 }
 
 /**
- * How many choices differ from the defaults: what the header's button counts.
- * A choice this board does not offer is not counted.
+ * What the header's button counts. A choice this board does not offer is not
+ * counted.
  */
 export function changedCount(display: CardDisplay, offersGames: boolean): number {
   return choices.filter(
@@ -94,9 +90,8 @@ const choices = [
 ] as const satisfies readonly (keyof CardDisplay)[]
 
 /**
- * How big a card is for what it shows (C7.2.1): the photo sets the height of
- * the name's row, and without position, score and notes the second row goes,
- * and with it the room a column needs. Classes, so they are seen by Tailwind.
+ * Without position, score and notes the second row goes, and with it the room
+ * a column needs. Classes, so they are seen by Tailwind.
  */
 export type CardSize = {
   /** The card's height, also its drop shadow's. */
@@ -105,7 +100,6 @@ export type CardSize = {
   column: string
   /** The card that follows the pointer: the column's width less its padding. */
   ghost: string
-  /** Whether the second row (position, score, notes) shows. */
   details: boolean
 }
 

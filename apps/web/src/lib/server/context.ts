@@ -2,31 +2,22 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { type ApiErrorCode } from '@repo/domain'
 
 /*
- * What one request has done so far, carried along its async calls so the
- * database, the store and the handlers can add to it without passing it
- * around. `observe.ts` opens it, and writes it out once when the request ends.
- * Kept apart, with no imports of its own, so `sql.ts` can add to it without
- * importing what writes it.
+ * Kept apart, with no imports of its own, so `sql.ts` can add to the request's
+ * context without importing what writes it.
  */
 
-/** Who the request was made by, as far as the server could tell. */
 export type Caller =
-  /** A signed-in player. */
   | 'member'
   /** No session, reading one public championship. */
   | 'visitor'
   /** No session and not a visitor. */
   | 'anonymous'
-  /** The operator, with `ADMIN_TOKEN`. */
   | 'operator'
 
-/** How a request ended: `ok`, a contract refusal, or something of the server's own. */
 export type Outcome =
   | 'ok'
   | ApiErrorCode
-  /** A 5xx: the server failed. */
   | 'error'
-  /** The store is not configured. */
   | 'unavailable'
   /** The database lacks a migration this build expects (`migrations.ts`). */
   | 'behind'
@@ -51,9 +42,8 @@ export type Facts = {
   refusal?: string
   changeSeq?: number
   rowsChanged?: number
-  /** Keep this request's refusal in `store_events` (commands and uploads; not reads). */
+  /** Keep this request's refusal in `store_events` (not reads). */
   durable?: boolean
-  /** What was thrown, for a 5xx. */
   error?: unknown
 }
 
@@ -74,18 +64,16 @@ export type RequestContext = {
 
 export const requests = new AsyncLocalStorage<RequestContext>()
 
-/** The request being answered, if this runs inside one. */
 export function currentRequest(): RequestContext | undefined {
   return requests.getStore()
 }
 
-/** Add facts to the request being answered. Outside a request it does nothing. */
+/** Outside a request it does nothing. */
 export function note(facts: Facts): void {
   const context = requests.getStore()
   if (context) Object.assign(context.facts, facts)
 }
 
-/** Count one statement and its time. */
 export function noteQuery(ms: number): void {
   const context = requests.getStore()
   if (!context) return
@@ -99,18 +87,12 @@ export function noteLockWait(ms: number): void {
   if (context) context.lockWaitMs += ms
 }
 
-/** Milliseconds since the request arrived, whole. */
 export function elapsed(context: RequestContext): number {
   return Math.round(performance.now() - context.started)
 }
 
-/** A field of a log line: nothing nested deeper than one object, nothing undefined. */
 type LineValue = string | number | boolean | null | undefined | Record<string, unknown>
 
-/**
- * One structured line on stdout: what Vercel's logs, a log drain or a vendor
- * reads. Undefined fields are left out so every line is as short as it can be.
- */
 export function writeLine(fields: Record<string, LineValue>): void {
   process.stdout.write(`${JSON.stringify({ time: new Date().toISOString(), ...fields })}\n`)
 }

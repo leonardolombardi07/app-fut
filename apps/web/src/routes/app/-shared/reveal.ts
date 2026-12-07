@@ -1,9 +1,4 @@
-/**
- * The box that scrolls around `element`: the nearest ancestor that scrolls
- * vertically and has more than it shows (a side panel's body, a sheet, a
- * full-screen view), else the page. A table wrapper that only scrolls
- * sideways is passed over.
- */
+/** A table wrapper that only scrolls sideways is passed over. */
 function scrollerOf(element: Element): Element {
   for (let box = element.parentElement; box !== null; box = box.parentElement) {
     if (box === document.body || box === document.documentElement) break
@@ -14,7 +9,6 @@ function scrollerOf(element: Element): Element {
   return document.scrollingElement ?? document.documentElement
 }
 
-/** Pixels the target keeps clear above and below it (`scroll-mt-*`, `scroll-mb-*`). */
 function marginsOf(element: Element): { top: number; bottom: number } {
   const style = window.getComputedStyle(element)
   return {
@@ -23,11 +17,7 @@ function marginsOf(element: Element): { top: number; bottom: number } {
   }
 }
 
-/**
- * How far the scroller moves so the target is in sight, the least it can:
- * nothing if it already is, its top edge if it is above or taller than the
- * view, its bottom edge if it is below.
- */
+/** The least the scroller can move; a target taller than the view shows its top edge. */
 function deltaFor(target: Element, scroller: Element): number {
   const page = scroller === document.scrollingElement || scroller === document.documentElement
   const view = page ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect()
@@ -44,20 +34,11 @@ function deltaFor(target: Element, scroller: Element): number {
 }
 
 /**
- * Brings into view what a card or row just changed elsewhere in the same view
- * (the ranking a number switched, the calendar a measure re-coloured), so the
- * change is seen where it happened. The box that scrolls around the target
- * moves (a side panel's body, a sheet, a full-screen view, or the page), only
- * as far as needed: nothing moves if it is already in sight. Smooth, and at
- * once under reduced motion.
- *
- * Not `scrollIntoView`: that moves every box around the target, the page
- * behind a sticky panel included. Scrolling only the box that holds the
- * target behaves the same in a column, a sheet and a full-screen view.
- *
- * Call it from the press itself, never on hover or focus. It waits a frame so
- * the target shows what the press changed before it is measured. Give the
- * target a `scroll-mt-*` where a sticky header would cover it.
+ * Brings into view what a press just changed elsewhere in the same view. Not
+ * `scrollIntoView`: that moves every box around the target, the page behind a
+ * sticky panel included. Call it from the press itself, never on hover or
+ * focus; it waits a frame so the target shows the change before it is
+ * measured.
  */
 export function reveal(target: { readonly current: Element | null }): void {
   window.requestAnimationFrame(() => {

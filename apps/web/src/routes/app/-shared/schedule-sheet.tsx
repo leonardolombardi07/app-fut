@@ -31,11 +31,7 @@ import { VenueUsesField } from './places/venue-uses-field'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
 
-/**
- * When a weekday and time next come round, not counting one that has started
- * nor a day the group already has a pelada on: the drawer never proposes a
- * second pelada for a day already scheduled.
- */
+/** The drawer never proposes a second pelada for a day already scheduled. */
 function nextStartOf(
   slot: Pick<UsualSlot, 'weekday' | 'startTime'>,
   taken: ReadonlySet<string>,
@@ -50,7 +46,6 @@ function nextStartOf(
   return start
 }
 
-/** The days the group already has a pelada ahead on, to skip when proposing one. */
 function takenStarts(sessions: readonly Session[]): Set<string> {
   return new Set(
     sessions
@@ -59,7 +54,6 @@ function takenStarts(sessions: readonly Session[]): Set<string> {
   )
 }
 
-/** The match length most recent sessions used, else ten minutes. */
 function usualMinutes(sessions: readonly Session[]): MatchLength {
   const counts = new Map<MatchLength, number>()
   for (const session of sessions.slice(0, 6)) {
@@ -74,27 +68,19 @@ function moneyText(amount: number): string {
   return `${String(Math.floor(amount / 100))},${String(amount % 100).padStart(2, '0')}`
 }
 
-/** What a new pelada can start from: one of the group's usual days, or one already played. */
 type Source = { kind: 'usual'; slot: UsualSlot } | { kind: 'past'; session: Session }
 
 function sourceKey(source: Source): string {
   return source.kind === 'usual' ? `usual:${source.slot.id}` : `past:${source.session.id}`
 }
 
-/**
- * How many places: following the team size until set, a number set by hand, or
- * no limit at all.
- */
+/** `follow`: the team size decides. */
 type Places = { kind: 'follow' } | { kind: 'set'; places: number } | { kind: 'open' }
 
-/** The pelada as it is being filled in. Size and capacity follow the court until set. */
 type Draft = {
   day: string
   time: string
-  /**
-   * Where: the main venue first, each with the courts used there. The first
-   * court of the main venue is the day's default, where each match starts.
-   */
+  /** The main venue first; its first court is the day's default, where each match starts. */
   places: VenueUse[]
   size: number | undefined
   matchMinutes: MatchLength
@@ -103,7 +89,7 @@ type Draft = {
   name: string
 }
 
-/** Past sessions worth starting from: newest first, one per distinct way of playing. */
+/** One per distinct way of playing. */
 function pastSources(sessions: readonly Session[]): Session[] {
   const seen = new Set<string>()
   const sources: Session[] = []
@@ -130,10 +116,9 @@ function pastSources(sessions: readonly Session[]): Session[] {
 }
 
 /**
- * The draft a source gives. A usual day takes its court, else the court last
- * played on at its venue, else one of the group's format there. A past pelada
- * gives everything but its name and its date: the date is the next time its
- * weekday and hour come round.
+ * A usual day takes its court, else the court last played on at its venue,
+ * else the venue's first. A past pelada gives everything but its name and its
+ * date.
  */
 function draftFrom(
   source: Source,
@@ -175,7 +160,6 @@ function draftFrom(
     (session) => session.venueId === slot.venueId && session.courtId !== undefined,
   )
   const venue = context.venues.find((row) => row.id === slot.venueId)
-  /* The usual day's court, else the one last played on there, else the venue's first. */
   const courtId = slot.courtId ?? last?.courtId ?? venue?.courts[0]?.id
   return {
     day: localDay(start),
@@ -189,7 +173,7 @@ function draftFrom(
   }
 }
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
+/** Closed, it costs the screen nothing. */
 export function ScheduleSheet(props: ComponentProps<typeof ScheduleSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -198,11 +182,6 @@ export function ScheduleSheet(props: ComponentProps<typeof ScheduleSheetContent>
   )
 }
 
-/**
- * Schedule a pelada: a drawer that opens filled in with the group's usual day
- * that comes round first. Starting from another usual day or from a past
- * pelada copies its place, its hour and how it was played.
- */
 function ScheduleSheetContent({
   group,
   open,
@@ -237,7 +216,6 @@ function ScheduleDrawer({
     () => [...stored].sort((a, b) => b.startsAt.localeCompare(a.startsAt)),
     [stored],
   )
-  /* The usual days in the order they come round, then what was played lately. */
   const sources = useMemo((): Source[] => {
     const usual = [...group.slots]
       .map((slot) => ({ slot, at: nextStartOf(slot, takenStarts(sessions)).getTime() }))
@@ -260,7 +238,7 @@ function ScheduleDrawer({
 
   const [main] = draft.places
   const mainCourtId = main?.courtIds[0]
-  /* The team size is the court's: the one picked, else the group's usual one. */
+  /* Unless the draft has one, the team size is the court's: the one picked, else the usual day's. */
   const size =
     draft.size ??
     placePlay(
@@ -312,7 +290,6 @@ function ScheduleDrawer({
     setSaving(false)
     if (created === undefined) return
     onOpenChange(false)
-    /* What comes next (who plays, the teams, the court) is done on the pelada's own page. */
     void navigate({ to: '/app/pelada/$sessionId', params: { sessionId: created } })
   }
 
@@ -427,10 +404,7 @@ function ScheduleDrawer({
           </div>
         ) : null}
 
-        {/*
-          A phone's native date and time boxes do not fit side by side: each
-          takes the whole row there, and they pair up once the drawer is wide.
-        */}
+        {/* A phone's native date and time boxes do not fit side by side. */}
         <div className="@container">
           <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
             <TextField
@@ -461,7 +435,6 @@ function ScheduleDrawer({
             <FormattedMessage id="schedule.error" />
           </p>
         ) : null}
-        {/* The main place and its court, then any other court or venue the day also uses. */}
         <VenueUsesField
           groupId={group.id}
           value={draft.places}

@@ -2,12 +2,7 @@ import { cn } from '@/lib/cn'
 import { Bar, SkeletonFor } from '../-shared/screen-skeleton'
 import { useRail } from './use-rail'
 
-/*
- * The shell while its own reads arrive: the rail (or the phone's bar) at the
- * width the real one will have, so the screen beside it does not move.
- */
-
-/** Stands in for `BottomNav`: the same box, its items as bars. */
+/** The same box as `BottomNav`, so the screen beside it does not move. */
 export function RailSkeleton() {
   const rail = useRail()
   return (
@@ -32,7 +27,6 @@ export function RailSkeleton() {
   )
 }
 
-/** The whole signed-in frame while the shell's reads arrive. */
 export function AppSkeleton({ pathname, immersive }: { pathname: string; immersive: boolean }) {
   return (
     <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>

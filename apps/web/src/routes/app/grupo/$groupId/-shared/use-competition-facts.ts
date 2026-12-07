@@ -13,10 +13,8 @@ import { groupEventsByMatch, now, useMatchEvents, useMatches, useRulingsIn } fro
 /** Where a championship is in its life: no game played yet, being played, or decided. */
 export type Phase = 'upcoming' | 'running' | 'finished'
 
-/** What a card says about one championship, derived from its games. */
 export type CompetitionFacts = {
   phase: Phase
-  /** A game is being played right now. */
   live: boolean
   /** Games the format has now: not discarded and not set aside. */
   games: number
@@ -47,9 +45,8 @@ function dateOf(match: Match): string | undefined {
 }
 
 /**
- * Facts for every championship of a group, so the list can be searched,
- * filtered and sorted by them. Dates and progress come from the games alone;
- * only the decided championships read their logs, to name the champion.
+ * Dates and progress come from the games alone; only the decided championships
+ * read their logs, to name the champion.
  */
 export function useCompetitionFacts(
   competitions: readonly Competition[],

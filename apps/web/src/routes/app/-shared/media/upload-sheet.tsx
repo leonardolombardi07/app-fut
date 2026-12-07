@@ -29,7 +29,6 @@ import { cn } from '@/lib/cn'
 import { clockOf, type MediaScope } from './scope'
 import { LinePicker, MinuteField, PeoplePicker } from './pickers'
 
-/** One file on its way: being read, ready, refused, or being sent. */
 type Item = {
   key: string
   name: string
@@ -43,12 +42,7 @@ type Item = {
 const noMatch = 'none'
 const noLines: readonly MatchEventId[] = []
 
-/**
- * Adding photos and videos: pick, drop, paste or shoot several at once, say
- * which match and lines they show and who is in them, and publish. Each file
- * is read on the device first, so a video this browser cannot play is
- * refused before anything is sent.
- */
+/** Each file is read on the device first, so a video this browser cannot play is refused before anything is sent. */
 export function UploadSheet({
   open,
   onOpenChange,
@@ -61,13 +55,10 @@ export function UploadSheet({
   open: boolean
   onOpenChange: (open: boolean) => void
   scope: MediaScope
-  /** Files dropped or pasted before the sheet opened. */
+  /** Dropped or pasted before the sheet opened. */
   files: readonly File[]
-  /** The match to start from, when adding from a match. */
   matchId?: MatchId | undefined
-  /** The lines of that match it shows, when adding from a line just logged. */
   lineIds?: readonly MatchEventId[]
-  /** What was added, in order. */
   onPublished?: (ids: MediaId[]) => void
 }) {
   const intl = useIntl()
@@ -114,14 +105,13 @@ export function UploadSheet({
     }
   }
 
-  /* Files handed over by a drop or a paste outside, once each. */
+  /* Once each. */
   useEffect(() => {
     if (!open || files.length === 0 || taken.current.has(files)) return
     taken.current.add(files)
     add(files)
   }, [open, files])
 
-  /* While open, a paste adds what was copied. */
   useEffect(() => {
     if (!open) return
     function paste(event: ClipboardEvent) {

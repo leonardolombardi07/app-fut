@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/*
- * How "Por partida" is drawn where there is room for both: shirts by matches
- * in a table, or one card per match. A view of this person's, kept on this
- * device; a narrow screen shows the cards and never asks.
- */
+/* "Por partida" where there is room, kept on this device; a narrow screen shows the cards. */
 
 export const dayLayouts = ['table', 'cards'] as const
 export type DayLayout = (typeof dayLayouts)[number]

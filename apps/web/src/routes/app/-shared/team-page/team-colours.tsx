@@ -10,10 +10,7 @@ import { TeamColourEditor } from '../team-board/team-colour'
 import { painted, type Edit } from '../team-board/team-actions'
 import { useTeamName } from '@/lib/team-label'
 
-/**
- * A team's shirts with a "+" right beside them, so an organizer sees at once
- * that more can be added or these changed. Both open the same choices.
- */
+/** A team's shirts with a "+" beside them. Both open the same choices. */
 export function TeamColours({
   team,
   teams,

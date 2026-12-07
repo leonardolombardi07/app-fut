@@ -10,9 +10,9 @@ import { PlayerRow } from '../../../../-shared/player-row'
 import { Section } from '../../../../-shared/screen'
 
 /**
- * Who runs the group. An organizer with the roster in hand makes another
- * member one, or takes it back. Never themselves, so nobody locks themselves
- * out by a slip, and never the last one, which the API refuses anyway.
+ * An organizer makes another member one, or takes it back. Never themselves,
+ * so nobody locks themselves out by a slip, and never the last one, which the
+ * API refuses anyway.
  */
 export function Organizers({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()

@@ -1,12 +1,9 @@
 import { useEffect } from 'react'
 
 /*
- * Fetching ahead what someone will probably open next: the screens of the
- * navigation once the first one is drawn, the next pelada from the group's
- * home. It is a guess, so it waits until the browser is idle, goes one thing
- * at a time, and is skipped where bytes are dear: Save-Data, or a 2G
- * connection. A press on a link still fetches on intent (`defaultPreload`):
- * that is no guess, the bytes are about to be needed.
+ * A guess, so it waits until the browser is idle, goes one thing at a time,
+ * and is skipped where bytes are dear (Save-Data, 2G). A press on a link
+ * still fetches on intent (`defaultPreload`).
  */
 
 /** The parts of the Network Information API read here; Safari and Firefox have none of it. */
@@ -21,14 +18,12 @@ function connectionOf(navigatorNow: Navigator): Connection | undefined {
   return { saveData, slow: type === 'slow-2g' || type === '2g' }
 }
 
-/** Whether guessing ahead is welcome on this device and connection now. */
 export function canPrefetch(): boolean {
   if (typeof navigator === 'undefined') return false
   const connection = connectionOf(navigator)
   return connection === undefined || (!connection.saveData && !connection.slow)
 }
 
-/** Runs `task` when the browser is idle; returns how to cancel it. */
 function whenIdle(task: () => void): () => void {
   /* Safari has no idle callback: a pause after the screen is drawn stands in for it. */
   if (typeof requestIdleCallback !== 'function') {
@@ -70,11 +65,7 @@ function inTurn(tasks: readonly (() => Promise<unknown>)[]): () => void {
   }
 }
 
-/**
- * Prefetches, after the screen is drawn and when the browser is idle, what
- * `tasks` fetch. `key` names the set: a new key starts over, the same key
- * fetches nothing again. Nothing at all where `canPrefetch` says no.
- */
+/** `key` names the set: a new key starts over, the same key fetches nothing again. */
 export function useIdlePrefetch(key: string, tasks: () => readonly (() => Promise<unknown>)[]) {
   useEffect(() => {
     if (key === '' || !canPrefetch()) return undefined

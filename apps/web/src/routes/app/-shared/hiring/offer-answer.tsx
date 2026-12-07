@@ -15,10 +15,8 @@ import { useFormat } from '@/lib/format'
 type SessionCall = Extract<OpenCall, { kind: 'session' }>
 
 /*
- * A goalkeeper's answer to an offer: yes at the offered price, or once, a
- * price of their own. A counter-offer is never a booking: the organizer
- * approves that number or declines. Money is the base register: plain words,
- * exact amounts.
+ * Yes at the offered price, or once, a price of their own. A counter-offer is
+ * never a booking: the organizer approves that number or declines.
  */
 export function OfferAnswer({
   call,
@@ -147,11 +145,7 @@ export function OfferAnswer({
   )
 }
 
-/**
- * Where the viewer's own answer stands, with the one way back: taking a
- * request back, or giving up a booked place. Giving up asks twice, since the
- * group counts on it and it cannot be undone.
- */
+/** Taking a request back or giving up a booked place asks first: the group counts on a booked place. */
 export function MyApplication({
   call,
   application,

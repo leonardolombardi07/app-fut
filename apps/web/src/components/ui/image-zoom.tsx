@@ -4,16 +4,15 @@ import { useCallback, useRef, useState, type ReactElement } from 'react'
 import { IconButton } from './icon-button'
 import { Tooltip } from './tooltip'
 
-/** What the zoom says. Required as a whole, so a zoom never lacks a name. */
+/** Required as a whole, so a zoom never lacks a name. */
 export type ImageZoomLabels = {
-  /** Names the thumbnail as a control, e.g. "Ampliar a foto de Ana Souza". */
   open: string
-  /** What the picture shows: the zoomed view's title and the image's text alternative. */
+  /** The zoomed view's title and the image's text alternative. */
   title: string
   close: string
 }
 
-/** A box on screen, in CSS pixels. */
+/** In CSS pixels. */
 type Box = {
   readonly left: number
   readonly top: number
@@ -21,7 +20,6 @@ type Box = {
   readonly height: number
 }
 
-/** One frame of the zoom: where the picture sits and what of it shows. */
 type Frame = { readonly transform: string; readonly clipPath: string; readonly opacity: number }
 
 const easing = 'cubic-bezier(0.2, 0, 0, 1)'
@@ -34,7 +32,7 @@ function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** The inside of an element's border, where its picture is drawn. */
+/** Inside the border, where the picture is drawn. */
 function innerBox(element: HTMLElement): Box {
   const outer = element.getBoundingClientRect()
   return {
@@ -45,21 +43,16 @@ function innerBox(element: HTMLElement): Box {
   }
 }
 
-/**
- * A corner radius as drawn: the computed value clamped to half the shorter
- * side, because `rounded-full` computes to an effectively infinite length,
- * which would not ease towards a small one.
- */
+/** Clamped: `rounded-full` computes to an effectively infinite length, which would not ease. */
 function cornerRadius(element: HTMLElement, box: Box): number {
   const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius)
   return Math.min(Number.isFinite(radius) ? radius : 0, Math.min(box.width, box.height) / 2)
 }
 
 /**
- * The frame that lays the zoomed picture exactly over its thumbnail. The
- * thumbnail covers its box (`object-cover`), so the picture is scaled until it
- * covers that box too, centred on it, and clipped to it, corners included.
- * The clip is in the picture's own, unscaled coordinates.
+ * The thumbnail covers its box (`object-cover`), so the picture is scaled until
+ * it covers that box too, and clipped to it. The clip is in the picture's own,
+ * unscaled coordinates.
  */
 function thumbnailFrame(picture: Box, thumbnail: Box, thumbnailRadius: number): Frame {
   const scale = Math.max(thumbnail.width / picture.width, thumbnail.height / picture.height)
@@ -74,21 +67,17 @@ function thumbnailFrame(picture: Box, thumbnail: Box, thumbnailRadius: number): 
   }
 }
 
-/** The frame at rest: the whole picture, where the layout put it. */
 function restingFrame(radius: number): Frame {
   return { transform: 'none', clipPath: `inset(0px round ${radius}px)`, opacity: 1 }
 }
 
-/** Where an element is drawn right now, mid-animation included. */
+/** Mid-animation included. */
 function currentFrame(element: HTMLElement): Frame {
   const style = getComputedStyle(element)
   return { transform: style.transform, clipPath: style.clipPath, opacity: Number(style.opacity) }
 }
 
-/**
- * The picture's frames from its thumbnail to its place, or `undefined` when the
- * thumbnail is not on screen to travel from (it went away, or it is hidden).
- */
+/** `undefined` when the thumbnail is not on screen to travel from. */
 function journey(image: HTMLImageElement, trigger: HTMLElement | null): [Frame, Frame] | undefined {
   if (trigger?.isConnected !== true) return undefined
   const thumbnail = innerBox(trigger)
@@ -102,26 +91,20 @@ function journey(image: HTMLImageElement, trigger: HTMLElement | null): [Frame, 
   ]
 }
 
-/** A frame that only fades, for reduced motion or a thumbnail that is gone. */
 function faded(frame: Frame): Frame {
   return { ...frame, opacity: 0 }
 }
 
 /**
- * Click a thumbnail to see its picture full screen; click anywhere, scroll,
- * swipe or press Escape to put it back. The picture grows out of the
- * thumbnail and shrinks back into it, so it is clear where it came from.
+ * The zoomed place is plain layout, never past the picture's own size, so a
+ * small photo is not blurred. Only the journey is measured, played with the
+ * Web Animations API so it can start from wherever an interrupted one left
+ * off and nothing needs an inline style.
  *
- * The zoomed picture's place is plain layout: centred, never wider or taller
- * than the window, and never past its own size, so a small photo is not
- * blurred by stretching. Only the journey is measured, and it is played with
- * the Web Animations API, so it can start from wherever an interrupted one
- * left off and nothing needs an inline style.
- *
- * `children` is the thumbnail: a button-like element (it receives the trigger
- * props) whose children are drawn over its whole inside with `object-cover`.
- * Its children are hidden while the picture is out: keyed on `aria-expanded`,
- * which only the dialog sets, because the tooltip also sets `data-popup-open`.
+ * `children` is the thumbnail: a button-like element whose children cover its
+ * inside with `object-cover`. They hide while the picture is out, keyed on
+ * `aria-expanded`, which only the dialog sets (the tooltip also sets
+ * `data-popup-open`).
  */
 export function ImageZoom({
   src,
@@ -140,7 +123,6 @@ export function ImageZoom({
   const backdrop = useRef<HTMLDivElement>(null)
   /* Set while the picture travels back, so a second request does not start another journey. */
   const closing = useRef(false)
-  /* A swipe in progress: where the finger went down. */
   const swipe = useRef<{ readonly pointerId: number; readonly y: number }>(undefined)
 
   const zoomIn = useCallback((element: HTMLImageElement | null) => {
@@ -257,7 +239,6 @@ export function ImageZoom({
           onPointerUp={(event) => {
             const start = swipe.current
             swipe.current = undefined
-            /* A flick up or down puts it back, as on a phone's photo viewer. */
             if (start?.pointerId === event.pointerId && Math.abs(event.clientY - start.y) > 48)
               close()
           }}

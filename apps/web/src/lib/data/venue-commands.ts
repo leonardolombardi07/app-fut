@@ -27,18 +27,14 @@ import { newId } from './clock'
 import { send } from './send'
 
 /*
- * Where and when a group usually plays, and the venues themselves. Venues are
- * shared by every group that plays there, so each edit is logged on the
- * server with who made it.
+ * Venues are shared by every group that plays there, so each edit is logged
+ * on the server with who made it.
  */
-
-/* ------------------------------- Usual days -------------------------------- */
 
 export function newSlotId(): SlotId {
   return SlotId.parse(newId())
 }
 
-/** Add a usual day or change one. */
 export function setGroupSlot(input: { groupId: GroupId; slot: UsualSlot }): Promise<boolean> {
   return send('setGroupSlot', input)
 }
@@ -51,8 +47,6 @@ export function setMainSlot(input: { groupId: GroupId; slotId: SlotId }): Promis
   return send('setMainSlot', input)
 }
 
-/* --------------------------------- Venues ---------------------------------- */
-
 function changeId(): VenueChangeId {
   return VenueChangeId.parse(newId())
 }
@@ -62,7 +56,8 @@ export function newCourtId(): CourtId {
 }
 
 /**
- * Once in the app, another group may already have picked it. Deleting it (`deleteVenue`) is confirmed, and refused while anything uses it.
+ * Once in the app, another group may already have picked it. Deleting it
+ * (`deleteVenue`) is confirmed, and refused while anything uses it.
  */
 export async function createVenue(input: {
   name: string
@@ -92,7 +87,7 @@ type VenueEdit = {
   hours?: OpeningHours
   amenities?: Amenity[]
   contact?: VenueContact
-  /** The pin on the map. `null` takes it off. */
+  /** `null` takes it off. */
   location?: GeoPoint | null
 }
 
@@ -101,7 +96,6 @@ export function editVenue(input: { venueId: VenueId } & VenueEdit): Promise<bool
   return send('editVenue', { ...input, changeId: changeId() })
 }
 
-/** Add a court or change one. */
 export function setCourt(input: { venueId: VenueId; court: Court }): Promise<boolean> {
   return send('setCourt', { ...input, changeId: changeId() })
 }
@@ -111,8 +105,6 @@ export function removeCourt(input: { venueId: VenueId; courtId: CourtId }): Prom
   return send('removeCourt', { ...input, changeId: changeId() })
 }
 
-/* ---------------------------- People and prices ----------------------------- */
-
 export function newStaffId(): StaffId {
   return StaffId.parse(newId())
 }
@@ -121,7 +113,6 @@ export function newRateId(): RateId {
   return RateId.parse(newId())
 }
 
-/** Add someone who works at the venue, or change them. */
 export function setVenueStaff(input: { venueId: VenueId; staff: VenueStaff }): Promise<boolean> {
   return send('setVenueStaff', { ...input, changeId: changeId() })
 }
@@ -131,8 +122,7 @@ export function removeVenueStaff(input: { venueId: VenueId; staffId: StaffId }):
 }
 
 /**
- * Add a line to the price list or change one. A setting, like a group's caixa
- * rules: it prices what is asked for from now on and changes no booking
+ * A setting: it prices what is asked for from now on and changes no booking
  * already made.
  */
 export function setCourtRate(input: { venueId: VenueId; rate: CourtRate }): Promise<boolean> {
@@ -152,18 +142,12 @@ export function removeClubManager(input: { clubId: ClubId; playerId: PlayerId })
   return send('removeClubManager', input)
 }
 
-/* -------------------------------- Bookings --------------------------------- */
-
 /*
- * Never in the history: a booking is in the venue's hands as soon as it is
- * asked for, and it carries a price. It is taken back by cancelling it, which
- * the venue sees.
+ * A booking is in the venue's hands as soon as it is asked for, and it carries
+ * a price: the way back is cancelling it, which the venue sees.
  */
 
-/**
- * Hold a court for each span: one, or the same hour week after week. Resolves
- * to whether all of them were taken; none is when any is refused.
- */
+/** Resolves to whether all spans were taken; none is when any is refused. */
 export function requestBooking(input: {
   venueId: VenueId
   courtId: CourtId
@@ -199,9 +183,6 @@ export function cancelBooking(input: {
   return send('cancelBooking', input)
 }
 
-/* ------------------------------ A venue's media ----------------------------- */
-
-/** Put an uploaded file on the venue's page. */
 export async function addVenueMedia(input: {
   venueId: VenueId
   courtId?: CourtId
@@ -212,7 +193,7 @@ export async function addVenueMedia(input: {
   return (await send('addVenueMedia', { ...input, mediaId })) ? mediaId : undefined
 }
 
-/** Which court it shows and what it says. `null` clears either. */
+/** `null` clears either. */
 export function editVenueMedia(input: {
   mediaId: VenueMediaId
   courtId?: CourtId | null
@@ -221,7 +202,6 @@ export function editVenueMedia(input: {
   return send('editVenueMedia', input)
 }
 
-/** Take it down. */
 export function removeVenueMedia(input: { mediaId: VenueMediaId }): Promise<boolean> {
   return send('removeVenueMedia', input)
 }

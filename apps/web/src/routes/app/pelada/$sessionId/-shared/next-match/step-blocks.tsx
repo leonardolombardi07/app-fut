@@ -38,7 +38,7 @@ import { panelViews, setPanelView, usePanelView } from './panel-view'
 import { SideColumn, WinnerColumn } from './side-column'
 import { TeamMark } from '@/lib/team-mark'
 
-/* The order the chips are read in: the day's usual answer first. */
+/* `defaultRotationRules` first. */
 const leavesOrder = [
   'byHand',
   'longestOn',
@@ -60,7 +60,6 @@ function teamOption(teamName: TeamNamer, team: TeamSheet): ComboboxOption<TeamSh
   }
 }
 
-/** One question of the step: its words as the heading, what is owed beside them, the answer under. */
 function Block({
   title,
   aside,
@@ -85,7 +84,6 @@ function Block({
   )
 }
 
-/** Opens and folds the part of a block where its answer is changed. */
 function Change({
   open,
   onToggle,
@@ -102,11 +100,7 @@ function Change({
   )
 }
 
-/**
- * Someone who may give their place: the numbers the criteria read (games
- * today, matches in a row on the pitch), and a tap that says "sai" or takes
- * it back.
- */
+/** Someone who may give their place, with the numbers the criteria read. */
 function LeaverRow({
   playerId,
   row,
@@ -172,16 +166,9 @@ function LeaverRow({
 
 /**
  * The four questions of the next match, in the order they are decided
- * (design/day-teams.md 2.2): who stays, who leaves, who comes in, where each
- * one plays. What appears chosen comes from the day's rules; every tap is an
- * override for this one match, written at once (the plan is live), and
- * nothing starts by itself. A question with nothing to decide is not drawn;
- * one the rules answered shows its answer and "Mudar"; one that owes
- * something is open. What one tap cannot answer opens `FillPlace`.
- *
- * It lays out by its own width: one column in the order of the decision;
- * then the questions beside the two sides; then who leaves, the sides and who
- * comes in as three columns under the rule.
+ * (design/day-teams.md 2.2). Every tap is an override for this one match. A
+ * question with nothing to decide is not drawn; one the rules answered shows
+ * its answer and "Mudar"; one that owes something is open.
  */
 export function StepBlocks({
   matchUp,
@@ -223,7 +210,7 @@ export function StepBlocks({
       row.standing.where === 'next' && row.outsideFor > 0 ? [row.playerId] : [],
     ),
   )
-  /* The rules are chips; what is rare at the pitch waits behind "Mais opções". */
+  /* The rules are chips; what is rare at the pitch waits behind "Mais opcoes". */
   const chips = options.filter(
     (option) =>
       option.number === undefined && (option.choice.kind !== 'bare' || option === selected),
@@ -236,7 +223,7 @@ export function StepBlocks({
   const stayers = chips.filter((option) => option.key.startsWith('stays:'))
   const rowOf = new Map(line.map((row) => [row.playerId, row]))
 
-  /** A shirt by its id, wherever it is known from: the next match, the last one, the board. */
+  /** From the next match, the last one or the board. */
   function sheetOf(teamId: TeamId): TeamSheet | undefined {
     for (const side of [shown.home, shown.away]) {
       if (side.kind === 'team' && side.sheet.id === teamId) return side.sheet
@@ -276,7 +263,6 @@ export function StepBlocks({
     setAdjusting(false)
   }
 
-  /* Who leaves: the sides that play on and give places, each with who wore its shirt. */
   const owed = (['home', 'away'] as const).flatMap((side) => {
     const count = needs.reduce(
       (sum, need) => sum + (need.kind === 'leaves' && need.side === side ? need.count : 0),
@@ -300,7 +286,6 @@ export function StepBlocks({
   const anyLeaves = changes.some((change) => change.out.length > 0) || owed.length > 0
   const leavesOpen = !readOnly && giving.length > 0 && (owed.length > 0 || opened.leaves === true)
 
-  /* Who comes in. */
   const outside = line.filter((row) => row.standing.where === 'outside')
   const anyEnters =
     changes.some((change) => change.in.length + change.queued.length > 0) ||
@@ -355,7 +340,7 @@ export function StepBlocks({
         ) : (
           <>
             {undecided ? (
-              /* A draw nobody decided: the two teams, each one tap, then the rest answers itself. */
+              /* A draw nobody decided: one tap on a team, then the rest answers itself. */
               <div className="grid grid-cols-2 gap-2">
                 {stayers.map((option) => (
                   <Button

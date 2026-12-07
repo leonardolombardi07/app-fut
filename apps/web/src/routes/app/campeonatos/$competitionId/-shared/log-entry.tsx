@@ -204,10 +204,6 @@ export function useDescribeEntry(championship: Championship) {
   }
 }
 
-/**
- * One entry: what was done, by whom and when. An entry about one game is a
- * link to that game over the whole line; who did it, raised above, opens them.
- */
 export function LogLine({
   entry,
   describe,

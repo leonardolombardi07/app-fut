@@ -38,11 +38,7 @@ import { ScorerList } from '../-shared/scorer-list'
 import { TeamLink } from '../-shared/team-link'
 import { TeamMark } from '../-shared/team-mark'
 
-/*
- * The overview's cards, on the pelada's (C16.22): a glance at each area of
- * the championship and the way into it. Every championship gets every card:
- * one with nothing to show says so, or offers its first action.
- */
+/* A card with nothing to show says so, or offers its first action. */
 
 const areas = {
   games: '/app/campeonatos/$competitionId/jogos',
@@ -55,7 +51,6 @@ const areas = {
 const footLinkClass =
   '-mx-2 -mb-2 flex min-h-11 items-center justify-between gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
 
-/** The way from a card into its area: a whole row to tap, at the card's foot. */
 export function AreaLink({
   area,
   competitionId,
@@ -78,7 +73,6 @@ export function AreaLink({
   )
 }
 
-/** The way from a card to one phase's own view: its table or its bracket. */
 function PhaseLink({
   phase,
   competitionId,
@@ -131,7 +125,6 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="text-sm text-text-muted">{children}</p>
 }
 
-/** A few games (the next ones, or the latest results) and the way to all of them. */
 export function GamesCard({
   title,
   empty,
@@ -140,7 +133,6 @@ export function GamesCard({
   testId,
 }: {
   title: string
-  /** Said when there is no game to list. */
   empty: ReactNode
   rows: readonly ReactNode[]
   foot: ReactNode
@@ -155,7 +147,7 @@ export function GamesCard({
   )
 }
 
-/** A team named in a card: its badge and name, leading to its page for the group's people. */
+/** Leading to its page for the group's people. */
 function TeamChip({ championship, teamId }: { championship: Championship; teamId: TeamId }) {
   const teamName = useTeamName()
   return (
@@ -201,11 +193,6 @@ function eliminated(state: StageState): Set<TeamId> {
   return out
 }
 
-/**
- * Where each team stands in the phase being played: its table (one per group)
- * or, in a bracket, who is still in and who is out. Before there are teams it
- * offers the organizers the board.
- */
 export function StandingCard({
   championship,
   phases,
@@ -320,14 +307,8 @@ export function StandingCard({
   )
 }
 
-/** The places a phase's finishing order names: the podium and the one beside it. */
 const placesShown = 4
 
-/**
- * Every phase of the format, in order, with what it decided: who won it, who
- * it sent on, and for the last one the final placing. A one-phase
- * championship lists its one phase.
- */
 export function PhasesCard({
   championship,
   phases,
@@ -450,17 +431,15 @@ export function ScorersCard({ championship }: { championship: Championship }) {
 }
 
 /**
- * The championship's money at a glance, under the caixa's own rules: the
- * numbers count only what this person may see, and what is still owed is for
- * who sees everyone. Base register only. The caixa is the group's, so only
- * its people get the card.
+ * Under the caixa's own rules: the numbers count only what this person may
+ * see, and what is still owed is for who sees everyone. Base register only.
  */
 export function LedgerCard({
   competitionId,
   groupId,
 }: {
   competitionId: CompetitionId
-  /** Absent for a championship of no group, which has no caixa: the card says so. */
+  /** Absent: no caixa, and the card says so. */
   groupId: GroupId | undefined
 }) {
   const intl = useIntl()
@@ -539,11 +518,6 @@ function GroupLedger({
   )
 }
 
-/**
- * "Avalie quem jogou" about the whole championship: the pelada's card, for
- * the group's people. Before any game is over it says who will be here; to
- * anyone else, and in a championship of no group, it says whose it is.
- */
 export function ReviewsBlock({
   competitionId,
   groupId,

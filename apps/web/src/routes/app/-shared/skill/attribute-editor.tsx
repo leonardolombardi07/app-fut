@@ -114,10 +114,8 @@ function GroupEditor({
 }
 
 /**
- * The attributes as controls: one overall number first, then the main groups,
- * and the details of a group only when asked. Controlled: it shows `attributes`
- * and hands every change to `onChange`. How the numbers move together
- * (`AttributeLink`) is the editor's own choice, never saved with the player.
+ * How the numbers move together (`AttributeLink`) is the editor's own choice,
+ * never saved with the player.
  */
 export function AttributeFields({
   attributes,
@@ -140,7 +138,7 @@ export function AttributeFields({
   const link = keepable ? chosenLink : 'follow'
 
   function change(control: string, edit: (from: Attributes) => Attributes): void {
-    /* An undo or someone else's edit since then is where the hand starts now. */
+    /* Attributes that changed since the last move (another edit) are where the hand starts. */
     const continues =
       held?.control === control && JSON.stringify(held.to) === JSON.stringify(attributes)
     const from = continues ? held.from : attributes
@@ -195,8 +193,6 @@ export function AttributeFields({
 }
 
 /**
- * Edit a member's attributes, saving as they are used.
- *
  * Remount it (a `key`) to edit someone else: it holds the edit in hand.
  */
 export function AttributeEditor({

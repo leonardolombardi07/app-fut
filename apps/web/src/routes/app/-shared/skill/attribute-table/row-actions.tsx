@@ -17,7 +17,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { type TableMeta } from './columns'
 
-/** One thing the viewer may do about a player from a row. */
 export type RowAction = {
   key: string
   icon: LucideIcon
@@ -30,8 +29,7 @@ export type RowAction = {
  * What the viewer may do about a row's player, decided once for the table's
  * menu and the list's sheet alike:
  * - `edit`: an organizer with the scores to type (`editable`) and a member to
- *   change: the scores, playstyles, the player, ties and review, and apart,
- *   taking them out of the group;
+ *   change;
  * - `review`: reading the scores and reviewing the player;
  * - `read`: only reading the scores.
  */
@@ -134,9 +132,8 @@ export function rowActionsOf(
 }
 
 /**
- * A row's way into what can be done about its player: a menu when there is
- * more than one thing (a pencil for an organizer, "..." for a reviewer), else
- * the one button that shows the scores.
+ * A menu when there is more than one thing (a pencil for an organizer, "..."
+ * for a reviewer), else the one button that shows the scores.
  */
 export function RowMenu({
   meta,

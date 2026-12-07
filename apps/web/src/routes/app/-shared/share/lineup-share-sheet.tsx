@@ -28,7 +28,6 @@ type SheetProps = {
   source: LineupSource
 }
 
-/** Where a source belongs: a pelada day or a championship. */
 function placeOf(source: LineupSource): BoardPlace {
   if (source.kind !== 'match') return source.place
   const { context } = source.match
@@ -37,7 +36,7 @@ function placeOf(source: LineupSource): BoardPlace {
     : { kind: 'championship', competitionId: context.competitionId }
 }
 
-/** The page the message links back to, under its place's own address. */
+/** The page the message links back to. */
 function pathOf(source: LineupSource, base: string, kind: BoardPlace['kind']): string {
   switch (source.kind) {
     case 'board':
@@ -49,7 +48,7 @@ function pathOf(source: LineupSource, base: string, kind: BoardPlace['kind']): s
   }
 }
 
-/** Lineups shared as text: the sheet is the same for every source, its heading is its place's. */
+/** The sheet is the same for every source; its heading is its place's. */
 export function LineupShareSheet(props: SheetProps) {
   const place = placeOf(props.source)
   return place.kind === 'session' ? (
@@ -102,7 +101,6 @@ function ChampionshipLineups({
   )
 }
 
-/** A name as it goes into a file name: plain letters and digits, joined by dashes. */
 function slug(text: string): string {
   return text
     .normalize('NFD')
@@ -170,7 +168,6 @@ function Lineups({
     return choices === undefined ? teams : teams.filter((team) => chosen.has(team.id))
   }
 
-  /* The pitch as the app draws it: each starter where they stand. */
   function cardTeam(team: SharedTeam): CardTeam {
     const spots = spotsOf(team.lineup)
     return {
@@ -203,7 +200,7 @@ function Lineups({
     }
   }
 
-  /* One picture per team: the same card a team's own page shares, under a name of its own. */
+  /* One picture per team: the same card a team's own page shares. */
   function cards(chosen: ReadonlySet<TeamId>, url: string): readonly CardToDraw[] {
     const shown = shownOf(chosen)
     const taken = new Set<string>()

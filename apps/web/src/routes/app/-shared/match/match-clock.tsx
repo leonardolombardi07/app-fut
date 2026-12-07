@@ -2,11 +2,7 @@ import { clockOf, type Instant, type MatchEvent, type MatchLength } from '@repo/
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNow } from '@/lib/data'
 
-/*
- * The match clock. How long a match lasts is a setting of the session; the
- * clock itself only derives from when the match started and from the stops
- * in its log.
- */
+/* The clock only derives from when the match started and from the stops in its log. */
 
 function format(seconds: number): string {
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0')
@@ -14,7 +10,7 @@ function format(seconds: number): string {
   return `${mm}:${ss}`
 }
 
-/** The end-of-time horn: a short, loud tone made in the browser, so there is no file to load. */
+/** Made in the browser, so there is no file to load. */
 function soundHorn(): void {
   try {
     const context = new AudioContext()
@@ -38,7 +34,6 @@ export type MatchClock = {
   label: ReactNode
   /** The planned length has run out. The match goes on until someone ends it. */
   over: boolean
-  /** Stopped by someone: it does not run until someone starts it again. */
   paused: boolean
 }
 
@@ -46,10 +41,7 @@ function stateAt(from: Instant | undefined, events: readonly MatchEvent[], at: I
   return from === undefined ? { runMs: 0, paused: false } : clockOf(events, from, at)
 }
 
-/**
- * The digits, the only part that changes every second: this alone re-renders
- * once a second, and only while the clock runs and still has time to show.
- */
+/** This alone re-renders once a second, and only while the clock runs and still has time to show. */
 function Digits({
   from,
   total,
@@ -79,10 +71,9 @@ function Digits({
 }
 
 /**
- * Stopped time left out (`clockOf`). The screen using it re-renders only when
- * the clock stops, starts or runs out; the `label` ticks once a second on its
- * own. Sounds the horn at the moment the planned time runs out, unless
- * `silent` (a second screen of the same match: the pitch's own sounds it).
+ * The screen using it re-renders only when the clock stops, starts or runs
+ * out; the `label` ticks on its own. `silent`: a second screen of the same
+ * match, whose pitch's own sounds the horn.
  */
 export function useMatchClock(
   from: Instant | undefined,

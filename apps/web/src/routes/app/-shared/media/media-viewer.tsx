@@ -36,7 +36,7 @@ import { useMediaViewer } from './viewer-search'
 
 export type Panel = 'details' | 'notes'
 
-/** What the viewer keeps from one item to the next, and from one opening to the next. */
+/** Kept from one item to the next, and from one opening to the next. */
 export type Preferences = {
   panel: Panel
   showNotes: boolean
@@ -45,11 +45,7 @@ export type Preferences = {
   rate: Rate
 }
 
-/**
- * The photo or video open over the page, when the address names one of
- * `media`. Stepping through keeps the viewer's settings (notes shown, the
- * panel, the sound), and closing goes back to where it was opened.
- */
+/** Open while the address names one of `media`. */
 export function MediaViewerHost({
   media,
   scope,
@@ -112,7 +108,7 @@ export function MediaViewerHost({
   )
 }
 
-/** Whether a key press belongs to a field, a slider or a menu rather than to the viewer. */
+/** A key press that belongs to a field, a slider or a menu rather than to the viewer. */
 function typing(target: EventTarget): boolean {
   if (!(target instanceof HTMLElement)) return false
   return (
@@ -135,14 +131,14 @@ function Viewer({
   onClose,
   landing,
 }: {
-  /** Where focus lands on opening: the picture's region, so arrow keys work at once. */
+  /** Focus lands on the picture's region, so arrow keys work at once. */
   landing: RefObject<HTMLDivElement | null>
   media: Media
   position: { index: number; total: number }
   previous: Media | undefined
   next: Media | undefined
   scope: MediaScope
-  /** Where to start a video, in seconds. */
+  /** Seconds. */
   start: number | undefined
   preferences: Preferences
   onPreferences: (change: Partial<Preferences>) => void
@@ -170,7 +166,6 @@ function Viewer({
   const canAdd = can(scope.standing, 'media.add')
   const editable = mayEditMedia(scope.standing, scope.viewerId, media)
 
-  /* The video follows the viewer's settings, and the clock follows the video. */
   useEffect(() => {
     const element = video.current
     if (!element) return

@@ -4,10 +4,7 @@ import { type ShootoutModel } from './use-shootout'
 
 type Kicks = Extract<DraftSettle, { kind: 'kicks' }>
 
-/**
- * The board in draft mode: the kicks of a shoot-out written down afterwards,
- * kept in the screen's draft and saved whole with it. Nothing is written here.
- */
+/** The board in draft mode, saved whole with the screen's draft. Nothing is written here. */
 export function useShootoutDraft(
   settle: Kicks,
   style: ShootoutStyle,

@@ -8,14 +8,9 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { setCourt, useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
 import { CourtFields, nextCourt } from './courts-editor'
 
-/*
- * The courts of one venue, as chips under its name: a place is a venue (the
- * "local") and a court there (the "campo"), and these chips are always the
- * second of the two. Whoever may edit the venue puts a missing court in right
- * here, without leaving the form.
- */
+/* Whoever may edit the venue puts a missing court in right here, without leaving the form. */
 
-/** Whether the viewer may change a venue: the domain's rule, which the API checks too. */
+/** The domain's rule, which the API checks too. */
 export function useMayEditVenue(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): boolean {
   const viewer = useViewer()
   const memberships = useMembershipsOf(viewer.playerId)
@@ -62,7 +57,6 @@ export function CourtChips({
 }: {
   venue: Venue
   selection: CourtSelection
-  /** Names the chips. Default "Campo em {venue}" or "Campos em uso em {venue}". */
   label?: string
   testId?: string
 }) {
@@ -186,7 +180,7 @@ export function NewCourtSheet(props: ComponentProps<typeof NewCourtSheetContent>
   )
 }
 
-/** One more court at a venue, with the same facts as every court: sent once, as a form. */
+/** One more court at a venue: sent once, as a form. */
 function NewCourtSheetContent({
   open,
   onOpenChange,

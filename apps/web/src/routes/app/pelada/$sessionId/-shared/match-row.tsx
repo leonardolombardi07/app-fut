@@ -20,12 +20,8 @@ import { TeamMark } from '@/lib/team-mark'
 type Side = NonNullable<ReturnType<typeof sideStart>>
 
 /**
- * A match as a scoreboard card: both sides stacked, each with its own score,
- * the winner marked and the loser dimmed, and the status in a column of its
- * own. A live match has no loser yet, so nothing is dimmed.
- *
- * With `open`, the whole card leads to the match and each team's name to its
- * page: the match link lies under the card, so the two never nest.
+ * A live match has no loser yet, so nothing is dimmed. With `open`, the match
+ * link lies under the card, so it and the teams' links never nest.
  */
 export function MatchRow({
   match,
@@ -39,15 +35,11 @@ export function MatchRow({
   match: Match
   number: number
   events: readonly MatchEvent[]
-  /**
-   * The card is a link to the match, with this test id; with `onOpen`, a
-   * plain click shows the match beside the screen instead.
-   */
+  /** With `onOpen`, a plain click shows the match beside the screen instead. */
   open?: { sessionId: SessionId; testId: string; onOpen?: () => void }
   pages?: TeamPages | undefined
-  /** A team's name shows the team beside the screen instead of going to its page. */
   onOpenTeam?: ((teamId: TeamId) => void) | undefined
-  /** The day's only match: larger, as the one game everyone talks about. */
+  /** The day's only match. */
   featured?: boolean
 }) {
   const teamName = useTeamName()

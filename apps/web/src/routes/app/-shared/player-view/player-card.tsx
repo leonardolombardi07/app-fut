@@ -18,7 +18,6 @@ import shell from './card-shell.webp'
 
 type Face = { key: string; short: MessageKey; name: MessageKey; value: SkillScore | null }
 
-/** A goalkeeper's card lists these instead of the field groups. */
 const keeperFaces = [
   'diving',
   'handling',
@@ -27,7 +26,6 @@ const keeperFaces = [
   'keeperPositioning',
 ] as const satisfies readonly AttributeName[]
 
-/** What the face of the card lists: six groups, or a goalkeeper's five skills. */
 export function cardFaces(attributes: Attributes, goalkeeper: boolean): readonly Face[] {
   if (goalkeeper) {
     return keeperFaces.map((name) => ({
@@ -45,11 +43,7 @@ export function cardFaces(attributes: Attributes, goalkeeper: boolean): readonly
   }))
 }
 
-/**
- * The player's card: the rating, the position and what the attributes add up
- * to. Gold is the award palette; the card shows numbers only, never money or
- * trust, which stay in the calm part of the screen.
- */
+/** The card shows numbers only, never money or trust, which stay in the calm part of the screen. */
 export function PlayerCard({
   player,
   score,
@@ -63,11 +57,7 @@ export function PlayerCard({
   const format = useFormat()
   const goalkeeper = player.position === 'goalkeeper'
   const faces = cardFaces(attributes, goalkeeper)
-  /*
-   * The card has one fixed size, so everything sits at fixed spots on the
-   * shield: rating and position top left, the photo top right, then the name,
-   * the faces and the flag on the band below the fan.
-   */
+  /* The card has one fixed size, so everything sits at fixed spots on the shield. */
   return (
     <figure
       aria-label={intl.formatMessage({ id: 'profile.card' }, { name: displayName(player) })}

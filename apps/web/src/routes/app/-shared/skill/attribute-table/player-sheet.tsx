@@ -5,12 +5,7 @@ import { useViewer } from '@/lib/data'
 import { DetailsEditor } from '../../details-editor'
 import { MemberEditor } from '../../player-view/member-editor'
 
-/**
- * What an organizer edits about a player from the table, the same editors as
- * on the profile: preferred position, role and payment, then the details
- * (other positions, foot, size). Nobody changes their own role from here.
- * Everything saves as it is used.
- */
+/** Nobody changes their own role from here. Everything saves as it is used. */
 export function PlayerSheet({
   open,
   onOpenChange,

@@ -5,10 +5,7 @@ import { useGroupCompetitions, useMatches, useSessions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { competitionTeamNameById } from '@/lib/team-label'
 
-/**
- * Names what a review is about, in a few words: "Pelada de 12/11", "Jogo de
- * 12/11", a championship's name, or an overall impression.
- */
+/** "Pelada de 12/11", "Jogo de 12/11", a championship's name, or an overall impression. */
 export function useAboutLabel(groupId: GroupId): (about: ReviewAbout | undefined) => string {
   const intl = useIntl()
   const format = useFormat()

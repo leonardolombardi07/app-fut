@@ -36,14 +36,12 @@ export function Flag({ code, className }: { code: CountryCode; className?: strin
   )
 }
 
-/** Where the app is made for: first when the browser says nothing of its own. */
+/** First when the browser says nothing of its own. */
 const homeCountry = CountryCode.parse('BR')
 
 /**
- * The country the browser's languages name, the first that names one
- * ("pt-PT" is Portugal; "es-419" is a region, not a country, and "en" names
- * none). Read once: it does not change while the page is open. Never asks
- * for the device's location.
+ * The first country the browser's languages name ("es-419" is a region, not a
+ * country). Read once. Never asks for the device's location.
  */
 let browserCountryRead: { country: CountryCode | undefined } | undefined
 function browserCountry(): CountryCode | undefined {
@@ -55,7 +53,6 @@ function browserCountry(): CountryCode | undefined {
       try {
         region = new Intl.Locale(tag).region
       } catch {
-        /* A tag the browser itself got wrong: skip it. */
         continue
       }
       const parsed = CountryCode.safeParse(region)
@@ -73,20 +70,16 @@ function noSubscription(): () => void {
   return () => undefined
 }
 
-/**
- * The reader's own country, from the browser's languages, else Brazil. The
- * server knows no browser: it renders Brazil and the page corrects it.
- */
+/** The server knows no browser: it renders Brazil and the page corrects it. */
 function useOwnCountry(): CountryCode {
   return useSyncExternalStore(noSubscription, browserCountry, () => undefined) ?? homeCountry
 }
 
-/** Every country by its name in the reader's language, the reader's own first. */
 export function useCountryOptions(): readonly { code: CountryCode; name: string }[] {
   const intl = useIntl()
   const own = useOwnCountry()
   return useMemo(() => {
-    /* The reader's own country first, then Brazil, where most groups play. */
+    /* Then Brazil, where most groups play. */
     function rank(code: CountryCode): number {
       return code === own ? 2 : code === homeCountry ? 1 : 0
     }

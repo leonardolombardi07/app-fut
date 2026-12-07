@@ -20,7 +20,7 @@ function LedgerScreen() {
   )
 }
 
-/** The championship's money: the group's caixa narrowed to its entries. */
+/** The group's caixa narrowed to its entries. */
 function Ledger({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition } = championship

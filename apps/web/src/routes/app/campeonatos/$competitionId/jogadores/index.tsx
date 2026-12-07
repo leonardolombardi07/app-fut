@@ -53,12 +53,9 @@ function PlayersScreen() {
   )
 }
 
-/*
- * The group's Jogadores, scoped to one championship (C16.19): everyone on
- * its teams and what its games made of them, under the same tabs. The
- * group's people see the attribute table; anyone else (an open championship
- * has no group) sees names by team and numbers, never how the group rates
- * its people. Its scorers and discipline are content of its Rankings.
+/**
+ * Anyone outside the group sees names by team and numbers, never how the
+ * group rates its people.
  */
 function ChampionshipPlayers({
   championship,
@@ -145,7 +142,6 @@ function Scoped({
     championship.matches,
     championship.events,
   )
-  /* The days the games span, for the calendar and the bars. */
   const range = useMemo(() => {
     const dated = stats.days.flatMap((day) => (day.startsAt === null ? [] : [day.startsAt]))
     const first = dated[0]
@@ -210,10 +206,6 @@ function Scoped({
   )
 }
 
-/**
- * Everyone on a team of the championship, once each, with their membership
- * for the group's people; and for anyone else, the same people by team.
- */
 function usePeople(
   competition: Competition,
   member: PlayersMember | undefined,

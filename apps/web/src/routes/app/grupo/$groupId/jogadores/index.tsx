@@ -69,11 +69,7 @@ function PlayersScreen() {
   )
 }
 
-/**
- * The group's people and their numbers (architecture.md, "Jogadores"): the
- * shared screen (`-shared/players`) in the group's scope, with the group's
- * own filters of period and sources over its numbers.
- */
+/** The shared screen (`-shared/players`) in the group's scope (architecture.md 21 "Jogadores"). */
 function GroupPlayers({ groupId }: { groupId: GroupId }) {
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
@@ -82,7 +78,7 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const { standing, can } = useStanding(groupId, viewer.playerId)
-  /* Computed once here and passed down: the table, the panels and every tab read the same history. */
+  /* Computed once here and passed down. */
   const insights = useGroupInsights(groupId)
   /* The group's own table: an overall impression, linked to something only if the reviewer says. */
   const review = useTableReview(groupId, insights)
@@ -137,9 +133,8 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
 }
 
 /**
- * The group's numbers over a period and its sources: what the address asks
- * for is drawn in the background (`useDeferredValue`) while the numbers
- * before stay, so a press on a filter answers at once.
+ * What the address asks for is drawn in the background (`useDeferredValue`)
+ * while the numbers before stay, so a press on a filter answers at once.
  */
 function GroupNumbers({
   groupId,
@@ -186,7 +181,7 @@ function GroupNumbers({
     drawnSources,
   )
   const sourcesLabel = useSourcesLabel(sources, options)
-  /* A group has no team size of its own: its usual court's (C15.8). */
+  /* A group has no team size of its own: its usual court's. */
   const usualPlay = useGroupPlay(groupId)
   const teamSize = place.group === undefined ? undefined : usualPlay.playersPerTeam
   const range = useMemo(

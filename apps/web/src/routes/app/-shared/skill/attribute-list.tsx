@@ -12,7 +12,6 @@ import { useFormat } from '@/lib/format'
 import { AttributeHelp } from './attribute-info'
 import { ScoreBar } from './score-bar'
 
-/** A player's attributes to read: the groups first, each opening into its details. */
 export function AttributeList({
   attributes,
   position,

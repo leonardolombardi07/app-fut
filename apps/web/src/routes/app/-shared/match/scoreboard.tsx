@@ -14,21 +14,14 @@ import { TeamMark } from '@/lib/team-mark'
 
 type Align = 'end' | 'start'
 
-/**
- * Wraps a side's badge and name: a link to its team's page where it has one
- * (a pelada's team of the day, a championship's team), else plain text.
- */
+/** A link to the side's team page where it has one, else plain text. */
 export type TeamWrap = (team: TeamSheet, content: ReactNode, className: string) => ReactNode
 
 function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNode {
   return <span className={className}>{content}</span>
 }
 
-/**
- * The match at a glance: both teams facing the score, and under each team who
- * scored, put one in their own net, was booked or stood out. Who came on and
- * off is left to the lineups and the timeline, where it reads as a change.
- */
+/** Who came on and off is left to the lineups and the timeline, where it reads as a change. */
 export function Scoreboard({
   match,
   events,
@@ -48,7 +41,6 @@ export function Scoreboard({
   wrap?: TeamWrap
   /** In place of the score its lines add up to, such as a W.O. or an award. */
   score?: ReactNode
-  /** Said under the score, such as a game ahead's time. */
   status?: ReactNode
   /** The knockout tie this game is the last leg of: its decider is read against the aggregate. */
   tie?: KnockoutTie | undefined
@@ -63,7 +55,6 @@ export function Scoreboard({
       className="@container rounded-2xl border border-border px-3 py-4 md:px-6 md:py-5"
       data-testid="scoreboard"
     >
-      {/* Both sides lean on the score, so the eye reads one line across. */}
       <div className="mx-auto flex max-w-3xl items-start gap-2 @lg:gap-6">
         <Side team={home} marks={marks.home} squad={squad} wrap={wrap} align="end" />
         <div className="flex shrink-0 flex-col items-center gap-1 pt-1">
@@ -101,7 +92,6 @@ export function Scoreboard({
   )
 }
 
-/** A team's badge and name, then what its players did, all toward the score. */
 function Side({
   team,
   marks,

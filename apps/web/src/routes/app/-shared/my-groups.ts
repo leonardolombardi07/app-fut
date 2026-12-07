@@ -9,7 +9,7 @@ export type MyGroup = { group: Group; role: Role }
 /** A little after kick-off it is still "now": someone checking on the way in still finds it. */
 export const grace = 3 * 60 * 60 * 1000
 
-/** The groups one person is in, each with their role there, in the order they joined. */
+/** In the order they joined. */
 export function useMyGroups(playerId: PlayerId): MyGroup[] {
   const memberships = useMembershipsOf(playerId)
   const groups = useGroups()
@@ -24,7 +24,7 @@ export function useMyGroups(playerId: PlayerId): MyGroup[] {
   }, [memberships, groups])
 }
 
-/** Each group's next pelada: the earliest one still to play or being played. */
+/** The earliest one still to play or being played. */
 export function useNextSessions(): Map<GroupId, Session> {
   const sessions = useAllSessions()
   return useMemo(() => {

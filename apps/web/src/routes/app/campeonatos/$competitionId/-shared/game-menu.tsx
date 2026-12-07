@@ -12,11 +12,8 @@ import { GameSheet } from './game-sheet'
 import { ScheduleSheet } from './schedule-sheet'
 
 /**
- * The words of scheduling a game, the same wherever it is offered (C14.14):
- * "Agendar" for a game that never had a date, "Reagendar" for one that has
- * one or lost it to a postponement (C16.15), both with the calendar-and-clock
- * icon. Starting is "Começar jogo" with a play
- * icon, and only on the game's page.
+ * "Agendar" for a game that never had a date, "Reagendar" for one that has one
+ * or lost it to a postponement.
  */
 export function scheduleLabel(match: Match): 'game.schedule' | 'game.reschedule' {
   return match.scheduledAt === undefined && planOf(match).postponed === null
@@ -24,10 +21,7 @@ export function scheduleLabel(match: Match): 'game.schedule' | 'game.reschedule'
     : 'game.reschedule'
 }
 
-/**
- * The two sheets an organizer opens on a game from a list: scheduling it and
- * editing it. One screen holds one of each; `schedule` and `edit` open them.
- */
+/** One screen holds one of each sheet. */
 export function useGameSheets(championship: Championship): {
   schedule: (match: Match) => void
   edit: (match: Match) => void
@@ -74,10 +68,8 @@ export function useGameSheets(championship: Championship): {
 }
 
 /**
- * A game card's "more" menu, for an organizer (the card itself opens the
- * game's page): scheduling it, editing it, and taking it out of the
- * championship or back in. Taking out does not ask first: a discarded game
- * stays listed as such, and this same menu puts it back.
+ * Taking out does not ask first: a discarded game stays listed as such, and
+ * this same menu puts it back.
  */
 export function GameMenu({
   championship,
@@ -89,7 +81,7 @@ export function GameMenu({
 }: {
   championship: Championship
   match: Match
-  /** The teams' names, to tell this game's menu from the others'. */
+  /** To tell this game's menu from the others'. */
   home: string
   away: string
   onSchedule: () => void
@@ -101,7 +93,7 @@ export function GameMenu({
     <MoreMenu
       label={intl.formatMessage({ id: 'games.more' }, { home, away })}
       testId={`game-more-${match.id}`}
-      /* Inside the card, a button of its own to see at a glance, not a faint icon (C15.12). */
+      /* Inside the card, a button of its own to see at a glance, not a faint icon. */
       className="border border-border bg-surface shadow-sm hover:bg-surface-muted"
     >
       {edits.has('schedule') ? (

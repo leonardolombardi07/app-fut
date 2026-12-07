@@ -8,11 +8,7 @@ import {
 } from '@repo/domain'
 import { z } from 'zod'
 
-/**
- * The caixa's view in the address, so a link shares it and going back restores
- * it: the summary, everything, one pelada or one championship; then a period,
- * a person, a category. A stale or edited link drops what it cannot read.
- */
+/** The caixa's view in the address. A stale or edited link drops what it cannot read. */
 export const LedgerSearch = z.object({
   /** The whole activity list. Without it, a pelada or a championship, the summary. */
   ver: z.literal('tudo').optional().catch(undefined),
@@ -24,15 +20,13 @@ export const LedgerSearch = z.object({
   pessoa: PlayerId.optional().catch(undefined),
   categoria: ExpenseCategory.optional().catch(undefined),
   /**
-   * Something to start on arrival, from a link elsewhere (the rail's Caixa
-   * card): `despesa` opens a new expense. Read once, then dropped from the
-   * address, so going back or reloading does not open it again.
+   * `despesa` opens a new expense. Read once, then dropped from the address,
+   * so going back or reloading does not open it again.
    */
   acao: z.literal('despesa').optional().catch(undefined),
 })
 export type LedgerSearch = z.infer<typeof LedgerSearch>
 
-/** What the caixa shows: its summary, everything, one pelada, one championship, or one rateio. */
 export type Scope =
   | { kind: 'home' }
   | { kind: 'all' }
@@ -74,7 +68,6 @@ export function filtersOf(search: LedgerSearch): Filters {
   }
 }
 
-/** The address for a set of filters: what is not set is left out. */
 export function searchOf(filters: Filters): LedgerSearch {
   return {
     ...(filters.scope.kind === 'all' ? { ver: 'tudo' as const } : {}),

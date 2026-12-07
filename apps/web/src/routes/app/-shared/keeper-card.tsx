@@ -10,12 +10,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { Section } from './screen'
 
-/**
- * A goalkeeper's work at a glance: offers they could take, answers they owe,
- * answers they wait for, and the next game they were hired for. The agenda
- * itself is one tap away. Read the same way as that agenda, across groups,
- * since a hired keeper often has no group of their own.
- */
+/** Read across groups, as the agenda is, since a hired keeper often has no group of their own. */
 export function KeeperCard({ playerId }: { playerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()

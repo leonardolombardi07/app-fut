@@ -10,7 +10,7 @@ import { type TeamPageData } from './team-page-data'
 import { TeamColours } from './team-colours'
 import { useTeamName } from '@/lib/team-label'
 
-/** Picture, name and colours. Each applies as it is set. Size and formations sit by the pitch. */
+/** Each applies as it is set. Size and formations sit by the pitch. */
 export function TeamSettings({
   team,
   teams,
@@ -61,7 +61,6 @@ export function TeamSettings({
   )
 }
 
-/** What a team is made of: its strength per group of attributes and who knows whom. */
 export function teamFacts(team: BoardTeam, day: TeamPageData) {
   const { squad, bonds } = day
   const members = squadOf(team.lineup)
@@ -80,7 +79,6 @@ export function teamFacts(team: BoardTeam, day: TeamPageData) {
   return { members, groups, pairs, acquainted, friends }
 }
 
-/** What the team is good at: its strength per group of attributes. */
 export function TeamStrengths({ team, day }: { team: BoardTeam; day: TeamPageData }) {
   const intl = useIntl()
   const format = useFormat()
@@ -113,7 +111,6 @@ export function TeamStrengths({ team, day }: { team: BoardTeam; day: TeamPageDat
   )
 }
 
-/** Who knows whom in the team. */
 export function TeamChemistry({ team, day }: { team: BoardTeam; day: TeamPageData }) {
   const { pairs, acquainted, friends } = teamFacts(team, day)
   return pairs === 0 ? (

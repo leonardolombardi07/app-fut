@@ -18,14 +18,13 @@ import { type IntlShape } from 'react-intl'
 import { newTeamLook } from '../team-board/team-actions'
 import { type Squad } from '../use-squad'
 
-/** How much friendship may cost in balance. The organizer's call. */
+/** How much friendship may cost in balance. */
 export const friendships = ['balance', 'mixed', 'friends'] as const
 export type Friendship = (typeof friendships)[number]
 
 /** Points of average difference that one very close pair is worth. */
 const friendshipWeight: Record<Friendship, number> = { balance: 0, mixed: 1.5, friends: 10 }
 
-/** What the organizer's ties and the chosen friendship mean to the balancer. */
 export function balanceRules(
   bonds: Bonds,
   poolIds: readonly PlayerId[],
@@ -76,7 +75,6 @@ export function suggestTeams(input: {
     const id = before?.id ?? unused[index]
     if (id === undefined) return
     const look = newTeamLook(intl, [...current, ...teams])
-    /* A team kept keeps its name, or its lack of one. */
     const name = before ? before.name : look.name
     const colours = before ? before.colours : look.colours
     const lineup = arrangeLineup(

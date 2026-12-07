@@ -23,7 +23,6 @@ function MediaScreen() {
   )
 }
 
-/** A championship's photos and videos, by game, with the way to add more. */
 function Media({ championship }: { championship: Championship }) {
   const scope = useChampionshipMediaScope(championship)
   return scope === undefined ? <NotFound /> : <Gallery scope={scope} groupId={scope.groupId} />

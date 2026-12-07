@@ -8,12 +8,10 @@ import { reportFailure } from './errors'
 import { inOrder } from './write-queue'
 
 /*
- * Files attached to what people record: receipts, Pix comprovantes, photos of
- * the bill. A file is uploaded first and attached by id in the command that
- * follows, so a command never carries bytes.
+ * A file is uploaded first and attached by id in the command that follows, so
+ * a command never carries bytes.
  */
 
-/** What the file picker offers. */
 export const attachmentAccept = AttachmentType.options.join(',')
 
 /** Photos straight from a phone are several megabytes; this is plenty to read a receipt. */
@@ -44,10 +42,7 @@ async function shrink(
 
 export type UploadProblem = 'type' | 'size' | 'failed'
 
-/**
- * Upload one file to a group. Resolves to its id, or to why it was not taken.
- * Images are shrunk on the device first.
- */
+/** Resolves to its id, or to why it was not taken. Images are shrunk on the device first. */
 export async function uploadAttachment(
   groupId: GroupId,
   file: File,
@@ -75,7 +70,6 @@ export async function uploadAttachment(
   }
 }
 
-/** Where a file is read from, for an image or a link. */
 export function attachmentUrl(id: AttachmentId): string {
   return api.fileUrl(id)
 }

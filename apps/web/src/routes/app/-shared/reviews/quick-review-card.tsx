@@ -9,11 +9,7 @@ import { ScoreChip } from '../skill/score-chip'
 import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
-/**
- * The viewer's review of a player, one tap from the overview: what they said
- * last and the way to review. Shown only to whoever may review them; the
- * reviews themselves are on their own tab.
- */
+/** Shown only to whoever may review them; the reviews themselves are on their own tab. */
 export function QuickReviewCard({
   player,
   groupId,

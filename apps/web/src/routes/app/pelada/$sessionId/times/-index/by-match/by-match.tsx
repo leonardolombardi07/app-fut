@@ -31,10 +31,9 @@ import { ShirtsTable, type Upcoming } from './shirts-table'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * "Por partida" on a day being played, for the group: it also knows the next
- * match as it stands and who is outside now (the stored plan and the day's
- * rules are the group's to read). The next match opens its step, read-only
- * for whoever may not run the board.
+ * "Por partida" on a day being played: it also knows the next match and who
+ * is outside now (the stored plan and the day's rules are the group's to
+ * read).
  */
 export function LiveByMatch({
   day,
@@ -80,9 +79,7 @@ export function LiveByMatch({
 
 /**
  * Every team of the day, as the matches kept them (design/day-teams.md 1.3):
- * read-only, drawn from the matches' own sides and never from the board. One
- * card per match on a narrow screen; where there is room, shirts by matches in
- * a table, or the cards in a grid for who prefers matches to shirts.
+ * drawn from the matches' own sides, never from the board.
  */
 export function ByMatch({
   day,
@@ -91,7 +88,6 @@ export function ByMatch({
   upcoming,
 }: {
   day: SessionDay
-  /** The switch between the tab's two views, at the start of the toolbar. */
   lead: ReactNode
   /** May run the board: a side with no column can be kept as a team. */
   operates: boolean
@@ -124,7 +120,7 @@ export function ByMatch({
   )
   const onBoard = new Set(play.teams.map((team) => team.id))
 
-  /** "Guardar como time": the side becomes a team of the board, by an ordinary board edit. */
+  /** "Guardar como time", by an ordinary board edit. */
   function keep(story: TeamStoryRow): void {
     const before = play.teams.map(boardTeam)
     const moved = new Set(story.squad)

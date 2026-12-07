@@ -39,11 +39,9 @@ import { AddGuestSheet } from './add-guest-sheet'
 import { FillCount } from './fill'
 
 /*
- * The list of who is going, beside the screen, from wherever a pelada shows
- * it: the header's count, the overview, the board (Quadro and Campo), the data
- * assistant. One panel under one key, so opening it again from elsewhere
- * draws the same view fresh. It reads the day itself: what it opens with is
- * kept while it is open, so nothing it shows may come from the opener.
+ * One panel under one key, so opening it again from elsewhere draws the same
+ * view fresh. It reads the day itself: what it opens with is kept while it is
+ * open, so nothing it shows may come from the opener.
  */
 
 /** Opens the participants panel, or `undefined` outside the signed-in shell. */
@@ -72,11 +70,8 @@ export function ParticipantsSide({
 type Row = { player: Player; attendance: Attendance | undefined }
 
 /**
- * Built for filling a pelada: the count and how full it is, a search that
- * puts anyone of the group on the list (or someone new), and a box to tick
- * or untick per person. Ticking is an answer for them, so it is confirmed
- * by the API before it shows (architecture.md section 19).
- * Whoever does not run the day sees the same lists without the boxes.
+ * Ticking is an answer for them (`answerSession`, not presence), so it is
+ * confirmed by the API before it shows (architecture.md 9).
  */
 function Participants({ session, onClose }: { session: Session; onClose: () => void }) {
   const intl = useIntl()
@@ -85,10 +80,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   const roster = useRoster(session.id, session.capacity)
   const players = usePlayers()
   const memberships = useMemberships(session.groupId)
-  /*
-   * Only an organizer answers for someone: while answers are open, and later
-   * to put a live or finished day's list right.
-   */
+  /* Only an organizer answers for someone, also to put a live or finished day's list right. */
   const answers = can('session.manage') && session.status !== 'cancelled'
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState('')

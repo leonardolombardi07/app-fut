@@ -81,7 +81,6 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const names = useStageNames()
   const venues = useVenues()
-  /* What the group's usual court is played as: where a new championship starts from. */
   const usual = useGroupPlay(groupId)
   const [draftTeams, setDraftTeams] = useState<DraftTeam[]>(() => teamsOfCount([], 4))
   const [players, setPlayers] = useState<PlayerId[]>([])
@@ -91,17 +90,16 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const [custom, setCustom] = useState<Stage[]>([])
   const [thirdPlace, setThirdPlace] = useState<boolean>()
   const [twoLegs, setTwoLegs] = useState(false)
-  // No name is made up: the organizer gives one, guided by the placeholder (C16.6).
+  // No name is made up.
   const [name, setName] = useState('')
   const nameField = useRef<HTMLInputElement>(null)
-  /* Whether the format built by hand is unfolded (C16.7): it is, right after it is chosen. */
+  /* Unfolded right after it is chosen. */
   const [customOpen, setCustomOpen] = useState(true)
   const [places, setPlaces] = useState<VenueUse[]>(() =>
     group ? [{ venueId: mainSlot(group).venueId, courtIds: [] }] : [],
   )
-  /** A court to follow when the courts picked are played differently (C16.8). */
   const [playCourt, setPlayCourt] = useState<CourtId>()
-  /* With nothing chosen, the group's usual court when it is among those in use. */
+  /* Preferring the chosen court, else the group's usual one when it is among them. */
   const play = pickPlay(playsInUse(places, venues), playCourt ?? usual.court?.id, usual)
   const at = useNow()
   const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))
@@ -184,7 +182,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
     >
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          {/* First: the one thing that has no default (C16.6). */}
+          {/* First: the one thing that has no default. */}
           <div className="max-w-xl">
             <TextField
               ref={nameField}
@@ -206,7 +204,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
             help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
           >
-            {/* Laid out by the width the section gets: the summary column takes a third from xl. */}
+            {/* Laid out by the width the section gets. */}
             <div className="grid grid-cols-1 items-start gap-6 @3xl/screen:grid-cols-2">
               <div className="@container min-w-0">
                 <TeamsField

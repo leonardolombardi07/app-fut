@@ -21,7 +21,6 @@ import { automaticGames, sameGames } from './games-filter'
 
 type Preset = { id: string; filter: GamesFilter; label: string }
 
-/** The usual ranges, one tap each. */
 export function useGamesPresets(): readonly Preset[] {
   const intl = useIntl()
   const format = useFormat()
@@ -46,7 +45,6 @@ export function useGamesPresets(): readonly Preset[] {
   )
 }
 
-/** The filter in a few words: its preset's name, or the range it comes to. */
 export function useGamesLabel(filter: GamesFilter, range: GamesRange): string {
   const intl = useIntl()
   const presets = useGamesPresets()
@@ -54,11 +52,7 @@ export function useGamesLabel(filter: GamesFilter, range: GamesRange): string {
   return preset?.label ?? rangeText(intl, range)
 }
 
-/**
- * Who the averages and the lists count, by how many peladas each one played:
- * the usual ranges in one tap, any other in a sheet. Always says what the
- * choice comes to in this period, so a percentage is never a guess.
- */
+/** Always says what the choice comes to, so a percentage is never a guess. */
 export function GamesOptions({
   stats,
   filter,
@@ -71,10 +65,7 @@ export function GamesOptions({
   filter: GamesFilter
   range: GamesRange
   onChange: (filter: GamesFilter) => void
-  /**
-   * Opens `GamesSheet`, which the caller keeps outside whatever holds these
-   * options (a popover), so closing that does not close the sheet.
-   */
+  /** Opens `GamesSheet`, kept outside the popover so closing it does not close the sheet. */
   onCustom: () => void
 }) {
   const labelId = useId()
@@ -133,7 +124,6 @@ export function GamesOptions({
   )
 }
 
-/** Any other range, each end typed or stepped, applied from its footer. */
 export function GamesSheet({
   open,
   onOpenChange,
@@ -186,10 +176,7 @@ function rangeText(intl: IntlShape, range: GamesRange): string {
         )
 }
 
-/**
- * "Pelo menos 11 das 21 peladas · 12 de 18 jogadores na faixa", led by the
- * default minimum when it is the one in use, so it is never a black box.
- */
+/** Led by the default minimum when it is the one in use, so it is never a black box. */
 export function useSummaryText(stats: GroupStats, range: GamesRange): string {
   const intl = useIntl()
   const inside = useMemo(() => {
@@ -250,11 +237,7 @@ function filterOf(draft: Draft): GamesFilter {
   return filter
 }
 
-/**
- * Each end on its own: how it is counted, then how much, typed or stepped,
- * with what that comes to in peladas. Applied with a button, since the two
- * ends are read together.
- */
+/** Applied with a button, since the two ends are read together. */
 function Editor({
   stats,
   current,

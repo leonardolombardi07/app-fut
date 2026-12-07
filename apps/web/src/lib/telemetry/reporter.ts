@@ -3,15 +3,11 @@ import { currentClientId, lastRequestId } from '@/lib/data/real-api'
 import type { Caught } from './index'
 
 /*
- * Sends what the page reports about itself to `POST /api/v1/telemetry`:
- * errors (batched, the same one counted instead of sent again, at most
- * `perPage` a page load) and, once, the page's web vitals. Loaded on demand
- * by `index.ts`. Nothing here may throw or report itself: a failed send is
- * dropped, and every entry point is guarded.
+ * Nothing here may throw or report itself: a failed send is dropped, and every
+ * entry point is guarded.
  */
 
 const telemetryPath = '/api/v1/telemetry'
-/** Error reports one page load may send. */
 const perPage = 20
 /** Reports per request; with the caps on text it stays well under the server's limit. */
 const perBatch = 5
@@ -41,7 +37,6 @@ type VitalsReport = {
 /** Noise every browser makes and nobody can act on. */
 const ignored = [/ResizeObserver loop/]
 
-/** The current route's pattern, as the app's router names it; set by `start`. */
 let currentRoute: (() => string | null) | undefined
 
 function routeOf(): string | null {
@@ -52,7 +47,7 @@ function routeOf(): string | null {
   }
 }
 const queue: (ErrorReport | VitalsReport)[] = []
-/** Each error once: later ones only add to its count while it waits to be sent. */
+/** Each error once per page load: a repeat adds to its count only while it waits to be sent. */
 const seen = new Map<string, ErrorReport>()
 let reported = 0
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -67,7 +62,7 @@ function body(reports: (ErrorReport | VitalsReport)[]): string {
   })
 }
 
-/** Send what is waiting. Leaving: by beacon, which outlives the page. */
+/** Leaving: by beacon, which outlives the page. */
 function flush(leaving: boolean): void {
   try {
     clearTimeout(timer)
@@ -99,7 +94,6 @@ function later(): void {
   }, sendAfter)
 }
 
-/** Report something the page did not handle. Never throws. */
 export function report(caught: Caught): void {
   try {
     const { error, source } = caught
@@ -134,10 +128,8 @@ export function report(caught: Caught): void {
   }
 }
 
-/* ---- Web vitals: largest contentful paint, interaction to next paint, layout shift ---- */
-
 let lcp: number | null = null
-/** The worst interaction so far, by its id: the slowest of its events. */
+/** Each interaction's duration, by its id: the slowest of its events. */
 const interactions = new Map<number, number>()
 /** Layout shift in session windows: at most 1 s apart, at most 5 s long; the worst window counts. */
 let cls = 0
@@ -208,7 +200,6 @@ function navigationType(): string | null {
     : null
 }
 
-/** The page is going away or out of sight: send the vitals, once, and whatever waits. */
 function leaving(): void {
   try {
     if (!vitalsSent) {
@@ -228,7 +219,6 @@ function leaving(): void {
   }
 }
 
-/** Begin: take what was held before this loaded, and watch the vitals. */
 export function start(route: () => string | null, held: Caught[]): void {
   try {
     currentRoute = route

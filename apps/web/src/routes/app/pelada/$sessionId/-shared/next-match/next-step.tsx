@@ -24,13 +24,9 @@ const settingsSheet = lazySheet(() =>
 )
 
 /**
- * "Próxima partida", full screen (design/day-teams.md section 2): the one
- * place where who stays, who leaves, who comes in and where each one plays is
- * settled, opened by a button from every screen of the day. A dialog over the
- * page with its own toasts, a close button in its header and its action in a
- * footer that stays while the questions scroll. It has no Save: every tap is
- * a live write of the session's plan, so closing loses nothing and a second
- * organizer sees each tap.
+ * "Proxima partida", full screen (design/day-teams.md 2.2). A dialog over the
+ * page, so it renders its own toasts. No Save: every tap is a live write of
+ * the session's plan.
  */
 export function NextStep({
   open,

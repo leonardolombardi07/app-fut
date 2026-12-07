@@ -5,13 +5,11 @@ import { Suspense, useRef, type ReactElement, type ReactNode } from 'react'
 /** Milliseconds: a pointer passing over the rail, or on its way to a click, opens nothing. */
 const openDelay = 700
 const closeDelay = 200
-/** Pixels between the rail's edge and the card. */
 const gap = 12
 
 /**
- * How far from its item the card sits so that it clears the rail itself, not
- * just the item: the item is inset by the rail's padding, which differs
- * between the open and the closed rail.
+ * Clears the rail itself, not just the item: the item is inset by the rail's
+ * padding, which differs between the open and the closed rail.
  */
 function offsetFrom(trigger: HTMLElement | null): number {
   const rail = trigger?.closest('[data-rail]')
@@ -20,11 +18,9 @@ function offsetFrom(trigger: HTMLElement | null): number {
 }
 
 /**
- * A card beside a rail item while the pointer rests on it: a shortcut into
- * the area (its latest items, its tabs), never the only way there, since the
- * item itself still leads to the full screen. Its content is a function and
- * mounts only while the card is open, so nothing is read for a card nobody
- * asked for. Not on phones: the bar has no hover.
+ * Never the only way there: the item itself still leads to the full screen.
+ * Its content mounts only while the card is open, so nothing is read for a
+ * card nobody asked for.
  */
 export function NavPreview({
   title,
@@ -33,14 +29,11 @@ export function NavPreview({
   fallback,
   children,
 }: {
-  /** Heads the card: the area's name, which the closed rail shows nowhere else. */
+  /** The area's name, which the closed rail shows nowhere else. */
   title: string
   content: () => ReactNode
-  /** Room for rows with their own links, such as the latest peladas. */
   wide?: boolean
-  /** What holds the card's place while its code arrives: the shape of what is coming. */
   fallback?: ReactNode
-  /** The rail item's link. It receives the trigger props. */
   children: ReactElement<Record<string, unknown>>
 }) {
   const trigger = useRef<HTMLAnchorElement>(null)
@@ -68,7 +61,6 @@ export function NavPreview({
             )}
           >
             <p className="px-2 pt-1 pb-2 text-sm font-semibold">{title}</p>
-            {/* A card whose content loads on first open holds its place meanwhile. */}
             <Suspense
               fallback={
                 fallback ?? (

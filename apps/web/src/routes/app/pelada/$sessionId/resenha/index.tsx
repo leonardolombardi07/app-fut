@@ -60,7 +60,6 @@ function RecapScreen() {
   return <Recap session={session} />
 }
 
-/** One line of the resenha's card: what it is, and who or how much. */
 function Fact({
   label,
   testId,
@@ -79,7 +78,6 @@ function Fact({
   )
 }
 
-/** A team or a match named on the card, shown beside the resenha when pressed. */
 function Opener({
   onOpen,
   testId,
@@ -253,11 +251,7 @@ function Recap({ session }: { session: Session }) {
   }, [matches, eventsByMatch, attendees, players])
   const scorers = useMemo(() => leadersBy(day.scorers, (row) => row.goals), [day.scorers])
   const assisters = useMemo(() => leadersBy(leaders.rows, (row) => row.assists), [leaders.rows])
-  /*
-   * Teams that did not keep their people (a redraw, people rotating one by
-   * one) are no one's team to crown: the day's best record is a person's,
-   * and the players' table leads (dynamic-teams.md 3.4).
-   */
+  /* Teams that did not keep their people are no one's to crown (design/dynamic-teams.md 3.4). */
   const byPlayer = !table.stable && leaders.lineupsKnown
   const winners = useMemo(
     () => (byPlayer ? leadersBy(leaders.rows, (row) => row.won) : undefined),
@@ -296,7 +290,6 @@ function Recap({ session }: { session: Session }) {
   const mayVote = standing === 'admin' || summary.candidates.includes(viewer.playerId)
 
   return (
-    /* A tab of the pelada like its others: the hub names the day, the card's headline the rest. */
     <SessionHub session={session} tab="recap">
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-10">
         <div className="px-1 pt-2 pb-3">

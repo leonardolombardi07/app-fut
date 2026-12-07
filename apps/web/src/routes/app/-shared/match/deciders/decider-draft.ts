@@ -12,11 +12,9 @@ import { type DeciderInput } from '@/lib/data'
 
 /*
  * What settled a level game, as a screen holds it before saving
- * (design/match-deciders.md section 3.4), and its mapping to the commands'
- * `DeciderInput`. The data layer never knows this draft.
+ * (design/match-deciders.md 3.4). The data layer never knows this draft.
  */
 
-/** One kick of a shoot-out written down kick by kick. */
 export type DraftKick = {
   side: Side
   outcome: KickOutcome
@@ -45,7 +43,6 @@ export const emptyDecider: DeciderDraft = {
   settle: { kind: 'none' },
 }
 
-/** The state of kicks written down one by one. */
 export function draftState(settle: Extract<DraftSettle, { kind: 'kicks' }>): ShootoutState {
   return shootoutState(
     settle.kicks.map((kick) => ({ side: kick.side, scored: kick.outcome === 'scored' })),
@@ -64,7 +61,7 @@ export function draftProblem(draft: DeciderDraft, level: boolean): 'level' | 'op
 }
 
 /**
- * The draft as the commands take it. `level`: what the game settles is level,
+ * `level`: what the game settles is level,
  * so a shoot-out or a call means something; otherwise only extra time is kept.
  * `goalsCreated`: the goals are created in the same save (a quick sheet), so
  * extra time with no goals said is `untracked`; on a game already written

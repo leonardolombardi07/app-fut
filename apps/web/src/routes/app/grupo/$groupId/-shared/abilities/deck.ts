@@ -8,20 +8,13 @@ import {
   type PlayerId,
 } from '@repo/domain'
 
-/*
- * The group's abilities as a deck of cards: every playstyle anyone here has,
- * each with who has it, and the catalog's others as cards nobody holds yet.
- * Derived from the memberships on every read; nothing about it is stored.
- */
+/* Derived from the memberships on every read; nothing about the deck is stored. */
 
 /** What a card shows on its face: one of the catalog, or one the group wrote. */
 export type Ability =
   { kind: 'catalog'; playstyle: Playstyle } | { kind: 'custom'; custom: CustomPlaystyle }
 
-/**
- * How scarce an ability is in the group, from who holds it. A card nobody
- * holds is `open`: a place in the deck still to be earned.
- */
+/** A card nobody holds is `open`. */
 export type Rarity = 'unique' | 'rare' | 'common' | 'open'
 
 export type AbilityCard = {

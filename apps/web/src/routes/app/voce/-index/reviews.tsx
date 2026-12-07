@@ -5,12 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { reviewSheet } from '../../-shared/reviews/lazy-review-sheet'
 
-/**
- * Reviewing someone from the person's own place, whatever the group: the
- * sheet asks which group when there are several, then finds the player by
- * name. A review from here is an overall impression unless the reviewer links
- * it to something.
- */
+/** A review from here is an overall impression unless the reviewer links it to something. */
 export function Reviews({ groupIds }: { groupIds: readonly [GroupId, ...GroupId[]] }) {
   const [open, setOpen] = useState(false)
   return (

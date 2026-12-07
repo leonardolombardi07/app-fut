@@ -21,13 +21,12 @@ type Row = {
   scores: readonly [SkillScore | null, SkillScore | null]
 }
 
-/** Which side leads a row, if either. Unknown or equal: nobody. */
 function leaderOf([a, b]: readonly [number | null, number | null]): 0 | 1 | undefined {
   if (a === null || b === null || a === b) return undefined
   return a > b ? 0 : 1
 }
 
-/** The groups worth comparing: a keeper's own when either keeps goal, the field's for both. */
+/** The field's groups, plus a keeper's when one keeps goal; only a keeper's when both do. */
 function groupsOf(a: SquadPlayer, b: SquadPlayer): readonly AttributeGroup[] {
   const keepers = [a, b].filter((person) => person.position === 'goalkeeper').length
   if (keepers === 2) return groupsFor('goalkeeper')
@@ -62,11 +61,7 @@ function Bar({
   )
 }
 
-/**
- * The light comparison of two players: their overall and main groups side by
- * side, bars meeting in the middle, the better of each row in bold with a
- * filled bar and its word for screen readers. The full one is in the panel.
- */
+/** The light comparison of two players; the full one is in the panel. */
 export function QuickCompare({ a, b }: { a: SquadPlayer; b: SquadPlayer }) {
   const intl = useIntl()
   const format = useFormat()

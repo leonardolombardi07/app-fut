@@ -5,17 +5,11 @@ import { QueryClient } from '@tanstack/react-query'
 import { api, ensureBackend } from './backend'
 import { readSettled } from './write-queue'
 
-/*
- * One API-backed collection per resource. Each loads its rows through the typed
- * client and keeps them in memory; screens read them with live queries. Writes
- * go through the commands, which refresh the collections they touch.
- *
- * Browser only: created lazily on first use, by routes rendered with `ssr: false`.
- */
+/* Browser only: created lazily on first use, by routes rendered with `ssr: false`. */
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    /* Rows change only through our own commands, which refetch what they touch. */
+    /* Never read again by age or focus: only through `refresh` or a retry. */
     queries: { staleTime: Infinity, retry: 1, refetchOnWindowFocus: false },
   },
 })
@@ -25,10 +19,6 @@ async function load<Name extends ResourceName>(resource: Name) {
   return readSettled(resource, () => api.list(resource))
 }
 
-/*
- * Written out one by one on purpose: a generic helper loses the row types that
- * the query builder infers for each collection.
- */
 /**
  * Rows arrive whole from the API. Merged into the old one, a field the server
  * removed (a postponed game's time) would stay on screen.
@@ -37,6 +27,10 @@ function whole<Options extends { sync: object }>(options: Options): Options {
   return { ...options, sync: { ...options.sync, rowUpdateMode: 'full' as const } }
 }
 
+/**
+ * Written out one by one on purpose: a generic helper loses the row types that
+ * the query builder infers for each collection.
+ */
 function createAll() {
   return {
     players: createCollection(
@@ -483,7 +477,6 @@ const hotData = import.meta.hot?.data as HotData | undefined
 
 let cached: Collections | undefined = hotData?.collections
 
-/** The collections, created on first use. Browser only. */
 export function collections(): Collections {
   if (cached) return cached
   if (typeof window === 'undefined') {
@@ -495,13 +488,11 @@ export function collections(): Collections {
   return all
 }
 
-/** Reload the given resources from the API, e.g. after a command changed them. */
 export async function refresh(names: readonly ResourceName[]): Promise<void> {
   const all = collections()
   await Promise.all(names.map((name) => all[name].utils.refetch()))
 }
 
-/** Resolves when every collection has its first rows. */
 export async function preloadAll(): Promise<void> {
   await Promise.all(Object.values(collections()).map((collection) => collection.preload()))
 }

@@ -12,7 +12,6 @@ import { type LineChoice } from './scope'
 /** Past this many people the chips get a search box above them. */
 const searchFrom = 12
 
-/** The lines of play a photo or video shows: chips that wrap, each one a toggle. */
 export function LinePicker({
   lines,
   chosen,
@@ -65,7 +64,7 @@ export function LinePicker({
   )
 }
 
-/** The minute of the match the media is from, when someone knows it. Never read from the file. */
+/** Never read from the file. */
 export function MinuteField({
   value,
   onChange,
@@ -92,7 +91,6 @@ export function MinuteField({
   )
 }
 
-/** Who is in a photo or video: everyone who may be named, as toggles, with a search for a long list. */
 export function PeoplePicker({
   people,
   nameOf,

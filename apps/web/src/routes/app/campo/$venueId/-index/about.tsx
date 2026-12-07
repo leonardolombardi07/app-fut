@@ -33,7 +33,7 @@ import { instagramUrl, mapsUrl, phoneUrl, whatsappUrl } from '../-shared/links'
 
 /* ------------------------------- Where it is ------------------------------- */
 
-/** Address, the map and who keeps the page. The fields are edited in a sheet, each saved on leaving it. */
+/** Each field is saved on leaving it. */
 export function Where({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)
@@ -170,7 +170,7 @@ const amenityIcon: Record<Amenity, LucideIcon> = {
   accessible: Accessibility,
 }
 
-/** What the venue has. Those who may edit tap the chips; each tap is saved. */
+/** Each tap is saved. */
 export function Amenities({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const has = new Set(venue.amenities)
@@ -223,7 +223,6 @@ export function Amenities({ venue, editable }: { venue: Venue; editable: boolean
 
 /* --------------------------------- Contact --------------------------------- */
 
-/** How to reach the venue: to book, or to ask before going. */
 export function Contact({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)
@@ -300,7 +299,6 @@ const contactSchema = {
   website: VenueContact.shape.website.unwrap(),
 } as const
 
-/** Strip what people type around a value: "+55 (21) 9...", "@handle". */
 function clean(field: ContactText, text: string): string {
   const trimmed = text.trim()
   if (field === 'phone') return trimmed.replace(/\D/g, '')
@@ -317,7 +315,6 @@ function ContactSheet({ venue, onClose }: { venue: Venue; onClose: () => void })
     void editVenue({ venueId: venue.id, contact: next })
   }
 
-  /** The contact with one field set, or left out when cleared. */
   function withField(field: ContactText, value: string | undefined): VenueContact {
     const phone = field === 'phone' ? value : contact.phone
     const instagram = field === 'instagram' ? value : contact.instagram

@@ -93,10 +93,7 @@ export function FilterSheet(props: ComponentProps<typeof FilterSheetContent>) {
   )
 }
 
-/**
- * Every filter in one place: who, position, payment and score ranges. They
- * apply as they change, so the count on the button below is always current.
- */
+/** Filters apply as they change, so the count on the button below is always current. */
 function FilterSheetContent({
   open,
   onOpenChange,

@@ -5,18 +5,13 @@ import { Button } from './button'
 import { IconButton } from './icon-button'
 
 /*
- * A live camera view with a shutter, for taking a picture without leaving the
- * page: a laptop's webcam, mostly. Phones are better served by their own camera
- * app (an `<input capture>`), which focuses, flashes and frames far better.
- *
- * The front camera is shown mirrored, as people expect to see themselves, and
- * the picture taken is the one they saw. The camera is released as soon as the
- * view goes away or switches to the other one.
+ * A laptop's webcam, mostly: phones are better served by their own camera app
+ * (an `<input capture>`). The front camera is mirrored, and the picture taken
+ * is the one they saw.
  */
 
 type Facing = 'user' | 'environment'
 
-/** Why there is no picture: not yet, refused by the person or the browser, or no camera. */
 type State = { kind: 'starting' } | { kind: 'live' } | { kind: 'denied' } | { kind: 'unavailable' }
 
 type CameraProps = {
@@ -48,7 +43,6 @@ export function Camera({ onCapture, labels, className, testId }: CameraProps) {
   const video = useRef<HTMLVideoElement>(null)
   const [facing, setFacing] = useState<Facing>('user')
   const [state, setState] = useState<State>({ kind: 'starting' })
-  /* More than one camera, so switching means something. */
   const [several, setSeveral] = useState(false)
   const [taking, setTaking] = useState(false)
 

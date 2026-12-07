@@ -10,13 +10,7 @@ import { levelOf, strengthOf } from './board-state'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/*
- * How the teams compare, for the board's Sugestoes (C7.2.3): their averages
- * first, as that is what balance is about, then who is better at what. Each
- * team in its shirt, and the better one marked as a match's numbers mark it
- * (ringed in its colour, architecture.md section 18). Reusable by any board:
- * it reads teams and a squad only.
- */
+/* The better team is ringed in its shirt, as a match's numbers mark it. */
 
 /** The one team ahead, or none on a tie or when nothing is known. */
 function leaderOf(values: readonly (number | null)[]): number | undefined {
@@ -28,9 +22,8 @@ function leaderOf(values: readonly (number | null)[]): number | undefined {
 }
 
 /**
- * Every team's average, strongest first, with a bar and how far it is behind
- * the strongest. The bars start a little under the weakest, so a gap of one
- * point is seen; the numbers beside them say the rest.
+ * The bars start a little under the weakest, so a gap of one point is seen;
+ * the numbers beside them say the rest.
  */
 export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; squad: Squad }) {
   const intl = useIntl()
@@ -106,8 +99,7 @@ export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; sq
 
 /**
  * Each team's strength by attribute group, outfield players only (equal
- * averages can still hide one team with all the pace), the better one ringed
- * in its shirt, and under it, in words, what each team is better at.
+ * averages can still hide one team with all the pace).
  */
 export function BalanceTable({ teams, squad }: { teams: readonly TeamSheet[]; squad: Squad }) {
   const intl = useIntl()

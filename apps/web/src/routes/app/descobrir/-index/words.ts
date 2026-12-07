@@ -6,7 +6,6 @@ import { sessionWhen } from '../../-shared/session-panel'
 import { type Subject } from './world'
 import { competitionTeamName } from '@/lib/team-label'
 
-/** What the call asks for, as its headline. */
 export function callTitle(intl: IntlShape, call: OpenCall, subject: Subject): string {
   switch (call.kind) {
     case 'session':
@@ -48,7 +47,7 @@ const units = [
   { unit: 'minute', ms: 60_000 },
 ] as const
 
-/** "há 3 horas": how long ago a post went up, in its largest whole unit. */
+/** In its largest whole unit. */
 export function ago(intl: IntlShape, at: string, now: string): string {
   const elapsed = Math.max(0, Date.parse(now) - Date.parse(at))
   for (const { unit, ms } of units) {
@@ -63,12 +62,11 @@ export function ago(intl: IntlShape, at: string, now: string): string {
 const aSunday = Date.UTC(2026, 10, 22, 12)
 const dayMs = 24 * 60 * 60_000
 
-/** One weekday's short name in the locale: "qui.". 0 is Sunday. */
+/** 0 is Sunday. */
 export function weekdayName(intl: IntlShape, weekday: number): string {
   return intl.formatDate(aSunday + weekday * dayMs, { weekday: 'short', timeZone: 'UTC' })
 }
 
-/** Weekdays as people write them: "qui., sáb.". */
 export function weekdaysText(intl: IntlShape, weekdays: readonly number[]): string {
   return intl.formatList(
     weekdays.map((weekday) => weekdayName(intl, weekday)),

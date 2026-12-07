@@ -25,11 +25,7 @@ import { ago, callWhere } from './words'
 import { decisionFor, type Subject, type Viewer } from './world'
 import { competitionTeamName } from '@/lib/team-label'
 
-/*
- * Everything an outsider may know about a call before saying yes: the
- * session's overview, or what the championship's public page shows. Never the
- * group's roster, money or history.
- */
+/* Never the group's roster, money or history. */
 export function CallDetails({
   call,
   subject,
@@ -120,7 +116,6 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** A fact and its value, in a two-column list. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-b-0">
@@ -161,7 +156,7 @@ function SessionFacts({ session }: { session: Session }) {
   )
 }
 
-/** The games still to come in a championship, soonest first, optionally of one team. */
+/** Soonest first. */
 function useUpcoming(competitionId: CompetitionId, now: string, teamId?: TeamId) {
   const matches = useMatches()
   return useMemo(
@@ -294,7 +289,6 @@ function PublicPageLink({ competitionId }: { competitionId: CompetitionId }) {
   )
 }
 
-/** For the call's organizers: how it stands, and closing it once it is no longer needed. */
 function ManageCall({ call }: { call: OpenCall }) {
   const [pending, setPending] = useState(false)
   const waiting = call.applications.filter((row) => row.status === 'pending').length

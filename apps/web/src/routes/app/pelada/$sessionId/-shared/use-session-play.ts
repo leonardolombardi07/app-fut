@@ -31,11 +31,7 @@ function byPlayed(a: Match, b: Match): number {
   return playedAt(a).localeCompare(playedAt(b)) || a.id.localeCompare(b.id)
 }
 
-/**
- * Everything recorded about one session: its teams now, its matches oldest
- * first (without the discarded), their logs, the day's summary, its leaders,
- * its other numbers and its table.
- */
+/** Its matches oldest first, without the discarded. */
 export function useSessionPlay(sessionId: SessionId) {
   const unsortedTeams = useSessionTeams(sessionId)
   /* The board's order, everywhere teams are listed. */

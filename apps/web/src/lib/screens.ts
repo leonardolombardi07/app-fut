@@ -1,23 +1,19 @@
 import { macacosIds, seedIds, type Persona } from '@repo/mocks/ids'
 
 /*
- * Every screen of the skeleton, by slice of the product spec. Used by the dev
- * screen index and by the route-walk test, so a screen cannot exist without
- * being listed and checked.
+ * Every screen of the app, by slice of the product spec, for the dev screen
+ * index. A new screen is listed here.
  */
 
 export type ScreenEntry = {
   /** Dev-facing name, English. */
   title: string
   path: string
-  /** Who the screen is meant for; the route-walk test opens it as this persona. */
+  /** Who the screen is meant for. */
   persona: Persona
   /** Public screens need no persona and are reachable by link alone. */
   public?: boolean
-  /**
-   * Walked at desktop width only: the address opens a side panel, which on a
-   * phone is a sheet covering the screen. Flow tests cover the sheet.
-   */
+  /** The address opens a side panel, which on a phone is a sheet covering the screen. */
   wideOnly?: boolean
 }
 

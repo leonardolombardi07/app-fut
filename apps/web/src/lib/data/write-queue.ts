@@ -1,14 +1,9 @@
 import { type ResourceName } from '@repo/domain'
 
 /*
- * What makes optimistic writes safe next to realtime.
- *
- * 1. Commands reach the API one at a time, in the order they were made. A goal
- *    before its scorer, a team edit before the edit that builds on it (team
- *    edits are compare-and-set).
- * 2. A read never erases a write still on its way. While a resource has local
- *    writes in flight its reads wait, and a read that such a write overtook is
- *    made again.
+ * The write queue and the read barrier (architecture.md 19 "Writing and
+ * reading together"): commands go one at a time, in order; a read never
+ * erases a write still on its way.
  */
 
 let tail: Promise<unknown> = Promise.resolve()

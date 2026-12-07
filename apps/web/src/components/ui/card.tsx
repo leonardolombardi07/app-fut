@@ -1,7 +1,7 @@
 import { type ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
 
-/** Flat surface that groups related content. No elevation in the base register. */
+/** No elevation in the base register. */
 export function Card({ className, ...props }: ComponentProps<'section'>) {
   return (
     <section
@@ -11,7 +11,7 @@ export function Card({ className, ...props }: ComponentProps<'section'>) {
   )
 }
 
-/** Celebration register surface: dark stage, volt offset shadow. Never near money or trust. */
+/** Celebration register: never near money or trust. */
 export function StageCard({ className, ...props }: ComponentProps<'section'>) {
   return (
     <section

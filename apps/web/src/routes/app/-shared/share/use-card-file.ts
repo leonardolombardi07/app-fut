@@ -1,17 +1,14 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { drawCard, type ShareCard } from './share-image'
 
-/** A card to draw, the name its file goes out under, and what it shows (a team), for its preview. */
 export type CardToDraw = { card: ShareCard; name: string; label?: string }
 
-/** A card drawn as a file, a URL the preview shows it from, and what it shows. */
 export type CardFile = { file: File; url: string; label: string | undefined }
 
 /**
- * Draws the cards whenever what they show changes, and only then: the cards
- * are new objects on every render, so they are compared by their content. The
- * files are ready before anyone presses share, which then needs nothing
- * awaited. All or nothing: a send is never of some of the pictures.
+ * The cards are new objects on every render, so they are compared by their
+ * content. The files are ready before anyone presses share, which then needs
+ * nothing awaited. All or nothing: a send is never of some of the pictures.
  */
 export function useCardFiles(
   cards: readonly CardToDraw[] | undefined,

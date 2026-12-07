@@ -13,12 +13,7 @@ const shownPairs = 4
 
 type Pair = { key: string; a: Player; b: Player; kind: Tie['kind'] }
 
-/**
- * The organizers' affinities, in a section of their own: how many pairs play
- * together or apart, and the first few by face, so the home says what the
- * team draw will take into account. Organizers only (`ties.view`): the caller
- * gates it.
- */
+/** Organizers only (`ties.view`): the caller gates it. */
 export function AffinitySection({
   groupId,
   players,

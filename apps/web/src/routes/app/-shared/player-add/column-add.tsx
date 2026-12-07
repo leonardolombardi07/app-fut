@@ -7,12 +7,10 @@ import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
 import { PlayerSearch, type CandidateGroup } from './player-search'
 
-/** The group's own sheet to add a person, loaded on the first "Novo jogador". */
 const addPerson = lazySheet(() =>
   import('../add-person-sheet').then((module) => module.AddPersonSheet),
 )
 
-/** Someone the group does not have yet, added with the group's sheet and then put here. */
 export type NewPlayer = {
   groupId: GroupId
   /** Each person the sheet added, "add and continue" too. */
@@ -20,12 +18,10 @@ export type NewPlayer = {
 }
 
 /**
- * "Adicionar jogador" at the foot of a list, as Trello adds a card: the button
- * turns into a search box. It stays open after each pick, for the next one,
- * until closed by its X or Escape. Someone the group does not have yet comes
- * through "Novo jogador": the same sheet as the group's Jogadores, with the
- * name typed so far already in, so there is one way to add a person, and
- * whoever is added lands in this list.
+ * The button turns into a search box that stays open after each pick, until
+ * closed by its X or Escape. "Novo jogador" opens the same sheet as the
+ * group's Jogadores, with the name typed so far already in, so there is one
+ * way to add a person.
  */
 export function ColumnAdd({
   groups,
@@ -40,7 +36,6 @@ export function ColumnAdd({
   onPick: (playerId: PlayerId) => void
   /** Absent: nobody new here. */
   onCreate?: NewPlayer | undefined
-  /** The closed button's look, the column's footer style. */
   buttonClass: string
   testId: string
   /** The search box from the start, where the button that opens it was already pressed. */
@@ -49,11 +44,7 @@ export function ColumnAdd({
   const intl = useIntl()
   const [composing, setComposing] = useState(defaultOpen)
   const [query, setQuery] = useState('')
-  /*
-   * The sheet, with the name typed when it opened and where its people go:
-   * kept while it is open or closing, so a day that fills meanwhile does not
-   * take it away.
-   */
+  /* Kept while open or closing, so a day that fills meanwhile does not take it away. */
   const [creating, setCreating] = useState<{ name: string; to: NewPlayer; open: boolean }>()
 
   function close(): void {

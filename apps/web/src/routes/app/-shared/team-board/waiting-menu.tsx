@@ -8,13 +8,10 @@ import { ColumnFilterMenu } from './column-filter'
 import { cardSortLabels, cardSorts, type CardSort } from './team-actions'
 import { sortIcons } from './team-menu'
 
-/**
- * How the people waiting are ordered for whoever looks. They have no order of
- * their own to store: by default the order they confirmed in.
- */
+/** The people waiting have no order of their own to store: by default the order they confirmed in. */
 export type WaitingOrder = 'confirmed' | CardSort
 
-/** The waiting column's menu: only ways to look, so anyone who sees the board has it. */
+/** Only ways to look, so anyone who sees the board has it. */
 export function WaitingMenu({
   order,
   onOrderChange,
@@ -26,7 +23,6 @@ export function WaitingMenu({
   onOrderChange: (order: WaitingOrder) => void
   filter: ColumnFilter
   onFilterChange: (filter: ColumnFilter) => void
-  /** What their own order is called where they wait. */
   ownLabel?: MessageKey | undefined
 }) {
   const intl = useIntl()

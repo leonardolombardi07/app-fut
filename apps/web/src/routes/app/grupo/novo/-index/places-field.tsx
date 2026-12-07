@@ -8,10 +8,6 @@ import { dot, space } from '@/lib/punctuation'
 import { Section } from '../../../-shared/screen'
 import { type DayDraft } from './draft'
 
-/**
- * Where the group plays, asked first: the days below each choose one of these.
- * A place comes from the venues already in the app, or is put there now.
- */
 export function PlacesField({
   venues,
   places,
@@ -33,7 +29,6 @@ export function PlacesField({
   onAdd: (venueId: VenueId) => void
   onRemove: (venueId: VenueId) => void
   onAddDay: (venueId: VenueId) => void
-  /** Open the form for a venue that is not in the app. */
   onNew: () => void
 }) {
   const intl = useIntl()

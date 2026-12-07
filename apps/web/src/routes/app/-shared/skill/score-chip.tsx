@@ -15,8 +15,8 @@ const sizes = {
 } as const
 
 /**
- * A 0 to 100 score in a box. Base register: no colour scale, the number is the
- * information, and it never depends on telling green from red.
+ * Base register: no colour scale, the number is the information, and it never
+ * depends on telling green from red.
  */
 export function ScoreChip({
   value,

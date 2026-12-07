@@ -6,13 +6,10 @@ import { Sheet } from '@/components/ui/sheet'
 import { space } from '@/lib/punctuation'
 
 /*
- * A table's attribute edits are a draft until saved together: the save is one
- * snapshot per player, dated alike (docs/architecture.md section 18,
- * "Attribute snapshots"). These are the controls that appear in the table's
- * header once something was changed, and what keeps the draft from being lost.
+ * A table's attribute edits are a draft until saved together, one snapshot per
+ * player (architecture.md 18 "Attribute snapshots").
  */
 
-/** A question with a way back and one action, its buttons in a footer that stays in view. */
 function ConfirmSheet({
   open,
   title,
@@ -56,17 +53,13 @@ function ConfirmSheet({
   )
 }
 
-/**
- * What is waiting to be saved, and the way to save it or let it go. Discarding
- * asks first: it throws away every change in the table at once.
- */
+/** Discarding asks first: it throws away every change in the table at once. */
 export function BulkBar({
   count,
   saving,
   onSave,
   onDiscard,
 }: {
-  /** How many people were changed. */
   count: number
   saving: boolean
   onSave: () => void
@@ -138,8 +131,8 @@ export function BulkBar({
 }
 
 /**
- * Leaving the screen, or the page, with a draft asks first. The draft is the
- * one thing in the app that is not saved as it is made.
+ * Leaving the screen, or the page, with a draft asks first: the draft is not
+ * saved as it is made (architecture.md 19).
  */
 export function LeaveGuard({ count }: { count: number }) {
   const intl = useIntl()

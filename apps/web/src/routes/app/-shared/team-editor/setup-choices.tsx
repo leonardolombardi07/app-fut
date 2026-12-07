@@ -3,7 +3,6 @@ import { useId } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
 
-/** How the day plays, in plain words: one game with a bench, or a rotation. */
 export function SetupChoices({
   setups,
   value,

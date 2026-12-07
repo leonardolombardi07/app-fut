@@ -36,16 +36,10 @@ function priceOf(typed: string): Centavos | undefined {
   return value === undefined || value < 0 ? undefined : value
 }
 
-/*
- * Target: from nothing to a group with a roster in under ten minutes. The
- * shortest way through is a name and one place: the place brings its first
- * day.
- *
- * Asked in the order a group is made of: what it is called and looks like,
- * where it plays, on which days at those places, and what it charges. It asks
- * for no format and no team size: those are the court's, so they come with
- * the court picked for each day (or made with a new place), and each day shows
- * them. On a phone the icon and colour come last, since a group needs neither.
+/**
+ * Target: a group with a roster in under ten minutes; a name and one place
+ * (which brings its first day) are enough. No format or team size is asked:
+ * those are the court's.
  */
 function NewGroupScreen() {
   const intl = useIntl()
@@ -128,7 +122,10 @@ function NewGroupScreen() {
       setSending(false)
       return
     }
-    /* The picture is one of the group's files, so it waits for the group. A failure is reported, and the group stays. */
+    /*
+     * The picture is one of the group's files, so it waits for the group. A
+     * failure is reported, and the group stays.
+     */
     if (picture !== undefined) {
       const avatar = await uploadGroupPicture(groupId, picture.blob)
       if (avatar !== undefined) await setGroupIdentity({ groupId, avatar })
@@ -147,10 +144,6 @@ function NewGroupScreen() {
       }}
       back={{ to: '/app/voce' }}
     >
-      {/*
-       * One column in the order above. With room: the group beside its places
-       * and days, and what it charges in a third column once that fits.
-       */}
       <div className="flex flex-col gap-6 @4xl/screen:grid @4xl/screen:grid-cols-2 @4xl/screen:items-start @4xl/screen:gap-x-10 @7xl/screen:grid-cols-3">
         <div className="contents @4xl/screen:flex @4xl/screen:flex-col @4xl/screen:gap-6">
           <div className="order-1">

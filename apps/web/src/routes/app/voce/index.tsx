@@ -27,15 +27,7 @@ export const Route = createFileRoute('/app/voce/')({
   component: YouScreen,
 })
 
-/**
- * The person's own place, beside the group's: everything that is theirs
- * whatever the group. Their week across groups with the answer right there,
- * the groups they are in, a goalkeeper's work, and the rest that is theirs.
- * Its header is plain and led by them, never by a group, and leads to their
- * profile. Finding somewhere to play sits with the week and starting a group
- * with the groups, each where it is wanted. It is also where someone in no
- * group lands.
- */
+/** Its header is led by them, never by a group. It is also where someone in no group lands. */
 function YouScreen() {
   const intl = useIntl()
   const viewer = useViewer()
@@ -50,10 +42,7 @@ function YouScreen() {
       kicker={player ? displayName(player) : undefined}
       mark={
         player ? (
-          /*
-           * Their face leads to their profile, and so does the whole identity
-           * beside it: the link's target stretches over the name and title.
-           */
+          /* The link's target stretches over the name and title beside the face. */
           <Tooltip label={intl.formatMessage({ id: 'you.profile' })} side="bottom">
             <Link
               to="/app/perfil"
@@ -70,10 +59,9 @@ function YouScreen() {
           <Avatar initials="" />
         )
       }
-      /* The rail has it beside Você from tablets up; phones have no rail. */
+      /* The rail has it beside Voce from tablets up; phones have no rail. */
       actions={<UserSwitcher look="button" className="md:hidden" />}
     >
-      {/* On a phone one column in priority order; from desktop, the rest sits beside the week. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           {/* A group asking them in comes before everything: it waits on their answer. */}
@@ -83,7 +71,6 @@ function YouScreen() {
               title={intl.formatMessage({ id: 'home.noGroup.title' })}
               description={intl.formatMessage({ id: 'home.noGroup.description' })}
               action={
-                /* Starting a group, or finding one to play in: the two ways into the app. */
                 <div className="flex flex-wrap justify-center gap-2">
                   <Link to="/app/grupo/novo" className={buttonClass()}>
                     <FormattedMessage id="home.noGroup.action" />
@@ -100,7 +87,7 @@ function YouScreen() {
           {mine.length === 0 ? null : (
             <Section
               title={intl.formatMessage({ id: 'groups.title' })}
-              /* Inline in the heading from tablets up; a phone has it under the list, in reach of the thumb. */
+              /* In the heading from tablets up; a phone has it under the list, by the thumb. */
               action={
                 <Link
                   to="/app/grupo/novo"

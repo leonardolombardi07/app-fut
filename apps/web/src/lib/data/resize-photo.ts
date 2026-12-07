@@ -3,9 +3,8 @@ import { type StoredFile } from '@repo/mocks'
 
 /*
  * The mock API's stand-in for an image service: the smaller square of a
- * photo, made in the browser. The real API derives these on upload or at its
- * edge; the client only asks for a width. Decoding and scaling run off the
- * main thread (`createImageBitmap`), and each square is made once.
+ * photo, made in the browser. Decoding and scaling run off the main thread
+ * (`createImageBitmap`).
  */
 export async function resizePhoto(photo: StoredFile, width: PhotoWidth): Promise<StoredFile> {
   const type = PhotoType.safeParse(photo.contentType)

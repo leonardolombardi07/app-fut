@@ -1,16 +1,12 @@
 @import 'tailwindcss';
 @import '@repo/design-tokens/tokens.css';
 
-/* Base register display face. */
 @import '@fontsource/barlow-condensed/latin-900.css';
 /* Celebration register faces; the browser fetches them only where they are used. */
 @import '@fontsource/big-shoulders-stencil/latin-900.css';
 @import '@fontsource/vt323/latin-400.css';
 
-/*
- * Remove Tailwind's default palette so that only token colours exist:
- * bg-surface, text-text-muted, bg-action, ... A class like bg-red-500 produces nothing.
- */
+/* Remove Tailwind's default palette so that only token colours exist. */
 @theme inline {
   --color-*: initial;
 
@@ -20,7 +16,7 @@
   --color-text-muted: var(--token-text-muted);
   --color-border: var(--token-border);
   --color-drop: var(--token-drop);
-  /* A colour picked for a team, set by TeamPaint. Only meaningful under `painted:`. */
+  /* Set by TeamPaint. Only meaningful under `painted:`. */
   --color-team: var(--team-colour);
   --color-on-team: var(--on-team-colour);
   --color-action: var(--token-action);
@@ -92,12 +88,12 @@
   --font-teletext: 'VT323', ui-monospace, monospace;
 }
 
-/* Mown grass: bands across the way the teams play, which turns with the pitch. */
 /* Takes its parent's corners, for a picture that rounds itself instead of being clipped. */
 @utility rounded-inherit {
   border-radius: inherit;
 }
 
+/* Mown grass: bands across the way the teams play, which turns with the pitch. */
 @utility pitch-grass {
   background-color: var(--token-pitch);
   background-image: repeating-linear-gradient(
@@ -116,7 +112,7 @@
  */
 @source inline("grid-cols-216 col-start-{1..216} col-span-{1..72}");
 
-/* The colour picker: a field of shades for one hue, and every hue in a row. Colour data, not tokens. */
+/* The colour picker. Colour data, not tokens. */
 @utility colour-area {
   background:
     linear-gradient(to top, #000, transparent),
@@ -137,9 +133,8 @@
 }
 
 /*
- * A header in the colour a group picked, set by GroupPaint. It re-points the
- * base tokens rather than restyling each control, so the back link, undo,
- * buttons and the focus ring all follow the picked colour and its readable ink.
+ * Set by GroupPaint. It re-points the base tokens rather than restyling each
+ * control, so text, buttons and the focus ring follow the picked colour.
  */
 @utility group-paint {
   --token-surface: var(--group-colour);
@@ -165,10 +160,9 @@
 }
 
 /*
- * A place on a team's half at its spot (`--spot-x`, `--spot-y`: 0 to 100 in the
- * team's own frame, set on the element from data). Upright the team attacks
- * up; flipped it attacks down; lying down (`flat:`) the upright one attacks
- * left and the flipped one right.
+ * `--spot-x`, `--spot-y`: 0 to 100 in the team's own frame. Upright the team
+ * attacks up; flipped it attacks down; lying down (`flat:`) the upright one
+ * attacks left and the flipped one right.
  */
 @utility spot-at {
   position: absolute;
@@ -187,7 +181,7 @@
   top: calc((100 - var(--spot-x)) * 1%);
 }
 
-/* The zones' edges on an upright half, while people are being placed. */
+/* The zones' edges on an upright half. */
 @utility band-edge {
   position: absolute;
   inset-inline: 0;
@@ -205,7 +199,7 @@
   top: calc(var(--spot-x) * 1%);
 }
 
-/* Celebration register: hard offset shadow in volt, and faint broadcast scanlines. */
+/* Celebration register. */
 @utility shadow-volt {
   box-shadow: 6px 6px 0 var(--token-volt);
 }
@@ -244,17 +238,13 @@
   }
 }
 
-/*
- * Cards as wide as they read well, as many columns as fit: the room decides,
- * not the viewport, so an open or closed side rail is handled too.
- */
+/* The room decides, not the viewport, so an open or closed side rail is handled too. */
 @utility grid-cards {
   grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
 }
 
 /*
- * A scrollbar inside a surface, as quiet as its borders. Its room is kept
- * whether or not there is anything to scroll, so what a panel or a sheet shows
+ * Its room is kept whether or not there is anything to scroll, so a panel
  * keeps its width when its content grows past the bottom or shrinks back.
  */
 @utility scroll-thin {
@@ -264,11 +254,8 @@
 }
 
 /*
- * The scrolling body of a sheet or a drawer: as `scroll-thin`, but its bar's
- * room is kept on both edges. With the room on the right only, a desktop
- * scrollbar left a wider margin on the right than on the left (C8.9.1). The
- * header and footer around it keep the same room (`gutter-even`), so all
- * three line up. Overlay bars (phones, macOS by default) take no room.
+ * A sheet's body: the bar's room on both edges so both margins match. Its
+ * header and footer keep the same room (`gutter-even`) to line up.
  */
 @utility scroll-even {
   scrollbar-width: thin;
@@ -283,11 +270,7 @@
   scrollbar-gutter: stable both-edges;
 }
 
-/*
- * The bar of a menu, a popover or a list that pops up: thin and as quiet as
- * its border, and only when there is more to see. No room is kept for it, so
- * a short menu is as narrow as its items.
- */
+/* No room is kept for the bar, so a short menu is as narrow as its items. */
 @utility scroll-popup {
   scrollbar-width: thin;
   scrollbar-color: var(--token-border) transparent;
@@ -295,10 +278,8 @@
 }
 
 /*
- * The board's zoom (C7.2.2): `zoom`, not a transform, so the columns lay out,
- * scroll and take drops at the size they are seen. Each step is a class, as
- * the board's zoom is one of a few steps. From tablet width up, where its
- * controls are: a phone keeps its own pinch.
+ * `zoom`, not a transform, so the columns lay out, scroll and take drops at
+ * the size they are seen. Tablet width up only: a phone pinches.
  */
 @utility board-zoom-70 {
   @media (width >= 48rem) {
@@ -327,18 +308,12 @@
 }
 
 /*
- * A row of tabs, chips or cards that scrolls sideways, at any width without a
- * bar: a finger or a trackpad swipes it, the cut-off item says there is more,
- * and from tablet width up `StripArrows` (or the row's own < and >) page it
- * for a mouse, whose wheel does not scroll sideways. It never scrolls up and
- * down: an arrow taller than a row of small chips must not make it.
+ * No bar: from tablet width up `StripArrows` page it for a mouse, whose wheel
+ * does not scroll sideways. Never up and down: an arrow
+ * taller than a row of small chips must not make it scroll.
  */
 @utility scroll-strip {
-  /*
-   * Positioned, so it is the containing block of what is absolutely placed
-   * inside it (a visually hidden label, say): otherwise that escapes the
-   * scroll and widens the page by as much as the strip holds.
-   */
+  /* Positioned, so an absolutely placed child stays inside instead of widening the page. */
   position: relative;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -347,23 +322,15 @@
   }
 }
 
-/*
- * Room for the fixed bottom navigation, then a gap so the last card does not
- * touch it. The bar's height is `--nav-bar` (see the base layer); a hub's own
- * bar on a phone (`HubBar`) is the same height, so this holds under either.
- */
+/* A hub's own bar on a phone (`HubBar`) is the same height, so this holds under either. */
 @utility pb-nav {
   padding-bottom: calc(var(--nav-bar) + 1.5rem);
-  /*
-   * A screen that ends in a table pane (`data-flush-end`) runs it down to the
-   * bar on a phone: a gap there is only lost rows.
-   */
+  /* A table pane (`data-flush-end`) runs down to the bar on a phone: a gap there is only lost rows. */
   @media (width < 48rem) {
     &:has([data-flush-end]) {
       padding-bottom: var(--nav-bar);
     }
   }
-  /* From md up the pane stops a small gap short of the window's edge, not a whole margin. */
   @media (width >= 48rem) {
     &:has([data-flush-end]) {
       padding-bottom: 1rem;
@@ -371,11 +338,7 @@
   }
 }
 
-/*
- * Something floating at the foot of a phone's screen (a toast, a sticky
- * action): just above the bottom navigation, whatever the device's inset.
- * From md up the navigation is a rail, so it sits near the window's edge.
- */
+/* From md up the navigation is a rail, so this sits near the window's edge. */
 @utility bottom-over-nav {
   bottom: calc(var(--nav-bar) + 0.75rem);
   @media (width >= 48rem) {
@@ -384,20 +347,18 @@
 }
 
 /*
- * Something pinned beside a board that scrolls by itself (who waits, beside
- * the pitches): never taller than what is in sight under a hub's header and
- * toolbar, so its foot stays within reach. Generous on purpose: the header's
- * height is not known here, and a board's zoom scales this too.
+ * Beside a board: never taller than what is in sight under a hub's header and
+ * toolbar. Generous on purpose: the header's height is not known here, and a
+ * board's zoom scales this too.
  */
 @utility max-h-beside {
   max-height: calc(100svh - 16rem);
 }
 
 /*
- * The room a screen's main column has without scrolling the page: the
- * viewport less the screen header (4rem and its 1px border), the column's
- * top padding and, on a phone, the bottom navigation (pb-nav); from md up
- * its bottom padding.
+ * The viewport less the screen header (4rem and its 1px border), the column's
+ * top padding and, on a phone, the bottom navigation (pb-nav); from md up its
+ * bottom padding.
  */
 @utility max-h-pane {
   max-height: calc(100svh - 4rem - 1px - 1rem - var(--nav-bar) - 1.5rem);
@@ -411,10 +372,7 @@
   }
 }
 
-/*
- * A drawing with things at fixed spots (the player card) shown smaller as a
- * whole: zoom scales its layout box too, so no empty room is left around it.
- */
+/* `zoom` scales the layout box too, so no empty room is left around it. */
 @utility zoom-75 {
   zoom: 0.75;
 }
@@ -422,10 +380,7 @@
   zoom: 1;
 }
 
-/*
- * A small aid a mouse finds by hovering what it is about (its parent or the
- * one above), or by keyboard focus. Touch has no hover, so there it always shows.
- */
+/* Touch has no hover, so there it always shows. */
 @utility reveal-on-hover {
   @media (hover: hover) and (pointer: fine) {
     opacity: 0;
@@ -443,26 +398,14 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
-/*
- * The bottom navigation's own foot: the device's inset alone, as a native
- * tab bar has (the home indicator sits under the icons, not under a margin
- * and then the inset). Without an inset, a hair so the labels clear the edge.
- */
+/* The device's inset alone, as a native tab bar has, not a margin and then the inset. */
 @utility pb-bar {
   padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
 }
 
 /*
- * Inside a pelada or a championship on a phone, the hub's own areas are the
- * bottom bar (`HubBar`, `data-hub-bar`) and the app's bar steps aside. Keyed
- * to the hub bar being on screen, not to the address, so a page under a hub
- * that draws none (a 404) keeps the app's bar.
- *
- * A match (a pelada's or a championship game) and a team's page are pages to
- * read and work on, one step under their area, with the back arrow as the way
- * out: on a phone they have no bottom bar at all (C12.26, C14.3, `data-no-bar`). Everything that keeps
- * room for the bar (`pb-nav`, `bottom-over-nav`, `max-h-pane`) reads
- * `--nav-bar`, so the bar's room goes with it, down to the device's inset.
+ * Keyed to the hub bar being on screen, not to the address, so a page under a
+ * hub that draws none (a 404) keeps the app's bar.
  */
 @media (width < 48rem) {
   body:has([data-hub-bar]) [data-app-bar],
@@ -473,15 +416,9 @@
     --nav-bar: env(safe-area-inset-bottom, 0px);
   }
   /*
-   * A hub's area that opens with a bar of its own (a pelada's Jogadores and
-   * its tabs, Times and its toolbar: `data-lead`) puts it right under the
-   * header: a gap above it reads as a second header (C12.24). The bar is the
-   * area's first thing, or the first thing of its first block, after the
-   * area's hidden heading if it has one.
-   *
-   * Any screen's column (`Screen`, `data-screen-main`) does the same with
-   * tabs that open it (the players, the ranking, Sobre: C14.5). `Tabs` marks
-   * itself `data-lead`, so a screen needs nothing of its own.
+   * A leading bar (`data-lead`) sits right under the header: a gap above it
+   * reads as a second header. It may follow a hidden heading or lead the
+   * first block.
    */
   :is([data-hub-main], [data-screen-main]):has(> [data-lead]:first-child),
   :is([data-hub-main], [data-screen-main]):has(> .sr-only:first-child + [data-lead]),
@@ -493,13 +430,7 @@
   }
 }
 
-/*
- * A hub's title block (a pelada's, a championship's). On a narrow hub it is
- * one row: the title over its facts, then the area's actions and the tools
- * at the end, each spanning both lines. From `@lg/hub` the tools sit right
- * beside the title, the actions at the far end, the facts under them all.
- * Children place themselves with `col-start-*` and `row-*`.
- */
+/* A hub's title block. Children place themselves with `col-start-*` and `row-*`. */
 @utility hub-title {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -509,29 +440,20 @@
   }
 }
 
-/* Below a notch or the status bar, for what covers the whole screen. */
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
 
 @layer base {
   /*
-   * The phone's bottom navigation: its 1px border, a 3rem row of tabs (a
-   * finger's 44px and a little) and its foot (`pb-bar`). Everything that
-   * makes room for it reads this, so the bar's size lives here only.
+   * The phone's bottom navigation: its border, a row of tabs and its foot
+   * (`pb-bar`). Everything that makes room for it reads this.
    */
   :root {
     --nav-bar: calc(1px + 3rem + max(0.25rem, env(safe-area-inset-bottom)));
   }
 
-  /*
-   * The page keeps the scrollbar's room whether or not it scrolls: going from
-   * a long view to one that fits the window (a pelada's Geral to its
-   * Jogadores, a hub to a screen of columns) would otherwise widen everything
-   * by the bar and move the header sideways. Overlay scrollbars (phones,
-   * macOS by default) take no room, so nothing changes there. The strip wears
-   * the app's surface, not the browser's white, in every theme.
-   */
+  /* The scrollbar's room is kept so a short view does not shift the header sideways. */
   html {
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
@@ -549,11 +471,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /*
-   * Tailwind 4 leaves buttons on the default cursor. Everything that acts on a
-   * click shows the hand, so components need no cursor-pointer of their own;
-   * a disabled control keeps the arrow.
-   */
+  /* Tailwind 4 leaves buttons on the default cursor; components need no cursor-pointer of their own. */
   :is(
     button,
     summary,
@@ -574,10 +492,9 @@
   }
 
   /*
-   * Native date and time boxes have a width of their own on phones, and two
-   * of them side by side in a grid ran over each other at 360 wide. They take
-   * the width their column gives them, their text starting at the left; iOS
-   * only honours that without its own appearance.
+   * Native date and time boxes have a width of their own on phones, so two
+   * side by side overlap at 360 wide. iOS honours this only without its own
+   * appearance.
    */
   input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'], [type='week']) {
     min-width: 0;

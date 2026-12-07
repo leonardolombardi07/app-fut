@@ -70,10 +70,9 @@ function PlaystyleCard({
   )
 }
 
-/** What the form is open for: a new playstyle, or one being rewritten. */
 type Writing = { kind: 'closed' } | { kind: 'new' } | { kind: 'edit'; playstyle: CustomPlaystyle }
 
-/** What the player is known for here. Organizers mark them; nothing is computed from them. */
+/** Organizers mark them; nothing is computed from them. */
 export function PlaystylesTab({
   membership,
   player,
@@ -95,7 +94,6 @@ export function PlaystylesTab({
             <FormattedMessage id="playstyles.hint" />
           </p>
           {membership === undefined ? null : (
-            /* The whole group's abilities, as a deck to discover. */
             <Link
               to="/app/grupo/$groupId/habilidades"
               params={{ groupId: membership.groupId }}
@@ -127,7 +125,6 @@ export function PlaystylesTab({
   if (!canEdit || membership === undefined) return shown()
   const membershipId = membership.id
 
-  /** Each change is a live write to the membership. */
   function save(playstyles: AnyPlaystyle[]) {
     void setPlaystyles({ membershipId, playstyles })
   }

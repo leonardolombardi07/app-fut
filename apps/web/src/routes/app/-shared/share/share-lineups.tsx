@@ -9,10 +9,6 @@ import { type BoardPlace } from '../team-board/board-place'
 import { type SharedTeam } from './lineup-text'
 import { useTeamName } from '@/lib/team-label'
 
-/**
- * Whose lineups are shared: several of a board's teams (picked in the sheet),
- * one team from its page, or both sides of a match as they stood.
- */
 export type LineupSource =
   | { kind: 'board'; place: BoardPlace; teams: readonly SharedTeam[] }
   | { kind: 'team'; place: BoardPlace; team: SharedTeam }
@@ -23,10 +19,7 @@ const { Sheet: LineupsSheet, intent } = lazySheet(() =>
   import('./lineup-share-sheet').then((module) => module.LineupShareSheet),
 )
 
-/**
- * The button that shares lineups: one line where it is mounted, with the
- * sheet's code loaded only as someone reaches for it.
- */
+/** The sheet's code loads only as someone reaches for it. */
 export function ShareLineups({
   source,
   className,

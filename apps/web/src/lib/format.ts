@@ -2,10 +2,7 @@ import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { unknownValue } from './punctuation'
 
-/**
- * Locale-aware formatters for the values the app shows everywhere. Dates are
- * shown in the timezone set on the IntlProvider.
- */
+/** Dates are shown in the timezone set on the app's `intl`. */
 export function useFormat() {
   const intl = useIntl()
   return useMemo(

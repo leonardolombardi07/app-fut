@@ -8,12 +8,7 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamLink } from './team-link'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * The scorers in order, each with their face, their team's badge and a tap
- * to open them beside the screen: the whole row is the player's link, and the
- * team's name, raised above it, opens the team. Players tied on goals and
- * assists share a place.
- */
+/** Players tied on goals and assists share a place. */
 export function ScorerList({
   championship,
   rows,

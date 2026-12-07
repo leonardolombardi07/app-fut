@@ -21,10 +21,9 @@ export function CourtCostSheet(props: ComponentProps<typeof Content>) {
 }
 
 /**
- * What the day's court costs, as the total or as what each one present pays:
- * typing one writes the other. The total is what is stored; a share that does
- * not divide evenly is rounded by the split itself, centavo by centavo.
- * Money: saved with a button, confirmed by the API before the sheet closes.
+ * Typing the total or the share writes the other. The total is what is
+ * stored. Money: saved with a button, confirmed by the API before the sheet
+ * closes.
  */
 function Content({
   open,
@@ -35,7 +34,7 @@ function Content({
   open: boolean
   onOpenChange: (open: boolean) => void
   session: Session
-  /** How many share it now; with nobody, only the total is asked. */
+  /** With nobody, only the total is asked. */
   present: number
 }) {
   const intl = useIntl()

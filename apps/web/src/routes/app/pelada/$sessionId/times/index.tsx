@@ -38,10 +38,8 @@ function GuardedTeams({ session }: { session: Session }) {
 }
 
 /**
- * Which of the tab's two views shows, and the switch between them (design/
- * day-teams.md 1.3). Before the day's first match there is only the board and
- * no switch; once the day is over the tab opens on the matches, which are the
- * past it has become.
+ * Before the day's first match there is only the board and no switch; once
+ * the day is over the tab opens on the matches (design/day-teams.md 1.3).
  */
 function useTeamsView(day: SessionDay): { view: TeamsView; lead: ReactNode } {
   const { ver } = Route.useSearch()
@@ -95,11 +93,7 @@ function Teams({ session }: { session: Session }) {
   const navigate = useNavigate()
   const { view, lead: viewSwitch } = useTeamsView(day)
   const operates = day.can('board.operate') && session.status !== 'cancelled'
-  /*
-   * Drafts of the teams (design/day-teams.md section 7), for who may edit
-   * them: one open draft takes the board's place, named in the address so it
-   * can be reopened and left with Back.
-   */
+  /* An open draft (design/day-teams.md 7) is named in the address, so Back leaves it. */
   const { rascunho } = Route.useSearch()
   const drafts = useTeamDrafts({ kind: 'session', sessionId: session.id })
   const sketch = useSessionDrafts(day)

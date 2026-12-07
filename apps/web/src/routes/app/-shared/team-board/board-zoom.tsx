@@ -6,19 +6,17 @@ import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 
 /*
- * How big the board is drawn (C7.2.2): a view of this person on this device,
- * like what the cards show, kept for every board (a pelada's and a
- * championship's) and never part of the teams. It scales the board alone:
- * the page, its header and the toolbar keep their size.
+ * A view of this person on this device, kept for every board and never part
+ * of the teams. It scales the board alone: the page, its header and the
+ * toolbar keep their size.
  */
 
-/** The steps, in percent. A few, so each is a class (`board-zoom-*` in styles.css). */
+/** A few, so each is a class (`board-zoom-*` in styles.css). */
 export const zoomSteps = [70, 80, 90, 100, 110, 125] as const
 export type BoardZoom = (typeof zoomSteps)[number]
 
 const normal: BoardZoom = 100
 
-/** The class that scales a board's content; none at 100%. */
 export const zoomClass: Record<BoardZoom, string | undefined> = {
   70: 'board-zoom-70',
   80: 'board-zoom-80',
@@ -64,8 +62,6 @@ const buttonClass =
   'inline-flex size-9 items-center justify-center rounded-full text-text-muted hover:bg-surface hover:text-text disabled:pointer-events-none disabled:opacity-40'
 
 /**
- * Zoom out, back to 100% and zoom in, quiet in the board's header: muted
- * icons, and the percentage only says so when it is not the usual size.
  * From tablet width up: a phone shows a column at a time and has its own
  * pinch, and the toolbar has no row to spare there.
  */
