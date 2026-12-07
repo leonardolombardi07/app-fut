@@ -7,8 +7,8 @@ import { type PlayersMember } from './scope'
 type DuelProps = Omit<ComponentProps<typeof Duel>, 'bonds' | 'skills'>
 
 /**
- * The duel tab, in a file of its own so it loads with the tab (or when idle).
- * Someone from outside the group compares numbers only.
+ * In a file of its own so it loads with the tab (or when idle). Someone from
+ * outside the group compares numbers only.
  */
 export function DuelTab({ member, ...duel }: { member: PlayersMember | undefined } & DuelProps) {
   return member === undefined ? (

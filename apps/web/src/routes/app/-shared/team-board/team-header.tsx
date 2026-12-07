@@ -30,10 +30,8 @@ const badgeClass =
 export type BenchCount = { counts: boolean; onChange: (counts: boolean) => void }
 
 /**
- * What a team's average is made of, as the players table's overall shows a
- * player's: its level and its strength per group of attributes, for everyone
- * or the starters alone. The badge itself keeps everyone, as the board's sort
- * by average does.
+ * What a team's average is made of, for everyone or the starters alone. The
+ * badge itself keeps everyone, as the board's sort by average does.
  */
 function AverageCard({
   team,
@@ -93,7 +91,6 @@ function AverageCard({
   )
 }
 
-/** The colours, how many and their average: overlapping the column's top corner. */
 function Badges({
   team,
   teams,
@@ -226,11 +223,6 @@ function Name({
   )
 }
 
-/**
- * The team's picture left of its name, or its shirt with its initials. Who
- * may edit the team taps it to change or remove the picture; anyone else
- * only sees it.
- */
 function Avatar({
   team,
   teams,
@@ -292,7 +284,7 @@ export function TeamHeader({
   bench,
   status,
 }: {
-  /** What the team is doing now, said first under its name. Absent: nothing is going on. */
+  /** What the team is doing now, said first under its name. */
   status?: ReactNode
   team: BoardTeam
   /** In board order. */
@@ -306,10 +298,8 @@ export function TeamHeader({
   onPin: () => void
   onEdit: ((edit: Edit) => void) | undefined
   onDuplicate: ((team: BoardTeam) => void) | undefined
-  /** This person's filter of the column. */
   filter: ColumnFilter
   onFilter: (filter: ColumnFilter) => void
-  /** Whether the average's card counts the bench. Absent when no team has one. */
   bench: BenchCount | undefined
 }) {
   const teamName = useTeamName()

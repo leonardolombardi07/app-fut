@@ -54,7 +54,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** One to five stars (weak foot, talent), read out as a number. */
 function Stars({ count }: { count: number }) {
   return (
     <span className="flex items-center gap-0.5">
@@ -72,7 +71,6 @@ function Stars({ count }: { count: number }) {
   )
 }
 
-/** Who the player is in this group: plain facts, each one the player's or the group's. */
 function Facts({ player, membership }: { player: Player; membership: Membership | undefined }) {
   const intl = useIntl()
   const age = shownAge(player, useNow())
@@ -248,10 +246,7 @@ function Signal({ label, value }: { label: string; value: boolean }) {
   )
 }
 
-/**
- * Facts, the rating and how it is made, the viewer's review of the player,
- * trust, and for whoever may, the editors. Trust stays here, away from the card.
- */
+/** Trust stays here, away from the card. */
 export function OverviewTab({
   player,
   groupId,

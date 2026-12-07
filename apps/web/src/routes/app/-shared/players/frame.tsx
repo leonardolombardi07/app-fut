@@ -4,10 +4,9 @@ import { Screen } from '../screen'
 import { type PlayersPlace } from './scope'
 
 /**
- * Around the tabs: the group's Jogadores is a screen of its own; a pelada's
- * and a championship's sit inside their hub. The views are measured on the
- * wrapper of the tabs and the side column together (see `useView`), so
- * opening a player never flips the list into the table.
+ * The views are measured on the wrapper of the tabs and the side column
+ * together (see `useView`), so opening a player never flips the list into the
+ * table.
  */
 export function PlayersFrame({
   place,
@@ -19,9 +18,9 @@ export function PlayersFrame({
 }: {
   place: PlayersPlace
   containerRef: RefObject<HTMLDivElement | null>
-  /** The screen header's tools; a hub has no room for them, so the views put theirs inline (`inlineActions`). */
+  /** A hub has no room for them, so the views put theirs inline (`inlineActions`). */
   actions?: ReactNode
-  /** What stands in the header once the tabs have scrolled away; only a screen of its own has one. */
+  /** Only a screen of its own has one. */
   condensed?: ReactNode
   side?: ReactNode
   children: ReactNode
@@ -58,10 +57,7 @@ export function PlayersFrame({
   )
 }
 
-/**
- * Whether the views put the phone's header tools in their own toolbar: a hub's
- * header keeps its row for the pelada's or the championship's own tools.
- */
+/** A hub's header keeps its row for the pelada's or the championship's own tools. */
 export function inlineActions(place: PlayersPlace): boolean {
   return place.scope !== 'group'
 }

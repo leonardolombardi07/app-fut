@@ -15,12 +15,7 @@ import { type GroupInsights, useMyReviews, usePlayers, useViewer } from '@/lib/d
 import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
-/**
- * After a pelada, everyone the viewer may review from it: the quickest moment
- * to review, while the game is fresh. Its one action opens the list to pick
- * whom to review, found by name, with those already reviewed about this pelada
- * marked, so it can be picked up later.
- */
+/** After a pelada: the quickest moment to review, while the game is fresh. */
 export function SessionReviewsCard({
   session,
   insights,
@@ -42,11 +37,7 @@ export function SessionReviewsCard({
   )
 }
 
-/**
- * The same card about anything a review may be about: a pelada, one
- * championship game or a whole championship, whose facts
- * need the championships' history.
- */
+/** The same card about anything a review may be about. */
 export function ReviewsCard({
   groupId,
   about,
@@ -60,12 +51,8 @@ export function ReviewsCard({
   insights: GroupInsights
   /** Championship links need it (`useAboutHistory`); a pelada's are read without. */
   history?: AboutHistory | undefined
-  /** Said once everyone was reviewed: "desta pelada", "deste jogo". */
   allDone: 'review.session.allDone' | 'review.game.allDone' | 'review.competition.allDone'
-  /**
-   * Said while there is nobody to review, where the card keeps its place
-   * whatever it holds (a championship's overview). Absent: no card then.
-   */
+  /** Said while there is nobody to review, where the card keeps its place. Absent: no card then. */
   empty?: ReactNode
 }) {
   const intl = useIntl()
@@ -93,7 +80,6 @@ export function ReviewsCard({
       <h2 className="font-semibold">
         <FormattedMessage id="review.session.title" />
       </h2>
-      {/* How reviewing works is an explanation, not something to read every time. */}
       <FieldHelp
         label={intl.formatMessage({ id: 'review.session.title' })}
         help={intl.formatMessage({ id: 'review.session.body' })}
@@ -125,7 +111,6 @@ export function ReviewsCard({
             values={{ done, total: candidates.length }}
           />
         </span>
-        {/* The list to pick whom to review, by name, with those already reviewed marked. */}
         <Button
           className="max-sm:w-full"
           onClick={() => {

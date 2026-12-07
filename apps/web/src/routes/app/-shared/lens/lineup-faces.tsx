@@ -40,7 +40,6 @@ function setLineupFaces(faces: boolean): void {
   for (const listener of listeners) listener()
 }
 
-/** The lineup's control: faces in the marks, or initials. */
 export function FacesToggle() {
   const intl = useIntl()
   const faces = useLineupFaces()

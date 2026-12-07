@@ -3,7 +3,6 @@ import { useId, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
 import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 
-/** A table's search: full width on a phone, a pill beside the controls where there is room. */
 export function SearchBox({
   query,
   onQueryChange,
@@ -20,7 +19,7 @@ export function SearchBox({
   inputRef?: Ref<HTMLInputElement>
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
-  /** Names the field; people tables leave it out. */
+  /** People tables leave it out. */
   label?: string
   placeholder?: string
 }) {

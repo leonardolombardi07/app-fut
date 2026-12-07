@@ -63,11 +63,8 @@ const views: readonly ViewOption<TeamsView>[] = [
 ]
 
 /**
- * The organizer's tool for teams, a pelada day's or a championship's, and it
- * is live: each change is saved as it is made. What differs between the two
- * comes in as props from a thin wrapper (`TeamEditor` for a session,
- * `ChampionshipBoard` for a championship), which also owns the command that
- * stores the teams: `editTeams` or `editCompetitionTeams`.
+ * Teams, a pelada day's or a championship's, edited live: each change is
+ * saved as it is made, through the owner's `commit`.
  */
 export function BoardEditor({
   place,
@@ -99,57 +96,42 @@ export function BoardEditor({
   help,
   floatingActions = false,
 }: {
-  /** A row of the owner's above the toolbar: what is going on around the teams. */
   above?: ReactNode
   /** The owner's own control at the start of the toolbar, before the view. */
   lead?: ReactNode
-  /** The owner's own row under the teams: what is done with them as a whole. */
   foot?: ReactNode
-  /**
-   * The teams are a sketch, not the place's own (a draft): nothing leads to a
-   * team's page, which is the real team's, and they are not shared as lineups.
-   */
+  /** A draft: nothing leads to a team's page, which is the real team's, and they are not shared as lineups. */
   sketch?: boolean
-  /** Read-only marks on columns and cards for what is going on. Absent: only the teams. */
+  /** Read-only marks on columns and cards. Absent: only the teams. */
   status?: BoardStatus | undefined
-  /** What there is to know about these teams, behind a "?" in the toolbar (`FieldHelp`). */
   help?: ReactNode
-  /** On the Campo, a phone gets a small floating button for adding people (`PitchActions`). */
   floatingActions?: boolean
   place: BoardPlace
   groupId: GroupId
-  /** The teams shown, from `useBoardTeams`. */
   board: BoardTeams
   squad: Squad
   bonds: Bonds
   insights: GroupInsights
   playersPerTeam: TeamSize
   editable: boolean
-  /** Stores the teams, resolving to whether it was stored. */
+  /** Resolves to whether it was stored. */
   commit: (edit: Edit) => Promise<boolean>
-  /** Whether a team may be added (and copied) now. The board's own limit applies too. */
+  /** The board's own limit applies too. */
   mayAddTeams: boolean
-  /** Whether the teams can be made automatically here at all. */
   generates: boolean
-  /** How the teams are made where there is only one way, behind the generate sheet's "?". */
+  /** Behind the generate sheet's "?". */
   generateAbout?: string | undefined
-  /** Who a column's foot adds. */
   adding: BoardAdding | undefined
-  /** Opens the list of who plays, beside the screen. */
   onParticipants: () => void
-  /** Marks someone on the list as not there. Only a session has attendance. */
+  /** Only a session has attendance. */
   onAbsent?: ((playerId: PlayerId) => void) | undefined
   /** From the viewer's standing: never from managing the teams alone. */
   ties: { view: boolean; edit: boolean }
-  /** Whether people on a team who can no longer play are pointed out. */
   checksGone: boolean
-  /** What an empty board says: who may change it is told how to start. */
   emptyText: { title: MessageKey; hint: MessageKey }
-  /** The waiting column's own order, as this place keeps it. */
   waitingOrderLabel?: MessageKey | undefined
   /** The board takes the height that is left, with each column scrolling by itself. */
   fill?: boolean
-  /** On court: what follows having teams. */
   next?: { label: ReactNode; onNext: () => void }
 }) {
   const intl = useIntl()
@@ -159,16 +141,15 @@ export function BoardEditor({
   const [lens, setLens] = useState<Lens>('rating')
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
-  /* A phone's toolbar shows its less used tools in place of the rest. */
   const [toolsOpen, setToolsOpen] = useState(false)
   const [tiesOf, setTiesOf] = useState<PlayerId>()
-  /* What this person looks at: never saved, never part of an edit. */
+  /* Never saved, never part of an edit. */
   const [filter, setFilter] = useState<BoardFilter>(noFilter)
   /* The people waiting have no stored order: sorting them is only a view, as filtering is. */
   const [waitingOrder, setWaitingOrder] = useState<WaitingOrder>('confirmed')
   const zoom = useBoardZoom()
   const sessionId = sessionOf(place)
-  /* Where a team's page lives. A sketch's teams have none. */
+  /* A sketch's teams have no page. */
   const pages = sketch ? undefined : place
 
   const gone = useMemo(
@@ -185,7 +166,6 @@ export function BoardEditor({
 
   const matches = useMemo(() => playerMatcher(filter, squad), [filter, squad])
   const hiddenTeams = useMemo(() => new Set(filter.hiddenTeams), [filter.hiddenTeams])
-  /* Everyone on the board, and how many of them the filter leaves in sight. */
   const sight = useMemo(() => {
     const placed = new Map<PlayerId, boolean>()
     for (const team of teams) {
@@ -200,13 +180,8 @@ export function BoardEditor({
     return { shown, total: everyone.size }
   }, [teams, squad.poolIds, hiddenTeams, matches])
   const filtering = activeCount(filter) > 0
-  /* "Usar" stands in the toolbar while the teams on screen are not the stored ones. */
   const using = editable && unsaved && next === undefined
-  /*
-   * A phone's row has room for the suggestions and the filter beside the
-   * view, drafts and making the teams, but not also beside the pitch's lens
-   * or "Usar": then they go under "..." with the less used tools.
-   */
+  /* A phone's row has no room for the suggestions and the filter beside the pitch's lens or "Usar". */
   const roomy = view === 'board' && !using
 
   const room = mayAddTeams && teams.length < maxBoardTeams
@@ -232,7 +207,6 @@ export function BoardEditor({
         {...(editable
           ? {
               description: intl.formatMessage({ id: emptyText.hint }),
-              /* Who plays comes first: teams are made from them. */
               action: (
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button data-testid="teams-empty-participants" onClick={onParticipants}>
@@ -250,7 +224,6 @@ export function BoardEditor({
           : {})}
       />
     )
-    /* What goes on around the teams is said even with no teams to show. */
     return above === undefined ? (
       empty
     ) : (
@@ -277,7 +250,6 @@ export function BoardEditor({
               values={{ count: squad.pool.length, teams: setup.teamCount, size: setup.size }}
             />
           </p>
-          {/* One way to play is not a choice: the easy day goes straight to the teams. */}
           {setups.length > 1 ? (
             <SetupChoices setups={setups} value={setup.kind} onValueChange={board.setSetupKind} />
           ) : null}
@@ -285,11 +257,8 @@ export function BoardEditor({
       ) : null}
 
       {/*
-        One bar: how to look on the left; what could be better, what to show
-        and what to do on the right. On a phone it is one row, edge to edge
-        right under a hub's header (`data-lead`), and "..." swaps the row's
-        start for the less used tools. They stay mounted while out of sight,
-        so a sheet opened from one stays open.
+        On a phone "..." swaps the row's start for the less used tools. They
+        stay mounted while out of sight, so a sheet opened from one stays open.
       */}
       <div
         className="flex items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5 md:flex-wrap @max-2xl/hub:-mx-4 @max-2xl/hub:rounded-none @max-2xl/hub:border-b @max-2xl/hub:border-border @max-2xl/hub:px-2 @max-2xl/hub:py-1"
@@ -366,14 +335,9 @@ export function BoardEditor({
                 }}
               />
             ) : null}
-            {/* What a card shows: cards are only on the board, the pitch has its lens. */}
             {view === 'board' ? <CardDisplayPanel games={status?.games} /> : null}
           </div>
-          {/*
-            Used most, so on a phone they keep their own icon in both rows
-            while there is room. Only a class moves them, so a sheet opened
-            from one stays open.
-          */}
+          {/* Only a class moves them, so a sheet opened from one stays open. */}
           <div className={cn('contents', !roomy && !toolsOpen && 'max-md:hidden')}>
             <SuggestionsPanel
               teams={teams}
@@ -426,7 +390,6 @@ export function BoardEditor({
                 }}
               >
                 <Check aria-hidden="true" className="size-4" />
-                {/* A phone's toolbar has no room for the whole sentence beside the view and the tools. */}
                 <span className="sm:hidden">
                   <FormattedMessage id="teams.use.short" />
                 </span>
@@ -436,10 +399,7 @@ export function BoardEditor({
               </Button>
             ) : null}
           </div>
-          {/*
-            A phone's way to the less used tools. A filter that is on, when
-            the filter is under it, shows on it so it is not forgotten.
-          */}
+          {/* A filter that is on, when the filter is under it, shows on it so it is not forgotten. */}
           <IconButton
             label={intl.formatMessage({ id: 'teams.toolbar.more' })}
             aria-expanded={toolsOpen}

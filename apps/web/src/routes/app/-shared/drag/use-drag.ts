@@ -7,9 +7,6 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
  *
  * - A mouse or pen drags from anywhere on the element once it has moved a
  *   little. A finger holds still for a moment first, so a swipe still scrolls.
- * - `[data-no-drag]` inside a draggable is left alone.
- * - Near an edge, the window and the `[data-scroll-x]` and `[data-scroll-y]`
- *   boxes under the pointer scroll along.
  * - Never move the pressed element in the DOM while dragging: a finger's
  *   events follow that node.
  */
@@ -25,7 +22,6 @@ export type Point = { x: number; y: number }
 type Dragging<Item, Drop> = { item: Item; drop: Drop | undefined }
 
 export type Drag<Item, Drop> = {
-  /** What is in hand and where it would land. */
   active: Dragging<Item, Drop> | undefined
   /** Attach to the element that follows the pointer. */
   ghostRef: (element: HTMLElement | null) => void

@@ -20,22 +20,15 @@ import { ApplicantActions } from './applicant-actions'
 import { ContactLinks } from './contact-links'
 import { PlayerAvatar } from '../player-avatar'
 
-/** Someone the organizer weighs: who they are and what the network knows of them. */
 export type Candidate = {
   player: Player
   card: NetworkCard
   post?: PlayerAvailability | undefined
 }
 
-/** One of the organizer's calls, with the headline the screen already worded. */
 export type ManagedCall = { call: OpenCall; title: string }
 
-/*
- * People side by side, one column each, the same facts on every row: how they
- * play, the facts a policy reads, how often groups hired them, what they ask
- * to be paid and how to reach them. Never another group's attributes,
- * ratings, ties or money. Used by Descobrir and by a pelada's goalkeeper page.
- */
+/* Never another group's attributes, ratings, ties or money. */
 export function CandidateTable({
   people,
   calls,
@@ -43,9 +36,8 @@ export function CandidateTable({
   caption,
 }: {
   people: readonly Candidate[]
-  /** Calls whose answers are shown, with the organizer's actions, under the facts. */
   calls: readonly ManagedCall[]
-  /** Taking someone out of the comparison; absent where the list is fixed. */
+  /** Absent where the list is fixed. */
   onRemove?: (playerId: PlayerId) => void
   caption: string
 }) {
@@ -54,7 +46,7 @@ export function CandidateTable({
   const ids = useMemo(() => people.map((person) => person.player.id), [people])
   const contacts = useContacts(ids)
 
-  /** The top of a number, or `undefined` when everyone has the same: then nobody stands out. */
+  /** `undefined` when everyone has the same: then nobody stands out. */
   function topOf(values: number[]): number | undefined {
     const top = Math.max(...values)
     return values.every((value) => value === top) ? undefined : top
@@ -224,7 +216,6 @@ export function CandidateTable({
   )
 }
 
-/** What someone plays for on a call: the offer, or their own price marked as theirs. */
 function Price({ call, playerId }: { call: OpenCall; playerId: PlayerId }) {
   const format = useFormat()
   if (call.kind !== 'session') return <>{unknownValue}</>
@@ -261,7 +252,6 @@ export function Positions({ card }: { card: NetworkCard }) {
   )
 }
 
-/** "qui., sáb. · noite · Laranjeiras" */
 export function PostWhen({ post }: { post: PlayerAvailability }) {
   const intl = useIntl()
   return (
@@ -282,7 +272,6 @@ export function PostWhen({ post }: { post: PlayerAvailability }) {
 const aSunday = Date.UTC(2026, 10, 22, 12)
 const dayMs = 24 * 60 * 60_000
 
-/** Weekdays as people write them: "qui., sáb.". */
 export function weekdaysText(intl: ReturnType<typeof useIntl>, weekdays: readonly number[]) {
   return intl.formatList(
     weekdays.map((weekday) =>

@@ -69,10 +69,7 @@ type Pending = { eventId: MatchEventId; team: TeamSheet } & (
 /* The bar that follows the scroll is about this tall: the scoreboard counts as gone once it is that far up. */
 const barRoom = '48px 0px 0px 0px'
 
-/**
- * Whether the scoreboard has scrolled out of sight, and the way back to it.
- * The board scrolls the document, so the window is what it is measured against.
- */
+/** The board scrolls the document, so the window is what it is measured against. */
 function useScrolledAway(): [(element: HTMLElement | null) => () => void, boolean, () => void] {
   const [away, setAway] = useState(false)
   const target = useRef<HTMLElement | null>(null)
@@ -100,7 +97,6 @@ function useScrolledAway(): [(element: HTMLElement | null) => () => void, boolea
   ]
 }
 
-/* An action under the goal buttons: an icon and one word, so nothing has to be guessed. */
 const action =
   'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-text px-1 text-sm font-semibold active:bg-surface-muted disabled:opacity-40'
 
@@ -108,11 +104,7 @@ function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNo
   return <span className={className}>{content}</span>
 }
 
-/**
- * A match being played: huge clock and score, one tap per goal, optional
- * detail. The pelada's Dia do jogo and a championship's game page both play
- * their matches here; what differs comes in as props.
- */
+/** A match being played, for both a pelada and a championship game; what differs comes in as props. */
 export function LiveMatch({
   match,
   events,
@@ -132,41 +124,33 @@ export function LiveMatch({
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  /** How long it is meant to last: the pelada's or the championship's. */
   length: MatchLength
-  /** Which match, in the scoreboard's corner: "Jogo 3", a round. */
   label: ReactNode
   /** Who may be named for a side logged with no lineup: whoever is here, or the rosters. */
   anyone: readonly PlayerId[]
   /** A pelada's people outside, in the order of the line: who the lineup sheet offers first. */
   waiting?: readonly PlayerId[] | undefined
-  /** A side's badge and name, as a link to its team's page where it has one. */
   wrap?: TeamWrap
   /** "Fim de jogo": ends it at once unless the screen asks first. */
   onEnd?: (() => void) | undefined
   /**
-   * Where the bar that follows the scroll goes: over the window, where the
-   * screen owns it, or into an element the screen keeps stuck at the top of
-   * its own column (`null` until it is mounted).
+   * Where the bar that follows the scroll goes: over the window, or into an
+   * element the screen keeps stuck at the top of its own column (`null`
+   * until it is mounted).
    */
   barHost?: HTMLElement | null | 'window'
-  /** Right under "Encerrar jogo", in the thumb zone: the next match's row. */
   after?: ReactNode
-  /** Where it is played, as a small control in the scoreboard's corner. */
   place?: ReactNode
-  /** Offers photos and videos with a line logged from "Lance". */
   onAttach?: AttachMedia | undefined
-  /** What may settle a level score here: the day's draw rule or the stage's (design/match-deciders.md 3.1). */
+  /** The day's draw rule or the stage's (design/match-deciders.md 3.1). */
   deciders: {
     rule: DeciderRule
     /** Whether what the game settles is level now. Absent: its own score is. */
     level?: boolean | undefined
     defaults: ShootoutDefaults
-    /** Under "passa o melhor colocado": who goes through when it ends level. */
     betterPlaced?: string | undefined
     /** A pelada's match: every level score is asked about, with every way to settle it. */
     asksAlways?: boolean | undefined
-    /** What ending level does, said on the card: who leaves by the day's rule. */
     note?: ReactNode
   }
 }) {
@@ -196,11 +180,9 @@ export function LiveMatch({
   const extraGoals = scoringEvents(events).filter((event) => inExtraTime(event, events))
   const goldenScored = period?.goldenGoal === true && extraGoals.length > 0
   const shootoutScore = shootout?.score ?? shootout?.state?.scored
-  /* The goal just logged, waiting for optional detail. */
   const [pending, setPending] = useState<Pending>()
   const [notice, setNotice] = useState('')
   const [carding, setCarding] = useState(false)
-  /* The lineup sheet, open on a side: "Troca" opens the home one, a team's own button its own. */
   const [lineupOf, setLineupOf] = useState<Side>()
   const [logging, setLogging] = useState<LogDraft>()
   const [scoreboard, scrolledAway, backToScore] = useScrolledAway()
@@ -227,11 +209,9 @@ export function LiveMatch({
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 @2xl/play:max-w-none">
       {/*
-       * Follows the scroll once the scoreboard is out of sight: score, clock and
-       * sides in one thin bar, which leads back to the scoreboard. Its name
-       * is the sides and the score it shows; the ticking clock stays out of it.
-       * On the body: a named container may hold what is fixed inside it, and
-       * the board's theme is on the document.
+       * The ticking clock stays out of the bar's accessible name. On the
+       * body: a named container may hold what is fixed inside it, and the
+       * board's theme is on the document.
        */}
       {scrolledAway && barHost !== null
         ? createPortal(
@@ -375,10 +355,7 @@ export function LiveMatch({
             >
               {clock.label}
             </p>
-            {/*
-             * Stopped is said in words beside the dimmed digits, and the
-             * button turns into the volt "Continuar": three signs, not a colour.
-             */}
+            {/* Stopped is said by three signs, not a colour alone. */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               {clock.paused ? (
                 <span
@@ -464,7 +441,6 @@ export function LiveMatch({
             </div>
           </div>
         </div>
-        {/* Screen readers hear the score change; the big digits are for the eyes. */}
         <p className="sr-only" role="status" aria-live="polite">
           <FormattedMessage
             id="play.score"
@@ -635,7 +611,6 @@ export function LiveMatch({
               <RectangleVertical aria-hidden="true" className="size-7" />
               <FormattedMessage id="play.action.card" />
             </button>
-            {/* Anything else that happened: a save, a missed penalty, an own goal, a moment. */}
             <button
               type="button"
               data-testid="play-event"

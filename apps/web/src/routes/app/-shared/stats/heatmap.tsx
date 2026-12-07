@@ -26,7 +26,6 @@ function levelOf(value: number, max: number): string {
  */
 export type HeatValue = { kind: 'value'; value: number } | { kind: 'unknown' } | { kind: 'missed' }
 
-/** A date with something on it: where it leads and what its name says. */
 export type HeatCell = { occasion: Occasion; label: string; value: HeatValue }
 
 type Slot = { date: Date; key: string; inRange: boolean }
@@ -53,10 +52,9 @@ function weeksOf(from: Date, to: Date): Slot[][] {
 }
 
 /**
- * The period as a calendar, a column per week, `cells` keyed by local day.
- * The cells are smaller than a finger: the bars beside them lead to the same
- * days with tall targets, so the calendar is for seeing, the bars for tapping.
- * Sizes follow the nearest container, so it fits a side panel too.
+ * `cells` keyed by local day. The cells are smaller than a finger: the bars
+ * beside them lead to the same days with tall targets, so the calendar is for
+ * seeing, the bars for tapping.
  */
 export function Heatmap({
   cells,

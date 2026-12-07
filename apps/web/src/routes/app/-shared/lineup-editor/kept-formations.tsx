@@ -25,14 +25,9 @@ export function lineupIn(lineup: Lineup, shape: Shape): Lineup {
 }
 
 /**
- * A match side's size and formation, from the formations its team keeps.
- * Picking one changes only this lineup; a new formation, or the shape the
- * lineup was dragged into, is kept by the team too, and the one in use can
- * become the team's default. What is kept is the team's, written at once
- * (live); the lineup is whatever its editor does with it.
- *
- * Knows nothing of where the team lives, so a championship's roster can use
- * it as a pelada's team does.
+ * Picking a formation changes only this lineup; a new formation, or the shape
+ * the lineup was dragged into, is kept by the team too. What is kept is the
+ * team's, written at once (live); the lineup is whatever its editor does with it.
  */
 export function KeptFormations({
   teamName,
@@ -44,12 +39,10 @@ export function KeptFormations({
 }: {
   teamName: string
   lineup: Lineup
-  /** The team's formations. Absent: the side's team is gone, and nothing is kept. */
+  /** Absent: the side's team is gone, and nothing is kept. */
   kept: TeamFormations | undefined
   onLineup: (lineup: Lineup) => void
-  /** Keep this shape in the team's list. */
   onKeep: (shape: Shape) => void
-  /** Make the kept formation at this index the team's default. */
   onDefault: (index: number) => void
 }) {
   const intl = useIntl()

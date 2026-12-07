@@ -48,7 +48,6 @@ import { PlaystylesTab } from './playstyles-tab'
 import { SimilarTab } from './similar-tab'
 import { StatsTab } from './stats-tab'
 
-/** Each count on the profile opens the games behind it. */
 const counts = [
   { id: 'games', label: 'profile.stats.games', filter: 'all' },
   { id: 'wins', label: 'profile.stats.wins', filter: 'won' },
@@ -70,11 +69,7 @@ function countOf(record: PlayerStats | undefined, id: (typeof counts)[number]['i
   }
 }
 
-/**
- * Name and position on one line, how they stand in the group, and the four
- * numbers people ask about first, each a card that opens the games behind it.
- * The numbers read the same projection as those games, so they agree.
- */
+/** The numbers read the same projection as the games they open, so they agree. */
 function Heading({
   player,
   groupId,
@@ -91,7 +86,6 @@ function Heading({
   const intl = useIntl()
   const format = useFormat()
   const { membership } = useStanding(groupId, player.id)
-  /* The organizers' overall, with how it moved the last time they changed it. */
   const overall = membership ? overallOf(membership.attributes, player.position) : null
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-3 @xl:gap-4">
@@ -174,10 +168,8 @@ function Heading({
 }
 
 /**
- * A player as the group sees them: card, heading and tabs. The same view is
- * the profile page, the side panel beside the roster and its full screen; it
- * lays itself out by the room it gets, not by the window, so a narrow panel
- * stacks what a wide page puts side by side.
+ * The same view is the profile page, the side panel beside the roster and its
+ * full screen; it lays itself out by the room it gets, not by the window.
  */
 export function PlayerView({
   player,
@@ -192,9 +184,9 @@ export function PlayerView({
   groupId: GroupId
   tab: ProfileTab
   onTabChange: (tab: ProfileTab) => void
-  /** Opens everything about an attribute: beside the page, or stacked in the panel. */
+  /** Beside the page, or stacked in the panel. */
   onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
-  /** Opens every save of the attributes: beside the page, or stacked in the panel. */
+  /** Beside the page, or stacked in the panel. */
   onAttributeHistory?: (() => void) | undefined
   /** Opens the player's games stacked in the panel; left out, beside the screen. */
   onOpenGames?: ((filter: MatchFilter) => void) | undefined
@@ -317,10 +309,9 @@ export function PlayerView({
       </header>
 
       {/*
-       * At least a screen tall on a phone, tabs included, so the tabs can
-       * always come to the top: a shorter tab does not pull the page back up
-       * to the header (`useTabsInView`). The route itself keeps the scroll:
-       * its tab changes navigate with `resetScroll: false`.
+       * At least a screen tall on a phone, so the tabs can always come to the
+       * top (`useTabsInView`). The route itself keeps the scroll: its tab
+       * changes navigate with `resetScroll: false`.
        */}
       <div ref={tabsTop} className="flex min-w-0 flex-col max-md:min-h-dvh">
         <Tabs

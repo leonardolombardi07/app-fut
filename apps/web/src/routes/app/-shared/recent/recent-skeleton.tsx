@@ -8,7 +8,6 @@ import { cn } from '@/lib/cn'
 
 const bar = 'animate-pulse rounded bg-surface-muted'
 
-/** The recent rows while they load, shaped like them so nothing jumps when they arrive. */
 export function RecentSkeleton({
   count = 3,
   density = 'page',

@@ -7,19 +7,14 @@ import { FieldHelp } from '@/components/ui/field'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 
-/** What can settle a level game besides ending it. */
 type Settling = Exclude<LevelOption, 'end'>
 
 const settlings: readonly Settling[] = ['extraTime', 'goldenGoal', 'shootout']
 
 /**
- * The whistle on a level score (design/match-deciders.md section 3.1): what
- * the rule offers, the first as the main button, the rest beside it, any
- * other way behind "Outra forma", ending level, and back to the game. Where
- * ending level comes first (a pelada whose draw rule settles nothing on the
- * pitch) it is the main button, under what it does, and every way to settle
- * it is a button beside the others. It takes the place of the goal buttons,
- * in the thumb zone; opening it wrote nothing.
+ * The whistle on a level score (design/match-deciders.md 3.1). Where ending
+ * level comes first (a pelada whose draw rule settles nothing on the pitch)
+ * it is the main button. Opening it wrote nothing.
  */
 export function LevelPanel({
   options,
@@ -36,7 +31,7 @@ export function LevelPanel({
   kickStyle: ShootoutStyle
   /** Under "passa o melhor colocado": who goes through when it ends level. */
   betterPlaced?: string | undefined
-  /** What ending level does, in one line under the title: who leaves a pelada's pitch. */
+  /** What ending level does, such as who leaves a pelada's pitch. */
   note?: ReactNode
   onPick: (option: LevelOption) => void
   onBack: () => void

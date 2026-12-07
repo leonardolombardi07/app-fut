@@ -8,7 +8,7 @@ import { dot } from '@/lib/punctuation'
 import { clockOf, type MediaScope } from './scope'
 import { openSearch } from './viewer-search'
 
-/** What a media item is called where it has no title of its own: the line it shows, else its match. */
+/** Without a title of its own: the line it shows, else its match. */
 export function useMediaTitle(scope: Pick<MediaScope, 'matches'>) {
   const intl = useIntl()
   return function titleOf(media: Media): string {
@@ -22,7 +22,6 @@ export function useMediaTitle(scope: Pick<MediaScope, 'matches'>) {
   }
 }
 
-/** The line under a media item's title: its match, else who added it. */
 export function useMediaSubtitle(scope: Pick<MediaScope, 'matches' | 'nameOf'>) {
   const intl = useIntl()
   return function subtitleOf(media: Media): string {
@@ -32,11 +31,7 @@ export function useMediaSubtitle(scope: Pick<MediaScope, 'matches' | 'nameOf'>) 
   }
 }
 
-/**
- * One photo or video as a thumbnail to open: the picture fills it, and its
- * title, length and match sit on a shade at its foot, as a video site shows
- * a highlight. The whole card is the link, and it opens over this page.
- */
+/** The whole card is the link, and it opens over this page. */
 export function MediaCard({
   media,
   title,
@@ -47,7 +42,6 @@ export function MediaCard({
   media: Media
   title: string
   subtitle: string
-  /** How many notes it has, shown when there are any. */
   notes: number
   className?: string
 }) {
@@ -111,7 +105,6 @@ export function MediaCard({
   )
 }
 
-/** The cards' words for one scope, computed once per list. */
 export function useCardText(scope: Pick<MediaScope, 'matches' | 'nameOf'>) {
   const titleOf = useMediaTitle(scope)
   const subtitleOf = useMediaSubtitle(scope)
@@ -122,5 +115,4 @@ export function useCardText(scope: Pick<MediaScope, 'matches' | 'nameOf'>) {
 
 export type CardText = ReturnType<typeof useCardText>
 
-/** The notes count of each item, for the badges. */
 export type NoteCounts = ReadonlyMap<MediaId, number>

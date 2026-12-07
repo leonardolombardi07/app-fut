@@ -4,9 +4,8 @@ import { useGroupCompetitions } from '@/lib/data'
 import { NewChampionshipSheet } from '../../campeonatos/-shared/new-championship-sheet'
 
 /**
- * A new championship from anywhere. What it starts from (the group's past
- * championships) is read here, once the drawer is asked for, so a header that
- * only offers it reads nothing more.
+ * The group's past championships are read here, once the drawer is asked for,
+ * so a header that only offers it reads nothing more.
  */
 export function QuickChampionshipSheet({
   group,

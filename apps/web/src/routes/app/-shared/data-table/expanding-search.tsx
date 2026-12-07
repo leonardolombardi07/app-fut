@@ -6,12 +6,8 @@ import { cn } from '@/lib/cn'
 import { SearchBox } from './search-box'
 
 /**
- * A search that costs one icon on a narrow toolbar and opens into the field
- * on a tap; where the toolbar is wide (its `@container` at 2xl and up) it is
- * the field all along. It sits first in the toolbar's group of icons on the
- * right, so it opens leftwards over the room before them. It stays open
- * while it holds a query, so what filters the list is never hidden. Escape
- * clears and closes it.
+ * One icon on a narrow toolbar, the field where it is wide. It stays open
+ * while it holds a query, so what filters the list is never hidden.
  *
  * The parent must be a `@container` and give this a flex row to grow in.
  */
@@ -26,10 +22,10 @@ export function ExpandingSearch({
   query: string
   onQueryChange: (query: string) => void
   testId: string
-  /** Names the field and its icon; people tables leave it out. */
+  /** People tables leave it out. */
   label?: string
   placeholder?: string
-  /** Sizing of the open field, such as a max width beside other controls. */
+  /** Sizing of the open field. */
   className?: string
 }) {
   const intl = useIntl()

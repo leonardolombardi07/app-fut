@@ -5,18 +5,13 @@ import { onDemand } from '@/lib/on-demand'
 import { type Preferences } from './media-viewer'
 import { type MediaScope } from './scope'
 
-/*
- * The viewer and the upload sheet are most of the media code and are needed
- * only once a picture is opened or something is added: their code is fetched
- * on intent near the media, and they are drawn only while open.
- */
+/* The viewer and the upload sheet are most of the media code: fetched on intent, drawn only while open. */
 
 const viewer = onDemand(() => import('./media-viewer').then((module) => module.MediaViewerHost))
 const LazyViewer = viewer.Component
 
 const upload = lazySheet(() => import('./upload-sheet').then((module) => module.UploadSheet))
 
-/** `UploadSheet`, drawn only while open. */
 export const UploadSheet = upload.Sheet
 
 function preload(): void {
@@ -24,7 +19,7 @@ function preload(): void {
   upload.preload()
 }
 
-/** Spread on the element around the media, to fetch their code on intent. */
+/** Spread on the element around the media. */
 export const preloadMediaOnIntent = {
   onPointerEnter: preload,
   onFocus: preload,
@@ -40,7 +35,6 @@ const firstPreferences: Preferences = {
   rate: '1',
 }
 
-/** `MediaViewerHost`, drawn only while the address names a media item. */
 export function MediaViewerHost({
   open,
   media,

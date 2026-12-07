@@ -20,11 +20,7 @@ import {
   useVenues,
 } from '@/lib/data'
 
-/**
- * Where a pelada or a championship stands from today: being played, still to
- * come, or done. One rule for the group's home and the rail's cards, so the
- * two never disagree about what is on.
- */
+/** One rule for the group's home and the rail's cards, so the two never disagree about what is on. */
 export type Phase = 'ongoing' | 'upcoming' | 'history'
 
 /**
@@ -52,15 +48,14 @@ export function sessionPhase(session: Session, at: number): Phase | undefined {
 export type RecentSession = { kind: 'session'; phase: Phase; at: string; session: Session }
 
 /**
- * A championship has no date of its own: its time is its games'. `next` is
- * the next game still to play, `last` the latest game played; either is
- * absent when no game says so (never invented). A game left unplayed past
- * its date is neither.
+ * A championship's time is its games'. `next` or `last` is absent when no
+ * game says so (never invented). A game left unplayed past its date is
+ * neither.
  */
 export type RecentCompetition = {
   kind: 'competition'
   phase: Phase
-  /** What it sorts by: the next game while it runs, the last one once over. */
+  /** The next game while it runs, the last one once over. */
   at: string | undefined
   next: string | undefined
   last: string | undefined
@@ -71,14 +66,13 @@ export type RecentCompetition = {
 
 export type RecentItem = RecentSession | RecentCompetition
 
-/** When a game was played: when it started, else when it was set for, else when it ended. */
 function dateOf(match: Match): string | undefined {
   return match.startedAt ?? match.scheduledAt ?? match.endedAt
 }
 
 /**
  * Running with a game played or under way: ongoing. Running with none: still
- * to come. Finished, once a champion is known: history.
+ * to come. Finished: history.
  */
 export function competitionOf(
   competition: Competition,
@@ -150,12 +144,7 @@ export function recentSessions(sessions: readonly Session[], at: number): Recent
     .sort(byPhase)
 }
 
-/**
- * The group's peladas and championships as the home and the rail's cards
- * show them: one derivation from one source, so the two never disagree.
- * `ordered` is every pelada in order, for what the home picks beyond the
- * latest few (the last one played, the one never recorded).
- */
+/** `ordered` is every pelada in order, for what the home picks beyond the latest few. */
 export type Recent =
   | { status: 'loading' }
   | {
@@ -163,7 +152,7 @@ export type Recent =
       ordered: readonly RecentSession[]
       sessions: readonly RecentSession[]
       competitions: readonly RecentCompetition[]
-      /** Read once here for the facts of the rows, so they need no second query of their own. */
+      /** For the facts of the rows, so they need no second query of their own. */
       matches: readonly Match[]
     }
 
@@ -186,10 +175,7 @@ export function useRecent(groupId: GroupId): Recent {
   }, [source])
 }
 
-/**
- * What a row says about a pelada beyond its date, each fact a way into the
- * pelada's own screen for it. A fact nobody recorded is absent, never 0.
- */
+/** A fact nobody recorded is absent, never 0. */
 export type SessionFacts = {
   kind: 'session'
   venue: Venue | undefined
@@ -212,10 +198,7 @@ export function keyOf(item: RecentItem): string {
   return item.kind === 'session' ? item.session.id : item.competition.id
 }
 
-/**
- * The facts of every row shown, read in one go for the whole list: narrow
- * queries keyed to the shown peladas and games, never one per row.
- */
+/** Narrow queries keyed to the shown peladas and games, never one per row. */
 export function useFacts(
   items: readonly RecentItem[],
   matches: readonly Match[],

@@ -13,18 +13,14 @@ const editor = lazySheet(() =>
   import('./match-times-sheet').then((module) => module.MatchTimesSheet),
 )
 
-/** A moment as the line says it: the time on the match's own day, else the date too. */
+/** The time on the match's own day, else the date too. */
 function at(format: Format, instant: Instant, day: string): string {
   return localDay(new Date(instant)) === day
     ? format.time(instant)
     : `${format.date(instant)} ${format.time(instant)}`
 }
 
-/**
- * When the match was meant to be and how long it really ran, in one muted
- * line, only for what is known: a pelada match with no plan and no clock
- * shows nothing. The start of a match already heads the screen.
- */
+/** Only what is known. The start of a match already heads the screen. */
 function useTimesLine(match: Match, day: Instant | undefined): string | undefined {
   const intl = useIntl()
   const format = useFormat()
@@ -63,11 +59,7 @@ function useTimesLine(match: Match, day: Instant | undefined): string | undefine
   return parts.length === 0 ? undefined : parts.join(dot)
 }
 
-/**
- * The times of a match: a muted line when any is known, which opens the
- * dates sheet for whoever may change them, and the header's icon for when
- * nothing is known yet (`MatchTimesButton`).
- */
+/** When nothing is known yet, the header's `MatchTimesButton` is the way in. */
 export function MatchTimesLine({
   match,
   day,
@@ -112,7 +104,6 @@ export function MatchTimesLine({
   )
 }
 
-/** The header's way to a match's dates, for whoever may change them. */
 export function MatchTimesButton({ match, day }: { match: Match; day: Instant | undefined }) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)

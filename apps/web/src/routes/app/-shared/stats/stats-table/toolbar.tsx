@@ -24,11 +24,7 @@ const standingShort: Record<Standing, MessageKey> = {
 
 const iconClass = 'size-11 md:size-9'
 
-/**
- * The count, the common filters and the table's controls, laid out as the
- * roster's table lays them out; on a narrow toolbar the chips stay in the
- * filter sheet.
- */
+/** Laid out as the roster's table; on a narrow toolbar the chips stay in the filter sheet. */
 export function Toolbar({
   query,
   onQueryChange,
@@ -49,7 +45,6 @@ export function Toolbar({
   filters: Filters
   onFiltersChange: (next: Filters) => void
   standings: readonly Standing[]
-  /** The positions someone in the table plays, in pitch order. */
   positions: readonly Position[]
   activeCount: number
   onOpenFilters: () => void

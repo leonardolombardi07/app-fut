@@ -6,10 +6,8 @@ import { useFormat } from '@/lib/format'
 import { cardFaces } from '../player-view/player-card'
 
 /**
- * The overall ("Geral") with what it is made of on hover: the six groups, or
- * a goalkeeper's five skills, as the player's card lists them. Plain numbers,
- * no coloured cells: it explains a number, it does not grade it. An unknown
- * group is a dash.
+ * Plain numbers, no coloured cells: it explains a number, it does not grade
+ * it. An unknown group is a dash.
  */
 export function OverallTooltip({
   attributes,
@@ -18,7 +16,7 @@ export function OverallTooltip({
 }: {
   attributes: Attributes
   position: Position | undefined
-  /** What shows the overall. It receives the trigger props. */
+  /** It receives the trigger props. */
   children: ReactElement<Record<string, unknown>>
 }) {
   const intl = useIntl()

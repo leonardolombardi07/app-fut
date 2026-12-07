@@ -56,10 +56,7 @@ import { LookIcon, lookLabel } from './event-look'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * Someone of the pelada, with their photo when they have one. Zoomable unless
- * it sits inside a control, such as a combobox option.
- */
+/** Zoomable unless it sits inside a control, such as a combobox option. */
 function SquadAvatar({
   squad,
   id,
@@ -86,10 +83,9 @@ export type FormStart =
 
 export type EventDraft = { start: FormStart; editing?: EditableEvent }
 
-/** What the form needs of the pelada or championship: how long its matches are meant to last. */
+/** Of the pelada or the championship. */
 export type MatchLength = Pick<Session, 'matchMinutes'>
 
-/** The start that matches a line being edited. */
 export function startOf(event: EditableEvent): FormStart {
   switch (event.type) {
     case 'goal':
@@ -107,9 +103,8 @@ export function startOf(event: EditableEvent): FormStart {
 const fallbackLength = 60
 
 /**
- * The minutes a slider offers: from the start to the end of the match, by its
- * real start and end when known, else by the planned match length. A minute
- * already logged or reached by a live clock always fits.
+ * By the match's real start and end when known, else by the planned length.
+ * A minute already logged or reached by a live clock always fits.
  */
 export function minuteRange(
   match: Match,
@@ -127,7 +122,6 @@ export function minuteRange(
   return Math.min(240, Math.max(1, length, live, known ?? 0))
 }
 
-/** Log or edit one line of the match: a goal, an own goal, a card, a moment. */
 export function EventSheet({
   draft,
   match,
@@ -143,9 +137,8 @@ export function EventSheet({
   events: readonly MatchEvent[]
   squad: Squad
   session: MatchLength
-  /** What the people of a side with no lineup are, over their list: by default, who came to the pelada. */
+  /** Heads the people of a side with no lineup; by default, who came to the pelada. */
   poolLabel?: string | undefined
-  /** Offers photos and videos with the line, for whoever may add them. */
   onAttach?: AttachMedia | undefined
   onClose: () => void
 }) {
@@ -208,7 +201,6 @@ type FormState = {
   assistId: PlayerId | undefined
   others: PlayerId[]
   penalty: boolean
-  /** Scored in extra time: offered only while the match has extra time. */
   extraTime: boolean
   card: CardColour
   momentKind: MomentKind
@@ -216,7 +208,6 @@ type FormState = {
   description: string
 }
 
-/** The form's starting values, from the line being edited or from the button that opened it. */
 function initialState(draft: EventDraft, match: Match, events: readonly MatchEvent[]): FormState {
   const { editing, start } = draft
   function sideOf(teamId: string | undefined): SideChoice {
@@ -335,10 +326,7 @@ function Form({
       media: <SquadAvatar squad={squad} id={id} zoomable={false} />,
     }
   }
-  /*
-   * Who to suggest for one side: on the pitch first, then the bench. With no
-   * lineup logged it could have been anyone at the pelada.
-   */
+  /* With no lineup logged it could have been anyone at the pelada. */
   function candidates(of: Side): ComboboxOption<string>[] {
     const team = teams[of]
     const onPitch = startersOf(team.lineup)
@@ -357,7 +345,6 @@ function Form({
       ),
     ]
   }
-  /** Both sides, the given one first, each person once. */
   function everyone(first: Side): ComboboxOption<string>[] {
     const seen = new Set<string>()
     return [...candidates(first), ...candidates(other(first))].filter((entry) => {
@@ -383,7 +370,7 @@ function Form({
     return list.some((entry) => entry.value === value) ? PlayerId.parse(value) : undefined
   }
 
-  /* The side whose players are asked for: for an own goal, the side it did not count for. */
+  /* For an own goal, the side it did not count for. */
   const playerSide: Side | undefined =
     side === 'none' ? undefined : kind === 'ownGoal' ? other(side) : side
   const mainList = keeping(
@@ -710,7 +697,7 @@ function Form({
   )
 }
 
-/** The two teams as their kits, so a side is never told by name alone. */
+/** As their kits, so a side is never told by name alone. */
 function TeamChoice({
   label,
   teams,
@@ -777,7 +764,6 @@ function TeamChoice({
   )
 }
 
-/** Every card colour, painted: yellow and red first, a group's own colours after. */
 function CardChoice({
   value,
   onValueChange,
@@ -888,7 +874,7 @@ function Others({
   )
 }
 
-/** The minute on a slider over the match's length; leaving it unset is always fine. */
+/** Leaving it unset is always fine. */
 function MinuteField({
   value,
   max,
@@ -937,10 +923,7 @@ function MinuteField({
   )
 }
 
-/**
- * Photos or videos of the line, picked here and sent with the upload sheet
- * once the line is saved, where who is in them and a title can be added.
- */
+/** Picked here, sent with the upload sheet once the line is saved. */
 function MediaField({
   files,
   onChange,

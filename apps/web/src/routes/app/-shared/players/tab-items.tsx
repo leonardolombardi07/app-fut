@@ -12,11 +12,7 @@ import {
 import { affinityTab } from './affinity/screen'
 import { type PlayersTab } from './search'
 
-/**
- * The one row of tabs of Jogadores, in every scope. Three components draw it
- * (`Roster`, `Numbers`, `AffinityScreen`), so moving between them reads as
- * one screen.
- */
+/** One row for `Roster`, `Numbers` and `AffinityScreen`, so the three read as one screen. */
 export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<PlayersTab>[] {
   return [
     {
@@ -69,7 +65,7 @@ export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<P
   ]
 }
 
-/** The tab an address names: `tabela` opens the numbers' tab (on its table). */
+/** `tabela` opens the numbers' tab (on its table). */
 export function tabOf(aba: PlayersTab | undefined): PlayersTab {
   return aba === 'tabela' ? 'geral' : (aba ?? 'elenco')
 }

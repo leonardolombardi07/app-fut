@@ -74,58 +74,42 @@ import { PhoneViewButton, statsViews, useView, ViewSwitch } from './views'
 const duel = onDemand(() => import('./duel-tab').then((module) => module.DuelTab))
 const preloadDuel = duel.preload
 
-/** Mano a mano, its radar and its ties load with the tab, not with the screen. */
 const DuelTab = duel.Component
 
-/**
- * The tabs that rank everybody, where who has played enough is a choice.
- * Voce and the duel are about chosen players: they read the default minimum.
- */
+/** Voce and the duel are about chosen players: they read the default minimum of games. */
 const ranks: ReadonlySet<PlayersTab> = new Set(['destaques', 'rankings'])
 
-/** The view an address asks for; `aba=tabela` asks for the table. */
 export function viewOf(aba: PlayersTab | undefined, vista: View | undefined): View | undefined {
   return aba === 'tabela' ? 'tabela' : vista
 }
 
-/** The numbers of the scope, and what they were computed from. */
 export type NumbersData = {
   stats: GroupStats
   /** What `stats` was computed from, for one player's games on the Voce tab. */
   input: GroupStatsInput
   /** The whole history whatever the period, for a running total: the group's only. */
   allTime?: Pick<GroupStats, 'players'> | undefined
-  /** The days the numbers span, for the calendar and the bars; one pelada has none worth one. */
+  /** One pelada has none worth one. */
   range: DayRange | undefined
-  /**
-   * One pelada: everyone played the one day, so the tabs that rank count the
-   * day's matches instead of peladas, and the records are the day's own.
-   */
+  /** One pelada: the tabs that rank count the day's matches instead of peladas. */
   oneDay: boolean
 }
 
-/** The group's own filters: which period, which peladas and championships. A scope has none. */
+/** A pelada's or a championship's scope has none. */
 export type GroupFilters = {
   period: PeriodFacet
   sources: SourcesFacet
-  /** Back to the defaults, with who has played enough when the tab ranks. */
   onClear: (games: GamesFilter | undefined) => void
-  /** The filters in the address, so a shared card's link opens what was shared. */
+  /** So a shared card's link opens what was shared. */
   query: Record<string, string>
 }
 
-/** What is open beside the screen: one at a time, so they never stack. */
+/** One at a time, so they never stack. */
 type Side =
   | { kind: 'ranking'; ranking: OpenRanking }
   | { kind: 'player'; open: OpenPlayer }
-  /* What a number opens: the days behind it, a day. */
   | { kind: 'view'; key: string; render: SideRender }
 
-/**
- * The numbers' tabs of Jogadores, in every scope. A ranking or a player
- * opened from them stands in a column beside them on a wide window, over
- * them on a phone.
- */
 export function Numbers({
   place,
   routing,
@@ -148,30 +132,23 @@ export function Numbers({
   tab: PlayersTab
   items: readonly TabItem<PlayersTab>[]
   data: NumbersData
-  /** What the numbers cover, as a shared card and the condensed header say it: the period, the pelada, the championship. */
+  /** What the numbers cover: the period, the pelada, the championship. */
   label: string
   filters?: GroupFilters | undefined
-  /** The group's filters asked for and still being drawn. */
   pending?: boolean
   /** Nothing was ever played: said in place of every tab, with no filter to change. */
   blank?: ReactNode
   /** Nothing in what the filters picked: said under them. */
   empty?: ReactNode
-  /** Over the overview: the group's split between peladas and championships. */
   overviewLead?: ReactNode
-  /** For the best team; without it the card is left out. */
+  /** Without it the best team's card is left out. */
   teamSize: TeamSize | undefined
-  /** Over the rankings, for the group's people: the way to the overall of everyone, and what it says. */
   overallHint?: MessageKey | undefined
   extras?: PlayersExtras
 }) {
   const intl = useIntl()
   const { search, onSearch } = routing
-  /*
-   * The tabs and filters answer a press at once from `search`; what they lead
-   * to is computed and drawn from `drawn`, in the background, while the view
-   * before stays on screen (see `Tabs`). Input never waits for a table.
-   */
+  /* The tabs and filters answer a press at once from `search`; `drawn` is computed in the background. */
   const drawn = useDeferredValue(search)
   const drawing = drawn !== search || pending
   const { aba, ver, jogador, jogos, ordem, a, b, foco, jogadores, formacao } = search
@@ -183,7 +160,6 @@ export function Numbers({
   const viewer = useViewer()
   const players = usePlayers()
   const format = useFormat()
-  /* Just under the tabs and filters: once it is gone, the header tells the tab instead. */
   const headingEnd = useRef<HTMLDivElement>(null)
   const condense = useScrolledPast(headingEnd)
   const [side, setSide] = useState<Side>()
@@ -191,10 +167,7 @@ export function Numbers({
   const openSide = useOpenSide()
   const closeSide = useCloseSide()
   const [chosenDayGames, setDayGames] = useState<DayGamesFilter>(everyDayGame)
-  /*
-   * Fetched a while after the screen is drawn, once the browser is idle, so
-   * the duel tab opens at once when asked for without competing with the rest.
-   */
+  /* So the duel tab opens at once, without competing with the screen's first draw. */
   useEffect(() => {
     let idle: number | undefined
     const timer = setTimeout(() => {
@@ -207,14 +180,11 @@ export function Numbers({
       if (idle !== undefined) cancelIdleCallback(idle)
     }
   }, [])
-  /* The table full screen is kept here, so a player opened from it opens over it. */
+  /* Kept here, so a player opened from the full-screen table opens over it. */
   const [tableFull, setTableFull] = useState(false)
   const opened = side?.kind === 'ranking' ? side.ranking : undefined
   const openPlayer = side?.kind === 'player' ? side.open : undefined
-  /*
-   * The group's people open a player in this screen's column, with the
-   * group's panel; someone from outside opens them where the shell does.
-   */
+  /* Someone from outside the group opens a player where the shell does. */
   function peek(playerId: PlayerId, options: PeekOptions = {}): void {
     if (member !== undefined) {
       own()
@@ -224,15 +194,11 @@ export function Numbers({
     setSide(undefined)
     outerPeek?.(playerId, { ...options, full: tableFull || options.full === true })
   }
-  /*
-   * Inside a hub the shell may show a player or a view beside the screen:
-   * what opens in this screen's column replaces it, so the two never stack.
-   */
+  /* Inside a hub the shell may show something beside the screen: this column replaces it. */
   function own(): void {
     if (place.scope !== 'group') closeSide?.()
   }
   function setOpened(ranking: OpenRanking | undefined): void {
-    /* The ranking takes this screen's column: whatever the shell shows beside it goes. */
     if (ranking !== undefined) own()
     setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
   }
@@ -246,7 +212,6 @@ export function Numbers({
     setSide({ kind: 'view', key, render })
   }
 
-  /* Whose numbers Voce shows: the viewer's, else whoever was picked there. */
   const subject = youSubject(stats, viewer.playerId, jogador)
   const subjectPlayer = players.get(subject)
   const focus =
@@ -259,9 +224,8 @@ export function Numbers({
     [jogadores, formacao, teamSize],
   )
 
-  /* The numbers' table ranks; its overview, all cards, does not read who played enough. */
+  /* The numbers' table ranks; its overview does not read who played enough. */
   const ranking = ranks.has(tab) || (tab === 'geral' && view === 'tabela')
-  /* Kept in the address for the tabs that rank, and not read by the others. */
   const gamesFilter = useMemo(() => (ranking ? gamesOf(jogos) : automaticGames), [ranking, jogos])
   const drawnTab = tabOf(drawn.aba)
   const drawnRanking =
@@ -274,15 +238,11 @@ export function Numbers({
   /* Off the tabs that rank there is no cap, so Voce never loses its own player. */
   const dayGames = drawnRanking ? chosenDayGames : everyDayGame
   const needed = useMemo(() => gamesRange(drawnGames, stats), [drawnGames, stats])
-  /*
-   * Who has played enough is counted in days, as everywhere; on one pelada it
-   * is said in the day's matches: the one asked for, else any.
-   */
+  /* On one pelada who has played enough is said in the day's matches. */
   const minGames = needed.min
   const sample: Sample | undefined = oneDay
     ? { unit: 'matches', count: dayGames.min ?? 1 }
     : undefined
-  /* The lists' statistics: without whoever the maximum leaves out. */
   const listed = useMemo(
     () => (oneDay ? playersByGames(stats, dayGames) : capPlayers(stats, needed.max)),
     [oneDay, stats, dayGames, needed.max],
@@ -335,18 +295,15 @@ export function Numbers({
     }
     const sides = next.duel ?? { a, b }
     const team = next.team ?? teamShape
-    /* The usual team leaves the address clean; the highlights' own search goes with the tab. */
+    /* The usual team leaves the address clean. */
     const custom =
       nextTab === 'destaques' && team !== undefined && teamSize !== undefined
         ? searchOfShape(team, teamSize)
         : {}
     const address: Partial<PlayersAddress> = {
       aba: nextTab === 'elenco' ? undefined : nextTab,
-      /* The person's choice of list or table stays with them from tab to tab. */
       vista: nextView,
-      /* Voce's view stays through a change of filter, and goes with the tab. */
       ver: nextTab === 'voce' ? youViewParam(next.ver ?? ver ?? 'resumo') : undefined,
-      /* Whoever Voce was showing stays through a change of period, while they have numbers in it. */
       jogador:
         nextTab === 'voce'
           ? youSubjectParam(next.jogador ?? jogador ?? viewer.playerId, viewer.playerId)
@@ -365,19 +322,17 @@ export function Numbers({
     onSearch(address)
   }
 
-  /* What a list read with a cap says about itself, so a shared card does not pass for the whole. */
+  /* With the cap, so a shared card does not pass for the whole. */
   const listsLabel = dayGamesOn
     ? `${label}${dot}${dayGamesLabel(intl, dayGames)}`
     : cap === undefined || oneDay
       ? label
       : `${label}${dot}${intl.formatMessage({ id: 'stats.games.capLabel' }, { count: cap })}`
 
-  /** Where a shared card leads: this screen, on the tab it came from and what it covered. */
   function originOf(from: PlayersTab, more: Record<string, string> = {}): CardOrigin {
     const query = new URLSearchParams({
       aba: from,
       ...(filters?.query ?? {}),
-      /* Only the tabs that rank read it. */
       ...(jogos === undefined || !ranks.has(from) ? {} : { jogos }),
       ...(from === 'destaques' && jogadores !== undefined ? { jogadores: String(jogadores) } : {}),
       ...(from === 'destaques' && formacao !== undefined ? { formacao } : {}),
@@ -390,10 +345,8 @@ export function Numbers({
     }
   }
 
-  /* Who counts, and in the group which period and which sources: one bar over every tab. */
   function filtersBar(summary: boolean | 'wide'): ReactNode {
     if (oneDay) {
-      /* One pelada counts the day's matches, with the same labelled "?" beside it. */
       return ranking ? (
         <DayGamesControl stats={stats} filter={chosenDayGames} onChange={setDayGames} />
       ) : null
@@ -425,7 +378,6 @@ export function Numbers({
 
   const first = a ?? viewer.playerId
   const tabLabel = items.find((item) => item.value === tab)?.label ?? ''
-  /** How each tab names itself in the condensed header. */
   function heading(): { kicker: string; title: ReactNode } {
     switch (tab) {
       case 'voce': {
@@ -504,14 +456,13 @@ export function Numbers({
     )
   }
 
-  /* Nothing played yet: the numbers say so, and the roster is a tab away. */
   if (blank !== undefined) {
     return (
       <PlayersFrame place={place} containerRef={container}>
         {tabsOf(
           <div className="flex flex-col gap-4 pt-4">
             {blank}
-            {/* What a scope adds to its rankings does not wait for a game: a championship's rule of cards. */}
+            {/* A championship's rule of cards does not wait for a game. */}
             {tab === 'rankings' ? (
               <>
                 {extras.rankingsLead}
@@ -531,11 +482,9 @@ export function Numbers({
       items={items}
       onTabChange={(next) => {
         go({ aba: next })
-        /* Another tab starts at its beginning, under the tabs. */
         window.scrollTo({ top: 0 })
       }}
       kicker={condensedKicker}
-      /* Who counts is asked while reading the lists too: the help stays once scrolled, where there is room. */
       filters={filtersBar('wide')}
     >
       {condensedTitle}
@@ -638,7 +587,6 @@ export function Numbers({
             }}
             testId="stats-view"
           />
-          {/* Inside a hub the header has no room: the phone's switch is the tab's first tool. */}
           {inline ? <div className="ml-auto">{phoneView}</div> : null}
         </div>
         {/* Before the screen measured itself both are drawn, and its width shows one. */}
@@ -731,7 +679,6 @@ export function Numbers({
           />
         </Suspense>
       </TabPanel>
-      {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
       <TabPanel value="destaques" className="@container flex flex-col gap-4">
         {nobodyInDay ? (
           <DayEmpty />
@@ -784,7 +731,6 @@ export function Numbers({
     </>
   )
 
-  /* A player opened from any tab takes this page's column, in place of a ranking. */
   const body = (
     <PlayersFrame
       place={place}
@@ -813,7 +759,7 @@ export function Numbers({
   )
 }
 
-/** Everyone left out by the day's filter: said so, rather than that nothing was played. */
+/** Everyone left out by the day's filter: said so, not that nothing was played. */
 function DayEmpty() {
   const intl = useIntl()
   return (
@@ -824,7 +770,7 @@ function DayEmpty() {
   )
 }
 
-/** A team in the search: only what differs from the usual team and its usual formation. */
+/** Only what differs from the usual team and its usual formation. */
 function searchOfShape(
   shape: TeamShape,
   usualSize: TeamSize,

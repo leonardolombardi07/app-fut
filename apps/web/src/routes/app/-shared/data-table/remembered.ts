@@ -1,11 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { type z } from 'zod'
 
-/*
- * A table's choices (rows per page, which columns show) kept on this device,
- * by table: each table key is its own entry. A stored value that no longer
- * parses, after a column was renamed, say, falls back to the default.
- */
+/* A stored value that no longer parses, after a column was renamed, say, falls back to the default. */
 
 const listeners = new Set<() => void>()
 
@@ -19,8 +15,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * One kind of choice, made once at module scope, remembered under
- * `table:<table>:<what>`. `toStored` turns a value into what `schema` reads
+ * Made once at module scope. `toStored` turns a value into what `schema` reads
  * back, for values such as sets that JSON does not keep.
  */
 export function rememberedChoice<Value>({
@@ -54,7 +49,7 @@ export function rememberedChoice<Value>({
     return value
   }
 
-  /** The choice for one table. Without a table key it is plain component state. */
+  /** Without a table key it is plain component state. */
   return function useChoice(table: string | undefined): [Value, (next: Value) => void] {
     const storageKey = table === undefined ? undefined : `table:${table}:${what}`
     const [own, setOwn] = useState(fallback)

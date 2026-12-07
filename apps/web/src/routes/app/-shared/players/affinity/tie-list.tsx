@@ -11,20 +11,15 @@ import { useVirtualList } from '../../virtual-list'
 import { closestOf, matches, pairInLevel, type Pair, type Person, type Tallies } from './people'
 import { type Level } from '../search'
 
-/** A row's usual height: two lines of text beside a 44px control. */
 const rowHeight = 56
 
 /**
- * What the list shows, fixed when the level changes or a sheet closes: a tie
- * changed here stays where it was, at its new level, so a row never jumps away
- * under the finger. The levels drawn are always the live ones.
+ * Fixed until the level changes or a sheet closes, so a tie changed here
+ * stays where it was and a row never jumps away under the finger. The levels
+ * drawn are always the live ones.
  */
 type Frozen = { level: Level | undefined; version: number; pairs: readonly Pair[] }
 
-/**
- * Every declared tie, as pairs; or, under "sem afinidade definida", the people
- * nothing has been said about, each opening their own editor.
- */
 export function TieList({
   groupId,
   people,
@@ -45,7 +40,7 @@ export function TieList({
   level: Level | undefined
   query: string
   editable: boolean
-  /** Bumped when a sheet that may add ties closes: the list takes them in. */
+  /** Bumped when a sheet closes: the list takes in what it added. */
   version: number
   onOpenPlayer: (id: PlayerId) => void
 }) {
@@ -72,7 +67,7 @@ export function TieList({
     )
   }
 
-  /* What appeared since (another organizer) joins at the end; nothing already shown moves. */
+  /* What appeared since (another organizer) joins at the end. */
   const kept = new Set(frozen.pairs.map((pair) => pair.key))
   const shown = [
     ...frozen.pairs,
@@ -117,7 +112,7 @@ function PartTitle({ title, count }: { title: string; count: number }) {
   )
 }
 
-/** One part of the list, windowed: a group can have hundreds of ties, each with three radios. */
+/** Windowed: a group can have hundreds of ties, each with three radios. */
 function PairPart({
   title,
   pairs,
@@ -200,7 +195,6 @@ function PairRow({
   )
 }
 
-/** Who nothing has been said about: each opens their own editor, with the closest first. */
 function Unset({
   people,
   tallies,
@@ -217,7 +211,7 @@ function Unset({
   onOpenPlayer: (id: PlayerId) => void
 }) {
   const intl = useIntl()
-  /* Fixed like the pairs: someone given a tie in their sheet stays until it closes. */
+  /* Someone given a tie in their sheet stays until it closes. */
   const [frozen, setFrozen] = useState(() => ({
     version,
     people: people.filter((person) => !tallies.withTie.has(person.player.id)),
@@ -270,7 +264,6 @@ function Unset({
   )
 }
 
-/** The person's closest by the history, with what shows it: who to decide about first. */
 function Closest({ bonds, id, people }: { bonds: Bonds; id: PlayerId; people: readonly Person[] }) {
   const intl = useIntl()
   const closest = closestOf(bonds, id, people)

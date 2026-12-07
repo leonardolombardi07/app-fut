@@ -11,28 +11,25 @@ import { type MessageKey } from '@repo/i18n'
 import { metricIds, type MetricId } from './metric-ids'
 
 /*
- * Every number the rankings and the table show about a player, defined once so
- * both read the same thing. A metric is `null` where the data cannot say it:
- * shown as a dash and kept last in any order, never as zero.
+ * A metric is `null` where the data cannot say it: shown as a dash and kept
+ * last in any order, never as zero.
  */
 
 export { metricIds, type MetricId }
 
-/** How a value is written. `duration`: minutes, as hours and minutes. */
+/** `duration`: minutes, as hours and minutes. */
 export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'duration'
 
 export type Metric = {
   id: MetricId
-  /** Full name, in headers' tooltips, cards and menus. */
   label: MessageKey
   /** A table header's few letters. */
   short: MessageKey
-  /** What it means, for the header's tooltip. */
   hint: MessageKey
   format: MetricFormat
-  /** Lower is better: goals let in. */
+  /** Goals let in. */
   lowerIsBetter?: true
-  /** A rate: it counts only from the minimum number of games. */
+  /** Counts only from the minimum number of games. */
   rate?: true
   value: (row: PlayerStats) => number | null
 }
@@ -160,19 +157,15 @@ export const metrics: Record<MetricId, Metric> = {
   red: metric('red', 'count', (row) => row.red, { lowerIsBetter: true }),
 }
 
-/**
- * The games a rate is counted over: a keeper's games for what keepers let in,
- * the timed games for a rate per minute.
- */
+/** A keeper's games for what keepers let in, the timed games for a rate per minute. */
 export function gamesFor(metric: Metric, row: PlayerStats): number {
   if (metric.id === 'concededPerGame') return row.keeperGames
   return metric.format === 'duration' ? row.timedGames : row.games
 }
 
 /**
- * Whether a row's value takes part in an order by this metric: a rate needs
- * the minimum of peladas, and as many games of what it is counted over, so a
- * keeper of one match in goal does not lead the keepers.
+ * A rate needs the minimum of peladas, and as many games of what it is
+ * counted over, so a keeper of one match in goal does not lead the keepers.
  */
 export function qualifies(metric: Metric, row: PlayerStats, minDays: number): boolean {
   return metric.rate !== true || (regular(row, minDays) && gamesFor(metric, row) >= minDays)
@@ -180,11 +173,7 @@ export function qualifies(metric: Metric, row: PlayerStats, minDays: number): bo
 
 export type Ranked = { row: PlayerStats; value: number; place: number }
 
-/**
- * The rows a ranking by this metric lists, best first, with shared places.
- * A count of nothing is no achievement and stays out; equal values are listed
- * by name.
- */
+/** A count of nothing is no achievement and stays out; equal values are listed by name. */
 export function rank(
   rows: Iterable<PlayerStats>,
   metric: Metric,

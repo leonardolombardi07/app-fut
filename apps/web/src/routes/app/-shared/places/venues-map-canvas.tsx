@@ -16,7 +16,6 @@ setWorkerUrl(workerUrl)
 /** Rio, when no venue has a pin to look at. */
 const fallback: GeoPoint = { lat: -22.9068, lng: -43.1729 }
 
-/** The box around every pin, for the map to open on all of them. */
 function boundsOf(points: readonly GeoPoint[]): [[number, number], [number, number]] | undefined {
   const [first] = points
   if (first === undefined || points.length < 2) return undefined
@@ -36,11 +35,7 @@ function boundsOf(points: readonly GeoPoint[]): [[number, number], [number, numb
   ]
 }
 
-/**
- * The venues as pins, each a button that picks it. Loaded on demand by
- * `VenuesMap`. The map opens on every pin, and flies to one when it is picked
- * from the list.
- */
+/** Loaded on demand by `VenuesMap`. */
 export function VenuesMapCanvas({
   pins,
   selected,

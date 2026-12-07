@@ -32,7 +32,7 @@ import { categoryIcon, categoryLabel, moneyText } from './model'
 import { PartyAvatar } from './party-avatar'
 import { type NameOf } from './parties'
 
-/** The form's state. Amounts stay text while typed and become centavos only on reading. */
+/** Amounts stay text while typed and become centavos only on reading. */
 export type ExpenseDraft = {
   category: ExpenseCategory
   title: string
@@ -51,7 +51,6 @@ export type ExpenseDraft = {
   attachments: readonly AttachmentId[]
 }
 
-/** A draft that reproduces an expense, for editing it. */
 export function draftOf(entry: ExpenseEntry): ExpenseDraft {
   return {
     category: entry.category,
@@ -74,10 +73,8 @@ export function draftOf(entry: ExpenseEntry): ExpenseDraft {
   }
 }
 
-/** A session someone can tie an expense to, with who came. */
 export type SessionChoice = { id: SessionId; label: string; present: readonly PlayerId[] }
 
-/** A championship someone can tie an expense to. */
 export type CompetitionChoice = { id: CompetitionId; label: string }
 
 /** A rateio: only its members share what is spent in it. */
@@ -116,10 +113,7 @@ export function ExpenseSheet(props: ComponentProps<typeof ExpenseSheetContent>) 
   )
 }
 
-/**
- * Record or edit an expense: what, how much, who paid and who divides it. The
- * split is previewed with the same function the server resolves it with.
- */
+/** The split is previewed with the same function the server resolves it with. */
 function ExpenseSheetContent({
   open,
   onClose,
@@ -162,7 +156,6 @@ function ExpenseSheetContent({
 
   /* The pot pays and shares only by an organizer's hand: it is the group's money. */
   const parties: readonly Party[] = useMemo(() => {
-    /* Inside a rateio only its members take part. */
     const pool = pools.find((each) => each.id === draft.poolId)
     const session = sessions.find((each) => each.id === draft.sessionId)
     const people = pool
@@ -281,7 +274,6 @@ function ExpenseSheetContent({
               <FormattedMessage id="ledger.expense.category" />
               <RequiredMark />
             </legend>
-            {/* Three by two on a phone, aligned, instead of a ragged wrap; a row where there is room. */}
             <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
               {categories.map((category) => {
                 const Icon = categoryIcon[category]
@@ -376,7 +368,6 @@ function ExpenseSheetContent({
                   sessionId: sessions.find((each) => `s:${each.id}` === value)?.id,
                   competitionId: competitions.find((each) => `c:${each.id}` === value)?.id,
                   poolId: pool?.id,
-                  /* Choosing a rateio splits among its members, as Splitwise does. */
                   ...(pool === undefined ? {} : { selected: pool.members }),
                 })
               }}
@@ -424,7 +415,6 @@ function ExpenseSheetContent({
               <FormattedMessage id="ledger.expense.splitAmong" />
               <RequiredMark />
             </legend>
-            {/* Quick picks: one strip that scrolls sideways on a phone. */}
             <div className="scroll-strip flex gap-2 overflow-x-auto sm:flex-wrap">
               {access.manage ? (
                 <Chip

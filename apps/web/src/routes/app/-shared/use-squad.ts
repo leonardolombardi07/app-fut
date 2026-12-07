@@ -14,7 +14,6 @@ import { useMemo } from 'react'
 import { useMemberships, usePlayers, type GroupInsights } from '@/lib/data'
 import { shownScore } from './skill/score-chip'
 
-/** One person as the team tools need them. */
 export type SquadPlayer = BalancerPlayer & {
   player: Player
   name: string
@@ -26,9 +25,9 @@ export type SquadPlayer = BalancerPlayer & {
 }
 
 export type Squad = {
-  /** Anyone who may appear in a lineup, including who left or never confirmed. */
+  /** Including who left or never confirmed: they may appear in a lineup. */
   byId: ReadonlyMap<PlayerId, SquadPlayer>
-  /** Who can play now, in the order they confirmed: the last ones wait first. */
+  /** In the order they confirmed: the last ones wait first. */
   pool: readonly SquadPlayer[]
   poolIds: readonly PlayerId[]
 }
@@ -67,10 +66,7 @@ export function nameOf(squad: Squad, playerId: PlayerId): string {
   return squad.byId.get(playerId)?.name ?? ''
 }
 
-/**
- * Everyone in a group as the team tools need them, all available: the pool a
- * championship's teams are made from.
- */
+/** The pool a championship's teams are made from: every member available. */
 export function useGroupSquad(groupId: GroupId, insights: GroupInsights): Squad {
   const players = usePlayers()
   const memberships = useMemberships(groupId)

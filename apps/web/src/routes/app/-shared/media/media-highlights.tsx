@@ -11,14 +11,9 @@ import { MediaViewerHost, preloadMediaOnIntent, UploadSheet } from './on-demand'
 import { type MediaScope } from './scope'
 import { useMediaViewer } from './viewer-search'
 
-/** How many a summary shows before "see all". */
+/** Before "see all". */
 const shownInSummary = 12
 
-/**
- * A row of the newest photos and videos, as a video site lists highlights,
- * with the way to the whole gallery and to add more. Opens them over the
- * page it is on. With nothing to show it offers to add, to whoever can.
- */
 export function MediaHighlights({
   scope,
   media,
@@ -30,11 +25,10 @@ export function MediaHighlights({
   scope: MediaScope
   media: readonly Media[]
   title: string
-  /** The gallery, for "see all". */
   all?: LinkProps
   /** Adding from a match starts with it chosen. */
   matchId?: MatchId
-  /** Whether an empty row still shows, to offer adding. */
+  /** An empty row still shows, to offer adding. */
   offerWhenEmpty?: boolean
 }) {
   const viewer = useMediaViewer()

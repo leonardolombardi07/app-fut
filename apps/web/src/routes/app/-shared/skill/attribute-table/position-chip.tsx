@@ -4,7 +4,6 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { dot, space } from '@/lib/punctuation'
 
-/** A position's short name as a pill: filled for the preferred one, outlined otherwise. */
 function Pill({
   position,
   tone,
@@ -27,7 +26,6 @@ function Pill({
   )
 }
 
-/** The hover card: every position the player has, each as a pill beside its name. */
 function PositionsCard({
   preferred,
   alternatives,
@@ -73,9 +71,8 @@ function PositionsCard({
 }
 
 /**
- * The preferred position as a short chip, with "+N" when there are
- * alternatives. Hovering opens a card with every position; pressing the chip
- * shows only who plays that position, as main or other, and pressing it again shows everyone.
+ * Pressing the chip shows only who plays that position, as main or other, and
+ * pressing it again shows everyone.
  */
 export function PositionChip({
   preferred,
@@ -85,7 +82,6 @@ export function PositionChip({
 }: {
   preferred: Position
   alternatives: readonly Position[]
-  /** Whether the table is filtered to this position. */
   filtered: boolean
   onToggle: () => void
 }) {

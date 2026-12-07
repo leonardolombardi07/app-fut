@@ -25,7 +25,6 @@ import { placeKey, placeLabel } from './place-label'
 import { PlacePickerSheet } from './place-picker'
 import { VenuePreviewButton } from './venue-preview-sheet'
 
-/** What the places are edited for. */
 export type PlacesTarget =
   { kind: 'session'; session: Session } | { kind: 'competition'; competition: Competition }
 
@@ -266,7 +265,7 @@ export function PlacesEditor({
   )
 }
 
-/** The session's default venue and court: where every new match starts. */
+/** Where every new match starts. */
 function DefaultPlace({
   venues,
   list,

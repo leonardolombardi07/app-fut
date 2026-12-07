@@ -2,10 +2,7 @@ import { type Party, type Player, type PlayerId } from '@repo/domain'
 import { PiggyBank } from 'lucide-react'
 import { PlayerAvatar } from '../player-avatar'
 
-/**
- * A party's picture in a picker: the player's avatar, or the caixa's mark.
- * Decorative: the option's label names the party.
- */
+/** Decorative: the option's label names the party. */
 export function PartyAvatar({
   party,
   players,

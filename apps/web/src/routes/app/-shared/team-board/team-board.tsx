@@ -51,7 +51,6 @@ type Item = { kind: 'card'; pick: BoardPick } | { kind: 'team'; teamId: TeamId }
 type Drop = { kind: 'card'; teamId: TeamId | null; index: number } | { kind: 'team'; index: number }
 
 const waitingColumn = 'waiting'
-/** A column of the board: a team's, or the people waiting. */
 type ColumnKey = TeamId | typeof waitingColumn
 /* A column's width follows what its cards show (`cardSize`). */
 const columnClass =
@@ -68,7 +67,6 @@ function realIndex<Id>(all: readonly Id[], shown: readonly Id[], index: number):
   return before === undefined ? all.length : all.indexOf(before)
 }
 
-/** How many of `boxes` are before a point, by their middles. */
 function placesBefore(boxes: DOMRect[], point: number, axis: 'x' | 'y'): number {
   return boxes.filter((box) =>
     axis === 'x' ? box.left + box.width / 2 < point : box.top + box.height / 2 < point,
@@ -76,7 +74,6 @@ function placesBefore(boxes: DOMRect[], point: number, axis: 'x' | 'y'): number 
 }
 
 /**
- * The teams as a Trello board: a column each and the people waiting first.
  * A card lands between the two it is dropped between; a column moves by its
  * head. It owns no teams: every change goes out as an edit.
  */
@@ -101,7 +98,7 @@ export function TeamBoard({
   fill,
   status,
 }: {
-  /** What goes on around the teams, as read-only marks. Absent: only the teams. */
+  /** Read-only marks. Absent: only the teams. */
   status?: BoardStatus | undefined
   groupId: GroupId
   /** Whose teams these are: where a team's page lives, and whether there is a day's attendance. */
@@ -115,11 +112,9 @@ export function TeamBoard({
   onAddTeam: (() => void) | undefined
   onAbsent: ((playerId: PlayerId) => void) | undefined
   onEditTies: ((playerId: PlayerId) => void) | undefined
-  /** A copy of a team's shape. Absent where copies make no sense. */
   onDuplicate?: ((team: BoardTeam) => void) | undefined
-  /** Who shows, from the board's filter. Absent shows everyone. */
+  /** Who shows, from the board's filter. */
   matches?: ((playerId: PlayerId) => boolean) | undefined
-  /** Columns out of sight, from the board's filter. */
   hiddenTeams?: ReadonlySet<TeamId> | undefined
   /** Shows the list of who is going (who is signed up, for a championship). */
   onParticipants?: (() => void) | undefined
@@ -184,23 +179,17 @@ export function TeamBoard({
     next.set(column, filter)
     setColumnFilters(next)
   }
-  /** Who a column shows: the board's filter and the column's own both have to let them through. */
   function inSight(column: ColumnKey, ids: readonly PlayerId[]): readonly PlayerId[] {
     const own = columnMatchers.get(column)
     if (!matches && !own) return ids
     return ids.filter((id) => (!matches || matches(id)) && (!own || own(id)))
   }
-  /* The people waiting's own order: the one the board's owner gives, else the pool's. */
   const lineOrder = status?.waiting?.order
   const ownSequence = useMemo(() => {
     if (lineOrder === undefined) return squad.poolIds
     const inLine = new Set(lineOrder)
     return [...lineOrder, ...squad.poolIds.filter((id) => !inLine.has(id))]
   }, [lineOrder, squad.poolIds])
-  /**
-   * The people waiting in the order this person looks at them. By
-   * confirmation, they are in the pool's order, which `waitingOf` keeps.
-   */
   function ordered(ids: readonly PlayerId[]): readonly PlayerId[] {
     if (waitingOrder === 'confirmed') {
       const these = new Set(ids)
@@ -220,7 +209,6 @@ export function TeamBoard({
     const root = board.current
     if (!root) return undefined
     const area = root.getBoundingClientRect()
-    /* Let go outside the board, and it was never mind. */
     if (point.x < area.left || point.x > area.right) return undefined
     if (point.y < area.top - 24 || point.y > area.bottom + 24) return undefined
 
@@ -324,7 +312,6 @@ export function TeamBoard({
       ? openPick
       : undefined
   const openedPerson = opened && squad.byId.get(opened.playerId)
-  /* Friends of whoever is in hand light up. */
   const focus = heldPick ?? opened
   const relationTo = useRelationTo(focus?.playerId, bonds, squad.poolIds)
 
@@ -487,9 +474,8 @@ export function TeamBoard({
                   }
                   onOpen={() => {
                     /*
-                     * A tap is to look at the player, beside the board; what can be done
-                     * with them stays in the card's menu. Where nothing can show them
-                     * beside it, the actions sheet still opens.
+                     * A tap is to look at the player, beside the board. Where nothing
+                     * can show them beside it, the actions sheet still opens.
                      */
                     if (peek) peek(playerId)
                     else setOpenPick(pick)
@@ -543,9 +529,8 @@ export function TeamBoard({
         )}
       >
         {/*
-          One width always: empty, one person or twenty, the column
-          never grows, shrinks or makes the teams jump while someone is
-          dragged in or out of it.
+          One width always: the column never grows, shrinks or makes the
+          teams jump while someone is dragged in or out of it.
         */}
         {waiting.length > 0 || editable ? (
           <section

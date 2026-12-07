@@ -8,7 +8,6 @@ import { cn } from '@/lib/cn'
 import { decodePicture, pictureIn, type DecodeProblem } from './decode'
 import { PhotoEditor, type EditedPhoto, type EditorStart } from './photo-editor'
 
-/** The photo shown now, and, when it was framed here, what it was cut from. */
 export type PhotoValue = {
   src: string
   /** Absent for a stored photo: adjusting it starts from the stored square. */
@@ -16,16 +15,14 @@ export type PhotoValue = {
 }
 
 type Props = {
-  /** Shown while there is no photo, so the field previews the avatar as it will be. */
   initials: string
-  /** Shown instead of the initials while there is no photo, such as a team's colours. */
+  /** Shown instead of the initials, such as a team's colours. */
   fallback?: ReactNode
-  /** The field's name. Default: a person's photo. `false`: none, when what holds the field says it. */
+  /** Default: a person's photo. `false`: none, when what holds the field says it. */
   label?: ReactNode
   value: PhotoValue | undefined
   onChange: (photo: EditedPhoto) => void
   onRemove: () => void
-  /** The photo is being saved. */
   pending?: boolean
   testId?: string
 }
@@ -35,7 +32,6 @@ function touchFirst(): boolean {
   return window.matchMedia('(pointer: coarse)').matches
 }
 
-/** The stored square fetched back, or `undefined` when it cannot be. */
 async function storedPicture(src: string): Promise<Blob | undefined> {
   try {
     const response = await fetch(src)
@@ -46,12 +42,9 @@ async function storedPicture(src: string): Promise<Blob | undefined> {
 }
 
 /**
- * A person's photo: take one, choose one, drop or paste one, then frame it.
- * Whatever the source, the result is the same standard square.
- *
- * On a phone, "take a photo" opens the phone's camera and "choose" its
- * gallery. On a computer, "take a photo" opens the webcam in the page, and a
- * picture can also be dragged onto the avatar or pasted.
+ * On a phone, "take a photo" opens the phone's camera; on a computer, the
+ * webcam in the page. Whatever the source, the result is the same standard
+ * square.
  */
 export function PhotoField({
   initials,

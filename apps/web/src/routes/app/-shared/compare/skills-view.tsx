@@ -12,7 +12,6 @@ import { cn } from '@/lib/cn'
 import { SkillsTable, type Contender } from './comparison'
 import { Radar } from './radar'
 
-/** What the radar plots: one axis per group, or every attribute there is. */
 type RadarView = 'groups' | 'detailed'
 
 const views: readonly RadarView[] = ['groups', 'detailed']
@@ -29,10 +28,9 @@ type Axis = {
 }
 
 /**
- * Every attribute that exists for the two. A group either of them rated in
- * detail opens into its details (a plain number reads as each of them, as in
- * the table). A group both rated with one plain number stays one axis: its
- * details would be invented precision. A group nobody rated is left out.
+ * A group either of them rated in detail opens into its details. A group
+ * rated with one plain number stays one axis: its details would be invented
+ * precision. A group nobody rated is left out.
  */
 function useDetailedAxes(
   pair: readonly [Contender, Contender],
@@ -88,9 +86,8 @@ function useGroupAxes(
 }
 
 /**
- * The two's attributes as a radar beside the table that says the same. With
- * every attribute on the radar, the table starts with every group open, so it
- * still holds every number the picture draws.
+ * With every attribute on the radar, the table starts with every group open,
+ * so it still holds every number the picture draws.
  */
 export function SkillsView({
   pair,
@@ -122,10 +119,7 @@ export function SkillsView({
           />
         </div>
       ) : null}
-      {/*
-       * Side by side where the card is wide; every attribute needs a bigger
-       * web, so it pairs with the table only on a wide screen.
-       */}
+      {/* Side by side where the card is wide; every attribute needs a bigger web. */}
       <div
         className={cn(
           'grid grid-cols-1 items-start gap-4',

@@ -4,14 +4,9 @@ import { useIntl } from 'react-intl'
 import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { type TabItem } from '@/components/ui/tabs'
 
-/** The screen header's height: what a heading must clear to count as scrolled away. */
 const headerHeight = 64
 
-/**
- * Whether the element has gone up under the screen's header. A marker of no
- * height after the screen's heading answers it without listening to every
- * scroll event.
- */
+/** Whether the marker has gone up under the screen's header, without listening to every scroll event. */
 export function useScrolledPast(marker: RefObject<HTMLElement | null>): boolean {
   const [past, setPast] = useState(false)
   useEffect(() => {
@@ -33,9 +28,8 @@ export function useScrolledPast(marker: RefObject<HTMLElement | null>): boolean 
 }
 
 /**
- * What stands in the screen header's place once the tabs have scrolled away:
- * the tab being read, told its own way, and the filters, so neither needs a
- * scroll back up. The heading is also the way to another tab.
+ * In the screen header's place once the tabs have scrolled away, so neither
+ * the tabs nor the filters need a scroll back up.
  */
 export function TabHeader<Tab extends string>({
   tab,
@@ -48,9 +42,7 @@ export function TabHeader<Tab extends string>({
   tab: Tab
   items: readonly TabItem<Tab>[]
   onTabChange: (tab: Tab) => void
-  /** Above the heading in small caps, such as the period. */
   kicker: string
-  /** The heading: the tab's name, or what the tab is about (a player, two players). */
   children: ReactNode
   filters: ReactNode
 }) {
@@ -98,7 +90,6 @@ export function TabHeader<Tab extends string>({
           ))}
         </MenuRadioGroup>
       </Menu>
-      {/* The facets where there is room; a phone has its one Filtros button and what is on. */}
       <div className="ml-auto flex max-w-1/2 min-w-0 shrink justify-end overflow-hidden md:max-w-none">
         {filters}
       </div>

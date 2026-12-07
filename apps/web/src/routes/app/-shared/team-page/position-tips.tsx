@@ -16,7 +16,6 @@ import { ToolbarButton, ToolbarPanel } from '../team-editor/toolbar-panel'
 type Fit = {
   playerId: PlayerId
   name: string
-  /** The place they stand in. */
   position: Position
   /** Their own main position. Absent: they said only other positions. */
   main: Position | undefined
@@ -33,7 +32,7 @@ const looks: Record<PositionFit, { icon: LucideIcon; text: string; message: Mess
 /* Worst first: what most likely wants a change. */
 const rank: Record<PositionFit, number> = { never: 0, sameLine: 1, other: 2, main: 3 }
 
-/** How each place of a team suits who stands in it. The bench has no place to judge. */
+/** The bench has no place to judge. */
 function fitsOf(team: BoardTeam, squad: Squad): Fit[] {
   const positions = positionsOf(team.lineup)
   return team.lineup.slots.flatMap((playerId, index) => {
@@ -54,7 +53,6 @@ function fitsOf(team: BoardTeam, squad: Squad): Fit[] {
   })
 }
 
-/** Worth a look: who plays away from where they say they play. */
 function needsLook(fit: Fit): boolean {
   return fit.fit === 'never' || fit.fit === 'sameLine'
 }
@@ -79,11 +77,7 @@ function FitLine({ fit }: { fit: Fit }) {
   )
 }
 
-/**
- * Suggestions about the team on the pitch, as the session board has for all
- * teams: who stands away from their position, or where they never play. Read
- * from the positions people list, so worded softly.
- */
+/** Read from the positions people list, so worded softly. */
 export function PositionTips({
   team,
   squad,
@@ -91,7 +85,6 @@ export function PositionTips({
 }: {
   team: BoardTeam
   squad: Squad
-  /** Who edits taps a player to select them, and sees their own line there. */
   editable: boolean
 }) {
   const intl = useIntl()
@@ -144,7 +137,7 @@ export function PositionTips({
   )
 }
 
-/** For the selected player: how their place suits them. Nothing on the bench or waiting. */
+/** Nothing on the bench or waiting. */
 export function PositionNote({
   team,
   squad,

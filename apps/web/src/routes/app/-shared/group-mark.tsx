@@ -27,7 +27,6 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { groupPicture } from '@/lib/data'
 
-/** How each of the domain's group icons is drawn. */
 export const groupIcons: Record<GroupIcon, LucideIcon> = {
   shield: Shield,
   trophy: Trophy,
@@ -51,7 +50,6 @@ export const groupIcons: Record<GroupIcon, LucideIcon> = {
   beer: Beer,
 }
 
-/** What a header or a list needs to show a group as itself. */
 export type GroupLook = Pick<Group, 'name' | 'icon' | 'colour' | 'avatar'>
 
 function paintOf(colour: string): CSSProperties {
@@ -95,11 +93,9 @@ const sizes = {
 } as const
 
 /**
- * The group's picture, else its icon, else its initial, in a tile. Decorative:
- * the group's name is always next to it. The tile carries the group's colour,
- * in a list and in a screen's header alike: the header itself is the same in
- * every group. The picture lies over the icon and fades in, so the tile has its size and
- * something in it from the start; one that fails to load leaves the icon.
+ * Decorative: the group's name is always next to it. The picture lies over the
+ * icon and fades in, so the tile has something in it from the start; one that
+ * fails to load leaves the icon.
  */
 export function GroupMark({
   group,

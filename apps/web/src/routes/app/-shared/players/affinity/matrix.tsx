@@ -20,19 +20,16 @@ import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { PlayerAvatar } from '../../player-avatar'
 import { type Person } from './people'
 
-/** A row's height: a 36px cell and its padding. */
+/** A 36px cell and its padding. */
 const rowHeight = 40
 
-/** A cell, by its row and column in the matrix. */
 type Spot = { r: number; c: number }
 
-/** The pair whose level is being changed, and the cell it was opened from. */
 type Editing = { a: Person; b: Person; cell: HTMLElement }
 
 /**
- * Everyone by everyone, for a wide screen. One tab stop: arrows move between
- * cells, Enter opens one. Both halves are drawn, so a person's ties read
- * along their row.
+ * One tab stop: arrows move between cells, Enter opens one. Both halves are
+ * drawn, so a person's ties read along their row.
  */
 export function Matrix({
   groupId,
@@ -63,10 +60,7 @@ export function Matrix({
     scroller,
     estimate: rowHeight,
   })
-  /*
-   * Memoized by hand: the compiler leaves out a component that windows with
-   * TanStack Virtual, and every row compares these to skip a redraw.
-   */
+  /* Memoized by hand: every row compares these to skip a redraw. */
   const levels = useMemo<Record<TieChoice, string>>(
     () => ({
       together: intl.formatMessage({ id: 'ties.choice.together' }),
@@ -75,10 +69,7 @@ export function Matrix({
     }),
     [intl],
   )
-  /*
-   * Each row's cells as a string, so a change to one tie redraws the two rows
-   * it is in and not every row that reads the new bonds.
-   */
+  /* As strings, so a change to one tie redraws only the two rows it is in. */
   const codes = useMemo(
     () =>
       rows.map((person) =>
@@ -95,7 +86,7 @@ export function Matrix({
     [rows, columns, bonds],
   )
   const caption = intl.formatMessage({ id: 'affinity.matrix' })
-  /* Where focus goes back to when the levels close: the cell they were opened from. */
+  /* Where focus goes back to when the levels close. */
   const lastCell = useRef<HTMLElement | null>(null)
 
   const open = useCallback(
@@ -110,12 +101,11 @@ export function Matrix({
     [rows, columns],
   )
 
-  /** Whether a spot is someone against themself: drawn, but not a cell. */
   function isSelf({ r, c }: Spot): boolean {
     return rows[r]?.player.id === columns[c]?.player.id
   }
 
-  /** The spot a move lands on: inside the matrix, stepping over the diagonal the way it went. */
+  /** Inside the matrix, stepping over the diagonal the way it went. */
   function landing(next: Spot, from: Spot): Spot {
     function clamp(value: number, size: number): number {
       return Math.min(Math.max(value, 0), size - 1)
@@ -128,7 +118,7 @@ export function Matrix({
     return { r: spot.r, c: clamp(spot.c - 1, columns.length) }
   }
 
-  /* The one tab stop: the active cell, kept off the diagonal and inside rows a filter left. */
+  /* Kept off the diagonal and inside rows a filter left. */
   const stop = rows.length === 0 ? active : landing(active, active)
 
   function moveTo(next: Spot): void {
@@ -277,11 +267,7 @@ type CellEvents = {
   onOpen: (r: number, c: number, cell: HTMLElement) => void
 }
 
-/**
- * A person's row: their name, which opens their editor, then a cell per
- * member. Takes plain values, so a pointer moving over the matrix redraws only
- * the rows it lights up.
- */
+/** Takes plain values, so moving over the matrix redraws only the rows it lights up. */
 const Row = memo(function Row({
   r,
   person,
@@ -300,7 +286,6 @@ const Row = memo(function Row({
   /** A letter per column: `x` themself, `t` together, `a` apart, `k` brought in, `n` nothing. */
   codes: string
   levels: Record<TieChoice, string>
-  /** The column of the matrix's one tab stop, when it is in this row. */
   tabbable: number | undefined
   lit: boolean
   measure: (element: Element | null) => void
@@ -318,7 +303,6 @@ const Row = memo(function Row({
         scope="row"
         className={cn(
           'sticky left-0 z-1 w-48 min-w-48 border-r border-border bg-surface p-0 text-left font-normal group-hover/row:bg-surface-muted',
-          /* The focused cell's row and column, while focus is in the matrix. */
           lit && 'group-focus-within/matrix:bg-surface-muted',
         )}
       >
@@ -364,7 +348,7 @@ const Row = memo(function Row({
   )
 })
 
-/** One pair's level, as an icon: the words are its name and the popover's. */
+/** An icon: the words are its name and the popover's. */
 function Cell({
   r,
   c,
@@ -423,14 +407,12 @@ function Cell({
   )
 }
 
-/** A member's column: their face, their name in a tooltip and for screen readers. */
 const ColumnHead = memo(function ColumnHead({ player, lit }: { player: Player; lit: boolean }) {
   return (
     <th
       scope="col"
       className={cn(
         'sticky top-0 z-2 border-b border-border bg-surface px-0.5 py-1',
-        /* The focused cell's row and column, while focus is in the matrix. */
         lit && 'group-focus-within/matrix:bg-surface-muted',
       )}
     >

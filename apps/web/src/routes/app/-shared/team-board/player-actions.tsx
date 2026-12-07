@@ -29,10 +29,7 @@ import { type SquadPlayer } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/*
- * What can be done with a player, for the card's menu and for their panel:
- * the tap and keyboard way of everything dragging does.
- */
+/* The tap and keyboard way of everything dragging does. */
 
 export type PlayerCommands = {
   groupId: GroupId
@@ -41,7 +38,7 @@ export type PlayerCommands = {
   teams: readonly BoardTeam[]
   /** Absent for who may only look. */
   move?: (pick: BoardPick, target: BoardTarget) => void
-  /** Put a card at a place among its team's other cards: what dropping between two does. */
+  /** What dropping between two cards does. */
   reorder?: (pick: BoardPick, teamId: TeamId, index: number) => void
   share?: (pick: BoardPick, teamId: TeamId) => void
   /** They did not come. */

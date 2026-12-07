@@ -14,11 +14,6 @@ import {
 import { spreadOf } from '../team-board/board-state'
 import { type Squad } from '../use-squad'
 
-/*
- * What could be better about the teams, worst first. Pure and derived on
- * every render from the teams as they are, so it follows each change live.
- */
-
 export type Severity = 'danger' | 'warning' | 'info' | 'ok'
 
 export type Suggestion =
@@ -35,7 +30,6 @@ export type Suggestion =
       severity: 'warning' | 'info'
       a: BoardTeam
       b: BoardTeam
-      /** Something `b` could wear instead: an alternative shirt of its own, else a palette colour. */
       swap: ColourSwap | undefined
     }
   | {
@@ -74,18 +68,17 @@ function balanceSeverity(spread: number): Severity {
 
 /**
  * Under this, two shirts are hard to tell apart across a pitch; under the
- * second, they are close enough to say so. Calibrated on the palette: blue and
- * purple are 24 apart, orange and red 34, everything else over 45.
+ * second, they are close enough to say so. Calibrated on the palette.
  */
 const clash = 25
 const similar = 40
 
-/** A way out of a colour clash, for the team listed second. */
+/** For the team listed second. */
 export type ColourSwap =
   | { kind: 'shirt'; colours: TeamColours; index: number }
   | { kind: 'palette'; entry: (typeof teamPalette)[number] }
 
-/** The colour a team is seen in: its own primary. Absent: none of its own. */
+/** Absent: no colours of its own. */
 export function primaryOf(team: Pick<BoardTeam, 'colours'>): string | undefined {
   return team.colours?.[0]
 }
@@ -122,7 +115,6 @@ function swapFor(teams: readonly BoardTeam[], a: BoardTeam, b: BoardTeam): Colou
 }
 
 export function suggestionsFor(input: {
-  /** In board order. */
   teams: readonly BoardTeam[]
   squad: Squad
   bonds: Bonds
@@ -206,7 +198,7 @@ export function suggestionsFor(input: {
   return list.sort((x, y) => rank[x.severity] - rank[y.severity])
 }
 
-/** Worth a look: what the button counts. */
+/** What the button counts. */
 export function needsLook(suggestion: Suggestion): boolean {
   return suggestion.severity === 'danger' || suggestion.severity === 'warning'
 }

@@ -7,11 +7,10 @@ import { useOpenKey } from '@/components/ui/drawer'
 import { ImageCropper, cropToBlob, initialCrop, type Crop } from '@/components/ui/image-cropper'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 
-/** Where the editor starts: the live camera, or a picture already chosen (and maybe its last crop). */
 export type EditorStart =
   { kind: 'camera' } | { kind: 'picture'; picture: ImageBitmap; crop?: Crop }
 
-/** What the editor made: the standard square, and what it was cut from, to adjust it again. */
+/** The square, and what it was cut from, to adjust it again. */
 export type EditedPhoto = { blob: Blob; picture: ImageBitmap; crop: Crop }
 
 type Props = {
@@ -21,10 +20,7 @@ type Props = {
   onDone: (photo: EditedPhoto) => void
 }
 
-/**
- * Taking or framing a photo, in a sheet over whatever asked for it. From the
- * camera it goes on to framing; "another" goes back to the camera.
- */
+/** From the camera it goes on to framing; "another" goes back to the camera. */
 export function PhotoEditor(props: Props) {
   const key = useOpenKey(props.start !== undefined)
   return <PhotoEditorSheet key={key} {...props} />

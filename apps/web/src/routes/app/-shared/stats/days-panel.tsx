@@ -33,7 +33,7 @@ function DayCard({ day, onOpen }: { day: DayStats; onOpen: () => void }) {
   )
 }
 
-/** The days behind a number of the stats, newest first, beside them so the numbers stay in view. */
+/** The days behind a number of the stats, beside them so the numbers stay in view. */
 export function DaysPanel({
   days,
   title,

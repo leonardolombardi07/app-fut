@@ -4,7 +4,6 @@ import { cn } from '@/lib/cn'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/** The bar over a pitch: whose it is and how they line up. */
 export function PitchHeading({
   team,
   className,
@@ -17,13 +16,12 @@ export function PitchHeading({
   team: TeamSheet
   className?: string
   children?: ReactNode
-  /** What the team can do, last in the bar. */
   menu?: ReactNode
-  /** In place of the team's badge, such as its colours to edit. */
+  /** In place of the team's badge. */
   badge?: ReactNode
-  /** In place of the formation, such as a control to change it. */
+  /** In place of the formation. */
   formation?: ReactNode
-  /** In place of the team's name, such as a link to its page. */
+  /** In place of the team's name. */
   name?: ReactNode
 }) {
   const teamName = useTeamName()

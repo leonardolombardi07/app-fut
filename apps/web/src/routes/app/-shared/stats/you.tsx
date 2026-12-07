@@ -5,11 +5,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { MatchHistory, RecentMatches } from './match-history'
 import { YouView } from './you-view'
 
-/**
- * The Voce tab's two readings of the same period: the summary and the
- * player's games day by day. Both read the screen's own input, so the games
- * are the ones the summary counted.
- */
+/** Both views read the screen's own input, so the games are the ones the summary counted. */
 export function You({
   view,
   onViewChange,
@@ -22,9 +18,8 @@ export function You({
   onViewChange: (view: YouView) => void
   /** What the screen's statistics were computed from, filters applied. */
   input: GroupStatsInput
-  /** The shown player's row of those statistics; absent when they did not play in the period. */
+  /** Absent when they did not play in the period. */
   row: PlayerStats | undefined
-  /** Whose numbers these are, to pick someone else's: first, above the switch. */
   picker: ReactNode
   /** The summary, with the last games to set beside its numbers on a wide window. */
   children: (recent: ReactNode) => ReactNode

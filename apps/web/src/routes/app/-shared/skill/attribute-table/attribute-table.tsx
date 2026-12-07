@@ -92,7 +92,6 @@ function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
 }
 
 /**
- * Everyone side by side: the overall, the groups and, opened, their details.
  * An organizer types scores straight into it: the edits are a draft, shown in
  * place, until saved together as one snapshot each (architecture.md 19).
  */
@@ -118,19 +117,16 @@ export function AttributeTable({
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
   ratings: ReadonlyMap<Player['id'], Rating>
-  /** How each overall moved the last time it was changed, shown beside it. */
   changes: ReadonlyMap<Player['id'], OverallChange>
   /** Each player's last snapshot against the one before, shown beside every number. */
   diffs?: ReadonlyMap<Player['id'], AttributeDiff> | undefined
   editable: boolean
-  /** Names the table. */
   caption: string
   /** When the screen keeps the search, so it survives switching views. */
   search?: string
   onSearchChange?: (search: string) => void
   /** Shows a player beside the table when their name is pressed; without it the name goes to the profile. */
   onOpenPlayer?: (playerId: Player['id']) => void
-  /** The player shown beside the table, marked in its row. */
   openId?: Player['id'] | undefined
   /** Shows everything about an attribute beside the table. Left out, its card says it all. */
   onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
@@ -140,32 +136,28 @@ export function AttributeTable({
    */
   tableKey?: string
   /**
-   * The viewer may take members out of the group, from each row's menu. Only
-   * the group's own table offers it: a pelada's or championship's is about play.
+   * Taking members out of the group: only the group's own table offers it, a
+   * pelada's or championship's is about play.
    */
   removable?: boolean
   /**
-   * For organizers with `ties.edit`: each row's menu opens who the player
-   * should play with or apart from. `first`: a pelada's players, listed first.
+   * For organizers with `ties.edit`. `first`: a pelada's players, listed first.
    */
   affinity?: { insights: GroupInsights; first?: readonly Player['id'][] } | undefined
   /**
-   * Each row's menu offers to review the player, for whoever the viewer may
-   * review (`useReviewRefusal`), about what the table is of: a pelada, a
-   * championship, or nothing for the group's own table.
+   * For whoever the viewer may review (`useReviewRefusal`), about what the
+   * table is of: a pelada, a championship, or nothing for the group's own table.
    */
   review?:
     | { groupId: GroupId; about?: ReviewAbout; mayReview: (playerId: Player['id']) => boolean }
     | undefined
   /**
-   * How the people are drawn: the table, or a list of one line each (a big
-   * number, the whole line pressed). Both read the same search, filters, order
-   * and draft, so switching keeps them. `auto` draws both and lets the width of
-   * the nearest `@container/views` show one (the list under 48rem), for a
-   * screen that has not measured itself yet.
+   * Both views read the same search, filters, order and draft, so switching
+   * keeps them. `auto` draws both and lets the width of the nearest
+   * `@container/views` show one (the list under 48rem), for a screen that has
+   * not measured itself yet.
    */
   view?: 'lista' | 'tabela' | 'auto'
-  /** First in the toolbar, such as the switch between the views. */
   lead?: ReactNode
 }) {
   const intl = useIntl()
@@ -177,7 +169,6 @@ export function AttributeTable({
   const [sorting, setSorting] = useState<SortingState>(defaultSorting)
   const [sheet, setSheet] = useState<'filters' | 'columns'>()
   const [fullscreen, setFullscreen] = useState(false)
-  /* Which sheet is open, for whom: the scores, or what an organizer edits about the player. */
   const [editing, setEditing] = useState<{
     playerId: Player['id']
     what: 'actions' | 'attributes' | 'playstyles' | 'player' | 'remove' | 'ties'
@@ -190,9 +181,8 @@ export function AttributeTable({
    */
   const [frozen, setFrozen] = useState<readonly string[]>()
   /*
-   * A bulk edit: everyone changed here and not saved yet, by membership. Kept
-   * here and laid over the rows, not in the cells, so it outlives any row
-   * that scrolls or filters out of view.
+   * By membership. Kept here and laid over the rows, not in the cells, so it
+   * outlives any row that scrolls or filters out of view.
    */
   const [draft, setDraft] = useState(noDraft)
   /* Kept after closing, so the sheet slides out with its player. */
@@ -702,11 +692,7 @@ export function AttributeTable({
           testId="attribute"
         >
           {head('table')}
-          {/*
-           * Focusable, so the columns off screen can be reached with the keyboard.
-           * It takes the pane's room, so the pages sit right under it at the
-           * bottom of the screen; with nothing to show, the empty state does.
-           */}
+          {/* Focusable, so the columns off screen can be reached with the keyboard. */}
           <div
             ref={region}
             className={cn(

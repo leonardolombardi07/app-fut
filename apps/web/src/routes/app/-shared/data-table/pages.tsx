@@ -19,7 +19,6 @@ function isPageSize(value: number): value is PageSize {
 
 const PageSizeSchema = z.literal(pageSizes)
 
-/** Rows per page, remembered per table on this device. */
 const usePageSize = rememberedChoice<PageSize>({
   what: 'pageSize',
   schema: PageSizeSchema,
@@ -28,7 +27,6 @@ const usePageSize = rememberedChoice<PageSize>({
 })
 
 export type Pages<Row> = {
-  /** The rows of the page shown. */
   rows: readonly Row[]
   /** Index of the page's first row in the whole list. */
   first: number
@@ -46,10 +44,9 @@ function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
 
 /**
  * Pages of a list that is already filtered, sorted and in the order shown, so
- * places and ranks are counted over the whole list, not the page. A new
- * search, filter or order (`resetOn`, compared item by item) goes back to the
- * first page; a live edit of a row keeps the page. A list that shrinks under
- * the page shows its last page.
+ * ranks are counted over the whole list. A new search, filter or order
+ * (`resetOn`, compared item by item) goes back to the first page; a live edit
+ * of a row keeps the page.
  *
  * The page is not in the address: the search, filters and order it depends
  * on are not either, and a page number without them would point nowhere.
@@ -64,7 +61,7 @@ export function usePages<Row>(
     resetOn: readonly unknown[]
     /** Brought back to the top when the page changes. */
     scroller?: RefObject<HTMLElement | null>
-    /** Names the table, so its rows per page are remembered on this device. */
+    /** So its rows per page are remembered on this device. */
     table?: string
   },
 ): Pages<Row> {
@@ -104,12 +101,7 @@ export function usePages<Row>(
   }
 }
 
-/**
- * Right under a table: how many rows it has and which are shown, the rows
- * per page, and the way to any page, by its arrows or by typing its number.
- * A list that fits on the smallest page shows only its count. `unfiltered`,
- * when a search or filter hides some, says out of how many.
- */
+/** `unfiltered`, when a search or filter hides some, says out of how many. */
 export function Pager<Row>({
   pages,
   unfiltered,
@@ -203,14 +195,9 @@ export function Pager<Row>({
   )
 }
 
-/**
- * The page shown, as a box to type another into: it goes there on Enter or
- * on leaving the box. A number past either end goes to that end; anything
- * else puts the current page back.
- */
+/** A number past either end goes to that end; anything else puts the current page back. */
 function PageJump<Row>({ pages, testId }: { pages: Pages<Row>; testId: string }) {
   const intl = useIntl()
-  /* What is typed, while it is being typed; the current page otherwise. */
   const [draft, setDraft] = useState<string | null>(null)
   const current = String(pages.index + 1)
 

@@ -24,18 +24,12 @@ import { PeriodSheet } from './period-sheet'
 import { allSources, allows, type Choice, type Sources, type Weekday } from './scope'
 import { type SourceOptions } from './use-stats'
 
-/*
- * The statistics' filters as facets. Wide: one button per facet, its options
- * beside it. Phone: one "Filtros" button opening every facet in a sheet, and
- * the facets that are on as chips. A facet shows only where the view reads
- * it: the participation one only on tabs that rank.
- */
+/* A facet shows only where the view reads it: the participation one only on tabs that rank. */
 
 export type PeriodFacet = {
   value: Period
-  /** The period chips: years, the last twelve months, everything. */
   options: readonly { period: Period; label: string }[]
-  /** What the chosen period is called, a range's dates included. */
+  /** A range's dates included. */
   label: string
   /** The address's default, which counts as no filter. */
   fallback: Period
@@ -49,7 +43,7 @@ export type SourcesFacet = {
 }
 
 export type GamesFacet = {
-  /** The period's statistics, before any cap. */
+  /** Before any cap. */
   stats: GroupStats
   filter: GamesFilter
   range: GamesRange
@@ -68,12 +62,9 @@ export function StatsFilters({
   period?: PeriodFacet
   sources?: SourcesFacet
   games?: GamesFacet
-  /** Everything back to its default, in one step: several changes at once would race. */
+  /** One step: several changes at once would race. */
   onClear: () => void
-  /**
-   * The help saying what the games range comes to, beside its facet. `wide`
-   * keeps it off the phone's strip, where a condensed header has no room.
-   */
+  /** `wide` keeps the games help off the phone's strip, where a condensed header has no room. */
   summary?: boolean | 'wide'
 }) {
   const intl = useIntl()
@@ -119,11 +110,7 @@ export function StatsFilters({
   }
 
   const value = sources?.value ?? allSources
-  /*
-   * Peladas and championships are always offered, even when the period has
-   * none of one: the facet says so, rather than leaving people to wonder
-   * whether championships count at all.
-   */
+  /* Always offered, even when the period has none: people would wonder whether championships count at all. */
   const showSessions = sources !== undefined
   const showCompetitions = sources !== undefined
   const showWeekdays =
@@ -284,7 +271,6 @@ export function StatsFilters({
     )
   }
 
-  /** The facets that are on, said in words, each taking itself off. */
   const active: { id: string; text: string; remove: () => void }[] = [
     ...(period && periodOn
       ? [
@@ -345,7 +331,7 @@ export function StatsFilters({
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="stats-filters">
-      {/* Wide: every facet in one row, its value on its button. */}
+      {/* Wide. */}
       <div className="hidden flex-wrap items-center gap-2 md:flex">
         {period ? (
           <Facet id="period" label={labels.period} value={period.label} on={periodOn} align="start">
@@ -402,7 +388,7 @@ export function StatsFilters({
         ) : null}
       </div>
 
-      {/* Phone: one button for all of them, and what is on in a row that scrolls sideways. */}
+      {/* Phone. */}
       <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-2 overflow-x-auto px-4 md:hidden">
         <button
           type="button"
@@ -534,7 +520,6 @@ export function StatsFilters({
   )
 }
 
-/** What the games range comes to, labelled beside the facet: who it counts, out of how many. */
 function GamesHelp({
   stats,
   range,
@@ -573,7 +558,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** One facet's button, showing its value, and its options beside it. */
 function Facet({
   id,
   label,
@@ -586,7 +570,6 @@ function Facet({
   id: string
   label: string
   value: string
-  /** Set away from its default. */
   on: boolean
   align?: 'start' | 'end'
   /** For options that need more room than a list. */
@@ -621,9 +604,8 @@ function Facet({
 }
 
 /**
- * All of a kind, none, or some, picked from a list with boxes. Every box is
- * ticked while all count, so taking one out is one tap; ticking the last one
- * back is "all" again, so a new pelada is counted when it is played.
+ * Every box is ticked while all count, so taking one out is one tap; ticking
+ * the last one back is "all" again, so a new pelada is counted when it is played.
  */
 function ChoiceList<Id extends string>({
   kind,
@@ -751,10 +733,7 @@ function fold(text: string): string {
     .toLowerCase()
 }
 
-/**
- * What a selection leaves out, in a few words for a shared card's label
- * ("Sem campeonatos - qui."), or nothing when everything counts.
- */
+/** What a selection leaves out, for a shared card's label ("Sem campeonatos - qui."). */
 export function useSourcesLabel(sources: Sources, options: SourceOptions): string | undefined {
   const intl = useIntl()
   const parts: string[] = []

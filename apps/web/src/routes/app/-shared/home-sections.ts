@@ -1,10 +1,9 @@
 import { type MessageKey } from '@repo/i18n'
 
 /*
- * The group home's sections that a link can land on, shared by the home
- * (which puts the ids on them) and the rail's Resumo card (which lists them).
- * Only sections the home always shows: a card must never lead to nothing.
- * No data here, so the shell can carry it.
+ * Shared by the group home (which puts the ids on them) and the rail's Resumo
+ * card. Only sections the home always shows: a card must never lead to
+ * nothing. No data here, so the shell can carry it.
  */
 export const homeSections = {
   recent: 'peladas-e-campeonatos',

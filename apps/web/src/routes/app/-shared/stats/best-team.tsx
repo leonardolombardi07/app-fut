@@ -39,10 +39,7 @@ import { PosterShare, posterFace } from './poster-share'
 import { daysSample, type Sample } from './sample'
 import { type Board } from './use-boards'
 
-/**
- * Their photo when there is one, else initials; a name with no player left is
- * initials alone. Not zoomable: the whole place is a link to the player.
- */
+/** Not zoomable: the whole place is a link to the player. */
 function PlaceAvatar({ player, name }: { player: Player | undefined; name: string }) {
   return player === undefined ? (
     <Avatar initials={initials(name)} />
@@ -51,10 +48,10 @@ function PlaceAvatar({ player, name }: { player: Player | undefined; name: strin
   )
 }
 
-/** How many play and how: the scope's size and its default formation, unless asked otherwise. */
+/** The scope's size and its default formation, unless asked otherwise. */
 export type TeamShape = { size: TeamSize; formation: Formation }
 
-/** The formation a search names, when a team of this size can play it; else the usual one. */
+/** The formation a search names, when a team of this size can play it. */
 export function shapeOf(size: TeamSize, text: string | undefined): TeamShape {
   const formation =
     text === undefined
@@ -64,9 +61,8 @@ export function shapeOf(size: TeamSize, text: string | undefined): TeamShape {
 }
 
 /**
- * The period's best team on a pitch, in the formation chosen above it. The
- * rule that picks it is written beside it: a team nobody can check is only an
- * opinion. Places nobody with the minimum can fill stay on the pitch, empty.
+ * The rule that picks the team is written beside it: a team nobody can check
+ * is only an opinion. Places nobody with the minimum can fill stay empty.
  */
 export function BestTeam({
   stats,
@@ -86,7 +82,7 @@ export function BestTeam({
   /** How the texts say the minimum; peladas by default. */
   sample?: Sample
   origin: CardOrigin
-  /** Opens everyone in the running, by the score that picks the team (`useTeamBoard`). */
+  /** Opens `useTeamBoard`. */
   onOpenRanking?: () => void
 }) {
   const intl = useIntl()
@@ -100,7 +96,7 @@ export function BestTeam({
     return bestTeam(stats, positions, shape.formation, minGames)
   }, [stats, players, shape.formation, minGames])
   const title = intl.formatMessage({ id: 'stats.team.title' })
-  /** Where and when it was picked: the group (or pelada) and the period, each said once. */
+  /** The group (or pelada) and the period, each said once. */
   const context = [...new Set([origin.groupName, origin.periodLabel])].filter(Boolean).join(dot)
   const said = sample ?? daysSample(minGames)
   const rule = intl.formatMessage({ id: 'stats.team.rule' }, said)
@@ -124,7 +120,6 @@ export function BestTeam({
     const score = scores.get(id)
     return score === undefined ? '' : format.average(score)
   }
-  /** From the attack down to the goal, as the poster draws them. */
   function place(id: PlayerId): PosterPlace {
     const player = players.get(id)
     return {
@@ -133,6 +128,7 @@ export function BestTeam({
       ...(player === undefined ? {} : { face: posterFace(player) }),
     }
   }
+  /** From the attack down to the goal, as the poster draws them. */
   function posterLines(): PosterPlace[][] {
     const lines: PosterPlace[][] = []
     let from = 1
@@ -155,11 +151,6 @@ export function BestTeam({
 
   return (
     <section aria-label={title}>
-      {/*
-       * One stage: the title with its controls beside it, small, then the
-       * pitch. Wide, the pitch takes the left half and the title, the names
-       * and what the selection adds up to stand on the right.
-       */}
       <StageCard
         className="relative flex flex-col gap-4 @4xl:flex-row @4xl:items-stretch"
         data-testid="best-team"
@@ -169,7 +160,7 @@ export function BestTeam({
           className="relative z-10 w-full rounded-xl @4xl:w-2/5 @4xl:shrink-0 @4xl:self-start @7xl:w-1/3"
           renderPlace={(place) =>
             place.playerId === null ? (
-              /* Focusable, so the reason is reached by keyboard too; a phone has it beside the pitch. */
+              /* Focusable, so the reason is reached by keyboard too. */
               <Tooltip label={place.index === 0 ? keeperWhy : openWhy}>
                 <span
                   tabIndex={0}
@@ -187,7 +178,6 @@ export function BestTeam({
                 </span>
               </Tooltip>
             ) : (
-              /* The whole place opens the player: a big target on a small pitch. */
               <PlayerLink
                 playerId={place.playerId}
                 tab="estatisticas"
@@ -211,7 +201,7 @@ export function BestTeam({
             )
           }
         />
-        {/* A column beside the pitch when wide; on a phone its parts join the card, the title first. */}
+        {/* On a phone its parts join the card, the title first. */}
         <div className="contents @4xl:flex @4xl:min-w-0 @4xl:flex-1 @4xl:flex-col @4xl:gap-4">
           <div className="order-first flex flex-wrap items-center justify-between gap-x-4 gap-y-2 @4xl:order-none">
             {/* "Selecao" alone says nothing out of context: what it was picked from goes with it. */}
@@ -314,7 +304,6 @@ export function BestTeam({
             />
             <p className="text-sm text-on-stage-muted">{rule}</p>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
-              {/* The period is said under the title already. */}
               {onOpenRanking === undefined ? (
                 <span />
               ) : (
@@ -360,13 +349,12 @@ export function BestTeam({
   )
 }
 
-/** The selection's ranking, among the highlights' boards. */
 export const teamBoardId = 'team'
 
 /**
- * Everyone in the running for the selection's outfield, by the score that
- * picks it, with the same minimum and tie-breaks: the card's pitch is the top
- * of this list, placed by position. Only computed while it is open.
+ * Everyone in the running for the selection's outfield, with the same score,
+ * minimum and tie-breaks: the card's pitch is the top of this list, placed by
+ * position.
  */
 export function useTeamBoard(
   stats: GroupStats,
@@ -427,7 +415,6 @@ export function useTeamBoard(
   }, [open, stats, players, minGames, unit, count, intl, format])
 }
 
-/** What the players on the pitch did in the period, added up. */
 function total(
   stats: GroupStats,
   picked: readonly PlayerId[],
@@ -438,12 +425,7 @@ function total(
   return sum
 }
 
-/**
- * What each one of the selection did in the period, beyond the note that
- * picked them. Columns come in as the card gets room: a phone keeps the few
- * that matter most, a wide card shows the rest. Summed where a sum means
- * something, as the selection's own numbers.
- */
+/** Columns come in as the card gets room, the most telling first. Summed where a sum means something. */
 const columns = [
   { id: 'goals', from: 'base', sum: 'goals' },
   { id: 'assists', from: 'base', sum: 'assists' },

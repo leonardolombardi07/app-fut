@@ -23,24 +23,17 @@ import { moneyText } from './model'
 import { PartyAvatar } from './party-avatar'
 import { type NameOf } from './parties'
 
-/**
- * Who pays whom and how much, as suggested by the settle plan or a tap on a
- * balance; or a payment already recorded, to correct (`replaces`).
- */
 export type PaymentTarget =
   | { from: Party; to: Party; amount: number; replaces?: undefined }
   | { from: Party; to: Party; amount: number; replaces: PaymentEntry }
 
-/** The sheet that corrects a recorded payment, filled with what it holds. */
 export function editTarget(entry: PaymentEntry): PaymentTarget {
   return { from: entry.from, to: entry.to, amount: entry.amount, replaces: entry }
 }
 
 /**
- * Record money handed over: a player paying the pot, the pot paying someone
- * back, or two players settling between themselves. Never optimistic: it shows
- * as paid only after the API has it. Correcting one records a new version that
- * takes its place, in the same pelada, championship or rateio as the old one,
+ * Never optimistic: it shows as paid only after the API has it. A correction
+ * stays in the pelada, championship or rateio of the payment it replaces,
  * whatever view it was opened from.
  */
 export function PaymentSheet({
@@ -62,7 +55,6 @@ export function PaymentSheet({
   access: LedgerAccess
   viewer: PlayerId
   nameOf: NameOf
-  /** Settling up inside a rateio. */
   poolId: PoolId | undefined
   /** Settling up for the pelada or championship in view, so it counts there. */
   sessionId: SessionId | undefined

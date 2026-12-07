@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { decideApplication, inviteToCall } from '@/lib/data'
 import { cn } from '@/lib/cn'
 
-/** The organizer's answer to one person on one call, or where it stands. */
 export function ApplicantActions({
   call,
   playerId,
@@ -14,7 +13,6 @@ export function ApplicantActions({
 }: {
   call: OpenCall
   playerId: PlayerId
-  /** One above the other, for a narrow column. */
   stacked?: boolean
 }) {
   const [pending, setPending] = useState<'accepted' | 'declined' | null>(null)
@@ -90,7 +88,6 @@ export function ApplicantActions({
   )
 }
 
-/** Ask someone who said they are free to fill one of the organizer's calls. */
 export function InviteButton({
   call,
   playerId,
@@ -98,7 +95,7 @@ export function InviteButton({
 }: {
   call: OpenCall
   playerId: PlayerId
-  /** What the call is, so several buttons side by side say which is which. */
+  /** So several buttons side by side say which is which. */
   label: string
 }) {
   const [pending, setPending] = useState(false)

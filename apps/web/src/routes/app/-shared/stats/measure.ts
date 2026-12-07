@@ -2,7 +2,6 @@ import { type DayStats } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { useFormat } from '@/lib/format'
 
-/** What a day is measured by in the charts. */
 export type DayMeasure =
   | 'players'
   | 'matches'
@@ -34,10 +33,9 @@ function sum(values: readonly number[]): number {
 }
 
 /**
- * The measure of one or more days that share a date (a pelada and a
- * championship's games). Rates are taken over the days together, never added.
- * `null` where nobody counted, as on a day nobody marked who came; `draws` is
- * a percentage from 0 to 100.
+ * Days that share a date (a pelada and a championship's games): rates are
+ * taken over the days together, never added. `null` where nobody counted;
+ * `draws` is a percentage from 0 to 100.
  */
 export function measureOf(days: readonly DayStats[], measure: DayMeasure): number | null {
   switch (measure) {
@@ -69,7 +67,6 @@ export function measureOf(days: readonly DayStats[], measure: DayMeasure): numbe
   }
 }
 
-/** A measure's value as it is read: a count, a duration, an average or a share. */
 export function useMeasureFormat(): (value: number, measure: DayMeasure) => string {
   const intl = useIntl()
   const format = useFormat()

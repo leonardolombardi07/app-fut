@@ -4,12 +4,7 @@ import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useMatchClock } from './match-clock'
 
-/**
- * A match's clock in a small strip, as the scoreboard reads it: time left
- * when the match has a length, time played when it is free, extra time from
- * its own start, stopped time left out. Silent: the horn is the pitch's.
- * Stopped, it says so beside the digits.
- */
+/** As the scoreboard reads it. Silent: the horn is the pitch's. */
 export function StripClock({
   match,
   events,

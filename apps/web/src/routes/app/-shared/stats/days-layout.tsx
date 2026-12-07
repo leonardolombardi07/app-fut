@@ -1,10 +1,7 @@
 import { type ReactNode } from 'react'
 import { Chip } from '@/components/ui/chip'
 
-/**
- * What the days are measured by. Too many for one segmented control: chips
- * that scroll sideways in a narrow card and wrap where there is room.
- */
+/** Too many for one segmented control, so chips. */
 export function MeasureChips<T extends string>({
   label,
   options,
@@ -39,11 +36,6 @@ export function MeasureChips<T extends string>({
   )
 }
 
-/**
- * The calendar and the bars side by side where the card has room, the
- * calendar at its size and the bars taking the rest; stacked otherwise.
- * Without bars the calendar has the card.
- */
 export function DaysLayout({ calendar, chart }: { calendar: ReactNode; chart: ReactNode }) {
   if (chart === null) return calendar
   return (

@@ -25,13 +25,7 @@ const levels = [undefined, 'juntos', 'separados', 'sem'] as const satisfies read
 /** The rows of the matrix, fixed like the list's when the level changes or a sheet closes. */
 type FrozenRows = { level: Level | undefined; version: number; ids: ReadonlySet<PlayerId> }
 
-/*
- * The whole group's affinity at once, for organizers (`ties.view`; changed
- * with `ties.edit`): every declared tie as a list, or from desktop width a
- * matrix of everyone by everyone. Ties are trust data: base register only.
- * Writes are `setTie`, confirmed first like every other edit of a tie.
- * Loaded with its tab, not with Jogadores: the matrix is heavy.
- */
+/** Ties are trust data: base register only, and `setTie` is confirmed first. */
 export function AffinityTab({
   groupId,
   insights,
@@ -45,11 +39,10 @@ export function AffinityTab({
   /** The screen's one read of the group's insights. */
   insights: GroupInsights
   editable: boolean
-  /** Only these people, a pelada's or a championship's of the group; the whole group when left out. */
+  /** The whole group when left out. */
   among: ReadonlySet<PlayerId> | undefined
   nivel: Level | undefined
   modo: AffinityView | undefined
-  /** Keeps the level and the view in the address. */
   onSearch: (next: { nivel?: Level | undefined; modo?: AffinityView | undefined }) => void
 }) {
   const intl = useIntl()
@@ -120,7 +113,7 @@ export function AffinityTab({
     sem: 'affinity.filter.unset',
   } as const
 
-  /* The level asked for in the address may be past a phone's edge: bring its chip in. */
+  /* The level asked for may be past a phone's edge: bring its chip in. */
   const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const row = strip.current
@@ -222,7 +215,6 @@ export function AffinityTab({
         </div>
       </div>
       {people.length < 2 ? (
-        /* A tie needs two people: a group of one has nothing to show. */
         <EmptyState title={intl.formatMessage({ id: 'affinity.empty.few' })} />
       ) : view === 'matriz' ? (
         <Matrix
@@ -247,7 +239,6 @@ export function AffinityTab({
           onOpenPlayer={setTiesOf}
         />
       )}
-      {/* On a phone the way to a pair is at the thumb, over the list. */}
       <div className={cn('bottom-over-nav sticky z-10 flex justify-center md:hidden')}>
         {pick('min-h-11 shadow-lg bg-surface')}
       </div>

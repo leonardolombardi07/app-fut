@@ -24,7 +24,6 @@ import { ResizeHandle, widthStep } from '../../data-table/resize-handle'
 import { metrics } from '../metrics'
 import { type ColumnInfo, type Features, type TableRow } from './columns'
 
-/** The full name, the header's few letters, and what it means. */
 function namesOf(info: ColumnInfo, intl: ReturnType<typeof useIntl>) {
   switch (info.kind) {
     case 'metric': {

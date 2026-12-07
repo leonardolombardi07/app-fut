@@ -6,53 +6,41 @@ import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 
-/** One of a hub's areas, as its bottom bar shows it. */
 export type HubBarItem = {
-  /** Unique in the hub; the test id is `bar-` and this. */
+  /** The test id is `bar-` and this. */
   id: string
   label: string
-  /** The icon the app uses for the area elsewhere, at the bar's size (`hubIconClass`). */
+  /** At the bar's size (`hubIconClass`). */
   icon: ReactNode
-  /** The area's route, as the hub's own tabs name it, and the hub's id for it. */
   link: { to: string; params: Record<string, string> }
   current: boolean
   /** Something to act on (the caixa's status), on the icon's corner. */
   badge?: ReactNode
 }
 
-/** An area's icon in the phone's bar. */
 export const hubIconClass = 'size-6 shrink-0'
 
-/**
- * The same icon beside the area's name on a chip in the hub's header, where
- * the hub is wide enough for the chips to stay on one row with it.
- */
+/** Beside the area's name on a chip in the hub's header, where the hub is wide enough. */
 export const chipIconClass = 'hidden size-4 shrink-0 @4xl/hub:block'
 
-/** The most a phone's bar holds side by side, as a native tab bar: past it, four and "Mais". */
+/** As a native tab bar: past it, four and "Mais". */
 const slots = 5
 
-/**
- * A bottom bar's item: a whole slot of the bar, at least a finger's 44px.
- * `isolate` keeps its `BarPill` behind its own content and nothing else.
- */
+/** `isolate` keeps its `BarPill` behind its own content and nothing else. */
 export const barItemClass =
   'relative isolate flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs leading-tight font-semibold'
 
-/** A bottom bar item's ink: on the fill while its tab is open (`BarPill`), quiet otherwise. */
 export function barToneClass(active: boolean): string {
   return active ? 'text-on-action' : 'text-text-muted'
 }
 
 /**
- * A pelada's or a championship's areas as the phone's bottom bar, in place of
- * the app's (styles.css hides that one while this is on screen). The same
- * size as the app's bar, so the room screens keep for it (`pb-nav`) holds.
- * Up to five areas side by side; more, and the fifth slot is "Mais", a bottom
- * sheet with the rest, which takes the name and icon of the area open now when
- * it is one of them, so the place is never lost. It never scrolls sideways: a
- * tab bar that hides tabs off its edge is not one a thumb trusts.
- * Fewer than two areas draw nothing, and the app's bar stays.
+ * In place of the app's bar (styles.css hides that one while this is on
+ * screen), at the same size, so the room screens keep for it (`pb-nav`) holds.
+ * "Mais" takes the name and icon of the area open now when it is one of its
+ * own, so the place is never lost. It never scrolls sideways: a tab bar that
+ * hides tabs off its edge is not one a thumb trusts. Fewer than two areas draw
+ * nothing, and the app's bar stays.
  */
 export function HubBar({
   label,
@@ -61,10 +49,7 @@ export function HubBar({
 }: {
   label: string
   items: readonly HubBarItem[]
-  /**
-   * The way out to what the hub belongs to ("Voltar ao grupo"), last in
-   * "Mais" under a line: it is not one of the hub's areas.
-   */
+  /** "Voltar ao grupo", under a line in "Mais": it is not one of the hub's areas. */
   leave?: { label: string; icon: ReactNode; link: HubBarItem['link'] } | undefined
 }) {
   const intl = useIntl()
@@ -118,7 +103,7 @@ export function HubBar({
           <BarPill active={restCurrent !== undefined} />
           <BarGlyph
             icon={restCurrent?.icon ?? <Ellipsis aria-hidden="true" className={hubIconClass} />}
-            /* What waits inside is told on the way in: the caixa's badge rides on "Mais". */
+            /* What waits inside is told on the way in. */
             badge={restBadges.length === 0 ? undefined : restBadges}
             end
           />
@@ -180,10 +165,8 @@ export function HubBar({
 }
 
 /**
- * A bottom bar's icon, with a badge on its corner when there is one. The last
- * slot sits against the screen's edge: there a wide badge ("R$ 270") grows
- * inwards, a little higher so it clears the icon, instead of being cut by the
- * edge.
+ * The last slot sits against the screen's edge: there a wide badge grows
+ * inwards, a little higher so it clears the icon, instead of being cut.
  */
 export function BarGlyph({
   icon,
@@ -212,13 +195,9 @@ export function BarGlyph({
 }
 
 /**
- * What says which tab of a bottom bar is open, at a glance: one fill behind
- * the whole item, icon and name together, in the action's colour (black,
- * white at night), as GitHub's and Instagram's tab bars do. The one
- * style of the app's bar and the hubs' bars, so they cannot drift. Drawn
- * inside the item without taking room, so the bar keeps its height
- * (`--nav-bar`). Put it first in an item with `barItemClass`, whose ink is
- * `barToneClass`.
+ * The open tab's fill, shared by the app's bar and the hubs' bars so they
+ * cannot drift. Drawn without taking room, so the bar keeps its height
+ * (`--nav-bar`). Put it first in an item with `barItemClass`.
  */
 export function BarPill({ active, className }: { active: boolean; className?: string }) {
   return (

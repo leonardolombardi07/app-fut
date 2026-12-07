@@ -11,34 +11,28 @@ import {
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 /*
- * A long list or card grid draws only the rows near what is on screen. It
- * scrolls with whatever scrolls it: the window for a screen, the body of a
- * side panel, a sheet or a panel opened full screen, found from the list
- * itself. The list stays one real <ul> or <ol> of its real items, so its
- * classes, its responsive columns and its semantics do not change: the rows
- * not drawn are padding above and below, set on the element because it is a
- * measurement. Columns are read from the grid the CSS lays out, never
- * repeated in code.
+ * The list stays one real <ul> or <ol> of its real items, so its classes,
+ * responsive columns and semantics do not change: the rows not drawn are
+ * padding, set on the element because it is a measurement. Columns are read
+ * from the grid the CSS lays out, never repeated in code.
  */
 
 /** Rows drawn beyond each edge, so a fast scroll or a Tab to the next card meets one. */
 const overscan = 2
 
-/** Where a list was, by its key, so going back lands on the same cards. */
+/** By list key, so going back lands on the same cards. */
 const snapshots = new Map<string, { lanes: number; items: VirtualItem[] }>()
 
 type Scroller = { kind: 'window' } | { kind: 'element'; element: HTMLElement }
 
 type Layout = {
-  /** Cards per row, as the grid lays them out. */
   lanes: number
-  /** Pixels between rows. */
   gap: number
   /** Where the list starts inside what scrolls it. */
   margin: number
 }
 
-/** What is drawn: items `start` to `end` (exclusive), and the room of the rest. */
+/** `end` exclusive. */
 type Drawn = { start: number; end: number; before: number; after: number }
 
 type Handle = {
@@ -47,9 +41,9 @@ type Handle = {
 }
 
 /**
- * The nearest ancestor that scrolls the list vertically, else the window. An
- * ancestor that only scrolls sideways also computes `overflow-y: auto`, so it
- * must actually overflow: call this with the list already as tall as its rows.
+ * An ancestor that only scrolls sideways also computes `overflow-y: auto`, so
+ * it must actually overflow: call this with the list already as tall as its
+ * rows.
  */
 function scrollerOf(element: HTMLElement): Scroller {
   for (let node = element.parentElement; node; node = node.parentElement) {
@@ -174,12 +168,8 @@ function create(
 }
 
 /**
- * Windows a list of `count` items. Give `ref` to the <ul> or <ol> and draw
- * only items `start` to `end`, in order, as its direct children. `estimate`
- * is a row's usual height in pixels; rows are measured once drawn. A list
- * with a `cacheKey` comes back where it was after navigating away and back.
- *
- * Nothing is drawn until the list is in the page and measured, which happens
+ * Give `ref` to the <ul> or <ol> and draw only items `start` to `end`, in
+ * order, as its direct children. Nothing is drawn until the list is measured,
  * before the first paint: cards drawn on a guess would be thrown away.
  */
 export function useVirtualList({
@@ -202,13 +192,10 @@ export function useVirtualList({
   useLayoutEffect(() => {
     latest.current = { count, lanes, estimate }
   })
-  /* What had focus inside the list, so focus is not dropped when that card scrolls away. */
+  /* So focus is not dropped when that card scrolls away. */
   const focused = useRef<Element>(undefined)
   const listOf = useRef<HTMLElement>(undefined)
-  /*
-   * The first card of each drawn row, by row, and what watches its size:
-   * cards in a row stretch to its height, so one card measures the row.
-   */
+  /* Cards in a row stretch to its height, so its first card measures the row. */
   const rowOf = useRef(new Map<Element, number>())
   const sizes = useRef<ResizeObserver>(undefined)
   const scrolledBy = useRef<Scroller>(undefined)
@@ -216,7 +203,6 @@ export function useVirtualList({
   const sync = useCallback(() => {
     const current = handle.current
     if (current === undefined) return
-    /* Before the drawn rows change, note what has focus inside the list, in case its card goes. */
     const active = document.activeElement
     const holder = listOf.current
     focused.current =
@@ -241,14 +227,10 @@ export function useVirtualList({
     latest.current.lanes = first.lanes
     current.update(latest.current.count, latest.current.estimate, first)
     setLayout(first)
-    /*
-     * Until its rows are drawn the list takes its whole estimated height, so
-     * a list below it, measured next in this same pass, starts where it will.
-     */
+    /* So a list below it, measured next in this same pass, starts where it will. */
     list.style.paddingTop = '0px'
     list.style.paddingBottom = `${String(current.core.getTotalSize())}px`
 
-    /* A row's later changes of size, seen after layout. */
     const rows = rowOf.current
     rows.clear()
     const watcher = new ResizeObserver((entries) => {
@@ -264,7 +246,6 @@ export function useVirtualList({
     current.core._willUpdate()
     sync()
 
-    /* Columns, gaps and where the list starts change with the room it gets and what sits above it. */
     function relayout() {
       if (list === null) return
       const next = layoutOf(list, scroller)
@@ -274,9 +255,8 @@ export function useVirtualList({
     }
     const observer = new ResizeObserver(relayout)
     /*
-     * Whatever grows above the list (another list filling in, a toolbar
-     * wrapping) grows one of its ancestors: watching them catches it. The
-     * page's own frame can keep the viewport's height, so it is not enough.
+     * Whatever grows above the list grows one of its ancestors. The page's own
+     * frame can keep the viewport's height, so watching it is not enough.
      */
     const top = scroller.kind === 'window' ? document.body : scroller.element
     for (
@@ -317,11 +297,7 @@ export function useVirtualList({
     sync()
   }, [count, estimate, layout, sync])
 
-  /*
-   * The padding stands for the rows not drawn. A row new to the page is
-   * measured now, by its first card (cards in a row stretch to its height),
-   * so the page settles before it is painted; then its size is watched.
-   */
+  /* A row new to the page is measured now, so the page settles before it is painted. */
   useLayoutEffect(() => {
     const watcher = sizes.current
     const current = handle.current
@@ -331,9 +307,8 @@ export function useVirtualList({
     }
     if (scroller === undefined) return
     /*
-     * A focused card scrolled out of the drawn rows: the list takes focus
-     * (before measuring, which moves on to new rows), so the next Tab goes on
-     * from the cards on screen, not from the page's top.
+     * A focused card scrolled out: the list takes focus (before measuring), so
+     * the next Tab goes on from the cards on screen, not from the page's top.
      */
     const had = focused.current
     if (had !== undefined && !had.isConnected && document.activeElement === document.body) {

@@ -31,23 +31,23 @@ import { BirthDateField } from './birth-date-field'
 import { Flag, useCountryOptions } from './country'
 import { PlayerPhotoField } from './photo/player-photo-field'
 
-/** `none` is the state before anything was said; it is never offered as an option. */
+/** `none` is never offered as an option. */
 type FootChoice = Foot | 'none'
 
-/** Laid out as the feet are: left on the left, right on the right, both between. */
+/** Laid out as the feet are. */
 const footOrder = ['left', 'both', 'right'] as const satisfies readonly Foot[]
 
 /** Decorative, so not translated. */
 const footEmoji = '🦶'
 
-/** One foot emoji, mirrored for the left so the two point away from each other. */
+/** Mirrored for the left so the two point away from each other. */
 const footMedia: Record<Foot, ReactNode> = {
   left: <span className="inline-block -scale-x-100">{footEmoji}</span>,
   both: '👣',
   right: footEmoji,
 }
 
-/** The facts about a player that are theirs, not a group's. */
+/** Theirs, not a group's. */
 export type Details = Pick<
   Player,
   | 'position'
@@ -63,7 +63,7 @@ export type Details = Pick<
   | 'club'
 >
 
-/** One edit of the details: only the fields it names change, and `null` clears one. */
+/** Only the fields it names change, and `null` clears one. */
 export type DetailsChange = {
   birthDate?: BirthDate | null
   country?: CountryCode | null
@@ -76,10 +76,7 @@ export type DetailsChange = {
   club?: string | null
 }
 
-/**
- * A value typed into a box, kept on leaving it: empty clears it, and what the
- * schema refuses is not kept. The browser's own range check shows why.
- */
+/** Kept on leaving: what the schema refuses is not kept, and the browser's range check shows why. */
 function LeaveField<Value extends string | number>({
   label,
   help,
@@ -94,7 +91,6 @@ function LeaveField<Value extends string | number>({
   onSave,
 }: {
   label: string
-  /** Behind the label's "?". */
   help?: string
   placeholder?: string
   stored: Value | undefined
@@ -132,10 +128,7 @@ function LeaveField<Value extends string | number>({
   )
 }
 
-/**
- * The details as fields, all optional. Controlled: it shows `details` and hands
- * each edit to `onChange`. Boxes that are typed into hand theirs over on leaving.
- */
+/** Controlled. Boxes that are typed into hand theirs over on leaving. */
 export function DetailsFields({
   details,
   onChange,
@@ -200,7 +193,6 @@ export function DetailsFields({
         />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Someone who uses both feet has no weak one. */}
         {details.foot === 'both' ? null : (
           <Rating
             label={intl.formatMessage({ id: 'details.weakFoot' })}
@@ -321,7 +313,7 @@ export function DetailsFields({
   )
 }
 
-/** The player's own facts, or the organizer's to fill in for a guest. Saved as they are edited. */
+/** Saved as they are edited. */
 export function DetailsEditor({ player }: { player: Player }) {
   const intl = useIntl()
   return (
@@ -334,7 +326,6 @@ export function DetailsEditor({ player }: { player: Player }) {
         />
       </p>
       <PlayerPhotoField player={player} />
-      {/* The name the group sees comes first: it is the one shown everywhere. */}
       <LeaveField
         type="text"
         label={intl.formatMessage({ id: 'person.displayName' })}
@@ -357,7 +348,7 @@ export function DetailsEditor({ player }: { player: Player }) {
           maxLength={40}
           testId="details-first-name"
           onSave={(firstName) => {
-            /* A first name is never cleared: leaving it empty keeps the one there. */
+            /* A first name is never cleared. */
             if (firstName !== null) void updatePlayerDetails({ playerId: player.id, firstName })
           }}
         />

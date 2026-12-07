@@ -13,7 +13,6 @@ import { useVirtualList } from '../virtual-list'
 /** A line's usual height in pixels, before it is measured. */
 const lineHeight = 66
 
-/** The feed drawn as one list: a month's heading, then its lines. */
 type Line =
   { kind: 'month'; key: string; month: string } | { kind: 'item'; key: string; item: FeedItem }
 
@@ -29,7 +28,7 @@ function iconOf(item: FeedItem) {
   }
 }
 
-/** Who paid, under the title: "Pedro pagou R$ 180,00", "O caixa bancou", "Mensalistas - 16 pessoas". */
+/** Who paid, under the title: "Pedro pagou R$ 180,00", "O caixa bancou". */
 function Subtitle({
   item,
   nameOf,
@@ -91,7 +90,6 @@ function Subtitle({
   }
 }
 
-/** What the line means for the viewer: their part, or what comes back to them. */
 function Effect({ item, viewer }: { item: FeedItem; viewer: Party }) {
   const format = useFormat()
   const effect = itemEffect(item, viewer)
@@ -171,9 +169,8 @@ function Row({
           <Icon aria-hidden="true" className="size-5" />
         </span>
         {/*
-         * Two lines, each with its own right-hand side: the title shares its
-         * line with the amount only, so a narrow row ellipsizes the name and
-         * never the money, and what it means for the viewer sits under it.
+         * The title shares its line with the amount only, so a narrow row
+         * ellipsizes the name and never the money.
          */}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
@@ -218,7 +215,6 @@ function Row({
   )
 }
 
-/** The caixa's activity, newest first, by month. A row opens the entry. */
 export function Feed({
   items,
   viewer,
@@ -235,16 +231,14 @@ export function Feed({
   nameOf: NameOf
   describe: (item: FeedItem) => string
   contextOf: (item: FeedItem) => string | undefined
-  /** The fees marked as paid. */
   paid: ReadonlySet<LedgerEntryId>
   onOpen: (item: FeedItem) => void
   /** By month, with headers. The summary shows a few lines without them. */
   grouped?: boolean
-  /** A row's "more" menu, such as reversing it, where the caixa offers one. */
   menu?: (item: FeedItem, title: string) => ReactNode
 }) {
   const monthName = useMonthName()
-  /* One list of month headings and lines, drawn near the screen only: a long-running group's history is years of lines. */
+  /* Drawn near the screen only: a long-running group's history is years of lines. */
   const lines = useMemo(
     (): readonly Line[] =>
       grouped

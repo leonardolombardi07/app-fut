@@ -25,9 +25,8 @@ import { scoreColumnOf } from './filters'
 import { RowMenu, rowActionsOf } from './row-actions'
 
 /*
- * The table's people as a list: one line a player, a face, a name and a big
- * number. The rows come from the same TanStack table, so switching views
- * keeps the search, filters and order.
+ * The rows come from the same TanStack table, so switching views keeps the
+ * search, filters and order.
  */
 
 /** What the list can be put in order by, with no column headers to press. */
@@ -40,11 +39,7 @@ const orders: readonly { id: string; info: ColumnInfo }[] = [
   { id: 'player', info: { kind: 'player' } },
 ]
 
-/**
- * The list's order, as the table's first sort: scores best first, names A to
- * Z. An order the table set from a column the list does not offer (age, say)
- * still shows its name.
- */
+/** An order the table set from a column the list does not offer (age, say) still shows its name. */
 export function SortMenu({
   sorting,
   onSortingChange,
@@ -52,7 +47,6 @@ export function SortMenu({
 }: {
   sorting: SortingState
   onSortingChange: (sorting: SortingState) => void
-  /** The name of any column, for an order set in the table. */
   labelOfColumn: (id: string) => string
 }) {
   const intl = useIntl()
@@ -95,9 +89,9 @@ export function SortMenu({
 }
 
 /**
- * The rows of a page as a list. The whole line is the way in (`onPress`): the
- * player beside the list from tablet width, the actions sheet on a phone.
- * Beside it, where there is a pointer to aim with, the table's own menu.
+ * The whole line is the way in (`onPress`): the player beside the list from
+ * tablet width, the actions sheet on a phone. Beside it, where there is a
+ * pointer to aim with, the table's own menu.
  */
 export function RosterList({
   rows,
@@ -198,11 +192,7 @@ export function RosterList({
   )
 }
 
-/**
- * What can be done about a player, pressed in the list on a phone: the same
- * things as the table's row menu, as big lines, and the player's whole
- * profile from the footer.
- */
+/** The same things as the table's row menu, and the player's whole profile from the footer. */
 export function ActionsSheet({
   open,
   onOpenChange,

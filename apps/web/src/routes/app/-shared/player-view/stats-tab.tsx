@@ -30,7 +30,6 @@ function Tile({
   value: string
   detail?: ReactNode
   testId: string
-  /** Opens the games it counts beside the screen. */
   onOpen?: ((event: MouseEvent) => void) | undefined
 }) {
   const body = (
@@ -60,13 +59,9 @@ function Tile({
   )
 }
 
-/** What the tab reads: the whole history, narrowed by its filters. */
 type View = Omit<StatsView, 'allTime'>
 
 /**
- * What the player did in the group: totals, rates and the days they played.
- * Peladas and the group's championships both count, narrowed by the same
- * filters as the group's statistics: which peladas, championships and weekdays.
  * Unfiltered it reads the profile's own projection (`whole`), so opening the
  * tab computes nothing again; only a filter projects anew.
  */
@@ -79,7 +74,6 @@ export function StatsTab({
   playerId: PlayerId
   groupId: GroupId
   insights: GroupInsights
-  /** The player's whole history in the group, as the profile computed it. */
   whole: View
 }) {
   const [sources, setSources] = useState<Sources>(allSources)
@@ -96,7 +90,6 @@ export function StatsTab({
   )
 }
 
-/** The tab with some peladas, championships or weekdays left out. */
 function Filtered({
   playerId,
   groupId,
@@ -135,10 +128,7 @@ function Body({
   const row = stats.players.get(playerId)
   const openSide = useOpenSide()
   const backFrom = useBackToPlayer(playerId)
-  /**
-   * A number with games behind it opens them beside the screen. From the
-   * player's panel they take its place, with the way back to the player.
-   */
+  /* From the player's panel the games take its place, with the way back to the player. */
   function openOf(id: string, label: string, filter: HistoryFilter) {
     if (openSide === undefined || row === undefined || row.games === 0) return undefined
     const counted = row
@@ -176,7 +166,6 @@ function Body({
       />
     )
   }
-  /** A tile for a statistic of the catalog, written as the table writes it. */
   function metricTile(id: MetricId, detail?: ReactNode, filter: HistoryFilter = 'all') {
     const metric = metrics[id]
     const label = intl.formatMessage({ id: metric.label })
@@ -191,7 +180,7 @@ function Body({
     )
   }
   const timed = row?.timedGames ?? 0
-  /* Whether championships are counted at all, for the tiles that only one of them has. */
+  /* Whether peladas and championships are counted at all, for the tiles that only one of them has. */
   const withSessions = sources.sessions.kind !== 'none'
   const withCompetitions = hasCompetitions && sources.competitions.kind !== 'none'
 

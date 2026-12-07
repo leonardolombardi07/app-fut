@@ -6,11 +6,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import { MediaCard, type CardText, type NoteCounts } from './media-card'
 
-/**
- * A row of media cards that scrolls sideways: a finger swipes it, a mouse
- * uses the arrows at its ends, which show only while there is more that way.
- * Cards snap, so a swipe never stops on half a card.
- */
 export function MediaRail({
   media,
   textOf,
@@ -21,7 +16,6 @@ export function MediaRail({
   media: readonly Media[]
   textOf: CardText
   notes: NoteCounts
-  /** Names the row for a screen reader. */
   label: string
   /** A last tile, such as the way to add more. */
   after?: ReactNode

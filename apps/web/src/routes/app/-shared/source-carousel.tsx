@@ -4,12 +4,8 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 
 /**
- * A titled row of cards to start from that scrolls sideways: a finger swipes
- * it, and from tablet width up the < and > beside the title page through it
- * for a mouse, a keyboard or anyone who does not know a row can swipe. The
- * arrows show only while the row overflows, and each is off at its end. There
- * is never a bar: on a phone the cut-off card says there is more, and wider
- * the arrows do the bar's job.
+ * There is never a scroll bar: on a phone the cut-off card says there is
+ * more, and wider the arrows do the bar's job.
  */
 export function SourceCarousel({
   title,
@@ -17,7 +13,7 @@ export function SourceCarousel({
   children,
 }: {
   title: ReactNode
-  /** How many cards: the overflow is measured again when it changes. */
+  /** The overflow is measured again when it changes. */
   count: number
   children: ReactNode
 }) {

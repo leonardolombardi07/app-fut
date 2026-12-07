@@ -26,7 +26,6 @@ import { isDated, type DatedDay } from './occasion'
 import { type DayRange } from './overview'
 import { Sparkline } from './sparkline'
 
-/** What one player's days are measured by. */
 type Measure =
   'presence' | 'games' | 'won' | 'pointsRate' | 'goals' | 'assists' | 'minutes' | 'goalsPerGame'
 const playerMeasures: readonly Measure[] = [
@@ -70,9 +69,8 @@ function sum(played: Played, pick: (mine: PlayerDay) => number): number {
 }
 
 /**
- * The player's measure on a date they played, `null` where the logging cannot
- * say. A day with no lineup has no games, so games, wins and goals per game
- * are unknown there rather than zero.
+ * A day with no lineup has no games, so games, wins and goals per game are
+ * unknown there rather than zero.
  */
 function measureOf(played: Played, measure: Measure): number | null {
   const games = sum(played, (mine) => mine.games)
@@ -107,7 +105,6 @@ function measureOf(played: Played, measure: Measure): number | null {
   }
 }
 
-/** The player's number for the whole period, `null` where the logging cannot say. */
 function totalOf(row: PlayerStats, measure: Measure): number | null {
   switch (measure) {
     case 'presence':
@@ -130,10 +127,9 @@ function totalOf(row: PlayerStats, measure: Measure): number | null {
 }
 
 /**
- * A date the player did not play. Missed only on a pelada whose head count is
- * known (presence marked or every lineup logged): a championship's games are
- * not theirs to miss, and a few scorers say nothing about who else was there.
- * `undefined`: nothing to show for them that day.
+ * Missed only on a pelada whose head count is known: a championship's games
+ * are not theirs to miss, and a few scorers say nothing about who else was
+ * there.
  */
 function absenceOf(list: readonly DatedDay[]): HeatValue | undefined {
   const peladas = list.filter((day) => day.occasion.kind === 'session')
@@ -141,7 +137,6 @@ function absenceOf(list: readonly DatedDay[]): HeatValue | undefined {
   return peladas.some((day) => day.players !== null) ? { kind: 'missed' } : { kind: 'unknown' }
 }
 
-/** One player's days, as the group's "Dia a dia" shows the group's, with the days they missed. */
 export function PlayerDays({
   stats,
   playerId,
@@ -151,7 +146,6 @@ export function PlayerDays({
   stats: GroupStats
   playerId: PlayerId
   range: DayRange
-  /** Where a day opened from here leads back to, e.g. the player's panel. */
   backFrom?: BackFrom
 }) {
   const intl = useIntl()
@@ -162,7 +156,6 @@ export function PlayerDays({
   const row = stats.players.get(playerId)
   const openDay = useOpenDay(stats.days, backFrom)
 
-  /* Each date's days, oldest first, and what the player did on each. */
   const dates = useMemo(() => {
     const byDate = new Map<string, DatedDay[]>()
     for (const day of stats.days.filter(isDated)) {
@@ -266,7 +259,6 @@ export function PlayerDays({
     return { cells, bars }
   }, [dates, measure, intl, format])
 
-  /* Each measure's period number and its trend, one point per date played. */
   const trends = useMemo(
     () =>
       playerMeasures.map((id) => ({
@@ -312,11 +304,7 @@ export function PlayerDays({
             <FormattedMessage id="stats.player.days.hint" />
           </p>
         </div>
-        {/*
-         * The period's numbers with how they went day by day, as the group's
-         * overview shows the group's; each also picks what the calendar and
-         * the bars below are measured by.
-         */}
+        {/* Each number also picks what the calendar and the bars below are measured by. */}
         <ul
           className="grid grid-cols-2 gap-2 @xl:grid-cols-4 @6xl:grid-cols-8"
           aria-label={intl.formatMessage({ id: 'stats.measure' })}
@@ -348,7 +336,7 @@ export function PlayerDays({
             </li>
           ))}
         </ul>
-        {/* What the numbers above re-measure: brought into view when one is pressed. */}
+        {/* Brought into view when a number above is pressed. */}
         <div ref={days} className="scroll-mt-4">
           <DaysLayout
             calendar={

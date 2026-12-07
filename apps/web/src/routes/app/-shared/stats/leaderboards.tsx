@@ -22,7 +22,7 @@ import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
 import { daysSample, type Sample } from './sample'
 
-/** The boards, in the order they are shown: the headline numbers first. */
+/** In the order they are shown: the headline numbers first. */
 const boards: readonly MetricId[] = [
   'goals',
   'assists',
@@ -45,7 +45,6 @@ const boards: readonly MetricId[] = [
   'bestGoals',
 ]
 
-/** Rows a board lists before it is cut. */
 const shownRows = 5
 
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
@@ -66,7 +65,7 @@ function Place({ place }: { place: number }) {
   )
 }
 
-/** One line of a board: the whole line opens the player's statistics. */
+/** The whole line opens the player's statistics. */
 function Line({
   place,
   player,
@@ -159,7 +158,6 @@ function Board({
 
   return (
     <Card className="flex flex-col gap-2 p-2" data-testid={`board-${metricId}`}>
-      {/* The whole header opens the complete ranking beside the page. */}
       <h3>
         <button
           type="button"
@@ -205,7 +203,7 @@ function Board({
   )
 }
 
-/** The pairs that won most together; ties share a place. */
+/** Ties share a place. */
 function PairsBoard({
   pairs,
   players,
@@ -288,10 +286,7 @@ function PairsBoard({
   )
 }
 
-/**
- * The top five of every statistic the data can say, as cards. A board with
- * nobody on it is left out, and what is missing is explained below.
- */
+/** A board with nobody on it is left out. */
 export function Leaderboards({
   stats,
   players,

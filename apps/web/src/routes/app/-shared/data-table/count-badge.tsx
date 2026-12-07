@@ -1,11 +1,7 @@
 import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 
-/**
- * How many a list shows, as a small badge instead of a line of its own: the
- * total, or what is shown of it while something filters. The sentence it
- * stands for is its tooltip and what a screen reader hears as it changes.
- */
+/** The sentence it stands for is its tooltip and what a screen reader hears as it changes. */
 export function CountBadge({
   shown,
   total,
@@ -14,7 +10,7 @@ export function CountBadge({
 }: {
   shown: number
   total: number
-  /** The whole count in words, such as "12 de 54 pessoas". */
+  /** "12 de 54 pessoas". */
   sentence: string
   testId: string
 }) {

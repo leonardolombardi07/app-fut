@@ -17,12 +17,6 @@ import { colon, space } from '@/lib/punctuation'
 import { SmallChip } from '../data-table/chips'
 import { FilterHelp } from './filter-help'
 
-/*
- * Who one pelada's lists hold, by how many of the day's matches each one
- * played. A day without lineups has no matches to count, so only the "?" is
- * offered there.
- */
-
 /** The filter in a few words, for its button and for a shared card's label. */
 export function dayGamesLabel(intl: IntlShape, filter: DayGamesFilter): string {
   const { min, max } = filter
@@ -166,10 +160,7 @@ export function DayGamesControl({
   )
 }
 
-/**
- * Each end as chips, from everyone up to the most anyone played. Picking one
- * end past the other lets the other go, so the range never runs backwards.
- */
+/** Picking one end past the other lets the other go, so the range never runs backwards. */
 function Options({
   stats,
   filter,

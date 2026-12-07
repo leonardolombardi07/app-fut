@@ -6,13 +6,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 
-/**
- * The question before deleting something: a small centred dialog (a sheet
- * with no body), its consequences in the description and the answers in the
- * footer. `blocked` says why it cannot be done now; the answer is then only
- * to keep it. The confirm button waits for the server: a deletion is never
- * optimistic.
- */
+/** The confirm button waits for the server: a deletion is never optimistic. */
 export function ConfirmDelete({
   open,
   onOpenChange,
@@ -28,7 +22,7 @@ export function ConfirmDelete({
   title: string
   /** What goes with it, what stays, and whether it can be undone. */
   description: string
-  /** The confirm button's text, the action itself ("Excluir pelada"). */
+  /** The action itself ("Excluir pelada"). */
   confirm: string
   /** Why it cannot be deleted now, instead of the description. */
   blocked?: string | undefined
@@ -81,10 +75,6 @@ export function ConfirmDelete({
   )
 }
 
-/**
- * The "more" button of a screen's header, or of a card or row, for what is
- * done rarely, such as deleting the thing it is about.
- */
 export function MoreMenu({
   children,
   testId,
@@ -93,7 +83,7 @@ export function MoreMenu({
 }: {
   children: ReactNode
   testId: string
-  /** Names the thing, where several sit side by side (a list of cards). */
+  /** Names the thing, where several sit side by side. */
   label?: string
   className?: string
 }) {
@@ -115,7 +105,6 @@ export function MoreMenu({
   )
 }
 
-/** The menu item that opens the question. */
 export function DeleteItem({
   label,
   onSelect,

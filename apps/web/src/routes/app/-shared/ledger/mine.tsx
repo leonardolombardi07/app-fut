@@ -8,8 +8,8 @@ import { type NameOf } from './parties'
 import { type PaymentTarget } from './payment-sheet'
 
 /**
- * A player's own position and the payments that settle it. A member records
- * only what they paid another player; paying the pot is the organizers' to mark.
+ * Paying the pot is the organizers' to mark; paying another player, the
+ * viewer's if they may record their own.
  */
 export function Mine({
   viewer,

@@ -13,13 +13,8 @@ import { type LinkProps } from '@tanstack/react-router'
 import { type IntlShape } from 'react-intl'
 import { minuteText } from '@/lib/punctuation'
 
-/*
- * What the media screens need to know of where they are: a pelada or a
- * championship. Each builds its scope from its own data, so the gallery, the
- * viewer and the upload sheet never read a session or a competition.
- */
+/* Each place builds its scope from its own data, so the media screens never read a session or a competition. */
 
-/** A line of play a media item can point at, in words. */
 export type LineChoice = {
   id: MatchEventId
   /** "Gol de Ana" */
@@ -29,35 +24,30 @@ export type LineChoice = {
   type: PlayEvent['type']
 }
 
-/** A match a media item can be from. */
 export type MatchChoice = {
   id: MatchId
   /** "Partida 3", "Rodada 2" */
   name: string
-  /** "Azul 2 x 1 Verde": the teams and the score, or the teams alone before it is played. */
+  /** "Azul 2 x 1 Verde", or the teams alone before it is played. */
   summary: string
-  /** Its lines of play, in order. */
   lines: readonly LineChoice[]
   /** Who was on the pitch, to name in a photo of it. */
   players: readonly PlayerId[]
-  /** Its page, when it has one. */
   link: LinkProps | undefined
 }
 
 export type MediaScope = {
   groupId: GroupId
   context: MediaContext
-  /** Matches media can point at, in the order they were played. */
+  /** In the order they were played. */
   matches: readonly MatchChoice[]
-  /** Everyone who may be named in a photo here, adults only. */
+  /** Adults only. */
   people: readonly PlayerId[]
-  /** A person's name as the group calls them. */
   nameOf: (id: PlayerId) => string
   viewerId: PlayerId
   standing: Standing
 }
 
-/** A line of play in a few words, for a chip or a list of choices. */
 export function lineChoice(
   intl: IntlShape,
   nameOf: (id: PlayerId) => string,
@@ -111,7 +101,7 @@ export function lineChoice(
   }
 }
 
-/** A match's lines that footage can show: everything but substitutions. */
+/** Everything but substitutions. */
 export function lineChoices(
   intl: IntlShape,
   nameOf: (id: PlayerId) => string,
@@ -122,7 +112,7 @@ export function lineChoices(
     .map((event) => lineChoice(intl, nameOf, event))
 }
 
-/** "1:05", or "1:02:03" past an hour: a moment of a video. */
+/** "1:05", or "1:02:03" past an hour. */
 export function clockOf(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
   const hours = Math.floor(total / 3600)

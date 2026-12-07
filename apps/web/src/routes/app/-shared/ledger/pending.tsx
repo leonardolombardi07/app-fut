@@ -1,10 +1,7 @@
 import { FormattedMessage } from 'react-intl'
 import { useFormat } from '@/lib/format'
 
-/**
- * What is still missing somewhere, in the status colours: amber while money
- * is owed, green once it is all paid. Always in words too, never colour alone.
- */
+/** Always in words too, never colour alone. */
 export function Pending({ amount }: { amount: number }) {
   const format = useFormat()
   return amount > 0 ? (

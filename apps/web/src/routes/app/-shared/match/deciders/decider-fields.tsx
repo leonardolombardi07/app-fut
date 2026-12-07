@@ -29,11 +29,7 @@ const sidesInOrder: readonly Side[] = ['home', 'away']
 
 /**
  * What settled a level game, written down afterwards (design/match-deciders.md
- * section 3.4): extra time and its goals, the shoot-out's score ("Penaltis
- * 4 x 3" is the whole entry for most), its kicks one by one, or only who went
- * through. It holds a draft and writes nothing: the sheet's save sends it.
- * Collapsed to one chip until opened, or open by itself when the rule
- * expects it on a level score.
+ * 3.4). It holds a draft and writes nothing: the sheet's save sends it.
  */
 export function DeciderFields({
   draft,
@@ -50,7 +46,6 @@ export function DeciderFields({
 }: {
   draft: DeciderDraft
   onChange: (next: DeciderDraft) => void
-  /** The game's score, as typed or as logged. */
   score: Score
   /** What the game settles is level with that score: a shoot-out or a call means something. */
   level: boolean
@@ -344,7 +339,6 @@ export function DeciderFields({
   )
 }
 
-/** The board in draft mode, with the score its kicks add up to and the way back to the score alone. */
 function DraftBoard({
   settle,
   kickStyle: style,

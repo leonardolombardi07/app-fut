@@ -4,14 +4,10 @@ import { Sheet } from '@/components/ui/sheet'
 import { useBonds, usePlayers, type GroupInsights } from '@/lib/data'
 import { TieEditor } from './tie-editor'
 
-/**
- * Where the ties come from: a screen that already knows them (the board), or
- * its insights, read into ties only while the sheet is open.
- */
+/** `insights` are read into ties only while the sheet is open. */
 export type TiesSource =
   { kind: 'bonds'; bonds: Bonds } | { kind: 'insights'; insights: GroupInsights }
 
-/** One player's ties, edited in a sheet: from the board's menu and the players table's. */
 export function TiesSheet({
   groupId,
   playerId,
@@ -20,10 +16,9 @@ export function TiesSheet({
   onClose,
 }: {
   groupId: GroupId
-  /** Who the sheet is about; `undefined` closes it. */
+  /** `undefined` closes it. */
   playerId: PlayerId | undefined
   source: TiesSource
-  /** The people of the pelada it is opened from: they come first. */
   first?: readonly PlayerId[] | undefined
   onClose: () => void
 }) {

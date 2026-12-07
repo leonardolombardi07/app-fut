@@ -47,7 +47,6 @@ import { useTeamName } from '@/lib/team-label'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
-/* "Adicionar jogador" under a pitch and in the people waiting, quiet as the board's column foot. */
 const addClass =
   'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted hover:text-text md:min-h-10'
 
@@ -87,7 +86,6 @@ const keyOf = {
   waiting: 'waiting',
 }
 
-/** Every place something can be dropped right now, by key. */
 function targetsOf(
   teams: readonly TeamSheet[],
   waiting: readonly PlayerId[],
@@ -112,12 +110,10 @@ function targetsOf(
 }
 
 /**
- * Lineups on the grass, with their benches and who waits. Here a drop is about
- * places: onto a free one to take it, onto a player to trade, onto the grass
- * to stand there. Editing, people stand where they are put, and the formation
- * follows the zones they stand in. Drag; or tap a player and then where they
- * go; or tap a free place and then who takes it; or, with a player selected,
- * the arrow keys: all end in the same domain move.
+ * People stand where they are put, and the formation follows the zones they
+ * stand in. Drag; or tap a player and then where they go; or tap a free place
+ * and then who takes it; or, with a player selected, the arrow keys: all end
+ * in the same domain move.
  */
 export function LineupEditor<Team extends TeamSheet>({
   teams,
@@ -151,12 +147,8 @@ export function LineupEditor<Team extends TeamSheet>({
   bonds: Bonds
   /** For the lenses. Without it a marker shows the score and there is no menu. */
   insights?: GroupInsights | undefined
-  /** Each team's size and formation are edited here too. */
   shapes?: boolean
-  /**
-   * With `shapes`, in place of a team's size and formation under its pitch,
-   * such as the formations its team keeps. `undefined` keeps the plain ones.
-   */
+  /** With `shapes`, in place of a team's size and formation under its pitch. */
   teamShape?: ((team: Team, change: (lineup: Lineup) => void) => ReactNode) | undefined
   /** Chosen outside, as in a toolbar. Without it the editor has its own menu. */
   lens?: Lens
@@ -164,15 +156,10 @@ export function LineupEditor<Team extends TeamSheet>({
   onEdit: ((edit: Edit<Team>) => void) | undefined
   /** Who stands out, from the board's filter: the others fade, as places cannot hide. */
   matches?: ((playerId: PlayerId) => boolean) | undefined
-  /** Teams out of sight, from the board's filter. */
   hiddenTeams?: ReadonlySet<TeamId> | undefined
-  /** What a team can do, in the bar over its pitch. */
   teamMenu?: ((team: Team) => ReactNode) | undefined
-  /** In place of a team's badge over its pitch, such as its colours to edit. */
   teamBadge?: ((team: Team) => ReactNode) | undefined
-  /** In place of a team's formation over its pitch, such as a control to change it. */
   teamFormation?: ((team: Team) => ReactNode) | undefined
-  /** In place of a team's name over its pitch, such as a link to its page. */
   teamName?: ((team: Team) => ReactNode) | undefined
   /** The session these teams play: with it, a selected player can be compared with another. */
   sessionId?: SessionId | undefined
@@ -181,24 +168,15 @@ export function LineupEditor<Team extends TeamSheet>({
    * first, with the full one in the panel a tap away. Off: straight to the panel.
    */
   quickCompare?: boolean
-  /** More about the selected player, such as how their place suits them. */
   selectionNote?: ((pick: BoardPick) => ReactNode) | undefined
-  /** Opens the list of who is going, from the people waiting, as the board's Quadro does. */
+  /** Opens the list of who is going, from the people waiting. */
   onParticipants?: (() => void) | undefined
-  /** Who "Adicionar jogador" under a pitch, or among the people waiting, can add, as on the Quadro. */
   adding?: BoardAdding | undefined
   /** On the waiting area and the pitches, such as the board's zoom. */
   contentClass?: string | undefined
-  /**
-   * Who waits stays within reach of every pitch (`WaitingDock`): pinned over
-   * the pitches where the editor is narrow, a column beside them where it is
-   * wide. For a board of several teams; one team in focus has them beside it.
-   */
+  /** Who waits in a `WaitingDock`, for a board of several teams; one team in focus has them beside it. */
   dock?: boolean
-  /**
-   * Something floating over the editor's foot on a phone, such as an actions
-   * button. Out of the way while a selection's bar is there.
-   */
+  /** Floats over the editor's foot on a phone; out of the way while a selection's bar is there. */
   floating?: ReactNode
 }) {
   const intl = useIntl()
@@ -209,11 +187,10 @@ export function LineupEditor<Team extends TeamSheet>({
   const [tappedPlace, setTappedPlace] = useState<{ teamId: TeamId; index: number }>()
   /* The selected player waits for whom to be compared with. */
   const [comparing, setComparing] = useState(false)
-  /* Whom the selected player is compared with in the selection, lightly. */
   const [versus, setVersus] = useState<{ of: PlayerId; with: PlayerId }>()
   const peek = usePeek()
   const [ownLens, setLens] = useState<Lens>('rating')
-  /* This person's view of who waits: folded away, the pitches have the room. Never saved. */
+  /* This person's view of who waits. Never saved. */
   const [waitingOpen, setWaitingOpen] = useState(true)
   const waitingListId = useId()
   const lens = shownLens ?? ownLens
@@ -272,12 +249,12 @@ export function LineupEditor<Team extends TeamSheet>({
   }
 
   /**
-   * Put someone at a spot on a team's half. Placed by tap or by arrows, the
-   * selection stays, so arrows can carry on. Dropped there by a drag, nobody
-   * is left selected: a selection hides "Adicionar jogador" and turns the next
-   * tap into a move, which nobody who only dragged asked for.
-   * Someone who cannot stand there (the team is full, so they would join its
-   * bench; or the line is crowded) is dropped on the team instead.
+   * Placed by tap or by arrows, the selection stays, so arrows can carry on.
+   * Dropped there by a drag, nobody is left selected: a selection hides
+   * "Adicionar jogador" and turns the next tap into a move, which nobody who
+   * only dragged asked for. Someone who cannot stand there (the team is full,
+   * so they would join its bench; or the line is crowded) is dropped on the
+   * team instead.
    */
   function stand(pick: BoardPick, teamId: TeamId, spot: Spot, by: 'tap' | 'drag' = 'tap'): void {
     if (!onEdit) return
@@ -291,7 +268,6 @@ export function LineupEditor<Team extends TeamSheet>({
     onEdit(edit)
   }
 
-  /* One team in focus keeps who waits beside it: there is nothing to scroll past. */
   const docked = dock && !focused
 
   /* The box each team's spots are measured in. */
@@ -368,7 +344,6 @@ export function LineupEditor<Team extends TeamSheet>({
       return
     }
     setVersus(undefined)
-    /* A free place is waiting for someone: this is who takes it. */
     if (awaited) {
       apply(pick, awaited.key)
       return
@@ -471,7 +446,6 @@ export function LineupEditor<Team extends TeamSheet>({
         {label}
       </button>
     ) : editable ? (
-      /* Nobody in hand: the place is chosen first, and the next person tapped takes it. */
       <button
         type="button"
         data-drop={key}
@@ -530,13 +504,8 @@ export function LineupEditor<Team extends TeamSheet>({
     )
   }
 
-  /*
-   * Many waiting, unfolded and not beside one team: on a wide board they get a
-   * column of their own beside the pitches, so neither pushes the other away.
-   */
   const beside = !docked && !focused && waitingOpen && waiting.length >= besideFrom
 
-  /* Where the people waiting come from, beside their heading: named, so it is found. */
   const participants =
     onParticipants === undefined ? null : (
       <Button
@@ -551,7 +520,6 @@ export function LineupEditor<Team extends TeamSheet>({
       </Button>
     )
 
-  /** "Adicionar jogador" for a team, or for the people waiting (`null`). */
   function addTo(column: TeamId | null, testId: string) {
     if (adding === undefined || picked || !addingOffers(adding, column)) return null
     return (
@@ -567,7 +535,6 @@ export function LineupEditor<Team extends TeamSheet>({
     )
   }
 
-  /* Nobody waiting: one quiet line that still takes a drop. */
   const waitingArea = docked ? (
     waiting.length > 0 || editable ? (
       <WaitingDock
@@ -631,11 +598,7 @@ export function LineupEditor<Team extends TeamSheet>({
           {participants}
         </div>
       ) : (
-        /*
-         * Folded, it is still where a player is dropped to take them off a
-         * team. In the narrow column beside the pitches the button goes
-         * under the count instead of squeezing it.
-         */
+        /* Folded, it is still where a player is dropped to take them off a team. */
         <div className="flex flex-wrap items-center gap-1">
           <h3 className="min-w-28 flex-1 text-sm font-semibold">
             <button
@@ -669,10 +632,7 @@ export function LineupEditor<Team extends TeamSheet>({
             'mt-2 grid gap-1',
             focused
               ? 'grid-cols-4 @xl:grid-cols-3'
-              : /*
-                 * Sized by its own width, beside the pitches or above them,
-                 * and never taller than a few rows: the pitches stay in sight.
-                 */
+              : /* Never taller than a few rows: the pitches stay in sight. */
                 'max-h-60 grid-cols-3 overflow-y-auto @xs/waiting:grid-cols-4 @xl/waiting:grid-cols-8 @5xl/waiting:grid-cols-12',
             beside && '@4xl:max-h-160',
           )}
@@ -723,12 +683,10 @@ export function LineupEditor<Team extends TeamSheet>({
       >
         {focused ? null : waitingArea}
 
-        {/* Its own container: beside who waits, the pitches lay out by the room left. */}
         <div className="@container min-w-0 flex-1">
           <div
             className={cn(
               'grid grid-cols-1 items-start gap-3',
-              /* Focused: the pitch takes two thirds, its bench and who waits the rest. */
               focused
                 ? '@xl:grid-cols-3'
                 : shown.length === 2

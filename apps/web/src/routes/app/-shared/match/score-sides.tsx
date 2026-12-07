@@ -6,7 +6,6 @@ import { NumberInput } from '@/components/ui/number-input'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 
-/** One team's half of the score, in the words of whoever asks for it. */
 export type SideScore = {
   name: string
   colours?: readonly string[] | undefined
@@ -15,21 +14,15 @@ export type SideScore = {
   /** As low as the minus goes, e.g. the goals that already have a scorer. */
   min: number
   max: number
-  /** Name of the minus button, e.g. "One goal fewer for Azul". */
   decreaseLabel: string
   increaseLabel: string
   testId?: string
 }
 
 /**
- * The score of a match being typed in: both teams side by side at every
- * width, each with its badge, its name and its goals one tap at a time. Used
- * wherever a result is entered after the fact, so it knows no message of its
- * own: every label comes from the caller.
- *
- * With `shown`, a narrow container has room for one team's details only: the
- * names then become a switch that says which team's are below. From a wide
- * container both are shown and the names are plain text again.
+ * Every label comes from the caller. With `shown`, a narrow container has
+ * room for one team's details only: the names then become a switch that says
+ * which team's are below.
  */
 export function ScoreSides({
   label,
@@ -38,7 +31,6 @@ export function ScoreSides({
   onChange,
   shown,
 }: {
-  /** Names the pair of counters for assistive technology. */
   label: string
   home: SideScore
   away: SideScore

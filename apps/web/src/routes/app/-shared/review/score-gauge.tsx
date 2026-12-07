@@ -11,16 +11,12 @@ export const bandText: Record<ScoreBand, string> = {
 const radius = 15.5
 const circumference = 2 * Math.PI * radius
 
-/**
- * A logging score as a ring filled to its value, red through yellow to
- * green, with the number in its middle. Decorative: whoever draws it says the
- * score in words beside it or in the control's name.
- */
+/** Decorative: whoever draws it says the score in words beside it or in the control's name. */
 export function ScoreGauge({
   score,
   size = 'sm',
 }: {
-  /** `null`: nothing to judge yet, an empty ring. */
+  /** `null`: nothing to judge yet. */
   score: number | null
   size?: 'sm' | 'lg'
 }) {

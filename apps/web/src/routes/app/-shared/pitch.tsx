@@ -17,15 +17,14 @@ import { cn } from '@/lib/cn'
 export type PitchPlace = {
   index: number
   role: SlotRole
-  /** The zone's position where it stands, in the free layout. */
+  /** The zone's, in the free layout. */
   position: Position
   playerId: PlayerId | null
 }
 
 /*
- * A half of a pitch by where its goal is. `bottom` and `top` are the upright
- * halves. When two halves form a match they may lie down (`data-flat`): the one
- * on top becomes the left one. Full class names, so Tailwind can see them.
+ * By where its goal is. Lying down (`data-flat`), the one on top becomes the
+ * left one. Full class names, so Tailwind can see them.
  */
 const markings = {
   bottom: {
@@ -92,7 +91,7 @@ function Markings({ goal, landscape }: { goal: 'top' | 'bottom'; landscape: bool
   )
 }
 
-/** Sets where an element stands from data, as custom properties its `spot-*` class reads. */
+/** As custom properties its `spot-*` class reads. */
 function useSpot<Element extends HTMLElement>(spot: Partial<Spot>) {
   const ref = useRef<Element>(null)
   useLayoutEffect(() => {
@@ -141,7 +140,7 @@ function LaneEdge({ x }: { x: number }) {
   return <span ref={ref} className="lane-edge border-l border-dashed border-pitch-line" />
 }
 
-/* Each zone's label, at its middle: one row per band, from the back. */
+/* One row per band, from the back. */
 const zoneRows: readonly (readonly Position[])[] = [
   ['leftBack', 'centreBack', 'rightBack'],
   ['leftMidfielder', 'defensiveMidfielder', 'rightMidfielder'],
@@ -169,10 +168,6 @@ function ZoneLabel({ spot, position }: { spot: Spot; position: Position }) {
   )
 }
 
-/**
- * The zones of an upright half, shown while someone places people: where
- * each band and lane begins, and the position each zone is.
- */
 function Zones() {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -189,12 +184,9 @@ function Zones() {
 }
 
 /**
- * One team on its half of a pitch: a row per line of the formation, so no
- * player needs a position in pixels. Once people are placed freely (the
- * lineup has spots), or with `free`, each place stands at its spot instead.
- * The team attacks upwards; `flipped` turns it to face another below it.
- * `landscape` lays the half down, the flipped one on the left. The DOM order
- * is the reading order.
+ * A row per line of the formation; once the lineup has spots, or with `free`,
+ * each place stands at its spot instead. The team attacks upwards; `flipped`
+ * turns it to face another below it. The DOM order is the reading order.
  */
 export function Pitch({
   lineup,
@@ -212,15 +204,14 @@ export function Pitch({
   renderPlace: (place: PitchPlace) => ReactNode
   flipped?: boolean
   landscape?: boolean
-  /** Stand every place at its spot, as when people are being placed. */
   free?: boolean
-  /** Show the zones, while someone places people. Upright only. */
+  /** Upright only. */
   zones?: boolean
-  /** The box spots are measured in, for whoever turns a pointer into a spot. */
+  /** The box spots are measured in. */
   areaRef?: (element: HTMLElement | null) => void
   /** A place shown at another spot for now, as while arrow keys move someone. */
   moving?: { index: number; spot: Spot } | undefined
-  /** A tap on the grass between places, at that point of the page. */
+  /** A tap on the grass between places. */
   onAreaClick?: ((point: { x: number; y: number }) => void) | undefined
   className?: string
 }) {

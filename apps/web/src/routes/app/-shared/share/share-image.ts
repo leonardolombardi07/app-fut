@@ -1,28 +1,24 @@
 import { readableOn } from '@repo/design-tokens'
 
 /*
- * The share card: a picture drawn from the same data as the message, for a
- * status or a chat where a picture travels better than text. It is the
- * celebration register (dark stage, volt accent, display type), as a recap
- * is. Only shapes and text are drawn, never a photo: a picture from another
- * origin would taint the canvas and it could no longer be saved.
+ * The celebration register, as a recap is. Only shapes and text are drawn,
+ * never a photo: a picture from another origin would taint the canvas and it
+ * could no longer be saved.
  */
 
-/** One row of a ranked list on the card: a team in the table, a player among the leaders. */
 export type CardRow = { position: number; name: string; value: string }
 
 export type CardSection =
   | { kind: 'rows'; title: string; rows: readonly CardRow[] }
   | { kind: 'matches'; title: string; matches: readonly { line: string; live: boolean }[] }
 
-/** A team on its half of a pitch: where each starter stands, and who waits on the bench. */
 export type CardTeam = {
   name: string
   colour: string | undefined
   formation: string
   /** In the team's own frame: `x` 0-100 from its left, `y` 0-100 from its goal to halfway. */
   places: readonly { x: number; y: number; name: string }[]
-  /** Who waits, as one line ("Banco: ..."); absent with nobody there. */
+  /** Absent with nobody there. */
   bench: string | undefined
 }
 
@@ -51,7 +47,6 @@ type Palette = {
   body: string
 }
 
-/** The tokens as the page has them now, so the card follows the design system. */
 function paletteOf(): Palette {
   const root = getComputedStyle(document.documentElement)
   function token(name: string): string {
@@ -75,7 +70,6 @@ function paletteOf(): Palette {
 const width = 1080
 const pad = 64
 
-/** Shortens text to fit a width, with an ellipsis. */
 function fit(context: CanvasRenderingContext2D, text: string, room: number): string {
   if (context.measureText(text).width <= room) return text
   let cut = text
@@ -167,7 +161,6 @@ function lineupSections(card: Extract<ShareCard, { kind: 'lineups' }>, top: numb
       const left = pad + (index % columns) * (pitchWidth + gap)
       const y = top + Math.floor(index / columns) * block
       const shirt = team.colour ?? palette.muted
-      /* The team's name over its pitch, its shirt as a dot. */
       context.fillStyle = shirt
       context.beginPath()
       context.arc(left + 14, y + 22, 14, 0, Math.PI * 2)
@@ -195,7 +188,6 @@ function lineupSections(card: Extract<ShareCard, { kind: 'lineups' }>, top: numb
   }
 }
 
-/** Half a pitch, its goal at the bottom, each starter a shirt with the name under it. */
 function drawPitch(
   context: CanvasRenderingContext2D,
   palette: Palette,
@@ -214,7 +206,6 @@ function drawPitch(
   context.strokeStyle = palette.pitchLine
   context.lineWidth = 3
   context.strokeRect(left + 8, top + 8, pitchWidth - 16, pitchHeight - 16)
-  /* Halfway at the top, the box at the bottom. */
   context.beginPath()
   context.arc(left + pitchWidth / 2, top + 8, pitchWidth * 0.14, 0, Math.PI)
   context.stroke()
@@ -227,7 +218,7 @@ function drawPitch(
   )
 
   const radius = Math.min(26, pitchWidth / 18)
-  /* A name has the room between its neighbours on its line, so names never run into each other. */
+  /* A name has the room between its neighbours on its line. */
   const perLine = new Map<number, number>()
   for (const place of team.places) perLine.set(place.y, (perLine.get(place.y) ?? 0) + 1)
   const widest = Math.max(1, ...perLine.values())
@@ -277,7 +268,6 @@ function body(card: ShareCard, top: number): Draw {
   return card.kind === 'day' ? daySections(card, top) : lineupSections(card, top)
 }
 
-/** The card as a PNG file, ready to share or save. */
 export async function drawCard(card: ShareCard, name: string): Promise<File> {
   const palette = paletteOf()
   /* A font not yet used on the page would otherwise draw as the fallback. */

@@ -1,7 +1,6 @@
 /*
- * The metrics' names alone. Apart from `metrics.ts`, which reads the statistics
- * engine: the Jogadores search schema needs only the names, and a route's
- * search schema is loaded with the app's first script.
+ * Apart from `metrics.ts`, which reads the statistics engine: the Jogadores
+ * search schema needs only the names, and it loads with the first script.
  */
 
 export const metricIds = [

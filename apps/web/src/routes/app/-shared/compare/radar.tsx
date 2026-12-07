@@ -6,10 +6,8 @@ import { useFormat } from '@/lib/format'
 type Point = { x: number; y: number }
 
 /**
- * How the web is drawn. A few axes have their names written flat at their
- * ends, in a 360 wide box so they fit outside the web. Many axes have short
- * names written along them, outwards, so neighbours never overlap however
- * many there are.
+ * A few axes have their names written flat at their ends. Many axes have
+ * names written along them, so neighbours never overlap.
  */
 type Geometry = {
   width: number
@@ -70,7 +68,6 @@ function outline(shape: Geometry, values: readonly number[]): string {
   return pointsText(values.map((value, index) => pointAt(shape, index, values.length, value)))
 }
 
-/** Halfway along the ring's edge between two neighbouring axes. */
 function edgeMiddle(shape: Geometry, index: number, count: number): Point {
   const from = pointAt(shape, index, count, 100)
   const to = pointAt(shape, index + 1, count, 100)
@@ -87,7 +84,6 @@ function wedge(shape: Geometry, index: number, count: number): string {
   ])
 }
 
-/** The part of the web a run of axes covers, from the edge before its first to the edge after its last. */
 function sector(shape: Geometry, first: number, last: number, count: number): string {
   const corners: Point[] = [shape.centre, edgeMiddle(shape, first - 1, count)]
   for (let index = first; index <= last; index += 1) corners.push(pointAt(shape, index, count, 100))
@@ -95,7 +91,6 @@ function sector(shape: Geometry, first: number, last: number, count: number): st
   return pointsText(corners)
 }
 
-/** Runs of neighbouring axes that share a band, in order. */
 function bandRuns(bands: readonly number[]): { first: number; last: number }[] {
   const runs: { first: number; last: number }[] = []
   bands.forEach((band, index) => {
@@ -106,11 +101,7 @@ function bandRuns(bands: readonly number[]): { first: number; last: number }[] {
   return runs
 }
 
-/**
- * The known points of a series in runs of neighbours, joined round the web
- * where the first and last axes are both known. A gap breaks the line rather
- * than drawing a value nobody gave.
- */
+/** A gap breaks the line rather than drawing a value nobody gave. */
 function knownRuns(values: readonly (number | null)[]): number[][] {
   const runs: number[][] = []
   let run: number[] = []
@@ -131,8 +122,8 @@ function knownRuns(values: readonly (number | null)[]): number[][] {
 }
 
 /**
- * Both series are told apart by line style as well as by colour. The same
- * colour marks a series wherever the two are compared: its key, its bars.
+ * Told apart by line style as well as by colour. The same colour marks a
+ * series wherever the two are compared.
  */
 export const seriesStyle = [
   {
@@ -153,14 +144,12 @@ export const seriesStyle = [
 
 type Series = readonly (number | null)[]
 
-/** One axis's values for both, as the team comparison shows them. */
 function AxisCard({
   kicker,
   title,
   names,
   values,
 }: {
-  /** What the axis belongs to, such as a detail's group. */
   kicker: string | undefined
   title: string
   names: readonly string[]
@@ -187,7 +176,6 @@ function AxisCard({
   )
 }
 
-/** An axis's name: flat at its end, or along it, outwards and never upside down, when many. */
 function AxisName({
   shape,
   index,
@@ -250,14 +238,11 @@ export function Radar({
   axes: readonly string[]
   /** Full names, for the axis pointed at. */
   titles?: readonly string[]
-  /** What each axis belongs to, over its full name when pointed at. */
   kickers?: readonly (string | undefined)[]
-  /** Which band each axis is in: neighbours in one band are shaded together, every other band. */
+  /** Neighbours in one band are shaded together, every other band. */
   bands?: readonly number[]
-  /** Whose each series is, in order. */
   names?: readonly (string | undefined)[]
   series: readonly (Series | undefined)[]
-  /** What the picture is, for a screen reader. */
   label?: string
 }) {
   const intl = useIntl()

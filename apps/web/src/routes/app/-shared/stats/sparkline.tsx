@@ -1,7 +1,4 @@
-/**
- * A trend drawn as a thin line over the period, oldest on the left. It only
- * decorates a tile whose number is in words; unknown days are skipped.
- */
+/** Only decorates a tile whose number is in words; unknown days are skipped. */
 export function Sparkline({ values }: { values: readonly (number | null)[] }) {
   const known = values.flatMap((value, index) => (value === null ? [] : [{ value, index }]))
   if (known.length < 2) return null

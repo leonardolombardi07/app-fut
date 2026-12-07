@@ -16,18 +16,13 @@ import { ColoursEditor } from '../colours-editor'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/* One name per shirt, in the team's order. */
 const shirtNames = [
   'colours.slot.primary',
   'colours.slot.secondary',
   'colours.slot.tertiary',
 ] as const
 
-/**
- * The shirt each side wore in this match: one of the team's, or any colour
- * when two teams clash. Only this match changes: the teams keep their own colours.
- * Side by side from a tablet up, one under the other on a phone.
- */
+/** Only this match changes: the teams keep their own colours. */
 export function MatchColoursSheet({
   open,
   onOpenChange,
@@ -41,7 +36,7 @@ export function MatchColoursSheet({
   match: Match
   home: TeamSheet
   away: TeamSheet
-  /** The teams now (the day's or the championship's), to take their current colours from. */
+  /** The teams now, to take their current colours from. */
   teams: readonly BoardTeam[]
 }) {
   const intl = useIntl()

@@ -46,12 +46,7 @@ import { useAboutLabel } from './about-label'
 import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
-/*
- * A player's reviews as the viewer may read them (architecture.md 26 "Who
- * reads what"): the consensus and its trend for everyone in the group once three
- * people reviewed, every review with its author for the organizers, and the
- * viewer's own reviews, which they may take back.
- */
+/* What the viewer may read: architecture.md 26 "Who reads what". */
 export function ReviewsTab({
   player,
   groupId,
@@ -187,7 +182,6 @@ function Voice({
   )
 }
 
-/** The viewer's own reviews of this player: the one that counts, the way to review, and to take back. */
 function MineCard({
   player,
   groupId,
@@ -414,7 +408,6 @@ function TrendSection({
               ))}
             </ul>
             <HistoryChart series={series} end={end} />
-            {/* The chart's table view, for whoever does not see it. */}
             <ol className="sr-only">
               {shown.map((point) => (
                 <li key={point.at}>
@@ -436,11 +429,7 @@ function TrendSection({
   )
 }
 
-/**
- * The group's view of each attribute beside the organizers' numbers. Others
- * than the organizers see an attribute only once three people rated it, as
- * with the main score: fewer would give one opinion away.
- */
+/** Others than the organizers see an attribute only once three people rated it: fewer would give one opinion away. */
 function AttributesSection({
   player,
   summary,
@@ -538,7 +527,6 @@ function AttributesSection({
   )
 }
 
-/** Every review that counts, with who gave it: for the organizers, who answer for the numbers. */
 function WhoSection({ summary, groupId }: { summary: ReviewSummary; groupId: GroupId }) {
   const intl = useIntl()
   const format = useFormat()

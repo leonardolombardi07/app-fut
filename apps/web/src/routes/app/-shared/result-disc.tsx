@@ -2,7 +2,6 @@ import type { PlayResult } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 
-/** Wins, draws and losses, of a player, a pair or a day. */
 export type ResultCounts = { won: number; drawn: number; lost: number }
 
 const results: readonly PlayResult[] = ['won', 'drawn', 'lost']
@@ -14,11 +13,7 @@ const sizeClass = {
   md: 'h-7 min-w-7 px-1.5 text-sm',
 } as const
 
-/**
- * One result as an outlined disc: its letter, after a count when there is one.
- * A count of three digits widens it into a pill. Neutral on purpose: it takes
- * the ink of the text around it, so it reads on a card and on the stage alike.
- */
+/** Neutral on purpose: it takes the ink of the text around it, so it reads on a card and on the stage alike. */
 export function ResultDisc({
   result,
   count,
@@ -54,7 +49,7 @@ export function ResultDisc({
   )
 }
 
-/** Wins, draws and losses as three discs, in that order. `only` leaves out what is said elsewhere. */
+/** `only` leaves out what is said elsewhere. */
 export function ResultRecord({
   record,
   only = results,
@@ -73,13 +68,12 @@ export function ResultRecord({
   )
 }
 
-/** Whether two records say the same, either of them possibly absent. */
 export function sameRecord(a: ResultCounts | undefined, b: ResultCounts | undefined): boolean {
   if (a === undefined || b === undefined) return a === b
   return a.won === b.won && a.drawn === b.drawn && a.lost === b.lost
 }
 
-/** Only the record of a larger row, so it can be kept and compared on its own. */
+/** So it can be kept and compared apart from the larger row. */
 export function countsOf(row: ResultCounts): ResultCounts {
   return { won: row.won, drawn: row.drawn, lost: row.lost }
 }

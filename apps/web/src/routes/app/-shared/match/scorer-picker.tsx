@@ -6,14 +6,12 @@ import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../player-avatar'
 import { nameOf, type Squad } from '../use-squad'
 
-/* One person to tap: a big target, the face first. */
 const choice =
   'flex min-h-14 w-full min-w-0 items-center gap-2 rounded-xl border-2 border-border px-2 text-left font-semibold active:bg-surface-muted'
 
 /**
- * Optional detail after a goal: who scored, then the assist. It never blocks:
- * another goal, "So o placar" or "Sem assistencia" leaves the score as it is.
- * Faces and big targets: it is tapped in a hurry, at the side of the pitch.
+ * It never blocks: another goal or skipping leaves the score as it is. Faces
+ * and big targets: it is tapped in a hurry, at the side of the pitch.
  */
 export function ScorerPicker({
   step,

@@ -38,7 +38,7 @@ import { useSettled } from '../use-settled'
 import { nameOf, type Squad } from '../use-squad'
 import { SideColour } from './side-colour'
 
-/* How far an arrow key moves the selected player, in hundredths of the half; with Shift, further. */
+/* In hundredths of the half; with Shift, further. */
 const nudge = 4
 const bigNudge = 12
 const arrows: Partial<Record<string, Spot>> = {
@@ -48,7 +48,7 @@ const arrows: Partial<Record<string, Spot>> = {
   ArrowRight: { x: 1, y: 0 },
 }
 
-/** Where a point of the page lands on the side's upright half; past an edge is the edge. */
+/** Past an edge is the edge. */
 function spotIn(area: HTMLElement, point: { x: number; y: number }): Spot | undefined {
   const box = area.getBoundingClientRect()
   if (box.width === 0 || box.height === 0) return undefined
@@ -61,11 +61,10 @@ function spotIn(area: HTMLElement, point: { x: number; y: number }): Spot | unde
 }
 
 /**
- * "Escalacao": a side's lineup while its match is played, or afterwards
- * (design/day-teams.md 3.4). The side's half pitch, its bench, who is outside
- * and who could come in as a reforco. Each tap writes one `substitution`
- * event at once (match events are optimistic), so there is nothing to
- * save and "Pronto" only closes. The board and the rosters are never moved.
+ * A side's lineup during or after its match (design/day-teams.md 3.4). Each
+ * tap writes one `substitution` event at once (match events are optimistic),
+ * so there is nothing to save and "Pronto" only closes. The board and the
+ * rosters are never moved.
  */
 export function LineupSheet({
   open,
@@ -82,9 +81,8 @@ export function LineupSheet({
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  /** The side it opens on. */
   side?: Side | undefined
-  /** A pelada's people outside, in the order of the line. Absent: whoever may play, as they are listed. */
+  /** In the order of the line. Absent: whoever may play, as they are listed. */
   waiting?: readonly PlayerId[] | undefined
   onLogged?: (() => void) | undefined
 }) {
@@ -122,7 +120,6 @@ export function LineupSheet({
   )
 }
 
-/** Someone who is not on the pitch, as one row to tap. */
 function Row({
   playerId,
   squad,
@@ -187,13 +184,12 @@ function Body({
   const teamName = useTeamName()
   const sideTeams = useSideTeams(match)
   const [side, setSide] = useState<Side>(first)
-  /* Someone on the pitch, picked to move, to trade places or to leave. */
   const [selected, setSelected] = useState<PlayerId>()
-  /* Someone coming into a side that is full: "No lugar de quem?". */
+  /* Someone coming into a side that is full. */
   const [asking, setAsking] = useState<PlayerId>()
   const [minute, setMinute] = useState('')
   const [othersOpen, setOthersOpen] = useState(false)
-  /* The selected player while arrow keys move them: one line once the hand rests. */
+  /* While arrow keys move them: one line once the hand rests. */
   const [nudged, setNudged] = useState<{ playerId: PlayerId; spot: Spot }>()
   const area = useRef<HTMLElement | null>(null)
   const home = sideNow(match, events, 'home')
@@ -223,7 +219,6 @@ function Body({
     return !inSquad.has(id) && !otherPitch.has(id)
   }
   const pelada = match.context.kind === 'session'
-  /* With no lineups kept there is no line: whoever may play, as they are listed. */
   const line = waiting !== undefined && waiting.length > 0 ? waiting : undefined
   const own = sideTeams[side].own ?? []
   /* A pelada: the people outside, then the other side's bench. A championship: the roster, then anyone as a reforco. */
@@ -257,10 +252,9 @@ function Body({
       ...(next.spots === undefined ? {} : { spots: next.spots }),
     })
   }
-  /** Puts someone of the pitch at a point of it: everyone stands where they are, they move. */
   function stand(playerId: PlayerId, spot: Spot): void {
     const index = lineup.slots.indexOf(playerId)
-    /* The board's own move: the formation is read again from where people stand, the places re-ordered. */
+    /* The board's own move: the formation is read again from where people stand. */
     const next = index < 0 ? undefined : placeAt(lineup, index, spot)
     if (next) arrange(next)
   }
@@ -429,7 +423,6 @@ function Body({
         />
       </div>
 
-      {/* What the next tap does, said where the thumb is. */}
       {selected === undefined ? null : (
         <div className="flex items-center gap-2" data-testid="lineup-selected">
           <p className="min-w-0 flex-1 truncate text-sm font-semibold" role="status">

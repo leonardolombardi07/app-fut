@@ -26,7 +26,6 @@ export function countOf(item: ReviewItem): number {
   }
 }
 
-/** An item in words: what it is, and a line on what to do. */
 export function itemText(intl: IntlShape, item: ReviewItem): { title: string; hint: string } {
   const count = countOf(item)
   return {

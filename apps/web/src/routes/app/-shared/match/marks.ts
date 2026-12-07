@@ -10,16 +10,13 @@ import {
 } from '@repo/domain'
 import { lookOf, type Look } from './event-look'
 
-/** One thing a player did, for the match's summary. */
 export type Mark = { key: string; look: Look; minute: MatchMinute | undefined }
 
 export type PlayerMarks = { playerId: PlayerId; marks: Mark[] }
 
 /**
- * What each player did, by side, in the order it happened: goals, own goals,
- * cards, who came on and off, and the moments they lead. An own goal is listed
- * under the side it counted for, as scoreboards do. Lines with nobody named
- * stay in the timeline only.
+ * An own goal is listed under the side it counted for, as scoreboards do.
+ * Lines with nobody named stay in the timeline only.
  */
 export function marksBySide(
   match: Pick<Match, 'homeTeamId' | 'awayTeamId'>,

@@ -9,11 +9,7 @@ const sizes = {
   base: { box: 'gap-0.5 text-sm', icon: 'size-4' },
 } as const
 
-/**
- * How the overall moved the last time the organizers changed it: an arrow and
- * the points. The direction is in the arrow and in the words read out, so the
- * colour only repeats it. Nothing when it has not moved.
- */
+/** The direction is in the arrow and in the words read out, so the colour only repeats it. */
 export function ScoreChange({
   change,
   size = 'base',

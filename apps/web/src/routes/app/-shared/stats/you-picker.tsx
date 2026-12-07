@@ -5,10 +5,7 @@ import { useIntl } from 'react-intl'
 import { ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { PlayerAvatar } from '../player-avatar'
 
-/**
- * Whose numbers the Voce tab shows: the viewer, else whoever is picked here.
- * A quiet control, the face and the name, since the tab stays the viewer's.
- */
+/** A quiet control, the face and the name, since the tab stays the viewer's. */
 export function YouPicker({
   stats,
   players,
@@ -75,7 +72,7 @@ export function YouPicker({
   )
 }
 
-/** The player a Voce tab shows: the one asked for, when they have numbers here; else the viewer. */
+/** The one asked for, when they have numbers here; else the viewer. */
 export function youSubject(
   stats: GroupStats,
   viewerId: PlayerId,
@@ -84,7 +81,7 @@ export function youSubject(
   return asked !== undefined && stats.players.has(asked) ? asked : viewerId
 }
 
-/** The address keeps the viewer out: their own numbers are the tab's default. */
+/** The viewer's own numbers are the tab's default, so the address leaves them out. */
 export function youSubjectParam(playerId: PlayerId, viewerId: PlayerId): PlayerId | undefined {
   return playerId === viewerId ? undefined : playerId
 }

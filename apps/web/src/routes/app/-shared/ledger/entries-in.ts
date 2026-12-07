@@ -29,7 +29,6 @@ function inScope(entry: MoneyEntry, scope: Scope, chargeOf: ChargeOf): boolean {
   }
 }
 
-/** Looks up the fee a payment settles among the entries that still count. */
 function chargeLookup(effective: readonly MoneyEntry[]): ChargeOf {
   const charges = new Map<string, MoneyEntry>()
   for (const entry of effective) if (entry.kind === 'charge') charges.set(entry.id, entry)

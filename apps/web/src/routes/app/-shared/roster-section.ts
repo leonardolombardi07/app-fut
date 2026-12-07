@@ -1,7 +1,6 @@
 import { type Membership } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 
-/** Where someone stands in a group, as the roster lists them. */
 export type RosterSection = 'admins' | 'members' | 'hired' | 'guests'
 
 export const rosterSections: readonly RosterSection[] = ['admins', 'members', 'hired', 'guests']

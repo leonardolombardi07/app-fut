@@ -5,14 +5,9 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 
 /**
- * Who waits, kept within reach of every pitch. In a narrow editor it
- * is a strip pinned to the top of what scrolls: one row that scrolls sideways,
- * short enough to leave a phone its pitch. From `@4xl/lineup` it is a column
- * beside the pitches, pinned too, scrolling by itself. One list either way,
- * laid out by container variants alone: nothing is re-parented, so a marker
- * pressed in it keeps its drag.
- *
- * It is always a place to drop: someone let go here leaves their team.
+ * A strip when narrow, a column beside the pitches when wide: one list laid
+ * out by container variants alone, so nothing is re-parented and a marker
+ * pressed in it keeps its drag. Someone let go here leaves their team.
  */
 export function WaitingDock({
   count,
@@ -27,7 +22,6 @@ export function WaitingDock({
   onParticipants,
 }: {
   count: number
-  /** Folded, only its head shows: the pitches have the room. */
   open: boolean
   onToggle: () => void
   listId: string
@@ -38,7 +32,6 @@ export function WaitingDock({
   children: ReactNode
   /** With someone of a team selected: sends them here. */
   onMoveHere?: (() => void) | undefined
-  /** "Adicionar jogador" for the people waiting. */
   add?: ReactNode
   onParticipants?: (() => void) | undefined
 }) {
@@ -151,7 +144,6 @@ export function WaitingDock({
   )
 }
 
-/** One person waiting in the dock: a fixed width in the strip, a cell of the column's grid. */
 export function WaitingDockItem({ children }: { children: ReactNode }) {
   return (
     <li className="flex w-16 shrink-0 justify-center @4xl/lineup:w-auto @4xl/lineup:min-w-0">

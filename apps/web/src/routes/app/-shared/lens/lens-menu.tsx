@@ -5,7 +5,6 @@ import { Chip, chipClass } from '@/components/ui/chip'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { isAttributeLens, type FactLens, type Lens } from './lens'
 
-/** What to see on the players: one chip each, and the attribute groups behind one more. */
 export function LensMenu({
   value,
   onValueChange,
@@ -16,7 +15,7 @@ export function LensMenu({
   value: Lens
   onValueChange: (lens: Lens) => void
   options: readonly FactLens[]
-  /** Offer the attribute groups: the group's own, never for outsiders. */
+  /** The attribute groups are the group's own, never for outsiders. */
   attributes: boolean
   /** `menu` is one control that says what is shown, for a toolbar. */
   variant?: 'chips' | 'menu'

@@ -12,10 +12,9 @@ import { finishMatch } from '@/lib/data'
 
 /**
  * What an end button calls instead of `finishMatch` (design/match-deciders.md
- * section 3.1): on a level score that the rule may settle it opens the
- * question at the whistle, which writes nothing by being opened; otherwise it
- * ends, through `onEnd` when the screen asks first. A pelada (`asksAlways`)
- * opens it on every level score, with every way to settle it.
+ * 3.1): on a level score that the rule may settle it opens the question at
+ * the whistle, which writes nothing by being opened; otherwise it ends,
+ * through `onEnd` when the screen asks first.
  */
 export function useMatchEnd({
   match,

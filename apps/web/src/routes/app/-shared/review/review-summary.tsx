@@ -5,11 +5,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 import { bandText, ScoreGauge } from './score-gauge'
 
-/**
- * The score in large, in words and as a ring, with how it is made behind a
- * disclosure: each part and how much of it is there, and what contradictions
- * cost. People trust a number they can take apart.
- */
+/** How the score is made sits behind a disclosure: people trust a number they can take apart. */
 export function ReviewSummary({ review, lead }: { review: LoggingReview; lead: string }) {
   const intl = useIntl()
   const { score } = review

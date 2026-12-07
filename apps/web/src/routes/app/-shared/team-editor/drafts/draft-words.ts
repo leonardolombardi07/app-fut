@@ -9,10 +9,7 @@ import { type MessageKey } from '@repo/i18n'
 import { type IntlShape } from 'react-intl'
 import { type DraftBoard } from './draft-editor'
 
-/**
- * What differs in the words of a day's drafts and a championship's: who
- * waits is who is present on a day, who is signed up in a championship.
- */
+/** Who waits is who is present on a day, who is signed up in a championship. */
 type DraftWords = {
   help: MessageKey
   emptyHint: MessageKey
@@ -47,7 +44,7 @@ export function draftWords(context: TeamDraftContext): DraftWords {
   return context.kind === 'session' ? sessionWords : competitionWords
 }
 
-/** What a draft is called: its name, else its number ("Rascunho 3"). */
+/** Its name, else its number. */
 export function draftName(intl: IntlShape, draft: Pick<TeamDraft, 'name' | 'number'>): string {
   return draft.name ?? intl.formatMessage({ id: 'drafts.numbered' }, { number: draft.number })
 }
@@ -58,7 +55,7 @@ const units = [
   { unit: 'minute', ms: 60_000 },
 ] as const
 
-/** "ha 2 h": how long ago a draft was made, in its largest whole unit. */
+/** In its largest whole unit. */
 export function ago(intl: IntlShape, at: string, now: string): string {
   const elapsed = Math.max(0, Date.parse(now) - Date.parse(at))
   for (const { unit, ms } of units) {
@@ -70,9 +67,9 @@ export function ago(intl: IntlShape, at: string, now: string): string {
 }
 
 /**
- * A draft read against who may be on the place's teams now. Someone the
- * place's own teams keep (a championship's roster keeps who left the group)
- * is never counted as gone, so using a copy of the teams drops nobody.
+ * Someone the place's own teams keep (a championship's roster keeps who left
+ * the group) is never counted as gone, so using a copy of the teams drops
+ * nobody.
  */
 export function draftCheck(board: DraftBoard, teams: readonly BoardTeam[]): DraftCheck {
   const check = checkDraft(teams, board.squad.poolIds)

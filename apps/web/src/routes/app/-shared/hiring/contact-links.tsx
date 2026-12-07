@@ -6,7 +6,6 @@ import { cn } from '@/lib/cn'
 
 const icons = { whatsapp: MessageCircle, phone: Phone, instagram: AtSign } as const
 
-/** What a link says: the app's name for WhatsApp, the number, the handle. */
 export function ContactText({ link }: { link: ContactLink }) {
   switch (link.channel) {
     case 'whatsapp':
@@ -18,18 +17,14 @@ export function ContactText({ link }: { link: ContactLink }) {
   }
 }
 
-/**
- * How to reach someone, as links that open the app for each: a WhatsApp chat,
- * a phone call, the Instagram profile. Only what the viewer may see is passed
- * in. Base register: plain buttons, no brand colours.
- */
+/** Only what the viewer may see is passed in. Base register: plain buttons, no brand colours. */
 export function ContactLinks({
   links,
   layout = 'row',
   testId,
 }: {
   links: readonly ContactLink[]
-  /** `row` wraps buttons side by side; `stack` puts one per line, for a narrow column. */
+  /** `stack`: one per line, for a narrow column. */
   layout?: 'row' | 'stack'
   testId?: string
 }) {

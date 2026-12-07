@@ -63,10 +63,9 @@ type Tips = {
 }
 
 /*
- * The panel is drawn by the shell, above the board, and keeps what it was
- * opened with: the board's teams (a suggestion not stored yet among them)
- * reach it through this store, so it always shows the board as it is now and
- * an edit made from it starts from the teams on screen, never a stale copy.
+ * The panel is drawn by the shell and keeps what it was opened with: the
+ * board's teams reach it through this store, so an edit made from it starts
+ * from the teams on screen, never a stale copy.
  */
 type TipsStore = {
   get: () => Tips
@@ -94,14 +93,7 @@ function tipsStore(first: Tips): TipsStore {
   }
 }
 
-/**
- * What could be better about the teams, behind one button: balance, who
- * should or should not play together, shirts too alike to tell apart. The
- * button counts what needs a look and takes the colour of the worst, so the
- * state reads at a glance. It opens beside the board, in a column that can
- * be widened or opened to the whole screen (a sheet on a phone): the tables
- * need the room, and the board stays in reach while they change.
- */
+/** It opens beside the board, so the board stays in reach while the tables change. */
 export function SuggestionsPanel({ teams, squad, bonds, ties, onEdit }: Tips) {
   const intl = useIntl()
   const openSide = useOpenSide()
@@ -176,10 +168,6 @@ function TipsSide({ store, onClose }: { store: TipsStore; onClose: () => void })
   )
 }
 
-/**
- * Laid out by the width it gets: one column in a narrow panel or a sheet,
- * the balance beside the lists once the panel is widened or fills the screen.
- */
 function TipsBody({ teams, squad, bonds, ties, onEdit }: Tips) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -382,10 +370,7 @@ function TipsBody({ teams, squad, bonds, ties, onEdit }: Tips) {
   )
 }
 
-/**
- * How many players each team has, always in sight: a count that differs from
- * the most common one is marked, so an uneven team reads at a glance.
- */
+/** A count that differs from the most common one is marked. */
 function Headcounts({ teams }: { teams: readonly BoardTeam[] }) {
   const teamName = useTeamName()
   const counts = teams.map((team) => ({ team, count: squadOf(team.lineup).length }))

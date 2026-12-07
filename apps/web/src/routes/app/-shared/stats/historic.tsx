@@ -19,14 +19,9 @@ import {
 import { startOf } from './occasion'
 import { labelText, sideName } from '@/lib/team-label'
 
-/*
- * The period's games worth retelling: the comeback, the thrashing, the one
- * with the most goals, the team nobody took off the court and the best night
- * one player had. Each is a card that leads to its day. Equal ones: the first
- * stands until beaten, as records do.
- */
+/* Equal ones: the first stands until beaten, as records do. */
 
-/** A match's sides and score, read from the winner when there is one. */
+/** Read from the winner when there is one. */
 function told(
   intl: IntlShape,
   moment: MatchMoment,

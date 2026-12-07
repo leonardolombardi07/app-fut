@@ -82,25 +82,21 @@ export type TableRow = AttributeRow & {
   attributes: Attributes
   /** What is saved, to tell what the draft changed. */
   saved: Attributes
-  /** Changed in the table and not saved yet. */
   pending: boolean
   /** The last snapshot against the one before, shown beside each number. */
   diff: AttributeDiff | undefined
   rating: SkillScore | null
-  /** How the overall moved the last time it was changed. */
   change: OverallChange | undefined
   standing: Standing
   /** Name and nickname, without case or accents, for the search. */
   haystack: string
 }
 
-/** What a column is, so headers and menus know what they can offer. */
 export type ColumnInfo =
   | { kind: 'player' }
   | { kind: 'position' }
   /** Only there to filter by: never shown. */
   | { kind: 'facet' }
-  /** Something about the person, shown when asked for in the columns sheet. */
   | { kind: 'fact'; fact: Fact }
   | { kind: 'overall' }
   /** The organizers' own overall of the attributes, which they type over. */
@@ -118,11 +114,8 @@ export type TableMeta = {
   shownIndex: ReadonlyMap<string, number>
   /** How many columns the order uses: more than one shows each one's place in it. */
   sortCount: number
-  /** Opens the scores in a sheet: to edit them, or to read them. */
   editAttributes: (playerId: Player['id']) => void
-  /** Opens what the player is marked as known for, to change it. */
   editPlaystyles: (playerId: Player['id']) => void
-  /** Opens what an organizer edits about the player: position, role, payment, details. */
   editPlayer: (playerId: Player['id']) => void
   /** Opens who the player should play with or apart from; absent without `ties.edit`. */
   editTies: ((playerId: Player['id']) => void) | undefined
@@ -132,25 +125,20 @@ export type TableMeta = {
   viewerId: Player['id']
   /** Opens the review sheet on the player; absent where the table does not offer it. */
   reviewPlayer: ((playerId: Player['id']) => void) | undefined
-  /** Whether the viewer may review the player here. */
   mayReview: ((playerId: Player['id']) => boolean) | undefined
   /** When the screen shows a player beside the table instead of going to the profile. */
   openPlayer: ((playerId: Player['id']) => void) | undefined
-  /** The player shown beside the table, if any. */
   openId: Player['id'] | undefined
   /** When the screen can show everything about an attribute beside the table. */
   aboutAttribute: ((attribute: AttributeRef) => void) | undefined
   isOpen: (group: AttributeGroup) => boolean
   toggleDetails: (group: AttributeGroup) => void
   hide: (id: HideableColumnId) => void
-  /** Opens the filters at this column. */
   filter: (id: ScoreColumnId | 'position') => void
   /** Ranks 1 to 3 are a podium only while the order is a score, best first. */
   podium: boolean
-  /** The positions the table is filtered to. */
   positions: ReadonlySet<Position>
   togglePosition: (position: Position) => void
-  /** Puts a score typed into a group or detail cell in the table's draft. */
   commit: (row: TableRow, info: EditableInfo, value: number) => void
 }
 
@@ -271,7 +259,6 @@ function FactCell({ row, column }: CellContext<Features, TableRow>) {
 
 const factClass = 'h-11 truncate px-2 text-center text-xs text-text-muted md:h-9'
 
-/** The words that name a column, in its header and its menus. */
 export function labelOf(info: ColumnInfo): MessageKey {
   switch (info.kind) {
     case 'player':
@@ -297,7 +284,6 @@ const headClass = 'sticky top-0 z-2 bg-surface px-0.5 text-xs'
 
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
 
-/** A place in the order: a trophy for the first three while the order is best first. */
 export function Rank({ rank, podium }: { rank: number | undefined; podium: boolean }) {
   const format = useFormat()
   const medal = podium && rank !== undefined ? medals[rank - 1] : undefined
@@ -322,8 +308,8 @@ export function Rank({ rank, podium }: { rank: number | undefined; podium: boole
 }
 
 /**
- * Place, name and the way into the scores. The name goes to the profile, where
- * an organizer also manages the member; the icon opens the scores in a sheet.
+ * The name goes to the profile, where an organizer also manages the member;
+ * the icon opens the scores in a sheet.
  */
 function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
   const peek = usePeek()
@@ -381,7 +367,6 @@ function keyOf(info: ColumnInfo | undefined): AttributeKey | undefined {
   }
 }
 
-/** Changed in the table and not saved yet: a dot, and what it was in words. */
 function PendingMark({ from }: { from: SkillScore | null }) {
   const intl = useIntl()
   const format = useFormat()
@@ -395,7 +380,6 @@ function PendingMark({ from }: { from: SkillScore | null }) {
 }
 
 /**
- * A group or detail score. The organizer types over it; everyone else reads it.
  * Beside it, in a slot of its own on every row so the numbers line up: how it
  * moved in the player's last snapshot or, changed in the table and not saved,
  * a mark saying so.

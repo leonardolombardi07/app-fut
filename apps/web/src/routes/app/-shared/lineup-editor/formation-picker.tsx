@@ -22,8 +22,6 @@ import { useFormationOptions } from './team-shape'
 import { useTeamName } from '@/lib/team-label'
 
 /**
- * A team's formations from the bar over its pitch: its size, the formations
- * it keeps (switch to one, or add one and shape it), and the one in use.
  * Which is the default and removing one stay on the team page, so this stays
  * light with several pitches side by side. Each change applies at once.
  */

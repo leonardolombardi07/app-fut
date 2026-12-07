@@ -59,20 +59,17 @@ export type ReviewSheetProps = {
   groups?: readonly GroupId[]
   /** Straight to one player, and closed once sent. Left out: the list of whoever may be reviewed. */
   playerId?: PlayerId
-  /** Who the list offers, in order (a pelada's people). Left out: everyone the viewer may review. */
+  /** In order. Left out: everyone the viewer may review. */
   playerIds?: readonly PlayerId[]
   /** Opens the list's form on this one rather than on the list. */
   first?: PlayerId
-  /** What the reviews are about, prefilled from where the sheet was opened; the reviewer may change it. */
+  /** Prefilled; the reviewer may change it. */
   about?: ReviewAbout
 }
 
 /**
- * Review players (architecture.md 26). From a list, searched by name,
- * with whoever was already reviewed marked, or straight on one player. Each
- * review is sent on its own, confirmed first, so stopping half-way keeps what
- * was sent. After "Enviar" the list moves on to the next person not reviewed
- * yet, and comes back to the list when nobody is left.
+ * (architecture.md 26) Each review is sent on its own, confirmed first, so
+ * stopping half-way keeps what was sent.
  */
 export function ReviewSheet(props: ReviewSheetProps) {
   const intl = useIntl()
@@ -150,7 +147,7 @@ type BodyProps = Omit<ReviewSheetProps, 'about'> & {
   onView: (view: { playerId: PlayerId } | 'list') => void
 }
 
-/** Whether a review of the viewer's counts as done for the list: not taken back, about the same thing. */
+/** Done for the list: not taken back, about the same thing. */
 function reviewedIn(mine: readonly Review[], about: ReviewAbout | undefined) {
   const done = new Map<PlayerId, Review>()
   for (const review of mine) {
@@ -172,7 +169,6 @@ function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange 
   const mine = useMyReviews(groupId, viewer.playerId)
   const reviewed = useMemo(() => reviewedIn(mine, about), [about, mine])
 
-  /* Whoever the viewer may review here: about the prefilled thing, or at all. */
   const candidates = useMemo(() => {
     const pool = playerIds ?? memberships.map((row) => row.playerId)
     const may = pool.flatMap((id) => {
@@ -254,7 +250,6 @@ function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange 
   )
 }
 
-/** Everyone to review, found by name, with who was reviewed already marked. */
 function PickList({
   candidates,
   reviewed,
@@ -374,21 +369,15 @@ const emptyDraft: Draft = {
   attributes: {},
 }
 
-/** The main score to send: the reviewer's own, else what the attributes add up to. */
 function overallOfDraft(draft: Draft, player: Player): SkillScore | null {
   if (!draft.followsAttributes || !draft.withAttributes) return draft.overall
   return overallOf(draft.attributes, player.position) ?? draft.overall
 }
 
-/** How many recent peladas a link may name: older ones are rarely what someone means. */
+/** Older peladas are rarely what someone means. */
 const recentPeladas = 6
 
-/**
- * What the review may be about, for this player: what the sheet was opened
- * from, an overall impression, the recent peladas and the championships both
- * took part in, and inside the pelada or championship in hand (`anchor`) its
- * games or its days. Only what the API would accept.
- */
+/** Only what the API would accept. */
 function useAboutOptions(
   groupId: GroupId,
   player: Player,
@@ -528,7 +517,6 @@ function PlayerReview({
         </div>
       </div>
 
-      {/* Discreet: one line, prefilled from where the sheet was opened. */}
       <div className="flex flex-wrap items-center gap-x-1 text-sm text-text-muted">
         <span>
           <FormattedMessage id="review.about.label" />
@@ -627,7 +615,6 @@ function PlayerReview({
   )
 }
 
-/** One group: a number, and its details for whoever opens them. */
 function GroupInput({
   group,
   attributes,

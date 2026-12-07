@@ -19,10 +19,8 @@ const playstyleSheet = lazySheet(() =>
 )
 
 /**
- * Everything a player can be marked with: the catalog's chips, the position's
- * usual ones first, and a playstyle in the group's own words. Controlled, like
- * the picker: the caller decides whether a change is a live write or part of a
- * person not added yet.
+ * Controlled, like the picker: the caller decides whether a change is a live
+ * write or part of a person not added yet.
  */
 export function PlaystyleEditor({
   position,
@@ -92,9 +90,8 @@ export function PlaystyleEditor({
 }
 
 /**
- * The heading's "?": the hint, then what each playstyle means, those usual
- * for the position first. A tap opens it too, so touch reads it as a mouse
- * does; the chips themselves toggle on a tap and cannot explain themselves.
+ * A tap opens it too, so touch reads it as a mouse does; the chips themselves
+ * toggle on a tap and cannot explain themselves.
  */
 function PlaystylesHelp({
   label,

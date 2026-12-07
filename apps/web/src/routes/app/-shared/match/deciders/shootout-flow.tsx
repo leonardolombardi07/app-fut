@@ -50,12 +50,7 @@ type Shared = {
   finish: { label: 'end' | 'close'; onFinish: () => void }
 }
 
-/**
- * A match's shoot-out, played: the set-up until it starts, then the board
- * over the match's standing shoot-out, with its menu (start again, the score
- * alone, back to the game). Live on Dia do jogo and a championship game, and
- * in the sheet that decides a level match already ended.
- */
+/** The set-up until it starts, then the board over the match's standing shoot-out. */
 export function ShootoutFlow({
   onBack,
   ...props
@@ -114,7 +109,6 @@ export function ShootoutFlow({
   )
 }
 
-/** A standing shoot-out played kick by kick. */
 function LiveBoard({
   match,
   events,
@@ -146,7 +140,6 @@ function LiveBoard({
   )
 }
 
-/** A shoot-out written down as its score alone: who won, and the end. */
 function Declared({
   teams,
   finish,
@@ -272,10 +265,7 @@ function ShootoutMenu({
   )
 }
 
-/**
- * "So lancar o placar": the shoot-out's score typed in, replacing what the
- * board had. Confirmed first, as everything written down afterwards.
- */
+/** Replaces what the board had. Confirmed first, as everything written down afterwards. */
 function ScoreOnlySheet({
   open,
   onOpenChange,

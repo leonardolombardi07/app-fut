@@ -1,12 +1,10 @@
 import { type ChargeEntry, type LedgerEntryId, type MoneyEntry, type PlayerId } from '@repo/domain'
 
-/** The headline numbers of one view of the caixa. */
 export type ViewTotals = {
   spent: number
   charges: ChargeEntry[]
   charged: number
   feesPaid: number
-  /** What players still owe in this view. */
   pending: number
   /** What the players themselves carry, so "per head" never counts what the pot absorbed. */
   shared: number

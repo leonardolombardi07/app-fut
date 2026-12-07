@@ -30,7 +30,6 @@ const extraColours: readonly { name: string; label: MessageKey }[] = [
   { name: 'turquesa', label: 'colour.turquoise' },
 ]
 
-/* Primary, secondary, tertiary: one name per place in the list. */
 const slotNames = [
   'colours.slot.primary',
   'colours.slot.secondary',
@@ -45,11 +44,9 @@ function swap(list: readonly TeamColour[], from: number, to: number): TeamColour
 }
 
 /**
- * A team's shirts as an ordered list: the first is the one it wears, the
- * others are alternatives for a clash, never worn with it. Pick a place, then
- * its colour; add up to three (or `max`) and move them around. Every change is
- * reported at once, except a drag across the shades, reported once the hand
- * rests so it is one command.
+ * The first shirt is the one worn; the others are alternatives for a clash,
+ * never worn with it. A drag across the shades is reported once the hand rests,
+ * so it is one command.
  */
 export function ColoursEditor({
   colours,
@@ -64,7 +61,7 @@ export function ColoursEditor({
   base: TeamColour
   onChange: (colours: TeamColours) => void
   testId: string
-  /** How many shirts may be listed: one where a single shirt is worn, as in a match. */
+  /** One where a single shirt is worn, as in a match. */
   max?: number
 }) {
   const intl = useIntl()
@@ -238,11 +235,7 @@ export function ColoursEditor({
   )
 }
 
-/**
- * A team's colours as everywhere a team is painted: the ordered shirts of
- * `ColoursEditor`, and a way back to no colours of its own. The board, its
- * team pages and the new championship's teams all use this one control.
- */
+/** `ColoursEditor` with a way back to no colours of its own. */
 export function TeamColoursField({
   colours,
   base,
@@ -253,7 +246,6 @@ export function TeamColoursField({
   colours: readonly TeamColour[] | undefined
   /** What it wears without colours of its own. */
   base: TeamColour
-  /** The new colours, or none of its own. */
   onChange: (colours: TeamColours | undefined) => void
   testId: string
 }) {

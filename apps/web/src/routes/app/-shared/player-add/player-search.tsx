@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../player-avatar'
 
-/** Someone who can be picked, with a short fact after the name: where they are, or why not. */
+/** `detail`: a short fact after the name, where they are or why not. */
 export type Candidate = {
   player: Player
   name: string
@@ -13,7 +13,6 @@ export type Candidate = {
   disabled?: boolean | undefined
 }
 
-/** People under one heading, such as "Participantes". */
 export type CandidateGroup = {
   key: string
   label: string
@@ -52,11 +51,8 @@ function useDebounced<Value>(value: Value, ms: number): Value {
 }
 
 /**
- * A search box that suggests people while typing, under headings, with their
- * faces: Enter or a click picks the one highlighted. It runs no command: the
- * caller decides what picking means (into a team, onto the day's list) and
- * keeps the text, so a "new player" button beside it can use the name.
- * Matching ignores case and accents, and waits for a pause in the typing.
+ * It runs no command: the caller decides what picking means and keeps the
+ * text, so a "new player" button beside it can use the name.
  */
 export function PlayerSearch({
   label,
@@ -71,10 +67,8 @@ export function PlayerSearch({
   autoFocus = false,
   testId,
 }: {
-  /** Names the box for assistive technology. */
   label: string
   placeholder: string
-  /** Said when a name matches nobody. */
   emptyText: string
   groups: readonly CandidateGroup[]
   query: string
@@ -121,9 +115,9 @@ export function PlayerSearch({
       inputValue={query}
       onInputValueChange={(next: string, details: BaseCombobox.Root.ChangeEventDetails) => {
         /*
-         * Only what is typed. On closing, Base UI puts the selected label back
-         * in the box, which here is always none: as the list closes whenever a
-         * name matches nobody, that would erase the name being typed.
+         * Only what is typed. On closing, Base UI puts the selected label (here
+         * always none) back in the box: as the list closes whenever a name
+         * matches nobody, that would erase the name being typed.
          */
         if (details.reason !== 'input-change') return
         onQueryChange(next)

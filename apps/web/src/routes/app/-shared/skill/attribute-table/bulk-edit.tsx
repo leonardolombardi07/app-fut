@@ -10,7 +10,6 @@ import { space } from '@/lib/punctuation'
  * player (architecture.md 18 "Attribute snapshots").
  */
 
-/** A question with a way back and one action, its buttons in a footer that stays in view. */
 function ConfirmSheet({
   open,
   title,
@@ -54,17 +53,13 @@ function ConfirmSheet({
   )
 }
 
-/**
- * What is waiting to be saved, and the way to save it or let it go. Discarding
- * asks first: it throws away every change in the table at once.
- */
+/** Discarding asks first: it throws away every change in the table at once. */
 export function BulkBar({
   count,
   saving,
   onSave,
   onDiscard,
 }: {
-  /** How many people were changed. */
   count: number
   saving: boolean
   onSave: () => void

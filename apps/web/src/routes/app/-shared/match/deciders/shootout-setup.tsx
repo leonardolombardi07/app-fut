@@ -14,9 +14,8 @@ import { TeamMark } from '@/lib/team-mark'
 const lengths = [3, maxShootoutKicks] as const
 
 /**
- * Before the first kick: best of how many, penalty or running (society
- * only), and who kicks first, which starts it. Kept on the screen until that
- * last tap, so nothing is written by looking.
+ * Who kicks first starts it. Kept on the screen until that last tap, so
+ * nothing is written by looking.
  */
 export function ShootoutSetup({
   teams,

@@ -16,16 +16,11 @@ import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/** Adds a choice to a list, or takes it out. */
 function toggled<Value>(list: readonly Value[], value: Value): Value[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }
 
-/**
- * Narrows what the board shows, as Trello filters a board's cards: by name,
- * by line, by score and by team. Live and only for this person: nothing is
- * saved and no edit ever leaves anyone out.
- */
+/** Only for this person: nothing is saved and no edit ever leaves anyone out. */
 export function FilterPanel({
   filter,
   onChange,
@@ -36,7 +31,6 @@ export function FilterPanel({
   filter: BoardFilter
   onChange: (filter: BoardFilter) => void
   teams: readonly BoardTeam[]
-  /** How many people the board shows now, said as it changes. */
   shown: number
   total: number
 }) {

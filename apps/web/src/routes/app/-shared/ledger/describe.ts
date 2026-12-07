@@ -13,7 +13,6 @@ export function useMonthName(): (period: string) => string {
   )
 }
 
-/** The line that names a feed item: the expense's title, "Mensalidade de novembro", "Nando pagou Caixa". */
 export function useDescribe(
   nameOf: NameOf,
   sessionDay: (id: SessionId) => string | undefined,

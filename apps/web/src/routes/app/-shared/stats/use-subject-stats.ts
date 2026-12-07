@@ -20,15 +20,13 @@ import {
 } from '@/lib/data'
 
 /*
- * The statistics of one pelada or one championship: the same projection the
- * group's screen runs over a period, narrowed to one subject, so the numbers
- * on the pelada's page and in the group's table never disagree.
+ * The same projection the group's screen runs, narrowed to one subject, so
+ * the numbers on the pelada's page and in the group's table never disagree.
  */
 
 /**
- * A subject's statistics and what they were computed from: a finer reading of
- * the same games (one player's, `playerHistory`) takes the input, so it counts
- * what the statistics did.
+ * A finer reading of the same games (`playerHistory`) takes `input`, so it
+ * counts what the statistics did.
  */
 export type SubjectStats = { stats: GroupStats; input: GroupStatsInput }
 
@@ -36,7 +34,7 @@ function statsOf(input: GroupStatsInput): SubjectStats {
   return { stats: groupStats(input), input }
 }
 
-/** One pelada's statistics, finished matches only, while it is played and after. */
+/** Finished matches only, while it is played and after. */
 export function useSessionStats(session: Session): SubjectStats {
   const ids = useMemo(() => [session.id], [session.id])
   const allMatches = useMatches()
@@ -70,7 +68,7 @@ export function useSessionStats(session: Session): SubjectStats {
   )
 }
 
-/** One championship's statistics, from the games and logs its screens already hold. */
+/** From the games and logs its screens already hold. */
 export function useCompetitionStats(
   competition: Competition,
   matches: readonly Match[],

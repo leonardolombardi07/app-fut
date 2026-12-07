@@ -5,10 +5,6 @@ import { useIntl } from 'react-intl'
 import { deleteCompetition, useLedger } from '@/lib/data'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
-/**
- * A championship's "more" menu, with deleting it. For its organizers, on its
- * hub's header and on its card in the group's list.
- */
 export function CompetitionMenu({
   competition,
   groupId,
@@ -21,9 +17,9 @@ export function CompetitionMenu({
   groupId: GroupId
   /** Names the championship, where several cards sit side by side. */
   label?: string
-  /** On the championship's own screens: go back to the list once it is gone. A card just leaves the list. */
+  /** Go back to the list once it is gone. */
   leave?: boolean
-  /** Other items, before deleting: what a narrow hub header folds in here. */
+  /** Other items, before deleting. */
   children?: ReactNode
 }) {
   const intl = useIntl()

@@ -9,9 +9,9 @@ import { type PlayersTab } from './search'
 import { tabItems, tabOf } from './tab-items'
 
 /**
- * Jogadores in any scope. The people, the numbers and the affinity are
- * separate components, so the roster never pays for the numbers' computing.
- * The numbers come from the route, which knows what its scope counts.
+ * The people, the numbers and the affinity are separate components, so the
+ * roster never pays for the numbers' computing. The numbers come from the
+ * route, which knows what its scope counts.
  */
 export function Players({
   place,
@@ -26,7 +26,6 @@ export function Players({
   const { aba, vista } = routing.search
   const { member } = place
   const seesTies = member?.can('ties.view') === true
-  /* Affinity is the organizers': anyone else asking for it lands on the people. */
   const asked = tabOf(aba)
   const tab: PlayersTab = asked === 'afinidade' && !seesTies ? 'elenco' : asked
   const drawn = useDeferredValue(tab)

@@ -1,10 +1,3 @@
-/*
- * Reading a picture someone picked, whatever it is: a phone photo of several
- * megabytes taken sideways, a screenshot, a WebP saved from the web. What
- * comes out is upright and small enough to crop smoothly; the crop then makes
- * the one standard square.
- */
-
 /** Pictures larger than this are refused before decoding: no phone photo comes near it. */
 const largestFile = 40 * 1024 * 1024
 
@@ -13,10 +6,7 @@ const longestSide = 2048
 
 export type DecodeProblem = 'notImage' | 'tooBig'
 
-/**
- * Decode a picture, upright as its camera meant it (EXIF orientation), and
- * shrunk to `longestSide`. Resolves to why not when it cannot be read.
- */
+/** Upright as its camera meant it (EXIF orientation), and shrunk to `longestSide`. */
 export async function decodePicture(file: Blob): Promise<ImageBitmap | { problem: DecodeProblem }> {
   if (file.type !== '' && !file.type.startsWith('image/')) return { problem: 'notImage' }
   if (file.size > largestFile) return { problem: 'tooBig' }
@@ -41,7 +31,6 @@ export async function decodePicture(file: Blob): Promise<ImageBitmap | { problem
   }
 }
 
-/** The first picture in what was dropped or pasted, if any. */
 export function pictureIn(data: DataTransfer | null): File | undefined {
   return [...(data?.files ?? [])].find((file) => file.type.startsWith('image/'))
 }

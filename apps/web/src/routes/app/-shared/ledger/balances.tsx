@@ -20,7 +20,6 @@ import { Section } from '../screen'
 import { type NameOf } from './parties'
 import { type PaymentTarget } from './payment-sheet'
 
-/** A number's colour says how it stands, quietly: money in, money owed, money missing. */
 export type Tone = 'neutral' | 'positive' | 'warning' | 'danger'
 const toneClass: Record<Tone, string> = {
   neutral: 'text-text',
@@ -57,10 +56,9 @@ const wideColumns = {
 } as const
 
 /**
- * A caixa's numbers side by side. Two to a row where the caixa is narrow, with
- * an odd last one across the row rather than alone in half of it; where there
- * is room, all of them in one row. Laid out by its own width, since the caixa
- * also sits in a column beside panes and side panels.
+ * An odd last tile spans the row rather than sit alone in half of it. Laid out
+ * by its own width, since the caixa also sits in a column beside panes and
+ * side panels.
  */
 export function TileGrid({ tiles, testId }: { tiles: readonly ReactElement[]; testId: string }) {
   const columns = tiles.length >= 4 ? 4 : tiles.length === 3 ? 3 : tiles.length === 2 ? 2 : 1
@@ -84,7 +82,6 @@ export function TileGrid({ tiles, testId }: { tiles: readonly ReactElement[]; te
   )
 }
 
-/** The pot's numbers: what it should hold, what is owed to it, what it spent this month. */
 export function SummaryTiles({
   summary,
   spentThisMonth,
@@ -123,14 +120,13 @@ export function SummaryTiles({
   )
 }
 
-/** Shortcuts for what an organizer records every week or month. */
 export type Preset = 'courtMonth' | 'courtDay' | 'goalkeeper' | 'referee' | 'food' | 'equipment'
 
 export type MonthlyAction =
   | { state: 'due'; monthName: string; onCharge: () => Promise<boolean> }
   | { state: 'done'; monthName: string }
 
-/** The month's fees for every mensalista, one tap. Never charges a month twice. */
+/** Never charges a month twice. */
 export function MonthlyCharge({ monthly }: { monthly: MonthlyAction }) {
   const [charging, setCharging] = useState(false)
   return (
@@ -160,10 +156,7 @@ export function MonthlyCharge({ monthly }: { monthly: MonthlyAction }) {
   )
 }
 
-/**
- * Marks fees paid one after the other, each its own payment to the pot,
- * stopping at the first one refused (already reported by the command).
- */
+/** Each fee its own payment to the pot, stopping at the first one refused (already reported). */
 async function markFeesPaid(fees: readonly ChargeEntry[]): Promise<boolean> {
   for (const fee of fees) {
     const applied = await markPaid({
@@ -178,9 +171,8 @@ async function markFeesPaid(fees: readonly ChargeEntry[]): Promise<boolean> {
 }
 
 /**
- * "Marcar pago": where the person has unpaid fees in view, it marks those
- * fees paid, like the toggle on the fee itself, so the pelada sees it. Else it
- * opens the payment sheet.
+ * Where the person has unpaid fees in view, it marks those fees paid, like
+ * the toggle on the fee itself. Else it opens the payment sheet.
  */
 function PayButton({
   fees,
@@ -216,10 +208,7 @@ function PayButton({
   )
 }
 
-/**
- * Everyone's position and the fewest payments that settle it. Organizers
- * register a payment from here; members who may see it only read.
- */
+/** Organizers register a payment from here; members who may see it only read. */
 export function Balances({
   balances,
   plan,

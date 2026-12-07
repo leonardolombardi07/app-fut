@@ -4,11 +4,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { ScoreGauge } from './score-gauge'
 
-/**
- * The assistant's way in, in a hub's header beside its other icons: the
- * score as a small ring, and a count of what needs a look. Like the board's
- * Sugestoes button, the state reads at a glance and one tap opens the list.
- */
+/** The score as a small ring, and a count of what needs a look. */
 export function ReviewButton({
   review,
   onOpen,
@@ -16,7 +12,6 @@ export function ReviewButton({
   className,
 }: {
   review: LoggingReview
-  /** Sizes it beside its neighbours, such as a header's smaller icons. */
   className?: string
   onOpen: () => void
   /** Fetches the list's code as a pointer, a finger or focus comes near. */

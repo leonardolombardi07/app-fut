@@ -30,9 +30,8 @@ function other(side: Side): Side {
 }
 
 /**
- * The end of the game once a shoot-out is decided: the stage's main action,
- * volt on the dark card (16:1 against it and for its text, AAA). The
- * theme's own action colour is the stage's ink and would vanish there.
+ * The stage's main action, volt on the dark card. The theme's own action
+ * colour is the stage's ink and would vanish there.
  */
 export const stageMain = 'bg-volt text-on-volt shadow-volt'
 
@@ -41,7 +40,7 @@ const sidesInOrder: readonly Side[] = ['home', 'away']
 /** No keeper named: the value of the "nobody" option. */
 const nobody = ''
 
-/** The mark of a kick: an icon of its own shape, never colour alone, and its word for readers. */
+/** An icon of its own shape, never colour alone, and its word for readers. */
 export function KickMark({ outcome, className }: { outcome: KickOutcome; className?: string }) {
   const intl = useIntl()
   const Icon = outcome === 'scored' ? CircleCheck : outcome === 'saved' ? Hand : CircleX
@@ -56,7 +55,6 @@ export function KickMark({ outcome, className }: { outcome: KickOutcome; classNa
   )
 }
 
-/** "AZUL VENCEU NOS PENALTIS POR 4-3", in the stage register. */
 export function ShootoutWon({
   winner,
   score,
@@ -81,12 +79,8 @@ export function ShootoutWon({
 }
 
 /**
- * The shoot-out (design/match-deciders.md section 3.2): two columns of kicks,
- * one tap per kick, kicker and keeper optional and given after the fact, who
- * kicks next said in words, and the last kick taken back by its own button.
- * The same board writes live or into a draft (`model`); read-only, it is the
- * columns alone. Laid out by its own width: the two columns with the buttons
- * under them, or the buttons between the columns where there is room.
+ * The shoot-out (design/match-deciders.md 3.2). The same board writes
+ * live or into a draft (`model`); read-only, it is the columns alone.
  */
 export function ShootoutBoard({
   model,
@@ -110,7 +104,6 @@ export function ShootoutBoard({
   gameScore?: Score | undefined
   /** Once decided: "Fim de jogo" on a live match, "Fechar" over a finished one. */
   finish?: { label: 'end' | 'close'; onFinish: () => void } | undefined
-  /** The host's menu: start again, the score alone, back to the game. */
   menu?: ReactNode
   readOnly?: boolean
 }) {
@@ -423,7 +416,6 @@ export function ShootoutBoard({
   )
 }
 
-/** One side's kicks, with the keeper facing them at the head and who still has to kick at the foot. */
 function KickColumn({
   side,
   team,
@@ -607,7 +599,6 @@ function KickColumn({
   )
 }
 
-/** "Quem bateu?": the kicking side's people as chips scrolling sideways, a tap names the kick just taken. */
 function TakerChips({
   kick,
   people,

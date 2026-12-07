@@ -22,12 +22,9 @@ import { cn } from '@/lib/cn'
 import './description-editor.css'
 
 /*
- * A pelada's or a championship's description written as it will look
- * (architecture.md 23 "Markdown"). The toolbar offers the app's reduced
- * Markdown: bold, italic, strike-through, lists, quotes and links. What is
- * kept is the Markdown underneath, so the page shows it with the same
- * renderer as everything else. This file is the editor's whole weight: it
- * loads only when an organizer opens it.
+ * What is kept is the Markdown underneath (architecture.md 23 "Markdown"), so
+ * the page shows it with the same renderer as everything else. This file is
+ * the editor's whole weight: it loads only when an organizer opens it.
  */
 
 const safeLink = /^(?:https?:\/\/|mailto:)/i
@@ -54,7 +51,6 @@ function extensionsFor(placeholder: string) {
   ]
 }
 
-/** One mark or block the toolbar toggles. */
 type Tool = {
   label: string
   icon: LucideIcon
@@ -99,7 +95,7 @@ function ToolButton({
   )
 }
 
-/** The link of the selection: typed in a small card, kept only for web and e-mail addresses. */
+/** Kept only for web and e-mail addresses. */
 function LinkTool({ editor, pressed }: { editor: Editor; pressed: boolean }) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)
@@ -187,10 +183,7 @@ function LinkTool({ editor, pressed }: { editor: Editor; pressed: boolean }) {
   )
 }
 
-/**
- * A rich editor whose value is Markdown. `onChange` gets the source after
- * every edit, `onBlur` when the text loses focus: where the caller saves.
- */
+/** `onBlur` is where the caller saves. */
 export function DescriptionEditor({
   initial,
   label,
@@ -198,11 +191,8 @@ export function DescriptionEditor({
   onChange,
   onBlur,
 }: {
-  /** The Markdown it opens with. */
   initial: string
-  /** Names the text box. */
   label: string
-  /** Shown while it is empty: what this description is for. */
   placeholder: string
   onChange: (markdown: string) => void
   onBlur: () => void

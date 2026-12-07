@@ -25,43 +25,34 @@ import { allows, onWeekday, weekdays, type Sources, type Weekday } from './scope
 
 export type StatsView = {
   stats: GroupStats
-  /**
-   * What `stats` was computed from: the period's peladas, championships and
-   * matches after every filter. A finer reading of the same period (one
-   * player's games, `playerHistory`) takes it, so it counts what `stats` did.
-   */
+  /** What `stats` was computed from: a finer reading (`playerHistory`) takes it, so it counts what `stats` did. */
   input: GroupStatsInput
-  /** The whole history, whatever the period: what a running total counts from. Players' rows only. */
+  /** The whole history, whatever the period: what a running total counts from. */
   allTime: Pick<GroupStats, 'players'>
-  /** Years with a finished day, newest first: the period chips. */
+  /** Newest first. */
   years: readonly number[]
-  /** Whether the group has any finished day at all, in any period. */
   everPlayed: boolean
-  /** Whether the group has championship games to count: only then are they worth offering. */
+  /** Only then are championship games worth offering. */
   hasCompetitions: boolean
-  /** What the filters offer to pick from in the period, whatever is picked. */
+  /** In the period, whatever is picked. */
   options: SourceOptions
 }
 
 export type SourceOptions = {
-  /** The period's finished peladas, newest first. */
+  /** Newest first. */
   sessions: readonly Session[]
-  /** The championships with a counted game in the period, newest game first. */
+  /** With a counted game in the period, newest game first. */
   competitions: readonly Competition[]
-  /** The days of the week something was played on in the period, Sunday first. */
+  /** Sunday first. */
   weekdays: readonly Weekday[]
 }
 
-/** When a championship game was played, for the period: kick-off, else its time, else its end. */
+/** Kick-off, else its time, else its end. */
 function playedAt(match: Match): string | undefined {
   return match.startedAt ?? match.scheduledAt ?? match.endedAt
 }
 
-/**
- * The finished games of the group's championships, and their logs. The
- * peladas' logs come with the insights; these are read here because only the
- * statistics count championship games.
- */
+/** The peladas' logs come with the insights; these are read here because only the statistics count championship games. */
 function useCompetitionHistory(groupId: GroupId): {
   competitions: readonly Competition[]
   matches: readonly Match[]
@@ -84,21 +75,14 @@ function useCompetitionHistory(groupId: GroupId): {
   return { competitions, matches, eventsByMatch }
 }
 
-/**
- * The group's statistics over a period and a scope. Reads the peladas' history
- * the screen's insights already hold, so nothing is queried twice; the polls
- * and the championships' games are new.
- */
+/** Reads the peladas' history from the screen's insights, so nothing is queried twice. */
 export function useStats(
   groupId: GroupId,
   insights: GroupInsights,
   period: Period,
   sources: Sources,
 ): StatsView
-/**
- * Players' rows only (see `GroupStatsInput.detail`), for a profile or the
- * home: no pairs, no rivalries and no whole-history pass.
- */
+/** Players' rows only (see `GroupStatsInput.detail`): no pairs, no rivalries and no whole-history pass. */
 export function useStats(
   groupId: GroupId,
   insights: GroupInsights,
@@ -243,7 +227,7 @@ export function useStats(
             tallies,
             attendances,
             polls,
-            /* Only its players' rows are read: no pairs, trios or rivalries, the costly part. */
+            /* No pairs, trios or rivalries, the costly part. */
             detail: 'players',
           }),
     [
@@ -276,14 +260,12 @@ const kept = 8
 
 /**
  * `groupStats`, computed once for the same input across every caller. Each
- * caller builds its own arrays and maps, of the same rows: inputs are equal when
- * every field holds the same rows (or the same lists of rows, by match).
+ * caller builds its own arrays and maps, so inputs are compared by their rows.
  */
 function sharedGroupStats(input: GroupStatsInput): GroupStats {
   const index = computed.findIndex((entry) => sameInput(entry.input, input))
   const hit = computed[index]
   if (hit) {
-    /* Most recent first, so what is read keeps its place. */
     computed.splice(index, 1)
     computed.unshift(hit)
     return hit.stats
@@ -324,10 +306,7 @@ function sameInput(a: GroupStatsInput, b: GroupStatsInput): boolean {
   )
 }
 
-/**
- * The same rows in the same order. Rows read through a caller's own live query
- * are copies, so a row that is not the very same object is compared by value.
- */
+/** Rows read through a caller's own live query are copies, so they are compared by value. */
 function sameRows(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a === b || (a.length === b.length && a.every((row, index) => equal(row, b[index])))
 }

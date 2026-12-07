@@ -16,13 +16,12 @@ import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
 import { useVirtualList } from '../virtual-list'
 
-/** Which ranking is open beside the page: a statistic's, or a highlight's. */
 export type OpenRanking =
   | { kind: 'metric'; id: MetricId }
-  /* `mine`: opened from the viewer's own card, so their lines come first. */
+  /* `mine`: opened from the viewer's own card, so only their lines show at first. */
   | { kind: 'highlight'; id: string; mine?: boolean }
 
-/** A line's usual height in pixels, before it is measured. A group can have thousands of quartets. */
+/** Before it is measured. A group can have thousands of quartets. */
 const lineHeight = 64
 
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
@@ -94,7 +93,6 @@ function Line({
   )
 }
 
-/** The lines near the screen, in the panel's own scroll. */
 function Lines({
   rows,
   viewerId,
@@ -121,11 +119,7 @@ function Lines({
   )
 }
 
-/**
- * A whole ranking: everyone, shared places, the viewer's own lines marked.
- * The filter finds the groups and rivalries a player is in, so "my best
- * partners" is a name away.
- */
+/** The filter finds the groups and rivalries a player is in, so "my best partners" is a name away. */
 function Ranking({
   board,
   viewerId,
@@ -225,11 +219,6 @@ function Ranking({
   )
 }
 
-/**
- * The complete ranking beside the page, in a column the reader can widen; on
- * a phone it comes up as a sheet. A statistic's ranking also leads to the
- * table sorted by it.
- */
 export function RankingPanel({
   board,
   viewerId,
@@ -246,7 +235,6 @@ export function RankingPanel({
   focusName?: string | undefined
   periodLabel: string
   onClose: () => void
-  /** Opened from the viewer's own card: only their lines at first. */
   mine?: boolean
   /** Only for a statistic: the same order with every other column beside it. */
   onOpenTable?: () => void

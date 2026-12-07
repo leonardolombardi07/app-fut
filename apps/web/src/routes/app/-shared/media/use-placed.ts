@@ -1,12 +1,8 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
-/*
- * Positions that follow data or a pointer (a note at 37% across, a marker at
- * 1:05 of a video) cannot be classes. Like the side panel's width and the
- * drag ghost, they are set on the element itself.
- */
+/* Positions that follow data or a pointer cannot be classes: they are set on the element itself. */
 
-/** Places an element at a fraction of its positioned parent: `left` and `top` in percent. */
+/** `left` and `top` in percent of its positioned parent. */
 export function usePlaced<Element extends HTMLElement>(
   x: number,
   y?: number,
@@ -21,7 +17,6 @@ export function usePlaced<Element extends HTMLElement>(
   return ref
 }
 
-/** Sets an element's width to a fraction of its parent, as a progress bar's fill. */
 export function useFilled<Element extends HTMLElement>(
   fraction: number,
 ): RefObject<Element | null> {
@@ -32,11 +27,7 @@ export function useFilled<Element extends HTMLElement>(
   return ref
 }
 
-/**
- * Sizes `box` to the largest rectangle of the media's shape that fits in
- * `frame`, so whatever lies over the picture (its notes) lines up with the
- * picture itself and never with the bars beside it.
- */
+/** So the notes over the picture line up with the picture itself, never with the bars beside it. */
 export function useFitted(
   frame: RefObject<HTMLElement | null>,
   box: RefObject<HTMLElement | null>,

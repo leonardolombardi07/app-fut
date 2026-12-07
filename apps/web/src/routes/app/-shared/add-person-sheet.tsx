@@ -47,12 +47,9 @@ type Props = {
   groupId: GroupId
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** After the drawer closed on a person added, e.g. to open their details. */
+  /** After the drawer closed on a person added. */
   onAdded?: (playerId: PlayerId) => void
-  /**
-   * Each person added, the drawer open or not: "add and continue" too. For
-   * where they go next, such as a board's column.
-   */
+  /** Each person added, the drawer open or not: "add and continue" too. */
   onEach?: (playerId: PlayerId) => void
   /** A name already typed elsewhere: the first word is the first name, the rest the last. */
   initialName?: string
@@ -68,32 +65,26 @@ export function AddPersonSheet(props: ComponentProps<typeof AddPersonSheetConten
 }
 
 /**
- * Add one person to the group. The quickest way to fill it is to start from
- * someone in the group who plays like them, copied whole or one section at a
- * time. Nobody needs an account: the profile is claimed later.
- *
- * First, "is this person already in the app?": a search by name or code.
- * Someone found is not typed in again: only their role in this group is
- * chosen, and they are added, or invited if they have an account.
+ * Nobody needs an account: the profile is claimed later. Someone found by the
+ * search is not typed in again: only their role in this group is chosen, and
+ * they are added, or invited if they have an account.
  */
 function AddPersonSheetContent(props: Props) {
   const key = useOpenKey(props.open)
   return <AddPersonDrawer key={key} {...props} />
 }
 
-/** The photo framed for the new person, kept on the device until they are added. */
+/** Kept on the device until the person is added. */
 type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 
-/** The roles to choose from, the usual one for someone new first. */
+/** The usual one for someone new first. */
 const roles = ['guest', 'member', 'admin'] as const satisfies readonly MemberRole[]
 
-/** What was just copied and from whom, said where it was copied. */
 type Copied = { section: CopySection | 'all'; name: string }
 
-/** What is known of the new person besides names, position and attributes. */
 type Known = Omit<Details, 'position' | 'ageBand'>
 
-/** A field after an edit: `undefined` leaves it, `null` forgets it. */
+/** `undefined` leaves it, `null` forgets it. */
 function merged<Value>(
   current: Value | undefined,
   change: Value | null | undefined,
@@ -102,7 +93,6 @@ function merged<Value>(
   return change ?? undefined
 }
 
-/** An edit applied to what is known. */
 function applied(known: Known, change: DetailsChange): Known {
   const birthDate = merged(known.birthDate, change.birthDate)
   const country = merged(known.country, change.country)
@@ -127,10 +117,8 @@ function applied(known: Known, change: DetailsChange): Known {
 }
 
 /**
- * How someone plays, copied over what is known: foot, weak foot, talent and
- * other positions, never anything personal. What the source does not say is
- * cleared, so the copy is theirs and not a mix. The main position is never
- * one of the others.
+ * Never anything personal. What the source does not say is cleared, so the
+ * copy is theirs and not a mix.
  */
 function withPlayingOf(known: Known, source: Source, main: Position | undefined): Known {
   const profile = playingProfileOf(source.player)
@@ -180,11 +168,9 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
   const [copied, setCopied] = useState<Copied>()
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
-  /* Who was just added with "add and continue", to say so. */
   const [added, setAdded] = useState<string>()
-  /* Who was just sent an invitation: they are not in the group yet, and that is said. */
+  /* Invited is not in the group yet, and that is said. */
   const [invited, setInvited] = useState<string>()
-  /* "Is this person already in the app?": what was typed, and who was picked from it. */
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<FoundPerson>()
   const [bringing, setBringing] = useState(false)
@@ -218,7 +204,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     )?.player
   }, [members, first, last, called])
 
-  /** The main position, never also one of the others. */
   function choosePosition(next: Position | undefined): void {
     setPosition(next)
     if (next !== undefined && known.otherPositions?.includes(next)) {
@@ -249,13 +234,12 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     setCopied({ section, name })
   }
 
-  /** Copy a section from someone picked beside it, who becomes the starting player too. */
+  /** Who it is copied from becomes the starting player too. */
   function copyPicked(section: CopySection, from: Source): void {
     setSourceId(from.membership.id)
     copy(section, from)
   }
 
-  /** All of how they play; playstyles and attributes only for whoever rates. */
   function copyAll(from: Source): void {
     const main = from.player.position
     setPosition(main)
@@ -267,7 +251,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     setCopied({ section: 'all', name: displayName(from.player) })
   }
 
-  /** What was copied into this section, said there. */
   function copiedNote(section: CopySection | 'all') {
     if (copied?.section !== section) return null
     return (
@@ -306,10 +289,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
       onAdded?.(playerId)
       return
     }
-    /*
-     * Ready for the next one: same role and position, nothing else carried
-     * over. Organizer is never carried: it is chosen for one person.
-     */
+    /* Same role and position for the next one. Organizer is never carried: it is chosen for one person. */
     if (role === 'admin') setRole('guest')
     setAdded(called === '' ? first : called)
     setInvited(undefined)
@@ -326,7 +306,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     firstField.current?.focus()
   }
 
-  /** The name typed in the search becomes the new player's, and the form takes over. */
   function createNew(name: string): void {
     const split = splitName(name)
     setFirstName(split.first)
@@ -335,7 +314,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     firstField.current?.focus()
   }
 
-  /** Someone already in the app: added at once, or asked first if they have an account. */
   async function bring(person: FoundPerson): Promise<void> {
     setBringing(true)
     const outcome = await addExistingPerson({
@@ -353,7 +331,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
       onAdded?.(person.playerId)
       return
     }
-    /* Invited is not in the group yet: stay, say so, and be ready for the next one. */
     setInvited(displayName(person))
     setAdded(undefined)
     setPicked(undefined)
@@ -449,7 +426,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
             </p>
           )}
 
-          {/* First of all: are they already in the app? */}
           <FindExisting
             groupId={groupId}
             query={query}
@@ -458,7 +434,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
             onCreateNew={createNew}
           />
 
-          {/* Starting point: someone who plays alike. */}
           {members.length === 0 ? null : (
             <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
               <StartFrom
@@ -476,7 +451,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
             </div>
           )}
 
-          {/* Who they are. */}
           <PhotoField
             initials={initials(
               called === ''
@@ -550,7 +524,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
               />
             </div>
 
-            {/* Their place in the group. */}
             <div data-testid="person-role">
               <Segmented<MemberRole>
                 label={intl.formatMessage({ id: 'create.player.role' })}
@@ -565,7 +538,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
               />
             </div>
 
-            {/* Where they play: optional, with no position assumed. */}
             <div className="flex flex-col gap-2">
               <Combobox<Position | ''>
                 label={intl.formatMessage({ id: 'create.player.position' })}
@@ -574,7 +546,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
                 value={position}
                 data-testid="person-position"
                 options={[
-                  /* Once one is chosen, a way back to none. */
                   ...(position === undefined
                     ? []
                     : [{ value: '' as const, label: intl.formatMessage({ id: 'position.none' }) }]),
@@ -606,7 +577,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
             </div>
           </form>
 
-          {/* What else is known of them. */}
           <details className="group rounded-xl border border-border" data-testid="person-more">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 font-semibold">
               <span className="flex-1">
@@ -643,7 +613,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
             </div>
           </details>
 
-          {/* What they are known for: for whoever rates. */}
           {rates ? (
             <section className="flex flex-col gap-2 border-t border-border pt-5">
               <PlaystyleEditor
@@ -669,7 +638,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
           ) : null}
         </div>
 
-        {/* How good they are: for whoever rates. */}
         {rates ? (
           <section className="flex min-w-0 flex-col gap-3 max-lg:border-t max-lg:border-border max-lg:pt-5 lg:border-l lg:border-border lg:pl-8">
             <h3 className="flex items-center gap-1 font-semibold">

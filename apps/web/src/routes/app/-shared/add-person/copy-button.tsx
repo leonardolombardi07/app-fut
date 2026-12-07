@@ -6,10 +6,8 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { PlayerAvatar } from '../player-avatar'
 import { type Source } from './start-from'
 
-/** The parts of a new player that can be copied from someone else, one at a time. */
 export type CopySection = 'position' | 'details' | 'playstyles' | 'attributes'
 
-/** Whether someone has anything to copy in a section. */
 export function hasSection(section: CopySection, member: Source): boolean {
   switch (section) {
     case 'position':
@@ -23,10 +21,7 @@ export function hasSection(section: CopySection, member: Source): boolean {
   }
 }
 
-/**
- * Copy one section from the player the form starts from. Its words name the
- * section, so several of them on one form are told apart by ear too.
- */
+/** Its words name the section, so several of them on one form are told apart by ear too. */
 export function CopyButton({
   section,
   name,
@@ -35,7 +30,6 @@ export function CopyButton({
   onCopy,
 }: {
   section: CopySection
-  /** Who it copies from, as shown. */
   name: string
   variant?: 'primary' | 'secondary'
   testId?: string
@@ -57,9 +51,8 @@ export function CopyButton({
 }
 
 /**
- * Copy one section where it is: from the player the form starts from when
- * they have it, else from anyone in the group who has, picked right here so
- * nobody scrolls back to the top. Nothing when nobody has it.
+ * From the player the form starts from when they have it, else from anyone in
+ * the group who has, picked right here so nobody scrolls back to the top.
  */
 export function CopyFrom({
   section,
@@ -68,10 +61,9 @@ export function CopyFrom({
   onCopy,
 }: {
   section: CopySection
-  /** The player the form starts from, if one was picked. */
   source: Source | undefined
   members: readonly Source[]
-  /** Copies the section from them; picked here, they become the form's starting player too. */
+  /** Picked here, they become the form's starting player too. */
   onCopy: (from: Source) => void
 }) {
   const intl = useIntl()

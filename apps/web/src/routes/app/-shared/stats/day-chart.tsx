@@ -7,23 +7,19 @@ import { useFormat } from '@/lib/format'
 import { type OpenDay } from './day-panel'
 import { occasionLink } from './occasion'
 
-/** One bar: a day, its value (`null` where nobody counted), and how it reads. */
+/** `value` is `null` where nobody counted. */
 export type DayBar = {
   key: string
   occasion: Occasion
   startsAt: string
   value: number | null
-  /** The value as it is read, shown above the bar. */
+  /** Shown above the bar. */
   text: string
   /** The bar's name and tooltip. */
   label: string
 }
 
-/**
- * One bar per day, tallest at the biggest. Each bar is a link to its day and
- * a tall target; the value is in its name and in a tooltip. Sizes follow the
- * nearest `@container`.
- */
+/** Sizes follow the nearest `@container`. */
 export function DayChart({
   bars,
   openDay,

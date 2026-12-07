@@ -21,11 +21,10 @@ import { dot } from '@/lib/punctuation'
 import { courtFacts } from './court-facts'
 
 /*
- * A venue's courts, each opened in place to change its facts. The format and
- * the team size are facts of a court, never of the venue or the group
- * (architecture.md 21 "How a group plays: the court says"). The same list
- * serves a venue being put in (a draft, sent once with it) and a venue that
- * exists (each change sent at once).
+ * The format and the team size are facts of a court, never of the venue or the
+ * group (architecture.md 21 "How a group plays: the court says"). A draft venue
+ * is sent once with its courts; on a venue that exists each change is sent at
+ * once.
  */
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
@@ -46,11 +45,10 @@ export type CourtsSource =
   | {
       kind: 'live'
       venue: Venue
-      /** Whether the viewer may change the venue (`mayEditVenue`); else the list only reads. */
+      /** `mayEditVenue`; else the list only reads. */
       editable: boolean
     }
 
-/** A court to start from: the next number, the last court's format at its usual size. */
 export function nextCourt(name: string, last: Court | undefined): Court {
   const format = last?.format ?? 'society'
   return { id: newCourtId(), name, format, playersPerTeam: formatTeamSize[format] }
@@ -63,7 +61,6 @@ export function CourtsEditor({
   testId = 'courts-editor',
 }: {
   source: CourtsSource
-  /** Names the list. */
   label: string
   /** The list sits under a heading that already says it. */
   hideLabel?: boolean
@@ -221,8 +218,8 @@ function CourtLine({ name, facts }: { name: string; facts: string }) {
 }
 
 /**
- * One court's fields. In a draft the name follows the typing; on a live
- * venue it is sent when the field is left, so each keystroke is not a write.
+ * In a draft the name follows the typing; on a live venue it is sent when the
+ * field is left, so each keystroke is not a write.
  */
 export function CourtFields({
   court,

@@ -20,12 +20,7 @@ import { PlayerAvatar } from '../../player-avatar'
 import { type DraftBoard } from './draft-editor'
 import { ago, draftCheck, draftName, draftWords } from './draft-words'
 
-/**
- * A place's drafts of teams, a day's or a championship's
- * (design/day-teams.md 7): a bottom sheet on a phone, a sidebar from tablet
- * width up. A row opens its draft; the footer starts a new one, from the
- * place's teams when there are any.
- */
+/** A place's drafts of teams, a day's or a championship's (design/day-teams.md 7). */
 export function DraftsSheet({
   open,
   onOpenChange,
@@ -42,11 +37,9 @@ export function DraftsSheet({
   drafts: readonly TeamDraft[]
   /** The place's teams as stored: what a new draft may start from. */
   dayTeams: readonly BoardTeam[]
-  /** Whether a draft's teams could not become the place's (`DraftUse`). */
+  /** As `DraftUse`'s. */
   blockedBy: (teams: readonly BoardTeam[]) => string | undefined
-  /** The draft on screen, if one is. */
   openId: string | undefined
-  /** Puts a draft on screen in place of the board. */
   onOpen: (draftId: TeamDraftId) => void
 }) {
   const intl = useIntl()
@@ -211,7 +204,6 @@ function DraftRow({
               values={{ teams: draft.teams.length, players: check.placed }}
             />
           </span>
-          {/* What is off about it now: said here, before it is opened or used. */}
           <span className="flex flex-wrap gap-1 empty:hidden">
             {check.gone.length > 0 ? (
               <Badge tone="warning">

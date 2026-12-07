@@ -6,9 +6,8 @@ import { FormattedMessage } from 'react-intl'
 import { type ScopeSearch } from './scope-search'
 
 /**
- * Everyone by overall: the list view of the group's Elenco, not one more
- * ranking of the period, so it says what makes it different. It is everyone
- * in the group, from a pelada too: the list has the roster's filters.
+ * The list view of the group's Elenco, not one more ranking of the period, so
+ * it says what makes it different.
  */
 export function OverallLink({
   groupId,

@@ -4,16 +4,12 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { peekOver } from '../peek-over'
 
 /**
- * Where a people table lives: one pane filling the room left below whatever
- * the screen shows above it, down to the bottom of the screen, so the toolbar
- * stays on top, the rows scroll under the column headers and the pages sit at
- * the bottom. A table that scrolls sideways is its own scroller, so its headers
- * cannot stick to the page.
+ * One pane filling the room left below the screen's top: a table that scrolls
+ * sideways is its own scroller, so its headers cannot stick to the page.
  *
  * Full screen is a dialog over the page, not the browser's full screen API:
  * menus and sheets mount on the page body and would vanish behind an element
- * in full screen, and iPhones do not offer it. Sheets render inside it, so
- * they stack on top and Escape closes the top one first.
+ * in full screen, and iPhones do not offer it.
  */
 export function TablePane({
   fullscreen,
@@ -24,7 +20,6 @@ export function TablePane({
 }: {
   fullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
-  /** Names the dialog in full screen. */
   caption: string
   /** `<testId>-pane`, and `<testId>-fullscreen-view` in full screen. */
   testId: string
@@ -59,19 +54,14 @@ export function TablePane({
   )
 }
 
-/**
- * Below this share of the visible height, what is above the pane takes too
- * much: the pane then takes the whole height and the page scrolls to it.
- */
+/** Below this share of the visible height, the pane takes the whole height and the page scrolls to it. */
 const leastShare = 0.5
-/** Never shorter than this (px), so a few rows always show. */
+/** Px, so a few rows always show. */
 const leastHeight = 320
 
 /**
- * Sizes the pane to the room left in what scrolls it: the visible height less
- * everything above the pane and the padding below it. Only CSS cannot know
- * what sits above, which differs per screen and moves as it changes. The
- * height is set on the element, as column widths are, not as a class.
+ * CSS alone cannot know what sits above, which differs per screen and moves
+ * as it changes. The height is set on the element, as column widths are.
  */
 function useFillRoom(pane: RefObject<HTMLDivElement | null>, active: boolean) {
   useLayoutEffect(() => {
@@ -98,7 +88,7 @@ function useFillRoom(pane: RefObject<HTMLDivElement | null>, active: boolean) {
     }
 
     fit()
-    /* What is above can grow or shrink (a hint, a header that wraps), and the window can resize. */
+    /* What is above can grow or shrink, and the window can resize. */
     const observer = new ResizeObserver(fit)
     for (const ancestor of chain) observer.observe(ancestor)
     if (scroller) observer.observe(scroller)
@@ -112,7 +102,7 @@ function useFillRoom(pane: RefObject<HTMLDivElement | null>, active: boolean) {
   }, [pane, active])
 }
 
-/** The nearest box that scrolls the pane, or `undefined` for the page itself. */
+/** `undefined` for the page itself. */
 function scrollerOf(element: HTMLElement): HTMLElement | undefined {
   for (
     let node = element.parentElement;
@@ -125,7 +115,7 @@ function scrollerOf(element: HTMLElement): HTMLElement | undefined {
   return undefined
 }
 
-/** The boxes between the pane and its scroller, whose bottom padding is room the pane cannot take. */
+/** Their bottom padding is room the pane cannot take. */
 function ancestorsUpTo(element: HTMLElement, scroller: HTMLElement | undefined): HTMLElement[] {
   const chain: HTMLElement[] = []
   for (
