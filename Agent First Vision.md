@@ -4,7 +4,7 @@
 
 This is a direction document for the amateur soccer product (recurring matches and championships). Read it alongside the product spec.
 
-- The product spec is the source of truth for decisions already made (entities, stack, payments, policies).
+- The product spec is the source of truth for product decisions already made (entities, payments, policies); `docs/architecture.md` is the source of truth for technical ones (stack, data, API).
 - This document says how the product should be shaped given where software is heading. Use it to choose between options the spec leaves open, and to prioritize.
 - Where this document conflicts with the spec, do not resolve it silently. List the conflict and ask. Known conflicts are in "Proposed changes to the spec" below.
 
@@ -82,3 +82,5 @@ These are proposals, not decisions. Confirm with the founder before acting on th
 ## First test
 
 Run the weekly loop with the founder's own group before building anything else. If the organizer's weekly effort does not drop noticeably, stop and rethink.
+
+> **Superseded** (architecture.md section 2): the whole product UI was prototyped on web against a mocked backend before this test. The agent itself is not built; when it is, it proposes the same typed commands as the UI (architecture.md section 10).
