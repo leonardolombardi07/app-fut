@@ -125,7 +125,9 @@ and corrects this section where reality differs.
    it (else a rollback silently strips it from every row it rewrites); a removal goes the other
    way round, stop writing, then stop knowing. A guard makes a mistake loud instead of silent:
    `store_meta` carries the row shape's number, each build carries the one it was built for, and
-   a build older than the store answers writes with 503 instead of stripping.
+   a build older than the store answers writes with 503 instead of stripping. The number is
+   raised by the release that starts writing a field, not by the one that learns it, so rolling
+   back to a release that already knows the field stays fully writable.
 3. **Row upgrades go through the store.** Filling a new field in old rows, or reshaping them, is a
    function run by the migrator through `operate` (`store.ts`): it takes the write lock, gets a
    `seq`, lands in the change feed, so warm instances and open browsers learn of it. It is
@@ -157,14 +159,17 @@ store is answered "everything changed".
   opened by more people than production data should reach (there are minors in it). **To
   prove**: Neon's Vercel integration parents previews from the project's default branch, so
   either that default is the seed branch or the branch is made by Neon's GitHub Action.
-- **`main`**: one job, never two at once: check; a branch of `production` named for the commit,
-  expiring in 7 days (the state before this release, to inspect or restore from); migrate
+- **`main`**: one job, never two at once: check; when the release carries a migration or a row
+  upgrade, a branch of `production` named for the commit, expiring in 7 days (the state before
+  it, to inspect or restore from; only then, because a project holds 10 branches); migrate
   `production`; deploy; ask `/api/health`, which reports the migration applied against the one the
   build expects; anything but "current" rolls the deployment back and fails the job. Vercel's
   own deploy of `main` is turned off, so no release goes out ahead of its migration. **To
   prove**; the fallback is the migrator in the Vercel build under the same lock.
-- **A build behind its database's migrations** answers 503 `behind` instead of running on tables
-  it does not expect.
+- **A database behind its build** (a migration the build expects is not applied) makes the build
+  answer 503 `behind` instead of running on tables that are not there. **A database ahead of its
+  build** is normal, the state between "migrate" and "deploy" and after every Instant Rollback:
+  the build serves, and health says `ahead`, which is not a failure.
 
 ### When something goes wrong
 
@@ -173,7 +178,7 @@ store is answered "everything changed".
 | A release misbehaves | Instant Rollback. Rules 1 and 2 make it safe. |
 | A migration failed | Nothing was applied. Fix it in a new commit. |
 | A migration applied and was wrong | A new migration forward. If rows were damaged, restore. |
-| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); read the commands after that minute from the kept branch's `store_commands` and send again the ones that should stand (a command id is applied once); change the epoch. |
+| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); read the commands after that minute from the kept branch's `store_commands` and send again the ones that should stand (a command id is applied once); change the epoch. **To prove**: a command sent again must get the ids the server made for it the first time (kept in `minted`), or later commands that name them fail. |
 | The database provider is gone | The export, loaded into any Postgres. It must first cover uploads and sessions (open since package 1). |
 
 ### What it costs and what the owner decides
