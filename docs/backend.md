@@ -279,6 +279,65 @@ eaten by the shell: name the branch itself (`production@<time>`).
 - No database holds data worth keeping today (`production` was never set up, local folders are
   disposable), so there is no baseline to take: the first migration starts from nothing.
 
+## Agents
+
+The app may be used through a model (a Claude or ChatGPT connector, a chat of our own) instead of
+its screens. An agent never has rights of its own: it acts as the person it was given a
+credential for, with exactly that person's permissions, and what it does is logged as theirs,
+through the agent channel.
+
+- **Commands describe themselves.** `packages/domain/src/command-docs.ts` gives every command a
+  description for a model (what it does, who may, what refuses it, which ids the caller makes) and
+  its flags: `money`, `trust`, `destructive`, `undoneBy`. It is kept apart from `contract.ts` so the
+  browser never loads it; `satisfies Record<CommandName, CommandDoc>` makes an entry mandatory.
+  OpenAPI carries them as the description and `x-money`, `x-trust`, `x-destructive`,
+  `x-needs-confirmation`, `x-undone-by`.
+- **Named queries** (`packages/domain/src/queries.ts`, answered by `packages/mocks/src/queries.ts`
+  over the stored rows): `whoAmI`, `groupOverview`, `groupPlayers`, `groupSessions`, `sessionDay`,
+  `match`, `championship`, `playerProfile`, `groupMoney`, `groupTies`, `search`. Each answers as
+  the caller: a group they are not in does not exist for them (`notFound`, never `forbidden`, so
+  ids cannot be probed), money as `ledgerAccess` allows, ties only with `ties.view`, minors only to
+  organizers of a shared group. `match` and `championship` are public: without a session they read
+  through the same whitelist as the visitor lists (`public-view.ts`, now in the domain). REST:
+  `POST /api/v1/queries/{name}` with `{ input }`, or `GET` with `?input=<json>`; the typed client
+  is `createQueryClient` (apart from `createApiClient`, so the app does not load the schemas).
+- **Dry run.** `POST /api/v1/commands/{name}?dryRun=1` runs the command under the same lock and
+  rules against the rows as they are and stores nothing: no seq, no change, no log entry, the
+  command id still unused. It answers `CommandPreview`: accepted or the refusal, and the effect
+  (counts per resource, deletions and restores, ledger entries and every position that moves, in
+  centavos, before and after). The prototype answers no dry run.
+- **Confirmation** (`apps/web/src/lib/server/confirm.ts`). A command flagged `money`, `trust` or
+  `destructive` is applied through the agent channel only with the confirmation its dry run
+  returned: `base64url([effectDigest, expiresAt])` and an HMAC-SHA256 over the actor, the command
+  name, a SHA-256 of the whole body (keys sorted, so the command id too), the effect digest and the
+  expiry. It is bound to the person (not the client), the command, the exact input and command id,
+  and the effect that was shown, for five minutes. The server keeps nothing for it. Applying checks
+  all of that, then under the write lock refuses a command id already applied with a confirmation
+  (409: single use) and an effect whose digest changed since the dry run (409: dry-run again). The
+  digest covers counts and amounts, never ids or instants. The secret is `AGENT_CONFIRM_SECRET`,
+  else derived from `ADMIN_TOKEN`; with neither, such commands are refused. The web app (the cookie
+  on `/api/v1`) is not asked for one: its screens confirm what needs it.
+- **Channel** (`apps/web/src/lib/server/channel.ts`): `web`, `operator` or `agent` with the
+  client's name, kept in `store_commands.channel` and `client`, on the request line (`channel`,
+  `client`, `query`, `tool`, `dryRun`) and in `backend.mjs commands` and `find`. A 2026-07-28 MCP
+  client names itself in every request; a 2025 client only in `initialize`, which a stateless
+  server never keeps, so it is named by its User-Agent.
+- **MCP endpoint** `/api/mcp` (`apps/web/src/lib/server/mcp.ts`): Streamable HTTP, stateless (any
+  instance answers any request), JSON responses, both protocol eras, built per request from the
+  contract. Twenty-one tools, not one per command: a model chooses worse from 150 and pays for every
+  definition on every turn. Each named query is a read-only tool; the commands a pelada day is run
+  with (`create_session`, `answer_session`, `mark_presence`, `start_session_match`, `record_goal`,
+  `finish_match`, none needing a confirmation) have their own; every other command goes through
+  `find_commands` and `describe_command` (read-only; the latter gives the input's JSON Schema),
+  `preview_command` (the dry run, read-only, returns the confirmation) and `run_command`
+  (destructive hint, idempotent by `commandId`). Without a person only `match` and `championship`
+  are offered. Refusals come back as `isError` with the contract's code, its message and a next
+  step. The Origin must be the app's own or absent; requests are limited per minute in
+  `store_limits` (shared by instances): 120 for a person, 30 for an address (kept as a hash).
+- **Identity.** The person is the session cookie's for now. `Authorization: Bearer` goes to
+  `agentGrantOf`, which answers nobody until OAuth for agents (package 6) fills it; a bearer
+  request never falls back to the cookie beside it.
+
 ## Work packages
 
 Each is one session on its own short-lived branch, cut from the branch named in its brief, ending
@@ -336,6 +395,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
 | `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
+| `AGENT_CONFIRM_SECRET` | server | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN`. Changing it voids the confirmations in flight (five minutes). |
 | `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
@@ -664,6 +724,36 @@ neither is set by hand.
   shape 1 is the contract with `slug` and `formerSlugs` in it. The next contract field is the
   first to follow rule 2 in two releases. Packages 3 and 4 were proven apart, never together:
   the first run of the merged build on Neon `dev` should set an address and open its link.
+- 2026-12-07: package 5, agent access (branch `claude/backend-agents-6ae01a`, not merged, not
+  pushed). What is built is in "Agents" above; migration `20261207224531_agents` adds
+  `store_commands.channel`, `client` and `store_limits` (expand only; the row shape is unchanged).
+  - **Proven** on a production build (`VITE_PROTOTYPE=0`), first on PGlite, then on a Neon branch
+    `dev-agents` from `production` (created, migrated, seeded, deleted): 41 checks each, all
+    passed, driven with the MCP SDK client (2.4.0) as an organizer (2026-07-28 era), a plain member
+    (2025 era) and nobody. 21 tools, 14 read-only, 2 for nobody; `who_am_i`, `group_overview`; a
+    dry run of `createSession` left seq and the reading cache unchanged, and its command id then
+    applied; four answers, a presence, a match started and a goal (score 1-0); the member refused
+    `createSession` and `group_ties` (`forbidden`); `registerPayment` refused without a
+    confirmation, previewed (the payer and the pot moving 2000), refused with another amount and
+    for the member, applied, and its confirmation then refused (409); the member got `notFound`
+    for another group, its players, its pelada and a player only in it, and search never showed
+    that player; nobody got `notFound` for a private match and read two public championships; REST
+    queries (POST and GET) and a REST dry run with a confirmation answered; a bearer that stands
+    for nobody got 401 with a valid cookie beside it; `backend.mjs commands` showed
+    `agent:proof-organizer/1.0.0`; nobody's 30 a minute answered 429 with `Retry-After`. First
+    script (gzip, root preloads, real build): 229,671 -> 229,650 B. `.output/public` has no
+    `pg_advisory_xact_lock`, `store_rows`, MCP SDK code or command description. `pnpm check` and
+    `pnpm db:check` green.
+  - **Not exercised**: a real Claude or ChatGPT connector (only the SDK client); concurrent agents
+    on the `postgres` driver; an effect changing between a dry run and its confirmation (the 409
+    path is written, not provoked); minors in a public championship (the whitelist is package
+    1's, unchanged).
+  - **Open**: `pnpm --filter @repo/api-client generate` writes `openapi.json` but exits 1 on the
+    stale path-count test (tests are off; not updated). The visitor's championship page still
+    reads the whitelisted lists, not the `championship` query: both go through one whitelist, and
+    moving the page is a follow-up. A 2025-era client is named by its User-Agent. Who may connect
+    an agent, and to what, comes with OAuth (package 6): it should issue grants per client, and
+    could narrow them (read-only, no money) below the person's role.
 
 ## Running it locally
 

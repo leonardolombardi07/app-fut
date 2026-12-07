@@ -115,7 +115,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 - [x] Package 3, migrations, environments, CI and previews: Drizzle Kit migrations behind one locked migrator, the row-shape guard, the restore epoch, row upgrades, health that says `current`, `ahead` or `behind`, a complete export and its import, replay after a restore; proven on PGlite and on Neon (`docs/backend.md`, "Status"). The workflows (checks, Squawk, rehearsal, release, previews on seed data, nightly export) are written and skip until the secrets exist
 - [ ] The switch-over, by the owner: ten numbered steps in `docs/operations.md` (Neon Launch plan and `preview` branch, Vercel and GitHub secrets, turning off Vercel's own deploy of `main`, a bucket for the export). The workflows and Squawk have never run: watch the first pull request with a migration and the first release
 - [x] Package 4, custom addresses and link previews: an optional address for a championship (`/c/{slug}`) and a pelada (`/p/{slug}`), set in their settings; server-rendered `og:`, Twitter and canonical tags; a generated 1200x630 picture per championship (`docs/backend.md`, "Status")
-- [ ] Package 5, agent access
+- [x] Package 5, agent access: every command described for a model with money, trust and destructive flags; eleven named queries scoped to the caller; dry run; a confirmation bound to person, command, input and effect for money, trust and removals; the channel and client in the command log; an MCP endpoint at `/api/mcp` with 21 tools (`docs/backend.md`, "Agents")
 - [ ] Package 6, real sign-in
 - [ ] Package 7, typed store
 

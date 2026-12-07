@@ -7,7 +7,8 @@ import {
   type ServerContext,
 } from '@modelcontextprotocol/server'
 import {
-  commandFlags,
+  commandDoc,
+  commandDocs,
   commandNames,
   commands,
   needsConfirmation,
@@ -148,7 +149,7 @@ function isCommand(name: string): name is CommandName {
 }
 
 function flagsOf(name: CommandName) {
-  const flags = commandFlags(name)
+  const flags = commandDoc(name)
   return {
     money: flags.money === true,
     trust: flags.trust === true,
@@ -213,7 +214,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       const words = (input.text ?? '').toLowerCase().split(/\s+/).filter(Boolean)
       const found = commandNames
         .map((name) => {
-          const haystack = `${name} ${commands[name].description}`.toLowerCase()
+          const haystack = `${name} ${commandDocs[name].description}`.toLowerCase()
           return { name, score: words.filter((word) => haystack.includes(word)).length }
         })
         .filter((entry) => words.length === 0 || entry.score > 0)
@@ -223,7 +224,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
           total: found.length,
           commands: found.slice(0, input.limit).map(({ name }) => ({
             name,
-            description: commands[name].description,
+            description: commandDocs[name].description,
             ...flagsOf(name),
           })),
         }),
@@ -247,7 +248,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       return Promise.resolve(
         ok({
           name: input.name,
-          description: spec.description,
+          description: commandDocs[input.name].description,
           ...flagsOf(input.name),
           touches: spec.touches,
           inputSchema: z.toJSONSchema(spec.input, { io: 'input', unrepresentable: 'any' }),
@@ -314,7 +315,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
     server.registerTool(
       snake(name),
       {
-        description: spec.description,
+        description: commandDocs[name].description,
         inputSchema: z.object({
           input: spec.input,
           commandId: CommandCall.shape.commandId,

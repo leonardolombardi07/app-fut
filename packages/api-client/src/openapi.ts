@@ -8,7 +8,7 @@ import {
   MediaVideoType,
   actorHeader,
   apiPaths,
-  commandFlags,
+  commandDoc,
   commandNames,
   commands,
   confirmationHeader,
@@ -67,12 +67,12 @@ export function buildOpenApi(): JsonSchema {
 
   for (const name of commandNames) {
     const spec = commands[name]
-    const flags = commandFlags(name)
+    const flags = commandDoc(name)
     paths[apiPaths.command(name)] = {
       post: {
         operationId: name,
         tags: ['commands'],
-        description: `${spec.description} Changes: ${spec.touches.join(', ')}.`,
+        description: `${flags.description} Changes: ${spec.touches.join(', ')}.`,
         /* For a client that lists or guards commands, a model above all (docs/backend.md, "Agents"). */
         'x-money': flags.money === true,
         'x-trust': flags.trust === true,
