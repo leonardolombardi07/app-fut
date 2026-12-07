@@ -16,12 +16,9 @@ import { cn } from '@/lib/cn'
 import { asWeekday } from '@/lib/weekday'
 
 /*
- * Days as columns and the hours down the side, as a calendar app draws them.
- * Each day holds one lane per court, so two courts taken at the same hour sit
- * side by side. Everything is laid out in the venue's own clock.
- *
- * A block's place follows data (it starts at 19:30 and lasts 90 minutes), so
- * it cannot be a class: like a note on a photo, it is set on the element.
+ * Days as columns and hours down the side, one lane per court in each day,
+ * laid out in the venue's own clock. A block's place follows data, so it
+ * cannot be a class: it is set on the element.
  */
 
 const dayMinutes = 24 * 60

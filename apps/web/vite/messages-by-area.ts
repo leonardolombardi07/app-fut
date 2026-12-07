@@ -4,22 +4,17 @@ import { pathToFileURL } from 'node:url'
 import { type Plugin } from 'vite'
 
 /*
- * Messages travel with the code that shows them.
+ * Messages travel with the code that shows them. For every module, this
+ * plugin finds the message ids it names, as a literal (`'stats.title'`) or
+ * the fixed start of one (`` `position.${p}` ``, `'position.' + p`), and
+ * prepends an import of each pt-BR area they come from, handed to
+ * `addMessages`. An area so lands in the chunk that uses it, and is there
+ * before anything the module exports can render: no loading step, no flash
+ * of ids.
  *
- * The pt-BR messages are split by area, one file each in
- * `packages/i18n/src/messages/pt-BR`. For every module of the app, this
- * plugin finds the message ids the module names, as a literal
- * (`'stats.title'`) or as the fixed start of one (`` `position.${p}` ``,
- * `'position.' + p`), and puts in front of it an import of each area those
- * ids come from, handed to `addMessages`. So an area lands in the chunk of
- * the code that uses it: the shell's in the first script, a screen's with
- * the screen, a sheet's with the sheet. A module runs before anything it
- * exports can render, so its messages are always there first, on the server
- * and in the browser, with no loading step and no flash of ids.
- *
- * Ids are still checked by type against every area (`MessageKey`). An id
- * that reaches `formatMessage` without having been named in any module that
- * was loaded is reported by react-intl as missing.
+ * So an id is never built from a variable prefix: one no loaded module named
+ * is reported missing by react-intl. An id named in first-script code pulls
+ * its whole area into the first script (AGENTS.md "Performance").
  */
 
 const app = resolve(import.meta.dirname, '..')

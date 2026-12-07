@@ -8,7 +8,7 @@ import { setPlayerCode } from '@/lib/data'
 import { Section } from '../../-shared/screen'
 
 /**
- * The person's own code (C12.42): what they hand to an organizer of a group
+ * The person's own code: what they hand to an organizer of a group
  * they are not in, to be found and invited. Theirs to make and to replace,
  * which ends the old one. Only for an adult with an account: a profile nobody
  * claimed has nobody to hand it out, and a minor is never found.

@@ -193,7 +193,7 @@ export function Summary({
       id: 'pointsRate',
       label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
       value: rate === null ? unknownValue : format.percent(rate),
-      /* What the percentage is of, said in points: it was read as a mystery. */
+      /* What the percentage is of, said in points. */
       note: row.games === 0 ? '' : pointsText(row),
     },
     {
@@ -288,7 +288,7 @@ export function Summary({
                       {body}
                     </button>
                   )}
-                  {/* Right under the percentage: what it is of was not obvious. */}
+                  {/* Right under the percentage, to say what it is of. */}
                   {tile.id === 'pointsRate' ? (
                     <PointsHelp record={row} tone="stage" testId="career-points-help" short />
                   ) : null}

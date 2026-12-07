@@ -154,7 +154,7 @@ function PublicTab({ championship, tab }: { championship: Championship; tab: Tab
   const { competition, view, teams, matches, events } = championship
   const settled = settledTies(view)
   const zonesFor = useZonesFor(competition)
-  /* Every venue's courts, named with their venue when there is more than one (section 18). */
+  /* Every venue's courts, named with their venue when there is more than one. */
   const listed = placeCourts(venues, competitionPlaces(competition))
   const courts = listed.flatMap(({ venue, courts: here }) =>
     here.map((court) => ({

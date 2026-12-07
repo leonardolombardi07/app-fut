@@ -29,12 +29,8 @@ export const Route = createFileRoute('/app/voce/')({
 
 /**
  * The person's own place, beside the group's: everything that is theirs
- * whatever the group. Their week across groups with the answer right there,
- * the groups they are in, a goalkeeper's work, and the rest that is theirs.
- * Its header is plain and led by them, never by a group, and leads to their
- * profile. Finding somewhere to play sits with the week and starting a group
- * with the groups, each where it is wanted. It is also where someone in no
- * group lands.
+ * whatever the group. Its header is led by them, never by a group, and leads
+ * to their profile. It is also where someone in no group lands.
  */
 function YouScreen() {
   const intl = useIntl()
@@ -100,7 +96,7 @@ function YouScreen() {
           {mine.length === 0 ? null : (
             <Section
               title={intl.formatMessage({ id: 'groups.title' })}
-              /* Inline in the heading from tablets up; a phone has it under the list, in reach of the thumb. */
+              /* In the heading from tablets up; a phone has it under the list, by the thumb. */
               action={
                 <Link
                   to="/app/grupo/novo"

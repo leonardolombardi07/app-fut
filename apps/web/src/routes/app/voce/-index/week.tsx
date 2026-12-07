@@ -68,11 +68,9 @@ const rowClass =
 /**
  * What the person has coming, across all their groups: every pelada of a
  * group they are in (and any other they said yes to) with where they stand,
- * and their teams' championship games. A pelada not yet answered is answered
- * right here, so another group's list rarely needs opening that group.
- * Peladas they said no to are left out. Finding somewhere else to play,
- * Descobrir, sits with it: inline in its heading from tablets up, and as the
- * last row of the week on a phone, where the thumb is.
+ * and their teams' championship games. A pelada is answered right here;
+ * peladas they said no to are left out. Descobrir sits in its heading from
+ * tablets up, and as its last row on a phone, by the thumb.
  */
 export function Week({
   viewerId,
@@ -151,7 +149,8 @@ export function Week({
 
   /*
    * Looked up among the coming peladas, not the rows: saying no takes the row
-   * out of the week, and the sheet must stay for the person to see it, or undo it.
+   * out of the week, and the sheet must stay for the person to see it, or
+   * answer again.
    */
   const openSession = upcoming.find((session) => session.id === answering)
   const openGroup = groups.find((group) => group.id === openSession?.groupId)

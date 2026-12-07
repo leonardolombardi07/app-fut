@@ -33,7 +33,10 @@ import { instagramUrl, mapsUrl, phoneUrl, whatsappUrl } from '../-shared/links'
 
 /* ------------------------------- Where it is ------------------------------- */
 
-/** Address, the map and who keeps the page. The fields are edited in a sheet, each saved on leaving it. */
+/**
+ * Address, the map and who keeps the page. The fields are edited in a sheet,
+ * each saved on leaving it.
+ */
 export function Where({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)

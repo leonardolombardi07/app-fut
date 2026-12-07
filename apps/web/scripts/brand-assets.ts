@@ -1,9 +1,8 @@
 /*
  * Renders the brand's files in `apps/web/public`: the favicons, the app icons
- * and the 1200x630 image chat apps show for a shared link. The shapes come
- * from the in-app mark's geometry and the words from the messages, so the
- * name is written in one place. A local Chrome or Edge draws them on a canvas
- * (no image library needed); set CHROME_PATH if neither is found.
+ * and the 1200x630 share image, from the in-app mark's geometry and the
+ * messages, so the name is written in one place. A local Chrome or Edge draws
+ * them on a canvas; set CHROME_PATH if neither is found.
  *
  *   node apps/web/scripts/brand-assets.ts
  *

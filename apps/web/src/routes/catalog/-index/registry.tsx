@@ -55,11 +55,11 @@ const wine = namedColour('vinho') ?? kitColour('red')
 const sky = namedColour('celeste') ?? kitColour('blue')
 const navy = namedColour('azul marinho') ?? kitColour('black')
 
-/** A made-up picture in the theme's own colours: a pitch with a ball, wider than tall. */
 function noop(): void {
   /* A demo's button does nothing. */
 }
 
+/** A made-up picture in the theme's own colours: a pitch with a ball, wider than tall. */
 function useDemoPicture(): ImageBitmap | undefined {
   const [picture, setPicture] = useState<ImageBitmap>()
   useEffect(() => {
@@ -355,7 +355,7 @@ export type CatalogEntry = {
   /** The component's file name in `src/components/ui`, without extension. */
   id: string
   title: string
-  /** Every state the component can be in. Each one is snapshot-tested in all themes. */
+  /** Every state the component can be in. */
   states: { name: string; render: () => ReactNode }[]
 }
 
@@ -786,9 +786,11 @@ function SheetDemo({
 }: {
   size?: 'base' | 'wide'
   phone?: 'sheet' | 'full'
-  /** `slot`: the actions come from inside the body, through `SheetFooter`. */
-  /** `header`: a kicker above the title and a control beside the close button. */
-  /** `help`: an explanation behind a "?" beside the title. */
+  /**
+   * `slot`: the actions come from inside the body, through `SheetFooter`.
+   * `header`: a kicker above the title and a control beside the close button.
+   * `help`: an explanation behind a "?" beside the title.
+   */
   variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header' | 'help'
 }) {
   const [open, setOpen] = useState(false)

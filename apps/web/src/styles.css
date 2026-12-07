@@ -92,12 +92,12 @@
   --font-teletext: 'VT323', ui-monospace, monospace;
 }
 
-/* Mown grass: bands across the way the teams play, which turns with the pitch. */
 /* Takes its parent's corners, for a picture that rounds itself instead of being clipped. */
 @utility rounded-inherit {
   border-radius: inherit;
 }
 
+/* Mown grass: bands across the way the teams play, which turns with the pitch. */
 @utility pitch-grass {
   background-color: var(--token-pitch);
   background-image: repeating-linear-gradient(
@@ -137,9 +137,9 @@
 }
 
 /*
- * A header in the colour a group picked, set by GroupPaint. It re-points the
- * base tokens rather than restyling each control, so the back link, undo,
- * buttons and the focus ring all follow the picked colour and its readable ink.
+ * The colour a group picked (its mark, a swatch), set by GroupPaint. It
+ * re-points the base tokens rather than restyling each control, so text,
+ * buttons and the focus ring inside follow the picked colour and its ink.
  */
 @utility group-paint {
   --token-surface: var(--group-colour);
@@ -264,11 +264,9 @@
 }
 
 /*
- * The scrolling body of a sheet or a drawer: as `scroll-thin`, but its bar's
- * room is kept on both edges. With the room on the right only, a desktop
- * scrollbar left a wider margin on the right than on the left (C8.9.1). The
- * header and footer around it keep the same room (`gutter-even`), so all
- * three line up. Overlay bars (phones, macOS by default) take no room.
+ * The scrolling body of a sheet or a drawer: as `scroll-thin`, with the bar's
+ * room on both edges so both margins match. Its header and footer keep the
+ * same room (`gutter-even`) to line up. Overlay bars take no room.
  */
 @utility scroll-even {
   scrollbar-width: thin;
@@ -295,10 +293,9 @@
 }
 
 /*
- * The board's zoom (C7.2.2): `zoom`, not a transform, so the columns lay out,
- * scroll and take drops at the size they are seen. Each step is a class, as
- * the board's zoom is one of a few steps. From tablet width up, where its
- * controls are: a phone keeps its own pinch.
+ * The board's zoom steps: `zoom`, not a transform, so the columns lay out,
+ * scroll and take drops at the size they are seen. Tablet width up only: a
+ * phone pinches.
  */
 @utility board-zoom-70 {
   @media (width >= 48rem) {
@@ -327,17 +324,15 @@
 }
 
 /*
- * A row of tabs, chips or cards that scrolls sideways, at any width without a
- * bar: a finger or a trackpad swipes it, the cut-off item says there is more,
- * and from tablet width up `StripArrows` (or the row's own < and >) page it
- * for a mouse, whose wheel does not scroll sideways. It never scrolls up and
- * down: an arrow taller than a row of small chips must not make it.
+ * A row that scrolls sideways with no bar: a finger or a trackpad swipes it,
+ * and from tablet width up `StripArrows` page it for a mouse, whose wheel
+ * does not scroll sideways. Never up and down: an arrow taller than a row of
+ * small chips must not make it scroll.
  */
 @utility scroll-strip {
   /*
-   * Positioned, so it is the containing block of what is absolutely placed
-   * inside it (a visually hidden label, say): otherwise that escapes the
-   * scroll and widens the page by as much as the strip holds.
+   * Positioned, so an absolutely placed child (a visually hidden label) stays
+   * inside the scroll instead of widening the page.
    */
   position: relative;
   overflow-y: hidden;
@@ -424,7 +419,8 @@
 
 /*
  * A small aid a mouse finds by hovering what it is about (its parent or the
- * one above), or by keyboard focus. Touch has no hover, so there it always shows.
+ * one above), or by keyboard focus. Touch has no hover, so there it always
+ * shows.
  */
 @utility reveal-on-hover {
   @media (hover: hover) and (pointer: fine) {
@@ -453,16 +449,11 @@
 }
 
 /*
- * Inside a pelada or a championship on a phone, the hub's own areas are the
- * bottom bar (`HubBar`, `data-hub-bar`) and the app's bar steps aside. Keyed
- * to the hub bar being on screen, not to the address, so a page under a hub
- * that draws none (a 404) keeps the app's bar.
- *
- * A match (a pelada's or a championship game) and a team's page are pages to
- * read and work on, one step under their area, with the back arrow as the way
- * out: on a phone they have no bottom bar at all (C12.26, C14.3, `data-no-bar`). Everything that keeps
- * room for the bar (`pb-nav`, `bottom-over-nav`, `max-h-pane`) reads
- * `--nav-bar`, so the bar's room goes with it, down to the device's inset.
+ * On a phone, a hub's own bar (`data-hub-bar`) replaces the app's. Keyed to
+ * the hub bar being on screen, not to the address, so a page under a hub that
+ * draws none (a 404) keeps the app's bar. A match or a team's page has no
+ * bottom bar at all (`data-no-bar`): the back arrow is the way out, and
+ * `--nav-bar` shrinks to the device's inset for everything that makes room.
  */
 @media (width < 48rem) {
   body:has([data-hub-bar]) [data-app-bar],
@@ -473,15 +464,10 @@
     --nav-bar: env(safe-area-inset-bottom, 0px);
   }
   /*
-   * A hub's area that opens with a bar of its own (a pelada's Jogadores and
-   * its tabs, Times and its toolbar: `data-lead`) puts it right under the
-   * header: a gap above it reads as a second header (C12.24). The bar is the
-   * area's first thing, or the first thing of its first block, after the
-   * area's hidden heading if it has one.
-   *
-   * Any screen's column (`Screen`, `data-screen-main`) does the same with
-   * tabs that open it (the players, the ranking, Sobre: C14.5). `Tabs` marks
-   * itself `data-lead`, so a screen needs nothing of its own.
+   * A hub area or a screen that opens with a bar of its own (`data-lead`:
+   * tabs, a toolbar) puts it right under the header: a gap above it reads as
+   * a second header. The bar may follow a hidden heading or lead the first
+   * block. `Tabs` marks itself `data-lead`.
    */
   :is([data-hub-main], [data-screen-main]):has(> [data-lead]:first-child),
   :is([data-hub-main], [data-screen-main]):has(> .sr-only:first-child + [data-lead]),
@@ -525,12 +511,9 @@
   }
 
   /*
-   * The page keeps the scrollbar's room whether or not it scrolls: going from
-   * a long view to one that fits the window (a pelada's Geral to its
-   * Jogadores, a hub to a screen of columns) would otherwise widen everything
-   * by the bar and move the header sideways. Overlay scrollbars (phones,
-   * macOS by default) take no room, so nothing changes there. The strip wears
-   * the app's surface, not the browser's white, in every theme.
+   * The page keeps the scrollbar's room whether or not it scrolls, so going
+   * from a long view to a short one does not shift the header sideways. The
+   * strip wears the app's surface, not the browser's white.
    */
   html {
     -webkit-tap-highlight-color: transparent;
@@ -574,10 +557,9 @@
   }
 
   /*
-   * Native date and time boxes have a width of their own on phones, and two
-   * of them side by side in a grid ran over each other at 360 wide. They take
-   * the width their column gives them, their text starting at the left; iOS
-   * only honours that without its own appearance.
+   * Native date and time boxes have a width of their own on phones, so two
+   * side by side overlap at 360 wide: they take their column's width instead.
+   * iOS honours that only without its own appearance.
    */
   input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'], [type='week']) {
     min-width: 0;

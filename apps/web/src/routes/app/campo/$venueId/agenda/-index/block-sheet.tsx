@@ -43,7 +43,7 @@ const row =
 /**
  * What one block of the agenda stands for, and what the viewer may do about
  * it: the venue answers a request, and whoever asked gives a booking up.
- * Confirmed first, never undone: the other side is told (section 19).
+ * Confirmed first: the other side is told (architecture.md 25 "Bookings").
  */
 export function BlockSheet({
   venue,

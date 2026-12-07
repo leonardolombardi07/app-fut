@@ -8,7 +8,7 @@ import { GroupMark } from '../../-shared/group-mark'
 import { Section } from '../../-shared/screen'
 
 /**
- * Groups asking the person to join (C12.42): someone with an account is never
+ * Groups asking the person to join: someone with an account is never
  * put in a group without saying yes. Each shows the group, who asked and the
  * role offered, with the answer right there. Nothing is drawn when nobody
  * asked. Confirmed by the API first: joining a group is not optimistic.

@@ -4,7 +4,10 @@ import { useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
 
 /** What the viewer is to a venue. Computed once per screen and passed down. */
 export type VenueAccess = {
-  /** May change the page: its club's managers once claimed, else who added it and the groups that play there. */
+  /**
+   * May change the page: its club's managers once claimed, else who added it
+   * and the admins of the groups that play there.
+   */
   editable: boolean
   /** Manages its club: answers bookings and holds courts for the venue itself. */
   manages: boolean

@@ -46,7 +46,7 @@ export function useAgenda(venue: Venue): Agenda {
       courtId: session.courtId,
       start: Date.parse(session.startsAt),
     }))
-    /* A championship plays here when any of its venues is this one (section 18, "Places"). */
+    /* A championship plays here when any of its venues is this one (architecture.md 18 "Places"). */
     const competitions = allCompetitions.filter((row) =>
       placeList(competitionPlaces(row)).some((use) => use.venueId === venue.id),
     )

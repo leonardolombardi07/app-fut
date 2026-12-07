@@ -4,8 +4,7 @@ import { catalog } from './-index/registry'
 import { pageHead } from '@/lib/head'
 
 /*
- * Dev-only component catalog, also the fixture for visual-regression tests.
- * Available in `vite dev`, or in a build made with VITE_CATALOG=1.
+ * Dev-only component catalog. Available in `vite dev`, or in a build made with VITE_CATALOG=1.
  */
 const enabled = import.meta.env.DEV || import.meta.env.VITE_CATALOG === '1'
 

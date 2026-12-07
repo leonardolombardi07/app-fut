@@ -39,7 +39,7 @@ import { within, type Period } from '../../-shared/stats/period'
  *
  * The mock sends every row to every client, so the history is gathered here;
  * the real API serves a person their own history and nothing of the groups
- * they are not in (architecture.md, "What the mock fakes").
+ * they are not in (architecture.md 10 "What the mock fakes").
  */
 
 export type Career = {
