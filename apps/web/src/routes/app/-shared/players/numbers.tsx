@@ -79,11 +79,11 @@ const DuelTab = duel.Component
 
 /**
  * The tabs that rank everybody, where who has played enough is a choice.
- * Você and the duel are about chosen players: they read the default minimum.
+ * Voce and the duel are about chosen players: they read the default minimum.
  */
 const ranks: ReadonlySet<PlayersTab> = new Set(['destaques', 'rankings'])
 
-/** The view an address asks for, an old link to the numbers' table included. */
+/** The view an address asks for; `aba=tabela` asks for the table. */
 export function viewOf(aba: PlayersTab | undefined, vista: View | undefined): View | undefined {
   return aba === 'tabela' ? 'tabela' : vista
 }
@@ -91,7 +91,7 @@ export function viewOf(aba: PlayersTab | undefined, vista: View | undefined): Vi
 /** The numbers of the scope, and what they were computed from. */
 export type NumbersData = {
   stats: GroupStats
-  /** What `stats` was computed from, for one player's games on the Você tab. */
+  /** What `stats` was computed from, for one player's games on the Voce tab. */
   input: GroupStatsInput
   /** The whole history whatever the period, for a running total: the group's only. */
   allTime?: Pick<GroupStats, 'players'> | undefined
@@ -122,11 +122,9 @@ type Side =
   | { kind: 'view'; key: string; render: SideRender }
 
 /**
- * The numbers of Jogadores (Números, Você, Duelo, Destaques, Rankings), the
- * same tabs in the group, a pelada and a championship (C16.19), and beside
- * them on a wide window the ranking someone opened or the player pressed in
- * the table: a column they can widen, or open to the whole screen, while the
- * cards or the table stay in view. On a phone it opens over them.
+ * The numbers' tabs of Jogadores, in every scope. A ranking or a player
+ * opened from them stands in a column beside them on a wide window, over
+ * them on a phone.
  */
 export function Numbers({
   place,
@@ -248,7 +246,7 @@ export function Numbers({
     setSide({ kind: 'view', key, render })
   }
 
-  /* Whose numbers Você shows: the viewer's, else whoever was picked there. */
+  /* Whose numbers Voce shows: the viewer's, else whoever was picked there. */
   const subject = youSubject(stats, viewer.playerId, jogador)
   const subjectPlayer = players.get(subject)
   const focus =
@@ -273,7 +271,7 @@ export function Numbers({
     () => (drawnRanking ? gamesOf(drawn.jogos) : automaticGames),
     [drawnRanking, drawn.jogos],
   )
-  /* Off the tabs that rank there is no cap, so "Você" never loses its own player. */
+  /* Off the tabs that rank there is no cap, so Voce never loses its own player. */
   const dayGames = drawnRanking ? chosenDayGames : everyDayGame
   const needed = useMemo(() => gamesRange(drawnGames, stats), [drawnGames, stats])
   /*
@@ -315,7 +313,6 @@ export function Numbers({
         : boards.find((board) => board.id === opened.id)
       : metricBoard
   const dayGamesOn = oneDay && (dayGames.min !== undefined || dayGames.max !== undefined)
-  /* Everyone left out by the day's filter: say so, rather than that nothing was played. */
   const nobodyInDay = dayGamesOn && listed.players.size === 0
 
   function go(next: {
@@ -347,9 +344,9 @@ export function Numbers({
       aba: nextTab === 'elenco' ? undefined : nextTab,
       /* The person's choice of list or table stays with them from tab to tab. */
       vista: nextView,
-      /* Você's view stays through a change of filter, and goes with the tab. */
+      /* Voce's view stays through a change of filter, and goes with the tab. */
       ver: nextTab === 'voce' ? youViewParam(next.ver ?? ver ?? 'resumo') : undefined,
-      /* Whoever Você was showing stays through a change of period, while they have numbers in it. */
+      /* Whoever Voce was showing stays through a change of period, while they have numbers in it. */
       jogador:
         nextTab === 'voce'
           ? youSubjectParam(next.jogador ?? jogador ?? viewer.playerId, viewer.playerId)

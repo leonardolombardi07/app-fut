@@ -5,10 +5,10 @@ import { z } from 'zod'
 /*
  * Where each step of this tab's history is, by the router's index, so a
  * pelada's or a championship's back arrow can leave it in one step: back to
- * the last page outside it, however many of its own pages were opened since
- * (C10.2). The browser does not tell a page what is behind it, so the app
- * writes it down as it goes. Kept per tab, like the history itself, so it
- * holds across a reload.
+ * the last page outside it, however many of its own pages were opened since.
+ * The browser does not tell a page what is behind it, so the app writes it
+ * down as it goes. Kept per tab, like the history itself, so it holds across
+ * a reload.
  */
 
 const storageKey = 'ui:trail'

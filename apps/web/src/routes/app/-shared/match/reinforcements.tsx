@@ -33,7 +33,7 @@ export type ScopeWords = {
 
 /**
  * Who of each side is a reforco, and for an organizer the way to ask for one
- * (architecture.md section 18, "Reforcos"). Quiet: nothing at all for a
+ * (architecture.md 18 "Reforcos"). Quiet: nothing at all for a
  * match with none, unless the viewer may ask.
  */
 export function Reinforcements({
@@ -69,7 +69,7 @@ export function Reinforcements({
   /*
    * Only a side whose people are known takes one: added to a match logged as a
    * score alone, a reforco would become all of that side, and lineups are
-   * never guessed (section 18).
+   * never guessed (architecture.md 18 "Detail is derived, never chosen").
    */
   const askable = sides.filter((side) => squadOf(bySide[side].lineup).length > 0)
   const asks = editable && askable.length > 0

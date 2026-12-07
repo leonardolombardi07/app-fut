@@ -6,17 +6,16 @@ import { FormattedMessage } from 'react-intl'
 import { type ScopeSearch } from './scope-search'
 
 /**
- * The group's general ranking, by everyone's overall: the list view of the
- * group's Elenco (C15.6), not one more ranking of the period, so it says what
- * makes it different. It is everyone in the group, from a pelada too: the
- * list has the roster's filters, not the statistics'.
+ * Everyone by overall: the list view of the group's Elenco, not one more
+ * ranking of the period, so it says what makes it different. It is everyone
+ * in the group, from a pelada too: the list has the roster's filters.
  */
 export function OverallLink({
   groupId,
   hintId,
 }: {
   groupId: GroupId
-  /** Who counted where it was opened: not read since the list is the roster's (kept for its callers). */
+  /** Not read: the list has the roster's filters. */
   search?: ScopeSearch
   hintId: MessageKey
 }) {

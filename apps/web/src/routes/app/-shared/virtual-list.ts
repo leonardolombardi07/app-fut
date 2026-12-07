@@ -227,7 +227,6 @@ export function useVirtualList({
     setDrawn((previous) => (previous !== undefined && sameDrawn(previous, next) ? previous : next))
   }, [])
 
-  /* The scroller is found once the list is in the page, and the core made for it. */
   useLayoutEffect(() => {
     if (list === null) return
     /* As tall as its rows would be, so whatever scrolls it overflows. */
@@ -302,7 +301,6 @@ export function useVirtualList({
     }
   }, [list, cacheKey, sync])
 
-  /* New items, a new estimate or a new layout: tell the core, then draw again. */
   const lanesMeasured = useRef<number>(undefined)
   useLayoutEffect(() => {
     const current = handle.current
@@ -334,8 +332,8 @@ export function useVirtualList({
     if (scroller === undefined) return
     /*
      * A focused card scrolled out of the drawn rows: the list takes focus
-     * (before measuring, which moves on to new rows), so
-     * the next Tab goes on from the cards on screen, not from the page's top.
+     * (before measuring, which moves on to new rows), so the next Tab goes on
+     * from the cards on screen, not from the page's top.
      */
     const had = focused.current
     if (had !== undefined && !had.isConnected && document.activeElement === document.body) {

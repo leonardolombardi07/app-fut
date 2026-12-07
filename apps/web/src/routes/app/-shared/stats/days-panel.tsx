@@ -7,11 +7,7 @@ import { DayBody, DayFacts, DayFooter, DayHeading, DayIcon } from './day-panel'
 import { SideView } from '../side-view'
 import { dayKey, occasionLink } from './occasion'
 
-/**
- * One day in the list, in the family of the cards on the Peladas page: the
- * same icon, title and facts, smaller and without the areas. The whole card
- * opens the day in this panel; it stays a link to the pelada.
- */
+/** One day, opened in this panel; still a link to the day's page for a new tab. */
 function DayCard({ day, onOpen }: { day: DayStats; onOpen: () => void }) {
   return (
     <li className="min-w-0">
@@ -37,11 +33,7 @@ function DayCard({ day, onOpen }: { day: DayStats; onOpen: () => void }) {
   )
 }
 
-/**
- * The days behind a number of the stats ("Dias de jogo", "Jogos", "Bola
- * rolando"): newest first, each opening the day here, with the way back.
- * Opened beside the stats, so the numbers stay in view.
- */
+/** The days behind a number of the stats, newest first, beside them so the numbers stay in view. */
 export function DaysPanel({
   days,
   title,

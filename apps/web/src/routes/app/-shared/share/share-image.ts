@@ -233,7 +233,10 @@ function drawPitch(
   const widest = Math.max(1, ...perLine.values())
   const nameRoom = Math.min(pitchWidth / 3, (pitchWidth - 40) / widest - 16)
   const on = readableOn(shirt)
-  /* Each line its own row, evenly from the keeper up: a half drawn this small has no room for lines that stand close. */
+  /*
+   * Each line its own row, evenly from the keeper up: a half drawn this small
+   * has no room for lines that stand close.
+   */
   const rows = [...new Set(team.places.map((place) => place.y))].sort((a, b) => a - b)
   const span = Math.max(1, rows.length - 1)
   for (const place of team.places) {

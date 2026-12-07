@@ -15,10 +15,8 @@ import { matches, type Person } from './people'
 const rowHeight = 56
 
 /**
- * The fast way to one pair, made for phones: pick a player, then find the
- * other in their editor (the same one as everywhere, with its search and the
- * closest first) and set the level with one tap. A sheet from the bottom on a
- * phone, from the right from tablets up. Edits are live, so it has no footer.
+ * The fast way to one pair, made for phones: pick a player, then the other in
+ * their editor. Edits are live, so it has no footer.
  */
 export function PickSheet({
   open,

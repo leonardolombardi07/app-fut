@@ -36,12 +36,9 @@ import { seriesStyle } from '../compare/radar'
 import { SkillsView } from '../compare/skills-view'
 
 /*
- * Mano a mano: two players side by side over the period: the same numbers
- * the table has, who is ahead in each, and what happened when they met. It
- * settles the argument, so it counts: ahead in more statistics wins the card.
- * Beside the numbers, for the group's people, their attributes as they stand
- * today and who they are. One view for the statistics' tab, the page and the
- * player's panel, so there is one way to hold two players up to each other.
+ * Mano a mano: two players over the period. It settles the argument, so it
+ * counts: ahead in more statistics wins the card. One view for the tab, the
+ * page and the player's panel.
  */
 
 /** What is compared, in the order it is read. */

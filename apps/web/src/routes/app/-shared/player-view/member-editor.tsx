@@ -98,7 +98,7 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
         <FormattedMessage id="member.remove" />
       </Button>
 
-      {/* Ending a membership is not undone with one tap, so it asks first. */}
+      {/* Ending a membership cannot be put back with one tap, so it asks first. */}
       <Sheet
         labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={confirming}

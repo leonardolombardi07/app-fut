@@ -94,7 +94,7 @@ const choices = [
 ] as const satisfies readonly (keyof CardDisplay)[]
 
 /**
- * How big a card is for what it shows (C7.2.1): the photo sets the height of
+ * How big a card is for what it shows: the photo sets the height of
  * the name's row, and without position, score and notes the second row goes,
  * and with it the room a column needs. Classes, so they are seen by Tailwind.
  */

@@ -35,7 +35,7 @@ export function TeamPageLink({
   tab?: TeamTab | undefined
   /**
    * From inside a team page (its team switch, its comparison): the page stays
-   * one step of history, so back leaves it in one tap (C14.2).
+   * one step of history, so back leaves it in one tap.
    */
   replace?: boolean
 }) {

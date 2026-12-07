@@ -33,9 +33,8 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /*
- * A day of the statistics beside the screen: what it was, its numbers and its
- * matches, with the way to its own page. Records, the calendar and the bars
- * open it, so a number leads to the day behind it without leaving the stats.
+ * A day of the statistics beside the screen, opened from records, the
+ * calendar and the bars, so a number leads to its day without leaving them.
  */
 
 /** A click that asks for something else than following the link here: a new tab, a download. */
@@ -49,7 +48,7 @@ export type OpenDay = (occasion: Occasion, match?: Match) => (event: MouseEvent)
 /**
  * A click handler for a link to a day that opens it beside the screen instead,
  * when it can and the click asks for nothing else. The link stays a real link
- * to the pelada, so it can be opened in a new tab or copied.
+ * to the day's page, so it can be opened in a new tab or copied.
  */
 export function useOpenDay(days: readonly DayStats[], backFrom?: BackFrom): OpenDay | undefined {
   const openSide = useOpenSide()
@@ -197,7 +196,7 @@ function MatchLine({
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
   const score = scoreOf(match, events)
-  /* Statistics count a game won in a shoot-out as a draw (design decision 1). */
+  /* Statistics count a game won in a shoot-out as a draw (architecture.md 11). */
   const outcome = statOutcomeOf(match, events)
   const body = (
     <>
@@ -230,7 +229,7 @@ function MatchLine({
     marked ? 'border-action bg-surface-muted' : 'border-border',
   )
   if (match.context.kind !== 'session') {
-    /* A championship game has no page yet. */
+    /* Not a link: the footer leads to the championship's games. */
     return (
       <div className={className} data-testid="day-panel-match">
         {body}
@@ -253,7 +252,6 @@ function MatchLine({
   )
 }
 
-/** A pelada's matches, oldest first; the one a record points at is marked. */
 function playedAt(match: Match): string {
   return match.startedAt ?? match.endedAt ?? ''
 }
@@ -266,6 +264,7 @@ function byPlayed(a: Match, b: Match): number {
   return playedAt(a).localeCompare(playedAt(b)) || a.id.localeCompare(b.id)
 }
 
+/** A pelada's matches, oldest first; the one a record points at is marked. */
 function SessionMatches({ day, marked }: { day: DayStats; marked: MatchId | undefined }) {
   const all = useMatches()
   const sessionId = day.occasion.kind === 'session' ? day.occasion.sessionId : undefined

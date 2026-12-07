@@ -21,7 +21,7 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * The other teams of the day, to see one beside this team. Kept in the
+ * The place's other teams, to see one beside this team. Kept in the
  * address, so the pair can be shared and Back undoes the choice.
  */
 export function CompareWith({

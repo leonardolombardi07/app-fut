@@ -45,13 +45,9 @@ function phone(): boolean {
 }
 
 /**
- * Every player and every statistic side by side, with what the roster's table
- * offers: search, who and position chips, ranges on any statistic, sorting by
- * any column either way (and by several), hiding and sizing columns, and full
- * screen. The names stay in view while the numbers scroll sideways and the
- * headers stay on top while the rows scroll. A name opens the player beside
- * the table. Long lists come in pages, and only the rows of a page near the
- * window are drawn.
+ * Every player and every statistic side by side, with the same tools as the
+ * roster's table. Long lists come in pages, and only the rows of a page near
+ * the window are drawn.
  */
 export function StatsTable({
   stats,

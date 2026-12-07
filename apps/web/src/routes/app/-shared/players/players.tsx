@@ -9,13 +9,9 @@ import { type PlayersTab } from './search'
 import { tabItems, tabOf } from './tab-items'
 
 /**
- * Jogadores in any scope (C16.19): the people, their numbers, and for who
- * may see ties their affinity, one row of tabs. The three are separate
- * components, so the roster never pays for the numbers' computing and a scope
- * with no game yet still has its people and its affinity. The view a press
- * asks for is drawn in the background while the one before stays
- * (`useDeferredValue`), as the numbers' own tabs do. The numbers come from
- * the route (`numbers`), which knows what its scope counts.
+ * Jogadores in any scope. The people, the numbers and the affinity are
+ * separate components, so the roster never pays for the numbers' computing.
+ * The numbers come from the route, which knows what its scope counts.
  */
 export function Players({
   place,

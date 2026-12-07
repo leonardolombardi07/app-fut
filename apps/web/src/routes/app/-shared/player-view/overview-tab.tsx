@@ -249,7 +249,7 @@ function Signal({ label, value }: { label: string; value: boolean }) {
 }
 
 /**
- * Facts, the rating and how it is made, the viewer's own rating of the player,
+ * Facts, the rating and how it is made, the viewer's review of the player,
  * trust, and for whoever may, the editors. Trust stays here, away from the card.
  */
 export function OverviewTab({

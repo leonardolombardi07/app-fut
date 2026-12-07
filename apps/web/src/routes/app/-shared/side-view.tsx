@@ -34,7 +34,7 @@ export function SideView({
   testId?: string
   /**
    * Stays a resizable column even beside a screen that owns the window (the
-   * participants, C7.2.6), which lays out beside it; others open over it.
+   * participants), which lays out beside it; others open over it.
    */
   column?: boolean
   children: ReactNode

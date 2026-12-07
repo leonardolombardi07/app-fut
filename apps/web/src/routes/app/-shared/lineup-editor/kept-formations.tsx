@@ -44,7 +44,7 @@ export function KeptFormations({
 }: {
   teamName: string
   lineup: Lineup
-  /** The team's formations. Absent: the team no longer has a page, and nothing is kept. */
+  /** The team's formations. Absent: the side's team is gone, and nothing is kept. */
   kept: TeamFormations | undefined
   onLineup: (lineup: Lineup) => void
   /** Keep this shape in the team's list. */

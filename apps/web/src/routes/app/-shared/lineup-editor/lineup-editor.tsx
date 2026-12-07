@@ -275,7 +275,7 @@ export function LineupEditor<Team extends TeamSheet>({
    * Put someone at a spot on a team's half. Placed by tap or by arrows, the
    * selection stays, so arrows can carry on. Dropped there by a drag, nobody
    * is left selected: a selection hides "Adicionar jogador" and turns the next
-   * tap into a move, which nobody who only dragged asked for (C10.4.6).
+   * tap into a move, which nobody who only dragged asked for.
    * Someone who cannot stand there (the team is full, so they would join its
    * bench; or the line is crowded) is dropped on the team instead.
    */

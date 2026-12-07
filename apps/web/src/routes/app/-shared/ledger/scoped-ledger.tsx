@@ -61,11 +61,9 @@ import { PlannedCourt } from './planned-court'
 import { viewTotals } from './totals'
 
 /*
- * The caixa of one pelada, one championship or one player, inside their own
- * pages. The same entries, projections and sheets as the group's caixa, only
- * narrowed: what was spent and charged there, who owes whom for it, and every
- * entry. Money stays in the base register and is confirmed first, and every
- * visibility rule of the group's caixa holds here.
+ * The caixa of one pelada, championship or player, inside their own pages:
+ * the group's caixa narrowed, with the same sheets and every visibility rule
+ * (architecture.md 20 "Who may do and see what").
  */
 
 /** Whose caixa this is. */

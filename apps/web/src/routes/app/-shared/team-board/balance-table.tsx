@@ -11,11 +11,10 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /*
- * How the teams compare, for the board's Sugestoes (C7.2.3): their averages
- * first, as that is what balance is about, then who is better at what. Each
- * team in its shirt, and the better one marked as a match's numbers mark it
- * (ringed in its colour, architecture.md section 18). Reusable by any board:
- * it reads teams and a squad only.
+ * How the teams compare, for the board's Sugestoes: their averages first, as
+ * that is what balance is about, then who is better at what. The better one
+ * is ringed in its shirt, as a match's numbers mark it. It reads teams and a
+ * squad only, so any board can use it.
  */
 
 /** The one team ahead, or none on a tie or when nothing is known. */

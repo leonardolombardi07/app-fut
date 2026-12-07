@@ -6,11 +6,9 @@ import { MatchHistory, RecentMatches } from './match-history'
 import { YouView } from './you-view'
 
 /**
- * The Você tab's two readings of the same period: the summary (the page's
- * `children`, given the last games to set beside its numbers) and the
- * player's games, day by day (the viewer's, else whoever is picked). The games are the ones the summary counted,
- * since both read the screen's own input. A narrow window has the switch at
- * the top, one tap from the whole list.
+ * The Voce tab's two readings of the same period: the summary and the
+ * player's games day by day. Both read the screen's own input, so the games
+ * are the ones the summary counted.
  */
 export function You({
   view,

@@ -48,10 +48,8 @@ function namesOf(info: ColumnInfo, intl: ReturnType<typeof useIntl>) {
 }
 
 /**
- * A column's header. Pressing its letters sorts by it, best first, and
- * pressing again flips the order; shift adds it as a tiebreak. Its menu says
- * all of that in words, for touch and for screen readers, and also filters,
- * hides and sizes the column.
+ * A column's header: its letters sort (shift adds a tiebreak); its menu says
+ * the same in words, for touch and for screen readers.
  */
 export function ColumnHeader<Value>({
   column,

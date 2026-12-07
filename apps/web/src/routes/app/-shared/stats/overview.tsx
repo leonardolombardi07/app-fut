@@ -94,7 +94,6 @@ export type OverviewOpeners = {
   onOpenTable?: () => void
 }
 
-/** `oneDay`: a single pelada, where a count of days and trend lines say nothing. */
 /** Each value plus all before it. */
 function runningTotal(values: readonly number[]): number[] {
   let sum = 0
@@ -112,6 +111,7 @@ function Tiles({
   onOpenTable,
 }: {
   stats: GroupStats
+  /** A single pelada, where a count of days and trend lines say nothing. */
   oneDay: boolean
   periodLabel: string | undefined
 } & OverviewOpeners) {
@@ -408,7 +408,7 @@ const recordClass =
 
 /**
  * A record, and what it points at: its day (and match) beside the screen,
- * still a link to the pelada; or, for a run, the ranking of runs.
+ * still a link to the day's page; or, for a run, the ranking of runs.
  */
 function Record({
   title,
@@ -795,10 +795,7 @@ function Records({
   )
 }
 
-/**
- * The group as a whole: totals with their trend, the days and the records.
- * How the days were logged is not shown for now (backlog B2.18).
- */
+/** The group as a whole: totals with their trend, the days and the records. */
 export function Overview({
   stats,
   players,

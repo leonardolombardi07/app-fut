@@ -25,7 +25,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * What a goalkeeper weighs before saying yes: the pay, the format, and the
+ * What a goalkeeper weighs before saying yes: the pay, the team size, and the
  * group's record as the network may know it (days played, keepers hired
  * before). Never who plays, their ratings or the group's money.
  */

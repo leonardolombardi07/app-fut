@@ -2,9 +2,9 @@ import { Instant, clockOf, type MatchEvent, type MatchLength } from '@repo/domai
 import { useEffect, useRef, useState } from 'react'
 
 /*
- * The match clock. How long a match lasts is a setting of the session; the
- * clock itself only derives from when the match started and from the stops
- * in its log.
+ * The match clock. How long a match lasts is a setting of the pelada or the
+ * championship; the clock itself only derives from when the match started
+ * and from the stops in its log.
  */
 
 function format(seconds: number): string {

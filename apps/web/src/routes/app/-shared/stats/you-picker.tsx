@@ -6,9 +6,8 @@ import { ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { PlayerAvatar } from '../player-avatar'
 
 /**
- * Whose numbers the Você tab shows: the viewer, else whoever is picked here
- * from the people with numbers in the period. A quiet control, the face and
- * the name, since the tab stays the viewer's; the list searches by name.
+ * Whose numbers the Voce tab shows: the viewer, else whoever is picked here.
+ * A quiet control, the face and the name, since the tab stays the viewer's.
  */
 export function YouPicker({
   stats,
@@ -20,7 +19,6 @@ export function YouPicker({
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
-  /** The player shown. */
   value: PlayerId
   onValueChange: (playerId: PlayerId) => void
 }) {
@@ -77,7 +75,7 @@ export function YouPicker({
   )
 }
 
-/** The player a Você tab shows: the one asked for, when they have numbers here; else the viewer. */
+/** The player a Voce tab shows: the one asked for, when they have numbers here; else the viewer. */
 export function youSubject(
   stats: GroupStats,
   viewerId: PlayerId,

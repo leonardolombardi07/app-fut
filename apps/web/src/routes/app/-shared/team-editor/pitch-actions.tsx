@@ -15,7 +15,7 @@ const addClass =
   'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted hover:text-text'
 
 /**
- * A phone's actions button over the Campo (C12.36): small, in the corner over
+ * A phone's actions button over the Campo: small, in the corner over
  * the bottom navigation, for what is otherwise under each pitch or up in the
  * people waiting: add a player to a team or to who waits, and the list of who
  * plays. Nothing it does is only here. From tablet width up those controls

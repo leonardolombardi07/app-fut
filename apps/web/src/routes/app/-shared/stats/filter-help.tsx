@@ -4,10 +4,8 @@ import { Popover } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
 
 /**
- * The explanation of a stats filter or number, one tap away and in plain
- * sight: a "?" with a few words beside what it explains, never a bare icon,
- * since people did not find one. Every stats filter that needs explaining
- * uses it, and so do numbers whose counting is not obvious (points).
+ * The explanation of a stats filter or number: a "?" with a few words beside
+ * it, never a bare icon, which people do not find.
  */
 export function FilterHelp({
   label,

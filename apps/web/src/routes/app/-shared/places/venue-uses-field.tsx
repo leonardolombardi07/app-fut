@@ -62,7 +62,7 @@ export function VenueUsesField({
   onChange: (next: VenueUse[]) => void
   label: string
   help: string
-  /** What the first place is called once there are more: "Principal", "Padrão". */
+  /** What the first place is called once there are more: "Principal", "Padrao". */
   main: string
   error?: string | undefined
   testId: string

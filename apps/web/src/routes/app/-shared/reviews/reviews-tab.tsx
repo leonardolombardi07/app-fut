@@ -47,8 +47,8 @@ import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
 /*
- * A player's reviews as the viewer may read them (architecture.md section
- * 26): the consensus and its trend for everyone in the group once three
+ * A player's reviews as the viewer may read them (architecture.md 26 "Who
+ * reads what"): the consensus and its trend for everyone in the group once three
  * people reviewed, every review with its author for the organizers, and the
  * viewer's own reviews, which they may take back.
  */

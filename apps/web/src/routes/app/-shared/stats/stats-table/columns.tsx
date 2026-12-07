@@ -243,7 +243,7 @@ export const columns = helper.columns([
         row.ranked.has(id) ? (row.values.get(id) ?? undefined) : undefined,
       {
         id,
-        /* Room for the longest letters (Craque, Golaço), the sort arrow and the menu. */
+        /* Room for the longest letters (Craque, Golaco), the sort arrow and the menu. */
         size: 88,
         minSize: 48,
         maxSize: 240,

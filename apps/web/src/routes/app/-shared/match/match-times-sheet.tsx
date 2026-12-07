@@ -36,14 +36,11 @@ function read(moment: Moment, fallbackDay: string): Instant | null | undefined {
 }
 
 /**
- * When a match was meant to be and when it really was (C8.6.6): nothing to
- * fill for the common pelada match, all four optional. The real start only
- * once it started, the real end once it finished; a championship game's
- * planned start is its plan's, moved from the game sheet. A form that
- * submits, as the session's times: the four hold together, as one command.
- * Nothing explains itself in always-visible lines (C16.17): what the sheet is
- * for sits behind the "?" of its title, and what each half takes behind the
- * "?" of its heading.
+ * When a match was meant to be and when it really was: all four optional,
+ * nothing to fill for the common pelada match. The real start only once it
+ * started, the real end once it finished; a championship game's planned
+ * start is its plan's, not edited here. A form that submits: the four hold
+ * together, as one command.
  */
 export function MatchTimesSheet({
   open,
@@ -232,9 +229,9 @@ function TimesForm({
 }
 
 /**
- * Home and away, ported from championships: in a pelada it only says which
- * side of the score a team reads on, so it sits here, out of the way, and
- * swaps at once instead of waiting for the form: swapping again is the way back.
+ * Home and away: in a pelada it only says which side of the score a team
+ * reads on, so it sits here, out of the way, and swaps at once instead of
+ * waiting for the form: swapping again is the way back.
  */
 function Sides({ match }: { match: Match }) {
   const [swapping, setSwapping] = useState(false)

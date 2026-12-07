@@ -29,11 +29,9 @@ function anyDay(instant: string): string {
 }
 
 /**
- * The pelada's caixa at a glance, on its Caixa tab: amber with what is still
- * missing while money is owed there, green once it is all paid, nothing
- * while nobody ever owed anything. Like the rail's Caixa item, in the base
- * register and always with words for screen readers. Who sees everyone's
- * money gets the pelada's total; anyone else, only their own part, so the
+ * The pelada's caixa at a glance, on its Caixa tab: what is still owed, or
+ * all paid, or nothing while nobody ever owed anything. Who sees everyone's
+ * money gets the pelada's total; anyone else only their own part, so the
  * badge never tells more than the caixa would.
  */
 export function SessionLedgerBadge({ session }: { session: Session }) {

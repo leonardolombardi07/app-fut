@@ -13,13 +13,9 @@ import { affinityTab } from './affinity/screen'
 import { type PlayersTab } from './search'
 
 /**
- * The views of Jogadores, one row of tabs, the same in the group, a pelada
- * and a championship (C16.19): its people (list or table), then their
- * numbers (overview or table, one tab), then, for who may see ties
- * (`ties.view`), the affinity. The roster, the numbers and the affinity are
- * drawn by three components (`Roster`, `Numbers`, `AffinityScreen`) that show
- * the same row, so moving between them reads as one screen. Every icon is the
- * app's one for that view (`destination-icons.ts`).
+ * The one row of tabs of Jogadores, in every scope. Three components draw it
+ * (`Roster`, `Numbers`, `AffinityScreen`), so moving between them reads as
+ * one screen.
  */
 export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<PlayersTab>[] {
   return [
@@ -73,7 +69,7 @@ export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<P
   ]
 }
 
-/** The tab an address names: the numbers' old table tab is the numbers' tab now, on its table. */
+/** The tab an address names: `tabela` opens the numbers' tab (on its table). */
 export function tabOf(aba: PlayersTab | undefined): PlayersTab {
   return aba === 'tabela' ? 'geral' : (aba ?? 'elenco')
 }

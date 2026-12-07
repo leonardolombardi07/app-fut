@@ -22,9 +22,8 @@ type Props = {
 }
 
 /**
- * Taking or framing a photo, in a sheet over whatever asked for it: a bottom
- * sheet on a phone, a dialog from tablet width. From the camera it goes on to
- * framing; "another" goes back to the camera.
+ * Taking or framing a photo, in a sheet over whatever asked for it. From the
+ * camera it goes on to framing; "another" goes back to the camera.
  */
 export function PhotoEditor(props: Props) {
   const key = useOpenKey(props.start !== undefined)
@@ -103,7 +102,7 @@ function PhotoEditorSheet({ start, onClose, onDone }: Props) {
             }}
           />
           <SheetFooter>
-            {/* The main action last on a phone, nearest the thumb; side by side from tablet width. */}
+            {/* The main action last on a phone, nearest the thumb; side by side where there is room. */}
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <Button
                 className="sm:flex-1"

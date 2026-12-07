@@ -21,12 +21,11 @@ import { dot } from '@/lib/punctuation'
 import { courtFacts } from './court-facts'
 
 /*
- * A venue's courts as one compact list: each row a court with its facts
- * (format, team size, surface, roof), opened in place to change them, and
- * "Adicionar campo" at the end. The format and the team size are facts of a
- * court, never of the venue (architecture.md section 21). The same list serves
- * a venue being put in (a draft, sent once with it) and a venue that exists
- * (each change sent at once, like every live management edit).
+ * A venue's courts, each opened in place to change its facts. The format and
+ * the team size are facts of a court, never of the venue or the group
+ * (architecture.md 21 "How a group plays: the court says"). The same list
+ * serves a venue being put in (a draft, sent once with it) and a venue that
+ * exists (each change sent at once).
  */
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']

@@ -29,14 +29,10 @@ import { sideName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /*
- * One player's games, day by day: each day they played as a card that leads
- * to its pelada or championship, and under it their matches of that day with
- * how each went and what they did in it. The days and matches are the ones
- * the statistics above it counted (`playerHistory`), so the two agree.
- *
- * Every level of logging shows: a day known by presence or by its total has
- * no match to list and says so; a match that names them without a lineup
- * shows with no result.
+ * One player's games, day by day, from `playerHistory`, so they agree with
+ * the statistics above. Every level of logging shows: a day known by presence
+ * or by its total says it has no match to list; a match that names them
+ * without a lineup shows with no result.
  */
 
 type Filter = 'all' | PlayResult | 'scored' | 'assisted'
@@ -366,7 +362,7 @@ function TeamName({
 /**
  * One match from the player's side: the result, both teams with theirs in
  * bold, the score, and under it what they did. A pelada's match leads to its
- * page; a championship game has none, so its day's card is the way in.
+ * page; a championship game is not linked here, its day's card is the way in.
  */
 function MatchLine({
   item,

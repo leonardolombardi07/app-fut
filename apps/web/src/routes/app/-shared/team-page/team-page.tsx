@@ -34,8 +34,8 @@ import { TeamMark } from '@/lib/team-mark'
  * One team's page, a pelada day's or a championship's, one tab at a time:
  * its lineup on the pitch first (beside another team's, to compare), then
  * what it is made of, what it played and, for who edits it, its settings.
- * The route frames it in its `Screen` and owns the address; what only one
- * place has (a day's matches) comes as a slot.
+ * The route frames it in its `Screen` and owns the address; what each place
+ * shows differently (the matches it played) comes as a slot.
  */
 export function TeamPage({
   place,
@@ -157,9 +157,9 @@ export function TeamPage({
 
   /*
    * Deleted, the page has nothing left to show: back to the board, where the
-   * toast offers to bring it back. A day's board drops the team at once, so it goes now; a
-   * championship's waits for the answer, which refuses a team that has games
-   * (it withdraws instead), and then the page stays.
+   * toast offers to bring it back. A day's teams change optimistically, so it
+   * goes now; a championship's waits for the answer, which refuses a team that
+   * has games (it withdraws instead), and then the page stays.
    */
   async function remove(): Promise<void> {
     const saved = commit({

@@ -218,12 +218,8 @@ function Part({
 }
 
 /**
- * One player's ties with everyone else in the group, for organizers: a
- * search, then a row per person with what the history shows and the three
- * levels, set with one tap. Who already has a tie comes first, then who is
- * closest; inside a pelada its players come before the rest of the group.
- * The order is fixed while it is open, so a row never jumps away when it is
- * changed. Lays itself out by the room it gets: two columns where wide.
+ * One player's ties with everyone else in the group. Who already has a tie
+ * comes first, then who is closest; inside a pelada its players come first.
  */
 export function TieEditor({
   groupId,

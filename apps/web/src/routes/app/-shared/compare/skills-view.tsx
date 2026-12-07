@@ -88,10 +88,9 @@ function useGroupAxes(
 }
 
 /**
- * The two's attributes as a radar beside the table that says the same. The
- * radar shows the groups, or every attribute ("Detalhado"); the table then
- * starts with every group open, so it still holds every number the picture
- * draws. The choice lasts while the card is shown, like the table's open rows.
+ * The two's attributes as a radar beside the table that says the same. With
+ * every attribute on the radar, the table starts with every group open, so it
+ * still holds every number the picture draws.
  */
 export function SkillsView({
   pair,

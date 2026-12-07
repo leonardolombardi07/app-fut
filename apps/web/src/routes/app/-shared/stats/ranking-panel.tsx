@@ -137,7 +137,7 @@ function Ranking({
   mine?: boolean
   focusName: string | undefined
 }) {
-  /* Read here, not passed in: the panel is one at a time, and its callers stay as they were. */
+  /* Read here, not passed in: there is one panel at a time, so one live query. */
   const players = usePlayers()
   const intl = useIntl()
   const searchId = useId()
@@ -240,7 +240,7 @@ export function RankingPanel({
   focusName,
 }: {
   board: Board
-  /** Whose lines are marked: the viewer's, or the player the Você tab shows. */
+  /** Whose lines are marked: the viewer's, or the player the Voce tab shows. */
   viewerId: PlayerId
   /** That player's name when it is not the viewer, so the filter says whose lines it keeps. */
   focusName?: string | undefined

@@ -4,11 +4,10 @@ import { PeriodParam } from './period'
 import { CompetitionsParam, SessionsParam, WeekdaysParam } from './scope'
 
 /*
- * Who counts in a ranking, as the address says it: the period, which
- * peladas, championships and weekdays, and how many games a player needs.
- * The group's statistics and its Ranking geral read the same filters, so a
- * link can carry them from one to the other. Apart from any screen, so a
- * route's search schema stays small in the first script.
+ * Who counts in a ranking, as the address says it. The statistics and the
+ * group's `ranking` address (which redirects) parse the same filters, so a
+ * link carries them over. Apart from any screen, so a route's search schema stays
+ * small in the first script.
  */
 export const ScopeSearch = z.object({
   periodo: PeriodParam.optional().catch(undefined),

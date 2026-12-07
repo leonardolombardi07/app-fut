@@ -16,8 +16,8 @@ function inScope(entry: MoneyEntry, scope: Scope, chargeOf: ChargeOf): boolean {
     case 'all':
       return true
     /*
-     * A payment counts in the pelada or championship it was recorded for, and
-     * one that settles a fee counts where the fee does.
+     * An entry counts in the pelada or championship it was recorded for; a
+     * payment that settles a fee counts where the fee does.
      */
     case 'session':
       return (chargeOf(entry) ?? entry).sessionId === scope.id

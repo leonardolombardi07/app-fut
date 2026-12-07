@@ -7,10 +7,8 @@ import { type OpenRanking } from './ranking-panel'
 import { type Board, type RankRow } from './use-boards'
 
 /*
- * The period's bragging rights, one card each, in the celebration register:
- * made to be screenshotted and sent to the group. Each card is the top of a
- * full ranking, one tap away. Equals at the top share the card; nobody is
- * picked out of a tie.
+ * The period's bragging rights, one card each, each the top of a full
+ * ranking. Equals at the top share the card; nobody is picked out of a tie.
  */
 
 /** Equal players named on one card before the rest are counted. */

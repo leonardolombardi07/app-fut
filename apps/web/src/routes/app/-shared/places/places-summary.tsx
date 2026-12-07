@@ -14,8 +14,8 @@ const focus = 'rounded-sm focus-visible:outline-2 focus-visible:outline-action'
 
 /**
  * Where a pelada or a championship is, in a header's line of facts. One venue
- * reads as before, with its court when the day has one; several read as the
- * first and "+2", which opens them all. The venue's name leads to its page.
+ * reads with its default court, if any; several read as the first and "+2",
+ * which opens them all. The venue's name leads to its page.
  */
 export function PlacesSummary({
   places,

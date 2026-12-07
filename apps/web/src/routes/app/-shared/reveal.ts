@@ -45,15 +45,10 @@ function deltaFor(target: Element, scroller: Element): number {
 
 /**
  * Brings into view what a card or row just changed elsewhere in the same view
- * (the ranking a number switched, the calendar a measure re-coloured), so the
- * change is seen where it happened. The box that scrolls around the target
- * moves (a side panel's body, a sheet, a full-screen view, or the page), only
- * as far as needed: nothing moves if it is already in sight. Smooth, and at
- * once under reduced motion.
- *
- * Not `scrollIntoView`: that moves every box around the target, the page
- * behind a sticky panel included. Scrolling only the box that holds the
- * target behaves the same in a column, a sheet and a full-screen view.
+ * (the ranking a number switched, the calendar a measure re-coloured), moving
+ * only the box that scrolls around it and only as far as needed. Not
+ * `scrollIntoView`: that moves every box around the target, the page behind a
+ * sticky panel included.
  *
  * Call it from the press itself, never on hover or focus. It waits a frame so
  * the target shows what the press changed before it is measured. Give the

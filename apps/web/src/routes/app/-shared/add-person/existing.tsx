@@ -47,9 +47,9 @@ function Standing({ person }: { person: FoundPerson }) {
  * "Is this person already in the app?": the first thing in the add-player
  * form. A name finds people the organizer shares another group with; a code
  * finds the one person who handed it over. Each result shows only what
- * recognises them: face, name and the groups in common. Nothing typed, the
- * form below is the way, as before; a name typed here that finds nobody
- * becomes the new player's name with one tap.
+ * recognises them: face, name and the groups in common. With nothing typed,
+ * the form below is the way; a name typed here that finds nobody becomes the
+ * new player's name with one tap.
  */
 export function FindExisting({
   groupId,
@@ -121,7 +121,7 @@ export function FindExisting({
           ))}
         </ul>
       )}
-      {/* A code is nobody's name: only a name moves on to a new player. Many names read as a code, so digits tell. */}
+      {/* A code is nobody's name: only a name moves on to a new player. Digits mark a code. */}
       {searched && !/\d/.test(typed) && !found.some((person) => person.reach === 'code') ? (
         <Button
           variant="ghost"

@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 
 /*
- * How big the board is drawn (C7.2.2): a view of this person on this device,
+ * How big the board is drawn: a view of this person on this device,
  * like what the cards show, kept for every board (a pelada's and a
  * championship's) and never part of the teams. It scales the board alone:
  * the page, its header and the toolbar keep their size.

@@ -27,9 +27,9 @@ export type KickChange = {
 }
 
 /**
- * One set of props behind the board's two write modes (section 3.2 of the
- * design): live, where each tap goes through the data layer, and a draft,
- * kept on the screen and saved whole.
+ * One set of props behind the board's two write modes
+ * (design/match-deciders.md 3.2): live, where each tap goes through the data
+ * layer, and a draft, kept on the screen and saved whole.
  */
 export type ShootoutModel = {
   style: ShootoutStyle

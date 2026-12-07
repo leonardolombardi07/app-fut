@@ -88,14 +88,12 @@ export type DraftUse = {
 
 /**
  * A draft of a place's teams (a pelada day's, a championship's) on the shared
- * board (`BoardEditor`), in place of the place's own board (design/
- * day-teams.md section 7): the same drag, tap and keyboard moves, stored in
- * the draft with `editTeamDraft` and never in the place's teams. A banner
- * above the toolbar says it is a draft, so nobody takes it for the real
- * teams; "Usar estes times" makes it them, through the command the owner
- * passes in `use`. What is about the real teams (the day strip, the marks of
- * who is playing, marking someone absent, adding people from a column, a
- * team's page, sharing) is left out.
+ * board (`BoardEditor`), in place of the place's own board
+ * (design/day-teams.md 7): the same moves, stored in the draft with
+ * `editTeamDraft` and never in the place's teams. A banner says it is a
+ * draft; "Usar estes times" makes it the teams through `use`. What is about
+ * the real teams (the day strip, who is playing, marking someone absent,
+ * adding people from a column, a team's page, sharing) is left out.
  */
 export function DraftEditor({
   draft,

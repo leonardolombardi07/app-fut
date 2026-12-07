@@ -22,10 +22,8 @@ const rowHeight = 56
 type Frozen = { level: Level | undefined; version: number; pairs: readonly Pair[] }
 
 /**
- * Every declared tie of the group, as pairs with what the history says and the
- * three levels; or, under "sem afinidade definida", the people nothing has been
- * said about, each opening their own editor. Lays itself out by the room it
- * gets: two columns where wide.
+ * Every declared tie, as pairs; or, under "sem afinidade definida", the people
+ * nothing has been said about, each opening their own editor.
  */
 export function TieList({
   groupId,

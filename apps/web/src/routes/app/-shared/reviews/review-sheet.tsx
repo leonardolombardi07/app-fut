@@ -68,7 +68,7 @@ export type ReviewSheetProps = {
 }
 
 /**
- * Review players (architecture.md section 26). From a list, searched by name,
+ * Review players (architecture.md 26). From a list, searched by name,
  * with whoever was already reviewed marked, or straight on one player. Each
  * review is sent on its own, confirmed first, so stopping half-way keeps what
  * was sent. After "Enviar" the list moves on to the next person not reviewed

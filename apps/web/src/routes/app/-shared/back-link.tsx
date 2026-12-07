@@ -14,7 +14,7 @@ import { stepsOut } from './history-trail'
  *
  * A pelada's or a championship's header passes `leave`, the area's own path:
  * its arrow then returns to the last page outside the area in one step, never
- * to another of its tabs or pages (C10.2), and goes to `to` when the area was
+ * to another of its tabs or pages, and goes to `to` when the area was
  * opened from a link.
  */
 export function BackLink({

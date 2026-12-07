@@ -7,26 +7,24 @@ import { YouSearch } from '../stats/you-search'
 
 /*
  * Apart from the screen, so the route's search schema stays small in the
- * first script; the old Elenco and Estatisticas addresses read it too, to
+ * first script; the Estatisticas and Afinidade addresses parse it too, to
  * redirect here.
  */
 
-/** The group's statistics' own views, as the old Estatisticas address named them. */
+/** The statistics' views, as the Estatisticas address names them. */
 export const StatsTab = z.enum(['geral', 'voce', 'duelo', 'destaques', 'rankings', 'tabela'])
 export type StatsTab = z.infer<typeof StatsTab>
 
 /**
- * The views of the group's Jogadores: its people (`elenco`, the first, left
- * out of the address), then their numbers, then the whole group's affinity
- * (`afinidade`, organizers only: `ties.view`; anyone else lands on the
- * people). `tabela` is no tab of its own any more: the numbers' overview and
- * table are one tab (`geral`) with two views, and an old link to it opens
- * that tab on its table.
+ * The views of Jogadores: the people (`elenco`, the first, left out of the
+ * address), then their numbers, then their affinity (`afinidade`,
+ * `ties.view` only; anyone else lands on the people).
+ * `tabela` only parses links that name it: it opens `geral` on its table.
  */
 export const PlayersTab = z.enum(['elenco', ...StatsTab.options, 'afinidade'])
 export type PlayersTab = z.infer<typeof PlayersTab>
 
-/** Everything but the view: what the statistics read from the address. Who counts is shared with the Ranking geral. */
+/** Everything but the view: what the statistics read from the address. */
 export const StatsSearch = ScopeSearch.extend({
   ...YouSearch.shape,
   /** The column the table is sorted by, when a ranking opened it. */
@@ -36,7 +34,7 @@ export const StatsSearch = ScopeSearch.extend({
   b: PlayerId.optional().catch(undefined),
   /** What the mano a mano compares; without it, both. */
   foco: CompareFocus.optional().catch(undefined),
-  /** The best team's players on the pitch; without it, the group's usual team. */
+  /** The best team's players on the pitch; without it, the scope's team size. */
   jogadores: TeamSize.optional().catch(undefined),
   /** The best team's formation, as "3-2-1"; without it, the usual one for its size. */
   formacao: z.string().max(20).optional().catch(undefined),
@@ -55,7 +53,7 @@ export type AffinityView = z.infer<typeof AffinityView>
 
 /**
  * What the affinity tab reads from the address. Its view is `modo`, as `ver`
- * is already Você's; the old Afinidade address named it `ver` and redirects.
+ * is the Voce tab's; the Afinidade address names it `ver` and redirects.
  */
 export const AffinitySearch = z.object({
   nivel: Level.optional().catch(undefined),

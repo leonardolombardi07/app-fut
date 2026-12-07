@@ -71,7 +71,7 @@ export type RecentCompetition = {
 
 export type RecentItem = RecentSession | RecentCompetition
 
-/** When a game was played: when it started, or failing that when it was set for. */
+/** When a game was played: when it started, else when it was set for, else when it ended. */
 function dateOf(match: Match): string | undefined {
   return match.startedAt ?? match.scheduledAt ?? match.endedAt
 }
@@ -193,7 +193,7 @@ export function useRecent(groupId: GroupId): Recent {
 export type SessionFacts = {
   kind: 'session'
   venue: Venue | undefined
-  /** Confirmed for a day still to come or under way; who was on the list, once played. */
+  /** Who is confirmed on the list, booked places included. */
   players: number
   capacity: number | undefined
   matches: number | undefined

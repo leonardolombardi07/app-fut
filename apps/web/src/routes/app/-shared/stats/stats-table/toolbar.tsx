@@ -26,10 +26,8 @@ const iconClass = 'size-11 md:size-9'
 
 /**
  * The count, the common filters and the table's controls, laid out as the
- * roster's table lays them out: the count as a badge on the left, the search
- * with the icons on the right (an icon opening leftwards on a narrow
- * toolbar, where the chips stay in the filter sheet), then the filters that
- * are on, which take themselves off when pressed.
+ * roster's table lays them out; on a narrow toolbar the chips stay in the
+ * filter sheet.
  */
 export function Toolbar({
   query,
@@ -50,7 +48,6 @@ export function Toolbar({
   onQueryChange: (query: string) => void
   filters: Filters
   onFiltersChange: (next: Filters) => void
-  /** The standings someone in the table has. */
   standings: readonly Standing[]
   /** The positions someone in the table plays, in pitch order. */
   positions: readonly Position[]

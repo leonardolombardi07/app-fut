@@ -47,8 +47,9 @@ function swap(list: readonly TeamColour[], from: number, to: number): TeamColour
 /**
  * A team's shirts as an ordered list: the first is the one it wears, the
  * others are alternatives for a clash, never worn with it. Pick a place, then
- * its colour; add up to three (or `max`) and move them around. Every change is reported at once, except a drag across
- * the shades, reported once the hand rests so it is one command.
+ * its colour; add up to three (or `max`) and move them around. Every change is
+ * reported at once, except a drag across the shades, reported once the hand
+ * rests so it is one command.
  */
 export function ColoursEditor({
   colours,

@@ -118,13 +118,7 @@ function PanelCompare({
   )
 }
 
-/**
- * A player beside a table of people, so the table stays in view while people are
- * looked at one after another. On a desktop it is a column at the right that
- * can be widened, or opened to the whole screen; on a phone there is no room
- * beside the table, so it opens to the whole screen at once. From the player
- * it goes on to a comparison with someone else, stacked over the player.
- */
+/** The body of `PlayerPanel` (`../player-panel.tsx`), loaded on the first press. */
 export function Panel({
   groupId,
   insights,

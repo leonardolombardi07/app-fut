@@ -111,9 +111,8 @@ export function visibleTo(viewer: PlayerId, access: LedgerAccess): (entry: Ledge
 }
 
 /**
- * The feed one person may see of the entries given (already filtered), newest first. Organizers see everything; a
- * member sees what involves them and, if the group shows it, where the pot's
- * money went or everything.
+ * The feed one person may see (`visibleTo`) of entries already filtered, newest
+ * first. A day's payments into the pot are one line.
  */
 export function feedOf(
   entries: readonly MoneyEntry[],

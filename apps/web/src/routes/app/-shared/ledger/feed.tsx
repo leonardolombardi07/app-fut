@@ -29,7 +29,7 @@ function iconOf(item: FeedItem) {
   }
 }
 
-/** Who paid, under the title: "Pedro pagou R$ 180,00", "O caixa bancou", "Mensalistas · 16 pessoas". */
+/** Who paid, under the title: "Pedro pagou R$ 180,00", "O caixa bancou", "Mensalistas - 16 pessoas". */
 function Subtitle({
   item,
   nameOf,

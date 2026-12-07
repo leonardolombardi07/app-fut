@@ -17,7 +17,7 @@ const rowClass =
   'flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
 /**
- * A rounded card of rows, as an account switcher groups them (C15.4): one
+ * A rounded card of rows, as an account switcher groups them: one
  * card for the groups, one for a group's screens, one for the person's own.
  * Each row is a whole target of at least 44px (`sheetRowClass`).
  */
@@ -188,7 +188,7 @@ export function GroupSwitcherSheet(props: ComponentProps<typeof GroupSwitcherShe
 /**
  * Switching group is going to that group's home: the address says which group
  * the app shows, so there is nothing else to set. The same cards as the
- * phone's "Mais" (C15.4), without the group's screens, which the rail and the
+ * phone's "Mais", without the group's screens, which the rail and the
  * screen's own header already show: the groups, ending with the way to one
  * more, then what is the person's and not one group's. The same sheet for
  * someone in one group as for someone in many.

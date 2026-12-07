@@ -4,12 +4,10 @@ import { Screen } from '../screen'
 import { type PlayersPlace } from './scope'
 
 /**
- * Around the tabs, by scope: the group's Jogadores is a screen of its own,
- * with its header; a pelada's and a championship's are inside their hub,
- * which the route draws. In both, what opens beside (a player, a ranking)
- * stands in a column of its own, and the views are measured on the
- * `@container/views` wrapper of the two (see `useView`), so opening a player
- * never flips the list into the table.
+ * Around the tabs: the group's Jogadores is a screen of its own; a pelada's
+ * and a championship's sit inside their hub. The views are measured on the
+ * wrapper of the tabs and the side column together (see `useView`), so
+ * opening a player never flips the list into the table.
  */
 export function PlayersFrame({
   place,
@@ -25,7 +23,6 @@ export function PlayersFrame({
   actions?: ReactNode
   /** What stands in the header once the tabs have scrolled away; only a screen of its own has one. */
   condensed?: ReactNode
-  /** What is open beside the tabs. */
   side?: ReactNode
   children: ReactNode
 }) {

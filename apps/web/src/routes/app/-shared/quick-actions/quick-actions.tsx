@@ -15,7 +15,8 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 
 /*
  * What an organizer starts most, from anywhere in the group: the header of
- * every hub offers it as a menu, and the group's home as a row of buttons.
+ * each of the group's top-level screens offers it as a menu, and the group's
+ * home as a row of buttons.
  * Each drawer is loaded as its entry is neared, never with the screen; an
  * entry that has a screen of its own (an expense, an invite) goes there.
  */

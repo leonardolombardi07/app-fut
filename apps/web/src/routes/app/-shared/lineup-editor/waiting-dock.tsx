@@ -5,7 +5,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 
 /**
- * Who waits, kept within reach of every pitch (C12.35). In a narrow editor it
+ * Who waits, kept within reach of every pitch. In a narrow editor it
  * is a strip pinned to the top of what scrolls: one row that scrolls sideways,
  * short enough to leave a phone its pitch. From `@4xl/lineup` it is a column
  * beside the pitches, pinned too, scrolling by itself. One list either way,

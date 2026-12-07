@@ -30,12 +30,9 @@ type Spot = { r: number; c: number }
 type Editing = { a: Person; b: Person; cell: HTMLElement }
 
 /**
- * Everyone by everyone, for a wide screen: a row per person (those the search
- * and the level leave), a column per member, the level in each cell. A cell
- * opens the three levels beside it, the same radios as the editor; a row's
- * name opens that person's whole editor. One tab stop: arrows move between
- * cells, Enter opens one. Rows are windowed; both halves are drawn, so a
- * person's ties read along their row.
+ * Everyone by everyone, for a wide screen. One tab stop: arrows move between
+ * cells, Enter opens one. Both halves are drawn, so a person's ties read
+ * along their row.
  */
 export function Matrix({
   groupId,

@@ -23,12 +23,9 @@ import {
 type Density = 'page' | 'menu'
 
 /**
- * One pelada or championship: when, what it is and where it stands, leading
- * to its overview. Below, what is known about it, each fact a link to the
- * screen that has it in full (the venue, the players, the matches, the
- * goals), so the information is the navigation. The title and the facts are
- * siblings, never a link inside a link, and the facts wrap instead of
- * scrolling, so nothing is cut on a phone.
+ * One pelada or championship, leading to its overview, with its facts below,
+ * each a link to the screen that has it in full. The title and the facts are
+ * siblings, never a link inside a link.
  */
 export function RecentRow({
   item,

@@ -34,7 +34,7 @@ export type MatchChoice = {
   id: MatchId
   /** "Partida 3", "Rodada 2" */
   name: string
-  /** "Azul 2 × 1 Verde": the teams and the score, or the teams alone before it is played. */
+  /** "Azul 2 x 1 Verde": the teams and the score, or the teams alone before it is played. */
   summary: string
   /** Its lines of play, in order. */
   lines: readonly LineChoice[]

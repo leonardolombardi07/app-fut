@@ -15,8 +15,8 @@ export type ViewTotals = {
 }
 
 /**
- * The numbers above a narrowed caixa, wherever it is shown: the pelada's caixa
- * and the card on its overview read these, so they never disagree. `seen` is
+ * The numbers above a narrowed caixa: a pelada's or championship's caixa and
+ * the card on its overview read these, so they never disagree. `seen` is
  * what the viewer may see, so a total never tells more than the list does.
  */
 export function viewTotals(

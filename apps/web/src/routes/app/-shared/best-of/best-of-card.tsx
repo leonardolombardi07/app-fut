@@ -24,7 +24,6 @@ const views: readonly View[] = ['all', 'organizer', 'player']
 export type BestOfWords = {
   /** The card's heading: "Melhores da pelada", "Craque do campeonato". */
   title: ReactNode
-  /** The ballot sheet's title. */
   ballot: string
   /** Said to someone who may not vote. */
   cannot: ReactNode
@@ -35,10 +34,9 @@ export type BestOfWords = {
 }
 
 /**
- * "Melhores da pelada", and each award of a championship: the combined
- * ranking, and the organizers' and the players' own, each with its share.
- * Celebration register: a ranking. What is voted on is the caller's: it gives
- * the ballots, who can be named, the words and how a ranking is sent.
+ * A best-of ranking (a pelada's, or one award of a championship): the
+ * combined one, and the organizers' and the players' own. Celebration
+ * register. What is voted on is the caller's.
  */
 export function BestOfCard({
   words,

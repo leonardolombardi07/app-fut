@@ -131,7 +131,7 @@ function pastSources(sessions: readonly Session[]): Session[] {
 
 /**
  * The draft a source gives. A usual day takes its court, else the court last
- * played on at its venue, else one of the group's format there. A past pelada
+ * played on at its venue, else the venue's first. A past pelada
  * gives everything but its name and its date: the date is the next time its
  * weekday and hour come round.
  */
@@ -175,7 +175,6 @@ function draftFrom(
     (session) => session.venueId === slot.venueId && session.courtId !== undefined,
   )
   const venue = context.venues.find((row) => row.id === slot.venueId)
-  /* The usual day's court, else the one last played on there, else the venue's first. */
   const courtId = slot.courtId ?? last?.courtId ?? venue?.courts[0]?.id
   return {
     day: localDay(start),
@@ -260,7 +259,7 @@ function ScheduleDrawer({
 
   const [main] = draft.places
   const mainCourtId = main?.courtIds[0]
-  /* The team size is the court's: the one picked, else the group's usual one. */
+  /* Until set by hand, the team size is the court's: the one picked, else the usual day's. */
   const size =
     draft.size ??
     placePlay(

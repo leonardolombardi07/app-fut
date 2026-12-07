@@ -141,12 +141,7 @@ function absenceOf(list: readonly DatedDay[]): HeatValue | undefined {
   return peladas.some((day) => day.players !== null) ? { kind: 'missed' } : { kind: 'unknown' }
 }
 
-/**
- * One player's days, as the group's "Dia a dia" shows the group's: a
- * calendar of the days they played and missed, and a bar per day they played,
- * measured by what they did. Each day leads to the pelada or the
- * championship's games.
- */
+/** One player's days, as the group's "Dia a dia" shows the group's, with the days they missed. */
 export function PlayerDays({
   stats,
   playerId,

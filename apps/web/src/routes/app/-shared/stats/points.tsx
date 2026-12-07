@@ -87,8 +87,7 @@ export function PointsHelp({
 
 /**
  * The "?" right beside a card's points: an aproveitamento worked through with
- * the card's own record, or what "+40 pp" measures. People read both as a
- * mystery.
+ * the card's own record, or what "+40 pp" measures.
  */
 export function CardPointsHelp({
   note,

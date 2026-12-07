@@ -21,8 +21,8 @@ import { type DraftBoard } from './draft-editor'
 import { ago, draftCheck, draftName, draftWords } from './draft-words'
 
 /**
- * A place's drafts of teams, a day's or a championship's (design/
- * day-teams.md section 7): a bottom sheet on a phone, a sidebar from tablet
+ * A place's drafts of teams, a day's or a championship's
+ * (design/day-teams.md 7): a bottom sheet on a phone, a sidebar from tablet
  * width up. A row opens its draft; the footer starts a new one, from the
  * place's teams when there are any.
  */
@@ -169,7 +169,7 @@ function DraftRow({
   board: DraftBoard
   current: boolean
   onOpen: () => void
-  /** Absent: the day keeps as many drafts as it may. */
+  /** Absent: the place keeps as many drafts as it may. */
   onDuplicate: (() => void) | undefined
 }) {
   const intl = useIntl()

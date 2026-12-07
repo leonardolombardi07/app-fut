@@ -10,7 +10,7 @@ import { correctLineups } from '@/lib/data'
 
 /*
  * A reforco for one match that already has its sides: a lineup fix that adds
- * them and marks them (architecture.md section 18, "Reforcos"). Confirmed
+ * them and marks them (architecture.md 18 "Reforcos"). Confirmed
  * first, like any correction of who played.
  */
 

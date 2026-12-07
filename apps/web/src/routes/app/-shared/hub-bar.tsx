@@ -50,8 +50,8 @@ export function barToneClass(active: boolean): string {
  * size as the app's bar, so the room screens keep for it (`pb-nav`) holds.
  * Up to five areas side by side; more, and the fifth slot is "Mais", a bottom
  * sheet with the rest, which takes the name and icon of the area open now when
- * it is one of them, so the place is never lost. Sideways scrolling was
- * rejected: a tab bar that hides tabs off its edge is not one a thumb trusts.
+ * it is one of them, so the place is never lost. It never scrolls sideways: a
+ * tab bar that hides tabs off its edge is not one a thumb trusts.
  * Fewer than two areas draw nothing, and the app's bar stays.
  */
 export function HubBar({
@@ -63,7 +63,7 @@ export function HubBar({
   items: readonly HubBarItem[]
   /**
    * The way out to what the hub belongs to ("Voltar ao grupo"), last in
-   * "Mais" under a line: it is not one of the hub's areas (C12.25).
+   * "Mais" under a line: it is not one of the hub's areas.
    */
   leave?: { label: string; icon: ReactNode; link: HubBarItem['link'] } | undefined
 }) {
@@ -214,7 +214,7 @@ export function BarGlyph({
 /**
  * What says which tab of a bottom bar is open, at a glance: one fill behind
  * the whole item, icon and name together, in the action's colour (black,
- * white at night), as GitHub's and Instagram's tab bars do (C15.1). The one
+ * white at night), as GitHub's and Instagram's tab bars do. The one
  * style of the app's bar and the hubs' bars, so they cannot drift. Drawn
  * inside the item without taking room, so the bar keeps its height
  * (`--nav-bar`). Put it first in an item with `barItemClass`, whose ink is

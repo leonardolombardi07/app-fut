@@ -108,8 +108,8 @@ const fallbackLength = 60
 
 /**
  * The minutes a slider offers: from the start to the end of the match, by its
- * clock when it ran one, else by the session's match length. A minute already
- * logged or reached by a live clock always fits.
+ * real start and end when known, else by the planned match length. A minute
+ * already logged or reached by a live clock always fits.
  */
 export function minuteRange(
   match: Match,

@@ -44,7 +44,7 @@ export function SessionReviewsCard({
 
 /**
  * The same card about anything a review may be about: a pelada, one
- * championship game (C12.45) or a whole championship (C16.22), whose facts
+ * championship game or a whole championship, whose facts
  * need the championships' history.
  */
 export function ReviewsCard({

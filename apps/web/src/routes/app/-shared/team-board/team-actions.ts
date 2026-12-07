@@ -36,7 +36,7 @@ import { levelOf } from './board-state'
 
 export type Edit<Team extends TeamSheet = BoardTeam> = {
   teams: Team[]
-  /** Set by the one edit that deletes a team: its toast offers to put the team back. */
+  /** Set when the edit deletes or empties a team: its toast offers to put it back. */
   removed?: RemovedLabel
 }
 

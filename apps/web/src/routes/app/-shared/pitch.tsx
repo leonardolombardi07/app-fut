@@ -191,9 +191,10 @@ function Zones() {
 /**
  * One team on its half of a pitch: a row per line of the formation, so no
  * player needs a position in pixels. Once people are placed freely (the
- * lineup has spots), or with `free`, each place stands at its spot instead. The team attacks upwards; `flipped` turns
- * it to face another below it. `landscape` lays the half down,
- * the flipped one on the left. The DOM order is the reading order.
+ * lineup has spots), or with `free`, each place stands at its spot instead.
+ * The team attacks upwards; `flipped` turns it to face another below it.
+ * `landscape` lays the half down, the flipped one on the left. The DOM order
+ * is the reading order.
  */
 export function Pitch({
   lineup,

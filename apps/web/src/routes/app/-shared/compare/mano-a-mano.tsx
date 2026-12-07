@@ -91,10 +91,9 @@ export function WithBonds({
 const allTime: Period = { kind: 'all' }
 
 /**
- * Mano a mano away from the statistics' tab: on its own page (from a
- * session's teams, a profile, the home) and in the player's panel. The same
- * view as the tab, over all time, since there is no period to pick here.
- * Mounted only while it is shown: it reads the group's whole history.
+ * Mano a mano away from the statistics' tab (its own page, the player's
+ * panel): the tab's view over all time, as there is no period to pick here.
+ * Mount it only while shown: it reads the group's whole history.
  */
 export function ManoAMano({
   groupId,

@@ -13,10 +13,8 @@ import { type GroupLook } from '../group-mark'
 import { type PlayersAddress } from './search'
 
 /*
- * Jogadores is one screen in three scopes (C16.19): the group's people and
- * their numbers, one pelada's, one championship's. The tabs, the views and
- * the components are the same; a scope changes who is in them, what is
- * counted and the frame around them, never the layout.
+ * Jogadores is one screen in three scopes (group, pelada, championship): a
+ * scope changes who is in it, what is counted and the frame, never the layout.
  */
 
 /** Where the screen stands: the group's own page, or inside a pelada's or a championship's hub. */
@@ -79,7 +77,7 @@ export type PlayersRouting = {
   onSearch: (next: Partial<PlayersAddress>) => void
 }
 
-/** Scope-specific content inside the shared tabs (C16.19): never a layout of its own. */
+/** Scope-specific content inside the shared tabs: never a layout of its own. */
 export type PlayersExtras = {
   /** Above the rankings: a championship's scorers. */
   rankingsLead?: ReactNode

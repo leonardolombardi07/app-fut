@@ -543,7 +543,7 @@ export function TeamBoard({
         )}
       >
         {/*
-          One width always (C15.10): empty, one person or twenty, the column
+          One width always: empty, one person or twenty, the column
           never grows, shrinks or makes the teams jump while someone is
           dragged in or out of it.
         */}

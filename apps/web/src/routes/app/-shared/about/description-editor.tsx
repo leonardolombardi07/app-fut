@@ -22,12 +22,12 @@ import { cn } from '@/lib/cn'
 import './description-editor.css'
 
 /*
- * The pelada's description written as it will look (architecture.md, section
- * 23). The toolbar offers the app's reduced Markdown: bold, italic,
- * strike-through, lists, quotes and links. What is kept is the Markdown
- * underneath, so the page shows it with the same renderer as everything else.
- * This file is the editor's whole weight: it loads only when an organizer
- * opens it.
+ * A pelada's or a championship's description written as it will look
+ * (architecture.md 23 "Markdown"). The toolbar offers the app's reduced
+ * Markdown: bold, italic, strike-through, lists, quotes and links. What is
+ * kept is the Markdown underneath, so the page shows it with the same
+ * renderer as everything else. This file is the editor's whole weight: it
+ * loads only when an organizer opens it.
  */
 
 const safeLink = /^(?:https?:\/\/|mailto:)/i

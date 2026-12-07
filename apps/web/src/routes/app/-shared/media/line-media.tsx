@@ -16,8 +16,8 @@ const noFiles: readonly File[] = []
 
 /**
  * Media logged with a line: the line is saved first, then the upload sheet
- * opens with the files, its match and that line already chosen (a medium
- * points at its lines, never the reverse: architecture.md, section 24).
+ * opens with the files, its match and that line already chosen (the media
+ * points at its lines, never the reverse: architecture.md 24).
  * `onAttach` is undefined for whoever may not add media.
  */
 export function useLineMedia(scope: MediaScope): {

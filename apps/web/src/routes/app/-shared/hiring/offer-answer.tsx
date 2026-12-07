@@ -149,8 +149,8 @@ export function OfferAnswer({
 
 /**
  * Where the viewer's own answer stands, with the one way back: taking a
- * request back, or giving up a booked place. Giving up asks twice, since the
- * group counts on it and it cannot be undone.
+ * request back, or giving up a booked place. Either asks first: the group
+ * counts on a booked place, and giving it up cannot be taken back.
  */
 export function MyApplication({
   call,

@@ -41,7 +41,7 @@ export function MatchColoursSheet({
   match: Match
   home: TeamSheet
   away: TeamSheet
-  /** The session's teams now, to take their current colours from. */
+  /** The teams now (the day's or the championship's), to take their current colours from. */
   teams: readonly BoardTeam[]
 }) {
   const intl = useIntl()

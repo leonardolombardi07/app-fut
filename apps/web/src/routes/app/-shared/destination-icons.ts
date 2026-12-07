@@ -1,9 +1,9 @@
 /*
  * The one icon of each place a person can go, read by every way in to it: the
  * bottom bars, the rail and its cards, "Mais", the group home's tiles. A place
- * drawn with two icons reads as two places (C15.3). Named exports, not a
- * record, so a surface pulls in only the icons it draws: the shell is in every
- * page's first script.
+ * drawn with two icons reads as two places. Named exports, not a record, so a
+ * surface pulls in only the icons it draws: the shell is in every page's first
+ * script.
  */
 
 /** The group's home, its "Resumo". */
@@ -35,9 +35,9 @@ export { CirclePlus as NewGroupIcon } from 'lucide-react'
 
 /*
  * The Jogadores screen's views (`players/tab-items.tsx`), the same in the
- * group, a pelada and a championship (C16.19). Undecided (wave 15): "Numeros"
- * shares LayoutDashboard with the group's "Resumo", and "Rankings" shares
- * Trophy with the championships, so the group home's tiles show Trophy twice.
+ * group, a pelada and a championship. Open: "Numeros" shares LayoutDashboard
+ * with the group's "Resumo", and "Rankings" shares Trophy with the
+ * championships, so the group home's tiles show Trophy twice.
  */
 
 /** Jogadores, "Elenco": the people themselves, as Jogadores is. */
@@ -63,7 +63,7 @@ export { HeartHandshake as AffinityIcon } from 'lucide-react'
 
 /*
  * A team's page (`team-page/team-page.tsx`), the same for a pelada's team and
- * a championship's (C16.20). Its "Comparar jogadores" wears the comparison's
+ * a championship's. Its "Comparar jogadores" wears the comparison's
  * icon (`CompareIcon`). "Entrosamento" is how much they played together, from
  * the history, not the ties declared on "Afinidade": an icon of its own.
  */

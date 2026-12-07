@@ -6,11 +6,9 @@ import { type Preferences } from './media-viewer'
 import { type MediaScope } from './scope'
 
 /*
- * The viewer and the upload sheet are most of the media code (notes, video
- * controls, the details editor with its Markdown) and are used only once a
- * picture is opened or something is added. A screen's media load them on
- * demand: their code is fetched as a pointer, a finger or focus comes near the
- * media, and they are drawn only while open.
+ * The viewer and the upload sheet are most of the media code and are needed
+ * only once a picture is opened or something is added: their code is fetched
+ * on intent near the media, and they are drawn only while open.
  */
 
 const viewer = onDemand(() => import('./media-viewer').then((module) => module.MediaViewerHost))

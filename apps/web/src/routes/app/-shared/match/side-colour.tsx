@@ -24,7 +24,7 @@ import { TeamMark } from '@/lib/team-mark'
  * championship), and so does the shirt this match keeps for the side
  * (`setMatchColours`), so the board repaints now. Matches already finished
  * keep the shirt they were played in: a match's sides are the past
- * (architecture.md section 18). A side whose team is gone changes this match only.
+ * (architecture.md 18). A side whose team is gone changes this match only.
  */
 export function SideColour({ match, side, sheet }: { match: Match; side: Side; sheet: SideSheet }) {
   const intl = useIntl()

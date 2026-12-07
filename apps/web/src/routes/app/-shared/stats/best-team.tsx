@@ -51,7 +51,7 @@ function PlaceAvatar({ player, name }: { player: Player | undefined; name: strin
   )
 }
 
-/** How many play and how: the group's usual team unless someone asks for another. */
+/** How many play and how: the scope's size and its default formation, unless asked otherwise. */
 export type TeamShape = { size: TeamSize; formation: Formation }
 
 /** The formation a search names, when a team of this size can play it; else the usual one. */
@@ -64,11 +64,9 @@ export function shapeOf(size: TeamSize, text: string | undefined): TeamShape {
 }
 
 /**
- * The period's best team on a pitch, in the formation chosen above it (the
- * group's usual one at first). The rule that picks it is written beside it: a
- * team of the year nobody can check is only an opinion. Places nobody with
- * the minimum can fill stay on the pitch, empty, so the team shows what it
- * lacks instead of disappearing.
+ * The period's best team on a pitch, in the formation chosen above it. The
+ * rule that picks it is written beside it: a team nobody can check is only an
+ * opinion. Places nobody with the minimum can fill stay on the pitch, empty.
  */
 export function BestTeam({
   stats,
@@ -216,7 +214,7 @@ export function BestTeam({
         {/* A column beside the pitch when wide; on a phone its parts join the card, the title first. */}
         <div className="contents @4xl:flex @4xl:min-w-0 @4xl:flex-1 @4xl:flex-col @4xl:gap-4">
           <div className="order-first flex flex-wrap items-center justify-between gap-x-4 gap-y-2 @4xl:order-none">
-            {/* "Seleção" alone says nothing out of context: what it was picked from goes with it. */}
+            {/* "Selecao" alone says nothing out of context: what it was picked from goes with it. */}
             <p className="flex min-w-0 flex-col gap-1" data-testid="best-team-title">
               <span className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
                 {title}

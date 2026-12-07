@@ -188,10 +188,6 @@ export function AnswerPanel({
     )
   }
 
-  /*
-   * Trust rules bind guests and outsiders; members answer only to the debt
-   * rule; admins are never gated (they can always override their own policy).
-   */
   const decision =
     profile === undefined
       ? ({ allowed: true } as const)

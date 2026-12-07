@@ -233,11 +233,9 @@ function AxisName({
 }
 
 /**
- * Up to two players over one web: the attribute groups, or every attribute
- * when many axes are given. A picture of the table under it, which is what a
- * screen reader gets. A series with an unknown axis has no area, only its
- * line between known neighbours and its known points. Pointing at an axis
- * shows its name and both values; the table says the same to a keyboard.
+ * Up to two players over one web. A picture of the table under it, which is
+ * what a screen reader and a keyboard get. A series with an unknown axis has
+ * no area, only its line between known neighbours.
  */
 export function Radar({
   axes,

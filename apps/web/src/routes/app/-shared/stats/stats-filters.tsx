@@ -25,13 +25,10 @@ import { allSources, allows, type Choice, type Sources, type Weekday } from './s
 import { type SourceOptions } from './use-stats'
 
 /*
- * The statistics' filters, laid out the way shops and analytics tools lay out
- * many facets. Wide: one button per facet in a row, each showing its value and
- * opening its options beside it, applied as they are touched. Phone: one
- * "Filtros" button with the count of what is on, opening every facet in a
- * sheet, and the facets that are on as chips that take themselves off. A
- * facet only shows where it has something to choose, and only where the view
- * reads it: the participation one only on tabs that rank.
+ * The statistics' filters as facets. Wide: one button per facet, its options
+ * beside it. Phone: one "Filtros" button opening every facet in a sheet, and
+ * the facets that are on as chips. A facet shows only where the view reads
+ * it: the participation one only on tabs that rank.
  */
 
 export type PeriodFacet = {
@@ -92,10 +89,7 @@ export function StatsFilters({
     games: intl.formatMessage({ id: 'stats.games' }),
   }
   const gamesLabel = useGamesLabel(games?.filter ?? automaticGames, games?.range ?? emptyRange)
-  /*
-   * Behind a labelled help button, not a line always in sight: it is read
-   * once, then it is noise. A bare icon was not found, so it says what it is.
-   */
+  /* Behind a labelled "?", not a line always in sight: it is read once, then it is noise. */
   const gamesHelp =
     summary !== false && games && games.range.days > 0 ? (
       <GamesHelp stats={games.stats} range={games.range} label={labels.games} />
@@ -759,7 +753,7 @@ function fold(text: string): string {
 
 /**
  * What a selection leaves out, in a few words for a shared card's label
- * ("Sem campeonatos · qui."), or nothing when everything counts.
+ * ("Sem campeonatos - qui."), or nothing when everything counts.
  */
 export function useSourcesLabel(sources: Sources, options: SourceOptions): string | undefined {
   const intl = useIntl()
