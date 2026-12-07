@@ -436,8 +436,8 @@ export function ChampionshipHub({
                   {/* On a narrow hub the public page is in "Detalhes", leaving the name its room. */}
                   <Tooltip label={publicLabel}>
                     <Link
-                      to="/c/$competitionId"
-                      params={{ competitionId: competition.id }}
+                      to="/c/$address"
+                      params={{ address: competition.slug ?? competition.id }}
                       aria-label={publicLabel}
                       data-testid="competition-public"
                       className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 @max-lg/hub:hidden [&>svg]:size-4.5"

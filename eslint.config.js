@@ -46,6 +46,9 @@ const defaultExport = {
 const rawColour = String.raw`#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(`
 const arbitraryValue = String.raw`[a-z]-\[[^\]]+\]`
 const paletteClass = String.raw`\b(bg|text|border|outline|ring|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-(black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)(-[0-9]{2,3})?\b`
+/** Drawn by Satori on the server (`lib/server/share-image.tsx`). */
+const shareImage = 'apps/web/src/lib/server/share-image.tsx'
+
 const tokenBans = [
   {
     selector: `Literal[value=/${paletteClass}/]`,
@@ -143,8 +146,19 @@ export default tseslint.config(
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: [shareImage],
     rules: {
       'no-restricted-syntax': ['error', defaultExport, ...tokenBans],
+    },
+  },
+  {
+    /*
+     * The share image is drawn by Satori, which takes inline styles and
+     * colour values (read from the tokens), not classes: it is a picture, not a screen.
+     */
+    files: [shareImage],
+    rules: {
+      'no-restricted-syntax': ['error', defaultExport],
     },
   },
   {

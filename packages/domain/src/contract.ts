@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { Slug } from './address'
 import { Tie, tieKey } from './affinity'
 import { Attachment, AttachmentList } from './attachment'
 import { AttributeChange } from './attribute-history'
@@ -827,6 +828,17 @@ export const commands = {
   /** A name is a label: it can change at any time but after the day is called off. `null` clears it. */
   renameSession: command({
     input: z.object({ sessionId: SessionId, name: SessionName.nullable() }),
+    touches: ['sessions'],
+  }),
+  /**
+   * The pelada's own address, `/p/{slug}` (`address.ts`), or `null` to have none. Refused when
+   * `slugProblem` names one: the shape, a reserved word, an id's shape or any championship's or
+   * pelada's id, or an address another one uses or used. The one it had stays its own for good
+   * (`formerSlugs`) and leads to it; `/p/{id}` always works. Needs `session.manage`; once the day
+   * is called off its address can only be removed.
+   */
+  setSessionAddress: command({
+    input: z.object({ sessionId: SessionId, slug: Slug.nullable() }),
     touches: ['sessions'],
   }),
   /**
@@ -1814,6 +1826,16 @@ export const commands = {
         .default([]),
     }),
     touches: ['competitions', 'matches', 'competitionLog'],
+  }),
+  /**
+   * The championship's own address, `/c/{slug}` (`address.ts`), or `null` to have none: setting
+   * one publishes the championship's page under a name people can say aloud. Refused as with
+   * `setSessionAddress` (one set of addresses for both). The one it had stays its own for good
+   * and leads to it; `/c/{id}` always works. Only who manages the championship.
+   */
+  setCompetitionAddress: command({
+    input: z.object({ competitionId: CompetitionId, slug: Slug.nullable() }),
+    touches: ['competitions'],
   }),
   /* The championship's overview: its description and its awards. */
   /** What the organizers write about a championship, or `null` to take it away. */

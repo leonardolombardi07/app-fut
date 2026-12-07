@@ -270,7 +270,11 @@ export function BlockSheet({
           </Link>
         ) : null}
         {competition ? (
-          <Link to="/c/$competitionId" params={{ competitionId: competition.id }} className={row}>
+          <Link
+            to="/c/$address"
+            params={{ address: competition.slug ?? competition.id }}
+            className={row}
+          >
             <span className="truncate">{competition.name}</span>
             <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
           </Link>

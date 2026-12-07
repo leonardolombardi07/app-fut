@@ -148,8 +148,8 @@ export function HubFacts({
             </Fact>
             <Fact icon={<Globe />} term={intl.formatMessage({ id: 'championship.details.public' })}>
               <Link
-                to="/c/$competitionId"
-                params={{ competitionId: competition.id }}
+                to="/c/$address"
+                params={{ address: competition.slug ?? competition.id }}
                 data-testid="hub-details-public"
                 className={cn('font-semibold underline', focus)}
               >

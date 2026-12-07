@@ -71,6 +71,12 @@ export const meta = {
   'meta.public.competition.title': 'Campeonato',
   'meta.public.competition.description':
     'Tabela, jogos e artilharia do campeonato, ao vivo. Abra o link e acompanhe.',
+  'meta.public.session.title': 'Pelada',
+  'meta.public.session.description':
+    'Quem é do grupo abre a pelada, com a lista, os times e o placar.',
+  /* Built on the server from a championship's data (`lib/server/preview.ts`). */
+  'meta.share.competition.kicker': 'Campeonato',
+  'meta.share.competition.description': 'Tabela, jogos e artilharia ao vivo',
   'meta.invite.title': 'Convite para a pelada',
   'meta.invite.description':
     'Você foi chamado para a pelada. Confirme presença em um toque, sem baixar nada.',

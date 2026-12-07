@@ -30,7 +30,7 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - [ ] **Bring the tests back.** Restore the Playwright suite (flows, route walk, accessibility, catalog visual baselines in four themes) from git history up to commit `1ef24ab` plus the local branch `parked/e2e-browser-test-edits`; put the Vitest unit and contract tests (`packages/*/src/*.test.ts`) back into lint, type-check and CI and bring them up to date (they still name removed commands such as `setGroupDefaults`); add Linux visual baselines so CI compares screenshots; run CI.
 - [ ] **The deployed prototype holds real people's names and photos** (the Macacos seed) and has no real authentication (the personas are the only identity). Decide its access before sharing the URL.
 - [ ] Inspect a build with `VITE_PROTOTYPE=0` (never done); the personas stay the only identity until the backend.
-- [ ] Page metadata: titles are per screen, not per entity; signed-in screens get their title only after hydration; `og:image`, `og:url` and canonical links need `VITE_SITE_URL` on deploy.
+- [ ] Page metadata: titles are per screen, not per entity (a championship's public page has its own, on the real API); signed-in screens get their title only after hydration; `og:image`, `og:url` and canonical links use `VITE_SITE_URL`, or the request's origin without it.
 - [ ] Semantic spacing and type scales in tokens; final licensed display typefaces.
 
 ### Not built (product)
@@ -114,7 +114,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 - [x] Package 2, observability: one wide JSON line per request, request ids shown as a code on failures, refusals, server failures and browser reports kept 30 days in `store_events`, `/api/health`, `backend.mjs find / commands / events` (`docs/operations.md`)
 - [x] Package 3, migrations, environments, CI and previews: Drizzle Kit migrations behind one locked migrator, the row-shape guard, the restore epoch, row upgrades, health that says `current`, `ahead` or `behind`, a complete export and its import, replay after a restore; proven on PGlite and on Neon (`docs/backend.md`, "Status"). The workflows (checks, Squawk, rehearsal, release, previews on seed data, nightly export) are written and skip until the secrets exist
 - [ ] The switch-over, by the owner: ten numbered steps in `docs/operations.md` (Neon Launch plan and `preview` branch, Vercel and GitHub secrets, turning off Vercel's own deploy of `main`, a bucket for the export). The workflows and Squawk have never run: watch the first pull request with a migration and the first release
-- [ ] Package 4, custom addresses and link previews
+- [x] Package 4, custom addresses and link previews: an optional address for a championship (`/c/{slug}`) and a pelada (`/p/{slug}`), set in their settings; server-rendered `og:`, Twitter and canonical tags; a generated 1200x630 picture per championship (`docs/backend.md`, "Status")
 - [ ] Package 5, agent access
 - [ ] Package 6, real sign-in
 - [ ] Package 7, typed store

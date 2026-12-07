@@ -7,6 +7,7 @@ import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite'
 import { messagesByArea } from './vite/messages-by-area.ts'
+import { serverBytes } from './vite/server-bytes.ts'
 
 /**
  * React Compiler memoizes the components and hooks of the client build.
@@ -69,5 +70,6 @@ export default defineConfig({
     viteReact(),
     babel({ presets: [compiler] }),
     messagesByArea(),
+    serverBytes(),
   ],
 })

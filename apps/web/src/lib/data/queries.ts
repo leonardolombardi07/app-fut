@@ -1,5 +1,7 @@
 import {
+  rowAt,
   sameDraftContext,
+  type SlugsInUse,
   type TeamDraftContext,
   groupPlay,
   playOn,
@@ -345,6 +347,48 @@ export function useCompetition(competitionId: CompetitionId) {
       .where(({ row }) => eq(row.id, competitionId))
       .findOne(),
   ).data
+}
+
+/**
+ * The championship an address names: `/c/{id}`, `/c/{slug}` or an address it
+ * had (`by: 'former'`, for the page to send on). The id is looked up first, so
+ * an address that is another championship's id never wins. Reads every
+ * championship in sight: few, and a former address cannot be queried by value.
+ */
+export function useCompetitionAt(address: string) {
+  useReady('competitions')
+  const rows = useLiveQuery((q) => q.from({ row: collections().competitions })).data
+  return useMemo(() => rowAt(rows, address), [rows, address])
+}
+
+/** The pelada an address names, as `useCompetitionAt` does for a championship. */
+export function useSessionAt(address: string) {
+  useReady('sessions')
+  const rows = useLiveQuery((q) => q.from({ row: collections().sessions })).data
+  return useMemo(() => rowAt(rows, address), [rows, address])
+}
+
+/**
+ * Every address and id this client can see, for checking an address before
+ * it is sent (`slugProblem`). The server checks against all of them; this
+ * catches what is in sight without a round trip. Read only where an address
+ * is being edited: it reads every championship and pelada.
+ */
+export function useSlugsInUse(owner: string): SlugsInUse {
+  useReady('competitions', 'sessions')
+  const competitions = useLiveQuery((q) => q.from({ row: collections().competitions })).data
+  const sessions = useLiveQuery((q) => q.from({ row: collections().sessions })).data
+  return useMemo(() => {
+    const slugs = new Set<string>()
+    const ids = new Set<string>()
+    for (const row of [...competitions, ...sessions]) {
+      if (row.id === owner) continue
+      ids.add(row.id.toLowerCase())
+      if (row.slug !== undefined) slugs.add(row.slug)
+      for (const former of row.formerSlugs ?? []) slugs.add(former)
+    }
+    return { slugs, ids }
+  }, [competitions, sessions, owner])
 }
 
 /**
