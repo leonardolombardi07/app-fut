@@ -613,7 +613,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 
 - [x] Package 1, core wiring: a build with `VITE_PROTOTYPE=0` runs on the real API (interim generic store in Postgres, operator sign-in links, change feed polled by the client, one public championship for a visitor), proven end to end on a production build with a local PGlite database. The default build is still the prototype.
 - [ ] The `postgres` driver against Neon: written, never run
-- [ ] Package 2, observability
+- [x] Package 2, observability: one wide JSON line per request, request ids shown as a code on failures, refusals, server failures and browser reports kept 30 days in `store_events`, `/api/health`, `backend.mjs find / commands / events` (`docs/operations.md`)
 - [ ] Package 3, environments, CI and previews
 - [ ] Package 4, custom addresses and link previews
 - [ ] Package 5, agent access

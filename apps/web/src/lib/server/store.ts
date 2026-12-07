@@ -8,6 +8,7 @@ import {
   type MockBackend,
   type StoredFile,
 } from '@repo/mocks'
+import { currentRequest, elapsed, note, noteLockWait } from './context'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 
 /*
@@ -233,9 +234,14 @@ async function write(
   ) => ApiResponse | Promise<ApiResponse>,
 ): Promise<ApiResponse> {
   const { createMockBackend } = await rules()
+  /* Read once, here: what runs inside the driver's callbacks may not see it. */
+  const request = currentRequest()
+  /* Waiting counts both the line of this instance's requests and the lock across instances. */
+  const asked = performance.now()
   return exclusive(() =>
     database().transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
+      noteLockWait(performance.now() - asked)
       await catchUp(tx)
       const copy = privateCopy()
       const db = dbOver(copy)
@@ -265,6 +271,7 @@ async function write(
       )
       if (!head) throw new Error('The store was not set up')
       const seq = whole(head, 'seq')
+      note({ changeSeq: seq, rowsChanged: changes.length })
       await tx.query(
         `INSERT INTO store_rows (resource, key, data, gone, seq)
          SELECT x.r, x.k, x.d, x.d IS NULL, $2::bigint
@@ -284,8 +291,9 @@ async function write(
       )
       if (arrival) {
         await tx.query(
-          `INSERT INTO store_commands (seq, command_id, name, actor, at, body, minted)
-           VALUES ($1::bigint, $2, $3, $4, $5::timestamptz, $6, $7)`,
+          `INSERT INTO store_commands
+             (seq, command_id, name, actor, at, body, minted, request_id, duration_ms)
+           VALUES ($1::bigint, $2, $3, $4, $5::timestamptz, $6, $7, $8, $9::integer)`,
           [
             seq,
             arrival.commandId,
@@ -294,6 +302,9 @@ async function write(
             at.toISOString(),
             arrival.body,
             JSON.stringify(minted),
+            request?.requestId ?? null,
+            /* Until it was stored: the commit and the answer come after. */
+            request === undefined ? null : elapsed(request),
           ],
         )
       }

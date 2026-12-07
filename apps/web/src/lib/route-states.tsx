@@ -1,6 +1,8 @@
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
+import { reportCaught } from '@/lib/telemetry'
 
 /*
  * What every route falls back to: a crash inside a screen, or an address that
@@ -9,6 +11,9 @@ import { Button, buttonClass } from '@/components/ui/button'
 
 export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter()
+  useEffect(() => {
+    reportCaught(error)
+  }, [error])
   /*
    * A screen's data that could not be loaded is not a crash: say so. Told by
    * name, so this file, on every page, does not import the data layer.

@@ -41,6 +41,34 @@ const statements = [
      body text NOT NULL,
      minted text NOT NULL
    )`,
+  /* Added for observability: which request applied it, and how long until it was stored. */
+  `ALTER TABLE store_commands ADD COLUMN IF NOT EXISTS request_id text`,
+  `ALTER TABLE store_commands ADD COLUMN IF NOT EXISTS duration_ms integer`,
+  `CREATE INDEX IF NOT EXISTS store_commands_at ON store_commands (at)`,
+  `CREATE INDEX IF NOT EXISTS store_commands_request ON store_commands (request_id)`,
+  /*
+   * What went wrong, kept for 30 days: refused commands, the server's own
+   * failures and what browsers report. Never a request body; `detail` is JSON text.
+   */
+  `CREATE TABLE IF NOT EXISTS store_events (
+     id bigserial PRIMARY KEY,
+     at timestamptz NOT NULL DEFAULT now(),
+     kind text NOT NULL,
+     request_id text,
+     trace_id text,
+     actor text,
+     client_id text,
+     route text,
+     command text,
+     command_id text,
+     status integer,
+     code text,
+     message text,
+     detail text
+   )`,
+  `CREATE INDEX IF NOT EXISTS store_events_at ON store_events (at)`,
+  `CREATE INDEX IF NOT EXISTS store_events_request ON store_events (request_id)`,
+  `CREATE INDEX IF NOT EXISTS store_events_client ON store_events (client_id, at)`,
   `CREATE TABLE IF NOT EXISTS store_files (
      id text PRIMARY KEY,
      content_type text NOT NULL,
