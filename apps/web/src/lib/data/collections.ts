@@ -359,6 +359,17 @@ function createAll() {
         }),
       ),
     ),
+    competitionPolls: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'competitionPolls',
+          queryKey: ['competitionPolls'],
+          queryFn: () => load('competitionPolls'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     vouches: createCollection(
       whole(
         queryCollectionOptions({

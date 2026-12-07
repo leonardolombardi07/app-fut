@@ -25,6 +25,7 @@ import {
   maxCompetitionTeams,
   stagesProblem,
 } from './competition'
+import { CompetitionAward, CompetitionPoll } from './competition-awards'
 import { CompetitionDates } from './competition-dates'
 import { LogEntry, NoticesSeen, noticesSeenKey } from './competition-log'
 import { MatchPlace, VenueUses } from './place'
@@ -246,6 +247,8 @@ export const resources = {
   noticesSeen: NoticesSeen,
   series: Series,
   polls: Poll,
+  /** The ranked votes for a championship's awards, one row per award. */
+  competitionPolls: CompetitionPoll,
   vouches: Vouch,
   openCalls: OpenCall,
   availabilities: PlayerAvailability,
@@ -371,6 +374,7 @@ const groupScoped = [
   'noticesSeen',
   'series',
   'polls',
+  'competitionPolls',
   'vouches',
   'openCalls',
   'reviews',
@@ -1767,6 +1771,27 @@ export const commands = {
     }),
     touches: ['competitions'],
   }),
+  /* Wave 16, the championship's overview: its description and its awards. */
+  /** What the organizers write about a championship, or `null` to take it away. */
+  setCompetitionDescription: command({
+    input: z.object({ competitionId: CompetitionId, description: Markdown.nullable() }),
+    touches: ['competitions'],
+  }),
+  /**
+   * The actor's ranking for one award of a finished championship, whole,
+   * replacing their earlier one; an empty ranking takes it back. The server
+   * stamps whether it is an organizer's ballot. `pollId` names the award's
+   * poll, or the one to create when it has none yet (`awardBallotRefusal`).
+   */
+  submitCompetitionBallot: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      pollId: PollId,
+      award: CompetitionAward,
+      ranking: Ranking,
+    }),
+    touches: ['competitionPolls'],
+  }),
   setCompetitionPlaces: command({
     input: z.object({
       competitionId: CompetitionId,
@@ -1943,6 +1968,7 @@ export const commands = {
       'rulings',
       'competitionLog',
       'noticesSeen',
+      'competitionPolls',
       'media',
       'mediaNotes',
       'openCalls',
@@ -1957,6 +1983,7 @@ export const commands = {
       'rulings',
       'competitionLog',
       'noticesSeen',
+      'competitionPolls',
       'media',
       'mediaNotes',
       'openCalls',

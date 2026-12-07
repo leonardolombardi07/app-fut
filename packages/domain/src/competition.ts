@@ -17,6 +17,7 @@ import {
   LocalDate,
 } from './ids'
 import { TeamSize, squadOf } from './lineup'
+import { Markdown } from './markdown'
 import { MatchReinforcements, tallyPlayers, type Match, type MatchEvent } from './match'
 import { Centavos } from './money'
 import { VenueUses } from './place'
@@ -472,6 +473,8 @@ export const Competition = z
     ...CompetitionSettings.shape,
     entryFee: Centavos.optional(),
     series: SeriesPlace.optional(),
+    /** What the organizers wrote about it, shown in "Sobre o campeonato" (`setCompetitionDescription`). */
+    description: Markdown.optional(),
   })
   .refine(
     (competition) => stagesProblem(competition.stages) === undefined,
