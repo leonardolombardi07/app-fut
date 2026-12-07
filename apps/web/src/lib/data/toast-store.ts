@@ -9,7 +9,6 @@ import { useSyncExternalStore } from 'react'
  * signed-in area loads.
  */
 
-/** What was taken away, in words: one of the `removed.*` messages. */
 export type RemovedLabel = {
   id: Extract<MessageKey, `removed.${string}`>
   values?: Record<string, string | number>

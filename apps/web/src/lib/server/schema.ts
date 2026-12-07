@@ -39,15 +39,11 @@ const statements = [
      body text NOT NULL,
      minted text NOT NULL
    )`,
-  /* Added for observability: which request applied it, and how long until it was stored. */
   `ALTER TABLE store_commands ADD COLUMN IF NOT EXISTS request_id text`,
   `ALTER TABLE store_commands ADD COLUMN IF NOT EXISTS duration_ms integer`,
   `CREATE INDEX IF NOT EXISTS store_commands_at ON store_commands (at)`,
   `CREATE INDEX IF NOT EXISTS store_commands_request ON store_commands (request_id)`,
-  /*
-   * What went wrong, kept for 30 days: refused commands, the server's own
-   * failures and what browsers report. Never a request body; `detail` is JSON text.
-   */
+  /* Kept for 30 days. Never a request body. */
   `CREATE TABLE IF NOT EXISTS store_events (
      id bigserial PRIMARY KEY,
      at timestamptz NOT NULL DEFAULT now(),

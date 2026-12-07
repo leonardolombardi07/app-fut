@@ -49,8 +49,8 @@ function Failed() {
 export function DataGate({ children }: { children: ReactNode }) {
   /*
    * Before the first read: what changes while it loads must not be missed.
-   * During render on purpose, since the read starts in an effect below; it
-   * only adds a listener once, so rendering twice changes nothing.
+   * During render on purpose; it only adds a listener once, so rendering twice
+   * changes nothing.
    */
   startRealtime()
   const state = useDataState()
@@ -59,10 +59,6 @@ export function DataGate({ children }: { children: ReactNode }) {
   return <Failed />
 }
 
-/**
- * Shows `fallback` until the outermost reads are in, and a way out when a
- * resource cannot be loaded; any other error goes on to the router.
- */
 export function DataBoundary({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   /* Before the first read, as in `DataGate`. */
   startRealtime()
@@ -79,7 +75,6 @@ function DataError({ error }: ErrorComponentProps) {
   throw error
 }
 
-/** The data could not be loaded, and the boundary caught it: say so, and report it. */
 function ReportedFailure({ error }: { error: DataLoadFailed }) {
   useEffect(() => {
     reportCaught(error)

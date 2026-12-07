@@ -51,7 +51,7 @@ function signedOut(): Response {
   return refusal(401, 'unauthenticated', 'This needs a signed-in player')
 }
 
-/** A file that never changes under its id, whole or the part a player asks for. */
+/** A file never changes under its id. */
 function fileResponse(file: StoredFile, request: Request, ranged: boolean): Response {
   const headers = {
     'content-type': file.contentType,
@@ -241,14 +241,13 @@ async function answerSafely(request: Request): Promise<Response> {
       note({ outcome: 'unavailable' })
       return response
     }
-    /* Written down by `observe`, with its stack, on stdout and in `store_events`. */
     note({ error })
     /* Not one of the contract's refusals: the client treats it as a lost answer and may retry. */
     return json(500, { failed: true })
   }
 }
 
-/** `/api/v1/**`, observed. Never throws: what goes wrong is answered as a failure. */
+/** Never throws: what goes wrong is answered as a failure. */
 export function handleApi(request: Request): Promise<Response> {
   return observe(request, () => answerSafely(request))
 }

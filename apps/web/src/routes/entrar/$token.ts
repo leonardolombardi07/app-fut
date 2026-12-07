@@ -15,7 +15,6 @@ export const Route = createFileRoute('/entrar/$token')({
           try {
             playerId = await playerOf(params.token)
           } catch (error) {
-            /* Sent on to `/entrar`, and written down with the request. */
             note({ error })
             playerId = null
           }

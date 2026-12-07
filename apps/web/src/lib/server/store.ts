@@ -12,15 +12,13 @@ import { currentRequest, elapsed, note, noteLockWait } from './context'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 
 /*
- * Interim store (docs/backend.md "Shape"): the contract's rows in Postgres, run by the
- * prototype's handlers. A command takes one lock for the whole database, reads
- * what other instances wrote, runs the handler on a private copy and writes
- * the difference, all in one transaction; a refusal or an error writes
+ * Interim store (docs/backend.md "Shape"). A command takes one lock for the
+ * whole database, all in one transaction; a refusal or an error writes
  * nothing. Correct for a few groups; typed tables, per-scope locks and scoped
  * reads replace it behind the same `execute` / `read` / `changesSince`.
  */
 
-/** Rows by resource, then by key. Beside the contract's resources, the three kinds below. */
+/** Beside the contract's resources, the three kinds below. */
 type Tables = Map<string, Map<string, unknown>>
 
 const processedTable = '_processed'
@@ -305,7 +303,6 @@ async function write(
   return response
 }
 
-/** `POST /api/v1/commands/{name}`. */
 export function execute(
   name: string,
   body: unknown,

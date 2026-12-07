@@ -46,7 +46,6 @@ async function body(request: Request): Promise<unknown> {
   }
 }
 
-/** A sign-in link's path. The caller knows the origin it reached the server by. */
 /** At most this many entries per answer; the newest ones. */
 const maxLimit = 500
 
@@ -154,13 +153,12 @@ async function answerSafely(request: Request): Promise<Response> {
       note({ outcome: 'unavailable' })
       return json(503, { error: error.message })
     }
-    /* Written down by `observe`, with its stack. */
     note({ error })
     return json(500, { error: error instanceof Error ? error.message : 'Failed' })
   }
 }
 
-/** `/api/admin/**`, observed. Never throws. */
+/** Never throws. */
 export function handleAdmin(request: Request): Promise<Response> {
   return observe(request, () => answerSafely(request))
 }

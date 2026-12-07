@@ -17,7 +17,6 @@ const failureOf: Record<(Shown & { kind: 'failure' })['code'], MessageKey> = {
 /** A failure is read, not glanced at; an offer to put something back is short on purpose. */
 const shownFor = { failure: 9000, removed: 7000 }
 
-/** Where it sits is `ToastRegion`'s business. */
 export function Toaster() {
   const intl = useIntl()
   const toast = useToast()

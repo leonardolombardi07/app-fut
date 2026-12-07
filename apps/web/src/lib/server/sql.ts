@@ -18,7 +18,6 @@ export type Queryable = {
   query: (text: string, params?: readonly Param[]) => Promise<Row[]>
 }
 
-/** Run a statement, counting it and its time into the request being answered. */
 async function timed(run: () => Promise<Row[]>): Promise<Row[]> {
   const started = performance.now()
   try {

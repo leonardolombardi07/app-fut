@@ -18,10 +18,7 @@ compiler.rolldown.filter = {
   id: { exclude: [/[\\/](attribute-table|stats-table|data-table)[\\/]/] },
 }
 
-/**
- * Which commit a build is, for logs and error reports (`src/lib/build.ts`):
- * Vercel's, else the checkout's, else none.
- */
+/** Read by `src/lib/build.ts`. */
 function commitOf(): string {
   const vercel = process.env.VERCEL_GIT_COMMIT_SHA
   if (vercel !== undefined && vercel !== '') return vercel.slice(0, 12)

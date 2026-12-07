@@ -1,27 +1,7 @@
 #!/usr/bin/env node
 /*
- * The operator's commands for the real API, over `/api/admin/*`.
- *
- *   node scripts/backend.mjs setup                    create the tables (safe to repeat)
- *   node scripts/backend.mjs person <first> [last]    add a person; prints their sign-in link
- *   node scripts/backend.mjs people                   list everyone
- *   node scripts/backend.mjs link <playerId>          a new sign-in link for someone
- *   node scripts/backend.mjs export                   every row and the command log, as JSON
- *
- * Finding out what happened (docs/operations.md):
- *
- *   node scripts/backend.mjs find <code>              everything about one request: the code a
- *                                                     failure notice shows, or a whole request id
- *   node scripts/backend.mjs commands [filters]       the applied commands, newest last
- *   node scripts/backend.mjs events [filters]         refusals, server failures, browser reports
- *
- * Filters: --around <time> [--window <minutes, default 15>] | --since <time> --until <time>,
- * --person <name or playerId>, --name <command>, --command <commandId>, --request <code>,
- * --kind <refused|error|client|client.error|client.vitals> (events), --limit <n, default 50>,
- * --json. A time is `20:10` (today), `2026-12-07 20:10` or ISO, read in this machine's time zone.
- *
- * The site comes from `--url <origin>` or `APP_URL`; the token from
- * `ADMIN_TOKEN`, never from an argument, so it stays out of the shell's history.
+ * The operator's commands for the real API, over `/api/admin/*` (docs/operations.md).
+ * The token comes from `ADMIN_TOKEN`, never from an argument, so it stays out of the shell's history.
  */
 
 import { URLSearchParams } from 'node:url'
@@ -94,8 +74,6 @@ function signInUrl(path) {
   return `${site}${path}`
 }
 
-/* ---- Reading the logs ---- */
-
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 /** `20:10` (today), `2026-12-07 20:10[:ss]`, or anything ISO; local time unless it says otherwise. */
@@ -121,7 +99,6 @@ function pad(number, width = 2) {
   return String(number).padStart(width, '0')
 }
 
-/** A stored time as this machine's local date and time. */
 function localTime(iso) {
   const at = new Date(iso)
   return `${String(at.getFullYear())}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`
@@ -144,7 +121,6 @@ function fullName(person) {
   return [person.firstName, person.lastName].filter(Boolean).join(' ')
 }
 
-/** `--person`: a player id as is, or a name looked up among everyone. */
 async function actorOf(value) {
   if (/^[0-9a-f-]{36}$/i.test(value)) return value
   const wanted = value.toLowerCase()
@@ -160,7 +136,6 @@ async function actorOf(value) {
   return found[0].id
 }
 
-/** The query string of a search, from the filters given. */
 async function searchQuery() {
   const query = new URLSearchParams()
   if (options.has('around')) {
@@ -188,7 +163,6 @@ async function searchQuery() {
   return query
 }
 
-/** A player id as a name, when there is one. */
 async function who(actor) {
   if (actor === null || actor === undefined) return '-'
   const person = (await people()).find((candidate) => candidate.id === actor)
@@ -255,7 +229,6 @@ function printHeader(count, what) {
   console.log(`${String(count)} ${what}, newest last; times in ${zone} (${offsetLabel()})`)
 }
 
-/** Everything about one entry, one field per line, for `find`. */
 async function printWhole(title, entry) {
   console.log(`\n${title}`)
   for (const [key, value] of Object.entries(entry)) {
@@ -272,8 +245,6 @@ async function printWhole(title, entry) {
     }
   }
 }
-
-/* ---- Actions ---- */
 
 if (action === 'setup') {
   await call('POST', 'setup')

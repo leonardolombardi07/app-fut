@@ -3,12 +3,7 @@ import { within } from './events'
 import { deployment, observe } from './observe'
 import { NotConfigured, database, whole, type Database } from './sql'
 
-/*
- * `GET /api/health`: whether this deployment can reach its store, how fast,
- * how far the store has got, and which build answers. For an uptime check
- * and for a person asking "is it up?". No secrets; cached for a few seconds,
- * so a check every second costs one query every five.
- */
+/* No secrets; cached for a few seconds, so a check every second costs one query every five. */
 
 /** Longer than this and the store counts as unreachable. */
 const reachWithin = 3000
