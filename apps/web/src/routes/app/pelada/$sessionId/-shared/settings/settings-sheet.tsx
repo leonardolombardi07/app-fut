@@ -16,6 +16,7 @@ import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
   cancelSession,
   renameSession,
+  setSessionAddress,
   setSessionPlaces,
   setSessionRules,
   setSessionTimes,
@@ -37,6 +38,7 @@ import {
   timesProblemOf,
   type TimesDraft,
 } from '../session-times/times-form'
+import { AddressSetting } from '../../../../-shared/address-setting'
 import { type SettingsSection } from './settings-section'
 
 /** What was changed in the form and not yet saved; a part left alone is absent. */
@@ -283,6 +285,13 @@ export function SettingsSheet({
               onChange={(rules) => {
                 setDrafts({ ...drafts, rules })
               }}
+            />
+            <AddressSetting
+              kind="session"
+              ownerId={session.id}
+              slug={session.slug}
+              canEdit
+              onSave={(slug) => setSessionAddress({ sessionId: session.id, slug })}
             />
             <Danger session={session} />
           </TabPanel>

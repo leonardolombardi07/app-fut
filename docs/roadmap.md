@@ -113,7 +113,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 - [ ] The `postgres` driver against Neon: written, never run
 - [x] Package 2, observability: one wide JSON line per request, request ids shown as a code on failures, refusals, server failures and browser reports kept 30 days in `store_events`, `/api/health`, `backend.mjs find / commands / events` (`docs/operations.md`)
 - [ ] Package 3, migrations, environments, CI and previews: Drizzle Kit migrations behind one locked migrator, expand-then-contract for tables and for contract rows, Squawk, a rehearsal on a copy of production, a Neon branch per preview, restore steps (`docs/backend.md`, "Migrations and rollback")
-- [ ] Package 4, custom addresses and link previews
+- [x] Package 4, custom addresses and link previews: an optional address for a championship (`/c/{slug}`) and a pelada (`/p/{slug}`), set in their settings; server-rendered `og:`, Twitter and canonical tags; a generated 1200x630 picture per championship (`docs/backend.md`, "Status")
 - [ ] Package 5, agent access
 - [ ] Package 6, real sign-in
 - [ ] Package 7, typed store

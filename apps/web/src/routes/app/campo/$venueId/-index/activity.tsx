@@ -155,8 +155,8 @@ export function ComingUp({ venue }: { venue: Venue }) {
           {running.map((competition) => (
             <li key={competition.id}>
               <Link
-                to="/c/$competitionId"
-                params={{ competitionId: competition.id }}
+                to="/c/$address"
+                params={{ address: competition.slug ?? competition.id }}
                 className={row}
               >
                 <div className="min-w-0 flex-1">

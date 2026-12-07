@@ -66,6 +66,7 @@ export function routePattern(pathname: string): string {
   if (first === 'api' && second === 'health' && parts.length === 2) return '/api/health'
   if (first === 'entrar' && parts.length === 2) return '/entrar/{token}'
   if (first === 'sair' && parts.length === 1) return '/sair'
+  if (first === 'og' && second === 'c' && parts.length === 4) return '/og/c/{id}/{version}'
   return ':other'
 }
 

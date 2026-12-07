@@ -1,3 +1,4 @@
+export * from './address'
 export * from './affinity'
 export * from './attachment'
 export * from './attributes'

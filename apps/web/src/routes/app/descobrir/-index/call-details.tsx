@@ -285,8 +285,8 @@ function EntryFacts({ competition, now }: { competition: Competition; now: strin
 function PublicPageLink({ competitionId }: { competitionId: CompetitionId }) {
   return (
     <Link
-      to="/c/$competitionId"
-      params={{ competitionId }}
+      to="/c/$address"
+      params={{ address: competitionId }}
       className={buttonClass({ variant: 'secondary', size: 'sm' })}
     >
       <FormattedMessage id="discover.details.public" />

@@ -1,4 +1,5 @@
 import {
+  normalSlug,
   type Competition,
   type Player,
   type ResourceName,
@@ -38,12 +39,10 @@ export function isPublicResource(name: string): name is PublicResource {
 
 /** The championship an id or an address names, if it is in sight. */
 export function competitionAt(visible: Visible, address: string): Competition | undefined {
-  /*
-   * By id only, until championships have addresses (docs/backend.md, "Custom
-   * addresses"). Then: the id first, so an address that looks like another
-   * championship's id never wins over it.
-   */
-  return visible('competitions').find((row) => row.id === address)
+  /* The id first, so an address that is another championship's id never wins over it. */
+  const rows = visible('competitions')
+  const slug = normalSlug(address)
+  return rows.find((row) => row.id === address) ?? rows.find((row) => row.slug === slug)
 }
 
 /** Every text anywhere inside `value`. */
@@ -91,7 +90,10 @@ export function publicRows(visible: Visible, address: string, resource: PublicRe
   if (resource === 'rulings') return rulings
   /* Whatever the championship, its games and its rulings name, and nothing else. */
   const named = new Set<string>()
-  texts([competition, matches, events, rulings], named)
+  /* Not its address: chosen freely, it could spell another row's id and name it. */
+  const unaddressed = { ...competition }
+  delete unaddressed.slug
+  texts([unaddressed, matches, events, rulings], named)
   if (resource === 'series') return visible('series').filter((row) => named.has(row.id))
   if (resource === 'venues') {
     return visible('venues')

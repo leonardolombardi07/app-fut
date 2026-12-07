@@ -31,6 +31,7 @@ import {
   datesOf,
   sameDates,
   type LocalDateTime,
+  type Slug,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -288,6 +289,17 @@ export function abandonGame(input: {
     decision: input.decision,
     ...(input.minute === undefined ? {} : { minute: input.minute }),
   })
+}
+
+/**
+ * Give the championship its own address, `/c/{slug}`, or take it away with
+ * `null`. Confirmed first: the address is checked against every other one.
+ */
+export function setCompetitionAddress(input: {
+  competitionId: CompetitionId
+  slug: Slug | null
+}): Promise<boolean> {
+  return send('setCompetitionAddress', input)
 }
 
 /**

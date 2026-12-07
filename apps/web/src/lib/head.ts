@@ -36,6 +36,18 @@ type Meta =
   { title: string } | { name: string; content: string } | { property: string; content: string }
 type Link = { rel: string; href: string; sizes?: string; type?: string }
 
+/**
+ * A preview made on the server from the page's data (`lib/server/preview.ts`):
+ * its text is final, so it overrides the page's own title and description.
+ */
+export type SharedPreview = {
+  title: string
+  description: string
+  /** The page's own address, for `og:url` and the canonical link. */
+  path: string
+  image?: { url: string; width: number; height: number; alt: string }
+}
+
 type PageHead = {
   /** The page's own name; the product's name follows it. Left out, the product's name alone. */
   title?: MessageKey
@@ -48,32 +60,46 @@ type PageHead = {
   path?: string
   /** Kept out of search results: signed-in screens, private links and tools. */
   hidden?: boolean
+  /** What the server knows of the page, when it knows anything: it wins over the above. */
+  shared?: SharedPreview | null | undefined
 }
 
 /** Head tags for one page. */
-export function pageHead({ title, description, path, hidden = false }: PageHead): {
+export function pageHead({ title, description, path, hidden = false, shared }: PageHead): {
   meta: Meta[]
   links: Link[]
 } {
   const name = text('app.name')
-  const full = title === undefined ? name : `${text(title)}${dot}${name}`
+  const full = shared ? shared.title : title === undefined ? name : `${text(title)}${dot}${name}`
   const meta: Meta[] = [
     { title: full },
     { property: 'og:title', content: full },
     { name: 'twitter:title', content: full },
   ]
-  if (description !== undefined) {
+  const said = shared ? shared.description : description === undefined ? undefined : text(description)
+  if (said !== undefined) {
     meta.push(
-      { name: 'description', content: text(description) },
-      { property: 'og:description', content: text(description) },
-      { name: 'twitter:description', content: text(description) },
+      { name: 'description', content: said },
+      { property: 'og:description', content: said },
+      { name: 'twitter:description', content: said },
     )
   }
   if (hidden) meta.push({ name: 'robots', content: 'noindex, nofollow' })
   const links: Link[] = []
-  if (path !== undefined) {
-    meta.push({ property: 'og:url', content: siteHref(path) })
-    links.push({ rel: 'canonical', href: siteHref(path) })
+  const at = shared ? shared.path : path
+  if (at !== undefined) {
+    meta.push({ property: 'og:url', content: siteHref(at) })
+    links.push({ rel: 'canonical', href: siteHref(at) })
+  }
+  const image = shared?.image
+  if (image) {
+    meta.push(
+      { property: 'og:image', content: image.url },
+      { property: 'og:image:width', content: String(image.width) },
+      { property: 'og:image:height', content: String(image.height) },
+      { property: 'og:image:alt', content: image.alt },
+      { name: 'twitter:image', content: image.url },
+    )
   }
   return { meta, links }
 }

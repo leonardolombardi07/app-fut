@@ -12,6 +12,7 @@ import {
   TeamId,
   VenueId,
 } from './ids'
+import { Slug } from './address'
 import { Lineup, Shape, TeamSize, maxShapes, type Spot } from './lineup'
 import { Markdown } from './markdown'
 import { VenueUses } from './place'
@@ -32,6 +33,8 @@ export const Session = z.object({
   groupId: GroupId,
   /** Absent: the day is known by its date. */
   name: SessionName.optional(),
+  /** Its own address, `/p/{slug}`, beside `/p/{id}` (`setSessionAddress`). Absent: the id alone. */
+  slug: Slug.optional(),
   /** How the day went, or what to know before it, in the organizers' words (section 23). */
   description: Markdown.optional(),
   /** The default venue and court: every match is here unless it says otherwise (section 18, "Places"). */

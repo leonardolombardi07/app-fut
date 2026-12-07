@@ -2,7 +2,6 @@ import {
   competitionPlaces,
   placeCourts,
   abandonmentOf,
-  CompetitionId,
   displayName,
   planOf,
   presetIds,
@@ -23,7 +22,7 @@ import { settledTies } from '@/lib/competition/tie-of'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
-import { DataGate, useCompetition, usePlayers, useVenues } from '@/lib/data'
+import { DataGate, useCompetitionAt, usePlayers, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { pageHead } from '@/lib/head'
@@ -33,16 +32,30 @@ import { TeamMark } from '@/lib/team-mark'
 /*
  * Public championship page: tables, brackets, games and scorers, shareable
  * by link and read-only. No ratings, ties or ages ever reach it.
- * Client-rendered in the mock phase; server-rendered and indexed once the API exists.
+ * Reached by its id or by its own address (`/c/{slug}`), the id first.
  */
-export const Route = createFileRoute('/c/$competitionId/')({
-  ssr: false,
-  params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },
-  head: ({ params }) =>
+export const Route = createFileRoute('/c/$address/')({
+  /*
+   * The body is drawn in the browser; the server runs only the loader, so a
+   * chat app that fetches the address finds the championship's own preview.
+   */
+  ssr: 'data-only',
+  loader: async ({ params }) => {
+    /*
+     * Only where the page is first served: the browser build drops this branch
+     * and the server code with it. A later visit within the app keeps the
+     * generic head; the page itself names the championship.
+     */
+    if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { preview: null }
+    const { competitionPreview } = await import('@/lib/server/preview')
+    return { preview: (await competitionPreview(params.address)) ?? null }
+  },
+  head: ({ params, loaderData }) =>
     pageHead({
       title: 'meta.public.competition.title',
       description: 'meta.public.competition.description',
-      path: `/c/${params.competitionId}`,
+      path: `/c/${params.address}`,
+      shared: loaderData?.preview,
     }),
   component: GatedCompetition,
 })
@@ -57,8 +70,8 @@ function GatedCompetition() {
 
 function PublicCompetition() {
   const intl = useIntl()
-  const { competitionId } = Route.useParams()
-  const competition = useCompetition(competitionId)
+  const { address } = Route.useParams()
+  const competition = useCompetitionAt(address)
   return (
     <main className="flex min-h-dvh w-full flex-col gap-5 px-4 py-8 md:px-8">
       {competition ? (
@@ -133,7 +146,7 @@ function Loaded({ competition }: { competition: Competition }) {
           className="md:ml-auto"
           data-testid="public-share"
           onClick={() => {
-            void shareOrCopy({ url: absoluteUrl(`/c/${competition.id}`), text: competition.name })
+            void shareOrCopy({ url: absoluteUrl(`/c/${competition.slug ?? competition.id}`), text: competition.name })
           }}
         >
           <FormattedMessage id="competition.public.share" />

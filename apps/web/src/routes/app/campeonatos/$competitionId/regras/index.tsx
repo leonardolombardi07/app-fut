@@ -28,6 +28,7 @@ import {
   createSeries,
   issueRuling,
   newId,
+  setCompetitionAddress,
   useCompetitions,
   useMemberships,
   useNow,
@@ -38,6 +39,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { colon, space } from '@/lib/punctuation'
+import { AddressSetting } from '../../../-shared/address-setting'
 import { NotFound } from '../../../-shared/not-found'
 import { Section } from '../../../-shared/screen'
 import { useCourts } from '../-shared/championship-hub'
@@ -102,6 +104,17 @@ function Rules({ championship }: { championship: Championship }) {
   return (
     <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-8">
+        <Section title={intl.formatMessage({ id: 'address.competition.title' })}>
+          <Card>
+            <AddressSetting
+              kind="competition"
+              ownerId={competition.id}
+              slug={competition.slug}
+              canEdit
+              onSave={(slug) => setCompetitionAddress({ competitionId: competition.id, slug })}
+            />
+          </Card>
+        </Section>
         <Section title={intl.formatMessage({ id: 'rules.timing' })}>
           <Card>
             <Dates championship={championship} />

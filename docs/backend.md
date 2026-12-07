@@ -331,6 +331,61 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 - 2026-12-07: packages 1 and 2 are merged into `main` (`pnpm check` green on each merge), not
   pushed. "Migrations and rollback" added to this plan and folded into package 3, which now runs
   before package 4 so that the first contract change (`slug`) lands under its rules.
+- 2026-12-07: **package 4 done** (custom addresses and link previews), on its own branch, not
+  merged.
+  - Contract: optional `slug` on `Competition` and on `Session` (a pelada is one day), set by
+    `setCompetitionAddress` and `setSessionAddress` (`null` removes it), whoever may edit the
+    settings. Rules in `@repo/domain` (`address.ts`, `slugProblem`): 3 to 40 lowercase letters,
+    digits and single hyphens; not a reserved word (the app's first path segments and common
+    words); never shaped like an id or equal to any id in the store; unique across championships
+    and peladas, deleted ones included. Shape, reserved and id-shaped answer 400 `invalid`, taken
+    409 `conflict`. Creating a championship, a pelada or a season refuses an id that is already
+    someone's address; a new season does not inherit the address. No new table.
+  - Addresses: `/c/{id}` and `/c/{slug}`, the id looked up first (`public-view` `competitionAt`,
+    same whitelist; the slug is removed from the visitor's rows before the id scan). `/p/{id}` or
+    `/p/{slug}` for a pelada: on the server a member with a session gets 307 to
+    `/app/pelada/{id}`; anyone else a page with its name and the brand, `noindex`, and in the
+    browser `/entrar`. **An old address stops at once and is free to take**; the id address
+    always works. The UI says so before saving.
+  - UI: "Link do campeonato" in the championship's rules and "Link da pelada" in the pelada's
+    settings: the address, a copy button, and a sheet to choose it (typed text made into an
+    address as you type, the problem shown before saving, confirmed first, failures as a toast).
+  - Previews: `pageHead` takes `shared` (title, description, path, image) for `og:`, Twitter and
+    the canonical link, all absolute from `VITE_SITE_URL`; the canonical uses the slug. The route
+    loaders reach `lib/server/preview.ts` only behind `import.meta.env.SSR` and the real build, so
+    the browser bundle drops them. The picture: `/og/c/{id}/{version}.png`, 1200x630, celebration
+    register, drawn by satori and `@resvg/resvg-wasm` (no native binary), fonts and wasm inlined
+    into the server by `vite/server-bytes.ts` (`?bytes`, refused in the client build). The version
+    is a hash of what is drawn; another version answers 302 to the current one; the picture is
+    `immutable` for a year and kept in memory (64 per instance). Every other page keeps `/og.png`.
+  - Verified on a production build with `VITE_PROTOTYPE=0` and PGlite: an address set in the UI
+    and opened signed out (the table rendered); its HTML carries title, description (dates,
+    venue, tagline), `og:url`, `og:image` with width, height and alt, `twitter:card
+    summary_large_image` and the canonical. The picture 200 `image/png`, 1200x630, 44 kB (50 kB
+    with a 58-character name), about 1.1 s cold and 7 ms after; changing the dates changed its
+    version and the old one answered 302. After changing the address the old one answered the
+    generic head and "Campeonato não encontrado", and the visitor API under it returned no rows;
+    under the new one 1 championship, 6 matches, 1 venue (no contact, staff or rates), and 0
+    players, groups, memberships and sessions. Refused by command: `admin` and `entrar`
+    (reserved), an id (id-shaped), `Copa-X` and `ab` (shape), a pelada address equal to a
+    championship's (taken), a championship's id as a pelada address (id-shaped); the sheet showed
+    the same before saving. Pelada: set in the UI; a link fetch got its name, `/og.png` and
+    `noindex` with no id in the HTML; a member was sent to the pelada by address and by id;
+    signed out in the browser went to `/entrar`. `.output/public` has neither
+    `pg_advisory_xact_lock` nor `store_rows`, nor satori or resvg. First script (gzip, root
+    preloads): real 229,216 -> 229,601 B (+385), prototype 228,955 -> 229,289 B (+334). Prototype
+    build: the address set in the rules, `/c/{slug}` loaded, `/p/session-next` opened the pelada,
+    and its pages keep the generic preview. The setting seen at 360, 768, 1280 and 1920.
+    `pnpm check` green.
+  - **Not exercised**: the `postgres` driver path; a real chat app fetching the link (WhatsApp);
+    the setting with a side panel open (it lays out by its own container); a signed-in person who
+    is not a member opening `/p/...`.
+  - **Open**: rule 2 says the release that learns `slug` ships before the one that writes it;
+    this one does both, so at merge the row-shape number in `store.ts` (package 3) should rise
+    with it. A pelada's address belongs to one day, so a weekly pelada needs a new one each week:
+    an address for the group's series is the likely next step. Whether an old address should
+    redirect for a while instead of being freed is the owner's call. The picture's layout version
+    is in `preview.ts` (`layoutVersion`): bump it when the drawing changes. Next: package 5.
 
 ## Running it locally
 

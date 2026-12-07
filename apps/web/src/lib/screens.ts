@@ -511,6 +511,11 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'guest',
         public: true,
       },
+      {
+        title: "A pelada's shared address (opens the pelada for a member)",
+        path: `/p/${seedIds.nextSession}`,
+        persona: 'organizer',
+      },
     ],
   },
   {

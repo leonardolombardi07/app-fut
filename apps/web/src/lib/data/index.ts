@@ -60,5 +60,6 @@ export {
   recordResult,
   resetGame,
   restoreGame,
+  setCompetitionAddress,
   startSeason,
 } from './competition-commands'

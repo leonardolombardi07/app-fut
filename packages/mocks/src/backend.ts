@@ -1,4 +1,6 @@
 import {
+  slugProblem,
+  type SlugsInUse,
   AttachmentId,
   Player,
   competitionPlaces,
@@ -2241,6 +2243,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createSession(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
+    refuseIdThatIsAnAddress(ctx, input.sessionId)
     const { sessionId, courtId, places: asked, ...session } = input
     checkPlace(ctx, input.venueId, courtId)
     /* Checked as `setSessionPlaces` checks them, and stored the same way. */
@@ -2332,6 +2335,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const next: typeof session = { ...session }
     if (input.name === null) delete next.name
     else next.name = input.name
+    ctx.db.put('sessions', next)
+  },
+
+  setSessionAddress(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const next: typeof session = { ...session }
+    if (input.slug === null) delete next.slug
+    else next.slug = checkedSlug(ctx, input.slug, session.id)
     ctx.db.put('sessions', next)
   },
 
@@ -3937,6 +3950,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (ctx.db.get('competitions', input.competitionId)) {
       refuse('conflict', 'This competition id is taken')
     }
+    refuseIdThatIsAnAddress(ctx, input.competitionId)
     const size = input.playersPerTeam ?? formatTeamSize[input.format]
     if (!CompetitionDates.safeParse(input).success) {
       refuse('invalid', 'It ends after it starts, within two years')
@@ -4317,6 +4331,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('competitions', { ...competition, ...input.after })
   },
 
+  setCompetitionAddress(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    const next: typeof competition = { ...competition }
+    if (input.slug === null) delete next.slug
+    else next.slug = checkedSlug(ctx, input.slug, competition.id)
+    ctx.db.put('competitions', next)
+  },
+
   /* The championship's overview: its description and its awards. */
   setCompetitionDescription(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
@@ -4487,6 +4509,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (ctx.db.get('competitions', target.competitionId)) {
         refuse('conflict', 'This competition id is taken')
       }
+      refuseIdThatIsAnAddress(ctx, target.competitionId)
       const next: Competition = {
         ...source,
         id: target.competitionId,
@@ -4504,6 +4527,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           (id) => !source.teams.some((team) => teamRoster(team).includes(id)),
         ),
       }
+      /* An address names one championship: the new season starts without one. */
+      delete next.slug
       ctx.db.put('competitions', next)
       settleCompetition(ctx, next.id)
     })
@@ -4920,6 +4945,44 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
 }
 
 /** A competition this person organizes. */
+/**
+ * Every address in use and every id of a championship or a pelada, but those of `owner`
+ * (`address.ts`). Deleted ones count too: their addresses and ids may come back with them.
+ */
+function slugsInUse(ctx: Context, owner: string): SlugsInUse {
+  const slugs = new Set<string>()
+  const ids = new Set<string>()
+  for (const row of [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')]) {
+    if (row.id === owner) continue
+    ids.add(row.id.toLowerCase())
+    if (row.slug !== undefined) slugs.add(row.slug.toLowerCase())
+  }
+  return { slugs, ids }
+}
+
+/** `slug` as `owner`'s address, or a refusal naming what is wrong with it. */
+function checkedSlug<Slug extends string>(ctx: Context, slug: Slug, owner: string): Slug {
+  switch (slugProblem(slug, slugsInUse(ctx, owner))) {
+    case undefined:
+      return slug
+    case 'shape':
+      return refuse('invalid', 'An address has lowercase letters, digits and hyphens')
+    case 'reserved':
+      return refuse('invalid', 'This address is reserved')
+    case 'idShaped':
+      return refuse('invalid', 'An address cannot look like an id')
+    case 'taken':
+      return refuse('conflict', 'This address is taken')
+  }
+}
+
+/** A new championship or pelada cannot take an id that is someone's address: the id would win. */
+function refuseIdThatIsAnAddress(ctx: Context, id: string): void {
+  const lower = id.toLowerCase()
+  const rows = [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')]
+  if (rows.some((row) => row.slug === lower)) refuse('conflict', 'This id is an address in use')
+}
+
 function managedCompetition(ctx: Context, competitionId: CompetitionId): Competition {
   const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
   if (competition.groupId === undefined) refuse('forbidden', 'This competition has no organizer')

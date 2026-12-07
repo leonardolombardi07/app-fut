@@ -1,5 +1,7 @@
 import {
+  normalSlug,
   sameDraftContext,
+  type SlugsInUse,
   type TeamDraftContext,
   groupPlay,
   playOn,
@@ -17,7 +19,7 @@ import {
   type SessionId,
   type VenueId,
 } from '@repo/domain'
-import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 import { useReady } from './ready'
@@ -345,6 +347,57 @@ export function useCompetition(competitionId: CompetitionId) {
       .where(({ row }) => eq(row.id, competitionId))
       .findOne(),
   ).data
+}
+
+/**
+ * The championship an address names: `/c/{id}` or `/c/{slug}`. The id is
+ * looked up first, so an address that is another championship's id never wins.
+ */
+export function useCompetitionAt(address: string) {
+  useReady('competitions')
+  const slug = normalSlug(address)
+  const rows = useLiveQuery(
+    (q) =>
+      q
+        .from({ row: collections().competitions })
+        .where(({ row }) => or(eq(row.id, address), eq(row.slug, slug))),
+  ).data
+  return rows.find((row) => row.id === address) ?? rows.at(0)
+}
+
+/** The pelada an address names: `/p/{id}` or `/p/{slug}`, the id first. */
+export function useSessionAt(address: string) {
+  useReady('sessions')
+  const slug = normalSlug(address)
+  const rows = useLiveQuery(
+    (q) =>
+      q
+        .from({ row: collections().sessions })
+        .where(({ row }) => or(eq(row.id, address), eq(row.slug, slug))),
+  ).data
+  return rows.find((row) => row.id === address) ?? rows.at(0)
+}
+
+/**
+ * Every address and id this client can see, for checking an address before
+ * it is sent (`slugProblem`). The server checks against all of them; this
+ * catches what is in sight without a round trip. Read only where an address
+ * is being edited: it reads every championship and pelada.
+ */
+export function useSlugsInUse(owner: string): SlugsInUse {
+  useReady('competitions', 'sessions')
+  const competitions = useLiveQuery((q) => q.from({ row: collections().competitions })).data
+  const sessions = useLiveQuery((q) => q.from({ row: collections().sessions })).data
+  return useMemo(() => {
+    const slugs = new Set<string>()
+    const ids = new Set<string>()
+    for (const row of [...competitions, ...sessions]) {
+      if (row.id === owner) continue
+      ids.add(row.id.toLowerCase())
+      if (row.slug !== undefined) slugs.add(row.slug)
+    }
+    return { slugs, ids }
+  }, [competitions, sessions, owner])
 }
 
 /**

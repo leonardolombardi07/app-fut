@@ -1,4 +1,5 @@
 import { abilities } from './abilities'
+import { address } from './address'
 import { affinity } from './affinity'
 import { attributeInfo } from './attribute-info'
 import { board } from './board'
@@ -43,6 +44,7 @@ import { venue } from './venue'
 /* ICU messages. Keys are stable identifiers; never hard-code user-facing text in components. */
 export const ptBR = {
   ...abilities,
+  ...address,
   ...affinity,
   ...attributeInfo,
   ...removed,

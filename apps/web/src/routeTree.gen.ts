@@ -29,8 +29,9 @@ import { Route as AppGrupoGroupIdRouteRouteImport } from './routes/app/grupo/$gr
 import { Route as AppPeladaSessionIdRouteRouteImport } from './routes/app/pelada/$sessionId/route'
 import { Route as AppPerfilIndexRouteImport } from './routes/app/perfil/index'
 import { Route as AppVoceIndexRouteImport } from './routes/app/voce/index'
-import { Route as CCompetitionIdIndexRouteImport } from './routes/c/$competitionId/index'
+import { Route as CAddressIndexRouteImport } from './routes/c/$address/index'
 import { Route as IInviteIdIndexRouteImport } from './routes/i/$inviteId/index'
+import { Route as PAddressIndexRouteImport } from './routes/p/$address/index'
 import { Route as AppCampeonatosCompetitionIdIndexRouteImport } from './routes/app/campeonatos/$competitionId/index'
 import { Route as AppCampeonatosNovoIndexRouteImport } from './routes/app/campeonatos/novo/index'
 import { Route as AppCampoVenueIdIndexRouteImport } from './routes/app/campo/$venueId/index'
@@ -40,6 +41,7 @@ import { Route as AppJogadorPlayerIdIndexRouteImport } from './routes/app/jogado
 import { Route as AppLigasSeriesIdIndexRouteImport } from './routes/app/ligas/$seriesId/index'
 import { Route as AppPeladaSessionIdIndexRouteImport } from './routes/app/pelada/$sessionId/index'
 import { Route as AppVoceEstatisticasIndexRouteImport } from './routes/app/voce/estatisticas/index'
+import { Route as OgCIdFileRouteImport } from './routes/og/c/$id/$file'
 import { Route as AppCampeonatosCompetitionIdAgendaIndexRouteImport } from './routes/app/campeonatos/$competitionId/agenda/index'
 import { Route as AppCampeonatosCompetitionIdArtilhariaIndexRouteImport } from './routes/app/campeonatos/$competitionId/artilharia/index'
 import { Route as AppCampeonatosCompetitionIdCaixaIndexRouteImport } from './routes/app/campeonatos/$competitionId/caixa/index'
@@ -185,14 +187,19 @@ const AppVoceIndexRoute = AppVoceIndexRouteImport.update({
   path: '/voce/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const CCompetitionIdIndexRoute = CCompetitionIdIndexRouteImport.update({
-  id: '/c/$competitionId/',
-  path: '/c/$competitionId/',
+const CAddressIndexRoute = CAddressIndexRouteImport.update({
+  id: '/c/$address/',
+  path: '/c/$address/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IInviteIdIndexRoute = IInviteIdIndexRouteImport.update({
   id: '/i/$inviteId/',
   path: '/i/$inviteId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PAddressIndexRoute = PAddressIndexRouteImport.update({
+  id: '/p/$address/',
+  path: '/p/$address/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCampeonatosCompetitionIdIndexRoute =
@@ -242,6 +249,11 @@ const AppVoceEstatisticasIndexRoute =
     path: '/voce/estatisticas/',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const OgCIdFileRoute = OgCIdFileRouteImport.update({
+  id: '/og/c/$id/$file',
+  path: '/og/c/$id/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppCampeonatosCompetitionIdAgendaIndexRoute =
   AppCampeonatosCompetitionIdAgendaIndexRouteImport.update({
     id: '/agenda/',
@@ -522,8 +534,10 @@ export interface FileRoutesByFullPath {
   '/app/goleiro/': typeof AppGoleiroIndexRoute
   '/app/perfil/': typeof AppPerfilIndexRoute
   '/app/voce/': typeof AppVoceIndexRoute
-  '/c/$competitionId/': typeof CCompetitionIdIndexRoute
+  '/c/$address/': typeof CAddressIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
+  '/p/$address/': typeof PAddressIndexRoute
+  '/og/c/$id/$file': typeof OgCIdFileRoute
   '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo/': typeof AppCampeonatosNovoIndexRoute
   '/app/campo/$venueId/': typeof AppCampoVenueIdIndexRoute
@@ -593,8 +607,10 @@ export interface FileRoutesByTo {
   '/app/goleiro': typeof AppGoleiroIndexRoute
   '/app/perfil': typeof AppPerfilIndexRoute
   '/app/voce': typeof AppVoceIndexRoute
-  '/c/$competitionId': typeof CCompetitionIdIndexRoute
+  '/c/$address': typeof CAddressIndexRoute
   '/i/$inviteId': typeof IInviteIdIndexRoute
+  '/p/$address': typeof PAddressIndexRoute
+  '/og/c/$id/$file': typeof OgCIdFileRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo': typeof AppCampeonatosNovoIndexRoute
   '/app/campo/$venueId': typeof AppCampoVenueIdIndexRoute
@@ -670,8 +686,10 @@ export interface FileRoutesById {
   '/app/goleiro/': typeof AppGoleiroIndexRoute
   '/app/perfil/': typeof AppPerfilIndexRoute
   '/app/voce/': typeof AppVoceIndexRoute
-  '/c/$competitionId/': typeof CCompetitionIdIndexRoute
+  '/c/$address/': typeof CAddressIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
+  '/p/$address/': typeof PAddressIndexRoute
+  '/og/c/$id/$file': typeof OgCIdFileRoute
   '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo/': typeof AppCampeonatosNovoIndexRoute
   '/app/campo/$venueId/': typeof AppCampoVenueIdIndexRoute
@@ -748,8 +766,10 @@ export interface FileRouteTypes {
     | '/app/goleiro/'
     | '/app/perfil/'
     | '/app/voce/'
-    | '/c/$competitionId/'
+    | '/c/$address/'
     | '/i/$inviteId/'
+    | '/p/$address/'
+    | '/og/c/$id/$file'
     | '/app/campeonatos/$competitionId/'
     | '/app/campeonatos/novo/'
     | '/app/campo/$venueId/'
@@ -819,8 +839,10 @@ export interface FileRouteTypes {
     | '/app/goleiro'
     | '/app/perfil'
     | '/app/voce'
-    | '/c/$competitionId'
+    | '/c/$address'
     | '/i/$inviteId'
+    | '/p/$address'
+    | '/og/c/$id/$file'
     | '/app/campeonatos/$competitionId'
     | '/app/campeonatos/novo'
     | '/app/campo/$venueId'
@@ -895,8 +917,10 @@ export interface FileRouteTypes {
     | '/app/goleiro/'
     | '/app/perfil/'
     | '/app/voce/'
-    | '/c/$competitionId/'
+    | '/c/$address/'
     | '/i/$inviteId/'
+    | '/p/$address/'
+    | '/og/c/$id/$file'
     | '/app/campeonatos/$competitionId/'
     | '/app/campeonatos/novo/'
     | '/app/campo/$venueId/'
@@ -963,8 +987,10 @@ export interface RootRouteChildren {
   EntrarIndexRoute: typeof EntrarIndexRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
-  CCompetitionIdIndexRoute: typeof CCompetitionIdIndexRoute
+  CAddressIndexRoute: typeof CAddressIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
+  PAddressIndexRoute: typeof PAddressIndexRoute
+  OgCIdFileRoute: typeof OgCIdFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1109,11 +1135,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppVoceIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/c/$competitionId/': {
-      id: '/c/$competitionId/'
-      path: '/c/$competitionId'
-      fullPath: '/c/$competitionId/'
-      preLoaderRoute: typeof CCompetitionIdIndexRouteImport
+    '/c/$address/': {
+      id: '/c/$address/'
+      path: '/c/$address'
+      fullPath: '/c/$address/'
+      preLoaderRoute: typeof CAddressIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/i/$inviteId/': {
@@ -1121,6 +1147,13 @@ declare module '@tanstack/react-router' {
       path: '/i/$inviteId'
       fullPath: '/i/$inviteId/'
       preLoaderRoute: typeof IInviteIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$address/': {
+      id: '/p/$address/'
+      path: '/p/$address'
+      fullPath: '/p/$address/'
+      preLoaderRoute: typeof PAddressIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/campeonatos/$competitionId/': {
@@ -1185,6 +1218,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/voce/estatisticas/'
       preLoaderRoute: typeof AppVoceEstatisticasIndexRouteImport
       parentRoute: typeof AppRouteRoute
+    }
+    '/og/c/$id/$file': {
+      id: '/og/c/$id/$file'
+      path: '/og/c/$id/$file'
+      fullPath: '/og/c/$id/$file'
+      preLoaderRoute: typeof OgCIdFileRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/app/campeonatos/$competitionId/agenda/': {
       id: '/app/campeonatos/$competitionId/agenda/'
@@ -1698,8 +1738,10 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarIndexRoute: EntrarIndexRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
-  CCompetitionIdIndexRoute: CCompetitionIdIndexRoute,
+  CAddressIndexRoute: CAddressIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
+  PAddressIndexRoute: PAddressIndexRoute,
+  OgCIdFileRoute: OgCIdFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

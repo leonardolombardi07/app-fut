@@ -64,6 +64,7 @@ import {
   type KickOutcome,
   type Score,
   type ShootoutStyle,
+  type Slug,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -399,6 +400,14 @@ export function updateSession(input: {
 /** Name a day, or take its name away with `null`. */
 export function renameSession(input: { sessionId: string; name: string | null }): Promise<boolean> {
   return send('renameSession', { sessionId: SessionId.parse(input.sessionId), name: input.name })
+}
+
+/**
+ * Give the pelada its own address, `/p/{slug}`, or take it away with `null`.
+ * Confirmed first: the address is checked against every other one.
+ */
+export function setSessionAddress(input: { sessionId: string; slug: Slug | null }): Promise<boolean> {
+  return send('setSessionAddress', { sessionId: SessionId.parse(input.sessionId), slug: input.slug })
 }
 
 /**

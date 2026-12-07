@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { Slug } from './address'
 import { GameFormat } from './venue'
 import {
   BlackoutId,
@@ -442,6 +443,8 @@ export const Competition = z
   .object({
     id: CompetitionId,
     name: z.string().min(1),
+    /** Its own address, `/c/{slug}`, beside `/c/{id}` (`setCompetitionAddress`). Absent: the id alone. */
+    slug: Slug.optional(),
     /** Present for an internal competition run by one group. */
     groupId: GroupId.optional(),
     /** The main venue. */
