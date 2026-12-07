@@ -20,7 +20,7 @@ import {
   PlayerId,
   RulingId,
   TeamId,
-  LocalDate,
+  LocalDateTime,
   type MatchId,
 } from './ids'
 import { emptyLineup } from './lineup'
@@ -64,8 +64,8 @@ export function trialCompetition(stages: readonly Stage[], teams: number): Compe
     id: CompetitionId.parse('trial'),
     name: 'Trial',
     format: 'society',
-    startsOn: LocalDate.parse('2026-12-01'),
-    endsOn: LocalDate.parse('2027-11-30'),
+    startsAt: LocalDateTime.parse('2026-12-01T00:00'),
+    endsAt: LocalDateTime.parse('2027-11-30T23:59'),
     status: 'running',
     stages: [...stages],
     teams: Array.from({ length: teams }, (_, index) => ({

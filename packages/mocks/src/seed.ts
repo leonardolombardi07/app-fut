@@ -14,7 +14,7 @@ import {
   Competition,
   calendarDay,
   addDays,
-  LocalDate,
+  LocalDateTime,
   Group,
   Instant,
   Invite,
@@ -1449,8 +1449,8 @@ export function createSeed(now: Date): Seed {
     const row = Competition.parse({
       id: input.id,
       name: input.name,
-      startsOn,
-      endsOn: addDays(startsOn, 700),
+      startsAt: `${startsOn}T00:00`,
+      endsAt: `${addDays(startsOn, 700)}T23:59`,
       groupId: seedIds.group,
       venueId: 'venue-aterro',
       format: 'society',
@@ -1603,7 +1603,7 @@ export function createSeed(now: Date): Seed {
       )
       .sort()
       .at(-1)
-    row.endsOn = LocalDate.parse(addDays(lastDay ?? startsOn, 28))
+    row.endsAt = LocalDateTime.parse(`${addDays(lastDay ?? startsOn, 28)}T23:59`)
   }
 
   /* A six-team league: two rounds played, the rest on the calendar. */

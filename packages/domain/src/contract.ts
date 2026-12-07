@@ -69,6 +69,7 @@ import {
   InviteId,
   LedgerEntryId,
   LocalDate,
+  LocalDateTime,
   MatchEventId,
   MatchId,
   MembershipId,
@@ -1588,11 +1589,12 @@ export const commands = {
       /** Defaults to the format's usual size. */
       playersPerTeam: TeamSize.optional(),
       /**
-       * The first and last day of play, both included: every game is planned
-       * between them. In order, at most two years apart (`CompetitionDates`).
+       * When it starts and when it ends, on the clock of its time zone: every
+       * game is planned to kick off between them. The end after the start, at
+       * most two years apart (`CompetitionDates`).
        */
-      startsOn: LocalDate,
-      endsOn: LocalDate,
+      startsAt: LocalDateTime,
+      endsAt: LocalDateTime,
       /** Defaults to 40. */
       matchMinutes: z.number().int().min(5).max(180).optional(),
       /** Least rest between two games of a team. Defaults to none. */
@@ -1764,8 +1766,8 @@ export const commands = {
    * yet). Compare-and-set. A game keeps its court: the court names its venue.
    */
   /**
-   * The first and last day of play, compare-and-set. Refused while a planned
-   * game would fall outside: it is moved first.
+   * When it starts and when it ends, compare-and-set. Refused while a planned
+   * game would kick off outside: it is moved, or postponed, first.
    */
   setCompetitionDates: command({
     input: z.object({

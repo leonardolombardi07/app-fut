@@ -101,6 +101,17 @@ export type ClockTime = z.infer<typeof ClockTime>
 export const LocalDate = z.iso.date().brand<'LocalDate'>()
 export type LocalDate = z.infer<typeof LocalDate>
 
+/**
+ * A calendar day and a minute of it with no timezone, always "2026-11-25T19:30":
+ * what a clock at the place shows. Fixed width, so two of them compare as text.
+ */
+export const LocalDateTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, 'A local date-time is YYYY-MM-DDTHH:mm')
+  .refine((value) => LocalDate.safeParse(value.slice(0, 10)).success, 'A day that exists')
+  .brand<'LocalDateTime'>()
+export type LocalDateTime = z.infer<typeof LocalDateTime>
+
 /** A file someone uploaded: a receipt, a Pix comprovante, a photo of the bill. */
 export const AttachmentId = z.string().min(1).brand<'AttachmentId'>()
 export type AttachmentId = z.infer<typeof AttachmentId>

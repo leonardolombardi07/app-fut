@@ -3,7 +3,7 @@ import { ArrowLeftRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { setMatchTimes, swapMatchSides } from '@/lib/data'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
@@ -41,6 +41,9 @@ function read(moment: Moment, fallbackDay: string): Instant | null | undefined {
  * once it started, the real end once it finished; a championship game's
  * planned start is its plan's, moved from the game sheet. A form that
  * submits, as the session's times: the four hold together, as one command.
+ * Nothing explains itself in always-visible lines (C16.17): what the sheet is
+ * for sits behind the "?" of its title, and what each half takes behind the
+ * "?" of its heading.
  */
 export function MatchTimesSheet({
   open,
@@ -61,7 +64,7 @@ export function MatchTimesSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'match.times.title' })}
-      description={intl.formatMessage({ id: 'match.times.hint' })}
+      help={intl.formatMessage({ id: 'match.times.hint' })}
       testId="match-times-sheet"
     >
       {open ? (
@@ -182,33 +185,37 @@ function TimesForm({
         </Button>
       </SheetFooter>
       <section className="flex flex-col gap-4">
-        <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-          <FormattedMessage id="match.times.planned" />
-        </h3>
-        {planStartEditable ? null : (
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="match.times.planned.plan" />
-          </p>
-        )}
+        <div className="flex items-center gap-1">
+          <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+            <FormattedMessage id="match.times.planned" />
+          </h3>
+          {planStartEditable ? null : (
+            <FieldHelp
+              label={intl.formatMessage({ id: 'match.times.planned' })}
+              help={intl.formatMessage({ id: 'match.times.planned.plan' })}
+            />
+          )}
+        </div>
         {moment('scheduledAt', intl.formatMessage({ id: 'match.times.start' }), planStartEditable)}
         {moment('scheduledEndAt', intl.formatMessage({ id: 'match.times.end' }), true)}
       </section>
 
       <section className="flex flex-col gap-4 border-t border-border pt-6">
-        <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-          <FormattedMessage id="match.times.played" />
-        </h3>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage
-            id={
-              startEditable
+        <div className="flex items-center gap-1">
+          <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+            <FormattedMessage id="match.times.played" />
+          </h3>
+          <FieldHelp
+            label={intl.formatMessage({ id: 'match.times.played' })}
+            help={intl.formatMessage({
+              id: startEditable
                 ? endEditable
                   ? 'match.times.played.hint'
                   : 'match.times.played.live'
-                : 'match.times.played.ahead'
-            }
+                : 'match.times.played.ahead',
+            })}
           />
-        </p>
+        </div>
         {moment('startedAt', intl.formatMessage({ id: 'match.times.start' }), startEditable)}
         {moment('endedAt', intl.formatMessage({ id: 'match.times.end' }), endEditable)}
       </section>
@@ -236,12 +243,15 @@ function Sides({ match }: { match: Match }) {
   if (sides === undefined) return null
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-6" data-testid="match-sides">
-      <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-        <FormattedMessage id="match.sides.title" />
-      </h3>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="match.sides.hint" />
-      </p>
+      <div className="flex items-center gap-1">
+        <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="match.sides.title" />
+        </h3>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'match.sides.title' })}
+          help={intl.formatMessage({ id: 'match.sides.hint' })}
+        />
+      </div>
       <dl className="grid grid-cols-2 gap-3">
         {(['home', 'away'] as const).map((side) => (
           <div key={side} className="flex min-w-0 items-center gap-2">

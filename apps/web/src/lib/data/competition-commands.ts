@@ -30,7 +30,7 @@ import {
   type CompetitionDates,
   datesOf,
   sameDates,
-  type LocalDate,
+  type LocalDateTime,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -57,9 +57,9 @@ export async function createChampionship(input: {
   preset?: string
   stages: Stage[]
   playersPerTeam: TeamSize
-  /** The first and last day of play, both included. */
-  startsOn: LocalDate
-  endsOn: LocalDate
+  /** When it starts and ends, on the clock of its time zone. */
+  startsAt: LocalDateTime
+  endsAt: LocalDateTime
   matchMinutes: number
   restMinutes: number
   /** Absent: the server's default. Given when copied from another championship. */
@@ -305,8 +305,8 @@ export function changeSettings(input: {
 }
 
 /**
- * The first and last day of play: a live edit, compare-and-set. Refused while
- * a planned game would fall outside them.
+ * When the championship starts and ends: compare-and-set. Refused while a
+ * planned game would kick off outside them.
  */
 export function setCompetitionDates(input: {
   competitionId: CompetitionId

@@ -1,4 +1,4 @@
-import { matchEdits, type Match, type MatchId } from '@repo/domain'
+import { matchEdits, planOf, type Match, type MatchId } from '@repo/domain'
 import { CalendarClock, Pencil, RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
@@ -13,12 +13,15 @@ import { ScheduleSheet } from './schedule-sheet'
 
 /**
  * The words of scheduling a game, the same wherever it is offered (C14.14):
- * "Agendar" for a game with no date, "Reagendar" for one that has one, both
- * with the calendar-and-clock icon. Starting is "Começar jogo" with a play
+ * "Agendar" for a game that never had a date, "Reagendar" for one that has
+ * one or lost it to a postponement (C16.15), both with the calendar-and-clock
+ * icon. Starting is "Começar jogo" with a play
  * icon, and only on the game's page.
  */
 export function scheduleLabel(match: Match): 'game.schedule' | 'game.reschedule' {
-  return match.scheduledAt === undefined ? 'game.schedule' : 'game.reschedule'
+  return match.scheduledAt === undefined && planOf(match).postponed === null
+    ? 'game.schedule'
+    : 'game.reschedule'
 }
 
 /**

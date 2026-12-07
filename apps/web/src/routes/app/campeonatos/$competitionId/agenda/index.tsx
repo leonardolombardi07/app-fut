@@ -1,5 +1,6 @@
 import {
   abandonmentOf,
+  allowedGameDays,
   clashesOf,
   gameDayProblem,
   matchEdits,
@@ -22,8 +23,8 @@ import { localDay } from '@/lib/local-time'
 import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { AutoScheduleSheet } from '../-shared/auto-schedule-sheet'
 import { GameMenu, useGameSheets } from '../-shared/game-menu'
-import { AutoScheduleSheet } from './-index/auto-schedule-sheet'
 import { RefereeSheet } from './-index/referee-sheet'
 import { ScheduleGantt, type Placement } from './-index/schedule-gantt'
 import { pageHead } from '@/lib/head'
@@ -91,11 +92,12 @@ function Schedule({ championship, manages }: { championship: Championship; manag
   }, [live])
   /* Today, kept inside the championship's dates: a day shown is a day games can go to. */
   const now = midnight(at)
+  const allowed = allowedGameDays(competition)
   const today =
     gameDayProblem(competition, localDay(now)) === 'beforeStart'
-      ? midnight(`${competition.startsOn}T12:00:00`)
+      ? midnight(`${allowed.min}T12:00:00`)
       : gameDayProblem(competition, localDay(now)) === 'afterEnd'
-        ? midnight(`${competition.endsOn}T12:00:00`)
+        ? midnight(`${allowed.max}T12:00:00`)
         : now
   const firstUpcoming = days.find((entry) => entry.day.getTime() >= today.getTime()) ?? days.at(-1)
   const [chosenDay, setChosenDay] = useState<string>()

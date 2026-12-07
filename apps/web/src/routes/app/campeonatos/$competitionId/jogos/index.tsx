@@ -6,10 +6,21 @@ import {
   planOf,
   slotsOf,
   type Match,
+  type StageId,
   type TeamId,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { CalendarX2, Ellipsis, ListChecks, ListX, Plus, Rows3, Users } from 'lucide-react'
+import {
+  CalendarClock,
+  CalendarX2,
+  Ellipsis,
+  ListChecks,
+  ListX,
+  Plus,
+  Rows3,
+  Users,
+  Wand2,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -27,6 +38,8 @@ import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
 import { AddGameSheet } from './-index/add-game-sheet'
+import { AutoScheduleSheet } from '../-shared/auto-schedule-sheet'
+import { RoundScheduleSheet, openGamesOf, type RoundRef } from '../-shared/round-schedule-sheet'
 import { GameMenu, useGameSheets } from '../-shared/game-menu'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
@@ -66,6 +79,15 @@ function Games({ championship, manages }: { championship: Championship; manages:
   const [teamId, setTeamId] = useState<string>('all')
   const gameSheets = useGameSheets(championship)
   const [adding, setAdding] = useState(false)
+  /* The round being given a new day, or scheduled automatically; kept while its sheet closes. */
+  const [rescheduling, setRescheduling] = useState<{
+    round: RoundRef
+    how: 'day' | 'auto'
+    open: boolean
+  }>()
+  const waiting = matches.filter(
+    (match) => !match.scheduledAt && match.status === 'scheduled' && !championship.played(match),
+  )
   const clashes = useMemo(
     () => clashesOf(slotsOf(matches, competition.matchMinutes), competition),
     [matches, competition],
@@ -91,7 +113,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
   /* Stage, then group, then round: the way an organizer reads a fixture list. */
   const sections = new Map<
     string,
-    { title: string; stageId: string; round: number; games: Match[] }
+    { title: string; stageId: StageId; round: number; games: Match[] }
   >()
   for (const match of filtered) {
     if (match.context.kind !== 'competition') continue
@@ -227,6 +249,32 @@ function Games({ championship, manages }: { championship: Championship; manages:
                     </IconButton>
                   }
                 >
+                  {openGamesOf(championship, section).length > 0 ? (
+                    <>
+                      <MenuItem
+                        icon={<CalendarClock className="size-4" />}
+                        testId="round-reschedule"
+                        onSelect={() => {
+                          setRescheduling({ round: section, how: 'day', open: true })
+                        }}
+                      >
+                        <FormattedMessage id="games.round.reschedule" />
+                      </MenuItem>
+                      {openGamesOf(championship, section).some(
+                        (match) => match.scheduledAt === undefined,
+                      ) ? (
+                        <MenuItem
+                          icon={<Wand2 className="size-4" />}
+                          testId="round-auto"
+                          onSelect={() => {
+                            setRescheduling({ round: section, how: 'auto', open: true })
+                          }}
+                        >
+                          <FormattedMessage id="games.round.auto" />
+                        </MenuItem>
+                      ) : null}
+                    </>
+                  ) : null}
                   <MenuGroup heading={<FormattedMessage id="games.round.postpone" />}>
                     {PostponeReason.options.map((reason) => (
                       <MenuItem
@@ -298,6 +346,30 @@ function Games({ championship, manages }: { championship: Championship; manages:
       {manages ? (
         <>
           {gameSheets.sheets}
+          {rescheduling === undefined ? null : (
+            <>
+              <RoundScheduleSheet
+                open={rescheduling.open && rescheduling.how === 'day'}
+                onOpenChange={(open) => {
+                  setRescheduling({ ...rescheduling, open })
+                }}
+                championship={championship}
+                courts={courts}
+                round={rescheduling.round}
+              />
+              <AutoScheduleSheet
+                key={`${rescheduling.round.stageId}/${String(rescheduling.round.round)}`}
+                open={rescheduling.open && rescheduling.how === 'auto'}
+                onOpenChange={(open) => {
+                  setRescheduling({ ...rescheduling, open })
+                }}
+                championship={championship}
+                courts={courts}
+                waiting={waiting}
+                initialRound={rescheduling.round.round}
+              />
+            </>
+          )}
           <AddGameSheet
             open={adding}
             onOpenChange={setAdding}

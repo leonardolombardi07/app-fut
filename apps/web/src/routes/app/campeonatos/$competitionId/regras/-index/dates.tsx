@@ -3,21 +3,21 @@ import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { setCompetitionDates } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
-import { DatesField, parsedDates, type DatesDraft } from '../../../-shared/dates-field'
+import { DatesField, draftOf, parsedDates, type DatesDraft } from '../../../-shared/dates-field'
 
 /**
- * The first and last day of play, edited live: sent when a field is left and
- * both days are whole. Days that would leave a planned game outside are not
- * sent: the games move first.
+ * When the championship starts and ends, edited live: sent when a field is
+ * left and the dates are whole. Dates that would leave a planned game outside
+ * are not sent: the games move first (the header's dates sheet lists them).
  */
 export function Dates({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition, matches } = championship
   const stored = datesOf(competition)
-  /* What is being typed; absent, the stored days, which follow any other device. */
+  /* What is being typed; absent, the stored dates, which follow any other device. */
   const [draft, setDraft] = useState<DatesDraft>()
   const [outside, setOutside] = useState(0)
-  const value = draft ?? stored
+  const value = draft ?? draftOf(stored)
 
   function commit(): void {
     const parsed = parsedDates(value)
