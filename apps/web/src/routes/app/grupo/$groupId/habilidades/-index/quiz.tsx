@@ -8,7 +8,7 @@ import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { abilityIcon, abilityText } from '../../-shared/abilities/ability-card'
 import { shuffled, type AbilityCard } from '../../-shared/abilities/deck'
 
-/* One who has it and three who do not, at most. */
+/** One who has it and three who do not, at most. */
 const optionCount = 4
 
 type Round = { card: AbilityCard; options: readonly Player[] }

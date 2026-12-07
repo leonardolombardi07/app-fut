@@ -145,7 +145,7 @@ function Group({
 
 /**
  * Where to look, as Splitwise's left column: the summary and everything, then
- * the peladas, championships and rateios, each a section that folds away.
+ * the rateios, peladas and championships, each a section that folds away.
  * The icons are the app's own, so a pelada looks like a pelada everywhere.
  */
 export function ViewsPanel({
@@ -246,7 +246,7 @@ export function ViewsPanel({
         )}
       </Group>
 
-      {/* Both groups are there in every group: one with nothing in it says so, like the pools. */}
+      {/* Peladas and championships show in every group: an empty one says so, as rateios do. */}
       <Group
         section="sessions"
         title={intl.formatMessage({ id: 'ledger.filter.sessions' })}

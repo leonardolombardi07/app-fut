@@ -8,8 +8,8 @@ export type AvatarKind = 'image' | 'icon'
 
 /**
  * The group's avatar as one choice: an image or an icon, never both. The
- * switch only shows one of the two controls (the other is kept, hidden); what is saved changes when a
- * picture is set or an icon picked there, and each replaces the other.
+ * switch only shows one of the two controls (the other stays mounted, hidden);
+ * nothing is saved until a picture is set or an icon picked, which replaces the other.
  */
 export function AvatarChoice({
   kind,

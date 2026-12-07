@@ -70,7 +70,7 @@ function PlayersScreen() {
 }
 
 /**
- * The group's people and their numbers (architecture.md, "Jogadores"): the
+ * The group's people and their numbers (architecture.md 21 "Jogadores"): the
  * shared screen (`-shared/players`) in the group's scope, with the group's
  * own filters of period and sources over its numbers.
  */
@@ -186,7 +186,7 @@ function GroupNumbers({
     drawnSources,
   )
   const sourcesLabel = useSourcesLabel(sources, options)
-  /* A group has no team size of its own: its usual court's (C15.8). */
+  /* A group has no team size of its own: its usual court's. */
   const usualPlay = useGroupPlay(groupId)
   const teamSize = place.group === undefined ? undefined : usualPlay.playersPerTeam
   const range = useMemo(

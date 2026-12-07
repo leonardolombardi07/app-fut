@@ -36,16 +36,11 @@ function priceOf(typed: string): Centavos | undefined {
   return value === undefined || value < 0 ? undefined : value
 }
 
-/*
- * Target: from nothing to a group with a roster in under ten minutes. The
- * shortest way through is a name and one place: the place brings its first
- * day.
- *
- * Asked in the order a group is made of: what it is called and looks like,
- * where it plays, on which days at those places, and what it charges. It asks
- * for no format and no team size: those are the court's, so they come with
- * the court picked for each day (or made with a new place), and each day shows
- * them. On a phone the icon and colour come last, since a group needs neither.
+/**
+ * Target: from nothing to a group with a roster in under ten minutes; a name
+ * and one place (which brings its first day) are enough. No format or team
+ * size is asked: those are the court's, shown on each day. On a phone the
+ * icon and colour come last, since a group needs neither.
  */
 function NewGroupScreen() {
   const intl = useIntl()
@@ -128,7 +123,10 @@ function NewGroupScreen() {
       setSending(false)
       return
     }
-    /* The picture is one of the group's files, so it waits for the group. A failure is reported, and the group stays. */
+    /*
+     * The picture is one of the group's files, so it waits for the group. A
+     * failure is reported, and the group stays.
+     */
     if (picture !== undefined) {
       const avatar = await uploadGroupPicture(groupId, picture.blob)
       if (avatar !== undefined) await setGroupIdentity({ groupId, avatar })

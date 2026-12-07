@@ -11,8 +11,8 @@ import { AvatarField } from './avatar-field'
 type Identity = Omit<Parameters<typeof setGroupIdentity>[0], 'groupId'>
 
 /**
- * How the group shows itself: name, short name, picture or icon, and the colour of its mark. Live,
- * like the other settings, and the screen's own header is the preview.
+ * How the group shows itself: name, short name, picture or icon, and the
+ * colour of its mark. Live, and the screen's own header is the preview.
  */
 export function Identity({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()

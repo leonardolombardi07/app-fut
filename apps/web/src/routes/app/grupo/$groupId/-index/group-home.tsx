@@ -193,23 +193,12 @@ function NextSession({
 }
 
 /**
- * The home of one group, for whoever is looking at it. It answers three things
- * in order: what needs me now (the peladas, with the next one and my answer,
- * paired with the championships, then a list of what is waiting on me, which
- * is an organizer's desk and a player's short reminder), where to go (the
- * group's places and its statistics' views as tiles, the only way in on a
- * phone, which has no rail), and what is going on (my numbers, the stories,
- * the last recap, the ranking, then the card of the day and the organizers'
- * affinities). Each important place has a section or a tile here. Every group
- * has the same blocks in the same order, but for the one exception of the
- * pair, whose block with the nearest date leads (`pairFirst`). A block with
- * nothing in it yet says so, and offers its first action
- * to whoever may take it, instead of leaving the home (a new group's is as
- * whole as an old one's). Only what is about the person and not the group
- * comes and goes: a debt to settle, a goalkeeper's card, an organizer's
- * tools. The week across groups is on the person's own screen (`/app/voce`),
- * not here. Phones read it as one column in that order; wide screens put the
- * person's own corner beside the main column.
+ * One group's home: what needs the person now, where to go, what is going on.
+ * Every group gets the same blocks in the same order (the one exception is the
+ * peladas and championships pair, `pairFirst`); a block with nothing yet says
+ * so or offers its first action. Only what is about the person comes and goes:
+ * a debt, a goalkeeper's card, an organizer's tools. The week across groups is
+ * on `/app/voce`, not here.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const group = useGroup(groupId)
@@ -230,7 +219,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const access = ledgerAccess(standing, group.ledger)
   const quick = useQuickActions(group)
   const idle = useIdle()
-  /* Its code comes with the home's, in parallel: only the counting waits for a quiet moment. */
+  /* The lazy blocks' code loads beside the home's: only the stories' counting waits for idle. */
   useEffect(() => {
     void loadPulse()
     void loadAbilities()
@@ -385,11 +374,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         <QuickActionsStrip quick={quick} className="-mx-4 px-4 md:mx-0 md:flex-wrap md:px-0" />
 
         {/*
-         * On a phone one column in priority order: what needs the person, their
-         * numbers, the group's places (the rail's ways in, which a phone does
-         * not have), then the news, the ranking before the deck, the
-         * affinities. Where the screen has room (a side panel takes some), the
-         * person's corner sits beside the main column.
+         * A phone reads one column in priority order (the same order as the
+         * rail's Resumo card); the group's places are here because a phone has
+         * no rail. With room, the person's corner sits beside the main column.
          */}
         <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
           <div className="contents @3xl/screen:col-span-2 @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
@@ -399,10 +386,8 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               </div>
             ) : null}
             {/*
-             * The peladas and the championships are one pair: side by side where
-             * the column is wide, one right under the other when not. The one with
-             * the nearest date ahead comes first (`pairFirst`). Always there, even
-             * empty: the rail's Resumo card lands on it.
+             * The pair, ordered by `pairFirst`. Always there, even empty: the
+             * rail's Resumo card lands on it.
              */}
             <div id={homeSections.recent} className="order-1 scroll-mt-24 @3xl/screen:order-none">
               {source.status === 'loading' ? (

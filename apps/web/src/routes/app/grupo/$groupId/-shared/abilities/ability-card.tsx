@@ -42,10 +42,10 @@ export const rarityTone: Record<Rarity, string> = {
   open: 'text-on-stage-muted',
 }
 
-/* How long, in milliseconds, a mouse rests on a card before it turns. */
+/** How long, in milliseconds, a mouse rests on a card before it turns. */
 const hoverDwell = 300
 
-/* Shown on a card's back at most; the rest are counted. */
+/** Shown on a card's back at most; the rest are counted. */
 const shownHolders = 6
 
 /** Both faces share a cell, so the card is as tall as its taller face and never clips. */

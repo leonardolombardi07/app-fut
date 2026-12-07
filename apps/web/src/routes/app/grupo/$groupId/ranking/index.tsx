@@ -22,11 +22,9 @@ const Search = ScopeSearch.extend({
 })
 
 /*
- * The "Ranking geral" is the list view of the group's Elenco now (C15.6): the
- * same people in order of overall, with the table's search, filters and
- * order. A ranking by a score opens it; a ranking by results (goals, wins...)
- * opens the statistics' rankings with who counts carried over, of all time
- * unless the link said otherwise, as the old page was.
+ * A redirect into Jogadores. A ranking by a score opens Elenco's list (in
+ * order of overall); a ranking by results (goals, wins...) opens the Rankings
+ * tab with who counts carried over, of all time unless the link said otherwise.
  */
 export const Route = createFileRoute('/app/grupo/$groupId/ranking/')({
   validateSearch: Search,

@@ -103,7 +103,7 @@ export const Route = createFileRoute('/app/grupo/$groupId/caixa/')({
 /** Recent past sessions offered even before anything was spent on them. */
 const recentSessions = 8
 
-/** How many peladas and championships the summary lists by cost. */
+/** How many peladas and championships with spending the summary lists. */
 const scopesShown = 5
 
 /** The next month after "YYYY-MM". */
@@ -172,7 +172,7 @@ function LedgerScreen() {
   /* Everything that still counts, once; each view narrows it. */
   const everything = useMemo(() => entriesIn(ledger, noFilters, dayOf), [ledger, dayOf])
 
-  /* What was spent on each pelada and championship. */
+  /* What was spent on each pelada, championship and rateio. */
   const spentOn = useMemo(() => {
     const totals = new Map<string, number>()
     for (const entry of everything) {
@@ -403,7 +403,7 @@ function LedgerScreen() {
   const open = feed.find((item) => item.key === openKey)
 
   function startExpense(patch: Partial<ExpenseDraft>, replacesId?: LedgerEntryId) {
-    /* A new expense belongs where the organizer is looking. */
+    /* A new expense belongs to the view it was started from. */
     setExpense({
       key: Date.now(),
       replacesId,
@@ -550,7 +550,7 @@ function LedgerScreen() {
           ? (currentPool?.name ?? intl.formatMessage({ id: 'ledger.pools' }))
           : intl.formatMessage({ id: home ? 'ledger.view.home' : 'ledger.filter.all' })
 
-  /* The peladas and championships that cost the most lately, for the summary. */
+  /* For the summary: peladas (latest first), then championships, that money was spent on. */
   const costliest: ScopeRow[] = [
     ...sessionScopes.map((each) => ({
       scope: { kind: 'session' as const, id: each.id },

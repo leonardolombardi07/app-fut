@@ -11,10 +11,10 @@ import { TradeTeams } from './-index/session-link'
 import { pageHead } from '@/lib/head'
 
 /*
- * Mano a mano on a page of its own, over all time: the same view as the
- * statistics' tab. Kept for the links that open it from a session's teams (to
- * trade two players), a profile and the home. A stale or edited link drops
- * what it cannot read and still opens.
+ * Mano a mano on a page of its own, over all time: the same view as Jogadores'
+ * Duelo tab, for the links from a session's teams (to trade two players), a
+ * profile and the home. A stale or edited link drops what it cannot read and
+ * still opens.
  */
 const Search = z.object({
   a: PlayerId.optional().catch(undefined),

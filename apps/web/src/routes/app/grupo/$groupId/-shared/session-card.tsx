@@ -84,7 +84,6 @@ function Status({ session }: { session: Session }) {
       </Badge>
     )
   }
-  /* A finished day says nothing more: how much of it was logged is not shown for now. */
   return null
 }
 
@@ -273,8 +272,10 @@ export function SessionCard({
         </div>
 
         {mvp ? (
-          /* The day's crowning: celebration register, so gold and never near money. */
-          /* The strip leads to the resenha; the name above it opens the player. */
+          /*
+           * The day's crowning: celebration register, so gold and never near
+           * money. The strip leads to the resenha; the name above it opens the player.
+           */
           <div className="relative z-10 flex min-h-14 items-center gap-3 bg-linear-to-r from-award-edge via-award-shine to-award-edge px-4 py-2 text-on-award">
             <Link
               to="/app/pelada/$sessionId/resenha"
