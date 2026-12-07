@@ -4,13 +4,13 @@ import type { TeamId } from './ids'
  * A team may have no name (architecture.md section 18, "Team names"). Nothing
  * stores a stand-in such as "Time 2": a screen asks `teamLabel` or `sideLabel`
  * and words the answer at the edge, so the fallback follows the language and
- * a name typed later simply takes its place.
+ * a name typed later takes its place.
  */
 
 /**
  * What a team is called: the name it was given, or its place among its
- * competition's or session's teams, from 1. `none` is a match side from
- * before places were kept that also has no name: shown as a plain "Time".
+ * competition's or session's teams, from 1. `none` is a match side with
+ * neither a name nor a place: shown as a plain "Time".
  */
 export type TeamLabel =
   { kind: 'name'; name: string } | { kind: 'ordinal'; ordinal: number } | { kind: 'none' }

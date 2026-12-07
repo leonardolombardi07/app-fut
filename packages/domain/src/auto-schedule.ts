@@ -15,13 +15,13 @@ import { openingOn, type OpeningHours } from './venue'
 import { addDays, instantOf, weekdayOf, zoned } from './zoned-time'
 
 /*
- * Assisted scheduling (C13.14, on date-times since C16.14): from the
- * championship's start and end, the courts in use and when they are open, how
- * long a game takes and the days and hours the organizer plays, a proposal of
- * when and where each game without a date is played. It only proposes: the
- * organizer reviews it, moves or drops games, and applies it as plans
- * (`planMatches`), as any other edit. Pure, so the screen recomputes it as the
- * inputs change. The rule is written out in architecture.md section 11.
+ * Assisted scheduling: from the championship's start and end, the courts in
+ * use and when they are open, how long a game takes and the days and hours the
+ * organizer plays, a proposal of when and where each game without a date is
+ * played. It only proposes: the organizer reviews it, moves or drops games,
+ * and applies it as plans (`planMatches`), as any other edit. Pure, so the
+ * screen recomputes it as the inputs change. The rule is written out in
+ * architecture.md section 11, "Scheduling".
  */
 
 /** When games may be played: a weekday and a span of its clock, in the championship's time zone. */

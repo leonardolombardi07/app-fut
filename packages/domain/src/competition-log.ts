@@ -16,9 +16,9 @@ import { squadOf } from './lineup'
 import { type BoardTeam } from './session'
 
 /*
- * The history of a championship: one entry per command, written by the
- * server with who did it and when. Entries carry data, never text: the
- * screens word them. Append-only. Notices are derived from it.
+ * The history of a championship: entries the server appends for its commands,
+ * with who did it and when. Entries carry data, never text: the screens word
+ * them. Append-only. Notices are derived from it.
  */
 
 /** What a plan change touched. */

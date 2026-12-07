@@ -20,9 +20,9 @@ import { PlayerCode, fullName, playerCodeAlphabet, playerCodeLength, type Player
 export type Reach = 'groups' | 'code'
 
 /**
- * Whether someone may find a person, and how. A minor is never found, by
- * either way: an adult adds them by hand or their guardian brings them.
- * Nobody else is: a name alone never reaches a stranger.
+ * Whether someone may find a person, and how: only through a shared group or
+ * the person's code, so a name alone never reaches a stranger. A minor is never
+ * found: an adult adds them by hand or their guardian brings them.
  */
 export function reachOf(input: {
   /** Groups the one searching is in. */

@@ -21,9 +21,8 @@ import { lineOf, otherPositionsOf, type Player, type Position } from './player'
  * Each zone is one of the thirteen positions. The formation is how many
  * players stand in each band, empty bands left out, so where people stand is
  * what numbers it: three at the back, one holding, one ahead, one up front is
- * 3-1-1-1. Calibrated on the positions people placed in the app the Fut
- * Macacos group used before: a 7-a-side's usual 3-2-1 keeps both midfielders
- * in the middle band.
+ * 3-1-1-1. The band edges are set so a 7-a-side's usual 3-2-1 keeps both
+ * midfielders in the middle band.
  */
 
 /** Below this depth is the goal: only the goalkeeper's place. */

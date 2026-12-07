@@ -352,8 +352,7 @@ function nudgeUntil<Key>(
  * Set a group as the link says. With `keep`, the other rated groups of the
  * position move the other way until the overall is back where it was; groups
  * nobody rated stay unrated, and rating one for the first time moves nothing
- * else. When they cannot (all at an end), the overall
- * moves by what is left.
+ * else. When they cannot (all at an end), the overall moves by what is left.
  */
 export function editGroup(
   attributes: Attributes,

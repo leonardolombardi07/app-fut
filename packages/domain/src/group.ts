@@ -76,7 +76,7 @@ export const UsualSlot = z.object({
 })
 export type UsualSlot = z.infer<typeof UsualSlot>
 
-/** At least one, typed so: the first is the main one. A handful at most. */
+/** At least one, typed so: the first is the main one. */
 export const UsualSlots = z
   .tuple([UsualSlot], UsualSlot)
   .refine((slots) => slots.length <= 14, 'At most 14 usual slots')

@@ -34,8 +34,9 @@ export type Surface = z.infer<typeof Surface>
 
 /**
  * A court says how football is played on it: its format and how many a side.
- * A group, a pelada and a new championship read both from here (`play.ts`);
- * nothing else stores a format of its own but a championship.
+ * A group and a pelada read both from here (`play.ts`), never storing a format.
+ * A pelada keeps its own team size, copied from the court when scheduled; a
+ * championship keeps the format and team size it was created with.
  */
 export const Court = z.object({
   id: CourtId,
@@ -186,7 +187,7 @@ export const Venue = z.object({
   amenities: z.array(Amenity).default([]),
   contact: VenueContact.default({}),
   claim: VenueClaim.default({ kind: 'unclaimed' }),
-  /** Who put it in the app. Absent on venues from before this was kept. */
+  /** Who put it in the app. Absent: not recorded. */
   addedBy: PlayerId.optional(),
   /** Absent: nobody put the pin on the map yet. */
   location: GeoPoint.optional(),

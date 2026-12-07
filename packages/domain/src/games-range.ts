@@ -21,10 +21,7 @@ export const GamesBound = z.discriminatedUnion('unit', [
 ])
 export type GamesBound = z.infer<typeof GamesBound>
 
-/**
- * Without a minimum it is the default one; without a maximum nobody is left
- * out.
- */
+/** Without a minimum it is the default one; without a maximum nobody is left out. */
 export const GamesFilter = z.object({
   min: GamesBound.optional(),
   max: GamesBound.optional(),

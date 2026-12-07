@@ -1,4 +1,4 @@
-/*
+/**
  * A small stable hash for tie-breaks. The domain has no randomness, and breaking
  * ties by id would always sit the same people out.
  */

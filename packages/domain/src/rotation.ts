@@ -89,7 +89,7 @@ export type NextMatch = {
   /**
    * The teams themselves changed (a mix, or a team made of the people
    * outside), as opposed to a team borrowing someone for one match: the
-   * board's teams follow. Never true while a side carries a loan.
+   * board's teams follow. A new team never does while a side carries a loan.
    */
   keepAsTeams: boolean
   entering: PlayerId[]
@@ -310,7 +310,7 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
   function known(ids: readonly PlayerId[]): BalancerPlayer[] {
     return ids.flatMap((id) => byId.get(id) ?? [])
   }
-  /** Who deserves a place most: rested longest, then played least, then a fair coin. */
+  /** Who deserves a place most, by `byTurn`. */
   const byPriority = byTurn(played)
   /** A coin that is the same on every device, and another one each time it is asked again. */
   function coin(id: PlayerId): number {
@@ -377,17 +377,17 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     : [...waiting.filter((id) => !hasTeam(id)), ...waiting.filter((id) => hasTeam(id))]
   /* Everyone who could make a team of the people with no team, the line first. */
   const line = [...outsiders, ...justPlayed]
-  /*
-   * Who takes a free place without being asked. The people outside, when who
-   * enters follows the line; then those who just played, when who leaves
-   * follows a criterion: the reverse of it says who plays on. Under "by hand"
-   * neither is chosen and the place stays open.
-   */
   /** Who gives a place first under the criterion; a goalkeeper last. */
   function leaversFirst(ids: readonly PlayerId[]): PlayerId[] {
     const sorted = [...ids].sort(byRank(leavesRank))
     return [...sorted.filter((id) => !isKeeper(id)), ...sorted.filter(isKeeper)]
   }
+  /*
+   * Who takes a free place without being asked. The people outside, unless
+   * who enters is "by hand"; then those who just played, unless who leaves is
+   * "by hand": the reverse of its criterion says who plays on. With both by
+   * hand the place stays open.
+   */
   const auto = [
     ...(enters === 'byHand' ? [] : outsiders),
     ...(leaves === 'byHand' ? [] : leaversFirst(justPlayed).reverse()),

@@ -87,7 +87,10 @@ export type PlayerDay = {
 /** What one player did over the period. */
 export type PlayerStats = {
   playerId: PlayerId
-  /** Occasions played: a match with them in it, or a goal in a pelada's total. */
+  /**
+   * Occasions played: on a match's lineup or in its log, marked present at a
+   * pelada, or a goal in a pelada's total.
+   */
   days: number
   /** Matches where a lineup puts them on the pitch. */
   games: number
@@ -189,9 +192,9 @@ export const comboSizes = [2, 3, 4] as const
 export type ComboSize = (typeof comboSizes)[number]
 
 /**
- * A few players on the same side, in id order. Larger squads are skipped for
- * quartets: a squad of more than `maxComboSquad` is a whole roster logged as
- * one side, not people choosing to play together.
+ * A few players on the same side, in id order. Trios and quartets skip a
+ * squad of more than `maxComboSquad`: that is a whole roster logged as one
+ * side, not people choosing to play together.
  */
 export type ComboStats = {
   players: readonly PlayerId[]

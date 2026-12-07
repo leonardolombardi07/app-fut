@@ -94,8 +94,8 @@ export type ReviewInput = {
    */
   over: boolean
   /**
-   * Whether lineups can be logged here, and so judged. A championship game
-   * takes its sides from the rosters at kick-off and has no lineup editor yet.
+   * Whether lineups are judged. A championship passes false: its games start
+   * from the rosters, and its game page asks for a side with nobody.
    */
   lineups?: boolean
 }

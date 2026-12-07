@@ -6,9 +6,9 @@ import { type Player } from './player'
  * A player's picture. Every photo is the same thing whatever it was made from
  * (a phone's camera, a webcam, a file): a square of `photoPixels` a side,
  * cropped and encoded by the client, so lists, cards and the court board never
- * crop; the API serves smaller copies of it (`photoWidths`). It belongs to the player, not to a group: their avatar is the
- * same in every group they play in. Bytes go through the file store; the
- * player row refers to the photo by id.
+ * crop; the API serves smaller copies of it (`photoWidths`). It belongs to the
+ * player, not to a group: their avatar is the same in every group they play in.
+ * Bytes go through the file store; the player row refers to the photo by id.
  */
 
 /** The side of every photo, in pixels: sharp on the largest avatar at 3x density. */

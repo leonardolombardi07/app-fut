@@ -77,7 +77,6 @@ export function suspensionsOf(
   const yellows = new Map<PlayerId, number>()
 
   playedOrder.forEach((match, index) => {
-    /* Cards stand even in a game that is replayed: they are conduct. */
     const cards = effectiveEvents(events.get(match.id) ?? none).flatMap((event) =>
       event.type === 'card' ? [event] : [],
     )

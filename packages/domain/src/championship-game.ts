@@ -4,7 +4,7 @@ import { type Match, type MatchEvent } from './match'
 
 /*
  * One championship game, before and after it is played: whether it may start
- * (its teams have people), and what resetting it takes back (C13.9, C13.11).
+ * (its teams have people), and what resetting it takes back.
  */
 
 /** Whether a game may start: both teams are in the championship and have people on them. */

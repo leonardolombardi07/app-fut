@@ -24,7 +24,7 @@ import { addDays, instantOf, zoned } from './zoned-time'
  * private event): a booking with no group.
  *
  * It points at what it is for (a pelada, a championship) and never the other
- * way: a pelada exists without one, as most do today.
+ * way: a pelada exists without one, as most do.
  */
 
 /** What a court is held for. */

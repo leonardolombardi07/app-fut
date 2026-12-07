@@ -41,8 +41,8 @@ export const AttributeChange = z.object({
   before: Attributes,
   after: Attributes,
   /**
-   * The save it was part of, when it was saved on purpose (a table's save, or
-   * one save of the old app). Each such line is a snapshot of its own; lines
+   * The save it was part of, when it was saved on purpose (a table's
+   * `saveAttributes`, or one imported save). One batch is one snapshot; lines
    * without one are live edits, grouped by time.
    */
   batchId: AttributeBatchId.optional(),

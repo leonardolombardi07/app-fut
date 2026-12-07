@@ -72,7 +72,7 @@ export type WeakFoot = z.infer<typeof WeakFoot>
 /** A first or last name as the person writes it. */
 export const PersonName = z.string().trim().min(1).max(40)
 
-/** The name the group calls someone by, e.g. "Rafa". Absent: their first name. */
+/** The name the group calls someone by, e.g. "Rafa". Absent: their full name (`displayName`). */
 export const DisplayName = z.string().trim().min(1).max(24)
 
 /** The letters and digits a person's code is made of: none that reads as another (no 0, O, 1 or I). */
@@ -166,7 +166,10 @@ export const Player = z.object({
    */
   position: Position.optional(),
   account: PlayerAccount,
-  /** Teens get restricted defaults: never discoverable, no charges in their name. */
+  /**
+   * A teen is never found or matched across groups, and their photo, age, height, weight
+   * and code are never asked or shown.
+   */
   ageBand: z.enum(['adult', 'teen']),
   /** Optional, and personal data: read it through `shownAge`, never on public pages. */
   birthDate: BirthDate.optional(),

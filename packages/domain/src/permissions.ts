@@ -19,7 +19,7 @@ export const actions = [
   /* Who to keep together or apart is sensitive: organizers only. */
   'ties.view',
   'ties.edit',
-  /* Who reviewed whom, with every score: organizers only, to answer for the reviews (section 26). */
+  /* Who reviewed whom, with every score: organizers only, to answer for them (architecture.md 26). */
   'reviews.view',
   'competition.manage',
   'call.manage',

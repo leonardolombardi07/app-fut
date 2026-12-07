@@ -10,7 +10,7 @@ import { maxReinforcements, type TeamSheet } from './session'
  * - for a whole pelada day or championship, on the team (`TeamSheet.reinforcements`,
  *   written by `changeTeams` or `changeCompetitionTeams`), copied into every match it plays;
  * - for one match, on that match: a championship game ahead keeps it in its plan
- *   (`MatchReinforcements`), and a match with sides in a lineup fix.
+ *   (`MatchReinforcements`), and a match with sides through `correctLineups`.
  * Who played is still read from the match alone (`sideStart`, `participantsOf`).
  */
 

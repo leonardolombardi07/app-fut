@@ -74,7 +74,7 @@ export type CallRole = z.infer<typeof CallRole>
 /**
  * Someone on a call for players. `pending` is a player asking, which the
  * organizer answers; `invited` is the group asking, which the player answers.
- * `withdrawn` is a request or a booking taken back, by either side: the spot
+ * `withdrawn` is a request or a booked place taken back, by either side: the spot
  * opens again.
  */
 export const PlayerApplication = z.object({
@@ -189,9 +189,9 @@ export const DayPeriod = z.enum(['morning', 'afternoon', 'evening'])
 export type DayPeriod = z.infer<typeof DayPeriod>
 
 /**
- * A player tells the network they are free to play. It is the only way an
- * organizer finds someone outside their groups, so being invited is opt-in.
- * Minors never post one.
+ * A player tells the network they are free to play. Besides a code they hand
+ * over (`reachOf`), it is the only way an organizer finds someone outside their
+ * groups, so being invited is opt-in. Minors never post one.
  */
 export const PlayerAvailability = z.object({
   id: AvailabilityId,

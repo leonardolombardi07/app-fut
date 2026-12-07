@@ -124,7 +124,7 @@ const formationsByOutfield: Record<number, readonly Formation[]> = {
   ],
 }
 
-/** Every way to put `count` players in `lines` lines, front-heavy last: [1,4], [2,3], ... */
+/** Every way to put `count` players in `lines` lines, the back line growing: [1,4], [2,3], ... */
 function compositions(count: number, lines: number): Formation[] {
   if (lines === 1) return count >= 1 && count <= maxLineWidth ? [[count]] : []
   const all: Formation[] = []
@@ -246,8 +246,9 @@ function depth(position: Position | undefined): number {
 
 /**
  * A lineup from people in priority order: the first who fit start, the rest sit
- * on the bench. The first goalkeeper takes the goal; without one somebody still
- * does, so nobody sits out because nobody likes playing in goal.
+ * on the bench. The first goalkeeper takes the goal; without one, the last
+ * starter does once the team is full, so nobody sits out because nobody likes
+ * playing in goal.
  */
 export function arrangeLineup(
   players: readonly { id: PlayerId; position: Position | undefined }[],

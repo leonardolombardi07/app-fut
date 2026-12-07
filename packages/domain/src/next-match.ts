@@ -12,7 +12,7 @@ import { TeamSheet } from './session'
  * It lives one match: the server deletes it when a match of the session starts.
  */
 
-/** The usual rules of a pelada, as the chips name them. */
+/** How this match changes, as the chips name them: a `RotationRule`, or a remix for one match. */
 export const NextRule = z.enum(['winnerStays', 'bothOut', 'rematch', 'remix'])
 export type NextRule = z.infer<typeof NextRule>
 
@@ -39,8 +39,9 @@ export const NextMatchPlan = z.object({
   picks: z.array(NextPick).max(22).optional(),
   out: z.array(PlayerId).max(40).optional(),
   /**
-   * How many times "sortear de novo" was tapped: it varies the coin of who
-   * leaves by draw, so every device lists the same people again.
+   * How many times "sortear de novo" was tapped: it varies the coin that
+   * draws lots at a criterion's cut (who leaves and who enters), the same on
+   * every device.
    */
   draw: z.number().int().min(0).max(99).optional(),
   /** This match's criterion for who gives a place. Absent: the day's (`RotationRules.leaves`). */

@@ -223,7 +223,7 @@ export type FormGame = {
 
 type Game = { match: Match; result: Result }
 
-/*
+/**
  * When a game was played, for its place in a team's form: the clock where
  * there is one, then the schedule, then the round. Callers pass games in
  * whatever order they keep them.
@@ -262,13 +262,13 @@ function emptyRow(teamId: TeamId, adjustment: number, withdrawn: boolean): Table
   }
 }
 
+/** What a table counts points by: a draw's points, or a shoot-out's when the stage has them. */
+type PointRules = Pick<TableStage, 'points' | 'shootout'>
+
 /**
  * Rows of a set of teams from their games. A game counts for each of its
  * teams that is in the set: paired groups count games against the other group.
  */
-/** What a table counts points by: a draw's points, or a shoot-out's when the stage has them. */
-type PointRules = Pick<TableStage, 'points' | 'shootout'>
-
 function tally(
   teamIds: readonly TeamId[],
   games: readonly Game[],
@@ -423,8 +423,8 @@ function criterionKey(
 
 /**
  * The table of a set of teams from their games: points, then the stage's
- * tiebreakers in order. What nothing separates keeps registration order and
- * is marked `tied`. Withdrawn teams are listed last.
+ * tiebreakers in order. What nothing separates keeps the order of `teamIds`
+ * and is marked `tied`. Withdrawn teams are listed last.
  */
 export function tableOf(
   teamIds: readonly TeamId[],
@@ -735,7 +735,7 @@ function settleTie(
     const winner = aggregate.home > aggregate.away ? home : away
     return { ...settled, winner, loser: winner === home ? away : home }
   }
-  /* Level: the last leg's shoot-out or call first, even under "the better seed" (decision 11). */
+  /* Level: the last leg's shoot-out or call first, even under "the better seed". */
   const last = tie.legs.at(-1)
   const decider = last
     ? matchResultOf(last, context.events.get(last.id) ?? noEvents, { level: true }).decider
@@ -1560,7 +1560,7 @@ function championOf(stages: readonly StageState[]): TeamId | undefined {
 export type Reconciliation = {
   /** Fixtures that have no game yet. */
   create: Match[]
-  /** Unplayed knockout games whose teams changed because an earlier result did. */
+  /** Unplayed engine-paired games (brackets, Swiss) whose teams changed with an earlier result. */
   repair: Match[]
   /** Unplayed engine games the format no longer wants, set aside so they can come back. */
   shelve: Match[]
@@ -1615,7 +1615,7 @@ export function reconcile(
       }
       continue
     }
-    /* A league game re-paired by hand is the organizer's choice: it stays. */
+    /* A league or group game re-paired by hand is the organizer's choice: it stays. */
     if (
       !paired.has(fixture.stageId) &&
       games.some((match) => !isReplayed(events.get(match.id) ?? noEvents))

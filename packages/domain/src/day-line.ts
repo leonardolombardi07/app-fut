@@ -21,8 +21,8 @@ import { type TeamSheet } from './session'
  * The day's line: who is on the pitch, who comes in next and who is outside,
  * in the order they deserve a place (architecture.md section 18, "The day's
  * line"). All of it is read from the matches' own sides and the board of now;
- * nothing here is stored. On a day with no lineups (score only) none of it
- * exists and every function returns empty.
+ * nothing here is stored. On a day with no lineups (score only) there is no
+ * line: `dayLine` and `teamLine` return empty.
  */
 
 export type Activity = {
