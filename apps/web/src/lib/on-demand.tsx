@@ -1,4 +1,5 @@
 import { lazy, useState, type ComponentType } from 'react'
+import { reloadForNewBuild } from './stale-build'
 
 /**
  * A component whose code loads on demand, with a way to fetch it ahead.
@@ -13,10 +14,22 @@ export function onDemand<Props extends object>(load: () => Promise<ComponentType
   let loaded: ComponentType<Props> | undefined
   let loading: Promise<{ default: ComponentType<Props> }> | undefined
   function start() {
-    loading ??= load().then((component) => {
-      loaded = component
-      return { default: component }
-    })
+    loading ??= load().then(
+      (component) => {
+        loaded = component
+        return { default: component }
+      },
+      (error: unknown) => {
+        /*
+         * Not kept: a fetch ahead that failed (no signal for a moment) must not
+         * leave the piece broken for good. Code missing after a deploy loads
+         * the page again instead.
+         */
+        loading = undefined
+        reloadForNewBuild()
+        throw error
+      },
+    )
     return loading
   }
   const Lazy = lazy(start)
@@ -27,7 +40,7 @@ export function onDemand<Props extends object>(load: () => Promise<ComponentType
   }
   /** Fetches the code now. Safe to call often. */
   function preload(): void {
-    void start()
+    start().catch(() => undefined)
   }
   return { Component: OnDemand, preload }
 }
