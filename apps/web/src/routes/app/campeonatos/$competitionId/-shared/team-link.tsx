@@ -1,12 +1,32 @@
-import { type Competition, type GroupId, type TeamId } from '@repo/domain'
+import { type Competition, type GroupId, type Standing, type TeamId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { type ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import { useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 
 /** Underlined on hover, outlined on focus: a name that leads to its page. */
 export const teamLinkClass =
   'rounded-md underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
+
+/**
+ * The viewer's standing in a championship's group, read once by the screen.
+ * A table or list names many teams: without it every link mounted a live
+ * query of the group's memberships of its own.
+ */
+const LinkStanding = createContext<{ groupId: GroupId; standing: Standing } | undefined>(undefined)
+
+/** Reads the viewer's standing once for every team link inside. */
+export function TeamLinksStanding({
+  groupId,
+  children,
+}: {
+  groupId: GroupId
+  children: ReactNode
+}) {
+  const viewer = useViewer()
+  const { standing } = useStanding(groupId, viewer.playerId)
+  return <LinkStanding value={{ groupId, standing }}>{children}</LinkStanding>
+}
 
 type Props = {
   competition: Competition
@@ -32,16 +52,27 @@ export function TeamLink(props: Props) {
   return <GroupTeamLink {...props} groupId={competition.groupId} />
 }
 
-function GroupTeamLink({
+function GroupTeamLink(props: Props & { groupId: GroupId }) {
+  const known = use(LinkStanding)
+  if (known?.groupId === props.groupId) return <LinkFor {...props} standing={known.standing} />
+  return <StandingTeamLink {...props} />
+}
+
+/** Outside a championship screen: the link reads the standing itself. */
+function StandingTeamLink(props: Props & { groupId: GroupId }) {
+  const viewer = useViewer()
+  const { standing } = useStanding(props.groupId, viewer.playerId)
+  return <LinkFor {...props} standing={standing} />
+}
+
+function LinkFor({
   competition,
-  groupId,
   teamId,
   className,
   children,
   testId,
-}: Props & { groupId: GroupId }) {
-  const viewer = useViewer()
-  const { standing } = useStanding(groupId, viewer.playerId)
+  standing,
+}: Props & { standing: Standing }) {
   if (standing === 'outsider') return <span className={className}>{children}</span>
   return (
     <Link
