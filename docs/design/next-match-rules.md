@@ -1,6 +1,6 @@
 # Who plays the next match: rules, "Entra" and "Sai"
 
-Design proposal, 2026-12-06. Nothing here is built. It follows `docs/design/dynamic-teams.md` (built 2026-12-05) and amends it and architecture.md section 18 only where section 4 below says so. It is written against the code as it stands: `packages/domain/src/next-match.ts`, `rotation.ts`, `day-line.ts`, and `apps/web/src/routes/app/pelada/$sessionId/-shared/next-match/`.
+**Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Its section 8 holds the product owner's answers, which win over its recommendations. The panel of section 5 was later replaced by the card and full-screen step of `day-teams.md` section 2; 5.4 still describes how a formation takes who comes in.
 
 It answers four pieces of feedback from the product owner, after testing:
 
@@ -447,30 +447,6 @@ New ids, all in `next-match.ts` under a new comment ("Rules, Sai and Entra"), pr
 
 - Panel: `nextMatch.leaves` "Sai", `nextMatch.leaves.count` "Sai ({count})", `nextMatch.enters` "Entra", `nextMatch.enters.count` "Entra ({count})", `nextMatch.leaves.owed` "{count, plural, one {falta #} other {faltam #}} do {team}", `nextMatch.enters.owed` "escolha {count}", `nextMatch.leaves.by.mostPlayed` "quem jogou mais", `nextMatch.leaves.by.random` "sorteio", `nextMatch.leaves.again` "Sortear de novo", `nextMatch.start.leaves` "Escolha quem sai ({count})", `nextMatch.start.stays` "Empate: quem fica?", `nextMatch.draw.coin` "Sortear", `nextMatch.keeper.none` "Sem goleiro", `nextMatch.keeper.pick` "Quem vai pro gol?", `nextMatch.row.out` "{name}, tirar da partida", `nextMatch.row.back` "{name}, voltar pro time", `nextMatch.row.in` "{name}, entrar na partida", `nextMatch.whichSide` "Entra em qual time?", `nextMatch.view.list` "Lista", `nextMatch.view.pitch` "Campo", `nextMatch.rules.open` "Regras do rodízio", `nextMatch.note.winLimit`, `nextMatch.note.draw.longer` "Empate: sai quem estava há mais tempo", `nextMatch.note.draw.newer` "Empate: sai quem entrou por último", `nextMatch.note.oneTeam` "Só um time de fora: quem ganhou fica".
 - Settings: `rotation.title` "Rodízio", `rotation.about` "Sobre o rodízio", `rotation.about.text`, `rotation.followGroup` "Seguir as regras do grupo", and for each rule its label, its options and its help (`rotation.rule`, `rotation.rule.winnerStays`, `rotation.rule.bothOut`, `rotation.rule.rematch`, `rotation.rule.help`; the same shape for `rotation.draw.*`, `rotation.winLimit.*`, `rotation.leaves.*`, `rotation.enters.*`), with the texts of 3.1 and 3.5. The pelada's settings tab label is `rules.section.rotation` beside the three that exist.
-
-## 6. Build plan
-
-One session, in this order; each step leaves `pnpm check` passing. No tests are written (AGENTS.md) and no undo or redo is recorded for anything here: where today's code records it for `planNextMatch` or a start, this build leaves that as it finds it and adds none (its removal is another session's work). `pelada/` is `apps/web/src/routes/app/pelada/$sessionId/`.
-
-| Step | What | Files |
-| --- | --- | --- |
-| **1. Rules in the domain** | `RotationRules`, `defaultRotationRules`, `rotationRulesOf(session, group)`; `Group.rotation?`, `Session.rotation?`; `NextMatchPlan.draw?` (and `isEmptyNextPlan`) | `packages/domain/src/rotation-rules.ts` (new), `group.ts`, `session.ts`, `next-match.ts`, `index.ts` |
-| **2. The resolver** | `proposeNextMatches` and `resolveNext` take `rules`: default option by rule, draw rule, win limit, `enters` and `leaves` split, partial exchange keeps the shirt, `rematch` with people outside, three results while live; `needs`, `notes`, `changes`, `startable` on `NextPreview`; the stable coin with `plan.draw`; `habitOf` no longer read | `packages/domain/src/rotation.ts`, `day-line.ts` (`habitOf` removed if unused, a `mostPlayed` comparator beside `byTurn`) |
-| **3. Positions** | `substituteInto`, the goal first, the keeper need | `packages/domain/src/lineup.ts`, `rotation.ts` |
-| **4. Contract and mock** | `setGroupDefaults` and `setSessionRules` gain `rotation`; handlers store it (`null` on the session clears it); `pnpm --filter @repo/api-client generate` | `packages/domain/src/contract.ts`, `packages/mocks/src/backend.ts`, `packages/api-client` (generated) |
-| **5. Data layer** | the two wrappers pass `rotation` through (confirmed writes, through `send`); a `useRotationRules(sessionId)` read hook (`useReady` on sessions and groups first); `useMatchUp` passes the rules to the resolver, exposes `needs`, `notes`, `changes`, `startable` in place of `hint`, and gains `leave(playerId)`, `comeIn(playerId, side?)`, `drawAgain()`, `decideDraw(teamId | 'coin')` over the existing plan writes | `apps/web/src/lib/data/commands.ts`, `queries.ts`, `index.ts`; `pelada/-shared/match-up/use-match-up.ts`, `use-live-match-up.ts` |
-| **6. The panel** | "Sai" and "Entra" rows, tap to leave and to enter, need counts, notes, the draw's chips, the keeper mark, the small pitch and its toggle, the wide three-column layout, the cog; `FillPlace` loses "reforço", gains the long-press entry; the start buttons of the three hosts read `startable` and the need's label | `pelada/-shared/next-match/next-match-panel.tsx`, `fill-place.tsx`, `outside-line.tsx`, `option-label.ts`, new `change-rows.tsx` and `side-pitch.tsx` in the same folder; the three hosts' start buttons: `pelada/campo/-index/play-step.tsx`, `pelada/-shared/next-match/next-row.tsx`, `pelada/-shared/team-editor/day-board.tsx` |
-| **7. The settings** | the "Rodízio" block for the group; the "Rodízio" part of the pelada's sheet with "Seguir as regras do grupo"; one shared form body for the five controls | `apps/web/src/routes/app/-shared/rotation-rules-fields.tsx` (new, used by both), `grupo/$groupId/sobre/-index/how-we-play.tsx`, `pelada/-shared/settings/settings-sheet.tsx`, `settings-section.ts` |
-| **8. Words** | the table of 5.7: ids renamed, deleted and added; `CallOut` loses `ifWins` and `lent`; `match-up-picker.tsx` keeps its own ids | `packages/i18n/src/messages/pt-BR/next-match.ts`, `board.ts`, `pelada.ts`; `pelada/-shared/next-match/next-row.tsx`, `day-strip.tsx` |
-| **9. Record and look** | architecture.md section 18 ("The next match is a plan": the rules, the diff of section 4; "Defaults": the rules follow the group; the rejected line rewritten), the glossary (rotation rules, Entra, Sai); then the app at 360, 768, 1280 and 1920, with Times' side panel open, walking scenarios A, B, C, D and E on the seed | `docs/architecture.md` |
-
-If one session runs short, steps 1 to 6 and 8 are the feedback itself; step 7 can ship after, with the defaults in force until then (they already change the behaviour: nobody preselected to leave, a draw asks).
-
-Risks worth knowing before the build:
-
-- The wave 11 notes say none of the next-match screens was ever seen in a browser. This build should expect to fix layout it did not write.
-- `use-match-up.ts` is 672 lines and serves both the live panel and the record sheets. The record sheets must keep their behaviour ("never guess a lineup", their own unshared state): they pass the default rules with `enters` and `leaves` by hand and ignore `needs`.
-- The seed's past sessions and any saved browser data have no `rotation`: they must read as the defaults, with no upgrade step.
 
 ## 7. Open questions
 

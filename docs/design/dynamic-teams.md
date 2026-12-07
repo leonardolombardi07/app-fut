@@ -1,6 +1,6 @@
 # Teams that change during the day (C10.7)
 
-Design proposal, 2026-12-05. Nothing here is built. It is written against `main` at `ed6d88f` and against architecture.md sections 11, 18 and 19, which it amends only where section 3 says so.
+**Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Later designs changed parts of it: `next-match-rules.md` (the rules and the words "Entra" and "Sai") and `day-teams.md` (the full-screen step, team drafts).
 
 ## The proposal in short
 
@@ -37,36 +37,6 @@ From most to least common. "Size" is the day's players per team. The names are t
 **S11. Teams never change.** Two fixed teams, one or several matches. Or a day with only a total. This is the case that must not get harder.
 
 Not in this proposal: two matches at the same time on two courts (the backend refuses a second live match per session today; see the open questions).
-
-## 2. What the app does today, and where it falls short
-
-What exists is a good base, and most of the gap is in what is shown and when, not in what is stored.
-
-- **Model**: `SessionTeam` (mutable, the board) and `MatchSide` (a copy at kick-off). Stats, recap, table and affinity read `sideStart`, `sideNow` and `participantsOf` only. This already represents every scenario above correctly once the right lineup reaches `startSessionMatch`.
-- **Rotation** (`rotation.ts`): `proposeNextMatches` gives "X fica", "Saem os dois", "Misturar tudo", "Mesmos times", plus "Escolher times", "Times da partida N" and "Só o placar" in the picker. Priority is rested longest, then played least, then a stable coin.
-- **Screens**: the proposals live in `useMatchUp`, used by Dia do jogo's step 3 (`play-step.tsx`) and by the record sheets. Times (`BoardEditor`) knows nothing about matches.
-- **Reforcos**: a mark for the day on the team, or for one match through a lineup fix, asked from the match page after it started.
-
-| Scenario | What happens today | Shortfall |
-| --- | --- | --- |
-| S1 short team (4 of 6) | "Azul fica" tops Verde up from the people outside, then from the losers, by priority. `keepAsTeams` is false, so the board is untouched. | Works by luck, invisibly. Who was borrowed is not marked (section 18 lists this as not built). Choosing which two means "Ajustar escalação", a full lineup editor. Nothing says "Verde, faltam 2" before the whistle. If Verde then wins and stays, Laranja comes back short of its own two and silently borrows two of Azul. |
-| S1 very short team (2 of 6) | A team under half size is not a challenger: the side coming in takes the **loser's** id, name and shirt, filled with Verde's two and four losers, with `keepAsTeams: true`, so `teamsFollow` rewrites the board: Verde's column is emptied and Laranja's becomes the new mix. | The board is silently rewritten and the day's table credits "Laranja" with a match that Verde's people think they played as Verde. |
-| S2 winner stays | One tap, correct. | Only visible after "Encerrar jogo", only on the device at the pitch, only in Dia do jogo. Nobody else can see who is next. No streak hint for "won twice, leaves". |
-| S3 people outside | "X fica" with no rested team builds the other side from the line and the losers, as the loser's team, `keepAsTeams: true`. | Right people, but the board churns every match, and who is outside (and for how long) is shown nowhere. |
-| S4 late arrival | Marked present, they join the pool with zero games, so they are first in line. | Nothing shows that. On Times they are one more card among the people waiting. |
-| S5 leaves or hurt | Marked absent: dropped from proposals. Mid-match: the substitution sheet. | A substitute from outside the side's squad is not marked as borrowed. |
-| S6 picks by name | "Ajustar escalação" (lineup editor, drag or tap). | Slow at the pitch: a full editor for "these two instead of those two". |
-| S7 redraw | "Misturar tudo" (balanced, `keepAsTeams: true`), or the board's own generate. | Fine. The day's table then mixes the records of teams that no longer mean anything. |
-| S8 one swap | A board move, then "Mesmos times" (which re-reads the last match's sides, not the board). | The rematch ignores the swap just made on the board; it must be redone in "Ajustar escalação". |
-| S9 goalkeepers | A shared goalkeeper plays for the first side picked. `topUp` adds a keeper if a side has none. | Acceptable; not part of this work. |
-| S10 afterwards | Record sheets default to "Só o placar" after a rotation, on purpose. | Fine; unchanged. |
-| S11 never change | Suggestion, "use these", play. | Fine; must stay so. |
-
-Three structural gaps sit under that table:
-
-1. **The next match is not data.** It cannot be prepared during the live match (the screen shows either the match or the setup), it is lost on reload, a second organizer cannot see or change it, players cannot see it, and Times cannot show it.
-2. **Times has no clock.** The board is a picture of "now" with no idea of who is on the pitch, who just played, or who is next. On a dynamic day that is the main thing the organizer is looking for.
-3. **Borrowing is implicit.** The app already does it, but cannot say it: not before, not during, not afterwards.
 
 ## 3. The proposed model
 
@@ -377,23 +347,6 @@ Between matches, three columns by the room the step gets: the last match, the ne
 3. **Per-match lineups as the only source, dropping session teams on dynamic days.** The day would be a pool of people and each match draws from it. Simple model, and right for S3 and S7. Rejected: most days have named teams people identify with (S1, S2, S6, S8, S11), the board, team pages, shirts and the day's table all hang on them, and it would need a mode switch per day, which section 18 refuses.
 
 A configurable house rule on the group ("winner stays, at most 2 wins, loser gives 2") is not a fourth: section 18 already rejected it, and 3.3 says why the plan is not that.
-
-## 7. Build plan
-
-Step 0 changes no contract and can be approved and shipped alone. After step 1 lands, steps 2, 3 and 4 run in parallel: they share only what steps 0 and 1 created, and each owns its files. In the table, `app/` is `apps/web/src/routes/app/`, `shared/` is `apps/web/src/routes/app/-shared/` (pelada and championship) and `pelada/` is `apps/web/src/routes/app/pelada/$sessionId/`.
-
-Two files every step would touch, and how they do not collide: **messages** go in one new area file per step in `packages/i18n` (`next-match.ts` from step 0, then ids prefixed `nextRow.`, `dayStrip.` and `dayLine.` added by steps 2, 3 and 4 at the end of it, each under its own comment), and **`docs/architecture.md`** is written once, by step 1 for the model and by the coordinator after the merge for the screens, never by steps 2 to 4. Each session leaves a `w11-<stream>-shared-files.md` note in the shared notes folder, as the earlier waves did.
-
-| Step | What | Files | Depends on |
-| --- | --- | --- | --- |
-| **0. Derived line and the shared panel, device-only** | `day-line.ts` (`dayLine`, `teamLine`, `teamStory`, `streakOf`, `habitOf`); the eight changes to the proposals (3.3); `-shared/next-match/` (`DayStrip`, `NextMatchPanel`, `FillPlace`) driven by `useMatchUp`'s local state as today; Dia do jogo's between-matches screen rebuilt on it. | `packages/domain/src/day-line.ts` (new), `rotation.ts`, `index.ts`; `pelada/-shared/next-match/*` (new); `pelada/-shared/match-up/use-match-up.ts`, `match-up-picker.tsx` (kept for the record sheets' `select` layout, chips layout removed); `pelada/campo/-index/play-step.tsx`; `packages/i18n` (`next-match.ts`, new); catalog entry if a `components/ui` primitive is added (a player chip row, if C10.6.1 has not already made one) | C10.6.1 merged (chip rows), C10.4.6 merged (board edits work) |
-| **1. The plan is data** | `NextMatchPlan`, `resolveNext` with open places; `planNextMatch`; `startSessionMatch` clears; the reforco check; mock handler; collection, `useNextMatch` read hook (`useReady` first), wrapper with `reversible`, start's undo puts the plan back; `useMatchUp` reads and writes the plan instead of `useState` for live mode. | `packages/domain/src/next-match.ts` (new), `rotation.ts`, `contract.ts`, `index.ts`; `packages/mocks/src/backend.ts` (+ storage of the new resource); `packages/api-client` (generate); `apps/web/src/lib/data/collections.ts`, `queries.ts`, `commands.ts`, `index.ts`; `pelada/-shared/match-up/use-match-up.ts`; `docs/architecture.md` (sections 18 and 19) | 0 |
-| **2. Dia do jogo during a match** | The "Próxima" row under "Encerrar jogo" and its sheet; the wide layout of 4.4 (last, next, line); the hint line; players' own call-out. | `pelada/campo/-index/play-step.tsx`, `live-match.tsx`; `pelada/-shared/next-match/next-row.tsx` (new) | 1 |
-| **3. Times** | The strip above the board; the panel in the side panel slot (sheet on phones); column marks (jogando, próximo, fora há N), lent-out cards, the waiting column in line order, "Jogos hoje" card fact; starting from Times. | `pelada/-shared/team-editor/team-editor.tsx`, `pelada/times/index.tsx`, `pelada/campo/-index/teams-step.tsx`; `shared/team-editor/board-editor.tsx` (two slots: `above`, column `status`), `shared/team-board/team-header.tsx`, `player-card.tsx`, `card-display.ts` | 1; C10.4.1 merged (side panel slot) |
-| **4. Reads** | `dayTable.stable` and the players' table leading on unstable days; "Ao longo do dia" on the team page; the strip read-only on the overview; "Próxima" on `/placar`. | `packages/domain/src/stats.ts`; `pelada/-shared/day-table.tsx`, `pelada/-index/day-cards.tsx`, `pelada/resenha/index.tsx`, `pelada/times/$teamId/-index/team-matches.tsx`, `pelada/placar/index.tsx` | 1 (the overview strip and placar); the rest only 0 |
-| **5. Record** | architecture.md: section 18 ("The next match is a proposal" rewritten; "Reforcos": the loan at kick-off moves from "Not built" to the table; the day's table), section 19 (the new row; the optimistic list), the glossary (line, plan, loan). `docs/roadmap.md` by the coordinator. | `docs/architecture.md` | the model with step 1; the screens once, after steps 2 to 4 merge |
-
-Each step ends with `pnpm check` and a look at 360, 768, 1280 and 1920, with the side panel open on Times. No tests are written (AGENTS.md). The proposals have still never been tried at a real pelada (the roadmap's open item); step 0 is the right moment.
 
 ## 8. Open questions
 
