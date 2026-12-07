@@ -35,7 +35,7 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 
 ### Not built (product)
 
-- Merging two profiles of one person; a per-group display name (architecture.md section 6, "Known gaps").
+- Merging two profiles of one person; a per-group display name (architecture.md section 6, "One person, many groups").
 - Closing a pelada's best-of poll (no command), so new days never crown anyone.
 - Two matches at once in one session; reordering matches entered afterwards.
 - Moments feed no statistic (saves per keeper, chances missed).
