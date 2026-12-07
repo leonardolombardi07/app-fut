@@ -49,7 +49,6 @@ export function readHex(text: string): string | undefined {
   return undefined
 }
 
-/** One channel of rgb: a whole number from 0 to 255. */
 function readChannel(text: string): number | undefined {
   if (!/^\d{1,3}$/.test(text)) return undefined
   const channel = Number(text)
@@ -90,28 +89,19 @@ function vars(entries: [string, string][]): CSSProperties {
 export type ColourPreset = { label: string; hex: string }
 
 type Labels = {
-  /** The area of shades: "Tom". */
   area: string
-  /** "Saturação {s}%, brilho {v}%" for the area's current place. */
   areaValue: (saturation: number, value: number) => string
   hue: string
-  /** The field a colour is typed in: "Escreva a cor". */
   typed: string
   /** Behind the field's "?": what it reads. */
   typedHelp: string
   /** Under the field, for text that is no colour. */
   typedInvalid: string
-  /** The preview's name, for the colour it read: "Cor lida: #1a2b3c". */
   typedPreview: (hex: string) => string
   presets: string
 }
 
-/**
- * A colour picked by hand: a field of shades, a hue slider, a few presets and,
- * under them, the colour typed as hex, rgb or a name, beside a preview of what
- * it reads. Every movement reports the colour as `#rrggbb`; whoever saves it
- * decides when the hand has rested.
- */
+/** Every movement reports the colour; whoever saves it decides when the hand has rested. */
 export function ColourPicker({
   value,
   onChange,
@@ -286,7 +276,6 @@ export function ColourPicker({
               report(hex)
             }}
             onBlur={() => {
-              /* Text that reads as nothing goes back to the colour in use. */
               if (invalid) setText(value)
             }}
           />

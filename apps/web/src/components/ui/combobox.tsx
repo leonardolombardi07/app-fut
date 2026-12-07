@@ -5,19 +5,15 @@ import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { Chrome, control, type FieldChrome } from './field'
 
-/** One choice. `group` heads a section of the list; options of a group stay together. */
 export type ComboboxOption<Value extends string> = {
   value: Value
   label: string
   group?: string
-  /** Drawn before the label; decorative, so the label must say it all. */
+  /** Decorative, so the label must say it all. */
   icon?: ReactNode
-  /**
-   * A larger picture before the label, such as an avatar; shown on the field
-   * too once chosen. Decorative.
-   */
+  /** Such as an avatar; shown on the field too once chosen. Decorative. */
   media?: ReactNode
-  /** Short facts after the label, such as a position and a score. Searched like the label. */
+  /** Searched like the label. */
   detail?: string
   disabled?: boolean
 }
@@ -43,7 +39,6 @@ function searchTextOf<Value extends string>(option: ComboboxOption<Value>): stri
   return [option.group, option.label, option.detail].filter((part) => part !== undefined).join(' ')
 }
 
-/** A key that types a character, as opposed to a shortcut or a navigation key. */
 function isTyping(event: KeyboardEvent): boolean {
   return (
     event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey
@@ -63,17 +58,15 @@ type PickerProps<Value extends string> = {
   value: Value | undefined
   onValueChange: (value: Value) => void
   disabled: boolean
-  /** Names the search box: "Buscar em {searchLabel}". */
   searchLabel: string
   testId: string | undefined
-  /** `anchor` matches the field's width; `menu` fits a list opened from a small button. */
+  /** `anchor` matches the field's width. */
   width: 'anchor' | 'menu'
   align: 'start' | 'center' | 'end'
-  /** Renders the trigger. It must pass `onKeyDown` on, so typing on it starts the search. */
+  /** It must pass `onKeyDown` on, so typing on it starts the search. */
   trigger: (onKeyDown: (event: KeyboardEvent) => void) => ReactNode
 }
 
-/** The list with its search, shared by the field and the button forms. */
 function Picker<Value extends string>({
   options,
   value,
@@ -90,10 +83,7 @@ function Picker<Value extends string>({
   const grouped = options.some((option) => option.group !== undefined)
   const items = grouped ? sectionsOf(options) : options
   const selected = options.find((option) => option.value === value) ?? null
-  /*
-   * Open and query are held here so a letter typed on the closed trigger
-   * starts the search, as a native select jumps to it.
-   */
+  /* Held here so a letter typed on the closed trigger starts the search. */
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -127,11 +117,7 @@ function Picker<Value extends string>({
         setOpen(true)
       })}
       <BaseCombobox.Portal>
-        {/*
-         * The room left beside the field caps the positioner, and the popup
-         * shrinks into it: a cap on the popup alone is replaced by `md:max-h-96`,
-         * and the list then runs off the screen with its search.
-         */}
+        {/* The room left caps the positioner: on the popup, `md:max-h-96` would replace it. */}
         <BaseCombobox.Positioner
           sideOffset={6}
           align={align}
@@ -225,12 +211,7 @@ function Item<Value extends string>({
   )
 }
 
-/**
- * Choose one of a known set. It looks like a field; the list it opens has a
- * search box, so a long list is found by typing. "None" is an option the
- * caller adds with a value of its own, never an empty field: a value is
- * always chosen.
- */
+/** "None" is an option the caller adds with a value of its own, never an empty field. */
 export function Combobox<Value extends string>({
   label,
   hint,
@@ -246,11 +227,9 @@ export function Combobox<Value extends string>({
   'data-testid': testId,
 }: FieldChrome & {
   options: readonly ComboboxOption<Value>[]
-  /** The chosen value. `undefined` shows the placeholder until something is chosen. */
   value: Value | undefined
   onValueChange: (value: Value) => void
   disabled?: boolean
-  /** Shown while nothing is chosen. */
   placeholder?: string
   className?: string
   'data-testid'?: string
@@ -316,11 +295,7 @@ export function Combobox<Value extends string>({
   )
 }
 
-/**
- * The same searchable list, opened from a button of the caller's, such as a
- * filter chip. With `value` left `undefined` it is a list of actions: each
- * choice runs `onValueChange` and nothing stays checked.
- */
+/** With `value` left `undefined` it is a list of actions: nothing stays checked. */
 export function ComboboxMenu<Value extends string>({
   trigger,
   label,
@@ -331,9 +306,8 @@ export function ComboboxMenu<Value extends string>({
   disabled = false,
   testId,
 }: {
-  /** The control that opens it. It receives the trigger props. */
   trigger: ReactElement<Record<string, unknown>>
-  /** What is being chosen, for the search box's name. */
+  /** For the search box's name. */
   label: string
   options: readonly ComboboxOption<Value>[]
   value: Value | undefined

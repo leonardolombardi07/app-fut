@@ -6,11 +6,6 @@ import { IconButton } from './icon-button'
 
 type Ends = { start: boolean; end: boolean }
 
-/**
- * Where a row that scrolls sideways stands: at its start, at its end, both
- * when it all fits. Measured on scroll and whenever the row or what is in it
- * changes size, so the arrows come and go with the content.
- */
 function useEnds(strip: HTMLElement | null): Ends {
   const [ends, setEnds] = useState<Ends>({ start: true, end: true })
   useEffect(() => {
@@ -43,14 +38,9 @@ function useEnds(strip: HTMLElement | null): Ends {
 }
 
 /**
- * The < and > of a row that scrolls sideways (a `scroll-strip`), for a mouse
- * from tablet width up: a phone swipes. Put it anywhere inside the row, as a
- * child: the arrows stick to the row's ends and show only while there is more
- * that way.
- *
- * A keyboard tabs through the items, which scroll into view, so the arrows
- * are left out of the tab order and hidden from screen readers. Not inside a
- * list (`ul`), whose children must be items.
+ * Put it anywhere inside a `scroll-strip`, as a child; not inside a list
+ * (`ul`), whose children must be items. A keyboard tabs through the items,
+ * so the arrows are left out of the tab order and hidden from screen readers.
  */
 export function StripArrows() {
   const intl = useIntl()
@@ -71,7 +61,7 @@ export function StripArrows() {
     })
   }
 
-  /* Zero wide and sticky at each end: the arrow hangs over the row's edge, above the items. */
+  /* Zero wide and sticky: the arrow hangs over the row's edge, above the items. */
   const edge = 'sticky z-10 hidden w-0 shrink-0 self-stretch'
   const arrow = 'absolute top-1/2 size-8 -translate-y-1/2 border border-border bg-surface shadow-sm'
   return (

@@ -3,23 +3,20 @@ import { cn } from '@/lib/cn'
 import { FieldHelp, RequiredMark } from './field'
 
 type SegmentedProps<Value extends string> = {
-  /** Names the choice: for assistive technology only, unless `showLabel`. */
+  /** For assistive technology only, unless `showLabel`. */
   label: string
-  /** Shows the label above the options, as a field's label. */
   showLabel?: boolean
-  /** An explanation behind a "?" beside the shown label. */
   help?: string
-  /** Marks the shown label as required: the form cannot be sent without a choice. */
   required?: boolean
-  /** Options cannot be changed; the label's "?" still opens. */
+  /** The label's "?" still opens. */
   disabled?: boolean
   value: Value
   onValueChange: (value: Value) => void
-  /** `media` sits before the label and is decorative: the label alone names the option. */
+  /** `media` is decorative: the label alone names the option. */
   options: readonly { value: Value; label: string; media?: ReactNode }[]
 }
 
-/** Pick one of a few options that fit on one line. Native radios underneath. */
+/** Native radios underneath. */
 export function Segmented<Value extends string>({
   label,
   showLabel = false,

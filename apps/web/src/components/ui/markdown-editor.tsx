@@ -9,14 +9,9 @@ import { TabPanel, Tabs } from './tabs'
 
 type Mode = 'write' | 'preview'
 
-/** How a toolbar button changes the selection. */
 type Format = { kind: 'wrap'; mark: string } | { kind: 'line'; prefix: string } | { kind: 'link' }
 
-/**
- * Writes Markdown (architecture.md 23 "Markdown"): a text area with a few
- * formatting buttons, and a preview of exactly what will show. Plain text is
- * always fine; the syntax is a help, never a requirement.
- */
+/** Writes Markdown (architecture.md 23 "Markdown"). */
 export function MarkdownEditor({
   label,
   value,
@@ -31,13 +26,10 @@ export function MarkdownEditor({
   label: string
   value: string
   onValueChange: (value: string) => void
-  /** The most characters it accepts; a counter shows near the end. */
+  /** A counter shows near the end. */
   maxLength: number
   placeholder?: string
-  /**
-   * Shown under the field, for what people must read first. The syntax help
-   * sits behind the label's "?".
-   */
+  /** For what people must read first. The syntax help sits behind the label's "?". */
   hint?: string
   error?: string
   rows?: number

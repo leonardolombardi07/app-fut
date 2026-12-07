@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn'
 import { Tooltip } from './tooltip'
 
 type IconButtonProps = Omit<ComponentProps<'button'>, 'aria-label' | 'children'> & {
-  /** Names the action. Used as the accessible name and as the tooltip. */
+  /** The accessible name and the tooltip. */
   label: string
   children: ReactNode
   tone?: 'default' | 'onStage'
@@ -11,7 +11,6 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'aria-label' | 'children'>
   tooltip?: boolean
 }
 
-/** A button that shows only an icon. The label is required, never optional. */
 export function IconButton({
   label,
   children,

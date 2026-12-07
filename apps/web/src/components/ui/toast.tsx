@@ -5,11 +5,10 @@ import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
 
 /*
- * Where a toast sits: at the top of whatever the person is working in, centred
- * on it (architecture.md 19 "Toasts"). Never over the thumb zone's actions,
- * and inside a sheet, so pressing it is not a press outside the modal, which
- * would close it. A place declares itself by rendering `ToastAnchor`; the one
- * mounted last wins; with none, the top of the window.
+ * At the top of whatever the person is working in (architecture.md 19
+ * "Toasts"); inside a sheet, so pressing it is not a press outside the modal,
+ * which would close it. The `ToastAnchor` mounted last wins; with none, the
+ * top of the window.
  */
 
 const anchors: HTMLElement[] = []
@@ -46,7 +45,6 @@ const anchorAt = {
   top: 'absolute inset-x-0 top-0',
 }
 
-/** Marks where toasts show while this is mounted. It takes no room. */
 export function ToastAnchor({ at = 'flow' }: { at?: keyof typeof anchorAt }) {
   return (
     <div
@@ -57,10 +55,7 @@ export function ToastAnchor({ at = 'flow' }: { at?: keyof typeof anchorAt }) {
   )
 }
 
-/**
- * Puts its children where toasts go now. Always mounted by whoever shows
- * toasts, so a screen reader hears what is put into it.
- */
+/** Always mounted by whoever shows toasts, so a screen reader hears what is put into it. */
 export function ToastRegion({ children }: { children: ReactNode }) {
   const anchor = useSyncExternalStore(
     subscribe,
@@ -88,15 +83,11 @@ export function ToastRegion({ children }: { children: ReactNode }) {
 }
 
 type ToastProps = {
-  /**
-   * `danger`: something failed, said at once (`role="alert"`). `removed`:
-   * something was taken away and may be put back, said politely.
-   */
   tone: 'danger' | 'removed'
   children: ReactNode
-  /** The one thing to do about it, e.g. "Desfazer". Its press also closes the toast. */
+  /** Its press also closes the toast. */
   action?: { label: string; onClick: () => void }
-  /** How long it stays, in milliseconds. It waits while pointed at or focused. */
+  /** In milliseconds. It waits while pointed at or focused. */
   duration: number
   labels: { dismiss: string }
   onDismiss: () => void
@@ -104,12 +95,10 @@ type ToastProps = {
 }
 
 /**
- * One line that reports what just happened, with at most one action. Base
- * register, never playful: it speaks of failures and of things taken away.
- * Give it a `key` that changes with each new toast, so its time starts again.
+ * Base register, never playful. Give it a `key` that changes with each new
+ * toast, so its time starts again.
  */
 export function Toast({ tone, children, action, duration, labels, onDismiss, testId }: ToastProps) {
-  /* It waits while someone is pointing at it or has focus in it. */
   const [held, setHeld] = useState(false)
   useEffect(() => {
     if (held) return

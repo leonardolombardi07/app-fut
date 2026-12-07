@@ -6,11 +6,7 @@ import { cn } from '@/lib/cn'
 export type Stars = 1 | 2 | 3 | 4 | 5
 const scale = [1, 2, 3, 4, 5] as const satisfies readonly Stars[]
 
-/**
- * One to five stars, picked by tapping a star. Native radios underneath, so
- * arrow keys move between them. Nothing is chosen until one is; with `onClear`,
- * tapping the chosen star again clears it.
- */
+/** Native radios underneath. With `onClear`, tapping the chosen star again clears it. */
 export function Rating({
   label,
   value,
@@ -19,7 +15,6 @@ export function Rating({
   disabled = false,
   testId,
 }: {
-  /** Shown above the stars, and names the group. */
   label: string
   value: number | undefined
   onValueChange: (value: Stars) => void

@@ -5,10 +5,8 @@ import { Chrome, control, type FieldChrome } from './field'
 import { IconButton } from './icon-button'
 
 /**
- * A whole number in a range, typed or stepped. Only digits go in, and what is
- * typed outside the range is pulled back to its nearest end on leaving, so
- * nothing invalid is ever kept. Empty means not known: the first step starts
- * from `start`, which is also shown as the placeholder.
+ * What is typed outside the range is pulled back to its nearest end on leaving.
+ * Empty means not known: the first step starts from `start`.
  */
 export function NumberField({
   label,
@@ -32,7 +30,7 @@ export function NumberField({
   onValueChange: (value: number | null) => void
   min: number
   max: number
-  /** Where stepping starts from empty; a typical value. */
+  /** Also the placeholder. */
   start: number
   step?: number
   decreaseLabel: string
@@ -41,7 +39,6 @@ export function NumberField({
   'data-testid'?: string
 }) {
   const id = useId()
-  /* What is in the box while it is being typed; the value otherwise. */
   const [draft, setDraft] = useState<string | null>(null)
   const described = error !== undefined || hint !== undefined
 
@@ -112,7 +109,6 @@ export function NumberField({
           data-testid={testId}
           className="min-w-0 flex-1 bg-transparent text-center text-base tabular-nums outline-none placeholder:text-text-muted"
           onFocus={(event) => {
-            /* Selected whole, so a new number replaces the old one. */
             event.currentTarget.select()
           }}
           onMouseUp={(event) => {

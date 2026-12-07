@@ -1,15 +1,13 @@
 import { createLucideIcon } from 'lucide-react'
 
 /*
- * A solid pictogram rather than Lucide's 2px outline: a kicker and a defender
- * sliding in for the ball read as a squad only as filled silhouettes. Drawn on
- * a sketch grid and fitted to Lucide's 24px box by one transform, so limb
- * widths scale with the figures. The scene is wide, so it spans the full width
- * to keep its height close to its neighbours'.
+ * Solid rather than Lucide's 2px outline: the figures read only as filled
+ * silhouettes. Fitted to Lucide's 24px box by one transform, so limb widths
+ * scale with the figures.
  */
 const fit = 'matrix(0.196 0 0 0.196 -9.41 -1.72)'
 
-/** The squad (elenco): a kick and a slide tackle for the same ball. */
+/** The squad (elenco). */
 export const SlideTackle = createLucideIcon('slide-tackle', [
   [
     'path',

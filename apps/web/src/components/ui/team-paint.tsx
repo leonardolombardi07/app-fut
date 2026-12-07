@@ -1,7 +1,6 @@
 import { readableOn } from '@repo/design-tokens'
 import { type CSSProperties, type ReactNode } from 'react'
 
-/** The custom properties a worn colour arrives as: the colour and the text on it. */
 function paintOf(worn: string): CSSProperties {
   return Object.fromEntries([
     ['--team-colour', worn],
@@ -10,10 +9,9 @@ function paintOf(worn: string): CSSProperties {
 }
 
 /**
- * Paints what is inside with the shirt a team wears: the first of its colours,
- * the others being alternatives it is not wearing. Team surfaces carry
- * `painted:` alternatives, so without picked colours nothing changes. It
- * renders no box of its own.
+ * The first colour is the shirt worn; the others are alternatives. Team
+ * surfaces carry `painted:` alternatives, so without picked colours nothing
+ * changes.
  */
 export function TeamPaint({
   colours,

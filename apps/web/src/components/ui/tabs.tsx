@@ -19,20 +19,15 @@ export type TabItem<Value extends string> = {
   /** Decorative: the label always says what the tab is. */
   icon?: ReactNode
   testId?: string
-  /**
-   * Fetches what the tab shows ahead of a press (a lazy view's code), as a
-   * pointer, a finger or focus comes to it.
-   */
+  /** Called as a pointer, a finger or focus comes to the tab, ahead of a press. */
   preload?: () => void
 }
 
-/** Which panel is drawn, and the ids that tie each tab to its panel. */
 type Shown = { value: string; tabId: (value: string) => string; panelId: (value: string) => string }
 
 const ShownContext = createContext<Shown | undefined>(undefined)
 
 type TabsProps<Value extends string> = {
-  /** Names the set of tabs for assistive technology. */
   label: string
   value: Value
   onValueChange: (value: Value) => void
@@ -43,12 +38,9 @@ type TabsProps<Value extends string> = {
 }
 
 /**
- * Views of one thing, one at a time. The bar scrolls sideways when the tabs do
- * not fit, so a phone never wraps or hides one.
- *
- * A press moves the tab at once; the next view is drawn in the background
- * and the one before stays, whole and still, until it is ready, so a heavy
- * view never holds up the press or flashes empty.
+ * A press moves the tab at once; the next view is drawn in the background and
+ * the one before stays until it is ready, so a heavy view never holds up the
+ * press or flashes empty.
  */
 export function Tabs<Value extends string>({
   label,
@@ -88,7 +80,7 @@ export function Tabs<Value extends string>({
         if (item) onValueChange(item.value)
       }}
       className={cn('flex min-w-0 flex-col', className)}
-      /* Tabs that open a screen sit right under its header on a phone (styles.css). */
+      /* Leading a screen, it sits right under the header on a phone (styles.css). */
       data-lead=""
     >
       <BaseTabs.List
@@ -133,7 +125,7 @@ export function Tabs<Value extends string>({
   )
 }
 
-/** What one tab shows. Only the one drawn is in the page. */
+/** Only the one drawn is in the page. */
 export function TabPanel({
   value,
   children,
