@@ -88,7 +88,7 @@ export const common = {
   'nav.label': 'Principal',
   'nav.rail.open': 'Abrir menu lateral',
   'nav.rail.close': 'Recolher menu lateral',
-  'nav.overview': 'Resumo',
+  'nav.overview': 'Visão geral',
   'nav.about': 'Sobre o grupo',
   'nav.you': 'Você',
   'nav.allGroups': 'Todos os grupos',

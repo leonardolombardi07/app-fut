@@ -22,7 +22,7 @@ export const meta = {
   'meta.group.description':
     'O grupo da pelada: peladas, campeonatos, caixa, jogadores e estatísticas.',
   'meta.group.create.title': 'Novo grupo',
-  'meta.group.overview.title': 'Resumo do grupo',
+  'meta.group.overview.title': 'Visão geral do grupo',
   'meta.group.sessions.title': 'Peladas',
   'meta.group.competitions.title': 'Campeonatos',
   'meta.group.ledger.title': 'Caixa do grupo',

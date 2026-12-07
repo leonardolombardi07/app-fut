@@ -7,7 +7,7 @@ export const navCards = {
   'recent.fact.goals': '{count, plural, =0 {Nenhum gol} one {# gol} other {# gols}}',
   'recent.fact.teams': '{count, plural, one {# time} other {# times}}',
 
-  'nav.card.overview.label': 'Seções do resumo',
+  'nav.card.overview.label': 'Seções da visão geral',
   'nav.card.overview.recent': 'Peladas e campeonatos',
   'nav.card.overview.todo': 'Para resolver',
   'nav.card.overview.mine': 'Você',

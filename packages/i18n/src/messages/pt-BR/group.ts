@@ -413,7 +413,7 @@ export const group = {
   'weekday.short.6': 'Sáb',
 
   'group.tabs': 'Partes do grupo',
-  'group.tab.overview': 'Geral',
+  'group.tab.overview': 'Visão geral',
   'group.tab.places': 'Dias e locais',
   'group.tab.settings': 'Ajustes',
   'group.overview.when': 'Quando e onde',
