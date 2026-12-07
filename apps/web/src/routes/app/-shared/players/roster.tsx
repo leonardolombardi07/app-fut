@@ -2,6 +2,7 @@ import { attributeKey, displayName, fullName, type AttributeRef, type PlayerId }
 import { UserPlus } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { lazySheet } from '@/components/ui/sheet'
 import { useSplitView } from '@/components/ui/side-panel'
@@ -125,6 +126,12 @@ function MemberRoster({
   const [open, setOpen] = useState<OpenPlayer>()
   /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
   const [attribute, setAttribute] = useState<AttributeRef>()
+  /* A championship's squads: the table narrowed to one team, or everyone. */
+  const [team, setTeam] = useState<string>()
+  const rows = useMemo(
+    () => place.sections?.find((section) => section.key === team)?.people ?? place.people,
+    [place.sections, place.people, team],
+  )
   const split = useSplitView()
   const closeSide = useCloseSide()
   /* The screen and what opens beside it: a player opened does not turn the table into the list. */
@@ -223,51 +230,100 @@ function MemberRoster({
           place.people.length === 0 && place.noPeople !== undefined ? (
             place.noPeople
           ) : (
-            <AttributeTable
-              rows={place.people}
-              ratings={insights.ratings}
-              changes={insights.overallChanges}
-              diffs={insights.attributeDiffs}
-              editable={can('ratings.edit')}
-              caption={intl.formatMessage({ id: 'roster.title' })}
-              {...(place.scope === 'group' ? { tableKey: 'roster' } : {})}
-              removable={adds}
-              affinity={
-                can('ties.edit')
-                  ? {
-                      insights,
-                      ...(place.affinityFirst === undefined ? {} : { first: place.affinityFirst }),
-                    }
-                  : undefined
-              }
-              review={member.review}
-              search={search}
-              onSearchChange={onSearchChange}
-              onOpenPlayer={openFromPage}
-              openId={open?.playerId}
-              onAttributeInfo={(next) => {
-                if (place.scope !== 'group') closeSide?.()
-                setOpen(undefined)
-                setAttribute(next)
-              }}
-              view={view ?? 'auto'}
-              lead={
-                <>
-                  <ViewSwitch
-                    names={rosterViews}
-                    value={view}
-                    onValueChange={onViewChange}
-                    testId="roster-view"
-                  />
-                  {/* Inside a hub the header has no room: the phone's switch is the toolbar's first tool. */}
-                  {inline ? switchToOther : null}
-                </>
-              }
-            />
+            <>
+              {place.sections === undefined ? null : (
+                <TeamChips sections={place.sections} value={team} onValueChange={setTeam} />
+              )}
+              <AttributeTable
+                rows={rows}
+                ratings={insights.ratings}
+                changes={insights.overallChanges}
+                diffs={insights.attributeDiffs}
+                editable={can('ratings.edit')}
+                caption={intl.formatMessage({ id: 'roster.title' })}
+                {...(place.scope === 'group' ? { tableKey: 'roster' } : {})}
+                removable={adds}
+                affinity={
+                  can('ties.edit')
+                    ? {
+                        insights,
+                        ...(place.affinityFirst === undefined
+                          ? {}
+                          : { first: place.affinityFirst }),
+                      }
+                    : undefined
+                }
+                review={member.review}
+                search={search}
+                onSearchChange={onSearchChange}
+                onOpenPlayer={openFromPage}
+                openId={open?.playerId}
+                onAttributeInfo={(next) => {
+                  if (place.scope !== 'group') closeSide?.()
+                  setOpen(undefined)
+                  setAttribute(next)
+                }}
+                view={view ?? 'auto'}
+                lead={
+                  <>
+                    <ViewSwitch
+                      names={rosterViews}
+                      value={view}
+                      onValueChange={onViewChange}
+                      testId="roster-view"
+                    />
+                    {/* Inside a hub the header has no room: the phone's switch is the toolbar's first tool. */}
+                    {inline ? switchToOther : null}
+                  </>
+                }
+              />
+            </>
           ),
         )}
       </PlayersFrame>
     </PeekProvider>
+  )
+}
+
+/**
+ * A championship's squads over its table: one chip a team, sliding sideways
+ * on a phone. The table, its search and its draft are the same whichever is
+ * picked; outsiders read the same blocks as sections of the list.
+ */
+function TeamChips({
+  sections,
+  value,
+  onValueChange,
+}: {
+  sections: readonly PeopleSection[]
+  value: string | undefined
+  onValueChange: (key: string | undefined) => void
+}) {
+  const intl = useIntl()
+  const options: readonly { key: string | undefined; title: string }[] = [
+    { key: undefined, title: intl.formatMessage({ id: 'roster.teams.all' }) },
+    ...sections,
+  ]
+  return (
+    <div
+      role="group"
+      aria-label={intl.formatMessage({ id: 'roster.teams' })}
+      className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 @2xl/views:mx-0 @2xl/views:flex-wrap @2xl/views:px-0"
+      data-testid="roster-teams"
+    >
+      {options.map((option) => (
+        <Chip
+          key={option.key ?? 'all'}
+          active={value === option.key}
+          className="shrink-0"
+          onClick={() => {
+            onValueChange(option.key)
+          }}
+        >
+          {option.title}
+        </Chip>
+      ))}
+    </div>
   )
 }
 

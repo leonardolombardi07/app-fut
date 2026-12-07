@@ -1,6 +1,8 @@
 /* Group management: roster, list import, ledger, ranking and settings. */
 export const group = {
   'roster.title': 'Jogadores',
+  'roster.teams': 'Por time',
+  'roster.teams.all': 'Todos os times',
   'roster.add.title': 'Adicionar jogador',
   'roster.add.submit': 'Adicionar',
   'groups.switch.label': 'Trocar de grupo',

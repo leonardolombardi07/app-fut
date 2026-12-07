@@ -1,6 +1,5 @@
 import {
-  CompetitionId,
-  GroupId,
+  type GroupId,
   teamRoster,
   type Competition,
   type PlayerId,
@@ -11,7 +10,6 @@ import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  useCompetition,
   useGroupInsights,
   useGroups,
   useMemberships,
@@ -44,23 +42,10 @@ export const Route = createFileRoute('/app/campeonatos/$competitionId/jogadores/
   component: PlayersScreen,
 })
 
-/** An open championship has no group: nobody matches. */
-const noGroup = GroupId.parse('none')
-
 function PlayersScreen() {
   const { competitionId } = Route.useParams()
-  const viewer = useViewer()
-  const competition = useCompetition(CompetitionId.parse(competitionId))
-  const inGroup = useMemberships(competition?.groupId ?? noGroup).some(
-    (row) => row.playerId === viewer.playerId,
-  )
-  /*
-   * The hub's Jogadores tab opens Elenco for the group's people and the
-   * numbers for anyone else (`championship-hub.tsx`): the area named here is
-   * the one its tab marks as open.
-   */
   return (
-    <ChampionshipScreen competitionId={competitionId} area={inGroup ? 'players' : 'stats'}>
+    <ChampionshipScreen competitionId={competitionId} area="players">
       {(championship, manages) => (
         <ChampionshipPlayers championship={championship} manages={manages} />
       )}
