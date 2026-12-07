@@ -171,7 +171,7 @@ const tabs = [
   {
     tab: 'players',
     label: 'championship.area.players',
-    areas: ['players', 'stats', 'scorers', 'discipline'],
+    areas: ['players'],
     Icon: SlideTackle,
   },
 ] as const satisfies readonly {
@@ -296,9 +296,8 @@ export function ChampionshipHub({
         return hasTable
       case 'bracket':
         return hasBracket
-      /* The caixa and the attributes are the group's: only its people see them. */
+      /* The caixa is the group's: only its people see it. */
       case 'ledger':
-      case 'players':
         return inGroup
       case 'media':
         /* Files are kept by a group: a championship without one has no media. Its people see them. */
@@ -306,10 +305,12 @@ export function ChampionshipHub({
       case 'format':
       case 'rules':
         return manages
+      /* Jogadores is everyone's: someone from outside reads names and numbers, not attributes (C16.19). */
       case 'overview':
       case 'games':
       case 'schedule':
       case 'teams':
+      case 'players':
       case 'scorers':
       case 'discipline':
       case 'stats':
