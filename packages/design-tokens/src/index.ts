@@ -20,7 +20,7 @@ export const semanticNames = [
   'medal-gold',
   'medal-silver',
   'medal-bronze',
-  /* Chart series in a fixed order, checked for colour-blind separation in each theme. */
+  /* Chart series in a fixed order, chosen to stay apart for colour-blind eyes in each theme. */
   'series-1',
   'series-2',
   'series-3',
