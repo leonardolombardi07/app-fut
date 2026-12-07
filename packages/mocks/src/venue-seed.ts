@@ -143,7 +143,6 @@ export function createVenueSeed(input: {
         by: input.manager,
       },
     )
-    /* Other groups: one confirmed, two waiting for the venue's answer. */
     book(
       macacos,
       'booking-macacos-friday',

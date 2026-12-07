@@ -234,9 +234,12 @@ import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden, visibleRows } from './deletions'
 
 /*
- * The mock server's behaviour: reads and commands over the store, with the
- * same validation, authorization and idempotency a real API must have. Rule
- * logic comes from @repo/domain; only the storage and the transport are fake.
+ * The mock server's behaviour: reads and commands over the store. Its input
+ * validation, command authorization (`can()`), entry policy and idempotency
+ * are what a real API must have, with rule logic from @repo/domain. Its
+ * storage, authentication and read scoping are crude and NOT a reference:
+ * docs/architecture.md section 10, "What the mock fakes", lists what the real
+ * API must do instead.
  */
 
 const day = 24 * 60 * 60 * 1000
@@ -256,7 +259,7 @@ function refuse(code: ApiErrorCode, message: string): never {
 
 type Context = {
   db: Db
-  /** The authenticated player, or `undefined` for a request with no session. */
+  /** The acting player from a header the client sets (no real authentication), or `undefined`. */
   actor: PlayerId | undefined
   now: Instant
   newId: () => string
@@ -433,11 +436,6 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
 const ledgerTimeZone = 'America/Sao_Paulo'
 
 /**
- * The session's court price as an expense paid by the pot and shared evenly
- * among those present, in the order they answered. Says why when it records
- * nothing: no price, already recorded, or nobody there.
- */
-/**
  * Who came and had a place: the waiting list pays nothing, as the screens that
  * ask for the money count only the confirmed.
  */
@@ -446,6 +444,11 @@ function presentAt(ctx: Context, session: Session): Attendance[] {
   return rosterOf(session.capacity, rows).confirmed.filter((row) => row.present !== false)
 }
 
+/**
+ * The session's court price as an expense paid by the pot and shared evenly
+ * among those present, in the order they answered. Says why when it records
+ * nothing: no price, already recorded, or nobody there.
+ */
 function recordCourt(
   ctx: Context,
   session: Session,
@@ -795,8 +798,8 @@ function standingDraft(ctx: Context, draftId: string): { draft: TeamDraft; group
 
 /**
  * Who a draft may name: whoever may play the day (a championship: whoever is
- * in its group or on its rosters and list), and whoever one of the same drafts already names (a copy of
- * a draft keeps who has left since).
+ * in its group or on its rosters and list), and whoever one of the same drafts
+ * already names (a copy of a draft keeps who has left since).
  */
 function mayBeDrafted(
   ctx: Context,
@@ -1223,7 +1226,9 @@ function groupCompetition(ctx: Context, competitionId: CompetitionId, groupId: G
 /**
  * Whether someone answering a call meets its policy. Members are held to the
  * group's own rules for their standing; an outsider to what the network may
- * know about them, and a minor is never matched across groups at all.
+ * know about them, and a minor is never matched across groups at all. The mock
+ * builds the network card from every group's raw rows; the real API serves the
+ * card and never the rows behind it (architecture.md 10).
  */
 function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
   const standing = standingOf(ctx, call.groupId, playerId)
@@ -1325,10 +1330,9 @@ function admitPlayer(
   }
 }
 
-/** Enter an accepted team with its captain on the bench, in the first free palette colour. */
 /**
  * A team's new picture must be an image the team's group keeps. One it already
- * had is not checked again, so an undo can always put it back.
+ * had is not checked again, so putting it back is never refused.
  */
 function teamAvatar(ctx: Context, groupId: GroupId | undefined, change: TeamChange): void {
   const avatar = change.after?.avatar
@@ -1346,6 +1350,7 @@ function groupPicture(ctx: Context, groupId: GroupId, avatar: MediaFileId): void
   if (!MediaImageType.safeParse(file.contentType).success) refuse('invalid', 'Not a picture')
 }
 
+/** Enter an accepted team with its captain on the bench, in the first free palette colour. */
 function admitTeam(
   ctx: Context,
   call: Extract<OpenCall, { kind: 'competitionEntry' }>,
@@ -1819,7 +1824,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     else if (input.colour !== undefined) next.colour = input.colour
     if (input.avatar === null) delete next.avatar
     else if (input.avatar !== undefined) {
-      /* Like a team's: a new picture must be an image this group keeps; the one it has is not checked again, so an undo can put it back. */
+      /* As for a team: only a new picture is checked (`teamAvatar`). */
       if (input.avatar !== group.avatar) groupPicture(ctx, group.id, input.avatar)
       next.avatar = input.avatar
     }
@@ -1976,7 +1981,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .rows('bookings')
       .some((booking) => booking.courtId === input.courtId && holdsCourt(booking))
     if (held) refuse('conflict', 'This court is booked')
-    /* Its prices would price nothing, and an undo could not bring them back. */
+    /* Its prices would price nothing, and adding the court again would not bring them back. */
     if (venue.rates.some((rate) => rate.courtId === input.courtId)) {
       refuse('conflict', 'This court has prices of its own')
     }
@@ -2426,7 +2431,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (standing === 'outsider') refuse('forbidden', 'Not a member of this group')
 
     const actsForSelf = ctx.actor === input.playerId
-    /* A link-in guest has no account yet: the link they hold is their only credential. */
+    /*
+     * Mock only: a request with no actor may answer for any unclaimed guest. The
+     * real API binds a guest to the browser that joined (architecture.md 10).
+     */
     const linkGuest = ctx.actor === undefined && player.account.kind === 'guest'
     if (!actsForSelf && !linkGuest && !manages) refuse('forbidden', 'Not your answer to give')
 
@@ -2552,7 +2560,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         continue
       }
       after.set(change.teamId, { ...change.after, sessionId: session.id })
-      /* Only who joins is checked: someone who left the group can still be put back by an undo. */
+      /* Only who joins is checked: a team emptied can be put back with whoever left the group. */
       const before = new Set(change.before ? squadOf(change.before.lineup) : [])
       joining.push(...squadOf(change.after.lineup).filter((id) => !before.has(id)))
     }
@@ -3086,7 +3094,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ctx.db.get('competitions', match.context.competitionId),
         'Competition',
       )
-      /* Its two teams first: the people a game credits are theirs (C13.11). */
+      /* Its two teams first: the people a game credits are theirs (`namedInGame`). */
       if (!gameReadiness(competition, match).ready) {
         refuse('conflict', 'Both teams of this game need people before it starts')
       }
@@ -4309,7 +4317,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('competitions', { ...competition, ...input.after })
   },
 
-  /* Wave 16, the championship's overview: its description and its awards. */
+  /* The championship's overview: its description and its awards. */
   setCompetitionDescription(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     const next: typeof competition = { ...competition }
@@ -4694,6 +4702,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const player = found(ctx.db.get('players', actor), 'Player')
     if (player.ageBand === 'teen') refuse('forbidden', 'A minor is never found by a code')
     if (player.account.kind !== 'claimed') refuse('forbidden', 'A code needs an account')
+    // Mock only: the real API mints the code itself instead of taking the client's.
     const rest = Object.fromEntries(Object.entries(player).filter(([key]) => key !== 'code'))
     if (input.code === null) {
       ctx.db.put('players', Player.parse(rest))
@@ -4990,11 +4999,11 @@ function mayPlayFor(ctx: Context, competition: Competition, playerIds: readonly 
 }
 
 /**
- * A championship game credits only its own people (C13.11): whoever scores,
- * passes, is booked or is named in a moment is on one of its two sides, as
- * they started or after substitutions. A side the game never recorded (an
- * old game) answers with its team's roster. `kept` are names an amended line
- * already had: an edit never loses them. A line naming nobody is always fine.
+ * A championship game credits only its own people: whoever scores, passes, is
+ * booked or is named in a moment is on one of its two sides, as they started
+ * or after substitutions. A side the game has not recorded answers with its
+ * team's roster. `kept` are names an amended line already had: an edit never
+ * loses them. A line naming nobody is always fine.
  */
 function namedInGame(
   ctx: Context,
@@ -5383,11 +5392,6 @@ function isCommand(name: string): name is CommandName {
   return name in commands
 }
 
-/**
- * Run one validated command. The cast is sound: `name` selected the schema that
- * produced `data`, and it selects the matching handler here.
- */
-/** Run a command, then bring every championship it touched up to date. Returns what else changed. */
 /** The commands that take a tombstone away, which name what is out of sight on purpose. */
 const restores: ReadonlySet<CommandName> = new Set([
   'restoreSession',
@@ -5396,6 +5400,11 @@ const restores: ReadonlySet<CommandName> = new Set([
   'restoreVenue',
 ])
 
+/**
+ * Run one validated command, then bring every championship it touched up to
+ * date. Returns what else changed. The handler cast is sound: `name` selected
+ * the schema that produced `data`, and it selects the matching handler here.
+ */
 function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
   const competitions = competitionsTouched(ctx, data)
   const before: Before = {

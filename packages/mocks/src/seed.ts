@@ -363,7 +363,6 @@ const newcomers: Person[] = [
   { key: 'nina', name: 'Nina Carvalho', position: 'rightWinger', rating: 3, billing: 'dropIn' },
 ]
 
-/** Where someone is from, for those who said. */
 const countries: Record<string, string> = {
   gabriel: 'AR',
   tiago: 'PT',
@@ -610,7 +609,6 @@ export function createSeed(now: Date): Seed {
     },
   ]
 
-  /* Who first put the venues in the app. */
   const venueChanges: SeedInput['venueChanges'] = [
     {
       id: 'venue-change-aterro',
@@ -644,7 +642,6 @@ export function createSeed(now: Date): Seed {
       colour: '#0b5d3b',
       slots: [
         { id: 'slot-quinta', weekday: 4, startTime: '21:00', venueId: 'venue-aterro' },
-        /* Some Saturdays they also play in the morning. */
         {
           id: 'slot-sabado',
           weekday: 6,
@@ -705,7 +702,6 @@ export function createSeed(now: Date): Seed {
       ...(person.invitedBy === undefined ? {} : { invitedBy: pid(person.invitedBy) }),
       joinedAt: iso(kickoff - (person.role === 'guest' ? 9 : 300) * day),
     })),
-    /* The organizer also plays, as a regular member, in another group. */
     {
       id: 'membership-domingo-leo',
       groupId: seedIds.otherGroup,
@@ -783,7 +779,6 @@ export function createSeed(now: Date): Seed {
       expiresAt: iso(kickoff),
       createdBy: organizer,
     },
-    /* A standing link to the group itself, which asks for a confirmed phone. */
     {
       id: seedIds.groupInvite,
       groupId: seedIds.group,
@@ -813,7 +808,6 @@ export function createSeed(now: Date): Seed {
   const polls: SeedInput['polls'] = []
   const tallies: SeedInput['tallies'] = []
 
-  /* Upcoming session: 14 of 16 places taken, two people out. */
   sessions.push({
     id: seedIds.nextSession,
     groupId: seedIds.group,
@@ -865,7 +859,7 @@ export function createSeed(now: Date): Seed {
 
   /*
    * Six finished sessions, one per level of detail:
-   *   1. rotation, mixed every match, with minutes and a substitution
+   *   1. rotation, with minutes and a substitution
    *   2. one match with a bench and substitutions
    *   3 and 4. rotation with scorers and no minutes
    *   5. only the day's goals and who scored
@@ -879,7 +873,6 @@ export function createSeed(now: Date): Seed {
     4: 'Racha do feriado',
   }
   const defaultPlace = { venueId: 'venue-aterro', courtId: 'court-aterro-1' }
-  /* The first day spread over two courts and, for one match, the lagoa. */
   const weekOnePlaces: Partial<Record<number, { venueId: string; courtId?: string }>> = {
     2: { venueId: 'venue-aterro', courtId: 'court-aterro-2' },
     4: { venueId: 'venue-lagoa', courtId: 'court-lagoa-1' },
@@ -959,7 +952,6 @@ export function createSeed(now: Date): Seed {
         return {
           id: TeamId.parse(`team-${week}-${shirt}`),
           name: teamNames[shirt],
-          /* Some teams have more than one shirt. */
           colours:
             shirt === 'orange' ? TeamColours.parse(['#ea580c', '#111111']) : paletteHex(shirt),
           lineup: arrangeLineup(
@@ -1059,7 +1051,6 @@ export function createSeed(now: Date): Seed {
           })
         }
 
-        /* Substitutions: both reserves of the single match, one in the rotation. */
         if (single || (week === 1 && number === 2)) {
           const waiting = pool
             .map((player) => player.id)
@@ -1080,7 +1071,6 @@ export function createSeed(now: Date): Seed {
           })
         }
 
-        /* One match of the latest night tells the whole story: an own goal, cards of three colours, moments. */
         if (week === 1 && number === 2) {
           const homeOut = startersOf(home.lineup).filter((id) => !keepers.map(pid).includes(id))
           const awayOut = startersOf(away.lineup).filter((id) => !keepers.map(pid).includes(id))
@@ -1165,7 +1155,6 @@ export function createSeed(now: Date): Seed {
       )
     }
 
-    /* Drop-in players are charged per session; most have paid. */
     for (const person of present.filter((p) => p.billing === 'dropIn')) {
       const chargeId = `charge-${week}-${person.key}`
       ledger.push({
@@ -1221,7 +1210,6 @@ export function createSeed(now: Date): Seed {
     sessionId: seedIds.lastSession,
   })
 
-  /* This month's fee for monthly members: three have not paid yet. */
   const thisMonth = calendarDay(nowMs, 'America/Sao_Paulo').slice(0, 7)
   const unpaid = new Set(['nando', 'edu', 'juca'])
   for (const person of squad.filter((p) => p.billing === 'monthly')) {
@@ -1623,7 +1611,6 @@ export function createSeed(now: Date): Seed {
     row.endsAt = LocalDateTime.parse(`${addDays(lastDay ?? startsOn, 28)}T23:59`)
   }
 
-  /* A six-team league: two rounds played, the rest on the calendar. */
   championship({
     id: seedIds.competition,
     name: 'Copa do Aterro',
@@ -1687,11 +1674,6 @@ export function createSeed(now: Date): Seed {
     ],
   })
 
-  /*
-   * A four-team knockout: both semi-finals played, the final to come. One
-   * semi-final ended 2-2 and went to penalties, 4-3 kick by kick; the other was
-   * won in extra time (design/match-deciders.md, what step 2 is looked at with).
-   */
   const knockoutTeams = [
     {
       id: 'ko-flamengo-beach',
@@ -1711,7 +1693,7 @@ export function createSeed(now: Date): Seed {
       colour: 'green' as const,
       players: ['marcos', 'caio', 'lucas', 'nando'],
     },
-    /* No name: shows its place, "Time 4", everywhere (C9.5). */
+    /* No name: shows its place, "Time 4", everywhere. */
     {
       id: 'ko-santa',
       colour: 'yellow' as const,
@@ -1802,7 +1784,6 @@ export function createSeed(now: Date): Seed {
     },
   })
 
-  /* Eight teams in two groups, the first matchday played: the World Cup's shape. */
   championship({
     id: seedIds.worldCup,
     name: 'Mundialito do Flamengo',
@@ -1810,7 +1791,6 @@ export function createSeed(now: Date): Seed {
     matchMinutes: 40,
     playedRounds: 1,
     firstRound: -3,
-    /* A level group game goes to penalties: 2 points to the winner, 1 to the loser. */
     shootoutPoints: { win: 2, loss: 1 },
     script(game, at) {
       const { context } = game
@@ -1869,7 +1849,6 @@ export function createSeed(now: Date): Seed {
     ],
   })
 
-  /* Eight teams paired round by round: the first round played, the second paired from it. */
   championship({
     id: seedIds.swiss,
     name: 'Suíço do Aterro',
@@ -1889,7 +1868,6 @@ export function createSeed(now: Date): Seed {
     ],
   })
 
-  /* A double elimination: the first round played, losers now in the lower bracket. */
   championship({
     id: seedIds.doubleElimination,
     name: 'Repescagem do Aterro',
@@ -2104,7 +2082,6 @@ export function createSeed(now: Date): Seed {
     }
   }
 
-  /* Calls of every kind, from both groups: the feed and the organizer's inbox. */
   const openCalls: SeedInput['openCalls'] = [
     {
       kind: 'session',
@@ -2140,7 +2117,6 @@ export function createSeed(now: Date): Seed {
       policy: { kind: 'signal', signal: 'phone' },
       status: 'open',
       openedAt: iso(nowMs - day),
-      /* Two goalkeepers to compare: one at the offer, one asking more; one invitation unanswered. */
       applications: [
         {
           playerId: pid('otavio'),
@@ -2312,7 +2288,7 @@ export function createSeed(now: Date): Seed {
         .filter((reviewer) => reviewer !== person.key)
         .filter((_, index) => person.key !== 'diego' || index < 2)
         .flatMap((reviewer, index) => {
-          /* The old 1 to 5 seed rating on the 0 to 100 scale: 3 is 70, a step 12. */
+          /* The seed's 1 to 5 rating on the 0 to 100 scale: 3 is 70, a step 12. */
           const base = 70 + (person.rating - 3) * 12
           const detailed = index % 2 === 0
           /* A first round some two months ago and a second in the last weeks, spread by reviewer. */
@@ -2344,7 +2320,6 @@ export function createSeed(now: Date): Seed {
         }),
     )
 
-  /* What the Copa do Aterro cost so far: referees from the pot, and a trophy three of them split. */
   for (const round of [1, 2]) {
     const when = nowMs - (16 - round * 7) * day
     ledger.push({
@@ -2380,7 +2355,6 @@ export function createSeed(now: Date): Seed {
     note: 'Nota fiscal com o Leo.',
   })
 
-  /* A rateio apart from the pot: four of them are having a churrasco. */
   const churrasco = ['leo', 'pedro', 'joao', 'marcos']
   const pools: SeedInput['pools'] = [
     {
@@ -2508,7 +2482,7 @@ export function createSeed(now: Date): Seed {
   })
 }
 
-/** For tests and server rendering: a fixed "now" so output never changes. */
+/** For tests: a fixed "now" so output never changes. */
 export const fixedNow = Instant.parse('2026-11-17T15:00:00.000Z')
 
 /** A lineup with these people in its places, in order, and nobody on the bench. */
