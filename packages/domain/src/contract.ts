@@ -956,7 +956,9 @@ export const commands = {
 
   /*
    * Team drafts (design/day-teams.md section 7): sketches of a session's
-   * teams, for who may operate its board. Using one is `changeTeams`.
+   * teams, for who may operate its board, or of a championship's, for who
+   * manages it. Using one is `changeTeams` or `changeCompetitionTeams`. Every
+   * command but the two creates works on either, by the draft's id.
    */
   /**
    * A new draft, or a copy of one. The author is the actor; `at` is the
@@ -966,6 +968,21 @@ export const commands = {
     input: z.object({
       draftId: TeamDraftId,
       sessionId: SessionId,
+      number: TeamDraft.shape.number,
+      name: TeamDraftName.optional(),
+      teams: TeamDraft.shape.teams,
+      at: Instant,
+    }),
+    touches: ['teamDrafts'],
+  }),
+  /**
+   * A new draft of a championship's teams, or a copy of one, for who manages
+   * it. Refused past `maxTeamDrafts` a championship and once it is finished.
+   */
+  createCompetitionTeamDraft: command({
+    input: z.object({
+      draftId: TeamDraftId,
+      competitionId: CompetitionId,
       number: TeamDraft.shape.number,
       name: TeamDraftName.optional(),
       teams: TeamDraft.shape.teams,
@@ -1948,6 +1965,7 @@ export const commands = {
     touches: [
       'bookings',
       'competitions',
+      'teamDrafts',
       'matches',
       'matchEvents',
       'rulings',
@@ -1962,6 +1980,7 @@ export const commands = {
     input: z.object({ competitionId: CompetitionId }),
     touches: [
       'competitions',
+      'teamDrafts',
       'matches',
       'matchEvents',
       'rulings',

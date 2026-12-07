@@ -130,7 +130,12 @@ import {
   draftTeamsAfter,
   namedDraft,
   maxTeamDrafts,
+  sameDraftContext,
   type TeamDraft,
+  type TeamDraftContext,
+  type TeamDraftId,
+  type TeamDraftName,
+  type BoardTeam,
   type Side,
   sideStart,
   outfieldCount,
@@ -720,38 +725,121 @@ function mayPlay(ctx: Context, session: Session, playerIds: readonly PlayerId[])
   if (playerIds.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this session')
 }
 
-/** A session's drafts that were not taken away. */
-function draftsOf(ctx: Context, sessionId: SessionId): TeamDraft[] {
+/** A day's (or a championship's) drafts that were not taken away. */
+function draftsOf(ctx: Context, context: TeamDraftContext): TeamDraft[] {
   return ctx.db
     .rows('teamDrafts')
-    .filter((draft) => draft.sessionId === sessionId && !ctx.db.deletion('teamDraft', draft.id))
-}
-
-/** A draft someone who may operate its session's board is about to change. */
-function standingDraft(ctx: Context, draftId: string): { draft: TeamDraft; session: Session } {
-  const draft = found(ctx.db.get('teamDrafts', draftId), 'Draft')
-  if (ctx.db.deletion('teamDraft', draft.id)) refuse('notFound', 'Draft not found')
-  const session = found(ctx.db.get('sessions', draft.sessionId), 'Session')
-  allow(ctx, session.groupId, 'board.operate')
-  if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
-  return { draft, session }
+    .filter(
+      (draft) =>
+        sameDraftContext(draft.context, context) && !ctx.db.deletion('teamDraft', draft.id),
+    )
 }
 
 /**
- * Who a draft may name: whoever may play the day, and whoever one of the
- * day's drafts already names (a copy of a draft keeps who has left since).
+ * Whose drafts these are, checked for the actor: who may operate a day's
+ * board, or who manages a championship. Answers with the actor and the group.
  */
-function mayBeDrafted(ctx: Context, session: Session, playerIds: readonly PlayerId[]): void {
+function draftsAllowed(
+  ctx: Context,
+  context: TeamDraftContext,
+): { actor: PlayerId; groupId: GroupId } {
+  if (context.kind === 'session') {
+    const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
+    const actor = allow(ctx, session.groupId, 'board.operate')
+    return { actor, groupId: session.groupId }
+  }
+  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
+  if (competition.groupId === undefined) refuse('forbidden', 'This competition has no organizer')
+  const actor = allow(ctx, competition.groupId, 'competition.manage')
+  return { actor, groupId: competition.groupId }
+}
+
+/** Whether new drafts may be made, or changed, there now. */
+function draftable(ctx: Context, context: TeamDraftContext): void {
+  if (context.kind === 'session') {
+    const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
+    return
+  }
+  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
+  if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+}
+
+/** A draft someone who may edit its teams is about to change. */
+function standingDraft(ctx: Context, draftId: string): { draft: TeamDraft; groupId: GroupId } {
+  const draft = found(ctx.db.get('teamDrafts', draftId), 'Draft')
+  if (ctx.db.deletion('teamDraft', draft.id)) refuse('notFound', 'Draft not found')
+  const { groupId } = draftsAllowed(ctx, draft.context)
+  draftable(ctx, draft.context)
+  return { draft, groupId }
+}
+
+/**
+ * Who a draft may name: whoever may play the day (a championship: whoever is
+ * in its group or on its rosters and list), and whoever one of the same drafts already names (a copy of
+ * a draft keeps who has left since).
+ */
+function mayBeDrafted(
+  ctx: Context,
+  context: TeamDraftContext,
+  groupId: GroupId,
+  playerIds: readonly PlayerId[],
+): void {
   const drafted = new Set(
-    draftsOf(ctx, session.id).flatMap((draft) =>
-      draft.teams.flatMap((team) => squadOf(team.lineup)),
-    ),
+    draftsOf(ctx, context).flatMap((draft) => draft.teams.flatMap((team) => squadOf(team.lineup))),
   )
-  mayPlay(
+  const named = playerIds.filter((id) => !drafted.has(id))
+  if (context.kind === 'session') {
+    mayPlay(ctx, found(ctx.db.get('sessions', context.sessionId), 'Session'), named)
+    return
+  }
+  /* A roster keeps whoever left the group since, and so may a copy of it. */
+  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
+  const known = new Set([
+    ...competitionPlayers(competition),
+    ...ctx.db
+      .rows('memberships')
+      .filter((row) => row.groupId === groupId)
+      .map((row) => row.playerId),
+  ])
+  if (named.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this group')
+}
+
+/** Store a new draft, or a copy of one, wherever it belongs. */
+function newDraft(
+  ctx: Context,
+  context: TeamDraftContext,
+  input: {
+    draftId: TeamDraftId
+    number: number
+    name?: TeamDraftName | undefined
+    teams: BoardTeam[]
+    at: Instant
+  },
+): void {
+  const { actor, groupId } = draftsAllowed(ctx, context)
+  draftable(ctx, context)
+  if (ctx.db.get('teamDrafts', input.draftId)) refuse('conflict', 'This draft id is taken')
+  if (draftsOf(ctx, context).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
+  const ids = new Set(input.teams.map((team) => team.id))
+  if (ids.size !== input.teams.length) refuse('invalid', 'A team is in a draft once')
+  mayBeDrafted(
     ctx,
-    session,
-    playerIds.filter((id) => !drafted.has(id)),
+    context,
+    groupId,
+    input.teams.flatMap((team) => squadOf(team.lineup)),
   )
+  const added = input.teams.map((team) => ({ teamId: team.id, before: null, after: team }))
+  for (const change of added) teamAvatar(ctx, groupId, change)
+  ctx.db.put('teamDrafts', {
+    id: input.draftId,
+    context,
+    number: input.number,
+    ...(input.name === undefined ? {} : { name: input.name }),
+    teams: draftTeamsAfter([], added) ?? [],
+    createdBy: actor,
+    createdAt: input.at,
+  })
 }
 
 /** Validate and build a session match. The sides are copied into it. */
@@ -2491,34 +2579,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   /* Team drafts (design/day-teams.md section 7): sketches, so only who is named is checked. */
   createTeamDraft(ctx, input) {
-    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    const actor = allow(ctx, session.groupId, 'board.operate')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
-    if (ctx.db.get('teamDrafts', input.draftId)) refuse('conflict', 'This draft id is taken')
-    if (draftsOf(ctx, session.id).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
-    const ids = new Set(input.teams.map((team) => team.id))
-    if (ids.size !== input.teams.length) refuse('invalid', 'A team is in a draft once')
-    mayBeDrafted(
-      ctx,
-      session,
-      input.teams.flatMap((team) => squadOf(team.lineup)),
-    )
-    const added = input.teams.map((team) => ({ teamId: team.id, before: null, after: team }))
-    for (const change of added) teamAvatar(ctx, session.groupId, change)
-    ctx.db.put('teamDrafts', {
-      id: input.draftId,
-      sessionId: session.id,
-      number: input.number,
-      ...(input.name === undefined ? {} : { name: input.name }),
-      teams: draftTeamsAfter([], added) ?? [],
-      createdBy: actor,
-      createdAt: input.at,
-    })
+    newDraft(ctx, { kind: 'session', sessionId: input.sessionId }, input)
+  },
+
+  createCompetitionTeamDraft(ctx, input) {
+    newDraft(ctx, { kind: 'competition', competitionId: input.competitionId }, input)
   },
 
   changeTeamDraft(ctx, input) {
-    const { draft, session } = standingDraft(ctx, input.draftId)
-    for (const change of input.changes) teamAvatar(ctx, session.groupId, change)
+    const { draft, groupId } = standingDraft(ctx, input.draftId)
+    for (const change of input.changes) teamAvatar(ctx, groupId, change)
     const teams = draftTeamsAfter(draft.teams, input.changes)
     if (teams === undefined) refuse('conflict', 'Someone changed this draft')
     if (teams.length > maxBoardTeams) refuse('conflict', 'Too many teams')
@@ -2528,7 +2598,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       const before = new Set(change.before ? squadOf(change.before.lineup) : [])
       return squadOf(change.after.lineup).filter((id) => !before.has(id))
     })
-    mayBeDrafted(ctx, session, joining)
+    mayBeDrafted(ctx, draft.context, groupId, joining)
     ctx.db.put('teamDrafts', { ...draft, teams })
   },
 
@@ -2539,8 +2609,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   removeTeamDraft(ctx, input) {
     const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
-    const session = found(ctx.db.get('sessions', draft.sessionId), 'Session')
-    const actor = allow(ctx, session.groupId, 'board.operate')
+    const { actor } = draftsAllowed(ctx, draft.context)
     /* Twice is once: a retry, or two organizers at the same time. */
     if (ctx.db.deletion('teamDraft', draft.id)) return
     ctx.db.markDeleted({ kind: 'teamDraft', id: draft.id, by: actor, at: ctx.now })
@@ -2548,10 +2617,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   restoreTeamDraft(ctx, input) {
     const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
-    const session = found(ctx.db.get('sessions', draft.sessionId), 'Session')
-    allow(ctx, session.groupId, 'board.operate')
+    draftsAllowed(ctx, draft.context)
     if (!ctx.db.deletion('teamDraft', draft.id)) return
-    if (draftsOf(ctx, session.id).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
+    if (draftsOf(ctx, draft.context).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
     ctx.db.unmarkDeleted('teamDraft', draft.id)
   },
 

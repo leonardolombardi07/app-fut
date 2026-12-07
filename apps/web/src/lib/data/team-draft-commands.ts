@@ -1,6 +1,7 @@
 import {
-  SessionId,
+  TeamDraftContext,
   TeamDraftId,
+  sameDraftContext,
   TeamDraftName,
   draftTeamsAfter,
   maxTeamDrafts,
@@ -20,10 +21,10 @@ import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
- * Drafts of a session's teams (design/day-teams.md section 7). Team
- * management, so they are live: each change is on screen at once, then sent,
- * and never refetched on success. Using a draft is not here: it is an
- * ordinary `editTeams`.
+ * Drafts of a day's or a championship's teams (design/day-teams.md section
+ * 7). Team management, so they are live: each change is on screen at once,
+ * then sent, and never refetched on success. Using a draft is not here: it is
+ * an ordinary `editTeams` or `editCompetitionTeams`.
  */
 
 function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
@@ -36,18 +37,18 @@ function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
  * with `undefined` when the day already keeps as many as it may.
  */
 export function createTeamDraft(input: {
-  sessionId: string
+  context: TeamDraftContext
   teams: readonly BoardTeam[]
   name?: string
 }): TeamDraftId | undefined {
-  const sessionId = SessionId.parse(input.sessionId)
+  const context = TeamDraftContext.parse(input.context)
   const { teamDrafts } = collections()
-  const others = teamDrafts.toArray.filter((draft) => draft.sessionId === sessionId)
+  const others = teamDrafts.toArray.filter((draft) => sameDraftContext(draft.context, context))
   if (others.length >= maxTeamDrafts) return undefined
   const name = TeamDraftName.safeParse(input.name)
   const draft: TeamDraft = {
     id: TeamDraftId.parse(newId()),
-    sessionId,
+    context,
     number: nextDraftNumber(others),
     ...(name.success ? { name: name.data } : {}),
     teams:
@@ -58,17 +59,24 @@ export function createTeamDraft(input: {
     createdBy: currentPlayerId(),
     createdAt: now(),
   }
-  void sendOptimistic(
-    'createTeamDraft',
-    {
-      draftId: draft.id,
-      sessionId,
-      number: draft.number,
-      ...(draft.name === undefined ? {} : { name: draft.name }),
-      teams: draft.teams,
-      at: draft.createdAt,
-    },
-    () => teamDrafts.utils.writeInsert(draft),
+  const body = {
+    draftId: draft.id,
+    number: draft.number,
+    ...(draft.name === undefined ? {} : { name: draft.name }),
+    teams: draft.teams,
+    at: draft.createdAt,
+  }
+  function insert() {
+    return teamDrafts.utils.writeInsert(draft)
+  }
+  void (
+    context.kind === 'session'
+      ? sendOptimistic('createTeamDraft', { ...body, sessionId: context.sessionId }, insert)
+      : sendOptimistic(
+          'createCompetitionTeamDraft',
+          { ...body, competitionId: context.competitionId },
+          insert,
+        )
   ).saved
   return draft.id
 }
