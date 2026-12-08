@@ -185,10 +185,18 @@ async function answer(request: Request): Promise<Response> {
       const state = await typed.storeState(tx)
       const rows = await typed.rowsDigest(tx)
       const tables = await typed.typedDigest(tx)
+      const scopes = await typed.scopeProblems(tx)
       const differ = Object.keys({ ...rows.counts, ...tables.counts })
         .filter((name) => rows.counts[name] !== tables.counts[name])
         .sort()
-      return { ...state, same: rows.digest === tables.digest, rows, typed: tables, differ }
+      return {
+        ...state,
+        same: rows.digest === tables.digest && scopes.count === 0,
+        rows,
+        typed: tables,
+        differ,
+        scopes,
+      }
     })
     return json(200, answer)
   }

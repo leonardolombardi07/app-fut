@@ -24,6 +24,8 @@ export type Reader = {
   roster: ReadonlySet<string>
   /** They manage calls somewhere: they see every availability, to answer an open call. */
   calls: boolean
+  /** Everyone in one of their groups, themselves included. */
+  teammates: ReadonlySet<string>
 }
 
 export function readerOf(db: Db, actor: string): Reader {
@@ -38,10 +40,18 @@ export function readerOf(db: Db, actor: string): Reader {
     if (can(membership.role, 'roster.edit')) roster.add(membership.groupId)
     if (can(membership.role, 'call.manage')) calls = true
   }
-  return { actor, groups, ties, roster, calls }
+  const teammates = new Set<string>([actor])
+  for (const membership of db.rows('memberships')) {
+    if (groups.has(membership.groupId)) teammates.add(membership.playerId)
+  }
+  return { actor, groups, ties, roster, calls, teammates }
 }
 
-/** The scopes a reader hears of in the change feed: their groups'. Shared rows are told to everyone. */
+/**
+ * The scopes a reader hears of in the change feed: their groups'. Every other
+ * scope (a person, a venue, an open championship, `*` for groups and open
+ * calls, `p:` for an invitation) is told to everyone, names of resources only.
+ */
 export function feedScopes(reader: Reader): string[] {
   return [...reader.groups].map((group) => `g:${group}`).sort()
 }
@@ -103,15 +113,11 @@ function namedIds(reader: Reader, db: Db): Set<string> {
 
 /**
  * Whether the reader sees a person: themself or a member of one of their
- * groups, found from the memberships alone (a page of avatars asks this once
- * per photo); else anyone a row they see names.
+ * groups (`teammates`, worked out once per request: a page of avatars asks
+ * this once per photo); else anyone a row they see names.
  */
-function seesPerson(reader: Reader, db: Db, playerId: string, named: () => Set<string>): boolean {
-  if (playerId === reader.actor) return true
-  for (const membership of db.rows('memberships')) {
-    if (membership.playerId === playerId && reader.groups.has(membership.groupId)) return true
-  }
-  return named().has(playerId)
+function seesPerson(reader: Reader, playerId: string, named: () => Set<string>): boolean {
+  return reader.teammates.has(playerId) || named().has(playerId)
 }
 
 type Rule = (reader: Reader, db: Db, row: unknown, named: () => Set<string>) => boolean
@@ -126,9 +132,9 @@ function fieldOf(row: unknown, name: string): unknown {
  * groups or photos is asked for, and at most once per request.
  */
 const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
-  players: (reader, db, row, named) => seesPerson(reader, db, String(fieldOf(row, 'id')), named),
+  players: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'id')), named),
   groups: (_reader, _db, row, named) => named().has(String(fieldOf(row, 'id'))),
-  photos: (reader, db, row, named) => seesPerson(reader, db, String(fieldOf(row, 'playerId')), named),
+  photos: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'playerId')), named),
   availabilities: (reader, _db, row) => reader.calls || fieldOf(row, 'playerId') === reader.actor,
   groupInvitations: (reader, _db, row) =>
     fieldOf(row, 'playerId') === reader.actor || reader.roster.has(String(fieldOf(row, 'groupId'))),

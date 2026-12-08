@@ -660,6 +660,10 @@ if (action === 'health') {
         `differs  ${name}: ${String(answer.rows.counts[name] ?? 0)} in store_rows, ${String(answer.typed.counts[name] ?? 0)} typed`,
       )
     }
+    if (answer.scopes.count > 0) {
+      console.log(`scopes   ${String(answer.scopes.count)} rows stored under another scope than their body gives:`)
+      for (const line of answer.scopes.first) console.log(`  ${line}`)
+    }
     console.log(answer.same ? 'The same.' : 'NOT the same.')
   }
   if (!answer.same) process.exitCode = 1
@@ -688,6 +692,11 @@ if (action === 'health') {
           )
         }
       }
+      process.exitCode = 1
+    } else if (answer.reason === 'failed') {
+      console.error(
+        `The database refused the copy; nothing changed.\n${answer.failure.code}  ${answer.failure.message}`,
+      )
       process.exitCode = 1
     } else stop(`Not moved: ${answer.reason} (an import is loading, or the store is not set up).`)
   }

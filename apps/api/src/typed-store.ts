@@ -14,7 +14,7 @@ import {
   type DeletionKind,
   type MockBackend,
 } from '@repo/mocks'
-import { currentRequest, elapsed, note, noteLockWait } from './context'
+import { currentRequest, elapsed, note, noteLockWait, writeLine } from './context'
 import { database, text, textOrNull, whole, type Queryable, type Row as Record_ } from './sql'
 import {
   EffectChanged,
@@ -107,6 +107,8 @@ const cache = {
   seq: 0,
   epoch: undefined as string | undefined,
   anchor: null as string | null,
+  /** `store_meta.typed_generation` when this cache was filled. */
+  generation: undefined as number | undefined,
 }
 
 const removedName = '_removed'
@@ -127,16 +129,68 @@ function dropCache(): void {
   cache.seq = 0
   cache.epoch = undefined
   cache.anchor = null
+  cache.generation = undefined
   reader = undefined
 }
 
 /* One request at a time reads or changes the cache; never held while waiting for a lock or writing. */
-let last: Promise<unknown> = Promise.resolve()
+let last: Promise<void> = Promise.resolve()
 
+/** How long a request waits for the cache before giving up: a stuck holder becomes an error, not a hang. */
+const guardTimeoutMs = 15_000
+
+/** Raised when this instance's cache stayed held past `guardTimeoutMs`. */
+export class GuardTimeout extends Error {
+  constructor() {
+    super(`The store's cache stayed held for ${String(guardTimeoutMs)} ms`)
+    this.name = 'GuardTimeout'
+  }
+}
+
+/*
+ * The one order, everywhere: a connection (the transaction it runs in) first,
+ * then this guard. Never the guard while asking for a connection: with every
+ * connection held by writes waiting here, that would wait for good.
+ */
 function guarded<Result>(work: () => Promise<Result>): Promise<Result> {
-  const run = last.then(work, work)
-  last = run.catch(() => undefined)
-  return run
+  const before = last
+  let resolveMine: (() => void) | undefined
+  const mine = new Promise<void>((resolve) => {
+    resolveMine = resolve
+  })
+  function release(): void {
+    resolveMine?.()
+  }
+  /* Whoever comes next waits for this one and for everyone before it, even if this one gives up. */
+  last = before.then(() => mine)
+  const asked = performance.now()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new GuardTimeout())
+    }, guardTimeoutMs)
+  })
+  return Promise.race([before, timeout]).then(
+    async () => {
+      clearTimeout(timer)
+      try {
+        return await work()
+      } finally {
+        release()
+      }
+    },
+    (error: unknown) => {
+      clearTimeout(timer)
+      release()
+      writeLine({
+        level: 'error',
+        event: 'store.guardTimeout',
+        requestId: currentRequest()?.requestId,
+        waitedMs: Math.round(performance.now() - asked),
+      })
+      throw error
+    },
+  )
 }
 
 /** JSON with every object's keys sorted: two equal rows give the same text, whatever their order. */
@@ -265,6 +319,24 @@ function parsedOrNull(body: string): unknown {
   }
 }
 
+/**
+ * The one scope every address shares: a pelada's or a championship's address
+ * and id must be free across every group, case aside, former addresses
+ * included (`slugsInUse` in `@repo/mocks`), which no unique index can say.
+ * A write that adds such a row or changes an address holds it, so two such
+ * writes never run at once and the second sees the first.
+ */
+const addressScope = 'a:addresses'
+
+function changesAddress(resource: string, body: unknown, before: unknown): boolean {
+  if (resource !== 'sessions' && resource !== 'competitions') return false
+  if (before === undefined) return true
+  return (
+    canonical([field(body, 'slug'), Reflect.get(Object(body), 'formerSlugs')]) !==
+    canonical([field(before, 'slug'), Reflect.get(Object(before), 'formerSlugs')])
+  )
+}
+
 /** The scopes of the groups and venues an input names by id: the first guess of what a command writes. */
 function guessScopes(input: unknown): string[] {
   const found = new Set<string>()
@@ -281,6 +353,7 @@ function guessScopes(input: unknown): string[] {
     } else if (Array.isArray(value)) {
       for (const inner of value) walk(inner)
     } else if (typeof value === 'object' && value !== null) {
+      if ('slug' in value) found.add(addressScope)
       for (const inner of Object.values(value)) walk(inner)
     }
   }
@@ -296,6 +369,7 @@ type Head = {
   shape: number
   importing: string | null
   typedSeq: number
+  generation: number
 }
 
 const deletable = new Map<string, DeletionKind>(
@@ -370,12 +444,12 @@ function Keys(encoded: string): [string, string][] {
  */
 async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
   const records = await db.query(
-    `SELECT m.seq AS head, m.epoch, m.shape, m.importing, m.engine, m.typed_seq,
+    `SELECT m.seq AS head, m.epoch, m.shape, m.importing, m.engine, m.typed_seq, m.typed_generation,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = $1::bigint) AS anchor,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = m.seq) AS top_anchor,
             c.seq, c.keys
      FROM store_meta m
-     LEFT JOIN store_changes c ON c.seq > $1::bigint AND c.seq <= m.seq
+     LEFT JOIN store_changes c ON $1::bigint > 0 AND c.seq > $1::bigint AND c.seq <= m.seq
      WHERE m.id = 1
      ORDER BY c.seq`,
     [cache.seq],
@@ -390,9 +464,17 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
     shape: whole(first, 'shape'),
     importing: textOrNull(first, 'importing'),
     typedSeq: whole(first, 'typed_seq'),
+    generation: whole(first, 'typed_generation'),
   }
   if (head.typedSeq < head.seq && !allowBehind) throw new Behind()
+  /*
+   * A write with no keys (the rows engine's, before a sync) cannot be read
+   * again row by row: take everything in again, as after a change of generation.
+   */
+  const unkeyed = cache.seq > 0 && records.some((record) => record.seq !== null && record.keys === null)
   if (
+    (cache.generation !== undefined && cache.generation !== head.generation) ||
+    unkeyed ||
     (cache.epoch !== undefined && cache.epoch !== head.epoch) ||
     head.seq < cache.seq ||
     (cache.seq > 0 && textOrNull(first, 'anchor') !== cache.anchor)
@@ -430,6 +512,7 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
   cache.epoch = head.epoch
   cache.seq = head.seq
   cache.anchor = textOrNull(first, 'top_anchor')
+  cache.generation = head.generation
   return head
 }
 
@@ -549,7 +632,24 @@ type Plan = {
   mirror: { r: string; k: string; d: string | null }[]
   keys: [string, string][]
   scopes: string[]
+  /** Who the change feed tells: the scopes, and readers outside them (`audienceOf`). */
+  audience: string[]
   changed: ResourceName[]
+}
+
+/**
+ * Readers of a row outside its own scope (scope.ts): a group's row or open
+ * call is read by people a row names or by anyone looking for a game (`*`,
+ * told to everyone); an invitation by the person invited. The feed tells
+ * these too, or their screens would not hear of the change.
+ */
+function audienceOf(resource: string, row: unknown): string[] {
+  if (resource === 'groups' || resource === 'openCalls') return ['*']
+  if (resource === 'groupInvitations') {
+    const invited = field(row, 'playerId')
+    return invited === undefined ? [] : [`p:${invited}`]
+  }
+  return []
 }
 
 function lookupThrough(overlay: Overlay): Lookup {
@@ -560,9 +660,13 @@ function changesOf(overlay: Overlay): Plan {
   const lookup = lookupThrough(overlay)
   const writes = new Map<string, RowWrite>()
   const mirror: Plan['mirror'] = []
+  const audience = new Set<string>()
+  let addresses = false
   for (const [resource, puts] of overlay.puts) {
     for (const [key, put] of puts) {
       const entry = cache.rows.get(resource)?.get(key)
+      for (const reader of audienceOf(resource, 'row' in put ? put.row : entry?.row))
+        audience.add(reader)
       if ('gone' in put) {
         if (entry?.row === undefined) continue
         writes.set(`${resource}\u0000${key}`, {
@@ -581,6 +685,7 @@ function changesOf(overlay: Overlay): Plan {
       const body: unknown = JSON.parse(data)
       const text_ = canonical(body)
       if (entry?.canonical === text_) continue
+      if (changesAddress(resource, body, entry?.row)) addresses = true
       const scope =
         resource === removedName
           ? `g:${field(put.row, 'groupId') ?? ''}`
@@ -654,7 +759,10 @@ function changesOf(overlay: Overlay): Plan {
     processed,
     mirror,
     keys,
-    scopes: [...new Set(sorted.map((write) => write.scope))].sort(),
+    scopes: [
+      ...new Set([...sorted.map((write) => write.scope), ...(addresses ? [addressScope] : [])]),
+    ].sort(),
+    audience: [...new Set([...sorted.map((write) => write.scope), ...audience])].sort(),
     changed,
   }
 }
@@ -1000,7 +1108,7 @@ export async function typedWrite(
             origin,
             JSON.stringify([...changed]),
             JSON.stringify(plan.keys),
-            pgArray(plan.scopes),
+            pgArray(plan.audience),
           ],
         )
         if (arrival) {
@@ -1080,13 +1188,17 @@ export async function typedRead<Result>(
   const { createMockBackend } = await rules()
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await guarded(async () => {
-        await catchUp(database())
-        const db = new Overlay().db()
-        reader ??= createMockBackend({ db, now: () => new Date(), newId: randomUUID })
-        note({ engine: 'typed' })
-        return { result: work(reader, db), seq: cache.seq }
-      })
+      /* A connection first, then the guard (see `guarded`). */
+      return await database().transaction(
+        async (tx) =>
+          await guarded(async () => {
+            await catchUp(tx)
+            const db = new Overlay().db()
+            reader ??= createMockBackend({ db, now: () => new Date(), newId: randomUUID })
+            note({ engine: 'typed' })
+            return { result: work(reader, db), seq: cache.seq }
+          }),
+      )
     } catch (error) {
       if (!(error instanceof Behind) || attempt > 2) throw error
       await syncTyped()
@@ -1223,7 +1335,9 @@ export async function syncTyped(): Promise<{ from: number; to: number; rows: num
           data: textOrNull(record, 'data'),
         })),
       )
-      await tx.query('UPDATE store_meta SET typed_seq = seq WHERE id = 1')
+      await tx.query(
+        'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1',
+      )
       dropCache()
       note({ engine: 'typed', syncedRows: rows })
       return { from: head.typedSeq, to: head.seq, rows }
@@ -1291,13 +1405,56 @@ export async function typedDigest(
   return digestOf(lines)
 }
 
+/**
+ * Rows whose stored `scope` is not the one `scopeOfRow` gives their body now:
+ * what `verify` checks besides the digests (`group_id` follows `scope` by the
+ * tables' checks). At most `limit` named; `count` is all of them.
+ */
+export async function scopeProblems(
+  db: Queryable,
+  limit = 10,
+): Promise<{ count: number; first: string[] }> {
+  const bodies = new Map<string, Map<string, unknown>>()
+  const stored: { resource: ResourceName; key: string; scope: string }[] = []
+  for (const resource of resourceNames) {
+    const held = new Map<string, unknown>()
+    bodies.set(resource, held)
+    for (const record of await db.query(
+      `SELECT key, scope, body::text AS body FROM ${tableName(resource)} WHERE NOT gone`,
+    )) {
+      const key = text(record, 'key')
+      held.set(key, JSON.parse(text(record, 'body')))
+      stored.push({ resource, key, scope: text(record, 'scope') })
+    }
+  }
+  function lookup(resource: ResourceName, key: string): unknown {
+    return bodies.get(resource)?.get(key)
+  }
+  const first: string[] = []
+  let count = 0
+  for (const row of stored) {
+    let wanted: string
+    try {
+      wanted = scopeOfRow(row.resource, bodies.get(row.resource)?.get(row.key), lookup)
+    } catch {
+      wanted = '(none)'
+    }
+    if (wanted === row.scope) continue
+    count += 1
+    if (first.length < limit) first.push(`${row.resource} ${row.key}: ${row.scope}, not ${wanted}`)
+  }
+  return { count, first }
+}
+
 export type MoveResult =
   | { moved: true; seq: number; rows: number; digest: string; counts: Record<string, number> }
   | {
       moved: false
-      reason: 'mismatch' | 'already' | 'importing' | 'notCurrent'
+      reason: 'mismatch' | 'already' | 'importing' | 'notCurrent' | 'failed'
       rows?: { digest: string; counts: Record<string, number> }
       typed?: { digest: string; counts: Record<string, number> }
+      /** What the database refused, when it refused the copy: nothing was changed. */
+      failure?: { code: string; message: string }
     }
 
 /**
@@ -1340,7 +1497,9 @@ export async function moveToTyped(): Promise<MoveResult> {
           throw new MoveMismatch(before, after)
         }
         const seq = whole(meta, 'seq')
-        await tx.query(`UPDATE store_meta SET engine = 'typed', typed_seq = seq WHERE id = 1`)
+        await tx.query(
+          `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1`,
+        )
         dropCache()
         return { moved: true, seq, rows, digest: after.digest, counts: after.counts }
       })
@@ -1352,6 +1511,15 @@ export async function moveToTyped(): Promise<MoveResult> {
           reason: 'mismatch',
           rows: error.rows,
           typed: error.typed,
+        } satisfies MoveResult
+      }
+      /* A refusal by the database (a key, a check): the transaction stored nothing; say what. */
+      const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+      if (typeof code === 'string' && error instanceof Error) {
+        return {
+          moved: false,
+          reason: 'failed',
+          failure: { code, message: error.message },
         } satisfies MoveResult
       }
       throw error
@@ -1376,8 +1544,13 @@ export async function moveBack(): Promise<{ moved: boolean; reason?: 'notCurrent
     if (!meta) throw new Error('The store was not set up')
     if (text(meta, 'engine') === 'rows') return { moved: false, reason: 'already' }
     if (meta.rows_current !== true) return { moved: false, reason: 'notCurrent' }
-    await tx.query(`UPDATE store_meta SET engine = 'rows' WHERE id = 1`)
-    dropCache()
+    await tx.query(
+      `UPDATE store_meta SET engine = 'rows', typed_generation = typed_generation + 1 WHERE id = 1`,
+    )
+    await guarded(() => {
+      dropCache()
+      return Promise.resolve()
+    })
     return { moved: true }
   })
 }

@@ -49,6 +49,11 @@ export const storeMeta = pgTable(
     typedSeq: bigint('typed_seq', { mode: 'number' }).notNull().default(0),
     /* False from the first write that leaves `store_rows` behind (a later release): no going back then. */
     rowsCurrent: boolean('rows_current').notNull().default(true),
+    /*
+     * Raised whenever the typed tables change outside a keyed write (a sync,
+     * the move, going back): every instance holding another drops what it read.
+     */
+    typedGeneration: integer('typed_generation').notNull().default(0),
   },
   (table) => [
     check('store_meta_id_check', sql`${table.id} = 1`),

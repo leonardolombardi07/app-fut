@@ -443,12 +443,18 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
 - **Constraints**: foreign keys from child to parent (`memberships` to `groups` and `players`,
   `sessions` and `competitions` to `groups`, `attendances`, `teams`, `tallies` and session
   `matches` to `sessions`, championship `matches`, `rulings` and `competition_log` to
-  `competitions`, `match_events` to `matches`, `ledger` to `groups`, `attribute_changes` to
-  `memberships`, `media_notes` to `media`, `venue_changes` and `bookings` to `venues`), all
+  `competitions`, `match_events` to `matches`, `ledger` and `attribute_changes` to `groups`,
+  `media_notes` to `media`, `venue_changes` and `bookings` to `venues`), all
   `DEFERRABLE INITIALLY DEFERRED`, since a handler may put a child before its parent. Rows are
-  never deleted (a removal sets `gone`), so a foreign key never blocks a removal. Unique, among
-  rows not `gone`: a person once per group (`memberships`), a person's answer once per pelada
-  (`attendances`), `players.code`, `sessions.slug`, `competitions.slug`. Checks: `ledger.amount`
+  never deleted (a removal sets `gone`), so a foreign key never blocks a removal on `typed`;
+  but the move and an import copy only rows not removed, so **no key may point at a row that
+  can be removed**. Four resources are ever removed (`memberships`, kept apart in
+  `removed_memberships`; `nextMatches`, `teams`, `ties`), and only `attribute_changes` pointed
+  at one (its membership): it keys to its group instead (`typed_generation` migration).
+  Unique, among rows not `gone`: a person once per group (`memberships`), a person's answer
+  once per pelada (`attendances`), `players.code`, `sessions.slug`, `competitions.slug`. The
+  address rule is wider than those indexes (case aside, across peladas and championships,
+  former addresses included): it is kept by a lock, below. Checks: `ledger.amount`
   above zero, and absent exactly on a reversal. Each one is checked against the data by the move
   below; one the data breaks is dropped from the release and named in Status, never loosened in
   the code.
@@ -489,7 +495,11 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   the one the handler read (`UPDATE ... WHERE key = $ AND version = $`; an insert only if the key
   is free). A row someone else changed meanwhile rolls the command back and runs it again from the
   new rows. So a wrong guess or a row read outside the held scopes cannot lose a write; what spans
-  groups (a slug, a code, a person once per group, a command id) is a unique constraint.
+  groups is a unique constraint (a code, a person once per group, a command id) or, for an
+  address, one lock every address write holds (`a:addresses`): a write that adds a pelada or a
+  championship or changes an address takes it (guessed from a `slug` in the input, else found
+  after the run and run again), so two such writes never overlap and the second's check sees
+  the first. The per-table unique indexes on `slug` stay as a backstop.
 - **The head is taken last.** `store_meta.seq` (the change feed's cursor) is raised by one
   `UPDATE` as the last statements before commit, so two groups wait on each other only for that
   tail (the row lock on `store_meta` until commit), never for a handler. Commits therefore happen
@@ -502,12 +512,26 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
 - Within one instance, the cache is guarded only while it catches up and while a handler runs
   (synchronous), not while waiting for locks or writing, so one instance runs writes to two
   groups at once. Catching up applies a row only if its `version` is newer than the one held.
+- **One order: a connection, then the guard.** Every path (writes, reads, the sync, the move)
+  opens its transaction first and only then waits for the cache's guard; none asks for a
+  connection while holding the guard. The other order hung an instance for good once every
+  connection was held by a write waiting for the guard (one on PGlite, five with the pool at
+  five). A wait for the guard over 15 s fails the request with `store.guardTimeout` logged,
+  instead of hanging every later request.
+- **Changes outside a keyed write raise a generation.** The sync, the move and `move --back`
+  rewrite the typed tables without a change row naming the keys, and the move numbers every row
+  from version 1 again. Each raises `store_meta.typed_generation`; an instance whose cache was
+  filled under another generation drops it and reads everything again, and so does one that
+  meets a change row with no keys (the previous build's). Without it, a warm instance served
+  rows from before a sync and refused writes to them (500), and after move, back and move
+  again its stale version 1 passed the version check and overwrote a newer row (proven, Status
+  stage 5).
 
 ### Reading
 
 - **Each instance still holds every row**, caught up per request. The typed engine catches up
   through the change feed: `store_changes.keys` lists the rows each write changed, and only those
-  are read again. Holding everything is this release's ceiling (memory grows with the data); the
+  are read again; a cold instance loads every table without reading the feed. Holding everything is this release's ceiling (memory grows with the data); the
   way past it is to load per scope, which needs each command to say what it reads, a contract
   change of its own (named in "for the owner to confirm").
 - **Scoped reads, in one place** (`scope.ts`), applied to every list (`GET /api/v1/{resource}`),
@@ -535,8 +559,11 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   - a **visitor** sees what `publicRows` gives one public championship, as before;
   - the **operator** reads everything, through `/api/admin` only.
   - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
-  - The change feed tells a person only of writes to their scopes or to shared rows
-    (`store_changes.scopes`); a write by the previous build has none and is told to everyone.
+  - The change feed tells a person only of writes to their groups or to rows others read
+    (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
+    people outside the group read, and `p:<invitee>` for a `groupInvitations` row); every scope
+    but a group's is told to everyone, by resource name only. A write by the previous build has
+    none and is told to everyone.
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
     only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
     to its owner only, ballots, the caixa's `visibility`, booking prices and notes, call
@@ -556,7 +583,8 @@ build keeps working at every step:
    sides (the contract's row with sorted keys, over every resource, the processed ids, removed
    memberships and tombstones), and only if they match sets `engine = typed` and
    `typed_seq = seq`, in one transaction. A mismatch stores nothing and answers both digests
-   with the counts per resource. The export taken just before is the copy outside the database. In-database
+   with the counts per resource; a copy the database refuses (a key, a check) stores nothing
+   and answers `reason: failed` with the code and the constraint. The export taken just before is the copy outside the database. In-database
    rather than through an export file, because a copy in one transaction cannot be half done
    and needs no second database or address change; the file is the fallback.
 3. **While on `typed`**, every write also writes `store_rows` exactly as the `rows` engine
@@ -581,8 +609,9 @@ The export keeps format 2 and, in N, keeps reading `store_rows`, which N keeps c
 either engine; the import keeps loading `store_rows`, and the typed tables take the imported
 rows in at the next request (step 4). So old exports import, and a restore into an empty store
 set up on `typed` gives the same digest (proven, see Status). N+2 moves both onto the typed
-tables. `backend.mjs verify` compares both sides in one snapshot; `backend.mjs store` shows the
-engine and the gap.
+tables. `backend.mjs verify` compares both sides in one snapshot and checks that every row's
+`scope` is the one its body gives now (`group_id` follows `scope` by the tables' checks);
+`backend.mjs store` shows the engine and the gap.
 
 ### What later releases remove (written down by package 7)
 
@@ -592,7 +621,8 @@ and the previous build reads only it. Exactly this goes later:
 - **N+1** (after at least a week on `typed` everywhere): the mirror in `typedWrite` (the
   `INSERT INTO store_rows` and the `_processed`, `_removed`, `_deleted` rows it writes), and
   with it `move --back` (`moveBack`, `POST /api/admin/store/back`); its first write sets
-  `rows_current = false`; `rowShape` goes to `{ reads: 2, writes: 2 }`; the export's `rows`
+  `rows_current = false`; `rowShape.writes` rises above what the build before N reads (main
+  has since taken `reads: 2` for usual days, so N+1 writes at least 2 and reads what N writes); the export's `rows`
   part and the import read and write the typed tables (`ingest`), and `verify` compares the
   export instead of `store_rows`.
 - **N+2**: the `rows` engine in `store.ts` (`rowsWrite`, `rowsRead`, its `catchUp`, `dbOver`,
@@ -1772,6 +1802,48 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   every person, as before, and both engines still agree. Not rerun on Neon: the tenth migration
   and the trigger change ran on PGlite only. `typed_store_keys` was edited in place after stage
   1, safe only because no kept database applied it.
+
+- 2026-12-08: **package 7, stage 5, after review**: an outside review (by reading) of stages 1-4
+  found three critical faults; each was reproduced first, then fixed and run again. The
+  reproduction loads the API twice into one process over one PGlite (two instances with their
+  own caches; scratch, not kept):
+  - *Stale caches after a sync or a move.* The previous build's write, then instance A's sync:
+    instance B still served the old player and its write to that player answered 500. Move,
+    back, a write on `rows`, move again: B's write passed the version check on its stale
+    version 1 and the write between was lost. Fixed by `store_meta.typed_generation` (raised by
+    the sync, the move and `move --back`; an instance under another generation, or meeting a
+    change row with no keys, reads everything again). Run again: B sees the sync and its write
+    lands; nothing is lost; `verify` the same.
+  - *A removed member with attribute changes.* The move failed at commit on
+    `attribute_changes_membership_id_fk` with an opaque 500, and after an import onto empty
+    typed tables every request answered 500. Of the four resources ever removed, only
+    memberships had a key pointing at them; `attribute_changes` now keys to its group. A move
+    the database refuses answers `reason: failed` with the code and constraint (shown with a
+    session whose group is not there: `23503 sessions_group_id_fk`, still on `rows`). Run
+    again: the move succeeds and reads after the import answer 200.
+  - *A self-deadlock.* One write and one read at once hung on the second try (PGlite, one
+    connection). Every path now takes a connection, then the cache's guard; a guard held past
+    15 s fails with `store.guardTimeout`. Run again: ten pairs, none hung.
+  - Also fixed: the change feed tells readers outside a row's group (`*` for `groups` and
+    `openCalls`, `p:<invitee>` for an invitation: proven, the invitee is told); a cold
+    instance no longer joins the whole feed; who is in the reader's groups is worked out once
+    per request; addresses are kept by the `a:addresses` lock (both groups' address writes held
+    it; a taken address is refused 409 across instances); `verify` checks every row's scope;
+    the nine rewritten scope checks and the engine check are added `NOT VALID` and validated
+    in `validate_typed_checks`; health catches the typed tables up when behind and says
+    whether that worked (proven: `sync: { ok: true, rows: 2 }`, writable), and is false on
+    `writable` while they stay behind.
+  - Judged otherwise: health on a database migrated but not set up did not answer 503 (the
+    first migration inserts the `store_meta` row; `engine: null` is now handled anyway);
+    `namedIds` was already worked out at most once per request (a per-instance index kept
+    across requests is left for when lists are scoped by default); a second move still numbers
+    rows from 1, which is harmless now that every cache filled before it is dropped before use
+    (a write catches up only after the global lock, which the move holds alone).
+  - The stage 4 PGlite proofs ran again on these twelve migrations, all as before. **Never
+    run with more than one instance on real Postgres**: the two instances shared one PGlite
+    connection, so their transactions never overlapped; the pool-of-five deadlock, a real
+    address race, the guard timeout and two Node processes on one database are unproven, and
+    the Neon numbers are still stage 3's.
 
 ## Running it locally
 

@@ -463,4 +463,4 @@ CREATE UNIQUE INDEX "competitions_slug" ON "competitions" (slug) WHERE NOT gone 
 CREATE UNIQUE INDEX "memberships_person_once" ON "memberships" (group_id,player_id) WHERE NOT gone;--> statement-breakpoint
 CREATE UNIQUE INDEX "players_code" ON "players" (code) WHERE NOT gone AND code IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "sessions_slug" ON "sessions" (slug) WHERE NOT gone AND slug IS NOT NULL;--> statement-breakpoint
-ALTER TABLE "store_meta" ADD CONSTRAINT "store_meta_engine_check" CHECK ("engine" IN ('rows', 'typed'));
+ALTER TABLE "store_meta" ADD CONSTRAINT "store_meta_engine_check" CHECK ("engine" IN ('rows', 'typed')) NOT VALID;

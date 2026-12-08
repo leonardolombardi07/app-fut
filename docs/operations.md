@@ -160,7 +160,10 @@ A prototype build (the default) reports nothing: there is no API.
 
 `GET /api/health` answers `{ status, store: { reachable, ms }, seq, epoch, migrations: { applied,
 expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writes, writable }, importing,
-engine: { engine, seq, typedSeq, behind, rowsCurrent }, forward, commit, deployment, region, environment }`. No secret is in it. Point an uptime check at its
+engine: { engine, seq, typedSeq, behind, rowsCurrent, sync? }, forward, commit, deployment, region, environment }`. No secret is in it.
+`engine` is `null` on a database migrated and not yet set up. When the typed tables are behind,
+health catches them up as any request would and says how it went (`engine.sync`: `{ ok, rows }`
+or `{ ok: false, error }`); `rows.writable` is false while they stay behind. Point an uptime check at its
 status code, through the web app's address: that one request proves both apps.
 
 The web app has no health of its own (it has no state). Every answer it passes on carries
@@ -376,16 +379,21 @@ With `APP_URL` and `ADMIN_TOKEN` set for the environment (`dev` first, a week be
 production):
 
 1. `node scripts/backend.mjs health --expect current --commit <N's commit>`: N is deployed,
-   migrated (`typed_store`, `typed_store_keys`, `command_id_unique`) and writable.
+   migrated (`typed_store`, `typed_store_keys`, `command_id_unique`,
+   `open_championship_scopes`, `typed_generation`, `validate_typed_checks`) and writable.
 2. `node scripts/backend.mjs export --out before-move.ndjson`: the copy outside the database.
 3. `node scripts/backend.mjs store`: `engine rows`.
 4. `node scripts/backend.mjs move`. It answers `Moved at seq <n>: <rows> rows, digest <d>.`
    A mismatch (`The copy did not match; nothing changed.`, with the resources whose counts
-   differ, exit 1) stores nothing: the store is still on `rows`; keep the output and stop.
-5. `node scripts/backend.mjs verify`: `The same.` (both digests, one snapshot).
+   differ, exit 1) stores nothing: the store is still on `rows`; keep the output and stop. So
+   does a copy the database refuses (`The database refused the copy; nothing changed.`, with
+   the error code and the constraint, exit 1).
+5. `node scripts/backend.mjs verify`: `The same.` (both digests, one snapshot, and no row stored
+   under another scope than its body gives; any such are listed under `scopes`).
 6. Use the app; watch the request lines: `engine: typed`, `attempts` mostly 1, `retried`
    rare, `lockWaitScopesMs` near 0 except for writes to one group at the same moment,
-   `db.slow` only where a write waited on a lock another held. Health: `engine.behind` 0.
+   `db.slow` only where a write waited on a lock another held, never a `store.guardTimeout`
+   line (an instance's cache held past 15 s: a bug, report it). Health: `engine.behind` 0.
 7. Run `verify` again after a day of writes: still `The same.` (the mirror kept up).
 
 Scoped reads are separate from the move: leave `READ_SCOPE` unset until the screens listed in
@@ -397,7 +405,8 @@ Going back while on N: `node scripts/backend.mjs move --back` (`Served from stor
 then `verify` shows the typed side as it was; `move` again later copies afresh. An Instant
 Rollback to the build before N needs nothing first: that build reads and writes `store_rows`
 only, and when N serves again its typed tables catch up by themselves (`syncedRows` on the first
-request, `engine.behind` back to 0).
+request, `engine.behind` back to 0); every other N instance then reads everything again (the
+sync raised `typed_generation`), so none serves what it read before.
 
 After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
 imported `seq`) until the first request, which takes the rows in; `verify` then says
