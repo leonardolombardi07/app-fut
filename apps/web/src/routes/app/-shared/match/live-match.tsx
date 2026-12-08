@@ -485,7 +485,7 @@ export function LiveMatch({
               </IconButton>
             </div>
             <span
-              className="shrink-0 pt-2 font-display text-5xl leading-none @xs:text-6xl @xl:pt-0 @2xl:text-7xl"
+              className="shrink-0 pt-2 font-display text-5xl leading-none @xs:text-6xl @sm:text-7xl @xl:pt-0"
               data-testid="score"
             >
               {scoreText(score)}
