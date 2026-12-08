@@ -326,6 +326,8 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
     claim.playerId,
     null,
     commandId,
+    /* Claimed from the app's own page, with the session cookie. */
+    { kind: 'web' },
   )
   await keep(claim.kind === 'rebind' ? 'rebound' : 'claimed', claim.playerId, {
     command: claimed.status,
