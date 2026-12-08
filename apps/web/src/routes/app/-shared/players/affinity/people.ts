@@ -5,6 +5,7 @@ import {
   pairKey,
   type Bonds,
   type Membership,
+  type MemberRole,
   type Player,
   type PlayerId,
   type Tie,
@@ -12,7 +13,26 @@ import {
 import { needlesOf, normalize } from '@/lib/search'
 import { type Level } from '../search'
 
-export type Person = { player: Player; search: string }
+export type Person = { player: Player; search: string; role: MemberRole }
+
+/** Who a person is in the group, for the filters: hired goalkeepers are members. */
+export const kinds = ['members', 'guests', 'organizers'] as const
+export type Kind = (typeof kinds)[number]
+
+const kindOfRole = {
+  member: 'members',
+  guest: 'guests',
+  admin: 'organizers',
+} as const satisfies Record<MemberRole, Kind>
+
+export function kindOf(person: Person): Kind {
+  return kindOfRole[person.role]
+}
+
+/** None chosen is everyone. */
+export function ofKinds(chosen: ReadonlySet<Kind>, person: Person): boolean {
+  return chosen.size === 0 || chosen.has(kindOf(person))
+}
 
 /** `a` before `b` by name. */
 export type Pair = { key: string; a: Person; b: Person; kind: Tie['kind'] }
@@ -26,12 +46,18 @@ export function peopleOf(
       const player = players.get(membership.playerId)
       return player === undefined
         ? []
-        : [{ player, search: normalize(`${displayName(player)} ${fullName(player)}`) }]
+        : [
+            {
+              player,
+              search: normalize(`${displayName(player)} ${fullName(player)}`),
+              role: membership.role,
+            },
+          ]
     })
     .sort((x, y) => displayName(x.player).localeCompare(displayName(y.player), 'pt-BR'))
 }
 
-/** Together first, then apart, each by name. A tie with someone who left is kept, unseen. */
+/** Apart first, then together (the order of the app's controls), each by name. A tie with someone who left is kept, unseen. */
 export function pairsOf(ties: readonly Tie[], people: readonly Person[]): Pair[] {
   const rank = new Map(people.map((person, index) => [person.player.id, index]))
   const pairs: Pair[] = []
@@ -44,7 +70,7 @@ export function pairsOf(ties: readonly Tie[], people: readonly Person[]): Pair[]
     if (a === undefined || b === undefined) continue
     pairs.push({ key: pairKey(tie.a, tie.b), a, b, kind: tie.kind })
   }
-  const order = { together: 0, apart: 1 } as const
+  const order = { apart: 0, together: 1 } as const
   return pairs.sort(
     (x, y) =>
       order[x.kind] - order[y.kind] ||
@@ -94,6 +120,15 @@ export function pairInLevel(level: Level | undefined, kind: Tie['kind']): boolea
   if (level === undefined) return true
   if (level === 'sem') return false
   return (level === 'juntos') === (kind === 'together')
+}
+
+/**
+ * Some word of the search is in their name: on the matrix, "ana bruno" lays
+ * out Ana and Bruno against each other.
+ */
+export function matchesSome(query: string, person: Person): boolean {
+  const needles = needlesOf(query)
+  return needles.length === 0 || needles.some((needle) => person.search.includes(needle))
 }
 
 /** Every word of the search is in one of the people's names. */

@@ -8,7 +8,16 @@ import { evidenceOf, TieLabel, TieToggle } from '../../affinity/tie-editor'
 import { PlayerAvatar } from '../../player-avatar'
 import { Faces } from '../../stats/faces'
 import { useVirtualList } from '../../virtual-list'
-import { closestOf, matches, pairInLevel, type Pair, type Person, type Tallies } from './people'
+import {
+  closestOf,
+  matches,
+  ofKinds,
+  pairInLevel,
+  type Kind,
+  type Pair,
+  type Person,
+  type Tallies,
+} from './people'
 import { type Level } from '../search'
 
 const rowHeight = 56
@@ -28,6 +37,7 @@ export function TieList({
   bonds,
   level,
   query,
+  kinds,
   editable,
   version,
   onOpenPlayer,
@@ -39,6 +49,8 @@ export function TieList({
   bonds: Bonds
   level: Level | undefined
   query: string
+  /** A pair shows when both are of a kind chosen; none chosen is everyone. */
+  kinds: ReadonlySet<Kind>
   editable: boolean
   /** Bumped when a sheet closes: the list takes in what it added. */
   version: number
@@ -61,6 +73,7 @@ export function TieList({
         tallies={tallies}
         bonds={bonds}
         query={query}
+        kinds={kinds}
         version={version}
         onOpenPlayer={onOpenPlayer}
       />
@@ -73,7 +86,9 @@ export function TieList({
     ...frozen.pairs,
     ...pairs.filter((pair) => !kept.has(pair.key) && pairInLevel(level, pair.kind)),
   ]
-  const found = shown.filter((pair) => matches(query, pair.a, pair.b))
+  const found = shown.filter(
+    (pair) => matches(query, pair.a, pair.b) && ofKinds(kinds, pair.a) && ofKinds(kinds, pair.b),
+  )
   if (shown.length === 0) {
     return (
       <EmptyState
@@ -90,13 +105,13 @@ export function TieList({
   return (
     <>
       <PairPart
-        title={intl.formatMessage({ id: 'ties.choice.together' })}
-        pairs={found.filter((pair) => pair.kind === 'together')}
+        title={intl.formatMessage({ id: 'ties.choice.apart' })}
+        pairs={found.filter((pair) => pair.kind === 'apart')}
         {...shared}
       />
       <PairPart
-        title={intl.formatMessage({ id: 'ties.choice.apart' })}
-        pairs={found.filter((pair) => pair.kind === 'apart')}
+        title={intl.formatMessage({ id: 'ties.choice.together' })}
+        pairs={found.filter((pair) => pair.kind === 'together')}
         {...shared}
       />
     </>
@@ -200,6 +215,7 @@ function Unset({
   tallies,
   bonds,
   query,
+  kinds,
   version,
   onOpenPlayer,
 }: {
@@ -207,6 +223,7 @@ function Unset({
   tallies: Tallies
   bonds: Bonds
   query: string
+  kinds: ReadonlySet<Kind>
   version: number
   onOpenPlayer: (id: PlayerId) => void
 }) {
@@ -229,7 +246,7 @@ function Unset({
       (person) => !kept.has(person.player.id) && !tallies.withTie.has(person.player.id),
     ),
   ]
-  const found = shown.filter((person) => matches(query, person))
+  const found = shown.filter((person) => matches(query, person) && ofKinds(kinds, person))
   const { ref, start, end } = useVirtualList({ count: found.length, estimate: rowHeight })
   if (shown.length === 0) {
     return <EmptyState title={intl.formatMessage({ id: 'affinity.empty.unset' })} />

@@ -25,13 +25,13 @@ import { PlayerAvatar } from '../player-avatar'
 import { useVirtualList } from '../virtual-list'
 
 const looks = {
+  apart: { icon: Ban, label: 'ties.choice.apart', on: 'bg-surface text-danger ring-2 ring-danger' },
+  none: { icon: Minus, label: 'ties.choice.none', on: 'bg-surface text-text ring-2 ring-border' },
   together: {
     icon: Heart,
     label: 'ties.choice.together',
     on: 'bg-surface text-positive ring-2 ring-positive',
   },
-  none: { icon: Minus, label: 'ties.choice.none', on: 'bg-surface text-text ring-2 ring-border' },
-  apart: { icon: Ban, label: 'ties.choice.apart', on: 'bg-surface text-danger ring-2 ring-danger' },
 } as const satisfies Record<TieChoice, { icon: LucideIcon; label: MessageKey; on: string }>
 
 const rowHeight = 56
@@ -53,6 +53,7 @@ export function evidenceOf(intl: ReturnType<typeof useIntl>, bond: Bond): string
 }
 
 /**
+ * Apart on the left and together on the right, as in every affinity control.
  * Icons, so a row stays one line on a phone; each says its level to screen
  * readers and in a tooltip.
  */
@@ -307,12 +308,12 @@ export function TieEditor({
         </div>
         <p className="flex items-center gap-3 text-sm text-text-muted" data-testid="ties-counts">
           <span className="inline-flex items-center gap-1">
-            <Heart aria-hidden="true" className="size-3.5 text-positive" />
-            <FormattedMessage id="ties.count.together" values={{ count: counts.together }} />
-          </span>
-          <span className="inline-flex items-center gap-1">
             <Ban aria-hidden="true" className="size-3.5 text-danger" />
             <FormattedMessage id="ties.count.apart" values={{ count: counts.apart }} />
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Heart aria-hidden="true" className="size-3.5 text-positive" />
+            <FormattedMessage id="ties.count.together" values={{ count: counts.together }} />
           </span>
         </p>
       </div>
