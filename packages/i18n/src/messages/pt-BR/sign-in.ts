@@ -5,7 +5,10 @@
  */
 export const signIn = {
   'signIn.title': 'Entrar',
-  'signIn.description': 'Use seu email ou uma conta que você já tem. Não precisa de senha.',
+  /* One per set of ways in the server offers (`ways`): a sentence never names a way that is not there. */
+  'signIn.description.email': 'Receba no seu email um link para entrar. Não precisa de senha.',
+  'signIn.description.accounts': 'Entre com uma conta que você já tem. Não precisa de senha.',
+  'signIn.description.both': 'Use seu email ou uma conta que você já tem. Não precisa de senha.',
   'signIn.email.label': 'Email',
   'signIn.email.help':
     'Mandamos um link para esse endereço. Ele vale por 10 minutos e funciona uma vez. Seu email não aparece para ninguém no app.',
@@ -24,9 +27,11 @@ export const signIn = {
   'signIn.unavailable': 'Não é possível entrar por aqui agora. Fale com quem cuida do app.',
   'signIn.failed': 'Não deu para continuar. Tente de novo em instantes.',
   'signIn.limited': 'Muitas tentativas. Espere um minuto e tente de novo.',
-  'signIn.error.link': 'Esse link já foi usado, venceu ou não está completo. Peça um novo abaixo.',
+  /** `again` is `email` when this page offers a new emailed link. */
+  'signIn.error.link':
+    'Esse link já foi usado, venceu ou não está completo. {again, select, email {Peça um novo abaixo.} other {Entre de novo abaixo.}}',
   'signIn.error.provider':
-    'Não deu para entrar por essa conta. Se você já entrou antes com outro jeito, use o mesmo email por aqui.',
+    'Não deu para entrar por essa conta. Se você já entrou antes, entre do mesmo jeito daquela vez.',
   'signIn.error.session': 'Sua entrada não foi concluída. Tente de novo.',
   'signIn.signedIn': 'Você já entrou neste aparelho.',
   'signIn.open': 'Abrir o app',
@@ -45,7 +50,7 @@ export const signIn = {
   'signIn.confirm.body': 'Toque em Entrar para concluir. O link funciona uma vez.',
   'signIn.confirm.action': 'Entrar',
   'signIn.confirm.missing': 'Este endereço não traz um link de acesso completo.',
-  'signIn.confirm.again': 'Pedir um novo link',
+  'signIn.confirm.again': 'Entrar de novo',
 
   'signIn.profile.title': 'Como você se chama?',
   'signIn.profile.body': 'É o nome que o seu grupo vai ver. Dá para mudar depois.',
@@ -79,7 +84,7 @@ export const signIn = {
   'signIn.claim.bad':
     'Este link de vínculo já foi usado, venceu ou não está completo. Peça outro ao organizador.',
   'signIn.claim.hasPlayer':
-    'Esta conta já tem um perfil. Para usar este link, saia e entre com outro email.',
+    'Esta conta já tem um perfil. Para usar este link, saia e entre com outra conta.',
   'signIn.claim.taken': 'Esse perfil já pertence a outra conta.',
   'signIn.claim.minor': 'Este perfil não pode ser vinculado a uma conta.',
 

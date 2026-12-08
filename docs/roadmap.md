@@ -27,8 +27,6 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 - [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. Publishing needs a privacy policy page, which does not exist.
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
 - [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Not built, and the 54 existing memberships need converting.
-- [ ] A group address that does not exist renders a blank page instead of "not found".
-- [ ] The sign-in page's description still mentions email with only Google offered.
 
 - [ ] To check: Vercel's own preview of each branch builds the prototype with the Macacos seed (real names and photos). Confirm that Deployment Protection covers it.
 
