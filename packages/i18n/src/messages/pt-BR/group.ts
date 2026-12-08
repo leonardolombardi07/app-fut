@@ -366,20 +366,20 @@ export const group = {
     'O avatar é uma imagem ou um ícone, e a cor pinta o símbolo do grupo. Dá para mudar depois, em Sobre o grupo.',
   'newGroup.places': 'Locais',
   'newGroup.places.help':
-    'Onde o grupo costuma jogar. Comece por aqui: cada dia de jogo acontece em um destes locais. Dá para adicionar e tirar locais depois, em Sobre o grupo.',
+    'Onde o grupo costuma jogar. Comece por aqui: cada dia de pelada acontece em um destes locais. Dá para adicionar e tirar locais depois, em Sobre o grupo.',
   'newGroup.places.empty': 'Nenhum local ainda.',
   'newGroup.places.add': 'Adicionar local',
   'newGroup.places.another': 'Adicionar outro local',
   'newGroup.places.new': 'Cadastrar local novo',
   'newGroup.places.remove': 'Remover {venue}',
   'newGroup.places.removeWithDays': 'Remover {venue} e os dias marcados lá',
-  'newGroup.places.days': '{count, plural, one {# dia de jogo} other {# dias de jogo}}',
-  'newGroup.places.noDay': 'Sem dia de jogo',
+  'newGroup.places.days': '{count, plural, one {# dia de pelada} other {# dias de pelada}}',
+  'newGroup.places.noDay': 'Sem dia de pelada',
   'newGroup.places.addDay': 'Marcar dia',
   'newGroup.places.addDay.at': 'em {venue}',
   'newGroup.places.error': 'Escolha pelo menos um local.',
   'newGroup.places.noDay.error': 'Marque um dia neste local ou remova-o.',
-  'newGroup.days': 'Dias de jogo',
+  'newGroup.days': 'Dias de pelada',
   'newGroup.days.help':
     'Os dias e horários em que o grupo costuma jogar, cada um em um dos locais do grupo. O principal é o ponto de partida de cada pelada nova, e cada pelada ainda pode mudar dia, hora e local.',
   'newGroup.days.empty': 'Adicione um local para marcar o primeiro dia.',
@@ -388,7 +388,7 @@ export const group = {
   'newGroup.days.time.error': 'Informe um horário.',
   'newGroup.defaults': 'Valores',
   'newGroup.defaults.help':
-    'O que o grupo cobra. Nada aqui é definitivo: os valores mudam depois, em Sobre o grupo. Modalidade e jogadores por time não são do grupo: vêm do campo de cada dia de jogo.',
+    'O que o grupo cobra. Nada aqui é definitivo: os valores mudam depois, em Sobre o grupo. Modalidade e jogadores por time não são do grupo: vêm do campo de cada dia de pelada.',
   'newGroup.dropIn': 'Valor padrão do avulso',
   'newGroup.dropIn.help':
     'Quanto paga quem joga sem ser mensalista, em reais. É o valor que a cobrança de cada pelada usa. Dá para mudar depois, em Sobre o grupo.',
@@ -415,10 +415,10 @@ export const group = {
 
   'group.tabs': 'Partes do grupo',
   'group.tab.overview': 'Visão geral',
-  'group.tab.places': 'Dias e locais',
+  'group.tab.places': 'Dias de pelada',
   'group.tab.settings': 'Ajustes',
   'group.overview.when': 'Quando e onde',
-  'group.overview.seePlaces': 'Ver dias e locais',
+  'group.overview.seePlaces': 'Ver dias de pelada',
   'group.overview.how': 'Como jogamos',
   'group.overview.members': 'Jogadores',
   'group.overview.since': 'Desde',
@@ -435,7 +435,7 @@ export const group = {
   'group.overview.about': 'O grupo',
   'group.overview.fees.hint': 'Vale para as próximas cobranças. O que já foi cobrado não muda.',
   'group.overview.editEntry': 'Mudar regras',
-  'group.slots.title': 'Dias de jogo',
+  'group.slots.title': 'Dias de pelada',
   'group.slots.hint':
     'O principal é o ponto de partida de cada pelada nova. Cada pelada ainda pode mudar dia, hora e local.',
   'group.slot.add': 'Adicionar dia',
@@ -453,5 +453,5 @@ export const group = {
   'group.venues.title': 'Locais',
   'group.venues.empty': 'Nenhum local ainda. Os dos dias de costume aparecem aqui.',
   'group.venues.hint':
-    'São os locais dos dias de jogo: para o grupo jogar em outro, adicione um dia lá. A página de cada local é a mesma para todos os grupos que jogam lá, e quem organiza um desses grupos mantém os dados em dia.',
+    'São os locais dos dias de pelada: para o grupo jogar em outro, adicione um dia lá. A página de cada local é a mesma para todos os grupos que jogam lá, e quem organiza um desses grupos mantém os dados em dia.',
 } as const
