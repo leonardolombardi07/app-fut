@@ -3,9 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 
 /**
- * A short question before throwing away what was written on the board (kicks,
- * extra time): answered by its footer alone, so a small dialog from a tablet
- * up and a bottom sheet on a phone.
+ * Answered by its footer alone, so a small dialog from a tablet up and a
+ * bottom sheet on a phone.
  */
 export function AskSheet({
   open,

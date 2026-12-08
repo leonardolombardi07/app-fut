@@ -59,7 +59,6 @@ function OverviewScreen() {
   )
 }
 
-/** How many games each of the two game cards lists. */
 const shownGames = 4
 
 const attentionText: Record<Attention['kind'], MessageKey> = {
@@ -74,12 +73,10 @@ const attentionText: Record<Attention['kind'], MessageKey> = {
   shortRosters: 'attention.shortRosters',
 }
 
-/** Where an attention item is dealt with. */
 function attentionArea(kind: Attention['kind']) {
   switch (kind) {
     case 'tie':
       return '/app/campeonatos/$competitionId/tabela' as const
-    /* Games to schedule are scheduled where the calendar is (C14.14). */
     case 'clashes':
     case 'postponed':
     case 'noDate':
@@ -95,13 +92,7 @@ function attentionArea(kind: Attention['kind']) {
   }
 }
 
-/*
- * The championship at a glance, on the pelada's overview (C16.22): what waits
- * on someone leads, then one grid of cards, each a glance at an area and the
- * way into it, ordered by where the championship is (to start, being played,
- * over), then its media and its resenha. Every championship gets every block:
- * one with nothing says so or offers its first action.
- */
+/** architecture.md 11 "The championship's overview". */
 function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -183,7 +174,6 @@ function Overview({ championship, manages }: { championship: Championship; manag
       title={intl.formatMessage({ id: 'championship.upcoming' })}
       empty={<FormattedMessage id="championship.upcoming.none" />}
       rows={upcoming.map(row)}
-      /* Games with no date yet are an organizer's first thing to do: the calendar is where. */
       foot={
         manages && upcoming.some((match) => match.scheduledAt === undefined) ? (
           <AreaLink area="schedule" competitionId={competition.id}>
@@ -222,11 +212,6 @@ function Overview({ championship, manages }: { championship: Championship; manag
   const numbersCard = <NumbersCard key="numbers" championship={championship} numbers={numbers} />
   const scorers = <ScorersCard key="scorers" championship={championship} />
 
-  /*
-   * Ordered by where the championship is, as the pelada's are by the day. To
-   * start: what is coming and what it is. Being played: the games, then where
-   * everyone stands. Over: how it ended, phase by phase.
-   */
   const started = latest.length > 0
   const cards: ReactNode[] =
     competition.status === 'finished'
@@ -310,14 +295,12 @@ function Overview({ championship, manages }: { championship: Championship; manag
 
       <Notices championship={championship} />
 
-      {/* Over, the resenha is what people come for: it leads the cards. */}
       {competition.status === 'finished' ? resenha : null}
 
       {/*
-        Columns that each fill from the top, as on the pelada's overview, so a
-        short card never leaves a hole beside a tall one. They run down, then
-        across: the order above is also the order a phone, a reader and the
-        keyboard go through them.
+        Columns, so a short card never leaves a hole beside a tall one. They run
+        down, then across: the order above is also the order a phone, a reader
+        and the keyboard go through them.
       */}
       <div
         className="columns-1 gap-4 @3xl/hub:columns-2 @6xl/hub:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0"
@@ -335,11 +318,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
   )
 }
 
-/**
- * What changed for the viewer's team since they last looked: games moved, a
- * W.O., a decision about the team, a format change. Read here; delivery to
- * phones waits for the real backend.
- */
+/** What changed for the viewer's team; delivery to phones waits for the real backend. */
 function Notices({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -404,7 +383,6 @@ function Notices({ championship }: { championship: Championship }) {
   )
 }
 
-/** The championship's newest photos and videos, for a championship that has a group to keep them. */
 function ChampionshipMedia({ championship }: { championship: Championship }) {
   const scope = useChampionshipMediaScope(championship)
   return scope === undefined ? null : <Highlights scope={scope} />

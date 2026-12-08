@@ -22,11 +22,8 @@ import { homeSections } from '../../../-shared/home-sections'
 import { Section } from '../../../-shared/screen'
 
 /*
- * The group's places, each with a way in from its home: the statistics' views
- * in a section of their own, then the rest of the group. On a phone the rail
- * is gone, so these are how its places are found; each tile is a whole
- * target. The grid counts columns by the room its section gets, not the
- * window's: two on a phone, more beside the person's corner or on a wide one.
+ * On a phone the rail is gone, so these tiles are how the group's places are
+ * found. The grid counts columns by the room its section gets, not the window's.
  */
 
 const iconClass = 'size-5 shrink-0 text-text-muted'
@@ -163,7 +160,7 @@ const statsTiles: readonly Tile[] = [
   },
 ]
 
-/** The statistics' views, one press each: what a phone otherwise finds only through the Jogadores tab. */
+/** What a phone otherwise finds only through the Jogadores tab. */
 export function StatsSection({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
   return (

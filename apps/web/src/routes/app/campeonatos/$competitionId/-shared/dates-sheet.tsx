@@ -11,7 +11,7 @@ import { dot, space, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { DatesField, draftOf, parsedDates } from '../../-shared/dates-field'
 
-/** Drawn only while open or closing: closed, the header reads no games for it. */
+/** Closed, the header reads no games for it. */
 export function DatesSheet(props: ComponentProps<typeof DatesSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -21,14 +21,9 @@ export function DatesSheet(props: ComponentProps<typeof DatesSheetContent>) {
 }
 
 /**
- * A championship's start and end, changed from its header (C16.16), saved
- * once from the footer. A change never gives a game another time. The games
- * planned outside the new dates are listed first, with their teams and when
- * they are; the footer then offers to save and send those games back to "sem
- * data" (one command with the dates, one line in the history, and they wait
- * to be scheduled again), or to go back and keep everything. A game already
- * played or in progress is never touched: it blocks the change, and the list
- * says which ones do.
+ * A change never moves a game: those planned outside the new dates are listed
+ * and lose their date with the same command; one played or in progress outside
+ * blocks the change (architecture.md 11 "Scheduling").
  */
 function DatesSheetContent({
   open,

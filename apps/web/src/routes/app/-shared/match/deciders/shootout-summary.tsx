@@ -13,8 +13,7 @@ function noWrite(): never {
 
 /**
  * Under a finished game's score: the regular-time score when extra time was
- * played and its goals are known, and the shoot-out, its kicks in two read-only
- * columns with who kicked, or one line with its score when only that is known.
+ * played and its goals are known, and the shoot-out.
  */
 export function ShootoutSummary({
   result,

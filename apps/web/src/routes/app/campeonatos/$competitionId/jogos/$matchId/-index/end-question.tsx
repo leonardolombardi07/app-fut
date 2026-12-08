@@ -7,10 +7,8 @@ import { finishMatch } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 
 /**
- * "Fim de jogo" on a championship game asks first, naming the score: unlike
- * a pelada's match, an ended game is not put back in play (the format moves
- * on from it), so a slip of the thumb would stop the clock for good. A short
- * question answered by its footer alone: a small dialog from a tablet up.
+ * Asks first, naming the score: unlike a pelada's match, an ended game is not
+ * put back in play (the format moves on from it).
  */
 export function EndQuestion({
   open,

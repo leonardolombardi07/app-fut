@@ -10,12 +10,9 @@ import { messagesByArea } from './vite/messages-by-area.ts'
 import { serverBytes } from './vite/server-bytes.ts'
 
 /**
- * React Compiler memoizes the components and hooks of the client build.
- *
- * The tables are left out: their headers and cells read sorting, sizes and
- * `meta` through TanStack Table's methods on objects that keep their identity
+ * The tables are left out of React Compiler: their cells read state through
+ * TanStack Table's methods on objects that keep their identity
  * (`column.getIsSorted()`), which the compiler would cache and show stale.
- * TanStack Virtual's hooks are skipped by the compiler on its own.
  */
 const compiler = reactCompilerPreset()
 compiler.rolldown.filter = {
@@ -23,10 +20,7 @@ compiler.rolldown.filter = {
   id: { exclude: [/[\\/](attribute-table|stats-table|data-table)[\\/]/] },
 }
 
-/**
- * Which commit a build is, for logs and error reports (`src/lib/build.ts`):
- * Vercel's, else the checkout's, else none.
- */
+/** Read by `src/lib/build.ts`. */
 function commitOf(): string {
   const vercel = process.env.VERCEL_GIT_COMMIT_SHA
   if (vercel !== undefined && vercel !== '') return vercel.slice(0, 12)

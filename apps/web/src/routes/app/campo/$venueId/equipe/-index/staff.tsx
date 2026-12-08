@@ -17,10 +17,7 @@ import { Pencil } from 'lucide-react'
 
 type Editing = { kind: 'closed' } | { kind: 'new' } | { kind: 'staff'; id: StaffId }
 
-/**
- * Who works at the venue and how to reach them: who to call about a booking,
- * the lawn, a referee. A list the venue keeps, not accounts.
- */
+/** A list the venue keeps, not accounts. */
 export function Staff({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const [editing, setEditing] = useState<Editing>({ kind: 'closed' })
@@ -126,7 +123,7 @@ export function Staff({ venue, editable }: { venue: Venue; editable: boolean }) 
 
 type Draft = { name: string; role: StaffRole; phone: string; whatsapp: boolean }
 
-/** Someone's name, role and phone, sent together: a phone half typed reaches nobody. */
+/** Sent together: a phone half typed reaches nobody. */
 function StaffSheet({
   venue,
   person,

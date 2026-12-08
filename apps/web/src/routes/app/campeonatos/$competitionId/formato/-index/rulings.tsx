@@ -31,7 +31,6 @@ import { TeamMark } from '../../-shared/team-mark'
 type Drafting = 'withdrawal' | 'points' | undefined
 
 /**
- * Decisions others act on: a team leaving, points taken, a draw of lots.
  * Each has its author and its reason, is confirmed before it counts, and is
  * taken back by another decision, never deleted.
  */

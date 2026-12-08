@@ -4,19 +4,15 @@ import { FieldHelp } from './field'
 
 type SwitchProps = {
   label: string
-  /**
-   * Shown under the label: only what people must read to choose. An
-   * explanation goes in `help`.
-   */
+  /** Only what people must read to choose. An explanation goes in `help`. */
   description?: string
-  /** An explanation behind a "?" beside the label. */
   help?: string
   checked: boolean
   onCheckedChange: (checked: boolean) => void
   disabled?: boolean
 }
 
-/** A labelled on/off setting. The whole row is the touch target. */
+/** The whole row is the touch target. */
 export function Switch({
   label,
   description,
@@ -55,10 +51,8 @@ export function Switch({
     return (
       /*
        * The "?" is a button and must not sit inside the label, or the label
-       * would name it and a tap on the row would open the help. The label
-       * takes the row's display, so its text and switch still lay out in it:
-       * the text and the space from the "?" to the switch fill the row's
-       * height, and a tap on either toggles.
+       * would name it and a tap on the row would open the help. The label is
+       * `contents`, so its text and switch still lay out in the row.
        */
       <div className="flex min-h-11 items-stretch gap-1">
         <label className="contents">
@@ -74,10 +68,7 @@ export function Switch({
     )
   }
   return (
-    /*
-     * The wrapping label makes the whole row tappable; the explicit ids give the
-     * switch its accessible name, which the wrapper alone does not.
-     */
+    /* The explicit ids give the switch its accessible name, which the wrapper alone does not. */
     <label className="flex min-h-11 items-center justify-between gap-4 py-2">
       {text}
       {control}

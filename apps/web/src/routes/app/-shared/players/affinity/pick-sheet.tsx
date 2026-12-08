@@ -11,15 +11,9 @@ import { PlayerAvatar } from '../../player-avatar'
 import { useVirtualList } from '../../virtual-list'
 import { matches, type Person } from './people'
 
-/** A row's height: an avatar and a name, a whole 56px target. */
 const rowHeight = 56
 
-/**
- * The fast way to one pair, made for phones: pick a player, then find the
- * other in their editor (the same one as everywhere, with its search and the
- * closest first) and set the level with one tap. A sheet from the bottom on a
- * phone, from the right from tablets up. Edits are live, so it has no footer.
- */
+/** Edits are live, so it has no footer. */
 export function PickSheet({
   open,
   onOpenChange,
@@ -61,7 +55,7 @@ export function PickSheet({
           <Chooser people={people} onPick={setFirst} />
         ) : (
           <div className="flex flex-col gap-3">
-            {/* Who was picked, and the way to pick someone else: in the body, so a phone's title keeps its width. */}
+            {/* In the body, so a phone's title keeps its width. */}
             <div className="flex items-center gap-3 border-b border-border pb-3">
               <PlayerAvatar player={chosen.player} size="sm" zoomable={false} />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">

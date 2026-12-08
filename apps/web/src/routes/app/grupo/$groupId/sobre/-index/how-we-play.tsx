@@ -31,12 +31,8 @@ const feeLabel = {
 } as const satisfies Record<Fee, MessageKey>
 
 /**
- * How the group plays and what it costs. Read as facts by everyone; an
- * organizer changes each fact in place, live, gated by its own permission.
- *
  * The format and the team size are not the group's: they are read from the
- * courts of its usual days and changed on the venue's page, by whoever may
- * edit the venue.
+ * courts of its usual days and changed on the venue's page.
  */
 export function HowWePlay({ group, can }: { group: Group; can: Can }) {
   const intl = useIntl()

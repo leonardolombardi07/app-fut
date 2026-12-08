@@ -41,7 +41,7 @@ import {
 import { AddressSetting } from '../../../../-shared/address-setting'
 import { type SettingsSection } from './settings-section'
 
-/** What was changed in the form and not yet saved; a part left alone is absent. */
+/** A part left alone is absent. */
 type Drafts = {
   rules?: RulesDraft
   times?: TimesDraft
@@ -67,7 +67,6 @@ function samePlaces(a: PlacesDraft, b: PlacesDraft): boolean {
   return samePlace(a.main, b.main) && JSON.stringify(a.list) === JSON.stringify(b.list)
 }
 
-/** The parts that differ from what is stored now. */
 function changesOf(drafts: Drafts, session: Session): Drafts {
   const { rules, times, places, rotation } = drafts
   const readBack = times === undefined ? undefined : readTimes(times, session)
@@ -86,10 +85,6 @@ function changesOf(drafts: Drafts, session: Session): Drafts {
   }
 }
 
-/**
- * Sends what changed, each part as its own command, and says which parts
- * were saved.
- */
 async function save(session: Session, changes: Drafts): Promise<Record<keyof Drafts, boolean>> {
   const { rules, times, places, rotation } = changes
   const before = rulesOf(session)
@@ -149,13 +144,9 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
 }
 
 /**
- * Everything an organizer sets about one pelada, in one sheet: how it is
- * played, when, where, how its matches rotate, and calling it off or deleting
- * it. The header opens it at the part that was tapped (its date, its pin, its
- * cog; the next match's cog opens the rotation). The parts
- * are one form, saved with the button in the footer (C10.4.3, asked for by
- * the product owner over live edits); closing with changes not saved asks
- * first. Calling the day off and deleting it act at once, each asking first.
+ * The parts are one form, saved with the button in the footer, one of the two
+ * exceptions to live editing (architecture.md 19). Calling the day off and
+ * deleting it act at once, each asking first.
  */
 export function SettingsSheet({
   open,
@@ -175,7 +166,6 @@ export function SettingsSheet({
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(false)
   const group = useGroup(session.groupId)
-  /* The day's own rules, or `null` while it follows its group. */
   const rotation = drafts.rotation === undefined ? (session.rotation ?? null) : drafts.rotation
   /* A called-off day has nothing left to set: only deleting it. */
   const cancelled = session.status === 'cancelled'
@@ -390,10 +380,7 @@ export function SettingsSheet({
   )
 }
 
-/**
- * What cannot be taken back, apart from the rest and last: calling the day
- * off (people are told) and deleting it. Each asks first.
- */
+/** What cannot be taken back: calling the day off (people are told) and deleting it. */
 function Danger({ session }: { session: Session }) {
   const intl = useIntl()
   const navigate = useNavigate()

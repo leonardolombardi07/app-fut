@@ -26,13 +26,11 @@ function BracketScreen() {
   )
 }
 
-/** One phase's bracket, under the way between the phases. */
 function Brackets({
   championship,
   stageId,
 }: {
   championship: Championship
-  /** The phase the address names, if any. */
   stageId: string | undefined
 }) {
   const intl = useIntl()
@@ -54,7 +52,7 @@ function Brackets({
                 state={{ ...state, entrants: state.entrants }}
                 teams={championship.teams}
                 events={championship.events}
-                /* A game opens its page for everyone: scheduling and starting are there (C14.14). */
+                /* A game opens its page for everyone: scheduling and starting are there. */
                 gameLink={(match, className, content) => (
                   <Link
                     to="/app/campeonatos/$competitionId/jogos/$matchId"

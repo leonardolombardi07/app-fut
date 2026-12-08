@@ -16,14 +16,13 @@ import { Section } from '../screen'
 
 const channels = ['whatsapp', 'phone', 'instagram'] as const satisfies readonly ContactChannel[]
 
-/** The stored value as the player would type it. */
 function shown(player: Player, channel: ContactChannel): string {
   const entry = player.contact?.[channel]
   if (entry === undefined) return ''
   return channel === 'instagram' ? `@${entry.value}` : formatPhone(entry.value)
 }
 
-/** A typed value as the command for its channel, or `invalid`. Empty removes the channel. */
+/** Empty removes the channel. */
 function changeFor(
   channel: ContactChannel,
   typed: string,
@@ -39,9 +38,8 @@ function changeFor(
 }
 
 /*
- * The player's own contact: each channel, and who sees it. Saved as it is
- * edited (on leaving a field, at once for who sees it). Only the
- * player edits it, never an organizer, and a minor is not asked.
+ * Saved as it is edited (on leaving a field, at once for who sees it). Only
+ * the player edits it, never an organizer, and a minor is not asked.
  */
 export function ContactEditor({ player }: { player: Player }) {
   const intl = useIntl()

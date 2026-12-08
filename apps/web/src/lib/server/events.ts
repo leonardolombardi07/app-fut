@@ -1,26 +1,15 @@
 import { describeError, writeLine } from './context'
 import { database, text, textOrNull, whole, type Param, type Row } from './sql'
 
-/*
- * The durable half of observability: `store_events` (what went wrong, and
- * what browsers report) and the reading side of `store_commands`. Vercel keeps
- * function logs for a short while only; these stay for 30 days in Postgres,
- * next to the data they are about, and the operator reads them through
- * `/api/admin/commands` and `/api/admin/events`.
- */
+/* Vercel keeps function logs for a short while only; these stay for 30 days in Postgres. */
 
 export type EventKind =
-  /** A command or upload the contract refused (4xx). */
   | 'refused'
-  /** The server failed (5xx). */
   | 'error'
-  /** An error in a browser: uncaught, an unhandled rejection, or one an error boundary caught. */
   | 'client.error'
-  /** A page's web vitals, once per page load. */
   | 'client.vitals'
-  /** A step of signing in: asked, succeeded or failed, by which way in. Never an address or a token. */
+  /* Sign-in steps and account changes: never an address or a token. */
   | 'signIn'
-  /** An account met a player: one was made for it, a claim link was made, or one was used. */
   | 'account'
 
 export type NewEvent = {
@@ -35,11 +24,9 @@ export type NewEvent = {
   status: number | null
   code: string | null
   message: string | null
-  /** Anything else, stored as JSON text and capped. */
   detail: unknown
 }
 
-/** How long an event is kept. */
 const keepDays = 30
 /** Old events are cleared at most this often per instance: one indexed delete, never per request. */
 const pruneEvery = 60 * 60 * 1000
@@ -70,7 +57,7 @@ function capped(value: string | null, length: number): string | null {
   return value === null ? null : value.slice(0, length)
 }
 
-/** Delete what is older than `keepDays`. Safe to call often: it runs at most once an hour. */
+/** Safe to call often: unless forced, it runs at most once an hour. */
 export async function pruneEvents(force = false): Promise<void> {
   if (!force && Date.now() - prunedAt < pruneEvery) return
   prunedAt = Date.now()
@@ -81,8 +68,8 @@ export async function pruneEvents(force = false): Promise<void> {
 }
 
 /**
- * Keep an event. Never throws and never waits long: a failure to write one is
- * itself written to stdout, and the request it describes is answered anyway.
+ * Never throws and never waits long: a failure to write one is written to
+ * stdout, and the request it describes is answered anyway.
  */
 export async function recordEvent(event: NewEvent): Promise<void> {
   try {
@@ -134,7 +121,6 @@ export async function recentReports(clientId: string): Promise<{ mine: number; a
     : { mine: 0, all: 0 }
 }
 
-/** What the operator narrows a search by. Every part is optional. */
 export type Search = {
   from?: string | undefined
   to?: string | undefined
@@ -149,7 +135,6 @@ export type Search = {
   limit: number
 }
 
-/** `WHERE` clauses and their parameters, numbered from 1. */
 function where(
   search: Search,
   columns: { name: string; at: string },

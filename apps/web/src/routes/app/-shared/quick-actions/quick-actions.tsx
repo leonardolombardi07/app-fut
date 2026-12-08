@@ -14,8 +14,6 @@ import { allowedQuickActions, type QuickActionId } from './allowed'
 import { StripArrows } from '@/components/ui/strip-arrows'
 
 /*
- * What an organizer starts most, from anywhere in the group: the header of
- * every hub offers it as a menu, and the group's home as a row of buttons.
  * Each drawer is loaded as its entry is neared, never with the screen; an
  * entry that has a screen of its own (an expense, an invite) goes there.
  */
@@ -38,7 +36,6 @@ type QuickAction = {
   | { kind: 'link'; link: Pick<LinkProps, 'to' | 'params' | 'search'> }
 )
 
-/** Each action as it is offered: a drawer, or the screen where it is done. */
 function definitions(groupId: GroupId): Record<QuickActionId, QuickAction> {
   const params = { groupId }
   return {
@@ -77,20 +74,18 @@ function definitions(groupId: GroupId): Record<QuickActionId, QuickAction> {
 }
 
 export type QuickActions = {
-  /** What the viewer may start, in the order they are offered; empty for players. */
+  /** Empty for players. */
   actions: readonly QuickAction[]
-  /** Opens one of the drawers, as an entry or another control (an empty state) asks. */
+  /** For an entry or another control (an empty state). */
   open: (sheet: QuickSheet) => void
-  /** Fetches a drawer's code ahead of the press. */
   intent: (sheet: QuickSheet) => (typeof sheets)[QuickSheet]['intent']
-  /** The drawers themselves: render once, anywhere in the screen. */
+  /** Render once, anywhere in the screen. */
   sheets: ReactNode
 }
 
 /**
- * The quick actions the viewer may take in a group, each gated by the same
- * permission its screen checks. Reads only the viewer's standing: whatever a
- * drawer needs is read by the drawer once it opens.
+ * Reads only the viewer's standing: whatever a drawer needs is read by the
+ * drawer once it opens.
  */
 export function useQuickActions(group: Group): QuickActions {
   const viewer = useViewer()
@@ -132,11 +127,7 @@ export function useQuickActions(group: Group): QuickActions {
   }
 }
 
-/**
- * "Ações rápidas" in a group's header: one round button, so the title keeps
- * the width on a phone, opening the list. Nothing for someone who may start
- * none of it.
- */
+/** One round button, so the title keeps the width on a phone. */
 export function QuickActionsMenu({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   if (!group) return null
@@ -199,10 +190,7 @@ function HeaderMenu({ group }: { group: Group }) {
   )
 }
 
-/**
- * The same actions as a row of buttons, for the start of the group's home:
- * every one in sight. Sideways on a phone, wrapping where there is room.
- */
+/** For the start of the group's home: every one in sight. */
 export function QuickActionsStrip({
   quick,
   className,

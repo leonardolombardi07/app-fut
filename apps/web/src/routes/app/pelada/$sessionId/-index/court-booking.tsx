@@ -6,11 +6,7 @@ import { buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useBookings, useVenues } from '@/lib/data'
 
-/**
- * The court for this pelada: the way to the venue's agenda to hold it, or the
- * booking it has and what the venue said. The booking is the venue's side of
- * the day; the pelada works without one.
- */
+/** The booking is the venue's side of the day; the pelada works without one. */
 export function CourtBooking({ session }: { session: Session }) {
   const venue = useVenues().find((row) => row.id === session.venueId)
   const booking = useBookings(session.venueId).find(

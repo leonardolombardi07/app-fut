@@ -5,10 +5,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useOpenParticipants } from './participants-side'
 
-/**
- * A pelada with nobody confirmed: instead of a dead end, the way to the list
- * of participants, where the group's people are put in with one tap each.
- */
+/** A pelada with nobody confirmed: instead of a dead end, the way to the list of participants. */
 export function NobodyYet({ sessionId }: { sessionId: SessionId }) {
   const intl = useIntl()
   const open = useOpenParticipants(sessionId)

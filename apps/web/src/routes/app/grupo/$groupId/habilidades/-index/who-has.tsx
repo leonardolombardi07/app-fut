@@ -8,10 +8,7 @@ import { PlayerLink } from '../../../../-shared/player-peek'
 import { abilityIcon, abilityText } from '../../-shared/abilities/ability-card'
 import { type AbilityCard } from '../../-shared/abilities/deck'
 
-/**
- * Every player with an ability and what they have, the ones not discovered
- * yet as a "?": the deck seen from the players' side, without spoiling it.
- */
+/** The ones not discovered yet as a "?": the deck without spoiling it. */
 export function WhoHas({
   byPlayer,
   discovered,

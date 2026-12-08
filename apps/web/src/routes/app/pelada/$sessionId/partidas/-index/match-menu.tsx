@@ -4,11 +4,7 @@ import { useIntl } from 'react-intl'
 import { discardMatch } from '@/lib/data'
 import { ConfirmDelete, DeleteItem, MoreMenu } from '../../../../-shared/confirm-delete'
 
-/**
- * A match card's "more" menu, beside its "+": discarding the match where it is
- * listed, without opening it. It asks first, as the match page does, and the
- * change history brings it back.
- */
+/** Discarding a match where it is listed. It asks first, as the match page does. */
 export function MatchMenu({ matchId, number }: { matchId: MatchId; number: number }) {
   const intl = useIntl()
   const [asking, setAsking] = useState(false)

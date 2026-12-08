@@ -25,7 +25,6 @@ import {
 } from '@/lib/data'
 import { shownScore } from '../../../-shared/skill/score-chip'
 
-/** What a card says about one day, derived from its logs. */
 export type SessionFacts = {
   /** Confirmed and not marked absent: who plays, or played. */
   players: readonly PlayerId[]
@@ -72,9 +71,8 @@ type Logs = {
 }
 
 /**
- * Facts for every session of a group, so a list can be searched, filtered
- * and sorted by them. Finished days come from the history the screen already
- * holds; only the few days not finished yet are queried here, narrowly.
+ * Finished days come from the history the screen already holds; only the few
+ * days not finished yet are queried here, narrowly.
  */
 export function useSessionFacts(
   sessions: readonly Session[],

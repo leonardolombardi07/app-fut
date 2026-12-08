@@ -3,25 +3,16 @@ import { Check, ChevronRight } from 'lucide-react'
 import { type ReactElement, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
-/**
- * A short list of actions behind one control. Items are real menu items, so
- * arrows, typing the first letter and Escape all work.
- */
 export function Menu({
   trigger,
   children,
   align = 'end',
   openOnHover = false,
 }: {
-  /** The control that opens it. It receives the trigger props. */
   trigger: ReactElement<Record<string, unknown>>
   children: ReactNode
   align?: 'start' | 'center' | 'end'
-  /**
-   * Also open when a mouse rests on the trigger, after a short delay so passing
-   * over it does not. Touch and keyboard still open it by tap or Enter. The
-   * menu then stands in for the trigger's tooltip, so turn that one off.
-   */
+  /** The menu then stands in for the trigger's tooltip, so turn that one off. */
   openOnHover?: boolean
 }) {
   return (
@@ -73,7 +64,7 @@ export function MenuItem({
   )
 }
 
-/** An item that goes somewhere. `link` is the router's link, so it can be opened in a new tab. */
+/** `link` is the router's link, so it can be opened in a new tab. */
 export function MenuLink({
   link,
   children,
@@ -97,11 +88,7 @@ export function MenuLink({
   )
 }
 
-/**
- * A nested menu behind one item, to keep a long menu short: the item opens it
- * beside the menu (by hover, tap, Enter or the right arrow) and the left arrow
- * comes back. `detail` says what is chosen inside, such as "2 filtros".
- */
+/** `detail` says what is chosen inside. */
 export function MenuSubmenu({
   label,
   icon,
@@ -143,12 +130,10 @@ export function MenuSubmenu({
   )
 }
 
-/** A line between items that do different kinds of things, such as leaving where the menu is. */
 export function MenuSeparator() {
   return <BaseMenu.Separator className="my-1 h-px bg-border" />
 }
 
-/** Related items under a heading. */
 export function MenuGroup({ heading, children }: { heading: ReactNode; children: ReactNode }) {
   return (
     <BaseMenu.Group className="border-t border-border pt-1 first:border-t-0 first:pt-0">
@@ -160,7 +145,6 @@ export function MenuGroup({ heading, children }: { heading: ReactNode; children:
   )
 }
 
-/** A choice of one, such as a view: the chosen item shows a check. */
 export function MenuRadioGroup<Value extends string>({
   value,
   onValueChange,
@@ -216,7 +200,7 @@ export function MenuRadioItem({
   )
 }
 
-/** One of several things that can each be on or off, such as a table's columns. The menu stays open. */
+/** The menu stays open. */
 export function MenuCheckboxItem({
   checked,
   onCheckedChange,

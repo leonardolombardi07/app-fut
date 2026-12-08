@@ -26,7 +26,6 @@ const zoneRule = {
   down: 'border-l-danger',
 } as const
 
-/** The columns of numbers, between the team and its form. */
 type NumberColumn = Exclude<StandingsColumn, 'form'>
 const numberColumns = standingsColumns.filter((column): column is NumberColumn => column !== 'form')
 
@@ -49,7 +48,7 @@ function nameIn(teamName: TeamNamer, teams: ReadonlyMap<TeamId, Shown>, teamId: 
   return team === undefined ? '' : teamName({ ...team, id: teamId })
 }
 
-/** The last games of a team, oldest first, the newest ringed. Icon and words, never colour alone. */
+/** Icon and words, never colour alone. */
 function Form({ form, teams }: { form: readonly FormGame[]; teams: ReadonlyMap<TeamId, Shown> }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -108,13 +107,6 @@ function Form({ form, teams }: { form: readonly FormGame[]; teams: ReadonlyMap<T
   )
 }
 
-/**
- * A table of a league or a group, read like any Brazilian league table. Teams
- * nothing separates share their place and say so; withdrawn teams stay, struck
- * through, at the bottom. Which columns show follows the table's own width
- * until someone picks them from its heading; columns picked beyond what fits
- * scroll inside the table's box.
- */
 export function StandingsTable({
   rows,
   teams,
@@ -133,7 +125,6 @@ export function StandingsTable({
   /** Every game is in: only then is a tie a tie, and not just a moment of the season. */
   complete?: boolean
   testId?: string
-  /** Wraps a team's badge and name, to lead to its page where it has one. */
   teamLink?: (teamId: TeamId, content: ReactNode) => ReactNode
   /** The stage gives points for a shoot-out after a draw: "VP" is offered. */
   shootouts?: boolean
@@ -361,11 +352,6 @@ export function StandingsTable({
   )
 }
 
-/**
- * The table's columns, at the end of the team's heading: out of the way of
- * the numbers and costing no width. Each column turns on or off and the menu
- * stays open; going back to the defaults appears once something was chosen.
- */
 function ColumnsMenu({
   settings,
   offered,

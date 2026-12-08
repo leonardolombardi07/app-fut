@@ -21,11 +21,7 @@ const editor = lazySheet(() => import('./places-sheet').then((module) => module.
 /** The list's last entry, which opens the places instead of choosing one. A place's key always has a slash. */
 const editKey = 'edit'
 
-/**
- * Where a match is, as one quiet line: the common case (the default) costs
- * nothing to read past. With somewhere else to choose and `onChange`, the
- * line opens the places in use.
- */
+/** With somewhere else to choose and `onChange`, the line opens the places in use. */
 export function MatchPlaceLine({
   venues,
   places,
@@ -44,8 +40,8 @@ export function MatchPlaceLine({
   onChange?: ((place: MatchPlace) => void) | undefined
   className?: string
   /**
-   * The places to edit from the list's last entry, "Editar locais", for who
-   * may change them. With it the list opens even with one place to choose.
+   * The places to edit from the list's last entry, "Editar locais". With it
+   * the list opens even with one place to choose.
    */
   edit?: PlacesTarget | undefined
   /**

@@ -27,31 +27,16 @@ import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/play
 import { PlayerRow } from '../../-shared/player-row'
 import { labelText } from '@/lib/team-label'
 
-/*
- * Who takes part in a new championship, picked one by one: its teams and its
- * players. Nothing is assumed from the group: a championship of eight friends
- * in a group of sixty starts with those eight (architecture.md section 11,
- * "Who plays a championship").
- */
+/* Nothing is assumed from the group (architecture.md 11 "Who plays a championship"). */
 
-/**
- * A team being set up. Its key only tells rows apart on screen. A new team
- * has no name of its own: it is shown as "Time 2" until the organizer says
- * otherwise (C8.9.3). It starts in the next shirt nobody wears (C12.38), and
- * "Sem cor" is still a choice.
- */
+/** Its key only tells rows apart on screen. */
 export type DraftTeam = { key: string; name: string; colours: TeamColours | undefined }
 
-/** The next team: nothing chosen for it yet. */
 export function nextDraftTeam(): DraftTeam {
   return { key: newId(), name: '', colours: undefined }
 }
 
-/**
- * Just this many teams: more are added at the end, each unnamed (called by its
- * place, "Time 5") in the next shirt nobody wears yet; fewer are taken from
- * the end. What was typed for the teams that stay is kept.
- */
+/** More are added at the end in the next shirt nobody wears yet; fewer are taken from the end. */
 export function teamsOfCount(teams: readonly DraftTeam[], count: number): DraftTeam[] {
   const next = teams.slice(0, count)
   while (next.length < count) {
@@ -64,10 +49,6 @@ export function teamsOfCount(teams: readonly DraftTeam[], count: number): DraftT
   return next
 }
 
-/**
- * How many teams, as one number: that is all a championship needs to start.
- * Each team can be named and given a shirt below it, now or later.
- */
 export function TeamsField({
   teams,
   onChange,
@@ -76,17 +57,14 @@ export function TeamsField({
 }: {
   teams: readonly DraftTeam[]
   onChange: (teams: DraftTeam[]) => void
-  /** The fewest teams the stepper goes down to. */
   min: number
-  /** Said under the list, such as "at least three teams". */
   error?: string | undefined
 }) {
   const intl = useIntl()
   const listId = useId()
   /*
-   * The names and shirts wait behind one tap: the number is what starts a
-   * championship, and sixteen rows would push the rest of the form off a
-   * phone. Open from the start when a copy brought names along.
+   * Behind one tap: sixteen rows would push the rest of the form off a phone.
+   * Open from the start when a copy brought names along.
    */
   const [naming, setNaming] = useState(() => teams.some((team) => team.name.trim() !== ''))
 
@@ -186,11 +164,6 @@ export function TeamsField({
   )
 }
 
-/**
- * A team's shirts, its badge opening the same colours editor as the board's
- * (C16.2): presets, any shade, typed hex or rgb, and up to three shirts in
- * order. No colour is a choice too.
- */
 function ColourChoice({
   team,
   colours,
@@ -198,10 +171,9 @@ function ColourChoice({
   testId,
   onChange,
 }: {
-  /** The team as shown, named or numbered. */
   team: string
   colours: TeamColours | undefined
-  /** The other teams, so a team without colours shows the next shirt nobody wears. */
+  /** So a team without colours shows the next shirt nobody wears. */
   others: readonly DraftTeam[]
   testId: string
   onChange: (colours: TeamColours | undefined) => void
@@ -233,16 +205,8 @@ function ColourChoice({
   )
 }
 
-/** How many of the rest of the group are listed before "show all". */
 const othersShown = 8
 
-/**
- * The group's people, picked one by one into the championship, as a pelada's
- * list of who is going is filled (C8.9.2): a box on top that finds anyone of
- * the group (or adds someone new), then who is in, under its count, and the
- * rest of the group, each a tap from joining or leaving. Nobody is in until
- * chosen. A search narrows both lists instead, when the lists are long.
- */
 export function PlayersField({
   groupId,
   players: picked,
@@ -254,7 +218,6 @@ export function PlayersField({
   players: readonly PlayerId[]
   /** Already in some other way, such as on a team: never offered. */
   taken?: ReadonlySet<PlayerId> | undefined
-  /** What picking means here, behind the "?" beside the heading. */
   hintId?: 'championship.new.playersHint' | 'championship.signUp.hint'
   onChange: (players: PlayerId[]) => void
 }) {
@@ -303,11 +266,7 @@ export function PlayersField({
     onChange(picked.filter((each) => each !== playerId))
   }
 
-  /*
-   * Someone the group does not have yet, named as typed, then picked. Joining
-   * the group is saved at once and stays even if the championship is not
-   * created: they are a member like any other, as on a pelada's list.
-   */
+  /* Joining the group is saved at once and stays even if the championship is not created. */
   async function create(name: string): Promise<boolean> {
     const [firstName = name, ...rest] = name.split(/\s+/)
     const lastName = rest.join(' ')
@@ -444,7 +403,6 @@ export function PlayersField({
         </p>
       ) : null}
 
-      {/* Side by side once the sheet is wide enough, as the pelada's panel does. */}
       <div className="grid grid-cols-1 items-start gap-x-6 gap-y-4 @2xl:grid-cols-2">
         {words.length > 0 && shownPicked.length === 0 ? null : (
           <section className="flex min-w-0 flex-col gap-1">

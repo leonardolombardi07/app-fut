@@ -19,13 +19,10 @@ import { useFormat } from '@/lib/format'
 import { ExpenseSheet, type ExpenseDraft } from '../../../-shared/ledger/expense-sheet'
 import { usePartyNames } from '../../../-shared/ledger/parties'
 
-/*
- * The caixa's expense sheet opened from the pelada's quick actions, so an
- * organizer records what the day cost without leaving its overview. It reads
- * what the sheet needs the way the pelada's caixa (`ScopedLedger`) does, kept
+/**
+ * It reads what the sheet needs the way the pelada's caixa (`ScopedLedger`) does, kept
  * apart rather than shared: the caixa's screen derives much more from the same
- * reads, and the sheet is only mounted while open. Money stays confirmed
- * first, as everywhere.
+ * reads, and the sheet is only mounted while open.
  */
 export function QuickExpense({ session, onClose }: { session: Session; onClose: () => void }) {
   const intl = useIntl()

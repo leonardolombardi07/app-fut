@@ -19,7 +19,6 @@ import { PlayerLink } from '../player-peek'
 import { ScoreChip, shownScore } from '../skill/score-chip'
 import { PlayerAvatar } from '../player-avatar'
 
-/** How many to list per kind of member: enough to browse, few enough to mean something. */
 const shown = 5
 
 function SimilarList({
@@ -89,11 +88,7 @@ function SimilarList({
   )
 }
 
-/**
- * Who plays most like this player, by the organizers' attributes, among the
- * group's members and among its guests. Only the group's own people: the
- * product shows no professionals.
- */
+/** By the organizers' attributes. Only the group's own people: the product shows no professionals. */
 export function SimilarTab({
   player,
   membership,

@@ -39,7 +39,6 @@ import { Section } from '../../../-shared/screen'
 import { homeSections } from '../../../-shared/home-sections'
 import { useMonthName } from '../../../-shared/ledger/describe'
 
-/** One thing that needs the person, and where it is done. */
 type Todo = {
   id: string
   icon: LucideIcon
@@ -53,10 +52,8 @@ type Todo = {
 const day = 24 * 60 * 60 * 1000
 
 /**
- * Everything waiting on the person in this group, derived from the data and
- * never stored: a list that empties itself as things get done. Each item says
- * what it is and leads to where it is done; only what the person may act on
- * is listed, so a player's list is short and an organizer's is their desk.
+ * Derived and never stored: the list empties itself as things get done. Only
+ * what the person may act on is listed.
  */
 export function useTodos({
   group,
@@ -295,11 +292,7 @@ export function useTodos({
   ])
 }
 
-/**
- * The list itself: a quiet "all done" when it is empty, never a missing
- * section. Its header leads to the caixa, where most of what is owed and paid
- * is settled, for whoever may open it.
- */
+/** A quiet "all done" when it is empty, never a missing section. */
 export function Todos({
   todos,
   groupId,

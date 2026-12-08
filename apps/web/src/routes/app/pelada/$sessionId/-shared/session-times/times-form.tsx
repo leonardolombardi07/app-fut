@@ -13,7 +13,6 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 /** A moment as its two inputs; both empty is not known. */
 type Moment = { day: string; time: string }
 
-/** The four times as the settings' form holds them until it is saved. */
 export type TimesDraft = { startsAt: Moment; endsAt: Moment; startedAt: Moment; endedAt: Moment }
 
 type Field = keyof TimesDraft
@@ -97,7 +96,6 @@ export function sameTimes(a: SessionTimes, b: SessionTimes): boolean {
   )
 }
 
-/** What keeps the form's times from being saved, if anything. */
 export function timesProblemOf(
   value: TimesDraft,
   session: Session,
@@ -107,12 +105,8 @@ export function timesProblemOf(
 }
 
 /**
- * When the day is meant to be and when it really was, as image-5 of the
- * wave 6 references: the plan moves only before the day, what really
- * happened only once it started (and its end once it is over), so what
- * cannot change is shown but not editable. A part of the settings' form,
- * saved with the rest (C10.4.3); the four go as one command. What does not
- * hold yet is said under the dates once a field is left.
+ * The plan moves only before the day, what really happened only once it
+ * started (and its end once it is over). The four go as one command.
  */
 export function TimesForm({
   session,

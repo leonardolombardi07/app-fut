@@ -12,7 +12,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
 import { useNow } from '@/lib/data'
 
-/** Where the year starts when nothing is known: most players here were born around it. */
+/** Most players here were born around it. */
 const defaultYear = 2000
 /** The server refuses a birth year that makes someone younger than 5 or older than 110. */
 const youngest = 5
@@ -28,11 +28,7 @@ function numberOf(part: Part): number | undefined {
   return part === 'unknown' ? undefined : Number(part)
 }
 
-/**
- * A birth date to the precision known: the year alone, which is all most
- * organizers know, then the month and the day if they are. The year is typed or
- * stepped from 2000; month and day open once the part before them is set.
- */
+/** To the precision known: month and day open once the part before them is set. */
 export function BirthDateField({
   value,
   onChange,

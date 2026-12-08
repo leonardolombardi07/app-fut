@@ -1,8 +1,8 @@
 import { type Venue, type VenueContact } from '@repo/domain'
 
-/* Addresses of other services. Built here, in the web app: the domain has no URL globals. */
+/* Built here, in the web app: the domain has no URL globals. */
 
-/** Google Maps: the place itself when it was picked from Maps, else a search for it. */
+/** The place itself when it was picked from Maps, else a search for it. */
 export function mapsUrl(
   venue: Pick<Venue, 'name' | 'address' | 'neighborhood' | 'city' | 'placeId'>,
 ): string {

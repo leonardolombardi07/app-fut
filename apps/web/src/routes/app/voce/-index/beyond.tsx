@@ -14,9 +14,8 @@ type Entry = {
 }
 
 /**
- * The rest that is the person's and no group's: a goalkeeper's work and
- * their profile, each saying what is there. Finding somewhere to play and
- * starting another group sit higher up, with the week and the groups.
+ * Finding somewhere to play and starting another group sit higher up, with
+ * the week and the groups.
  */
 export function Beyond({ keeper }: { keeper: boolean }) {
   const intl = useIntl()

@@ -24,11 +24,7 @@ type Editing = { kind: 'closed' } | { kind: 'new' } | { kind: 'rate'; id: RateId
 /** Monday first, as a price list is read: the week, then the weekend. */
 const order = [1, 2, 3, 4, 5, 6, 0] as const
 
-/**
- * The price list: what an hour costs, by weekday and time, for every court or
- * for one. Anyone signed in reads it; whoever may edit the venue changes it.
- * It prices what is asked for from now on: a booking keeps the price it had.
- */
+/** It prices what is asked for from now on: a booking keeps the price it had. */
 export function Rates({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const format = useFormat()
@@ -150,7 +146,7 @@ type Draft = {
   price: string
 }
 
-/** One line of the price list. A form: a price half typed must never be the price. */
+/** A form: a price half typed must never be the price. */
 function RateSheet({
   venue,
   rate,

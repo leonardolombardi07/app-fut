@@ -28,7 +28,6 @@ type Row = {
   away: NonNullable<ReturnType<typeof sideStart>>
 }
 
-/** One match as a row that opens it: its number, both shirts and the score. */
 function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['session']['id'] }) {
   const teamName = useTeamName()
   const { match, number, events, home, away } = row
@@ -60,7 +59,6 @@ function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['sessio
   )
 }
 
-/** Who wore the shirt in one match, a reforco marked as one. */
 function People({ row, squad }: { row: TeamStoryRow; squad: Squad }) {
   const intl = useIntl()
   if (row.squad.length === 0) {
@@ -71,7 +69,6 @@ function People({ row, squad }: { row: TeamStoryRow; squad: Squad }) {
     )
   }
   const marked = new Set(row.reinforcements)
-  /* The team's own people first, the reforcos after them. */
   const ordered = [
     ...row.squad.filter((id) => !marked.has(id)),
     ...row.squad.filter((id) => marked.has(id)),
@@ -124,10 +121,8 @@ function People({ row, squad }: { row: TeamStoryRow; squad: Squad }) {
 }
 
 /**
- * What the team played today. When its people changed between its matches,
- * or someone not of the team played for it, the list becomes its day: who
- * wore the shirt in each match, who was a reforco and who came and went
- * (dynamic-teams.md 3.4). A team that kept its people reads as it always did.
+ * When its people changed between its matches, or someone not of the team
+ * played for it, the list becomes its day (design/dynamic-teams.md 3.4).
  */
 export function TeamMatches({ team, day }: { team: BoardTeam; day: SessionDay }) {
   const intl = useIntl()

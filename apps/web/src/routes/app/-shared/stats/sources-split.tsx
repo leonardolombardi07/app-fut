@@ -5,22 +5,20 @@ import { useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { type SourceOptions } from './use-stats'
 
-/** What one side of the group's games adds up to in the period. */
 type Side = { count: number; days: number; matches: number; goals: number }
 
 const none: Side = { count: 0, days: 0, matches: 0, goals: 0 }
 
 /**
- * The period split into peladas and championships, always both: a group
- * that has not played a championship sees "0", so it knows championships
- * count here, and one that filtered a side out is told so.
+ * Always both sides: a group that has not played a championship sees "0", so
+ * it knows championships count here.
  */
 export function SourcesSplit({
   stats,
   options,
 }: {
   stats: GroupStats
-  /** What the period holds before the filters, to tell "none played" from "filtered out". */
+  /** Before the filters, to tell "none played" from "filtered out". */
   options: SourceOptions
 }) {
   const intl = useIntl()
@@ -42,7 +40,6 @@ export function SourcesSplit({
   }, [stats.days])
 
   function detail(kind: 'sessions' | 'competitions', side: Side): string {
-    /* The period has some, and none counted: a filter (which ones, a weekday) left them out. */
     const exists =
       kind === 'sessions' ? options.sessions.length > 0 : options.competitions.length > 0
     if (side.count === 0 && exists) {

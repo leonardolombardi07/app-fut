@@ -6,9 +6,8 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { DatesField, draftOf, parsedDates, type DatesDraft } from '../../../-shared/dates-field'
 
 /**
- * When the championship starts and ends, edited live: sent when a field is
- * left and the dates are whole. Dates that would leave a planned game outside
- * are not sent from here: the header's dates sheet lists them and asks what to do.
+ * Edited live. Dates that would leave a planned game outside are not sent from
+ * here: the header's dates sheet lists them and asks what to do.
  */
 export function Dates({ championship }: { championship: Championship }) {
   const intl = useIntl()

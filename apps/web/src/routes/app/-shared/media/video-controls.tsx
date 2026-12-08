@@ -7,17 +7,12 @@ import { cn } from '@/lib/cn'
 import { clockOf } from './scope'
 import { useFilled, usePlaced } from './use-placed'
 
-/** A mark on the timeline: a note starting, or a line of play the video shows. */
 export type TimeMark = { ms: number; kind: 'note' | 'line'; label: string }
 
 export const rates = ['0.25', '0.5', '1', '1.5', '2'] as const
 export type Rate = (typeof rates)[number]
 
-/**
- * The controls of a video, the browser's own replaced so they can show where
- * its notes and lines of play are, and play slowly to see a move. The bar is
- * a slider: dragged, tapped or moved with the arrow keys.
- */
+/** The browser's own replaced so they can show where its notes and lines of play are. */
 export function VideoControls({
   playing,
   ms,

@@ -5,17 +5,13 @@ import { PlayerLink } from './player-peek'
 
 type PlayerRowProps = {
   player: Player
-  /** Secondary line under the name, e.g. position or billing. */
   detail?: ReactNode
-  /** Right-aligned content: a badge, an amount, a button. */
   trailing?: ReactNode
-  /** Small marker before the avatar, e.g. a waitlist position. */
   leading?: ReactNode
-  /** When false the name is plain text; outsiders must not reach profiles. */
+  /** Off for outsiders, who must not reach profiles. */
   linked?: boolean
 }
 
-/** One person in a list. The name opens the player beside the screen unless `linked` is false. */
 export function PlayerRow({ player, detail, trailing, leading, linked = true }: PlayerRowProps) {
   const name = displayName(player)
   return (

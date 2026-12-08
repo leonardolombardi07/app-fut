@@ -1,9 +1,6 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 
-/**
- * Pan a sideways scroller with a mouse from its empty background, as on a
- * Trello board. A finger already pans by scrolling.
- */
+/** Pan a sideways scroller with a mouse from its empty background. A finger already pans by scrolling. */
 export function usePan(): (event: ReactPointerEvent<HTMLElement>) => void {
   const release = useRef<() => void>(undefined)
   useEffect(

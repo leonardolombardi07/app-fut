@@ -19,12 +19,10 @@ import { ColourChoices } from '../team-board/team-colour'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * A side's colours while its match is played, from the lineup sheet. The
- * team's shirts change (`editTeams` in a pelada, `editCompetitionTeams` in a
- * championship), and so does the shirt this match keeps for the side
- * (`setMatchColours`), so the board repaints now. Matches already finished
+ * While the match is played, the team's shirts change and so does the shirt
+ * this match keeps for the side, so the board repaints now. Finished matches
  * keep the shirt they were played in: a match's sides are the past
- * (architecture.md section 18). A side whose team is gone changes this match only.
+ * (architecture.md 18). A side whose team is gone changes this match only.
  */
 export function SideColour({ match, side, sheet }: { match: Match; side: Side; sheet: SideSheet }) {
   const intl = useIntl()
@@ -91,7 +89,7 @@ export function SideColour({ match, side, sheet }: { match: Match; side: Side; s
   )
 }
 
-/** The side's badge with a brush beside it, as one 44px target; it takes the popover's trigger props. */
+/** It takes the popover's trigger props. */
 function Trigger({
   sheet,
   side,

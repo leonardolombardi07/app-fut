@@ -4,11 +4,7 @@ import { chipClass } from '@/components/ui/chip'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 
-/**
- * The way to the day's drafts from the Times toolbar, for who may edit the
- * teams: it opens their list. Lit while a draft is the one on screen. On a
- * phone it is the icon and how many there are, as the toolbar's other controls.
- */
+/** Lit while a draft is the one on screen. */
 export function DraftsButton({
   count,
   active,

@@ -18,16 +18,10 @@ type KindFilter = 'all' | MediaKind
 const allMatches = 'all'
 const noMatch = 'none'
 
-/** Whether a drag carries files, as opposed to text or a link. */
 function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes('Files') === true
 }
 
-/**
- * Every photo and video of a pelada or championship, grouped by the match
- * they are from, newest first within each. Filters for kind and match sit
- * in one row; anything dropped on the page or pasted into it is added.
- */
 export function MediaGallery({ scope, media }: { scope: MediaScope; media: readonly Media[] }) {
   const intl = useIntl()
   const viewer = useMediaViewer()
@@ -105,10 +99,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
     [media, kind, match, scope.matches],
   )
 
-  /*
-   * By match, in the order they were played, newest first within one; what
-   * is from no match last. The viewer steps through them in this order.
-   */
+  /* The viewer steps through them in this order. */
   const ordered = useMemo(() => {
     const byMatch = scope.matches.flatMap((choice) =>
       filtered.filter((row) => row.match?.matchId === choice.id),
@@ -244,7 +235,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
           {ordered.length === 0 ? (
             <EmptyState title={intl.formatMessage({ id: 'media.filter.empty' })} />
           ) : (
-            /* One grid in match order: every card names its match, so a short group never strands a row. */
+            /* One grid: every card names its match, so a short group never strands a row. */
             <ul
               className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
               data-testid="media-grid"

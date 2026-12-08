@@ -3,10 +3,8 @@ import { type NewPlayer } from '../player-add/column-add'
 import { type CandidateGroup } from '../player-add/player-search'
 
 /**
- * Who a column's "Adicionar jogador" offers, and what picking someone does,
- * for the Quadro's columns and the Campo's pitches alike. The board alone
- * knows only who is waiting; a session also knows who else could come.
- * `column` is a team, or `null` for the people waiting.
+ * The board alone knows only who is waiting; a session also knows who else
+ * could come. `column` is a team, or `null` for the people waiting.
  */
 export type BoardAdding = {
   /** Built only once the box opens: it may read the whole group. */
@@ -14,10 +12,7 @@ export type BoardAdding = {
   /** Whether there is anyone to offer at all: cheap, asked on every render. */
   has: (column: TeamId | null) => boolean
   pick: (playerId: PlayerId, column: TeamId | null) => void
-  /**
-   * Someone new: the group's own "Adicionar jogador" sheet, as on Jogadores,
-   * then into the column. Absent where nobody new can join.
-   */
+  /** Someone new, then into the column. Absent where nobody new can join. */
   create?: BoardCreate | undefined
 }
 
@@ -33,7 +28,6 @@ export function addingOffers(adding: BoardAdding | undefined, column: TeamId | n
   return adding.create !== undefined || adding.has(column)
 }
 
-/** A column's "Novo jogador", for `ColumnAdd`. */
 export function newPlayerIn(adding: BoardAdding, column: TeamId | null): NewPlayer | undefined {
   const { create } = adding
   if (create === undefined) return undefined

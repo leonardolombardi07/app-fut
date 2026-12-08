@@ -28,7 +28,6 @@ const gridColumns = {
   beside: '@2xl:grid-cols-2 @6xl:grid-cols-3',
 } as const
 
-/** Every group with its details, side by side where the screen allows. */
 function AttributeGrid({
   membership,
   player,
@@ -97,10 +96,7 @@ function AttributeGrid({
   )
 }
 
-/**
- * Everyone reads the grid. Organizers also get the editor beside it: edits are
- * live, so the grid shows each one as it is made.
- */
+/** Organizers also get the editor beside the grid: edits are live, so the grid shows each one as it is made. */
 export function AttributesTab({
   membership,
   player,
@@ -114,7 +110,6 @@ export function AttributesTab({
   canEdit: boolean
   /** Opens everything about an attribute where the host has room for it. */
   onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
-  /** Opens every save of the attributes, charted. */
   onHistory?: (() => void) | undefined
   diff?: AttributeDiff | undefined
 }) {

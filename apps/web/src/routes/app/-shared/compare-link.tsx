@@ -4,7 +4,7 @@ import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { CompareIcon } from './compare-icon'
 
-/** Opens the comparison with this player already chosen. Only for the group's own people. */
+/** Only for the group's own people. */
 export function CompareLink({ groupId, playerId }: { groupId: GroupId; playerId: PlayerId }) {
   return (
     <Link

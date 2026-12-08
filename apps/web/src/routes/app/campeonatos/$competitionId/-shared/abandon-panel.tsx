@@ -8,10 +8,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { abandonGame } from '@/lib/data'
 
-/**
- * A game that stopped before its end, and what it is worth. Confirmed and in
- * the history; a different decision later is a new one, never an undo.
- */
+/** Confirmed and in the history; a different decision later is a new one, and the latest stands. */
 export function AbandonPanel({
   match,
   home,
@@ -21,7 +18,6 @@ export function AbandonPanel({
   match: Match
   home: string
   away: string
-  /** The decision that stands, if the game was abandoned already. */
   decided: AbandonDecision | undefined
 }) {
   const intl = useIntl()

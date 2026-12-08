@@ -6,17 +6,12 @@ import { Segmented } from '@/components/ui/segmented'
 import { HeaderAction } from '../screen'
 import { type View } from './search'
 
-/**
- * The names of the two views, in one place: renaming "Lista" or "Tabela" is
- * one line here. `about` names the choice; `to` is what the phone's header
- * button says, as it shows the view that is not on screen.
- */
+/** `to` is what the phone's header button says, as it shows the view that is not on screen. */
 type ViewNames = {
   about: MessageKey
   views: Record<View, { label: MessageKey; to: MessageKey; icon: LucideIcon }>
 }
 
-/** The people: one line each, or the attribute table. */
 export const rosterViews: ViewNames = {
   about: 'roster.views',
   views: {
@@ -25,7 +20,6 @@ export const rosterViews: ViewNames = {
   },
 }
 
-/** The numbers: the overview's cards, or the table of everyone's. */
 export const statsViews: ViewNames = {
   about: 'stats.views',
   views: {
@@ -34,17 +28,13 @@ export const statsViews: ViewNames = {
   },
 }
 
-/**
- * Where the automatic view switches, the same as `@3xl/views` in the classes
- * that show one view before this has measured (48rem).
- */
+/** Must match `@3xl/views` (48rem) in the classes that show one view before this has measured. */
 const wideRem = 48
 
 /**
- * The view to draw: the one asked for in the address, else the one the
- * `@container/views` element's width picks. Until it has measured (on the
- * server and in the first paint) it is `undefined`, and the screen draws both
- * and lets CSS show one, so the server and the browser agree.
+ * Until it has measured (on the server and in the first paint) it is
+ * `undefined`, and the screen draws both and lets CSS show one, so the server
+ * and the browser agree.
  */
 export function useView(
   asked: View | undefined,
@@ -67,7 +57,6 @@ export function useView(
   return asked ?? measured
 }
 
-/** From tablet width up, both views in sight, first in the toolbar. */
 export function ViewSwitch({
   names,
   value,
@@ -96,10 +85,7 @@ export function ViewSwitch({
   )
 }
 
-/**
- * On a phone, one icon in the screen header that shows the other view (the
- * "Phone headers" rule). Before the screen measured, a phone is on the list.
- */
+/** Before the screen measured, a phone is on the list. */
 export function PhoneViewButton({
   names,
   value,

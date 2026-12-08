@@ -24,7 +24,6 @@ import {
 import { useFormat, type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 
-/** Weekday, date and time of a session, in one line. */
 export function sessionWhen(intl: IntlShape, format: Format, session: Pick<Session, 'startsAt'>) {
   return intl.formatMessage(
     { id: 'session.when' },
@@ -32,7 +31,6 @@ export function sessionWhen(intl: IntlShape, format: Format, session: Pick<Sessi
   )
 }
 
-/** When, where and how full a session is. */
 export function SessionSummary({
   session,
   roster,
@@ -124,10 +122,7 @@ export function ruleLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
   }
 }
 
-/**
- * The viewer's own answer for a session: where they stand and the one or two
- * things they can do about it. Changing an answer is the way back.
- */
+/** Changing an answer is the way back. */
 export function AnswerPanel({
   session,
   group,
@@ -139,7 +134,7 @@ export function AnswerPanel({
   group: Group
   roster: Roster
   viewerId: PlayerId
-  /** The group's insights, computed once by the screen. */
+  /** Computed once by the screen. */
   insights: GroupInsights
 }) {
   const intl = useIntl()
@@ -188,10 +183,6 @@ export function AnswerPanel({
     )
   }
 
-  /*
-   * Trust rules bind guests and outsiders; members answer only to the debt
-   * rule; admins are never gated (they can always override their own policy).
-   */
   const decision =
     profile === undefined
       ? ({ allowed: true } as const)

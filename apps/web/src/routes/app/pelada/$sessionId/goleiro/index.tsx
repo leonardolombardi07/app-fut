@@ -23,11 +23,7 @@ function KeeperScreen() {
   return <KeeperPage session={session} />
 }
 
-/*
- * Hiring a goalkeeper for one session. Organizers open the offer, compare who
- * accepted it and approve one; everyone else sees who is booked, and the
- * goalkeeper sees their own answer. Money and trust: the base register.
- */
+/** Hiring a goalkeeper for one session. Money and trust: the base register. */
 function KeeperPage({ session }: { session: Session }) {
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)

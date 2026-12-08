@@ -10,9 +10,7 @@ import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { competitionTeamNameById } from '@/lib/team-label'
 
 /**
- * Asking the network for a goalkeeper or a player for one of a game's two
- * teams, from the game itself: the same call as on Descobrir, already about
- * this championship and these teams. Only for a group's championship that is
+ * The same call as on Descobrir. Only for a group's championship that is
  * running, a game still ahead, and who may open calls for the group.
  */
 export function GameHiring({ competition, match }: { competition: Competition; match: Match }) {

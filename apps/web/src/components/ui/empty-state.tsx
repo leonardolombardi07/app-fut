@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 
-/** What to show when a list has nothing yet: say why, and offer the next step. */
+/** Say why, and offer the next step. */
 export function EmptyState({
   title,
   description,

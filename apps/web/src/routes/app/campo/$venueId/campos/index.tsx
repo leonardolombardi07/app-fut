@@ -9,7 +9,6 @@ export const Route = createFileRoute('/app/campo/$venueId/campos/')({
   component: CourtsScreen,
 })
 
-/** The venue's courts and what an hour on them costs: side by side where there is room. */
 function CourtsScreen() {
   const { venueId } = Route.useParams()
   return (

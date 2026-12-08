@@ -34,18 +34,12 @@ import { send } from './send'
 import { showRemoved } from './toast-store'
 
 /*
- * Photos and videos of a pelada or a championship (architecture.md section 24).
- * A file is prepared on the device (a photo shrunk, a video checked and given
- * a poster frame), uploaded, and only then put on the media by a command, so
- * a command never carries bytes. Every change is confirmed first.
+ * Photos and videos of a pelada or a championship (architecture.md 24). A file
+ * is prepared on the device, uploaded, and only then put on the media by a
+ * command, so a command never carries bytes. Every change is confirmed first.
  */
 
-/* ---------------------------------- Reads ---------------------------------- */
-
-/**
- * The media still shown of a pelada or championship, newest first. The live
- * query is narrowed to its group; the context is picked out here.
- */
+/** The live query is narrowed to its group; the context is picked out here. */
 export function useMediaOf(groupId: GroupId, context: MediaContext): Media[] {
   useReady('media')
   const { data } = useLiveQuery((q) =>
@@ -67,7 +61,6 @@ export function useMediaOf(groupId: GroupId, context: MediaContext): Media[] {
   )
 }
 
-/** The media still shown of one match, newest first. */
 export function useMediaOfMatch(groupId: GroupId, matchId: MatchId): Media[] {
   useReady('media')
   const { data } = useLiveQuery((q) =>
@@ -79,7 +72,7 @@ export function useMediaOfMatch(groupId: GroupId, matchId: MatchId): Media[] {
   )
 }
 
-/** The notes of one media item, removed ones included: callers use `shownNotes`. */
+/** Removed notes included: callers use `shownNotes`. */
 export function useMediaNotes(mediaId: MediaId | undefined): MediaNote[] {
   useReady('mediaNotes')
   const { data } = useLiveQuery((q) =>
@@ -88,7 +81,6 @@ export function useMediaNotes(mediaId: MediaId | undefined): MediaNote[] {
   return useMemo(() => (mediaId === undefined ? [] : data), [data, mediaId])
 }
 
-/** How many notes each media item has, for the badges of a gallery. */
 export function useNoteCounts(): Map<MediaId, number> {
   useReady('mediaNotes')
   const { data } = useLiveQuery((q) => q.from({ row: collections().mediaNotes }))
@@ -102,27 +94,21 @@ export function useNoteCounts(): Map<MediaId, number> {
   }, [data])
 }
 
-/** Where a media file is read from. Immutable: a new picture is a new id. */
+/** Immutable: a new picture is a new id. */
 export function mediaUrl(id: MediaFileId): string {
   return api.mediaUrl(id)
 }
 
-/** Where a team's own picture is read from, if it has one. */
 export function teamPicture(team: { avatar?: MediaFileId | undefined }): string | undefined {
   return team.avatar === undefined ? undefined : mediaUrl(team.avatar)
 }
 
-/** Where a group's own picture is read from, if it has one. Kept like a team's. */
 export const groupPicture = teamPicture
 
-/** The picture a list shows for a media item: the photo, or a video's poster. */
 export function thumbnailOf(source: MediaSource): MediaFileId {
   return source.kind === 'video' ? source.posterId : source.fileId
 }
 
-/* ------------------------------- Preparation ------------------------------- */
-
-/** What the file pickers offer. */
 export const mediaAccept = [
   ...MediaImageType.options,
   ...MediaVideoType.options,
@@ -134,7 +120,6 @@ export const mediaAccept = [
 
 export type MediaProblem = 'type' | 'size' | 'unplayable' | 'long' | 'failed'
 
-/** A file made ready on the device, with what the viewer needs to know of it. */
 export type PreparedMedia =
   | { kind: 'image'; bytes: Blob; contentType: MediaFileType; width: number; height: number }
   | {
@@ -191,7 +176,6 @@ async function prepareImage(file: File): Promise<PreparedMedia | MediaProblem> {
   return { kind: 'image', bytes: blob, contentType: 'image/jpeg', width, height }
 }
 
-/** Resolves once the element fired `event`, or `false` on an error or after a while. */
 function waitFor(video: HTMLVideoElement, event: 'loadeddata' | 'seeked'): Promise<boolean> {
   return new Promise((resolve) => {
     const timer = window.setTimeout(() => {
@@ -255,7 +239,6 @@ async function prepareVideo(
   }
 }
 
-/** Ready a picked, dropped or pasted file for upload, or say why it cannot be taken. */
 export async function prepareMedia(file: File): Promise<PreparedMedia | MediaProblem> {
   const type = typeOf(file)
   const video = MediaVideoType.safeParse(type)
@@ -275,9 +258,8 @@ async function uploadFile(owner: MediaFileOwner, bytes: Blob, contentType: Media
   return id
 }
 
-/** Upload a prepared file and its poster. Resolves to the source to put on the media, or `undefined`. */
+/** Resolves to the source to put on the media, or `undefined`. */
 export async function uploadMedia(
-  /** Whose file it is: a group's pelada or championship, or a venue itself. */
   owner: MediaFileOwner,
   prepared: PreparedMedia,
 ): Promise<MediaSource | undefined> {
@@ -319,10 +301,7 @@ export async function uploadTeamPicture(
   }
 }
 
-/** The same upload, named for where a group's own picture is chosen. */
 export const uploadGroupPicture = uploadTeamPicture
-
-/* --------------------------------- Commands -------------------------------- */
 
 function removeMediaItem(mediaId: MediaId): Promise<boolean> {
   return send('removeMedia', { mediaId })
@@ -332,7 +311,6 @@ function restoreMediaItem(mediaId: MediaId): Promise<boolean> {
   return send('restoreMedia', { mediaId })
 }
 
-/** Put an uploaded file on a pelada's or championship's media. */
 export async function addMedia(input: {
   context: MediaContext
   source: MediaSource
@@ -349,15 +327,14 @@ export async function addMedia(input: {
 
 type MediaPatch = Omit<CommandInput<'editMedia'>, 'mediaId'>
 
-/** Change what is said about a media item: a live edit with no Save button. */
+/** A live edit with no Save button. */
 export function editMedia(mediaId: MediaId, patch: MediaPatch): Promise<boolean> {
   return send('editMedia', { ...patch, mediaId })
 }
 
 /**
- * Take a media item down, on one tap. The file is kept on the server and
- * nothing else on screen brings it back, so the toast offers to for a few
- * seconds.
+ * On one tap. The file is kept on the server and nothing else on screen
+ * brings it back, so the toast offers to for a few seconds.
  */
 export async function removeMedia(mediaId: MediaId): Promise<boolean> {
   if (!(await removeMediaItem(mediaId))) return false
@@ -365,7 +342,6 @@ export async function removeMedia(mediaId: MediaId): Promise<boolean> {
   return true
 }
 
-/** Pin a note on a media item. */
 export async function addMediaNote(input: {
   mediaId: MediaId
   x: number
@@ -380,12 +356,11 @@ export async function addMediaNote(input: {
 
 type NotePatch = Omit<CommandInput<'editMediaNote'>, 'noteId'>
 
-/** Move, retime or rewrite a note. */
 export function editMediaNote(noteId: MediaNoteId, patch: NotePatch): Promise<boolean> {
   return send('editMediaNote', { ...patch, noteId })
 }
 
-/** Take a note off. A few words, written again in less time than a question takes. */
+/** No toast: a few words, written again in less time than a question takes. */
 export function removeMediaNote(noteId: MediaNoteId): Promise<boolean> {
   return send('removeMediaNote', { noteId })
 }

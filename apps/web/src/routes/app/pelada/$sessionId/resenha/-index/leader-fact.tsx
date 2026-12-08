@@ -7,7 +7,6 @@ import { dot } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
 
-/** Faces shown in the stack of a long tie before the count says the rest. */
 const shownFaces = 4
 
 /** Ties up to this many are named in full; longer ones fold into a stack. */
@@ -15,14 +14,7 @@ const namedInFull = 2
 
 const nameLink = 'underline-offset-4 hover:underline'
 
-/**
- * A line of the resenha's card that names who leads it: top scorer, most
- * games. One name reads as a sentence, "Danon · 6 jogos". A tie keeps the
- * value on the label's line, aligned like every other value, and puts the
- * people under it: a couple by name, more as a stack of faces with a count
- * that opens the whole list in place, so a long tie never wraps into a
- * paragraph.
- */
+/** A long tie folds into a stack of faces, so it never wraps into a paragraph. */
 export function LeaderFact({
   label,
   testId,
@@ -34,7 +26,7 @@ export function LeaderFact({
   testId: string
   leader: DayLeader
   players: ReadonlyMap<PlayerId, Player>
-  /** The value they lead with, e.g. "6 jogos". */
+  /** E.g. "6 jogos". */
   children: ReactNode
 }) {
   const people = leader.playerIds.flatMap((playerId) => {
@@ -79,7 +71,6 @@ export function LeaderFact({
   )
 }
 
-/** A long tie: a stack of faces and a count, opening every name in place. */
 function Folded({ people, testId }: { people: readonly Player[]; testId: string }) {
   const intl = useIntl()
   const listId = useId()

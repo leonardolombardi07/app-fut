@@ -20,7 +20,7 @@ import { useStats } from '../stats/use-stats'
 import { focusParam, type CompareFocus } from './focus'
 import { useContenders, type Candidate } from './use-contenders'
 
-/** Chooses one side of the mano a mano. Choosing nobody clears it. */
+/** Choosing nobody clears the side. */
 export function ContenderPicker({
   side,
   value,
@@ -68,8 +68,7 @@ export function ContenderPicker({
 
 /**
  * Who knows whom, for who may see the group's ties; nothing for anyone else,
- * so "they do not know each other" is never said from half the facts. A
- * component, so it is only worked out where it is mounted (the tab).
+ * so "they do not know each other" is never said from half the facts.
  */
 export function WithBonds({
   groupId,
@@ -87,14 +86,11 @@ export function WithBonds({
   return children(seesTies ? bonds : undefined)
 }
 
-/** Everything the group played, for where no period is picked. */
 const allTime: Period = { kind: 'all' }
 
 /**
- * Mano a mano away from the statistics' tab: on its own page (from a
- * session's teams, a profile, the home) and in the player's panel. The same
- * view as the tab, over all time, since there is no period to pick here.
- * Mounted only while it is shown: it reads the group's whole history.
+ * The statistics' tab's view over all time, as there is no period to pick
+ * here. Mount it only while shown: it reads the group's whole history.
  */
 export function ManoAMano({
   groupId,
@@ -116,9 +112,8 @@ export function ManoAMano({
   onChange: (side: 'a' | 'b', playerId: PlayerId | undefined) => void
   /** A page picks both sides; the panel is about one player and picks the other. */
   place: 'page' | 'panel'
-  /** The session it was opened from, whose players come first. */
+  /** Its players come first. */
   sessionId?: SessionId
-  /** Under what is between them, e.g. trading the two between the session's teams. */
   extra?: ReactNode
   /** In the panel beside a table: another row pressed is the other side. */
   hint?: boolean
@@ -164,7 +159,6 @@ export function ManoAMano({
         ))}
       </div>
     ) : (
-      /* Over the second player's column, when there is room for two. */
       <div className="flex flex-col gap-1 @3xl:ml-auto @3xl:w-1/2 @3xl:pl-4">
         <ContenderPicker
           side="b"

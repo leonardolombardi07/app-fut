@@ -2,28 +2,21 @@ import { GeoPoint } from '@repo/domain'
 import { z } from 'zod'
 
 /*
- * Turning an address into a point on the map, and a point back into an
- * address. For now the browser asks OpenStreetMap's public Nominatim
- * (architecture.md section 21, "Where a venue is"), the same data the map's
- * tiles are drawn from. Its usage policy holds here: at most one request a
- * second from this page, results kept and reused, no search while typing
- * (a search is asked for when a field is left, on Enter or by a button), and
- * the attribution shown under the results. Only the address text typed is
- * sent, never anything about the person or their group. The real backend
- * replaces this module with its own endpoint; the screens see only
- * `searchAddress` and `addressAt`.
+ * Address to point and back, through OpenStreetMap's public Nominatim
+ * (architecture.md 21 "Where a venue is: the geocoder"), under its usage
+ * policy: at most one request a second, results reused, no search while
+ * typing, attribution shown. Only the typed address is sent, never anything
+ * about the person or their group. The backend replaces this module; screens
+ * see only `searchAddress` and `addressAt`.
  */
 
 const base = 'https://nominatim.openstreetmap.org'
-/** Asked for at most once a second, as the policy says. */
 const spacingMs = 1100
 /** A service that does not answer in this time is treated as absent. */
 const timeoutMs = 6000
 
-/** An address found: where it is and what it is called, as far as the service knows. */
 export type FoundAddress = {
   key: string
-  /** The whole line, for the list. */
   label: string
   point: GeoPoint
   /** Street and number, when it is a street. */
@@ -152,7 +145,6 @@ export async function searchAddress(
   }
 }
 
-/** The address at a point, when the service knows one; else `undefined`. */
 export async function addressAt(
   point: GeoPoint,
   signal?: AbortSignal,

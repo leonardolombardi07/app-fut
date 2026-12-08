@@ -6,11 +6,7 @@ import { useContacts } from '@/lib/data'
 import { Section } from '../screen'
 import { ContactLinks } from './contact-links'
 
-/**
- * How the viewer may reach a player, on their profile: only the channels the
- * player shares with them. Nothing at all when there is none, and never for a
- * minor.
- */
+/** Only the channels the player shares with the viewer; never for a minor. */
 export function ContactCard({ player }: { player: Player }) {
   const intl = useIntl()
   const ids = useMemo(() => [player.id], [player.id])

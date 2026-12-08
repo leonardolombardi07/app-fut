@@ -15,19 +15,13 @@ import { moved, type Edit } from '../../../../-shared/team-board/team-actions'
 import { type SessionDay } from '../use-session-day'
 import { useTeamName } from '@/lib/team-label'
 
-/** Where someone lands once they can play: a team, or the people waiting. */
+/** Where someone lands once they can play: a team, or the people waiting (`null`). */
 type Pending = ReadonlyMap<PlayerId, TeamId | null>
 
 /**
- * What a session's board columns can add: the day's participants (from the
- * people waiting, another team or marked absent) and, for an organizer
- * (whose answers for others the day takes until it is called off), anyone
- * else in the group or someone new.
- *
- * Someone who is not playing yet is first confirmed (and someone new first
- * added to the group), and only moved once the day lists them as able to
- * play: a move made before would put them on a team the board then calls
- * gone.
+ * Someone who is not playing yet is first confirmed, and only moved once the
+ * day lists them as able to play: a move made before would put them on a team
+ * the board then calls gone.
  */
 export function useBoardAdding(
   day: SessionDay,
@@ -170,7 +164,6 @@ export function useBoardAdding(
       return
     }
     if (attendance.present === false) {
-      /* Back from absent: present first, then where they were picked for. */
       markPresence({ attendanceId: attendance.id, present: true })
       later(playerId, column)
       return
@@ -178,7 +171,6 @@ export function useBoardAdding(
     move(playerId, column)
   }
 
-  /* Someone the group's sheet just added: in for the day, then where they were added from. */
   function place(playerId: PlayerId, column: TeamId | null): void {
     void answerSession({ sessionId: session.id, playerId, answer: 'in' }).then((answered) => {
       if (answered) later(playerId, column)

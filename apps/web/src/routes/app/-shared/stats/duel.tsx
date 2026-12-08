@@ -36,12 +36,8 @@ import { seriesStyle } from '../compare/radar'
 import { SkillsView } from '../compare/skills-view'
 
 /*
- * Mano a mano: two players side by side over the period: the same numbers
- * the table has, who is ahead in each, and what happened when they met. It
- * settles the argument, so it counts: ahead in more statistics wins the card.
- * Beside the numbers, for the group's people, their attributes as they stand
- * today and who they are. One view for the statistics' tab, the page and the
- * player's panel, so there is one way to hold two players up to each other.
+ * Mano a mano settles the argument, so it counts: ahead in more statistics
+ * wins the card. One view for the tab, the page and the player's panel.
  */
 
 /** What is compared, in the order it is read. */
@@ -131,9 +127,9 @@ export function Duel({
   b: PlayerId | undefined
   onChange: (next: { a: PlayerId | undefined; b: PlayerId | undefined }) => void
   origin: CardOrigin
-  /** The group's attributes, by player; left out for who may not see them (an outsider). */
+  /** Left out for who may not see the group's attributes (an outsider). */
   skills: ReadonlyMap<PlayerId, Contender> | undefined
-  /** Who knows whom: only for who may see the group's ties. */
+  /** Only for who may see the group's ties. */
   bonds?: Bonds
   /** In place of the two pickers, e.g. one side only, beside the player it is about. */
   pickers?: ReactNode
@@ -143,7 +139,7 @@ export function Duel({
   skillsFirst?: boolean
   /** What the numbers cover, said above them where no filter says it. */
   scope?: string
-  /** Attributes, statistics or both. Without attributes to see, statistics only. */
+  /** Without attributes to see, statistics only. */
   focus?: CompareFocus
   onFocusChange?: (focus: CompareFocus) => void
 }) {
@@ -170,7 +166,6 @@ export function Duel({
     [stats, a, b],
   )
 
-  /* Who may not see the group's attributes has only the numbers to compare. */
   const shown: CompareFocus = skills === undefined ? 'estatisticas' : focus
   const showStats = shown !== 'atributos'
   const showSkills = shown !== 'estatisticas'
@@ -379,7 +374,7 @@ export function Duel({
           <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
             <FormattedMessage id="stats.tab.duel" />
           </p>
-          {/* Face to face on every width: the count between them, as on a scoreboard. */}
+          {/* Face to face on every width, as on a scoreboard. */}
           <div className="flex items-center gap-3 @xl:gap-6 [&>*]:min-w-0">
             {[leftPlayer, rightPlayer].map((player, index) => {
               const name = index === 0 ? leftName : rightName
@@ -475,11 +470,6 @@ export function Duel({
         </StageCard>
       ) : null}
 
-      {/*
-       * Wide: the numbers on the left, what is between them and their
-       * attributes beside. Narrower: one under the other, numbers first, or
-       * attributes first where it is about building teams.
-       */}
       <div className="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-5">
         {played && showStats ? (
           <Card className={cn('@5xl:col-span-3', skillsFirst && 'order-last @5xl:order-none')}>
@@ -597,10 +587,7 @@ export function Duel({
   )
 }
 
-/**
- * The radar's key, over the two columns of the table under it: each side's
- * face, name and line, the left one on the left.
- */
+/** The radar's key, over the two columns of the table under it. */
 function Legend({ pair }: { pair: readonly [Contender, Contender] }) {
   const intl = useIntl()
   return (
@@ -631,9 +618,8 @@ function Legend({ pair }: { pair: readonly [Contender, Contender] }) {
 }
 
 /**
- * A side's name over its column, with its face, both opening the player. The
- * face sits on the outside, so the two names meet in the middle as the bars do.
- * In a narrow card only the face shows; the name stays for screen readers.
+ * The face sits on the outside, so the two names meet in the middle as the
+ * bars do. In a narrow card only the face shows.
  */
 function HeadName({
   player,

@@ -3,9 +3,8 @@ import { type MessageKey } from '@repo/i18n'
 import { type Squad, type SquadPlayer } from '../use-squad'
 
 /*
- * What the board shows, as Trello filters a board: one person's view, never
- * saved and never part of an edit. Edits always carry every team and every
- * card, so a hidden one cannot be lost.
+ * One person's view, never saved and never part of an edit. Edits always
+ * carry every team and every card, so a hidden one cannot be lost.
  */
 
 /** Score ranges. An unknown score is a range of its own, never a low one. */
@@ -30,7 +29,6 @@ export type BoardFilter = {
   lines: readonly Line[]
   /** Empty is every score. */
   scores: readonly ScoreBand[]
-  /** Columns out of sight. */
   hiddenTeams: readonly TeamId[]
 }
 
@@ -53,7 +51,6 @@ function plain(text: string): string {
     .trim()
 }
 
-/** How many choices narrow the board, for the badge on its button. */
 export function activeCount(filter: BoardFilter): number {
   return (
     Number(filter.query.trim() !== '') +
@@ -88,10 +85,7 @@ function inLines(lines: ReadonlySet<Line>, position: Position | undefined): bool
   return line !== undefined && lines.has(line)
 }
 
-/**
- * One column's own filter, on top of the board's: by line, position and
- * score. Also one person's view, never saved; empty lists keep everyone.
- */
+/** One column's own filter, on top of the board's. Also one person's view, never saved. */
 export type ColumnFilter = {
   lines: readonly Line[]
   positions: readonly Position[]
@@ -100,7 +94,6 @@ export type ColumnFilter = {
 
 export const noColumnFilter: ColumnFilter = { lines: [], positions: [], scores: [] }
 
-/** How many choices narrow a column. */
 export function columnCount(filter: ColumnFilter): number {
   return filter.lines.length + filter.positions.length + filter.scores.length
 }
@@ -128,7 +121,6 @@ export function columnMatcher(
   }
 }
 
-/** Adds a choice to a list, or takes it out. */
 export function toggled<Value>(list: readonly Value[], value: Value): Value[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }

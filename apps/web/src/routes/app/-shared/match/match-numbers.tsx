@@ -28,11 +28,10 @@ type Row = {
   key: string
   label: string
   look?: Look
-  /** Which team a line counts for in this row, if it counts at all. */
   countsFor: (event: PlayEvent) => TeamId | undefined
   /** Shown even at nil-nil: the numbers everyone expects. */
   always: boolean
-  /** Which way is better: more of it, fewer, or neither (a substitution is not a merit). */
+  /** `neither`: a substitution is not a merit. */
   better: Better
 }
 
@@ -60,17 +59,12 @@ const momentBetter: Record<MomentKind, Better> = {
   time: 'neither',
 }
 
-/** Which side was better at a row, if one was. */
 function betterSide(better: Better, home: number, away: number): 'home' | 'away' | undefined {
   if (better === 'neither' || home === away) return undefined
   return (better === 'more') === home > away ? 'home' : 'away'
 }
 
-/**
- * A side's number, ringed in the shirt it wore when it was the better at the
- * row: the match's colours, else the team's, else a plain ring. Its word is
- * there for screen readers, so the colour is never the only sign.
- */
+/** Ringed when best; its word is there for screen readers, so the colour is never the only sign. */
 function Count({ value, side, best }: { value: number; side: TeamSheet; best: boolean }) {
   return (
     <TeamPaint colours={best ? side.colours : undefined}>
@@ -99,7 +93,6 @@ export function MatchNumbers({
 }: {
   match: Match
   events: readonly MatchEvent[]
-  /** In place of a side's name over its column, such as a link to its team. */
   teamName?: ((team: TeamSheet) => ReactNode) | undefined
 }) {
   const intl = useIntl()

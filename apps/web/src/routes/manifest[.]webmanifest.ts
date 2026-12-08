@@ -4,15 +4,14 @@ import { createFileRoute } from '@tanstack/react-router'
 import { messageText as text } from '@/lib/messages'
 
 /*
- * The web app manifest, served rather than kept in `public/`: the product's
- * name lives only in the messages. Installed, the app opens on the signed-in
- * area. The icons are rendered by `apps/web/scripts/brand-assets.ts`.
+ * Served rather than kept in `public/`: the product's name lives only in the
+ * messages. The icons are rendered by `apps/web/scripts/brand-assets.ts`.
  */
 export const Route = createFileRoute('/manifest.webmanifest')({
   server: {
     handlers: {
       GET() {
-        /* The brand's ink, the stage the icons are drawn on. */
+        /* The stage the icons are drawn on. */
         const ink = resolveFixed().stage
         const manifest = {
           name: text('app.name'),

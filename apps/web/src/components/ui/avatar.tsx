@@ -6,11 +6,9 @@ const sizes = {
   sm: 'size-8 text-xs',
   base: 'size-10 text-sm',
   lg: 'size-16 text-xl',
-  /** Where the picture itself is the subject, e.g. while choosing it. */
   xl: 'size-28 text-4xl',
 } as const
 
-/** Each size's side in CSS pixels, for the picture's `width`, `height` and `sizes`. */
 const pixels = {
   sm: 32,
   base: 40,
@@ -18,10 +16,7 @@ const pixels = {
   xl: 112,
 } as const satisfies Record<keyof typeof sizes, number>
 
-/**
- * How far a zoomable avatar's touch target reaches past its edge, so it is at
- * least 44px on a phone (the inset counts from inside the border). Invisible: the avatar looks the same size.
- */
+/** A zoomable avatar's touch target reaches past its edge to 44px (the inset counts from inside the border). */
 const hitAreas = {
   sm: 'before:absolute before:-inset-2 before:rounded-full',
   base: 'before:absolute before:-inset-1 before:rounded-full',
@@ -30,22 +25,15 @@ const hitAreas = {
 } as const satisfies Record<keyof typeof sizes, string>
 
 /**
- * Photos already shown on this page. A list that draws its rows as they come
- * into view mounts the same avatar again and again: a photo seen once is in
- * the browser's cache and shows at once, without fading in from the initials.
+ * A virtualized list mounts the same avatar again and again: a photo seen once
+ * is in the browser's cache and shows at once, without fading in.
  */
 const seen = new Set<string>()
 
 /**
- * A person's or a group's mark: their photo when there is one, else initials on
- * a neutral surface. Decorative, because the name is always shown next to it,
- * unless it can be zoomed. A photo is always the same square, so it is never
- * stretched; one that fails to load falls back to the initials.
- *
- * The initials are drawn first and the photo over them, so the avatar has its
- * size and something in it from the start: nothing moves when the photo
- * arrives, and it fades in rather than popping. Photos load lazily unless
- * `priority` says the avatar is the page's hero.
+ * Decorative, because the name is always shown next to it, unless it can be
+ * zoomed. The initials are drawn first and the photo over them, so nothing
+ * moves when the photo arrives.
  */
 export function Avatar({
   initials,
@@ -59,34 +47,21 @@ export function Avatar({
   className,
 }: {
   initials: string
-  /** The photo's address, at its full size (what zooming shows). Absent, or broken: the initials. */
+  /** Full size: what zooming shows. */
   src?: string | undefined
-  /**
-   * Smaller copies of the same photo as `width`-descriptors (`url 64w, ...`):
-   * the browser fetches the one this avatar's size needs on this screen.
-   */
+  /** `width`-descriptors (`url 64w, ...`). */
   srcSet?: string | undefined
   size?: keyof typeof sizes
-  /** `square` on cards, where it lines up with their corners. */
   shape?: 'round' | 'square'
-  /**
-   * `lazy` (most avatars: in lists, often below the fold); `eager` for one
-   * always on screen when the page opens; `high` for the page's hero picture,
-   * which is also fetched before other images.
-   */
+  /** `eager` for one on screen when the page opens; `high` for the page's hero picture. */
   priority?: 'lazy' | 'eager' | 'high'
-  /**
-   * Makes a photo a button that shows it full screen. Only where the avatar is
-   * not inside another control (a row link, a draggable card), and only a
-   * photo: initials are never zoomable.
-   */
+  /** Only where the avatar is not inside another control (a row link, a draggable card). */
   zoom?: ImageZoomLabels | undefined
   testId?: string
   className?: string
 }) {
   /* Which address failed, so a new photo is tried again. */
   const [broken, setBroken] = useState<string>()
-  /* Which address has loaded here; one seen before on the page counts at once. */
   const [loaded, setLoaded] = useState<string>()
   const photo = src !== undefined && src !== broken ? src : undefined
   const shown = photo !== undefined && (loaded === photo || seen.has(photo))
@@ -102,10 +77,7 @@ export function Avatar({
     'relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-border bg-surface-muted font-semibold text-text',
     shape === 'round' ? 'rounded-full' : 'rounded-lg',
     sizes[size],
-    /*
-     * A zoomable photo does not clip, so its touch target can reach past its
-     * edge; the picture takes the corners itself instead.
-     */
+    /* Not clipped, so the touch target can reach past the edge; the picture rounds itself. */
     zoomable && ['overflow-visible', hitAreas[size]],
     className,
   )
@@ -129,7 +101,7 @@ export function Avatar({
           shown ? 'opacity-100' : 'opacity-0',
           'transition-opacity duration-200 motion-reduce:transition-none',
         )}
-        /* A picture that loaded or failed before the page came alive fires no event: look on mount. */
+        /* Loaded or failed before hydration, a picture fires no event: look on mount. */
         ref={(element) => {
           if (element?.complete !== true) return
           if (element.naturalWidth === 0) setBroken(photo)
@@ -143,7 +115,6 @@ export function Avatar({
         }}
       />
     )
-  /* Under the photo until this one has loaded, and in its place when there is none. */
   const letters =
     photo !== undefined && loaded === photo ? null : <span aria-hidden="true">{initials}</span>
   if (zoomable) {

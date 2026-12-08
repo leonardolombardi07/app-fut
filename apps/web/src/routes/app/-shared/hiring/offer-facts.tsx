@@ -14,7 +14,6 @@ import { ContactLinks } from './contact-links'
 
 type SessionCall = Extract<OpenCall, { kind: 'session' }>
 
-/** A fact and its value, in a two-column list. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-b-0">
@@ -24,11 +23,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/**
- * What a goalkeeper weighs before saying yes: the pay, the format, and the
- * group's record as the network may know it (days played, keepers hired
- * before). Never who plays, their ratings or the group's money.
- */
+/** Never who plays, their ratings or the group's money. */
 export function OfferFacts({ call, session }: { call: SessionCall; session: Session }) {
   const intl = useIntl()
   const format = useFormat()
@@ -105,7 +100,6 @@ export function OrganizerContact({ groupId }: { groupId: GroupId }) {
   )
 }
 
-/** What the call pays this person, as a line: the offer, or their own price. */
 export function PriceLine({ call, playerId }: { call: SessionCall; playerId: PlayerId }) {
   const format = useFormat()
   const application = call.applications.find((row) => row.playerId === playerId)

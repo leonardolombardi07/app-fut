@@ -29,7 +29,6 @@ export function shownPhase(
   return current?.shape === shape ? current : (currentPhase(own) ?? own[0])
 }
 
-/** Where a phase stands, in a few words: to come, how far, or what it decided. */
 export function PhaseStatusText({
   phase,
   championship,
@@ -64,13 +63,7 @@ export function PhaseStatusText({
   return <FormattedMessage id="phase.status.done" />
 }
 
-/**
- * The way between a championship's phases (C16.21): every stage of its
- * format, in order and by name, with where it stands. A row of steps joined
- * by a line where the hub is wide; chips that scroll sideways where it is
- * narrow, the open one brought into view. A phase opens its own view: its
- * table, or its bracket. A one-phase championship shows its one phase.
- */
+/** architecture.md 11 "Phases". */
 export function PhaseNav({
   championship,
   phases,
@@ -78,7 +71,6 @@ export function PhaseNav({
 }: {
   championship: Championship
   phases: readonly Phase[]
-  /** The phase on screen. */
   shown: Phase | undefined
 }) {
   const intl = useIntl()
@@ -161,7 +153,7 @@ export function PhaseNav({
   )
 }
 
-/** The open phase is brought into view on a narrow strip, never cut off. */
+/** The open phase is brought into view on a narrow strip. */
 function reveal(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }

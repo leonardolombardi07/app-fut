@@ -11,35 +11,30 @@ import { cn } from '@/lib/cn'
 import { onDemand } from '@/lib/on-demand'
 
 /*
- * Past about this many characters a write-up starts folded: in full it is as
- * tall as a screen or more, and the grid row it sits in would leave a gap
- * under the cards beside it. Counted on the text, so no measuring is needed.
+ * In full a long write-up is as tall as a screen or more, and its grid row
+ * would leave a gap under the cards beside it. Counted on the text, so no
+ * measuring is needed.
  */
 const foldedFrom = 480
 
-/** The rich editor's code, fetched when an organizer is about to open it and never before. */
+/** Fetched when an organizer is about to open it and never before. */
 const editorCode = onDemand(() =>
   import('./description-editor').then((module) => module.DescriptionEditor),
 )
 const DescriptionEditor = editorCode.Component
 
-/** What an about card says about itself: a pelada's, or a championship's. */
 export type AboutWords = {
-  /** "Sobre a pelada", "Sobre o campeonato". */
   title: string
   /** What the text is for, behind the "?" of those who write it. */
   help: string
-  /** Shown in the empty editor. */
   placeholder: string
 }
 
 /**
- * What the organizers wrote about a pelada or a championship: the story of
- * how it went, or what to know before it. They write it here, in place, as it
- * will look; it is saved as Markdown when the text loses focus and when they
- * are done, live like every setting, never per keystroke. What is always
- * known about the thing (a championship's format, places and dates) goes
- * under the text as `children`, the same for everyone.
+ * Saved as Markdown when the text loses focus and when they are done, live
+ * like every setting, never per keystroke. What is always known (a
+ * championship's format, places and dates) goes under the text as
+ * `children`, the same for everyone.
  */
 export function AboutCard({
   description,
@@ -51,10 +46,10 @@ export function AboutCard({
 }: {
   description: Markdown | undefined
   editable: boolean
-  /** Stores the text, or takes it away with `null`. */
+  /** `null` takes the text away. */
   onSave: (description: Markdown | null) => void
   words: AboutWords
-  /** The card's test id and the start of its controls'. */
+  /** Also the start of its controls'. */
   testId?: string
   children?: ReactNode
 }) {
@@ -91,7 +86,6 @@ export function AboutCard({
         <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
           {words.title}
         </h2>
-        {/* What the card is for is an explanation for those who write it, not something to read every time. */}
         {editable ? <FieldHelp label={words.title} help={words.help} /> : null}
       </div>
       {editable && !editing && description !== undefined ? (

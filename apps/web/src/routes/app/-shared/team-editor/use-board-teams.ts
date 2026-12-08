@@ -6,10 +6,9 @@ import { type Squad } from '../use-squad'
 import { suggestTeams, type Friendship } from './suggest-teams'
 
 /**
- * The teams a board shows and how they would be made automatically. With no
- * teams saved and `suggest` on, it shows a suggestion, stored by "use these"
- * or by its first change. A wrapper calls it before the hooks that need the
- * teams shown (who a column can add), then hands the result to `BoardEditor`.
+ * With no teams saved and `suggest` on, it shows a suggestion, stored by "use
+ * these" or by its first change. A wrapper calls it before the hooks that
+ * need the teams shown (who a column can add).
  */
 export function useBoardTeams({
   saved,
@@ -21,9 +20,8 @@ export function useBoardTeams({
   saved: BoardTeam[]
   squad: Squad
   bonds: Bonds
-  /** The ways the teams may be made: a day's choices, or a championship's one. */
   setups: readonly TeamSetup[]
-  /** Whether an empty board shows a suggestion: an organizer's, on a day still to play. */
+  /** Whether an empty board shows a suggestion. */
   suggest: boolean
 }) {
   const intl = useIntl()
@@ -47,7 +45,6 @@ export function useBoardTeams({
   /** Another option than the last, made from the teams there are. */
   function generate(): BoardTeam[] | undefined {
     if (!setup) return undefined
-    /* Every press is another option, not the same answer again. */
     const nextVariant = variant + 1
     setVariant(nextVariant)
     return suggestTeams({
@@ -65,7 +62,6 @@ export function useBoardTeams({
 
   return {
     teams,
-    /** A suggestion is showing that nothing stored yet. */
     unsaved: suggestion !== undefined && suggestion.length > 0,
     suggesting,
     setups,

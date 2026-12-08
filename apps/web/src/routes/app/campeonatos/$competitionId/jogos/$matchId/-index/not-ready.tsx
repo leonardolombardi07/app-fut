@@ -9,11 +9,7 @@ import { cn } from '@/lib/cn'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { type Championship } from '@/lib/competition/use-championship'
 
-/**
- * In place of the start, while a team of the game has nobody (C13.11): which
- * teams are missing people and the way to make them. One empty team leads to
- * its own page; both, to the teams.
- */
+/** One empty team leads to its own page; both, to the teams. */
 export function NotReady({
   championship,
   empty,
@@ -21,7 +17,7 @@ export function NotReady({
 }: {
   championship: Championship
   empty: readonly TeamId[]
-  /** The page's main action; a game with no date has "Agendar" as its main one (C14.14). */
+  /** A game with no date has "Agendar" as its main action. */
   main: boolean
 }) {
   const intl = useIntl()

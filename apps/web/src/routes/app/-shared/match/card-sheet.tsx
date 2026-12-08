@@ -18,7 +18,6 @@ export function CardSheet(props: ComponentProps<typeof CardSheetContent>) {
   )
 }
 
-/** Log a card: pick the colour and the team, then tap the player. */
 function CardSheetContent({
   open,
   onOpenChange,
@@ -37,7 +36,6 @@ function CardSheetContent({
   squad: Squad
   /** Who may be named for a side logged with no lineup. */
   anyone: readonly PlayerId[]
-  /** Called with the carded player's name and the colour. */
   onLogged: (name: string, card: 'yellow' | 'red') => void
 }) {
   const teamName = useTeamName()

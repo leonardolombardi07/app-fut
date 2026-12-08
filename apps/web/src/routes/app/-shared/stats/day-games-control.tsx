@@ -17,14 +17,6 @@ import { colon, space } from '@/lib/punctuation'
 import { SmallChip } from '../data-table/chips'
 import { FilterHelp } from './filter-help'
 
-/*
- * Who one pelada's lists hold, by how many of the day's matches each one
- * played: at least some, at most some, or both. Wide, a facet button opens
- * the choices beside it; on a phone the same button opens them in a sheet.
- * Its "?" says what it comes to. A day without lineups has no matches to
- * count, so only the "?" is offered there.
- */
-
 /** The filter in a few words, for its button and for a shared card's label. */
 export function dayGamesLabel(intl: IntlShape, filter: DayGamesFilter): string {
   const { min, max } = filter
@@ -113,7 +105,6 @@ export function DayGamesControl({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1" data-testid="stats-day-games">
-      {/* Wide: the choices beside the button, applied as they are touched. */}
       <span className="hidden md:inline-flex">
         <Popover
           trigger={trigger()}
@@ -126,7 +117,6 @@ export function DayGamesControl({
           <Options stats={stats} filter={filter} onChange={onChange} />
         </Popover>
       </span>
-      {/* Phone: the same choices in a sheet, within the thumb's reach. */}
       <span className="inline-flex md:hidden">
         {trigger(() => {
           setSheet(true)
@@ -170,10 +160,7 @@ export function DayGamesControl({
   )
 }
 
-/**
- * Each end as chips, from everyone up to the most anyone played. Picking one
- * end past the other lets the other go, so the range never runs backwards.
- */
+/** Picking one end past the other lets the other go, so the range never runs backwards. */
 function Options({
   stats,
   filter,
@@ -277,7 +264,7 @@ function Options({
   )
 }
 
-/** "12 de 19 jogadores na faixa · o dia teve 8 partidas": what the choice comes to. */
+/** "12 de 19 jogadores na faixa - o dia teve 8 partidas": what the choice comes to. */
 function Summary({ stats, filter }: { stats: GroupStats; filter: DayGamesFilter }) {
   const inside = useMemo(() => {
     if (filter.min === undefined && filter.max === undefined) return stats.players.size

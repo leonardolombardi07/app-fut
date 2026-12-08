@@ -121,7 +121,6 @@ function ReverseButton({ entryId, onDone }: { entryId: LedgerEntryId; onDone: ()
   )
 }
 
-/** Who recorded an entry and when, plus its note and files: what every kind of entry carries. */
 function Trail({ entry, nameOf }: { entry: LedgerEntry; nameOf: NameOf }) {
   const intl = useIntl()
   const format = useFormat()
@@ -156,9 +155,8 @@ function Trail({ entry, nameOf }: { entry: LedgerEntry; nameOf: NameOf }) {
 }
 
 /**
- * One line of the feed, opened: every share, the note, the files, and what
- * the viewer may do about it. Nothing is edited in place: an expense or a
- * payment is replaced by a new version, anything else is reversed.
+ * Nothing is edited in place: an expense or a payment is replaced by a new
+ * version, anything else is reversed.
  */
 export function EntrySheet({
   item,

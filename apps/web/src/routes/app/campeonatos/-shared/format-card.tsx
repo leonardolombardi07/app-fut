@@ -7,10 +7,8 @@ import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 
 /**
- * One format in the gallery: its shape, its name and what it means for this
- * many teams. What the format is sits behind a "?" beside the card, never
- * inside the radio itself. A format that does not fit says why and cannot be
- * chosen.
+ * What the format is sits behind a "?" beside the card, never inside the radio
+ * itself. A format that does not fit says why and cannot be chosen.
  */
 export function FormatCard({
   preset,

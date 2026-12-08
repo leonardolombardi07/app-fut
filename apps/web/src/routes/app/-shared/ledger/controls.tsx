@@ -5,16 +5,14 @@ import { FieldHelp } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 
 /**
- * How the caixa is shown, in one bar at its top: each control changes the
- * view, never the money. Built to take more controls side by side; on a
- * phone they scroll sideways in one row instead of stacking.
+ * Each control changes the view, never the money. On a phone they scroll
+ * sideways instead of stacking.
  */
 export function ViewControls({
   label,
   className,
   children,
 }: {
-  /** What the bar is, for screen readers. */
   label: string
   className?: string
   children: ReactNode
@@ -34,7 +32,6 @@ export function ViewControls({
   )
 }
 
-/** One on-or-off way of seeing the caixa, as a chip, with what it does a tap away. */
 export function ViewToggle({
   label,
   help,

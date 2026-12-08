@@ -4,8 +4,7 @@ import { z } from 'zod'
 
 /*
  * Which cards a viewer has turned over, kept on this device only: it is a
- * game, not a fact about the group, so it is never sent anywhere. Each group
- * and viewer has their own collection.
+ * game, not a fact about the group, so it is never sent anywhere.
  */
 
 const Stored = z.array(z.string())
@@ -60,13 +59,10 @@ function serverSnapshot(): ReadonlySet<string> {
 
 export type Collection = {
   discovered: ReadonlySet<string>
-  /** Marks cards as turned over; those already are stay so. */
   discover: (keys: readonly string[]) => void
-  /** Turns every card face down again. */
   restart: () => void
 }
 
-/** The viewer's collection in one group, on this device. */
 export function useDiscovered(groupId: GroupId, viewerId: PlayerId): Collection {
   const key = storageKey(groupId, viewerId)
   const discovered = useSyncExternalStore(subscribe, () => read(key), serverSnapshot)

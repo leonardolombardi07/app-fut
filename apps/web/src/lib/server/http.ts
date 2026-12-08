@@ -17,11 +17,10 @@ import { NotConfigured, database } from './sql'
 import { Importing, Outdated, changesSince, execute, read, readFile, upload } from './store'
 
 /*
- * The contract's HTTP paths, answered from the real store. The same mapping
- * as the prototype's service worker (`@repo/mocks` `http.ts`), with three
- * differences: the actor comes from the session cookie and never from a
- * header, a visitor without a session reads one public championship and
- * nothing else, and nobody writes without a session.
+ * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
+ * `http.ts`, except that the actor comes from the session cookie only, a
+ * visitor without a session reads one public championship, and nobody writes
+ * without a session.
  */
 
 const noStore = { 'cache-control': 'no-store' }
@@ -53,7 +52,7 @@ function signedOut(): Response {
   return refusal(401, 'unauthenticated', 'This needs a signed-in player')
 }
 
-/** A file that never changes under its id, whole or the part a player asks for. */
+/** A file never changes under its id. */
 function fileResponse(file: StoredFile, request: Request, ranged: boolean): Response {
   const headers = {
     'content-type': file.contentType,
@@ -131,7 +130,7 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (first === 'commands' && second !== undefined && method === 'POST') {
-    /* No session, no write: invites and guests come with real accounts. */
+    /* No session, no write: invites and guests wait for real sign-in. */
     if (actor === null) {
       note({ command: second, durable: true })
       return signedOut()
@@ -259,14 +258,13 @@ async function answerSafely(request: Request): Promise<Response> {
       note({ outcome: 'unavailable' })
       return response
     }
-    /* Written down by `observe`, with its stack, on stdout and in `store_events`. */
     note({ error })
     /* Not one of the contract's refusals: the client treats it as a lost answer and may retry. */
     return json(500, { failed: true })
   }
 }
 
-/** `/api/v1/**`, observed. Never throws: what goes wrong is answered as a failure. */
+/** Never throws: what goes wrong is answered as a failure. */
 export function handleApi(request: Request): Promise<Response> {
   return observe(request, () => answerSafely(request))
 }

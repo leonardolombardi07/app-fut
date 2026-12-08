@@ -27,7 +27,6 @@ import { space } from '@/lib/punctuation'
 import { type VenueAccess } from '../../-shared/access'
 import { type Agenda } from '../../-shared/use-agenda'
 
-/** What the sheet opens with: a span picked on the grid, or a pelada to book for. */
 export type BookingStart = {
   courtId: CourtId
   start: number
@@ -35,7 +34,6 @@ export type BookingStart = {
   sessionId?: SessionId
 }
 
-/** Who the court is held for: one of the viewer's groups, or the venue itself. */
 type For = GroupId | 'venue'
 
 type Draft = {
@@ -59,11 +57,7 @@ function minutesOf(time: string): number | undefined {
   return match ? Number(match[1]) * 60 + Number(match[2]) : undefined
 }
 
-/**
- * Hold a court: for one of the groups the viewer organizes, tied to a pelada
- * or a championship of it if they say, once or week after week. A form: it is
- * sent once, and the venue answers.
- */
+/** A form: it is sent once, and the venue answers. */
 export function BookingSheet({
   venue,
   access,
@@ -144,7 +138,6 @@ export function BookingSheet({
     return note === '' ? { kind: 'other' } : { kind: 'other', note }
   }
 
-  /** A pelada has its own day and time: booking for it starts there. */
   function choosePurpose(value: string): void {
     const session = sessions.find((row) => `session:${row.id}` === value)
     if (!session) {
@@ -230,10 +223,7 @@ export function BookingSheet({
             setSending(false)
             if (!applied) return
             onClose()
-            /*
-             * Asked for from a pelada, for that pelada: back to it, where the
-             * booking now shows. The venue's agenda was only the way there.
-             */
+            /* Asked for from a pelada: back to it. The venue's agenda was only the way there. */
             if (purpose.kind === 'session' && purpose.sessionId === start.sessionId) {
               void navigate({
                 to: '/app/pelada/$sessionId',

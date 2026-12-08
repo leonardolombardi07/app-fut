@@ -13,12 +13,7 @@ import { Photos } from './-index/photos'
 import { Place } from './-index/place'
 import { Today } from './-index/today'
 
-/*
- * A venue is first-class: one page every group that plays there shares. Until
- * a club claims it, the admins of those groups keep it up to date, and every
- * edit is logged; once claimed, its managers do. This is its front page; the
- * agenda, the courts and prices, the people and the photos are its other areas.
- */
+/* One page every group that plays there shares (architecture.md 21). */
 export const Route = createFileRoute('/app/campo/$venueId/')({
   head: () => pageHead({ title: 'meta.venue.title' }),
   component: OverviewScreen,
@@ -37,7 +32,6 @@ function Overview({ venue, access }: { venue: Venue; access: VenueAccess }) {
   const { editable } = access
   const agenda = useAgenda(venue)
   return (
-    /* Phones read it top to bottom; wide screens put what it is beside who uses it. */
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-x-10">
       <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">

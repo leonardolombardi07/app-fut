@@ -10,7 +10,6 @@ import {
 } from '@repo/domain'
 import { type Championship } from '@/lib/competition/use-championship'
 
-/** Something that waits on the organizer, with the games it is about. */
 export type Attention =
   | { kind: 'noDate'; games: Match[] }
   | { kind: 'postponed'; games: Match[] }
@@ -22,10 +21,7 @@ export type Attention =
   | { kind: 'suspended'; count: number }
   | { kind: 'shortRosters'; count: number }
 
-/**
- * What the championship is waiting for, most urgent first: results that are
- * late, ties nothing breaks, penalties to record, clashes, games without a date.
- */
+/** Most urgent first. */
 export function attentionOf(championship: Championship, nowMs: number): Attention[] {
   const { matches, view, competition } = championship
   const open = matches.filter(

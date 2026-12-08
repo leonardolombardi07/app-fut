@@ -51,7 +51,6 @@ function BracketShape({ rounds }: { rounds: number }) {
   )
 }
 
-/** Swiss rounds: short rows, paired across. */
 function SwissShape() {
   return (
     <span className="grid w-10 grid-cols-2 gap-0.5">
@@ -86,7 +85,6 @@ function StageShape({ stage, teams, later }: { stage: Stage; teams: number; late
   }
 }
 
-/** The stages of a format, left to right, as a small drawing. */
 export function FormatPreview({
   stages,
   teams,

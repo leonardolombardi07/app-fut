@@ -55,11 +55,11 @@ const wine = namedColour('vinho') ?? kitColour('red')
 const sky = namedColour('celeste') ?? kitColour('blue')
 const navy = namedColour('azul marinho') ?? kitColour('black')
 
-/** A made-up picture in the theme's own colours: a pitch with a ball, wider than tall. */
 function noop(): void {
   /* A demo's button does nothing. */
 }
 
+/** In the theme's own colours, wider than tall. */
 function useDemoPicture(): ImageBitmap | undefined {
   const [picture, setPicture] = useState<ImageBitmap>()
   useEffect(() => {
@@ -112,7 +112,7 @@ const zoomLabels = {
   close: 'Fechar',
 }
 
-/** An address for a part of the demo picture, revoked when it is no longer shown. */
+/** Revoked when it is no longer shown. */
 function useDemoPictureUrl(
   crop: { x: number; y: number; width: number; height: number },
   size: { width: number; height: number },
@@ -160,7 +160,6 @@ function WideZoomDemo() {
   )
 }
 
-/** A photo avatar from the demo picture. */
 function PhotoAvatarDemo({ shape, zoom = false }: { shape?: 'square'; zoom?: boolean }) {
   const src = useDemoPictureUrl(
     { x: 460, y: 60, width: 600, height: 600 },
@@ -355,7 +354,6 @@ export type CatalogEntry = {
   /** The component's file name in `src/components/ui`, without extension. */
   id: string
   title: string
-  /** Every state the component can be in. Each one is snapshot-tested in all themes. */
   states: { name: string; render: () => ReactNode }[]
 }
 
@@ -374,7 +372,6 @@ function SegmentedDemo({ media = false }: { media?: boolean }) {
   )
 }
 
-/** A form's controls with a shown label, the required mark and a "?". */
 function FieldControlsDemo({
   control,
   disabled = false,
@@ -735,7 +732,6 @@ function DrawerDemo({
   size?: 'base' | 'wide'
   initiallyOpen?: boolean
   footer?: boolean
-  /** An explanation behind a "?" beside the title. */
   help?: boolean
 }) {
   const [open, setOpen] = useState(initiallyOpen)
@@ -786,9 +782,11 @@ function SheetDemo({
 }: {
   size?: 'base' | 'wide'
   phone?: 'sheet' | 'full'
-  /** `slot`: the actions come from inside the body, through `SheetFooter`. */
-  /** `header`: a kicker above the title and a control beside the close button. */
-  /** `help`: an explanation behind a "?" beside the title. */
+  /**
+   * `slot`: the actions come from inside the body, through `SheetFooter`.
+   * `header`: a kicker above the title and a control beside the close button.
+   * `help`: an explanation behind a "?" beside the title.
+   */
   variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header' | 'help'
 }) {
   const [open, setOpen] = useState(false)

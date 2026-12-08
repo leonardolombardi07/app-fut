@@ -2,19 +2,13 @@ import { useId, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { FieldHelp, RequiredMark } from './field'
 
-/** An unset value is a dash, never a zero. */
 const unsetMark = '-'
 
 type SliderProps = {
   label: string
-  /** An explanation behind a "?" beside the label. */
   help?: string
-  /**
-   * A control of its own beside the label, in place of `help`: a "?" that
-   * knows more than a sentence, such as an attribute's.
-   */
+  /** In place of `help`: a "?" that knows more than a sentence, such as an attribute's. */
   info?: ReactNode
-  /** Marks the label as required: the form cannot be sent without this value. */
   required?: boolean
   /** `null` is unset: shown as a dash and never as zero. */
   value: number | null
@@ -28,10 +22,7 @@ type SliderProps = {
   testId?: string
 }
 
-/**
- * A value on a range: drag it, or type it. The typed number applies as soon as
- * it is valid, and falls back to the real value when left invalid.
- */
+/** The typed number applies as soon as it is valid, and falls back to the value when left invalid. */
 export function Slider({
   label,
   help,
@@ -47,7 +38,6 @@ export function Slider({
   testId,
 }: SliderProps) {
   const id = useId()
-  /* What is being typed, while it is being typed. */
   const [draft, setDraft] = useState<string>()
   return (
     <div

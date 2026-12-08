@@ -6,12 +6,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 
-/**
- * A list's filters behind one icon on a narrow toolbar (`@2xl:hidden` where
- * the toolbar shows them inline): a sheet with every filter, and a dot with
- * how many are on, so nothing filters the list unseen. Each choice applies
- * at once; the footer only closes it.
- */
+/** A dot with how many are on, so nothing filters the list unseen. Each choice applies at once. */
 export function FiltersButton({
   activeCount,
   testId,
@@ -21,7 +16,6 @@ export function FiltersButton({
   activeCount: number
   testId: string
   className?: string
-  /** The filters, laid out to wrap in the sheet. */
   children: ReactNode
 }) {
   const intl = useIntl()

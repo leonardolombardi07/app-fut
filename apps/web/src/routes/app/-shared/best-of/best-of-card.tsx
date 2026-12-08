@@ -20,13 +20,9 @@ import { BallotSheet, Place, type SubmitRanking } from './ballot-sheet'
 type View = 'all' | 'organizer' | 'player'
 const views: readonly View[] = ['all', 'organizer', 'player']
 
-/** What a best-of card says about itself: a pelada's, or one award of a championship. */
 export type BestOfWords = {
-  /** The card's heading: "Melhores da pelada", "Craque do campeonato". */
   title: ReactNode
-  /** The ballot sheet's title. */
   ballot: string
-  /** Said to someone who may not vote. */
   cannot: ReactNode
   /** Said in place of the vote while it has not opened; absent, it is open. */
   waiting?: ReactNode
@@ -34,12 +30,7 @@ export type BestOfWords = {
   open?: ReactNode
 }
 
-/**
- * "Melhores da pelada", and each award of a championship: the combined
- * ranking, and the organizers' and the players' own, each with its share.
- * Celebration register: a ranking. What is voted on is the caller's: it gives
- * the ballots, who can be named, the words and how a ranking is sent.
- */
+/** Celebration register. What is voted on is the caller's. */
 export function BestOfCard({
   words,
   onSubmit,
@@ -53,7 +44,7 @@ export function BestOfCard({
 }: {
   words: BestOfWords
   onSubmit: SubmitRanking
-  /** The poll's ballots and state; none until the first ballot. */
+  /** None until the first ballot. */
   poll: (Pick<BestPlayerPoll, 'ballots'> & { status?: BestPlayerPoll['status'] }) | undefined
   /** For a vote whose closing is not the poll's own state (a championship's): overrides it. */
   closed?: boolean

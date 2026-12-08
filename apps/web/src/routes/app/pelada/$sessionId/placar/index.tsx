@@ -27,11 +27,7 @@ import { useTeamName } from '@/lib/team-label'
 import { SessionTeamNames } from '../-shared/session-team-names'
 import { TeamMark } from '@/lib/team-mark'
 
-/*
- * Scoreboard mode: the live match, as large as the screen allows, for a tablet
- * or a TV at the side of the court. Read-only; the board on someone's phone
- * drives it. Celebration register: this is the broadcast.
- */
+/* For a TV at the side of the court. Read-only; the board drives it. Celebration register. */
 export const Route = createFileRoute('/app/pelada/$sessionId/placar/')({
   head: () => pageHead({ title: 'meta.session.scoreboard.title' }),
   component: ScoreboardScreen,
@@ -48,7 +44,6 @@ function ScoreboardScreen() {
   )
 }
 
-/** One side of the next match on the broadcast: its shirt and name, or who it waits for. */
 function NextSide({ side }: { side: PreviewSide }) {
   const teamName = useTeamName()
   if (side.kind === 'winner') {
@@ -66,11 +61,7 @@ function NextSide({ side }: { side: PreviewSide }) {
   )
 }
 
-/**
- * "Próxima: Verde x quem ganhar", one line under the score, so the people
- * waiting at the side of the court know without asking (dynamic-teams.md
- * 4.5). The same next match Times and Dia do jogo show and change.
- */
+/** So who waits at the side of the court knows without asking (design/dynamic-teams.md 4.5). */
 function NextLine({ session }: { session: Session }) {
   const day = useSessionDay(session)
   const matchUp = useLiveMatchUp(day)
@@ -90,11 +81,6 @@ function NextLine({ session }: { session: Session }) {
   )
 }
 
-/**
- * The shoot-out on the broadcast: its count one size under the game's score,
- * and a row of marks per side, filled for a goal, hollow for a miss, the
- * next one pulsing.
- */
 function TvShootout({ shootout, names }: { shootout: Shootout; names: Record<Side, string> }) {
   const scored = shootout.score ?? shootout.state?.scored ?? { home: 0, away: 0 }
   const next = shootout.state?.next

@@ -37,7 +37,6 @@ const Search = z.object({
   aba: Tab.optional().catch(undefined),
   /** Without one it is everything: a person's own numbers start at their first game. */
   periodo: PeriodParam.optional().catch(undefined),
-  /** One group's days only; without it, everywhere. */
   grupo: GroupId.optional().catch(undefined),
 })
 
@@ -56,12 +55,7 @@ function dayInstant(day: string): string {
 
 const chipStrip = 'scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0'
 
-/**
- * The person's own statistics, whatever the group: every pelada and
- * championship game they played, added up, and each of those games. It reads
- * the viewer only: nobody else's numbers across groups are shown anywhere.
- * The tab, the period and the group are in the address.
- */
+/** It reads the viewer only: nobody else's numbers across groups are shown anywhere. */
 function CareerScreen() {
   const intl = useIntl()
   const at = useNow()
@@ -183,7 +177,6 @@ function CareerScreen() {
   return (
     <Screen {...header}>
       <div className="flex flex-col gap-4">
-        {/* One toolbar on a wide window; two strips that scroll sideways on a phone. */}
         <div className="flex flex-col gap-3 xl:flex-row xl:flex-wrap xl:items-center xl:gap-x-8">
           {/* Only someone who played in more than one place has a group to pick. */}
           {career.groups.length > 1 ? (

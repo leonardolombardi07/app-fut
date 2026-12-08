@@ -66,7 +66,6 @@ const sectionTitle = {
 
 type Row = { competition: Competition; facts: CompetitionFacts }
 
-/** The championships one group runs: what is being played, what is coming, and the history. */
 function CompetitionsScreen() {
   const { groupId } = Route.useParams()
   const viewer = useViewer()
@@ -124,7 +123,6 @@ function Competitions({ groupId }: { groupId: GroupId }) {
     return [...seen]
   }, [competitions])
 
-  /* What a search reads for each championship: its name, place, format, teams and their players. */
   const haystacks = useMemo(() => {
     const texts = new Map<CompetitionId, string>()
     for (const competition of competitions) {
@@ -211,7 +209,7 @@ function Competitions({ groupId }: { groupId: GroupId }) {
         ) : null
       }
     >
-      {/* The same toolbar in every group, over whatever it holds: an empty one offers the first championship. */}
+      {/* The same toolbar in every group, over whatever it holds. */}
       <Toolbar
         filters={filters}
         onChange={change}
@@ -365,7 +363,7 @@ type CardProps = {
   seriesNames: ReadonlyMap<SeriesId, string>
 }
 
-/** A grid of championships that draws only the rows near the screen. */
+/** Draws only the rows near the screen. */
 function Cards({
   listKey,
   list,

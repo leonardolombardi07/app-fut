@@ -11,13 +11,6 @@ import { UsualDays } from './usual-days'
 
 const linkClass = 'text-sm font-semibold text-action underline-offset-4 hover:underline'
 
-/**
- * What everyone in the group should know about it: when and where it plays,
- * on which courts, what it costs, how the next match is decided, who runs it,
- * what it takes to join and what members see of the caixa. An organizer
- * changes each of these in place, each gated by its own permission; a member
- * reads the same page.
- */
 export function OverviewTab({ group, can }: { group: Group; can: Can }) {
   const intl = useIntl()
 

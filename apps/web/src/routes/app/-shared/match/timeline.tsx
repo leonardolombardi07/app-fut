@@ -38,7 +38,6 @@ import { type Squad } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
   match,
   events,
@@ -51,12 +50,9 @@ export function Timeline({
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  /** How long its matches are meant to last: the pelada's or the championship's. */
   session: MatchLength
   editable: boolean
-  /** Photos and videos that show each line, by the line's id. */
   mediaByLine: ReadonlyMap<MatchEventId, readonly LineMedia[]>
-  /** Offers photos and videos with a new or edited line. */
   onAttach?: AttachMedia | undefined
 }) {
   const intl = useIntl()
@@ -80,7 +76,6 @@ export function Timeline({
   const firstExtra = lines.findIndex(
     (event) => (event.type === 'goal' || event.type === 'ownGoal') && inExtraTime(event, events),
   )
-  /* Shows who a confirmed claim credited. */
   const credited = new Map<string, GoalEvent>(creditedGoals(events).map((goal) => [goal.id, goal]))
   const teamName = useTeamName()
   const context = { squad, match, home, away, teamName, credited }
@@ -88,7 +83,6 @@ export function Timeline({
   return (
     <div className="flex flex-col gap-3">
       {editable ? (
-        /* Under the thumb on a phone, held at the bottom; at the top of the sidebar from desktop. */
         <div
           className="bottom-over-nav sticky z-10 order-last grid grid-cols-4 gap-2 bg-surface py-2 lg:top-0 lg:bottom-auto lg:order-first"
           role="group"
@@ -258,7 +252,6 @@ export function Timeline({
   )
 }
 
-/** A name in a line opens the player beside the match. */
 function personLink(playerId: PlayerId, name: string): ReactNode {
   return (
     <PlayerLink playerId={playerId} className="underline-offset-4 hover:underline">
@@ -267,7 +260,6 @@ function personLink(playerId: PlayerId, name: string): ReactNode {
   )
 }
 
-/** One of the common lines, a tap away: the icon over its name where it is narrow, beside it where there is room. */
 function Quick({
   icon,
   testId,
@@ -292,7 +284,7 @@ function Quick({
   )
 }
 
-/** The way from a line to the footage that shows it, at the moment it happens when known. */
+/** Opens the footage at the moment the line happens, when known. */
 function LineMediaButton({
   media,
   onOpen,

@@ -3,7 +3,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 
-/** Shown when a link points at something that does not exist or is not yours to see. */
+/** Also for what is not yours to see. */
 export function NotFound() {
   const intl = useIntl()
   return (

@@ -32,24 +32,16 @@ import { occasionLink } from './occasion'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/*
- * A day of the statistics beside the screen: what it was, its numbers and its
- * matches, with the way to its own page. Records, the calendar and the bars
- * open it, so a number leads to the day behind it without leaving the stats.
- */
-
 /** A click that asks for something else than following the link here: a new tab, a download. */
 function isModified(event: MouseEvent): boolean {
   return event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 }
 
-/** Opens a day beside the screen, optionally pointing at one of its matches. */
 export type OpenDay = (occasion: Occasion, match?: Match) => (event: MouseEvent) => void
 
 /**
- * A click handler for a link to a day that opens it beside the screen instead,
- * when it can and the click asks for nothing else. The link stays a real link
- * to the pelada, so it can be opened in a new tab or copied.
+ * Opens a day beside the screen instead of following its link. The link stays
+ * a real link to the day's page, so it can be opened in a new tab or copied.
  */
 export function useOpenDay(days: readonly DayStats[], backFrom?: BackFrom): OpenDay | undefined {
   const openSide = useOpenSide()
@@ -75,7 +67,7 @@ export function useOpenDay(days: readonly DayStats[], backFrom?: BackFrom): Open
   }, [openSide, days, backFrom])
 }
 
-/** The heading of a day: its name, else its date, in the pelada list's words. */
+/** Its name, else its date, in the pelada list's words. */
 export function DayHeading({ day }: { day: DayStats }) {
   const intl = useIntl()
   const format = useFormat()
@@ -105,7 +97,7 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   )
 }
 
-/** Where a pelada was played; the hook is called only for a pelada. */
+/** The hook is called only for a pelada. */
 function VenueName({ venueId }: { venueId: NonNullable<DayStats['session']>['venueId'] }) {
   const venue = useVenue(venueId)
   return venue === undefined ? null : <Fact icon={<MapPin />}>{venue.name}</Fact>
@@ -120,10 +112,7 @@ function CompetitionName({
   return competition === undefined ? null : <Fact icon={<Trophy />}>{competition.name}</Fact>
 }
 
-/**
- * The facts that tell days apart, as the cards on the Peladas page say them:
- * when, where, how many, how many goals. Unknown numbers are left out.
- */
+/** As the cards on the Peladas page say them. Unknown numbers are left out. */
 export function DayFacts({ day }: { day: DayStats }) {
   const intl = useIntl()
   const format = useFormat()
@@ -162,7 +151,6 @@ export function DayFacts({ day }: { day: DayStats }) {
   )
 }
 
-/** The icon a day leads with: a ball for a pelada, a cup for a championship's games. */
 export function DayIcon({ day, className }: { day: DayStats; className?: string }) {
   return day.occasion.kind === 'session' ? (
     <SoccerBall aria-hidden="true" className={className} />
@@ -180,7 +168,6 @@ function Figure({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** One match as a line: both sides with their scores, the winner in bold. */
 function MatchLine({
   match,
   number,
@@ -197,7 +184,7 @@ function MatchLine({
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
   const score = scoreOf(match, events)
-  /* Statistics count a game won in a shoot-out as a draw (design decision 1). */
+  /* Statistics count a game won in a shoot-out as a draw (architecture.md 11). */
   const outcome = statOutcomeOf(match, events)
   const body = (
     <>
@@ -230,7 +217,7 @@ function MatchLine({
     marked ? 'border-action bg-surface-muted' : 'border-border',
   )
   if (match.context.kind !== 'session') {
-    /* A championship game has no page yet. */
+    /* Not a link: the footer leads to the championship's games. */
     return (
       <div className={className} data-testid="day-panel-match">
         {body}
@@ -253,15 +240,11 @@ function MatchLine({
   )
 }
 
-/** A pelada's matches, oldest first; the one a record points at is marked. */
 function playedAt(match: Match): string {
   return match.startedAt ?? match.endedAt ?? ''
 }
 
-/**
- * When it was played, oldest first. At module scope because React Compiler
- * cannot yet lower `??` inside `||` in a component.
- */
+/** At module scope because React Compiler cannot yet lower `??` inside `||` in a component. */
 function byPlayed(a: Match, b: Match): number {
   return playedAt(a).localeCompare(playedAt(b)) || a.id.localeCompare(b.id)
 }
@@ -314,7 +297,6 @@ function OneMatch({ match }: { match: Match }) {
   return <MatchLine match={match} number={undefined} events={events} marked />
 }
 
-/** The way to a day's own page: the pelada, or the championship's games. */
 export function DayFooter({ day }: { day: DayStats }) {
   return (
     <Link
@@ -334,7 +316,6 @@ export function DayFooter({ day }: { day: DayStats }) {
   )
 }
 
-/** What a day was: its heading and facts, its numbers and its matches. */
 export function DayBody({ day, match }: { day: DayStats; match?: Match | undefined }) {
   const intl = useIntl()
   const format = useFormat()
@@ -407,7 +388,7 @@ export function DayBody({ day, match }: { day: DayStats; match?: Match | undefin
   )
 }
 
-/** One day beside the screen; with `match` a record pointed at that match. */
+/** With `match`, a record pointed at that match. */
 export function DayPanel({
   day,
   match,

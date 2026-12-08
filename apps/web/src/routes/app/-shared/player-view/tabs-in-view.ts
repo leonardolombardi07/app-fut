@@ -10,13 +10,10 @@ function scrollerOf(element: HTMLElement): HTMLElement | undefined {
 }
 
 /**
- * Keeps a profile's place when its tab changes. Where the reader had scrolled
- * past the tabs, the next tab is shown from its start, the tabs at the top;
- * otherwise nothing moves. Without it, a shorter tab replacing a longer one
- * shrinks the page and the browser pulls it back up, toward the header.
- *
- * Runs as the next tab is drawn, which `Tabs` does in the background: the
- * deferred value here is committed with it.
+ * Without it, a shorter tab replacing a longer one shrinks the page and the
+ * browser pulls it back up, toward the header. Runs as the next tab is drawn,
+ * which `Tabs` does in the background: the deferred value here is committed
+ * with it.
  */
 export function useTabsInView(tabs: RefObject<HTMLElement | null>, tab: string): void {
   const drawn = useDeferredValue(tab)

@@ -8,7 +8,7 @@ import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { abilityIcon, abilityText } from '../../-shared/abilities/ability-card'
 import { shuffled, type AbilityCard } from '../../-shared/abilities/deck'
 
-/* One who has it and three who do not, at most. */
+/** One who has it and three who do not, at most. */
 const optionCount = 4
 
 type Round = { card: AbilityCard; options: readonly Player[] }
@@ -30,10 +30,7 @@ function nextRound(
   return { card, options: shuffled([answer, ...others.slice(0, optionCount - 1)]) }
 }
 
-/**
- * A guessing game over the deck: an ability, a few faces, pick who has it.
- * Every answer, right or wrong, turns the card over in the collection.
- */
+/** Every answer, right or wrong, turns the card over in the collection. */
 export function Quiz({
   held,
   members,

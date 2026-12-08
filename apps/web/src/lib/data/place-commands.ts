@@ -15,9 +15,9 @@ import { collections } from './collections'
 import { reportStale, send } from './send'
 
 /*
- * Where sessions, championships and matches are played (architecture.md
- * section 18, "Places"). Each is compare-and-set: refused if someone changed
- * the places since they were read.
+ * Where sessions, championships and matches are played (architecture.md 18
+ * "Places"). Each is compare-and-set: refused if someone changed the places
+ * since they were read.
  */
 
 /** A session's places: its default venue and court, and the other venues and courts in use. */
@@ -35,7 +35,7 @@ function sessionPlaceSet(sessionId: SessionId): SessionPlaceSet | undefined {
   }
 }
 
-/** The places a session uses. The default moves only before the day. */
+/** The default moves only before the day. */
 export function setSessionPlaces(input: {
   sessionId: string
   places: SessionPlaceSet
@@ -60,7 +60,7 @@ function competitionPlaceSet(competitionId: CompetitionId): CompetitionPlaceSet 
   }
 }
 
-/** The places a championship's games use. A game keeps its court. */
+/** A game keeps its court. */
 export function setCompetitionPlaces(input: {
   competitionId: string
   places: CompetitionPlaceSet
@@ -79,7 +79,6 @@ export function setCompetitionPlaces(input: {
   })
 }
 
-/** Where one session match was played. */
 export function setMatchPlace(input: { matchId: string; place: MatchPlace }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
   const match = collections().matches.get(matchId)

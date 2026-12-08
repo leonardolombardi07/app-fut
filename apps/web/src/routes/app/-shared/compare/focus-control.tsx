@@ -4,7 +4,6 @@ import { type CompareFocus } from './focus'
 
 const order: readonly CompareFocus[] = ['atributos', 'estatisticas', 'ambos']
 
-/** The choice of what is compared, one line on every width. */
 export function FocusControl({
   value,
   onChange,

@@ -7,9 +7,8 @@ import { useLedger, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 
 /**
- * The nudge to pay on someone's own profile: filled, so it is seen, and a
- * link straight to where it is paid. Base register: no volt, no playful type.
- * Shows only to the person who owes, and only while they do.
+ * Base register: no volt, no playful type. Shows only to the person who owes,
+ * and only while they do.
  */
 export function DebtBadge({ groupId, playerId }: { groupId: GroupId; playerId: PlayerId }) {
   const format = useFormat()

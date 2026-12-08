@@ -8,10 +8,7 @@ import { MacacosLogin, PersonaPicker } from '@/lib/mock-login'
 import { screenGroups } from '@/lib/screens'
 import { pageHead } from '@/lib/head'
 
-/*
- * Screen index of the prototype: pick who to act as, walk every screen, reset
- * the data. Dev-only tooling; screen titles here are exempt from the i18n rule.
- */
+/* Dev-only tooling; screen titles here are exempt from the i18n rule. */
 export const Route = createFileRoute('/dev/')({
   head: () => pageHead({ title: 'meta.dev.title', hidden: true }),
   ssr: false,

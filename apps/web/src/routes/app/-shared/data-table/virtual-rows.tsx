@@ -8,11 +8,8 @@ const overscan = 12
 const firstPaint = { width: 0, height: 960 }
 
 /**
- * Only the rows of a table body near the scroller's window are drawn; the
- * rest are a spacer row above and one below, so the table keeps its fixed
- * layout, its column group and its sticky header and names. Rows are
- * measured as drawn (wrapped names make some taller), so `estimate` only
- * places the ones not seen yet.
+ * The rows not drawn are a spacer row above and one below, so the table keeps
+ * its fixed layout, its column group and its sticky header and names.
  */
 export function useVirtualRows({
   count,
@@ -21,11 +18,10 @@ export function useVirtualRows({
 }: {
   count: number
   scroller: RefObject<HTMLElement | null>
-  /** A row's usual height in pixels. */
+  /** Pixels; rows are measured as drawn, so it only places the ones not seen yet. */
   estimate: number
 }): {
   rows: readonly VirtualItem[]
-  /** Pixels of rows not drawn above the first drawn row and below the last. */
   before: number
   after: number
   /** Give every drawn row as its `ref`, with `data-index` set to its index. */
@@ -51,10 +47,7 @@ export function useVirtualRows({
   }
 }
 
-/**
- * The room of the rows not drawn. Its height is set on the element, not as a
- * class: it is a measurement, like a column's dragged width.
- */
+/** Its height is set on the element, not as a class: it is a measurement. */
 export function SpacerRow({ height, columns }: { height: number; columns: number }) {
   const ref = useRef<HTMLTableRowElement>(null)
   useLayoutEffect(() => {

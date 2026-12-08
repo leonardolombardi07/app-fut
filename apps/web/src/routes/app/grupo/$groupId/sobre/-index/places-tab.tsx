@@ -7,10 +7,6 @@ import { dot } from '@/lib/punctuation'
 import { Section } from '../../../../-shared/screen'
 import { UsualDays } from './usual-days'
 
-/**
- * Where and when the group plays: its usual days and the venues they are at.
- * Everyone sees them; organizers change them.
- */
 export function PlacesTab({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
   const venues = useVenues()

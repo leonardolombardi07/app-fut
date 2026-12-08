@@ -29,10 +29,7 @@ function HistoryScreen() {
 
 type Filter = 'all' | 'team' | 'decisions'
 
-/**
- * Everything organizers did, newest first, worded from data. Teams read it
- * too; the public page does not.
- */
+/** Worded from data. Teams read it too; the public page does not. */
 function History({ championship }: { championship: Championship }) {
   const teamName = useTeamName()
   const intl = useIntl()

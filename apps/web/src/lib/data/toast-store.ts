@@ -3,18 +3,12 @@ import { type MessageKey } from '@repo/i18n'
 import { useSyncExternalStore } from 'react'
 
 /*
- * The one toast the app shows at a time, kept apart from what shows it: the
- * root layout draws it on every page, so this module imports nothing at run
- * time. Reporting a failure (`errors.ts`) needs the API client, which only the
+ * The one toast shown at a time (architecture.md 19 "Toasts"). The root layout
+ * draws it on every page, so this module imports nothing at run time;
+ * reporting a failure (`errors.ts`) needs the API client, which only the
  * signed-in area loads.
- *
- * There are two kinds and no third: a command that failed, and something
- * taken away on one tap with no question asked, which offers "Desfazer" for a
- * few seconds (architecture.md section 19). Nothing is a toast only to
- * confirm what the screen already shows.
  */
 
-/** What was taken away, in words: one of the `removed.*` messages. */
 export type RemovedLabel = {
   id: Extract<MessageKey, `removed.${string}`>
   values?: Record<string, string | number>
@@ -23,7 +17,6 @@ export type RemovedLabel = {
 export type Toast =
   | {
       kind: 'failure'
-      /** Why it failed, in the contract's terms. */
       code: ApiRequestError['code'] | 'unknown'
       /** The start of the failed request's id, for a person to read out; none in the prototype. */
       reference: string | undefined
@@ -52,7 +45,6 @@ export function showFailure(code: (Toast & { kind: 'failure' })['code'], referen
   emit()
 }
 
-/** Say that something was taken away, and offer to put it back while the toast is up. */
 export function showRemoved(label: RemovedLabel, undo: () => unknown): void {
   sequence += 1
   current = { kind: 'removed', label, undo, sequence }
@@ -72,7 +64,6 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-/** The toast to show, until it is dismissed, times out or another takes its place. */
 export function useToast(): Toast | undefined {
   return useSyncExternalStore(
     subscribe,

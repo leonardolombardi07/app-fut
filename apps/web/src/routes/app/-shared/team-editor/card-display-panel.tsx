@@ -12,11 +12,7 @@ import {
 } from '../team-board/card-display'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
 
-/**
- * What the board's cards show, from the header: this person's way of reading
- * the board, kept on this device and never part of the teams. The button
- * counts the choices that differ from the usual card.
- */
+/** Kept on this device and never part of the teams. */
 export function CardDisplayPanel({
   games,
 }: {

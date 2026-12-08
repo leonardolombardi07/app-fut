@@ -10,9 +10,8 @@ import { useCallback, useMemo } from 'react'
 import { useVenues } from '@/lib/data'
 
 /**
- * The courts as assisted scheduling takes them: each with the opening hours
- * of its venue, so no game is proposed while the place is closed. Hours
- * nobody filled in rule nothing out. With no court at all, one unnamed court.
+ * Each with the opening hours of its venue. Hours nobody filled in rule
+ * nothing out. With no court at all, one unnamed court.
  */
 export function useScheduleCourts(
   competition: Competition,

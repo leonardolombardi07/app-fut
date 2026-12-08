@@ -8,13 +8,8 @@ import {
 import { newId } from './clock'
 import { send } from './send'
 
-/*
- * Hiring someone from the network for a session (a goalkeeper, most often)
- * and how people reach each other outside the app. Others act on the answers
- * to a call, so each is confirmed first.
- */
+/* Others act on the answers to a call, so each is confirmed first. */
 
-/** A request taken back by the player, or a booking cancelled by either side. */
 export function withdrawApplication(input: { callId: string; playerId: string }): Promise<boolean> {
   return send('withdrawApplication', input)
 }
@@ -27,9 +22,8 @@ export function setContact(change: ContactChange): Promise<boolean> {
 }
 
 /**
- * The pot pays a booked goalkeeper: an expense of the session, shared by the
- * pot, as the caixa's goalkeeper shortcut records it. Money is confirmed
- * first; a mistake is reversed in the caixa.
+ * An expense of the session, shared by the pot, as the caixa's goalkeeper
+ * shortcut records it. A mistake is reversed in the caixa.
  */
 export function recordKeeperPayment(input: {
   session: Pick<Session, 'id' | 'groupId'>

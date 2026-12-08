@@ -25,21 +25,16 @@ type Tile = {
   label: MessageKey
   value: string
   hint?: string
-  /** The teams the hint names, whose badges lead it. */
+  /** The teams the hint names. */
   teams?: readonly (CompetitionTeam | undefined)[]
   to?: Target
-  /** The one game the number is about: it opens that game's page. */
+  /** Opens that game's page. */
   game?: MatchId
 }
 
 const tileClass =
   'flex min-h-16 flex-col justify-start gap-0.5 rounded-xl px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
 
-/**
- * The championship so far in a few numbers, as the pelada shows its day:
- * games, goals, scorers, cards and the biggest win. Each number opens where
- * it is counted. Shown once a game has a score.
- */
 export function NumbersCard({
   championship,
   numbers,

@@ -28,12 +28,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-/*
- * What the caixa screen shows, derived from the ledger: a feed of what
- * happened, grouped the way people think about it. A month's fees are one
- * line, not sixteen.
- */
-
 export const categoryLabel: Record<ExpenseCategory, MessageKey> = {
   court: 'ledger.category.court',
   goalkeeper: 'ledger.category.goalkeeper',
@@ -60,7 +54,7 @@ export const chargeIcon: Record<ChargeReason, LucideIcon> = {
 
 export const paymentIcon = ArrowRightLeft
 
-/** Fees charged together: a month's, or a session's drop-ins. One line in the feed. */
+/** Fees charged together: a month's, or a session's drop-ins. */
 export type ChargeBatch = {
   kind: 'charges'
   key: string
@@ -73,7 +67,7 @@ export type ChargeBatch = {
   day: string
 }
 
-/** Payments into the pot on one day: a Pix from each of the regulars. One line in the feed. */
+/** Payments into the pot on one day. */
 export type PaymentBatch = {
   kind: 'payments'
   key: string
@@ -97,11 +91,6 @@ function batchKey(entry: ChargeEntry): string {
   return `single:${entry.id}`
 }
 
-/**
- * Whether one person may see an entry: organizers and a group that shows
- * everything see all; a member sees what involves them and, if the group
- * shows it, where the pot's money went.
- */
 export function visibleTo(viewer: PlayerId, access: LedgerAccess): (entry: LedgerEntry) => boolean {
   const all = access.sees === 'everything'
   return function visible(entry) {
@@ -111,9 +100,8 @@ export function visibleTo(viewer: PlayerId, access: LedgerAccess): (entry: Ledge
 }
 
 /**
- * The feed one person may see of the entries given (already filtered), newest first. Organizers see everything; a
- * member sees what involves them and, if the group shows it, where the pot's
- * money went or everything.
+ * The feed one person may see (`visibleTo`) of entries already filtered, newest
+ * first. A day's payments into the pot are one line.
  */
 export function feedOf(
   entries: readonly MoneyEntry[],
@@ -224,9 +212,8 @@ export function moneyText(amount: number): string {
 export type EditableEntry = ExpenseEntry | PaymentEntry
 
 /**
- * What one line lets this person correct: an expense or a payment they may
- * amend. A payment that marks a fee paid is not edited: the fee's toggle
- * unmarks it, and the fee itself carries the amount.
+ * A payment that marks a fee paid is not edited: the fee's toggle unmarks it,
+ * and the fee itself carries the amount.
  */
 export function editableOf(
   item: FeedItem,

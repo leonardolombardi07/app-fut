@@ -40,12 +40,7 @@ export const Route = createFileRoute('/app/goleiro/')({
 type SessionCall = Extract<OpenCall, { kind: 'session' }>
 type Row = { call: SessionCall; session: Session; application: PlayerApplication | undefined }
 
-/*
- * A goalkeeper's own agenda across groups: offers to answer, answers the
- * organizers still owe, sessions booked with the pay agreed and how to reach
- * who runs them. A hired keeper often has no group of their own, so nothing
- * here reads a home group.
- */
+/* A hired keeper often has no group of their own, so nothing here reads a home group. */
 function KeeperScreen() {
   const intl = useIntl()
   const viewer = useViewer()
@@ -161,7 +156,6 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
           )}
         </Section>
 
-        {/* Money: base register. Each payee is paid into an account of their own. */}
         <Card className="flex flex-col gap-2">
           <p className="font-semibold">
             <FormattedMessage id="keeper.payout.title" />
@@ -225,10 +219,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
   )
 }
 
-/**
- * One offer as a card: pay, when and where, whose. With `link`, the whole card
- * opens the offer in Descobrir, where the keeper answers it with its rules.
- */
+/** With `link`, the whole card opens the offer in Descobrir, where the keeper answers it. */
 function OfferRow({
   row,
   link = false,

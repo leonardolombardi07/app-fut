@@ -16,21 +16,17 @@ import {
 import { useIntl, type IntlShape } from 'react-intl'
 
 /*
- * The edge where a team's label becomes words (architecture.md section 18,
- * "Team names"): a team with no name reads "Time 2" here and nowhere is it
+ * The edge where a team's label becomes words (architecture.md 18 "Team
+ * names"): a team with no name reads "Time 2" here and nowhere is it
  * stored so. Sort and search by these words, never by `team.name`.
  */
 
 /** A team, or a match's side with its team's id: a side may carry the place it had. */
 type Named = { id: TeamId; name?: string | undefined; ordinal?: number | undefined }
 
-/**
- * Words for a team of the place in sight: `useTeamName()`, passed to what
- * builds a label. Empty for no team (one not found, or not known yet).
- */
+/** Empty for no team (one not found, or not known yet). */
 export type TeamNamer = (team: Named | undefined) => string
 
-/** A team's label in words. */
 export function labelText(intl: IntlShape, label: TeamLabel): string {
   switch (label.kind) {
     case 'name':
@@ -42,10 +38,7 @@ export function labelText(intl: IntlShape, label: TeamLabel): string {
   }
 }
 
-/**
- * A championship team's name by id, in words; empty for an id the
- * championship does not have (a team since removed).
- */
+/** Empty for an id the championship does not have (a team since removed). */
 export function competitionTeamNameById(
   intl: IntlShape,
   competition: { teams: readonly Named[] },
@@ -55,7 +48,6 @@ export function competitionTeamNameById(
   return team === undefined ? '' : competitionTeamName(intl, competition, team)
 }
 
-/** What a championship team is called now, in words. */
 export function competitionTeamName(
   intl: IntlShape,
   competition: { teams: readonly { id: TeamId }[] },
@@ -64,7 +56,6 @@ export function competitionTeamName(
   return labelText(intl, competitionTeamLabel(competition, team))
 }
 
-/** What a session team is called now, in words. */
 export function sessionTeamName(
   intl: IntlShape,
   teams: readonly { id: TeamId; order: number }[],
@@ -81,7 +72,7 @@ export function sideName(
   return side === undefined ? '' : labelText(intl, sideLabel(side))
 }
 
-/** A team's words by id; empty for an id not among `teams` (a team since removed). */
+/** Empty for an id not among `teams` (a team since removed). */
 export function teamNameById(
   name: TeamNamer,
   teams: ReadonlyMap<TeamId, Omit<Named, 'id'>>,
@@ -139,7 +130,6 @@ export function useTeamNamesSource(): TeamNamesSource | undefined {
   return useContext(TeamNamesSources)
 }
 
-/** Numbers the teams below as `source` does now, and follows its changes. */
 export function TeamNamesFrom({
   source,
   children,
@@ -152,9 +142,8 @@ export function TeamNamesFrom({
 }
 
 /**
- * Says how the teams below are numbered, for components shared by a session
- * and a championship (the board, a team's page), which cannot tell which
- * they are in. Wrap them where the place is known.
+ * For components shared by a session and a championship (the board, a team's
+ * page), which cannot tell which they are in.
  */
 export function TeamNamesProvider({
   place,
@@ -199,7 +188,6 @@ export function TeamNamesProvider({
   )
 }
 
-/** What a team of the place around is called now, in words (see `TeamNamesProvider`). */
 export function useTeamName(): TeamNamer {
   const intl = useIntl()
   const resolve = useContext(TeamLabels)

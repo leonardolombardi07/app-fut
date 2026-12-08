@@ -31,11 +31,8 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * One team's page, a pelada day's or a championship's, one tab at a time:
- * its lineup on the pitch first (beside another team's, to compare), then
- * what it is made of, what it played and, for who edits it, its settings.
- * The route frames it in its `Screen` and owns the address; what only one
- * place has (a day's matches) comes as a slot.
+ * One team's page, a pelada day's or a championship's. The route frames it
+ * in its `Screen` and owns the address; the matches it played come as a slot.
  */
 export function TeamPage({
   place,
@@ -56,18 +53,16 @@ export function TeamPage({
   team: BoardTeam
   /** In board order. */
   teams: BoardTeam[]
-  /** Another team shown beside this one. */
   compared: BoardTeam | undefined
-  /** The tab in the address. */
   aba: TeamTab | undefined
-  /** Puts a tab in the address; `undefined` for the first one. */
+  /** `undefined` for the first tab. */
   onTab: (tab: TeamTab | undefined) => void
   data: TeamPageData
   insights: GroupInsights
   editable: boolean
-  /** Stores the teams; resolves `false` when refused. */
+  /** Resolves `false` when refused. */
   commit: (edit: Edit) => Promise<boolean>
-  /** What the team played, where there is a list of it. Absent: no such tab. */
+  /** Absent: no such tab. */
   matches?: ReactNode
 }) {
   const intl = useIntl()
@@ -137,7 +132,6 @@ export function TeamPage({
     void commit(edit)
   }
 
-  /* The pitch's own controls, for whichever team is shown. */
   function badge(row: BoardTeam) {
     return <TeamColours team={row} teams={teams} onEdit={store} tone="onPitch" />
   }
@@ -148,7 +142,7 @@ export function TeamPage({
     const row = teams.find((candidate) => candidate.id === pick.teamId)
     return row ? <PositionNote team={row} squad={data.squad} playerId={pick.playerId} /> : null
   }
-  /* Both teams side by side: everyone else out of sight, but still known to be busy. */
+  /* Everyone else out of sight, but still known to be busy. */
   const hiddenTeams: ReadonlySet<TeamId> | undefined = compared
     ? new Set(
         teams.flatMap((row) => (row.id === team.id || row.id === compared.id ? [] : [row.id])),
@@ -156,10 +150,9 @@ export function TeamPage({
     : undefined
 
   /*
-   * Deleted, the page has nothing left to show: back to the board, where the
-   * toast offers to bring it back. A day's board drops the team at once, so it goes now; a
-   * championship's waits for the answer, which refuses a team that has games
-   * (it withdraws instead), and then the page stays.
+   * A day's teams change optimistically, so it goes now; a championship's
+   * waits for the answer, which refuses a team that has games, and then the
+   * page stays.
    */
   async function remove(): Promise<void> {
     const saved = commit({
@@ -195,9 +188,7 @@ export function TeamPage({
   )
 
   return (
-    /* Laid out by the room it gets, which a panel opened beside it takes away. */
     <div className="@container/team flex min-w-0 flex-col gap-3" data-testid="team-page">
-      {/* One row that scrolls sideways on a phone, so the tabs stay near the top. */}
       <div className="scroll-strip -mx-1 flex min-w-0 items-center gap-1.5 overflow-x-auto px-1 @4xl/team:flex-wrap @4xl/team:gap-x-4 @4xl/team:overflow-visible">
         <nav
           aria-label={intl.formatMessage({ id: 'team.switch' })}
@@ -225,10 +216,7 @@ export function TeamPage({
         label={intl.formatMessage({ id: 'teamPage.tabs' })}
         value={tab}
         items={tabs}
-        /*
-         * At least a screen tall, so a shorter tab cannot pull the page up from
-         * under the tab bar: switching keeps the reader where they were.
-         */
+        /* So a shorter tab cannot pull the page up from under the tab bar. */
         className="min-h-dvh"
         onValueChange={(next) => {
           onTab(next === first ? undefined : next)
@@ -238,7 +226,6 @@ export function TeamPage({
           <h2 className="sr-only">
             <FormattedMessage id="team.lineup" />
           </h2>
-          {/* Wide, the formations stand beside the pitch and its bench; narrower, under them. */}
           {editable && !compared ? (
             <div className="grid grid-cols-1 items-start gap-6 @6xl/team:grid-cols-4">
               <div className="min-w-0 @6xl/team:col-span-3">{lineup}</div>

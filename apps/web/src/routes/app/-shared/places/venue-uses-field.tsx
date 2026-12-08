@@ -18,14 +18,6 @@ import { dot } from '@/lib/punctuation'
 import { PlacePickerSheet } from './place-picker'
 import { VenuePreviewButton } from './venue-preview-sheet'
 
-/*
- * Where a new pelada or championship is played, as a list: each row a venue
- * (the "local") and the courts used there (the "campos"), the first being the
- * main one. The common case is one row with one court, picked in one step;
- * more courts are more chips in the same picker, more venues more rows.
- */
-
-/** The courts of a place in use, as the line under its name. */
 export function courtsLine(intl: IntlShape, venue: Venue, use: VenueUse): string {
   const courts = courtsInUse(venue, use)
   const [only] = courts
@@ -43,7 +35,6 @@ export function courtsLine(intl: IntlShape, venue: Venue, use: VenueUse): string
   return courts.map((court) => court.name).join(dot)
 }
 
-/** Which place the picker is choosing: one already listed, or one more. */
 type Editing = { kind: 'closed' } | { kind: 'change'; venueId: VenueId } | { kind: 'add' }
 
 export function VenueUsesField({
@@ -62,7 +53,7 @@ export function VenueUsesField({
   onChange: (next: VenueUse[]) => void
   label: string
   help: string
-  /** What the first place is called once there are more: "Principal", "Padrão". */
+  /** What the first place is called once there are more: "Principal", "Padrao". */
   main: string
   error?: string | undefined
   testId: string

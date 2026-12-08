@@ -110,7 +110,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
       (stageId === 'all' || match.context.stageId === stageId) &&
       (teamId === 'all' || match.homeTeamId === teamId || match.awayTeamId === teamId),
   )
-  /* Stage, then group, then round: the way an organizer reads a fixture list. */
+  /* Stage, then group, then round. */
   const sections = new Map<
     string,
     { title: string; stageId: StageId; round: number; games: Match[] }

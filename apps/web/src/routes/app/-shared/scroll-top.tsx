@@ -4,17 +4,13 @@ import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 
-/** Shown once the page has been scrolled this many window heights. */
+/** Window heights scrolled before it shows. */
 const after = 1.5
 
 /**
- * Back to the top of a long page whose header scrolled away. Desktop and
- * tablet only: on a phone the bottom bar's corner is the thumb's, and the
- * system already scrolls up from the status bar.
- *
- * It is the last thing in the page's column and sticks to the bottom of the
- * window, so it stays at the column's corner: a side panel open beside the
- * page keeps its own corner free.
+ * Not on a phone: the bottom bar's corner is the thumb's, and the system
+ * already scrolls up from the status bar. Sticky in the page's column, so a
+ * side panel beside the page keeps its own corner free.
  */
 export function ScrollTop() {
   const intl = useIntl()

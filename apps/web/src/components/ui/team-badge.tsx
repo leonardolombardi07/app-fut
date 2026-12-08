@@ -2,10 +2,6 @@ import { useState } from 'react'
 import { cn } from '@/lib/cn'
 import { TeamPaint } from './team-paint'
 
-/*
- * A team's colours win over the plain surface (see TeamPaint): a team with no
- * colours of its own is shown on the page's own surface, with a border.
- */
 const surface = 'bg-surface-muted text-text painted:bg-team painted:text-on-team'
 
 const sizes = {
@@ -14,14 +10,9 @@ const sizes = {
   lg: 'size-12 text-xl',
 } as const
 
-/** Each size's side in CSS pixels, for the picture's `width` and `height`. */
 const pixels = { sm: 24, base: 32, lg: 48 } as const satisfies Record<keyof typeof sizes, number>
 
-/**
- * What stands for a team without a picture: the first letters of its first
- * two words ("Real Madrid", RM), or the first two letters of a one-word name
- * ("Azul", AZ).
- */
+/** "Real Madrid" is RM, "Azul" is AZ. */
 export function teamAbbreviation(name: string): string {
   const words = name
     .trim()
@@ -42,24 +33,19 @@ export function teamAbbreviation(name: string): string {
 
 const graphemes = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' })
 
-/** A word's letters and digits, one per character as people see it. */
+/** One per character as people see it. */
 function letters(word: string): string[] {
   return Array.from(graphemes.segment(word), (part) => part.segment).filter((char) =>
     /\p{L}|\p{N}/u.test(char),
   )
 }
 
-/**
- * The colour classes of a team, for larger surfaces such as a score button.
- * Only paints inside a `TeamPaint`.
- */
+/** Only paints inside a `TeamPaint`. */
 export const teamSurface = surface
 
 /**
- * A team's picture over the shirt it wears with its abbreviation inside, so
- * team identity never relies on colour alone. Only the first colour shows:
- * the others are alternative shirts, never worn with it. Decorative: the team
- * name is always next to it.
+ * The abbreviation is inside, so team identity never relies on colour alone.
+ * Decorative: the team name is always next to it.
  */
 export function TeamBadge({
   colours,
@@ -68,16 +54,14 @@ export function TeamBadge({
   size = 'base',
   className,
 }: {
-  /** The team's shirt colours, the one worn first. Absent: none of its own. */
+  /** The one worn first. */
   colours?: readonly string[] | undefined
-  /** Team name; its abbreviation is shown when there is no picture. */
   name: string
-  /** Where the team's own picture is read from. */
   picture?: string | undefined
   size?: keyof typeof sizes
   className?: string
 }) {
-  /* Which address has loaded, and which failed, so a new picture is tried again. */
+  /* Which failed, so a new picture is tried again. */
   const [loaded, setLoaded] = useState<string>()
   const [broken, setBroken] = useState<string>()
   const shown = picture !== undefined && picture !== broken ? picture : undefined
@@ -92,7 +76,6 @@ export function TeamBadge({
           className,
         )}
       >
-        {/* Under the picture until it arrives, so the badge is never blank and nothing moves. */}
         {shown !== undefined && loaded === shown ? null : teamAbbreviation(name)}
         {shown === undefined ? null : (
           <img
@@ -107,7 +90,7 @@ export function TeamBadge({
               'absolute inset-0 size-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
               loaded === shown ? 'opacity-100' : 'opacity-0',
             )}
-            /* A picture that loaded or failed before the page came alive fires no event: look on mount. */
+            /* Loaded or failed before hydration, a picture fires no event: look on mount. */
             ref={(element) => {
               if (element?.complete !== true) return
               if (element.naturalWidth === 0) setBroken(shown)

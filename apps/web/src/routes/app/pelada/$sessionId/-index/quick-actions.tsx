@@ -41,12 +41,7 @@ export function hasQuickActions({ session, can }: SessionDay, money: boolean): b
   return can('session.manage') || can('board.operate') || money
 }
 
-/**
- * What an organizer does most on a pelada, one tap from its overview and
- * following the day: before it, who comes; once it started, writing it down;
- * always the board, the teams and the money. Each action keeps the permission
- * of the place it comes from.
- */
+/** Each action keeps the permission of the place it comes from. */
 export function QuickActions({
   day,
   recording,
@@ -57,18 +52,15 @@ export function QuickActions({
 }: {
   day: SessionDay
   recording: Recording
-  /** The viewer manages the caixa. */
   money: boolean
   /** The session's invite, when one was made, to see it as a guest would. */
   inviteId: InviteId | undefined
   onAddGuest: () => void
-  /** Opens who is coming, beside the overview. */
   onOpenList: () => void
 }) {
   const { session, can, play } = day
   const intl = useIntl()
   const at = useNow()
-  /* Which call is being opened here, if any: a player or a goalkeeper for the day. */
   const [calling, setCalling] = useState<CallRole>()
   const [spending, setSpending] = useState(false)
   const calls = useOpenCalls()
@@ -144,11 +136,7 @@ export function QuickActions({
           <FormattedMessage id="session.manage.board" />
         </Link>
       ) : null}
-      {/*
-        "Nova partida" leads the ways of logging, as wherever a match is added
-        (C15.11). Under the board's button it is outlined, so the card never
-        holds two filled buttons.
-      */}
+      {/* Under the board's button it is outlined, so the card never holds two filled buttons. */}
       {records && started ? (
         <NewMatchWay onClick={recording.match} quiet={manages && open && !settingUp} />
       ) : null}

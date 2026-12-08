@@ -1,10 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 /*
- * The contract's API, served by the app's own server when a store is
- * configured (`DATABASE_URL`). The prototype never reaches it: its service
- * worker answers these paths in the page. Everything the server needs is
- * imported on demand, so none of it weighs on what the browser loads.
+ * The prototype never reaches it: its service worker answers these paths in
+ * the page. Imported on demand so none of the server code reaches the browser.
  */
 
 async function answer({ request }: { request: Request }): Promise<Response> {

@@ -9,7 +9,6 @@ import { metricIds, metrics, type MetricId } from '../metrics'
 
 export type { Standing }
 
-/** The families the columns are read in, left to right, and offered by in the columns sheet. */
 export const metricGroups = {
   presence: ['days', 'sessions', 'competitions', 'games', 'minutes'],
   results: ['won', 'drawn', 'lost', 'points', 'pointsRate', 'winRate', 'bestRun', 'currentRun'],
@@ -43,12 +42,11 @@ export const metricGroupIds: readonly MetricGroup[] = [
 type Grouped = (typeof metricGroups)[MetricGroup][number]
 export const everyMetricGrouped: [Exclude<MetricId, Grouped>] extends [never] ? true : false = true
 
-/** Every metric column, in table order: family by family. */
 export const tableMetrics: readonly MetricId[] = metricGroupIds.flatMap(
   (group) => metricGroups[group],
 )
 
-/** What can be taken off the table. The player's name always stays. */
+/** The player's name always stays. */
 export type HideableColumnId = MetricId | 'form'
 
 /** Inclusive, in the metric's own unit: goals, a rate per game, a percentage. */
@@ -64,7 +62,7 @@ export type Filters = {
 
 export const noFilters: Filters = { standing: new Set(), position: new Set(), ranges: new Map() }
 
-/** How many filters are on, counting each set of choices once. */
+/** Counting each set of choices once. */
 export function filterCount(filters: Filters): number {
   return Number(filters.standing.size > 0) + Number(filters.position.size > 0) + filters.ranges.size
 }
@@ -101,7 +99,6 @@ export function metricOf(id: string): MetricId | undefined {
   return metricIds.find((candidate) => candidate === id)
 }
 
-/** The sort a column starts with: best first. */
 export function bestFirst(id: MetricId | 'player'): SortingState {
   return id === 'player'
     ? [{ id, desc: false }]

@@ -20,28 +20,27 @@ import { ShirtName } from './match-card'
 import { Person, SquadList } from './squad-list'
 import { TeamMark } from '@/lib/team-mark'
 
-/** The next match as it stands, and who is outside: only what is known now. */
+/** Only what is known now. */
 export type Upcoming = {
   shown: Record<Side, PreviewSide>
-  /** Outside while the match being played lasts, in the order of the line. */
+  /** In the order of the line. */
   outsideNow: readonly PlayerId[]
-  /** Outside the next match as it stands, in the order of the line. */
+  /** In the order of the line. */
   outsideNext: readonly PlayerId[]
-  /** Opens the next match. Absent: only read. */
+  /** Absent: only read. */
   onOpen?: (() => void) | undefined
 }
 
 const cell = 'border-b border-border px-3 py-2 align-top'
 const head = 'border-b border-border bg-surface px-3 py-2 text-left align-top font-normal'
 
-/** One side of the next match, in the heading of its column. */
 function NextSide({ side }: { side: PreviewSide }) {
   const teamName = useTeamName()
   if (side.kind === 'winner') return <FormattedMessage id="nextMatch.winner" />
   return <>{teamName(side.sheet)}</>
 }
 
-/** A shirt's cell under "Próxima": its people as they stand, or that it waits for a result. */
+/** A shirt's cell under "Proxima": its people as they stand, or that it waits for a result. */
 function NextCell({
   shirt,
   upcoming,
@@ -104,10 +103,9 @@ function Dash() {
 }
 
 /**
- * Shirts down, matches across: a team's day reads along its row and a match
- * down its column. The first column stays while the table scrolls sideways.
- * "De fora" is filled only under the match being played and the next one:
- * who waited during a past match is not known, and is not guessed.
+ * Shirts down, matches across. "De fora" is filled only under the match being
+ * played and the next one: who waited during a past match is not known, and
+ * is not guessed.
  */
 export function ShirtsTable({
   teams,
@@ -120,7 +118,6 @@ export function ShirtsTable({
   menu,
 }: {
   teams: DayTeams
-  /** The rows: every shirt, or the one filtered to. */
   shirts: readonly DayShirt[]
   day: SessionDay
   squad: Squad

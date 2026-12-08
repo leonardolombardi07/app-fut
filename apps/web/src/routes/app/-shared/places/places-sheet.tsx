@@ -25,13 +25,12 @@ import { placeKey, placeLabel } from './place-label'
 import { PlacePickerSheet } from './place-picker'
 import { VenuePreviewButton } from './venue-preview-sheet'
 
-/** What the places are edited for. */
 export type PlacesTarget =
   { kind: 'session'; session: Session } | { kind: 'competition'; competition: Competition }
 
 /**
- * The venues and courts a championship uses, edited live: each
- * change is sent as it is made (architecture.md section 19).
+ * The venues and courts a pelada or championship uses, edited live: each
+ * change is sent as it is made (architecture.md 19).
  */
 export function PlacesSheet({
   open,
@@ -78,9 +77,9 @@ export function storedPlaces(target: PlacesTarget): Draft {
 }
 
 /**
- * The places themselves. A championship's sheet edits them live; the
- * pelada's settings hold them in their form until saved (C10.4.3), through
- * `form`.
+ * The places themselves, live in their own sheet. With `form`, the pelada's
+ * settings hold them until Save (architecture.md 18 "One settings sheet for a
+ * pelada").
  */
 export function PlacesEditor({
   target,
@@ -266,7 +265,7 @@ export function PlacesEditor({
   )
 }
 
-/** The session's default venue and court: where every new match starts. */
+/** Where every new match starts. */
 function DefaultPlace({
   venues,
   list,

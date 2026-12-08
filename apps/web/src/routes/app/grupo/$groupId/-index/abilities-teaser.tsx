@@ -17,9 +17,8 @@ function localDay(at: Instant): string {
 }
 
 /**
- * One of the group's held cards, the same for everyone in the group all day.
- * Chosen from the day and the group alone, never from what the viewer has
- * found, so the card does not change under them as they turn it.
+ * From the day and the group alone, never from what the viewer has found, so
+ * the card does not change under them as they turn it.
  */
 function cardOfTheDay(held: readonly Card[], groupId: GroupId, day: string): Card | undefined {
   /* FNV-1a: cheap, and spreads neighbouring days across the deck. */
@@ -30,12 +29,7 @@ function cardOfTheDay(held: readonly Card[], groupId: GroupId, day: string): Car
   return held[(hash >>> 0) % held.length]
 }
 
-/**
- * A taste of the abilities deck on the group's home: today's card to turn
- * over, the viewer's collection so far, and the way into the whole deck. It
- * reads only what the home already has; the card's code comes in its own
- * chunk.
- */
+/** Reads only what the home already has; the card's code comes in its own chunk. */
 export function AbilitiesTeaser({
   groupId,
   viewerId,
@@ -74,12 +68,7 @@ export function AbilitiesTeaser({
           <FormattedMessage id="home.abilities.empty" />
         </EmptyBlock>
       ) : (
-        /*
-         * Its own container: the column it lands in is a third of the home on
-         * desktop, all of it on a tablet. Narrow, the card leads and the
-         * collection is one line under it; with room, the card has the
-         * explanation beside it.
-         */
+        /* Its own container: the column it lands in is a third of the home on desktop. */
         <div className="@container" data-testid="home-abilities">
           <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @md:items-center @md:gap-4">
             <ul className="grid grid-cols-1">

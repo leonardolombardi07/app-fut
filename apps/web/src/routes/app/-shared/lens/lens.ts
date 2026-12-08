@@ -14,8 +14,6 @@ import { useMemo, useState } from 'react'
 import { now, type GroupInsights } from '@/lib/data'
 import { type Squad } from '../use-squad'
 
-/* What can be read off a lineup, besides who is where. */
-
 export const factLenses = [
   'performance',
   'rating',
@@ -37,7 +35,6 @@ export const outsiderLenses: readonly FactLens[] = ['performance', 'position']
 /** Where there is no match to perform in, as in a team. */
 export const teamLenses: readonly FactLens[] = factLenses.filter((lens) => lens !== 'performance')
 
-/** What one marker shows under a lens. */
 export type LensValue =
   | { kind: 'number'; value: number | null }
   | { kind: 'performance'; value: number; band: PerformanceBand }
@@ -84,7 +81,6 @@ function readLens(
   }
 }
 
-/** A lens over one squad, as a function from a player to what to show. */
 export function useLens(
   lens: Lens,
   squad: Squad,

@@ -22,20 +22,15 @@ import { nameOf, type Squad } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/** How long a reforco lends a hand: this match alone, or the rest of the day or championship. */
+/** This match alone, or the rest of the day or championship. */
 export type ReinforcementScope = 'match' | 'whole'
 
-/** The words of each scope where they are asked: a pelada's or a championship's. */
 export type ScopeWords = {
   match: 'reinforcement.scope.match' | 'reinforcement.scope.game'
   whole: 'reinforcement.scope.day' | 'reinforcement.scope.championship'
 }
 
-/**
- * Who of each side is a reforco, and for an organizer the way to ask for one
- * (architecture.md section 18, "Reforcos"). Quiet: nothing at all for a
- * match with none, unless the viewer may ask.
- */
+/** (architecture.md 18 "Reforcos"). Nothing at all for a match with none, unless the viewer may ask. */
 export function Reinforcements({
   home,
   away,
@@ -69,7 +64,7 @@ export function Reinforcements({
   /*
    * Only a side whose people are known takes one: added to a match logged as a
    * score alone, a reforco would become all of that side, and lineups are
-   * never guessed (section 18).
+   * never guessed (architecture.md 18 "Detail is derived, never chosen").
    */
   const askable = sides.filter((side) => squadOf(bySide[side].lineup).length > 0)
   const asks = editable && askable.length > 0
@@ -194,7 +189,7 @@ function AskSheet({
   )
 }
 
-/** Which team, who, and for how long: a form that submits, since a reforco is asked once. */
+/** A form that submits, since a reforco is asked once. */
 function AskForm({
   home,
   away,
@@ -220,7 +215,7 @@ function AskForm({
   const bySide = { home, away }
   const homeCount = squadOf(home.lineup).length
   const awayCount = squadOf(away.lineup).length
-  /* The side that is short asks first (fewer people, more need), among those whose people are known. */
+  /* The side that is short asks first, among those whose people are known. */
   const [side, setSide] = useState<Side>(() =>
     awayCount > 0 && (homeCount === 0 || awayCount < homeCount) ? 'away' : 'home',
   )
@@ -335,7 +330,6 @@ function AskForm({
           <FormattedMessage id="reinforcement.full" values={{ team: teamName(team) }} />
         </p>
       ) : null}
-      {/* Nobody here to lend a hand: the network's players free to play. */}
       <Link
         to="/app/descobrir"
         search={{ aba: 'reforcos' }}

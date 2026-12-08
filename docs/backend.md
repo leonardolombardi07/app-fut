@@ -20,6 +20,10 @@ piece of it.
    queries with schemas and descriptions a model can read, an identity model that says who acts and
    through what, an audit trail, idempotency, and a way to preview an action before doing it.
 5. **Light on the machine.** One session builds at a time. No Docker. No dev server left running.
+6. **The backend is its own app.** Added by the owner on 2026-12-07: the backend is separate from
+   the web app, in this monorepo, because other frontends will come (a native app, agents). The
+   web app is one client among them: it holds no database access and no rules, and reaches the
+   backend only over HTTP. See "The backend as its own app".
 
 ## Shape
 
@@ -55,6 +59,56 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
 - **Public reads** (`public-view.ts`): a visitor without a session reads one championship, named in
   `x-public-competition`, and only what its public page shows. This is the first server projection;
   the named queries below generalize it.
+
+## The backend as its own app (decided 2026-12-07, not built yet)
+
+"Shape" above is what exists, and it is not where the backend stays. Packages 1 to 6 put the
+server inside `apps/web` (`src/lib/server`, reached from route files). That departed from
+`docs/architecture.md` sections 3 and 4, which name `apps/api` (Hono) as a standalone service
+and list "an API inside the web app" as rejected. The owner asked on 2026-12-07 for the backend to
+be decoupled from the web app, in the monorepo but separate. Package 8 returns to it.
+
+What the move makes true:
+
+- **`apps/api`** holds everything that is in `apps/web/src/lib/server` today, as a Hono app with
+  a plain Node entry and no host's own API in its code: the contract's paths, admin, health, auth,
+  the agent endpoint, the store, the migrations and their scripts (`migrate.mjs`, `backend.mjs`,
+  `shape-check.mjs`, `drizzle.config.ts`), with its own build, type-check and lint. It imports
+  `@repo/domain` and `@repo/mocks` (the handlers, until the typed store) and nothing from
+  `apps/web`. The worker, when it comes, is a second entry of the same code.
+- **`apps/web`** is a frontend only: no database driver, no auth library's server side, no
+  `lib/server`. Its own server (rendering `/c/{address}` and `/p/{address}`, the share image)
+  asks the API over HTTP through the named queries, like any other client, and passes on the
+  visitor's cookie and the request id.
+- **What both sides agree on beside the contract** (`wire.ts`: cookie and header names, the
+  change feed's path) moves to a package both import.
+- **The paths stay** (`/api/v1`, `/api/admin`, `/api/health`, `/api/auth`, `/api/mcp`). A
+  browser keeps calling the web app's origin, which passes `/api/*` on to the API: cookies stay
+  first-party, there is no CORS, and a preview's web talks to that preview's API. A client that
+  is not a browser on that origin (a native app, an agent) calls the API's own address with a
+  bearer token.
+- **The prototype needs no API process**: `pnpm dev` and `pnpm check` with `VITE_PROTOTYPE`
+  unset work with `apps/web` alone, as today.
+
+What the move must not lose (each one is a line of package 8's brief):
+
+- **Two deployables can disagree.** Health (`current`, `behind`, `ahead`) and the row-shape
+  check belong to the API. A release is: migrate, the API, the API says `current`, then the web
+  app; a rollback covers both. `release.yml`, `preview.yml` and the switch-over steps in
+  `docs/operations.md` assume one Vercel project and are rewritten.
+- **One request id across the hops** (browser to API, the web app's server to API), or
+  requirement 2 breaks.
+- **Whatever sits between the browser and the API passes everything through**: `Set-Cookie`, the
+  host the auth layer sees (the sign-in link and Google's redirect are on the web app's address),
+  uploads, ranges, and the agent endpoint's stream, unbuffered.
+- **No server code in the browser's files**, as now, and none in the web app's server build
+  either.
+
+**Open, the owner's: where the API runs.** `docs/architecture.md` section 14 says Docker
+containers on AWS ECS Fargate in sa-east-1 and rejects serverless functions and the simpler
+container platforms; package 3's pipeline was written for one Vercel project. Until it is
+answered, package 8 is written to run anywhere Node runs and the release and preview workflows
+wait.
 
 ## Seams that stay
 
@@ -317,6 +371,9 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
    phone code.
 7. **Typed store** (Fable, later). Tables per aggregate, constraints, per-scope locks, scoped
    reads; data moved through the export.
+8. **The API as its own app** (Fable). The server moves out of `apps/web` into `apps/api` (see
+   "The backend as its own app"). After packages 5 and 6 are merged and before package 7, as the
+   only session writing server code while it runs.
 
 ## Rules for sessions
 

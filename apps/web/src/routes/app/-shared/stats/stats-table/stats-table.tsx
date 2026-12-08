@@ -44,15 +44,7 @@ function phone(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(width < 48rem)').matches
 }
 
-/**
- * Every player and every statistic side by side, with what the roster's table
- * offers: search, who and position chips, ranges on any statistic, sorting by
- * any column either way (and by several), hiding and sizing columns, and full
- * screen. The names stay in view while the numbers scroll sideways and the
- * headers stay on top while the rows scroll. A name opens the player beside
- * the table. Long lists come in pages, and only the rows of a page near the
- * window are drawn.
- */
+/** Long lists come in pages, and only the rows of a page near the window are drawn. */
 export function StatsTable({
   stats,
   players,
@@ -67,15 +59,13 @@ export function StatsTable({
 }: {
   stats: ReadonlyMap<PlayerId, PlayerStats>
   players: ReadonlyMap<PlayerId, Player>
-  /** Who is in the group and how: someone who played without being in it is `outside`. */
+  /** Someone who played without being in the group is `outside`. */
   memberships: readonly Membership[]
   minGames: number
   /** How the hint says the minimum; peladas by default. */
   sample?: Sample
-  /** The column a ranking card opened the table at. */
   initialSort: MetricId
   onOpenPlayer: (playerId: PlayerId) => void
-  /** The player shown beside the table, marked in its row. */
   openId: PlayerId | undefined
   /** Kept by the screen, so a player opened from here opens over it, not behind it. */
   fullscreen: boolean
@@ -225,7 +215,7 @@ export function StatsTable({
   /*
    * Column widths are what the person drags, not design values, so they are
    * set on the elements here rather than as classes; TanStack's fast path for
-   * resizing. With a fixed layout the columns take exactly these widths.
+   * resizing.
    */
   const tableRef = useRef<HTMLTableElement>(null)
   useLayoutEffect(() => {

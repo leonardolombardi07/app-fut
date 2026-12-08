@@ -62,10 +62,7 @@ function useReviewOf(
   )
 }
 
-/**
- * The review from what a screen of the day already read. `ending`: the
- * organizer is closing the day, so it is judged as over before it is.
- */
+/** `ending`: the organizer is closing the day, so it is judged as over before it is. */
 export function useSessionReview(
   session: Session,
   play: SessionPlay,
@@ -82,10 +79,7 @@ export function useSessionReview(
   )
 }
 
-/**
- * The review for the header's icon, reading only what it needs: none of the
- * day's numbers, table or leaders are computed for it.
- */
+/** For the header's icon: none of the day's numbers, table or leaders are computed for it. */
 export function useHeaderReview(session: Session): LoggingReview {
   const all = useMatches()
   const matches = useMemo(

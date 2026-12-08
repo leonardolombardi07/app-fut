@@ -31,10 +31,7 @@ import { type PanelView } from '../player-panel'
 const cornerLink =
   'inline-flex size-11 items-center justify-center rounded-full hover:bg-surface-muted'
 
-/**
- * What is shown as a page of its own, for a link that keeps working when
- * shared or opened in a new tab: the player's page, or the comparison's.
- */
+/** A link that keeps working when shared or opened in a new tab. */
 function PageLink({
   groupId,
   playerId,
@@ -77,7 +74,6 @@ function PageLink({
   )
 }
 
-/** The player against someone chosen here or, beside the table, by clicking their row. */
 function PanelCompare({
   groupId,
   insights,
@@ -95,7 +91,7 @@ function PanelCompare({
   other: PlayerId | undefined
   sessionId: SessionId | undefined
   onOtherChange: (other: PlayerId | undefined) => void
-  /** Whether the table is in reach beside the panel. */
+  /** The table is in reach beside the panel. */
   hint: boolean
   focus: CompareFocus
   onFocusChange: (focus: CompareFocus) => void
@@ -118,13 +114,7 @@ function PanelCompare({
   )
 }
 
-/**
- * A player beside a table of people, so the table stays in view while people are
- * looked at one after another. On a desktop it is a column at the right that
- * can be widened, or opened to the whole screen; on a phone there is no room
- * beside the table, so it opens to the whole screen at once. From the player
- * it goes on to a comparison with someone else, stacked over the player.
- */
+/** The body of `PlayerPanel` (`../player-panel.tsx`), loaded on demand. */
 export function Panel({
   groupId,
   insights,
@@ -141,12 +131,8 @@ export function Panel({
   view: PanelView
   onViewChange: (view: PanelView) => void
   onClose: () => void
-  /** The profile tab it opens at: the statistics, from the statistics table. */
   initialTab?: ProfileTab
-  /**
-   * Over a table that is itself full screen, a column beside it would be
-   * hidden behind it: the panel opens to the whole screen and stays so.
-   */
+  /** Over a table that is itself full screen, a column beside it would be hidden. */
   forceFull?: boolean
 }) {
   const intl = useIntl()
@@ -161,9 +147,8 @@ export function Panel({
   const scroller = useRef<HTMLDivElement>(null)
 
   /*
-   * Going on or back starts at the top and lands focus on the way back to
-   * where it came from. Beside the table the panel is drawn anew for each view,
-   * which scrolls it up and focuses its heading; going back, the compare
+   * Going on or back starts at the top and lands focus on the way back. Beside
+   * the table the panel is drawn anew for each view; going back, the compare
    * button is focused after that.
    */
   const shown = useRef(view.kind)
@@ -178,7 +163,7 @@ export function Panel({
   if (!player) return null
   const name = displayName(player)
   const comparing = view.kind === 'compare'
-  /* A view stacked over the player: the way back replaces the compare button. */
+  /* The way back replaces the compare button. */
   const stacked = view.kind !== 'player'
   const kicker =
     view.kind === 'attribute'

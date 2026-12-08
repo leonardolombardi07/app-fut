@@ -10,7 +10,7 @@ import { useSessionDay } from '../use-session-day'
 import { ReviewList } from './review-list'
 import { useSessionReview } from './use-session-review'
 
-/** The assistant's list beside the screen. Loaded on demand: the header carries only the icon. */
+/** Loaded on demand: the header carries only the icon. */
 export function ReviewSide({
   sessionId,
   openSide,

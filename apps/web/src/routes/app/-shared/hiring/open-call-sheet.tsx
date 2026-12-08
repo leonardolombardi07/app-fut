@@ -20,7 +20,7 @@ import { useFormat } from '@/lib/format'
 import { sessionWhen } from '../session-panel'
 import { competitionTeamName } from '@/lib/team-label'
 
-/* What a call can ask of people outside the group, from lightest to strictest. */
+/* From lightest to strictest. */
 const policies = {
   open: { kind: 'open' },
   phone: { kind: 'signal', signal: 'phone' },
@@ -36,27 +36,20 @@ const policies = {
 type PolicyKey = keyof typeof policies
 const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies PolicyKey[]
 
-/** Whole reais a group may offer a hired goalkeeper, as integer centavos. */
+/** Integer centavos. */
 const payOptions = [0, 2000, 3000, 4000, 5000, 6000]
 
-/**
- * What the call is for, when it is opened from a pelada or a championship's
- * game rather than from Descobrir: the sheet then asks only the rest.
- */
+/** Opened from a pelada or a championship's game rather than Descobrir: the sheet asks only the rest. */
 export type CallPreset =
   | { kind: 'session'; sessionId: SessionId; role: CallRole }
   | {
       kind: 'competitionTeam'
       competitionId: CompetitionId
-      /** The teams it may be for, such as a game's two; the first is chosen. */
+      /** The first is chosen. */
       teamIds: readonly TeamId[]
       role: CallRole
     }
 
-/**
- * The organizer asks the network: a player for a session, a player for one
- * of the group's championship teams, or teams for a championship.
- */
 export function OpenCallSheet({
   groupId,
   now,

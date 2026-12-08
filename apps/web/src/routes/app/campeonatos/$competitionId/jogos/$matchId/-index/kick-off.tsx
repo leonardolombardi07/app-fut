@@ -24,11 +24,8 @@ import { type gameDeciders } from '../../../-shared/game-deciders'
 type GameDeciders = ReturnType<typeof gameDeciders>
 
 /**
- * Starting a game (C14.14), as on a pelada's Dia do jogo: the clock, a tap per
- * goal, then who scored and who passed. "Começar jogo" with the play icon,
- * the same words wherever a game is started. The page's main action once the
- * game has a date (`main`, a court-sized button); a plain secondary one while
- * it has none, as a game may start without one. Never in the scheduling sheet.
+ * The page's main action once the game has a date (`main`); a plain secondary
+ * one while it has none, as a game may start without one.
  */
 export function StartButton({ match, main }: { match: Match; main: boolean }) {
   const [starting, setStarting] = useState(false)
@@ -54,10 +51,9 @@ export function StartButton({ match, main }: { match: Match; main: boolean }) {
 }
 
 /**
- * The bare score, for a game nobody followed live (C12.43): quieter than the
- * start on purpose, so it never reads as an equal choice. Its "?" tells the
- * two apart. Keep it mounted while a bare score is saved (`onRecording`), so
- * its sheet waits for the last write.
+ * Quieter than the start on purpose, so it never reads as an equal choice.
+ * Keep it mounted while a bare score is saved (`onRecording`), so its sheet
+ * waits for the last write.
  */
 export function ScoreOnly({
   match,
@@ -107,10 +103,6 @@ export function ScoreOnly({
   )
 }
 
-/**
- * The score alone, with the pelada's two counters. Saved, the game is
- * finished and its page says what is still missing.
- */
 function ScoreOnlySheet({
   open,
   onOpenChange,

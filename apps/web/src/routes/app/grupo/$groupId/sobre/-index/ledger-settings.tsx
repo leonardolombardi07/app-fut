@@ -5,10 +5,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Segmented } from '@/components/ui/segmented'
 import { setLedgerSettings } from '@/lib/data'
 
-/**
- * What members may do and see in the caixa. Live, like the group's other
- * settings: each change is saved as it is made.
- */
+/** What members may do and see in the caixa. Live: each change is saved as it is made. */
 export function LedgerSettings({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
   const settings = group.ledger

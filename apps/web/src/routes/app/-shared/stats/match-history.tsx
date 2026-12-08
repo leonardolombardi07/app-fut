@@ -28,21 +28,10 @@ import { useVirtualList } from '../virtual-list'
 import { sideName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/*
- * One player's games, day by day: each day they played as a card that leads
- * to its pelada or championship, and under it their matches of that day with
- * how each went and what they did in it. The days and matches are the ones
- * the statistics above it counted (`playerHistory`), so the two agree.
- *
- * Every level of logging shows: a day known by presence or by its total has
- * no match to list and says so; a match that names them without a lineup
- * shows with no result.
- */
+/* One player's games, from `playerHistory`, so they agree with the statistics above. */
 
 type Filter = 'all' | PlayResult | 'scored' | 'assisted'
-/** Which of a player's matches to list, such as only those they won. */
 export type MatchFilter = Filter
-/** Which of a player's games a list starts on. */
 export type HistoryFilter = Filter
 const filters: readonly Filter[] = ['all', 'won', 'drawn', 'lost', 'scored', 'assisted']
 
@@ -75,7 +64,7 @@ function lineKey(item: PlayerMatch): string {
   return `${item.match.id}:${item.side ?? ''}`
 }
 
-/** A day's card, in pixels, before it is measured. A career is hundreds of days. */
+/** A day's card, in pixels, before it is measured. */
 const dayHeight = 240
 
 /** The group a day belongs to; a championship may have none. */
@@ -92,7 +81,6 @@ export function MatchHistory({
   days: readonly PlayerHistoryDay[]
   /** Names each day's group, on a list that crosses groups. */
   groups?: ReadonlyMap<GroupId, Group> | undefined
-  /** The matches listed first, such as the wins from a count of wins. */
   initialFilter?: Filter
 }) {
   const intl = useIntl()
@@ -104,7 +92,6 @@ export function MatchHistory({
       filters.map((each) => [each, matches.filter((match) => passes(match, each)).length]),
     )
   }, [days])
-  /* Newest first. A filter keeps only the days with a match that passes it. */
   const listed = useMemo(() => {
     const newest = [...days].reverse()
     if (filter === 'all') return newest.map((day) => ({ day, matches: day.matches }))
@@ -174,11 +161,7 @@ export function MatchHistory({
   )
 }
 
-/**
- * Cards read across and then down, newest first, as many columns as fit a
- * scoreline. Only the rows near the screen are drawn. Each card keeps its own
- * height inside its row's cell.
- */
+/** Only the rows near the screen are drawn. Each card keeps its own height inside its row's cell. */
 function Days({
   listed,
   groups,
@@ -230,7 +213,6 @@ function DayCard({
   group,
 }: {
   day: PlayerHistoryDay
-  /** The day's matches the filter kept. */
   matches: readonly PlayerMatch[]
   group: Group | undefined
 }) {
@@ -241,10 +223,7 @@ function DayCard({
     day.occasion.kind === 'session'
       ? (day.session?.name ?? intl.formatMessage({ id: 'matchHistory.day.session' }))
       : (day.competition?.name ?? '')
-  /*
-   * Matches, not games: someone on both sides of a match has two games in it
-   * (and two results), which the day says apart so "3 de 2" never shows.
-   */
+  /* Matches, not games: someone on both sides of a match has two games in it, so "3 de 2" never shows. */
   const played = new Set(
     day.matches.flatMap((item) => (item.result === null ? [] : [item.match.id])),
   ).size
@@ -274,7 +253,6 @@ function DayCard({
   ]
   /* On a list that crosses groups the group leads: the same weekday repeats in each. */
   const when = group === undefined ? dayLabel(day) : `${group.name}${dot}${dayLabel(day)}`
-  /* What a day says when it has no match of theirs to list. */
   const note: MessageKey | undefined =
     day.matches.length > 0
       ? undefined
@@ -323,7 +301,6 @@ function DayCard({
   )
 }
 
-/** The result as a disc, or a dashed one when the lineup is unknown. */
 function ResultMark({ result }: { result: PlayResult | null }) {
   if (result !== null) return <ResultDisc result={result} size="md" />
   return (
@@ -342,7 +319,6 @@ function TeamName({
   end = false,
 }: {
   team: MatchTeam | undefined
-  /** The side the player was on, told apart by weight. */
   mine: boolean
   /** The home side reads towards the score. */
   end?: boolean
@@ -363,11 +339,7 @@ function TeamName({
   )
 }
 
-/**
- * One match from the player's side: the result, both teams with theirs in
- * bold, the score, and under it what they did. A pelada's match leads to its
- * page; a championship game has none, so its day's card is the way in.
- */
+/** A championship game is not linked here: its day's card is the way in. */
 function MatchLine({
   item,
   kicker,
@@ -379,7 +351,7 @@ function MatchLine({
   const intl = useIntl()
   const format = useFormat()
   const { match, teams, score, side, result } = item
-  /** A card in words, with how many when more than one: the mark beside it is decorative. */
+  /** The mark beside it is decorative. */
   function cardWords(colour: CardColour, count: number): string {
     const named = intl.formatMessage({ id: 'event.card.named' }, { card: colour })
     return count > 1 ? `${intl.formatNumber(count)}${space}${named}` : named
@@ -478,7 +450,7 @@ function MatchLine({
       )}
     >
       {body}
-      {/* The whole line is the link; on a phone the arrow's room goes to the team names. */}
+      {/* On a phone the arrow's room goes to the team names. */}
       <ChevronRight
         aria-hidden="true"
         className="hidden size-4 shrink-0 text-text-muted @sm:block"
@@ -494,11 +466,9 @@ const mostRecent = 12
 const fewestRecent = 3
 
 /**
- * The last few matches, newest first, for a summary: each with its date, and
- * a way to the whole history. With `fill`, where its summary (a
- * `@container/summary`) is wide enough to set it beside the numbers, it takes
- * the height of its row and lists as many as fit whole, so the column is never
- * half empty; stacked, it lists `count`.
+ * With `fill`, where its summary (a `@container/summary`) sets it beside the
+ * numbers, it takes the height of its row and lists as many as fit whole;
+ * stacked, it lists `count`.
  */
 export function RecentMatches({
   days,

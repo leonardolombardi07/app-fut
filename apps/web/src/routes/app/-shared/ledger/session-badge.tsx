@@ -7,7 +7,6 @@ import { cn } from '@/lib/cn'
 import { entriesIn } from './entries-in'
 import { noFilters, type Filters } from './filters'
 
-/** What the badge says: money still owed in the pelada, or all of it paid. */
 type Status = { kind: 'owed'; amount: number } | { kind: 'settled' }
 
 /** Whole reais, rounded up, for a badge too small for cents: never less than is owed. */
@@ -29,12 +28,9 @@ function anyDay(instant: string): string {
 }
 
 /**
- * The pelada's caixa at a glance, on its Caixa tab: amber with what is still
- * missing while money is owed there, green once it is all paid, nothing
- * while nobody ever owed anything. Like the rail's Caixa item, in the base
- * register and always with words for screen readers. Who sees everyone's
- * money gets the pelada's total; anyone else, only their own part, so the
- * badge never tells more than the caixa would.
+ * Nothing while nobody ever owed anything. Who sees everyone's money gets the
+ * pelada's total; anyone else only their own part, so the badge never tells
+ * more than the caixa would.
  */
 export function SessionLedgerBadge({ session }: { session: Session }) {
   const viewer = useViewer().playerId

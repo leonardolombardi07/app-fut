@@ -7,23 +7,19 @@ import { Popover } from './popover'
 
 export type FieldChrome = {
   label: string
-  /**
-   * Shown under the field while there is no error. Only for what people must
-   * read before filling it in; an explanation goes in `help`.
-   */
+  /** Only for what people must read before filling it in; an explanation goes in `help`. */
   hint?: string
-  /** An explanation behind a "?" beside the label: hover, tap or Enter opens it. */
   help?: string
-  /** Marks the label with an asterisk; the control itself still needs `required`. */
+  /** The control itself still needs `required`. */
   required?: boolean
-  /** When set, the field is marked invalid and this replaces the hint. */
+  /** Replaces the hint. */
   error?: string
 }
 
 export const control =
   'w-full rounded-xl border border-border bg-surface px-4 text-base text-text placeholder:text-text-muted aria-invalid:border-danger'
 
-/** Label above, hint or error below. `labelId` lets a control that is not labelable by `for` point at it. */
+/** `labelId` lets a control that is not labelable by `for` point at it. */
 export function Chrome({
   id,
   label,
@@ -118,15 +114,11 @@ export function TextArea({
   )
 }
 
-/**
- * The asterisk people already read as "required", in the danger colour, with
- * the word itself for screen readers (the control's `required` says it too).
- */
 export function RequiredMark() {
   const intl = useIntl()
   return (
     <>
-      {/* A word joiner: the mark stays on the line of the label's last word instead of wrapping alone. */}
+      {/* The mark stays on the line of the label's last word. */}
       <span aria-hidden="true">{wordJoiner}</span>
       <Asterisk aria-hidden="true" className="mb-1 ml-0.5 inline size-3 text-danger" />
       <span className="sr-only">
@@ -137,10 +129,7 @@ export function RequiredMark() {
   )
 }
 
-/**
- * The "?" beside a label. A card rather than a tooltip: readable type, room for
- * a sentence or two, and a tap opens it on a phone, where there is no hover.
- */
+/** A card rather than a tooltip: a tap opens it on a phone, where there is no hover. */
 export function FieldHelp({ label, help }: { label: string; help: string }) {
   const intl = useIntl()
   return (

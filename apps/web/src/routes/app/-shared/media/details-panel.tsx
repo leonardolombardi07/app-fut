@@ -27,11 +27,6 @@ import { clockOf, type MatchChoice, type MediaScope } from './scope'
 
 const noMatch = 'none'
 
-/**
- * What a photo or video is about, beside it: its title and text, the match
- * and lines it shows, who is in it. Who may edit it changes it right here,
- * live, as everything managed in the app.
- */
 export function DetailsPanel({
   media,
   scope,
@@ -209,7 +204,7 @@ export function DetailsPanel({
   )
 }
 
-/** The title and the text, saved as they are written: one command per pause. */
+/** One command per pause. */
 function EditableText({ media }: { media: Media }) {
   const intl = useIntl()
   const [title, setTitle] = useState(media.title ?? '')
@@ -273,7 +268,6 @@ function EditableText({ media }: { media: Media }) {
   )
 }
 
-/** The match a media item is from, and the way to its page. */
 function MatchCard({ match }: { match: MatchChoice }) {
   const body = (
     <>
@@ -300,7 +294,6 @@ function MatchCard({ match }: { match: MatchChoice }) {
   )
 }
 
-/** The lines of play it shows; on a video, where each happens in it. */
 function Lines({
   media,
   link,

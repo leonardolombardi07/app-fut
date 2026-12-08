@@ -49,11 +49,9 @@ export const sortIcons: Record<CardSort, LucideIcon> = {
 }
 
 /**
- * Everything a team's column can do, behind its "..." as a Trello list's:
- * open it, compare it with another, order its cards, filter them, move it,
- * change its picture, copy, empty or delete it. The board and the pitch share
- * it, so a team does the same things in either view. Lists of choices
- * (comparing, sorting, filtering) sit one level in, so the menu stays short.
+ * The board and the pitch share it, so a team does the same things in either
+ * view. Lists of choices (comparing, sorting, filtering) sit one level in, so
+ * the menu stays short.
  */
 export function TeamMenu({
   team,
@@ -80,7 +78,7 @@ export function TeamMenu({
   onDuplicate: ((team: BoardTeam) => void) | undefined
   /** Card order shows only on the board: on the pitch, places decide. */
   sortable: boolean
-  /** This person's filter of the column, on the board only. */
+  /** On the board only. */
   filter?: { value: ColumnFilter; onChange: (filter: ColumnFilter) => void } | undefined
   /** Over the grass, the button takes the pitch's colours. */
   tone?: 'default' | 'onPitch'

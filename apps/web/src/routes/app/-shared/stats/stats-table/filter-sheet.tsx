@@ -32,7 +32,7 @@ function parsed(text: string): number | undefined {
   return text.trim() === '' || !Number.isFinite(value) ? undefined : value
 }
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
+/** Closed, it costs the screen nothing. */
 export function FilterSheet(props: ComponentProps<typeof FilterSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -41,10 +41,7 @@ export function FilterSheet(props: ComponentProps<typeof FilterSheetContent>) {
   )
 }
 
-/**
- * Every filter in one place: who, position and ranges on any statistic. They
- * apply as they change, so the count on the button below is always current.
- */
+/** They apply as they change, so the count on the button below is always current. */
 function FilterSheetContent({
   open,
   onOpenChange,
@@ -59,11 +56,10 @@ function FilterSheetContent({
   onOpenChange: (open: boolean) => void
   filters: Filters
   onChange: (next: Filters) => void
-  /** The standings someone in the table has: no choice that finds nobody. */
+  /** No choice that finds nobody. */
   standings: readonly Standing[]
   counts: Counts
   shown: number
-  /** Where a new range on a statistic starts, from the values in the table. */
   newRange: (id: MetricId) => MetricRange
 }) {
   const intl = useIntl()

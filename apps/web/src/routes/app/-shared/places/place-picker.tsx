@@ -40,12 +40,10 @@ function useGroupVenues(groupId: GroupId): VenueId[] {
   }, [group?.slots, sessions])
 }
 
-/** Where a venue is, as a line under its name. */
 function whereOf(venue: Venue): string {
   return [venue.neighborhood, venue.city].filter(Boolean).join(dot)
 }
 
-/** A search finds a venue by its name, neighbourhood, city or street. */
 function matches(venue: Venue, needles: readonly string[]): boolean {
   if (needles.length === 0) return true
   const text = normalize(
@@ -68,7 +66,6 @@ export function PlacePickerSheet(props: PlacePickerSheetProps) {
   )
 }
 
-/** The picker for a group: its venues first. */
 function GroupPickerSheet(props: PlacePickerSheetProps & { groupId: GroupId }) {
   const known = useGroupVenues(props.groupId)
   return <PickerSheet {...props} known={known} />
@@ -77,12 +74,10 @@ function GroupPickerSheet(props: PlacePickerSheetProps & { groupId: GroupId }) {
 type PlacePickerSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The group the place is for: its places are offered first. None for a championship of no group. */
+  /** The group's places are offered first. None for a championship of no group. */
   groupId: GroupId | undefined
-  /** The sheet's title. Default "Escolher local". */
   title?: string
   exclude?: readonly VenueId[]
-  /** The venue and courts already chosen, when changing them. */
   value: VenueUse | undefined
   /** A venue and the courts used there, none listed meaning all of them. */
   onPick: (use: VenueUse) => void
@@ -90,12 +85,7 @@ type PlacePickerSheetProps = {
 
 type View = 'list' | 'map'
 
-/**
- * The picker itself, for a form with its own way to open it (e.g. "Adicionar
- * outro local"). On a phone the list and the map take turns; with room they
- * sit side by side and follow each other. The venue comes first, then the
- * courts used there as chips under it.
- */
+/** For a form with its own way to open it. */
 function PickerSheet({
   open,
   onOpenChange,
@@ -272,11 +262,7 @@ function PickerSheet({
             )}
           </div>
 
-          {/*
-            A phone shows one at a time; from tablet width the sheet has room
-            for the list and the map side by side. The sheet's width follows
-            the window's, so the window decides.
-          */}
+          {/* The sheet's width follows the window's, so the window decides. */}
           <div className="md:hidden">
             <Segmented
               label={intl.formatMessage({ id: 'places.picker.view' })}
@@ -329,10 +315,6 @@ function PickerSheet({
   )
 }
 
-/**
- * One venue in the list: the whole row picks it. Picked, it opens its courts
- * as chips, "all of them" first.
- */
 function VenueRow({
   venue,
   picked,
@@ -340,7 +322,6 @@ function VenueRow({
   onCourts,
 }: {
   venue: Venue
-  /** The venue and courts, when this venue is the one picked. */
   picked: VenueUse | undefined
   onPick: () => void
   onCourts: (courtIds: CourtId[]) => void

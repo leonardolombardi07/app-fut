@@ -2,18 +2,15 @@ import { type ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
 
 /**
- * A block of the home with nothing in it yet. It holds the block's place and
- * says so, with the first action beside it when the person may take it, so
- * the home has the same blocks in the same order in every group.
+ * It holds the block's place, so the home has the same blocks in the same
+ * order in every group.
  */
 export function EmptyBlock({
   children,
   action,
   testId,
 }: {
-  /** What the block will show, in a sentence. */
   children: ReactNode
-  /** The one action that starts filling it. */
   action?: ReactNode
   testId: string
 }) {

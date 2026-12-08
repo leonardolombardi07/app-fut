@@ -118,6 +118,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 - [ ] Package 5, agent access
 - [x] Package 6, real sign-in: Better Auth in the same Postgres; a link by email (Resend) and Google, any OpenID Connect provider by configuration; claim links from an organizer or the operator make an account a player; sessions listed and ended by their owner; proven on PGlite and on a Neon branch (`docs/backend.md`, "Status"). The owner sets up the secrets (`docs/operations.md`, "Sign-in"). Open: OAuth for agents, the auth tables in the export, asking an age at sign-up, and the first script grew by about 1.2 KB gzip
 - [ ] Package 7, typed store
+- [ ] Package 8, the API as its own app: the server moves out of `apps/web` into `apps/api` (Hono), the web app reaches it only over HTTP, and the release and preview workflows are rewritten for two deployables (`docs/backend.md`, "The backend as its own app"). After packages 5 and 6, before 7. Where the API runs is the owner's open decision.
 
 It is built from:
 

@@ -16,23 +16,18 @@ import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 
 /*
- * When a championship starts and ends (C13.13, with hours since C16.14): a
- * day and a time for each, on the clock of its venue. The time is optional:
- * left empty, the start is the beginning of its day and the end the last
- * minute of its day. The same fields are filled in when a championship is
- * made and changed afterwards (its header, its rules); every game's date is
- * then limited to them.
+ * Read on the championship's time zone (architecture.md 11 "Scheduling"). An
+ * empty time is the whole day.
  */
 
-/** The four inputs as typed: a half-typed value is kept until it is whole. An empty time is the whole day. */
+/** As typed: a half-typed value is kept until it is whole. */
 export type DatesDraft = { startDay: string; startTime: string; endDay: string; endTime: string }
 
-/** From today to eight weeks on, whole days: a usual amateur championship. */
 export function defaultDates(today: LocalDate): DatesDraft {
   return { startDay: today, startTime: '', endDay: addDays(today, 7 * 8), endTime: '' }
 }
 
-/** The dates as the inputs show them: a start at 00:00 and an end at 23:59 show no time. */
+/** A start at 00:00 and an end at 23:59 show no time. */
 export function draftOf(dates: CompetitionDates): DatesDraft {
   const start = localClockOf(dates.startsAt)
   const end = localClockOf(dates.endsAt)
@@ -76,7 +71,6 @@ export function DatesField({
   onChange: (next: DatesDraft) => void
   /** Called when a field is left: a live edit sends from here. */
   onCommit?: () => void
-  /** Said under the fields: an end before the start, or games that would fall outside. */
   error?: string | undefined
   testId?: string
 }) {
@@ -109,7 +103,6 @@ export function DatesField({
         </span>
         <FieldHelp label={label} help={intl.formatMessage({ id: 'championship.dates.help' })} />
       </div>
-      {/* The day takes two thirds and its time the rest; the two ends pair up once there is room. */}
       <div className="@container">
         <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
           <div

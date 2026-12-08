@@ -7,10 +7,9 @@ import { useParticipants } from '../../-shared/team-editor/participants'
 import { type SessionDay } from '../../-shared/use-session-day'
 
 /**
- * A pelada day's drafts, as the shared draft board takes them: the day's
- * board, and using a draft through `editTeams`. A day takes any draft: a
- * match's sides are a copy, so the match being played and every match before
- * it stay as they were (design/day-teams.md 7.3).
+ * A day takes any draft: a match's sides are a copy, so the match being
+ * played and every match before it stay as they were (design/day-teams.md
+ * 7.3).
  */
 export function useSessionDrafts(day: SessionDay): { board: DraftBoard; use: DraftUse } {
   const intl = useIntl()

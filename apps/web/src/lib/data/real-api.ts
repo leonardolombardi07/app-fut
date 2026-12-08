@@ -9,11 +9,7 @@ import {
   viewerCookie,
 } from './wire'
 
-/*
- * How the page talks to the real API (a build with `VITE_PROTOTYPE=0`): who it
- * says it is, what a visitor is looking at, and how far its picture of the
- * store goes. The prototype uses none of it.
- */
+/* The real API only (`VITE_PROTOTYPE=0`): the prototype uses none of it. */
 
 let clientId: string | undefined
 
@@ -28,7 +24,6 @@ export function signedIn(): boolean {
   return cookieValue(document.cookie, viewerCookie) !== undefined
 }
 
-/** The championship a public page is about: the address in `/c/{address}`. */
 function publicAddress(): string | undefined {
   const [, address] = /^\/c\/([^/]+)/.exec(window.location.pathname) ?? []
   return address === undefined ? undefined : decodeURIComponent(address)
@@ -52,9 +47,8 @@ function lowerCursor(seq: number): void {
 }
 
 /**
- * Move the cursor to where the feed's answer ends. Refused when a list lowered
- * it while the feed was being asked: that answer skipped what the list missed,
- * so the feed is asked again from the lower point.
+ * Refused when a list lowered the cursor while the feed was being asked: that
+ * answer skipped what the list missed, so the feed is asked again from the lower point.
  */
 export function moveCursor(askedSince: number, answeredUpTo: number): boolean {
   if (cursor !== askedSince) return false
@@ -63,8 +57,7 @@ export function moveCursor(askedSince: number, answeredUpTo: number): boolean {
 }
 
 /**
- * The server no longer knows this session (or there never was one). The
- * viewer cookie goes, or `/app` and the sign-in page would send the person
+ * The viewer cookie goes, or `/app` and the sign-in page would send the person
  * back and forth; a public championship is then read again as a visitor.
  */
 function sessionLost(): void {
@@ -90,9 +83,8 @@ export function currentClientId(): string {
 let lastRequest: string | undefined
 
 /**
- * The id of the last request this page made to the API, as the server
- * answered it. Only for error reports, to place them beside the API's logs: a
- * failure carries its own request's id, since the feed's polling moves this on.
+ * Only for error reports, to place them beside the API's logs: a failure
+ * carries its own request's id, since the feed's polling moves this on.
  */
 export function lastRequestId(): string | undefined {
   return lastRequest
@@ -109,7 +101,7 @@ class Unanswered extends Error {
   }
 }
 
-/** `fetch` for the real API's paths. Every request goes with an id of its own. */
+/** `fetch` for the real API's paths. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   const requestId = crypto.randomUUID()

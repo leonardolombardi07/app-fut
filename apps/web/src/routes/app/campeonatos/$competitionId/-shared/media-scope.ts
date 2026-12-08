@@ -15,11 +15,7 @@ import { dot } from '@/lib/punctuation'
 import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
 import { competitionTeamName } from '@/lib/team-label'
 
-/**
- * Where a championship's media sit: its games, played or not, in the order of
- * the fixture list, and everyone on its rosters and in its group. `undefined`
- * for a championship with no group, which has nowhere to keep files.
- */
+/** `undefined` for a championship with no group, which has nowhere to keep files. */
 export function useChampionshipMediaScope(championship: Championship): MediaScope | undefined {
   const intl = useIntl()
   const viewer = useViewer()

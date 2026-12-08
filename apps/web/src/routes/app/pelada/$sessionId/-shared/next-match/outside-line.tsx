@@ -6,12 +6,7 @@ import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 
-/**
- * "De fora": everyone who is not in the next match, in the order they come
- * in, with how many games they have today and for how long they have been
- * out. Folded into one row where room is short; a tap on someone asks what to
- * do with them.
- */
+/** "De fora": everyone who is not in the next match, in the order they come in. */
 export function OutsideLine({
   line,
   squad,

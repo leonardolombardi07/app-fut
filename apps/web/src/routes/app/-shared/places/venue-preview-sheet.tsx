@@ -13,16 +13,11 @@ import { CourtsEditor } from './courts-editor'
 import { PlaceMap } from './place-map'
 
 /*
- * A venue looked at from inside a form that picks it: its facts, its courts
- * and its map in a sheet over the form, which stays as it was underneath. The
- * whole page opens in another tab. Whoever may edit the venue changes its
- * courts right here, live.
+ * A venue looked at in a sheet over the form that picks it, which stays as it
+ * was underneath. Whoever may edit the venue changes its courts right here, live.
  */
 
-/**
- * The control beside a picked venue that opens it. A sibling of the row's own
- * button, never inside it, so picking and looking never fight.
- */
+/** A sibling of the row's own button, never inside it, so picking and looking never fight. */
 export function VenuePreviewButton({ venue, testId }: { venue: Venue; testId?: string }) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)

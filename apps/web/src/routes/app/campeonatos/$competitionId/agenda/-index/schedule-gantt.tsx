@@ -22,23 +22,22 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /*
- * A day of games as lanes, one per court, on a grid of 5-minute columns from
- * 06:00 to 24:00. The column classes are safelisted in styles.css, so a bar's
- * place is a class, never an inline style.
+ * 5-minute columns from 06:00 to 24:00. The column classes are safelisted in
+ * styles.css, so a bar's place is a class, never an inline style.
  */
 export const firstHour = 6
 const columns = 216
 const step = 5
 const noCourt = 'none'
 
-/** Minutes after 06:00 on that day, for a local time. */
+/** Minutes after 06:00 on that day. */
 function minutesOf(instant: string, day: Date): number {
   return Math.round((Date.parse(instant) - day.getTime()) / 60_000) - firstHour * 60
 }
 
 export type Placement = { matchId: MatchId; courtId: CourtId | null; at: Instant }
 
-/** Where a pointer is on the grid: a court and a time, snapped to 5 minutes. */
+/** Snapped to 5 minutes. */
 function placeAt(point: Point): { courtId: string; minutes: number } | undefined {
   const under = document.elementFromPoint(point.x, point.y)
   const lane = under?.closest<HTMLElement>('[data-lane]')
@@ -60,7 +59,6 @@ function Bar({
   clashes,
   ghost = false,
 }: {
-  /** Said after the names: when, where, and any clash. */
   detail?: string
   home: CompetitionTeam | undefined
   away: CompetitionTeam | undefined
@@ -92,11 +90,7 @@ function Bar({
   )
 }
 
-/**
- * The day's games by court. A bar opens its game; it can be dragged to
- * another time or court, or moved with Alt and the arrow keys: 15 minutes
- * sideways, one court up or down.
- */
+/** Alt and the arrow keys move a bar: 15 minutes sideways, one court up or down. */
 export function ScheduleGantt({
   day,
   games,
@@ -117,7 +111,7 @@ export function ScheduleGantt({
   clashes: ReadonlyMap<MatchId, readonly Clash[]>
   minutes: number
   editable: (match: Match) => boolean
-  /** Games without a date, which can be dropped onto the day. */
+  /** Games without a date. */
   tray: readonly Match[]
   onOpen: (match: Match) => void
   onPlace: (placement: Placement) => void
@@ -193,7 +187,6 @@ export function ScheduleGantt({
         data-testid="gantt"
       >
         <div className="flex min-w-max flex-col">
-          {/* Hours */}
           <div className="flex">
             <div className="w-28 shrink-0" />
             <div className="grid w-1080 grid-cols-216 border-b border-border">

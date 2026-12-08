@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/cn'
 
-/** Milliseconds a navigation may take before the bar shows: a fast one shows nothing. */
+/** A fast navigation shows nothing. */
 const delay = 150
-/** Milliseconds to creep towards the end while waiting, slower and slower. */
 const trickle = 8000
-/** How far the creep goes: the last stretch is left for when the page arrives. */
+/** The last stretch is left for when the page arrives. */
 const reach = 0.9
 const finish = 200
 const fade = 300
@@ -15,22 +14,16 @@ function reducedMotion(): boolean {
 }
 
 /**
- * A thin bar across the top while the next page loads, like nprogress. It
- * waits a moment before showing, creeps on while it waits, and when the page
- * arrives it fills and fades. Under reduced motion it only appears and
- * disappears. Decoration only: hidden from assistive technology, which hears
- * the new page instead.
- *
- * It animates on the element (Web Animations), so a navigation re-renders
+ * Hidden from assistive technology, which hears the new page instead. It
+ * animates on the element (Web Animations), so a navigation re-renders
  * nothing but this.
  */
 export function NavigationProgress({
   active,
   fill = 'viewport',
 }: {
-  /** Whether something is loading. */
   active: boolean
-  /** `viewport`: across the top of the window. `parent`: across the top of its box (a demo). */
+  /** `parent`: across the top of its box (a demo). */
   fill?: 'viewport' | 'parent'
 }) {
   const bar = useRef<HTMLDivElement>(null)

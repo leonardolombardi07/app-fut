@@ -13,7 +13,6 @@ export type FeedFilter = {
 
 export type FeedItem = { call: OpenCall; subject: Subject }
 
-/** Whether a call passes the chips the viewer turned on. */
 export function passes(call: OpenCall, filter: FeedFilter): boolean {
   if (filter.kind === 'peladas' && call.kind !== 'session') return false
   if (filter.kind === 'campeonatos' && call.kind === 'session') return false
@@ -22,10 +21,7 @@ export function passes(call: OpenCall, filter: FeedFilter): boolean {
   return call.role === (filter.role === 'goleiro' ? 'goalkeeper' : 'outfield')
 }
 
-/*
- * Vagas: what other groups need, newest first, read like a feed. The group's
- * own invitations come first, since they wait on the viewer.
- */
+/* The group's own invitations come first, since they wait on the viewer. */
 export function Feed({
   items,
   invitations,
@@ -87,7 +83,6 @@ export function Feed({
 
       {viewer.card === undefined ? null : <MyPost post={myPost} />}
 
-      {/* Sideways on a phone, so every chip stays one tap away without wrapping. */}
       <div
         role="toolbar"
         aria-label={intl.formatMessage({ id: 'discover.filter' })}

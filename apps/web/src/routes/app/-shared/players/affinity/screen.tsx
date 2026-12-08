@@ -15,12 +15,7 @@ const AffinityTab = affinityTab.Component
 
 const rows = Array.from({ length: 8 }, (_, index) => index)
 
-/**
- * The affinity as a view of Jogadores, under the same row of tabs as the
- * table and the numbers: the whole group's on its page, the ties among a
- * pelada's or a championship's people inside theirs. Only for who may see
- * ties.
- */
+/** Only for who may see ties. */
 export function AffinityScreen({
   place,
   member,

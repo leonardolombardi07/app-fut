@@ -36,17 +36,14 @@ import { HistoryChart, swatches, type Series } from './history-chart'
 import { StripArrows } from '@/components/ui/strip-arrows'
 
 /*
- * Everyone's attribute snapshots, browsed one player at a time: the
- * evolution of any number as a chart, against up to two other players, and
- * every save, newest first, with how each number moved against the save
- * before it (docs/architecture.md section 18, "Attribute snapshots").
+ * Each save shows how each number moved against the save before it
+ * (architecture.md 18 "Attribute snapshots").
  */
 
 function isGroup(key: AttributeKey): key is AttributeGroup {
   return AttributeGroup.safeParse(key).success
 }
 
-/** The words for a number of the attributes. */
 function keyLabel(key: AttributeKey): MessageKey {
   if (key === 'overall') return 'attribute.table.general'
   return isGroup(key) ? `attribute.group.${key}` : `attribute.${key}`
@@ -196,7 +193,6 @@ function SnapshotItem({
   )
 }
 
-/** Who is drawn and in which colour: the player first, then those compared, in the order picked. */
 function LegendItem({
   name,
   slot,
@@ -235,7 +231,6 @@ export function AttributeHistoryView({
 }: {
   groupId: GroupId
   playerId: PlayerId
-  /** Who it starts compared with. */
   compare?: readonly PlayerId[]
 }) {
   const intl = useIntl()

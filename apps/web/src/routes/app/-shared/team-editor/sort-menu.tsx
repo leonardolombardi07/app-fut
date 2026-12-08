@@ -25,7 +25,6 @@ const teamIcons: Record<TeamSort, LucideIcon> = {
   name: ArrowUpAZ,
 }
 
-/** The menu's trigger: just the icon, named by its tooltip and accessible name. */
 function SortButton(props: Omit<ComponentProps<'button'>, 'children' | 'aria-label'>) {
   const intl = useIntl()
   return (
@@ -41,9 +40,8 @@ function SortButton(props: Omit<ComponentProps<'button'>, 'children' | 'aria-lab
 }
 
 /**
- * The same button where there is nothing to order (the pitch): it stays in
- * its place so the bar does not jump between views, and says why on hover
- * and focus. Not natively disabled, which would silence both.
+ * It stays in its place on the pitch so the bar does not jump between views.
+ * Not natively disabled, which would silence its tooltip.
  */
 function SortUnavailable() {
   const intl = useIntl()
@@ -59,12 +57,7 @@ function SortUnavailable() {
   )
 }
 
-/**
- * Orders the board from its header: the teams themselves (best first, by the
- * average each one shows), and the cards of every team at once. Each choice
- * is one edit. It orders what the board (Quadro) lists; on the pitch
- * (Campo) places decide, so there it is shown switched off.
- */
+/** Each choice is one edit. */
 export function SortMenu({
   available,
   onSortTeams,

@@ -5,13 +5,10 @@ import { type Crop } from '@/components/ui/image-cropper'
 import { photoUrl, setPlayerPhoto, updatePlayerDetails } from '@/lib/data'
 import { PhotoField } from './photo-field'
 
-/**
- * An existing player's photo, saved as soon as it is framed, like every other
- * detail. A minor has none: the field says so instead.
- */
+/** Saved as soon as it is framed. A minor has none: the field says so instead. */
 export function PlayerPhotoField({ player }: { player: Player }) {
   const [pending, setPending] = useState(false)
-  /* What the current photo was cut from, when it was framed here, so adjusting keeps the full picture. */
+  /* So adjusting a photo framed here keeps the full picture. */
   const [source, setSource] = useState<{
     photo: PhotoId
     picture: ImageBitmap

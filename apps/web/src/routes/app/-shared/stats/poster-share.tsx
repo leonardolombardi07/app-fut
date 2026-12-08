@@ -7,7 +7,7 @@ import { fullName, initials, shownPhoto, type Player } from '@repo/domain'
 import { photoUrl } from '@/lib/data'
 import { type Poster, type PosterFace } from './poster'
 
-/** The drawing code loads on demand: most cards are never shared. Fetched on intent. */
+/** On demand: most cards are never shared. Fetched on intent. */
 function loadPoster() {
   return import('./poster')
 }
@@ -16,7 +16,7 @@ function preloadPoster(): void {
   void loadPoster()
 }
 
-/** A player's face on a poster: the photo the app would show (never a minor's), else initials. */
+/** The photo the app would show (never a minor's), else initials. */
 export function posterFace(
   player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'photo'>,
 ): PosterFace {
@@ -38,9 +38,8 @@ function shareable(file: File): boolean {
 }
 
 /**
- * A card's way out of the app: its poster, shown first so the sender sees what
- * goes, then handed to the phone's share sheet, saved, or copied. The picture
- * is ready before any of those is tapped, so the tap itself does the sharing.
+ * The picture is ready before share, save or copy is tapped, so the tap
+ * itself does the sharing.
  */
 export function PosterShare({
   poster,
@@ -51,7 +50,6 @@ export function PosterShare({
 }: {
   /** Built when asked for: most cards are never shared. */
   poster: () => Poster
-  /** The words that go along where the channel takes them. */
   text: string
   url: string
   /** Without the extension. */

@@ -1,12 +1,10 @@
 import { type ChargeEntry, type LedgerEntryId, type MoneyEntry, type PlayerId } from '@repo/domain'
 
-/** The headline numbers of one view of the caixa. */
 export type ViewTotals = {
   spent: number
   charges: ChargeEntry[]
   charged: number
   feesPaid: number
-  /** What players still owe in this view. */
   pending: number
   /** What the players themselves carry, so "per head" never counts what the pot absorbed. */
   shared: number
@@ -15,8 +13,8 @@ export type ViewTotals = {
 }
 
 /**
- * The numbers above a narrowed caixa, wherever it is shown: the pelada's caixa
- * and the card on its overview read these, so they never disagree. `seen` is
+ * The numbers above a narrowed caixa: a pelada's or championship's caixa and
+ * the card on its overview read these, so they never disagree. `seen` is
  * what the viewer may see, so a total never tells more than the list does.
  */
 export function viewTotals(

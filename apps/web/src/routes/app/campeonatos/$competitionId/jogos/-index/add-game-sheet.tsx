@@ -12,7 +12,6 @@ import { fromLocal } from '@/lib/local-time'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '../../-shared/team-mark'
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AddGameSheet(props: ComponentProps<typeof AddGameSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -21,10 +20,7 @@ export function AddGameSheet(props: ComponentProps<typeof AddGameSheetContent>) 
   )
 }
 
-/**
- * A game added by hand: a friendly within the league, a replay, a tiebreak.
- * Creating is a form with a button; everything about it afterwards is live.
- */
+/** Creating is a form with a button; everything about it afterwards is live. */
 function AddGameSheetContent({
   open,
   onOpenChange,

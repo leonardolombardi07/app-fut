@@ -6,13 +6,11 @@ import { cn } from '@/lib/cn'
 import { besideOnClick } from '../../../-shared/player-peek'
 import { useSessionAccess } from './use-session-access'
 
-/** Whether a team has a page this person may open. */
 export type TeamPages = (teamId: TeamId) => boolean
 
 /**
- * Which teams lead to their page: the session's teams as they are now, and
- * only for the group, whose page it is. A side whose team was mixed away
- * since has no page left, so it stays plain text.
+ * Only for the group, whose page it is. A side whose team was mixed away since
+ * has no page left, so it stays plain text.
  */
 export function useTeamPages(session: Session): TeamPages {
   const teams = useSessionTeams(session.id)
@@ -23,10 +21,6 @@ export function useTeamPages(session: Session): TeamPages {
   }
 }
 
-/**
- * A team's badge and name leading to its page in the pelada, or the same
- * content as plain text where there is no page to go to.
- */
 export function TeamLink({
   sessionId,
   teamId,
@@ -39,7 +33,7 @@ export function TeamLink({
   teamId: TeamId
   pages: TeamPages | undefined
   className?: string
-  /** Shows the team beside the screen instead of going to its page, for a plain click. */
+  /** For a plain click: the team beside the screen instead of its page. */
   onOpen?: (() => void) | undefined
   children: ReactNode
 }) {

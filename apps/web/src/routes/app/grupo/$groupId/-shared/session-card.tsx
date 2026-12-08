@@ -13,11 +13,7 @@ import { type SessionFacts } from './use-session-facts'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
 
-/**
- * A fact that leads to the screen that has it in full. Above the title's
- * stretched link, so it is its own target; 44px tall where a finger points,
- * the reference's line height with a mouse.
- */
+/** Above the title's stretched link, so it is its own target. */
 const factLinkClass =
   'relative z-10 inline-flex min-h-11 max-w-full min-w-0 items-center rounded underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-action md:min-h-0'
 
@@ -32,10 +28,7 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   )
 }
 
-/**
- * The day's average level, in the same box as a team's on the board, and the
- * way to those teams: the level is theirs.
- */
+/** In the same box as a team's on the board, and the way to those teams: the level is theirs. */
 function Level({ value, session }: { value: number | null; session: Session }) {
   const intl = useIntl()
   const format = useFormat()
@@ -84,19 +77,13 @@ function Status({ session }: { session: Session }) {
       </Badge>
     )
   }
-  /* A finished day says nothing more: how much of it was logged is not shown for now. */
   return null
 }
 
 /**
- * One day in the list: its name or date, the facts that tell days apart, its
- * average level, and who the group crowned. The information is the
- * navigation: each fact leads where it is told in full (the venue, the
- * players, the goals, the matches, the teams behind the level), so the card
- * needs no row of area chips.
- *
- * The whole card opens the day: the title's link stretches over it, and the
- * facts and the winner sit above that layer as links of their own.
+ * Each fact leads where it is told in full, so the card needs no row of area
+ * chips. The whole card opens the day: the title's link stretches over it, and
+ * the facts and the winner sit above that layer as links of their own.
  */
 export function SessionCard({
   session,
@@ -127,11 +114,7 @@ export function SessionCard({
         )}
       >
         <div className="flex flex-1 flex-col gap-3 p-4">
-          {/*
-           * The title has the whole width: a date never breaks in two, and a
-           * name gets two lines before it is cut. The level sits beside the
-           * facts, which are short, instead of squeezing the title.
-           */}
+          {/* The level sits beside the facts instead of squeezing the title. */}
           <div className="flex items-start gap-3">
             <SoccerBall aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-text-muted" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -273,8 +256,10 @@ export function SessionCard({
         </div>
 
         {mvp ? (
-          /* The day's crowning: celebration register, so gold and never near money. */
-          /* The strip leads to the resenha; the name above it opens the player. */
+          /*
+           * The day's crowning: celebration register, so gold and never near
+           * money. The strip leads to the resenha; the name above it opens the player.
+           */
           <div className="relative z-10 flex min-h-14 items-center gap-3 bg-linear-to-r from-award-edge via-award-shine to-award-edge px-4 py-2 text-on-award">
             <Link
               to="/app/pelada/$sessionId/resenha"

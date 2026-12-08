@@ -61,20 +61,15 @@ import { PlannedCourt } from './planned-court'
 import { viewTotals } from './totals'
 
 /*
- * The caixa of one pelada, one championship or one player, inside their own
- * pages. The same entries, projections and sheets as the group's caixa, only
- * narrowed: what was spent and charged there, who owes whom for it, and every
- * entry. Money stays in the base register and is confirmed first, and every
- * visibility rule of the group's caixa holds here.
+ * The group's caixa narrowed to one pelada, championship or player, with every
+ * visibility rule (architecture.md 20 "Who may do and see what").
  */
 
-/** Whose caixa this is. */
 export type LedgerSubject =
   | { kind: 'session'; session: Session }
   | { kind: 'competition'; competition: Competition }
   | { kind: 'player'; playerId: PlayerId }
 
-/** Shortcuts that make sense where the subject is. */
 type Shortcut =
   'courtDay' | 'court' | 'goalkeeper' | 'referee' | 'food' | 'equipment' | 'prize' | 'other'
 
@@ -135,7 +130,6 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     [sessionId, competitionId, personId],
   )
 
-  /* Who sees whose money: the group's rules, unchanged. */
   const seesBalances = access.sees === 'everything'
   const seesPerson = personId === undefined || personId === viewer || access.manage || seesBalances
 
@@ -167,7 +161,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
 
   /*
    * The numbers come from what this person may see, so a total never tells a
-   * member more than the list does: who has not paid is for who sees everyone.
+   * member more than the list does.
    */
   const seen = useMemo(() => inView.filter(visibleTo(viewer, access)), [inView, viewer, access])
   const totals = useMemo(() => viewTotals(seen, viewBalances, paid), [seen, viewBalances, paid])
@@ -196,9 +190,9 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     [attendances],
   )
   /*
-   * The price set when the pelada was marked, until its court expense stands:
-   * finishing the day records it among those present. Read from the whole
-   * ledger, not what this viewer sees, so it never shows twice.
+   * The price set when the pelada was marked, until its court expense stands.
+   * Read from the whole ledger, not what this viewer sees, so it never shows
+   * twice.
    */
   const plannedCourt = useMemo(() => {
     if (subject.kind !== 'session') return undefined
@@ -212,7 +206,6 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   }, [subject, ledger])
   const sessionChoices: SessionChoice[] = useMemo(() => {
     if (subject.kind !== 'session') {
-      /* Elsewhere any recent pelada of the group may be named. */
       return sessions
         .filter((session) => session.status !== 'cancelled')
         .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
@@ -333,7 +326,6 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     }
   }
 
-  /** Correct an entry: the sheet that recorded it, filled in, records the new version. */
   function edit(entry: EditableEntry) {
     if (entry.kind === 'expense') startExpense(draftOf(entry), entry.id)
     else setPaying(editTarget(entry))
@@ -386,9 +378,8 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
 
   const shortcuts = canRecord && access.manage ? shortcutsOf[subject.kind] : []
   /*
-   * One row at every width: the two main actions share it and the shortcuts
-   * shrink to their icon where the caixa is narrow, so nothing is left alone
-   * on a line of its own.
+   * One row at every width: the shortcuts shrink to their icon where the caixa
+   * is narrow, so nothing is left alone on a line of its own.
    */
   const actions = canRecord ? (
     <div className="flex min-w-0 flex-1 items-center gap-2 @xl:flex-none">
@@ -554,7 +545,6 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       : subject.kind === 'competition'
         ? 'embedded.ledger.empty.competition'
         : 'embedded.ledger.empty.player'
-  /* What the pot will spend shows to whoever sees its spending. */
   const showsPlanned = plannedCourt !== undefined && access.sees !== 'own'
   const activity = (
     <Section title={intl.formatMessage({ id: 'embedded.ledger.activity' })}>
@@ -604,9 +594,8 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   )
 
   /*
-   * How the balances read, beside their title, where it acts. Shown while it
-   * changes something: based on the pairs before simplifying, so turning it
-   * on never hides what turns it off.
+   * Shown while it changes something: based on the pairs before simplifying,
+   * so turning it on never hides what turns it off.
    */
   const controls =
     seesBalances && personId === undefined && pairs.length > 1 ? (
@@ -649,9 +638,8 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   ) : null
 
   /*
-   * A championship's and a player's caixa say what they hold and lead to the
-   * group's. A pelada's goes straight to its numbers: its tab already says
-   * where it is, and the rail leads to the group's caixa.
+   * A pelada's caixa goes straight to its numbers: its tab already says where
+   * it is, and the rail leads to the group's caixa.
    */
   const intro =
     subject.kind === 'session' ? null : (
@@ -680,7 +668,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       {intro}
       {actions}
       {tiles}
-      {/* Side by side where the caixa itself is wide (a panel beside it narrows it); else it switches between the list and the balances. */}
+      {/* Side by side where the caixa itself is wide (a panel beside it narrows it). */}
       {side === null ? (
         activity
       ) : (

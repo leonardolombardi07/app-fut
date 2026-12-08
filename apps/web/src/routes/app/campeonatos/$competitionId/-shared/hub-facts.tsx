@@ -25,8 +25,7 @@ const coarse =
 const focus = 'rounded-sm focus-visible:outline-2 focus-visible:outline-action'
 
 /**
- * Whether the viewer organizes the championship: an admin of its group. The
- * same rule as the hub's `useManages`, read here so the hub passes nothing
+ * The same rule as the hub's `useManages`, read here so the hub passes nothing
  * more down (it imports this file).
  */
 function useMayEdit(competition: Competition): boolean {
@@ -38,14 +37,7 @@ function useMayEdit(competition: Competition): boolean {
   )
 }
 
-/**
- * The line under a championship's name (C14.13). Its status always shows. On
- * a narrow header the rest (format, places, dates, the public page) sits
- * behind one "Detalhes" control, so nothing is cut to an ellipsis; from
- * `@3xl/hub` it reads inline, where there is room for it. For an organizer
- * the dates are a control that opens the dates sheet (C16.16), as a pelada's
- * date is changed from its header; for everyone else they are text.
- */
+/** On a narrow header all but the status sits behind one "Detalhes" control, so nothing is cut. */
 export function HubFacts({
   competition,
   venues,

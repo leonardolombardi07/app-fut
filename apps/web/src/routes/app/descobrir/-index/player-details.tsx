@@ -29,11 +29,7 @@ export { PostWhen, type ManagedCall }
 
 export type Person = Candidate & { post: PlayerAvailability | undefined }
 
-/*
- * Someone who asked to play, or said they are free, as the network sees them:
- * how they play and the facts a policy reads. Never another group's
- * attributes, ratings, ties or money. Several are compared side by side.
- */
+/* Never another group's attributes, ratings, ties or money. */
 export function PlayerDetails({
   people,
   calls,
@@ -227,7 +223,6 @@ function Reliability({ card }: { card: NetworkCard }) {
   return <>{card.reliability === null ? unknownValue : format.percent(card.reliability)}</>
 }
 
-/** What they posted: when and where they can play. */
 export function Post({ post, now }: { post: PlayerAvailability; now: string }) {
   const intl = useIntl()
   return (

@@ -40,11 +40,7 @@ const usualLengths = [7, 10, 15]
 /** What "Outro" starts from when the match had no length. */
 const otherLength = 12
 
-/**
- * How long the next match lasts. The session's setting, so every device
- * agrees. The usual lengths are one tap; "Outro" opens the minutes to step or
- * type, for any length.
- */
+/** How long the next match lasts: the session's setting, so every device agrees. */
 function LengthPicker({ day }: { day: SessionDay }) {
   const intl = useIntl()
   const { id, matchMinutes } = day.session
@@ -106,11 +102,9 @@ function LengthPicker({ day }: { day: SessionDay }) {
 }
 
 /**
- * Between matches the screen is the next match itself: its card with the
- * start button, so the obvious match is one tap from the whistle, and the
- * button to the step where who leaves and who comes in is settled
- * (design/day-teams.md section 2). Where there is room the line is a column
- * of its own. Two cells of the step's grid: the next match and the line.
+ * Between matches the screen is the next match itself, one tap from the
+ * whistle (design/day-teams.md 2). Two cells of the step's grid: the next
+ * match and the line.
  */
 function NextMatchSetup({
   day,
@@ -140,7 +134,6 @@ function NextMatchSetup({
           first ? '@4xl/play:col-span-7' : '@4xl/play:col-span-5',
         )}
       >
-        {/* Where it is played is a pin beside the title: one tap to change, nothing to read past. */}
         <div className="flex items-center justify-between gap-2">
           <h2 className="min-w-0 font-display text-4xl leading-none uppercase">
             <FormattedMessage id="play.pick" />
@@ -189,7 +182,6 @@ function NextMatchSetup({
           first ? '@4xl/play:col-span-5' : '@4xl/play:col-span-3',
         )}
       >
-        {/* One row on a phone at the pitch; a column of its own where there is room. */}
         <div className="min-w-0 @max-4xl/play:order-2 @4xl/play:hidden">
           <OutsideLine
             line={matchUp.line}
@@ -233,11 +225,7 @@ function NextMatchSetup({
   )
 }
 
-/**
- * A match being played, and the next one prepared beside it. On a phone the
- * next match is one row under "Encerrar jogo"; where there is room its card
- * stays in sight, with the line. Both open the same full-screen step.
- */
+/** A match being played, and the next one prepared beside it. */
 function LiveDay({
   day,
   live,
@@ -373,7 +361,6 @@ function LiveDay({
               setStep(true)
             }}
           />
-          {/* Under the next match until there is room for a column of its own. */}
           <div className="@4xl/play:hidden">
             <OutsideLine
               line={matchUp.line}
@@ -409,7 +396,6 @@ function LiveDay({
   )
 }
 
-/** The day's matches already played, under their heading, with what can be done behind a "?". */
 function DayMatchesSection(props: Parameters<typeof DayMatches>[0]) {
   const intl = useIntl()
   const title = intl.formatMessage({ id: 'play.day.title' })
@@ -424,10 +410,7 @@ function DayMatchesSection(props: Parameters<typeof DayMatches>[0]) {
   )
 }
 
-/**
- * Step 3: the live match, or setting up the next one from those already played.
- * The rules of a pelada are proposals: nothing starts by itself.
- */
+/** Step 3. The rules of a pelada are proposals: nothing starts by itself. */
 export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void }) {
   const { session, play } = day
   const teamPages = useTeamPages(session)
@@ -458,11 +441,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
     </Button>
   ) : null
 
-  /*
-   * On a phone one column: the result, the next match, who is outside, the
-   * match just played, the end of the day. Where there is room, section 4.4's
-   * three columns: the last match, the next one, the line.
-   */
+  /* Where there is room, the three columns of design/dynamic-teams.md 4.4. */
   return (
     <div className="@container/play">
       <div className="mx-auto grid w-full max-w-xl grid-cols-1 gap-6 @4xl/play:max-w-none @4xl/play:grid-cols-12">
@@ -474,11 +453,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
           )}
         >
           {last ? <LastMatch day={day} match={last} events={lastEvents} /> : null}
-          {/*
-           * Every match of the day stays at hand, the one just played open: a
-           * goal tapped in a hurry gets its scorer here, and an earlier match
-           * is one tap from being fixed.
-           */}
+          {/* The one just played open: a goal tapped in a hurry gets its scorer here. */}
           {last ? (
             <div className="min-w-0 @max-4xl/play:order-3">
               <DayMatchesSection

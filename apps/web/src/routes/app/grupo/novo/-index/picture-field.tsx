@@ -8,11 +8,7 @@ import { PhotoField } from '../../../-shared/photo/photo-field'
 /** The picture chosen for a group that does not exist yet: kept here, uploaded once it does. */
 export type PictureDraft = { src: string; blob: Blob; picture: ImageBitmap; crop: Crop }
 
-/**
- * The group's picture while the group is being made, with the same controls
- * as a player's photo. Nothing is uploaded here: a file needs its group first.
- * Without one, the field previews the icon (or initial) on the group's colour.
- */
+/** Nothing is uploaded here: a file needs its group first. */
 export function PictureField({
   name,
   icon,

@@ -44,10 +44,10 @@ export function ColumnsSheet(props: ComponentProps<typeof ColumnsSheetContent>) 
 }
 
 /**
- * Which columns the table shows and how it shows them. Applies as it changes:
- * the table is right behind the sheet on a wide screen. Showing a column and
- * opening a group into its details are separate sections, so every switch
- * lines up and the details read as one set of choices.
+ * Applies as it changes: the table is right behind the sheet on a wide screen.
+ * Showing a column and opening a group into its details are separate
+ * sections, so every switch lines up and the details read as one set of
+ * choices.
  */
 function ColumnsSheetContent({
   open,

@@ -7,10 +7,6 @@ import { type SquadPlayer } from '../use-squad'
 import { relationOf } from './board-state'
 import { useTeamName } from '@/lib/team-label'
 
-/**
- * What is known about a player while deciding where they go: the main groups,
- * and who they are close to in each team.
- */
 export function PlayerFacts({
   person,
   teams,

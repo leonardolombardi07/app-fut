@@ -45,30 +45,20 @@ import { type SessionPlay } from '../use-session-play'
 import { type Squad } from '../../../../-shared/use-squad'
 
 /*
- * Who plays the next match, for both starting one live and entering one later.
- * The proposals come from the domain. The default differs on purpose:
+ * Who plays the next match, live or entered later. The default differs on
+ * purpose: live, what the day's rules ask for is preselected; entered later,
+ * lineups are never guessed, so after a rotation the default is "no lineup"
+ * (a wrong lineup silently credits the wrong people).
  *
- * - Live, what the day's rules ask for is preselected (`rotationRulesOf`): it
- *   is on screen and about to be true. The rules only prepare: who leaves "by
- *   hand" lists nobody, and a draw nobody decided holds the start (`needs`).
- * - Entered later, lineups are never guessed. After a rotation the default is
- *   "no lineup", because a wrong lineup silently credits the wrong people.
- *   `pickTeams` is the exception, for a form whose question is the teams: it
- *   starts on two teams picked by hand, their squads shown before saving.
- *
- * What the organizer says about the next match is a set of overrides of the
- * proposal (a rule, who stays, who comes in, picks, who sits out, or both
- * sides by hand), resolved again whenever the facts change. Live, with
- * `shared`, it is the session's stored plan (`planNextMatch`): everyone on the
- * day sees and changes the same one, and it can be prepared while a match is
- * being played. Entered later it is this form's own state, never stored.
+ * What is said is overrides of the proposal, resolved again whenever the
+ * facts change. Live (`shared`) they are the session's stored plan; entered
+ * later, this form's state.
  */
 
 export type Choice =
   | { kind: 'plan'; plan: NextPlan }
   /** While a match is being played: whoever wins it stays. */
   | { kind: 'winner' }
-  /** Two of the session's teams, picked by hand. */
   | { kind: 'teams' }
   /** Colours only: just the score. */
   | { kind: 'bare' }
@@ -102,7 +92,6 @@ export type MatchUpPlan = Omit<NextMatchPlan, 'sessionId'>
 
 const noPlan: MatchUpPlan = {}
 
-/** A team that can come in, as the panel lists it. */
 export type EntrantOption = {
   teamId: TeamId
   /** Absent for the team made of the people with no team. */
@@ -116,7 +105,6 @@ const nothingSaid: readonly NextNote[] = []
 const nothingChanges: readonly NextChange[] = []
 const noLots: NextLots = {}
 
-/** The plan with some of what was said taken back. */
 function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan {
   function kept(key: keyof MatchUpPlan): boolean {
     return !keys.includes(key)
@@ -136,7 +124,6 @@ function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan
   }
 }
 
-/** The rule and the stayer a chip stands for. */
 function ruleOf(plan: NextPlan): Pick<MatchUpPlan, 'rule' | 'stays'> | undefined {
   if (plan.kind === 'repeat') return undefined
   if (plan.kind === 'stays') return { rule: 'winnerStays', stays: plan.teamId }
@@ -165,10 +152,7 @@ export function useMatchUp({
    * so the forms that write a match down afterwards never read it.
    */
   shared?: { plan: NextMatchPlan | undefined }
-  /**
-   * How the day usually decides its next match. Live only: a match written
-   * down afterwards keeps the rules that never choose anyone.
-   */
+  /** Live only: a match written down afterwards keeps the rules that never choose anyone. */
   rules?: RotationRules
 }) {
   const intl = useIntl()
@@ -192,7 +176,7 @@ export function useMatchUp({
       plan: asksOutside ? { ...next, outside: outsideTeamId } : without(next, 'outside'),
     })
   }
-  /** A choice that is not a rule ("Escolher times", an older match, "Só o placar"): this device's. */
+  /** A choice that is not a rule ("Escolher times", an older match, "So o placar"): this device's. */
   const [handKey, setHandKey] = useState<string>()
   const [pickedTeams, setPickedTeams] = useState<{ home?: TeamId; away?: TeamId }>({})
 
@@ -203,7 +187,6 @@ export function useMatchUp({
         .map((match) => ({ match, events: eventsByMatch.get(match.id) ?? [] })),
     [matches, eventsByMatch],
   )
-  /* The match being played: the next one is prepared as if it ended now. */
   const live = useMemo(() => {
     const match = mode === 'live' ? matches.find((row) => row.status === 'live') : undefined
     return match ? { match, events: eventsByMatch.get(match.id) ?? [] } : undefined
@@ -225,11 +208,7 @@ export function useMatchUp({
     [squad, teams, played, session.playersPerTeam, rules, bonds, mode, outsideTeamId],
   )
 
-  /*
-   * The next match as the plan, the rules and the facts put it. While a match
-   * is being played it is resolved for every result, so one side may be
-   * "whoever wins".
-   */
+  /* While a match is being played it is resolved for every result, so one side may be "whoever wins". */
   const resolved = useMemo(
     () =>
       resolveNext(
@@ -298,7 +277,6 @@ export function useMatchUp({
     return everyonePlayed ? first : 'bare'
   }, [options, proposals, last, mode, filledTeams.length, pickTeams])
 
-  /** The chip the stored rule stands for, while the proposals still have it. */
   const ruleKey = useMemo(() => {
     if (plan.rule === undefined && plan.stays === undefined) return undefined
     const asked = resolved?.chosen
@@ -325,7 +303,6 @@ export function useMatchUp({
   }
   const picks = teamsPicked(pickedTeams)
 
-  /** The two sides a choice makes, from the facts as they are. */
   function pairOf(choice: Choice, picks: ReturnType<typeof teamsPicked>): MatchUpPair {
     if (choice.kind === 'winner') {
       /* As if it ended now: whoever leads stays. Only a picture until the whistle. */
@@ -432,11 +409,7 @@ export function useMatchUp({
   }
 
   const bare = selected?.choice.kind === 'bare'
-  /*
-   * What the rules still ask, said and changed belongs to the match they
-   * resolved: a choice of this device ("Escolher times", "Só o placar", an
-   * older match) and both sides by hand owe nothing and can always start.
-   */
+  /* A choice of this device and both sides by hand owe nothing and can always start. */
   const follows =
     mode === 'live' &&
     resolved !== undefined &&
@@ -447,7 +420,6 @@ export function useMatchUp({
   const notes = follows ? resolved.notes : nothingSaid
   const changes = follows && shown.home.kind === 'team' ? resolved.changes : nothingChanges
   const startable = follows ? resolved.startable : live === undefined
-  /* This match's criteria: what was said for it, else the day's. */
   const criteria = { leaves: plan.leaves ?? rules.leaves, enters: plan.enters ?? rules.enters }
 
   const line = useMemo<DayLineRow[]>(() => {
@@ -475,7 +447,6 @@ export function useMatchUp({
     })
   }, [mode, rotation, finished, live, bare, shown, changes, session.playersPerTeam])
 
-  /** Which sides may change team, and the teams that can come in. */
   const entry = useMemo(() => {
     const none = { sides: [] as Side[], options: [] as EntrantOption[] }
     const chosen = selected?.choice
@@ -538,7 +509,6 @@ export function useMatchUp({
     setPlan({ ...plan, sides: { home, away, keepAsTeams: pair.keepAsTeams } })
   }
 
-  /** A side spelled out by hand with someone in, and someone else out of both. */
   function byHandWith(
     joining: { side: Side; playerId: PlayerId } | undefined,
     leaving: PlayerId[],
@@ -557,7 +527,6 @@ export function useMatchUp({
     setPlan({ ...plan, sides: { ...sides, keepAsTeams: pair.keepAsTeams } })
   }
 
-  /** Name someone for a side, in place of someone else when given. */
   function fill(side: Side, playerId: PlayerId, replacing?: PlayerId): void {
     if (plan.sides) {
       byHandWith({ side, playerId }, replacing === undefined ? [] : [replacing])
@@ -579,7 +548,6 @@ export function useMatchUp({
     })
   }
 
-  /** Keep someone out of this match. */
   function sitOut(playerId: PlayerId): void {
     if (plan.sides) {
       byHandWith(undefined, [playerId])
@@ -592,7 +560,7 @@ export function useMatchUp({
     })
   }
 
-  /** Take back what was said about someone: the rules decide again. */
+  /** The rules decide again. */
   function release(playerId: PlayerId): void {
     setPlan({
       ...plan,
@@ -636,7 +604,7 @@ export function useMatchUp({
     )
   }
 
-  /** Bring someone in. False when the screen must ask which side first. */
+  /** False when the screen must ask which side first. */
   function comeIn(playerId: PlayerId, side?: Side): boolean {
     if (side === undefined && onlyRests(playerId)) {
       release(playerId)
@@ -648,11 +616,7 @@ export function useMatchUp({
     return true
   }
 
-  /**
-   * Put someone of a side in its goal, whoever is there taking their place.
-   * A place on the pitch is not a rule's to give, so the match becomes both
-   * sides by hand.
-   */
+  /** A place on the pitch is not a rule's to give, so the match becomes both sides by hand. */
   function intoGoal(side: Side, playerId: PlayerId): void {
     const { lineup } = pair[side]
     const at = lineup.slots.indexOf(playerId)
@@ -713,33 +677,26 @@ export function useMatchUp({
      * "whoever wins", and the other may have places that wait for the losers.
      */
     shown,
-    /** The team on a side, when it is one already. */
     sheetAt,
     /** A match is being played: the next one is only being prepared. */
     preparing: live !== undefined,
-    /** Change this one match's lineups. */
     adjust,
     /** Who sat out the last match and who played it, to show what changes. */
     last,
-    /** Everyone of the day: who plays next and the people outside, in the order they come in. */
+    /** Who plays next and the people outside, in the order they come in. */
     line,
     entry,
     session,
-    /** The rules the day prepares its next match by. */
     rules,
-    /** What the screen still asks before the match can start as shown. */
     needs,
-    /** The rules that decided something, or could not, each one line. */
     notes,
     /** While a match is being played by the rules: what ending it level would do. */
     ifDraw: follows ? resolved.ifDraw : undefined,
     /** Who leaves and who comes in, by shirt: the "Sai" and "Entra" rows. */
     changes,
-    /** A draw nobody decided yet: nobody is chosen to stay. */
     undecided: needs.some((need) => need.kind === 'stays'),
-    /** Nothing holds the start. Always true for a choice that follows no rule. */
+    /** Always true for a choice that follows no rule. */
     startable,
-    /** Whether anything was said over the proposal. */
     touched:
       plan.sides !== undefined ||
       (shared !== undefined && (plan.rule !== undefined || plan.stays !== undefined)) ||
@@ -753,7 +710,6 @@ export function useMatchUp({
     fill,
     sitOut,
     release,
-    /** "Sai": a tap on someone on a side takes them out of this match. */
     leave: sitOut,
     comeIn,
     /** Whether `comeIn` needs no question: one tap on someone outside is enough. */
@@ -762,10 +718,8 @@ export function useMatchUp({
     },
     intoGoal,
     /**
-     * A tap on a name under "Sai": back to the team. Someone the criterion
-     * listed is named to stay, so the next by the criterion is listed; someone
-     * whose whole team leaves plays on for the side that has room. False when
-     * the screen must ask which side.
+     * A tap on a name under "Sai". Someone whose whole team leaves plays on
+     * for the side that has room. False when the screen must ask which side.
      */
     putBack(playerId: PlayerId): boolean {
       if (resting.has(playerId)) {
@@ -782,21 +736,18 @@ export function useMatchUp({
       if (named.has(playerId)) release(playerId)
       else sitOut(playerId)
     },
-    /** The criteria this match is prepared by: what was said for it, else the day's. */
     criteria,
-    /** Where lots were drawn among people level on a criterion. */
     lots: follows ? resolved.lots : noLots,
     /** How many of the people outside the criterion brings in, and how many it could. */
     entering: follows ? resolved.entering : undefined,
-    /** Who gives a place, for this match only. The day's own criterion is stored as nothing. */
+    /** For this match only. The day's own criterion is stored as nothing. */
     setLeaves(rule: LeavesRule) {
       setPlan({ ...without(plan, 'leaves'), ...(rule === rules.leaves ? {} : { leaves: rule }) })
     },
-    /** Who takes a place, for this match only. */
     setEnters(rule: EntersRule) {
       setPlan({ ...without(plan, 'enters'), ...(rule === rules.enters ? {} : { enters: rule }) })
     },
-    /** How many of the people outside come in. As many as fit is stored as nothing. */
+    /** As many as fit is stored as nothing. */
     setCount(count: number) {
       const most = resolved?.entering?.most
       setPlan({
@@ -823,12 +774,10 @@ export function useMatchUp({
         stays,
       })
     },
-    /** Who was named or kept out by hand. */
     named,
     resting,
     /** The teams on the board: only one of them can keep a borrowed player. */
     boardTeamIds: new Set(teams.map((team) => team.id)),
-    /** The team that comes in on a side. */
     enter(side: Side, teamId: TeamId) {
       const chosen = selected?.choice
       if (chosen?.kind !== 'plan' && chosen?.kind !== 'winner') return
@@ -839,7 +788,6 @@ export function useMatchUp({
         setPlan({ ...plan, entering: [teamId] })
       }
     },
-    /** Back to the proposal: nothing said about this match. */
     reset() {
       setHandKey(undefined)
       setPlan(noPlan)

@@ -14,14 +14,13 @@ import { cn } from '@/lib/cn'
 import { useSettled } from '../use-settled'
 import { useFitted, usePlaced } from './use-placed'
 
-/** A place on the picture, 0 to 1 of its width and height. */
+/** 0 to 1 of the picture's width and height. */
 export type Spot = { x: number; y: number }
 
 function clamp(value: number): number {
   return Math.min(1, Math.max(0, value))
 }
 
-/** Where a pointer is on an element, as a spot. */
 function spotOf(element: HTMLElement, event: { clientX: number; clientY: number }): Spot {
   const box = element.getBoundingClientRect()
   return {
@@ -30,12 +29,7 @@ function spotOf(element: HTMLElement, event: { clientX: number; clientY: number 
   }
 }
 
-/**
- * The picture, as large as fits, with its notes over it. A note sits where
- * it was pinned on the picture's own frame, so it stays on the same spot at
- * any size. While annotating, a tap on the picture pins a new note, and a
- * note is moved by dragging it or with the arrow keys once focused.
- */
+/** A note sits where it was pinned on the picture's own frame, so it stays on the same spot at any size. */
 export function MediaStage({
   media,
   notes,
@@ -55,16 +49,15 @@ export function MediaStage({
   media: Media
   /** Its notes still shown, in order. */
   notes: readonly MediaNote[]
-  /** Each note's number, as the list shows it. */
+  /** As the list numbers them. */
   numbers: ReadonlyMap<MediaNoteId, number>
-  /** Where the video is, in milliseconds; 0 for a photo. */
+  /** 0 for a photo. */
   ms: number
   showNotes: boolean
   annotating: boolean
   selected: MediaNoteId | undefined
   /** A note being written, not saved yet. */
   pending: Spot | undefined
-  /** Whether a note may be moved by this person. */
   editable: (note: MediaNote) => boolean
   videoRef: Ref<HTMLVideoElement>
   onPlace: (spot: Spot) => void
@@ -143,7 +136,6 @@ export function MediaStage({
   )
 }
 
-/** A note on the picture: a numbered pin and its text beside it, on the side with more room. */
 function NotePin({
   note,
   number,
@@ -162,7 +154,6 @@ function NotePin({
   onMove: (spot: Spot) => Promise<boolean>
 }) {
   const intl = useIntl()
-  /* Where it shows while it is moved; the saved place otherwise. */
   const [moving, setMoving] = useState<Spot>()
   const spot = moving ?? { x: note.x, y: note.y }
   const placed = usePlaced<HTMLDivElement>(spot.x, spot.y)
@@ -268,7 +259,6 @@ function NotePin({
   )
 }
 
-/** Where the note being written will be. */
 function PendingPin({ spot }: { spot: Spot }) {
   const placed = usePlaced<HTMLSpanElement>(spot.x, spot.y)
   return (

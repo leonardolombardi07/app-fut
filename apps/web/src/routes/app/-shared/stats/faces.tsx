@@ -3,9 +3,8 @@ import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../player-avatar'
 
 /**
- * The avatars at the start of a ranking line, left of the names: one face for
- * a player, a short overlapping stack for a pair or a group. Decorative, since
- * the names beside them say who it is, and not zoomable: the line is the target.
+ * Decorative, since the names beside them say who it is, and not zoomable:
+ * the line is the target.
  */
 export function Faces({
   ids,

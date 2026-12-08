@@ -32,7 +32,7 @@ function lensName(lens: Lens): MessageKey {
   return isAttributeLens(lens) ? `attribute.group.${lens}` : `lens.${lens}`
 }
 
-/** The pill under an avatar: the lens's value, and for a screen reader also what it is. */
+/** For a screen reader it also says what the value is. */
 function ValuePill({ lens, value }: { lens: Lens; value: LensValue }) {
   const intl = useIntl()
   const format = useFormat()
@@ -92,7 +92,6 @@ const cardSeverity: readonly CardColour[] = ['red', 'blue', 'yellow', 'green', '
 const badgeClass =
   'flex h-4 min-w-4 items-center justify-center rounded-full bg-kit-white px-0.5 text-xs leading-none font-bold text-on-kit-white'
 
-/** What happened to someone in the match, around their avatar. */
 function MatchBadges({ performance }: { performance: Performance }) {
   const { goals, assists, ownGoals, cards, cameIn, wentOut } = performance
   /* The card that says most: a red over a group's blue, over a yellow. */
@@ -159,11 +158,9 @@ function MatchBadges({ performance }: { performance: Performance }) {
 }
 
 /**
- * A player as drawn on a pitch or a bench: their avatar in the team's colours,
- * the lens's value over its edge and the name below. It takes the text colour
- * of what it stands on. The avatar holds their initials, or their face when
- * this device asks for faces and they have a photo; the team's colour then
- * stays as its rim, and the mark keeps its size.
+ * It takes the text colour of what it stands on. With a face (when this
+ * device asks for faces), the team's colour stays as its rim, and the mark
+ * keeps its size.
  */
 export function PlayerMarker({
   person,
@@ -174,7 +171,7 @@ export function PlayerMarker({
   mark,
 }: {
   person: SquadPlayer
-  /** The team's colours, primary first. Absent while they wait for a team, or for a team without colours. */
+  /** Primary first. Absent while they wait for a team, or for a team without colours. */
   colours?: readonly string[] | undefined
   lens: Lens
   value: LensValue

@@ -22,14 +22,7 @@ import {
  */
 type Density = 'page' | 'menu'
 
-/**
- * One pelada or championship: when, what it is and where it stands, leading
- * to its overview. Below, what is known about it, each fact a link to the
- * screen that has it in full (the venue, the players, the matches, the
- * goals), so the information is the navigation. The title and the facts are
- * siblings, never a link inside a link, and the facts wrap instead of
- * scrolling, so nothing is cut on a phone.
- */
+/** The title and the facts are siblings, never a link inside a link. */
 export function RecentRow({
   item,
   facts,
@@ -39,7 +32,6 @@ export function RecentRow({
   item: RecentItem
   facts: Facts | undefined
   density?: Density
-  /** Below the facts: what the row asks of the person. */
   children?: ReactNode
 }) {
   const phase = <FormattedMessage id="recent.phase" values={phaseValues(item)} />
@@ -83,7 +75,6 @@ export function RecentRow({
           </div>
         </div>
       </div>
-      {/* Under the title beside the icon; on a phone, the full width, so they fit on fewer lines. */}
       <FactLinks
         item={item}
         facts={facts}
@@ -95,10 +86,7 @@ export function RecentRow({
   )
 }
 
-/**
- * The facts of a pelada or championship as links, for a row and for the
- * pelada the home leads with (which names its venue already: `venue={false}`).
- */
+/** `venue={false}` where the venue is named already. */
 export function FactLinks({
   item,
   facts,
@@ -259,10 +247,7 @@ function competitionFacts(
   ].filter((link) => link !== null)
 }
 
-/**
- * The phase as worded: a day past its time that was never closed is not
- * "Encerrada" but still waiting to be recorded.
- */
+/** A day past its time that was never closed is not "Encerrada" but still waiting to be recorded. */
 export function phaseValues(item: RecentItem) {
   const unrecorded =
     item.kind === 'session' && item.phase === 'history' && item.session.status !== 'finished'
@@ -304,7 +289,6 @@ function Title({ children }: { children: ReactNode }) {
   )
 }
 
-/** The reference's shape: the day and hour in bold, what else is known muted below. */
 function SessionHead({ item, prefix }: { item: RecentSession; prefix: ReactNode }) {
   const format = useFormat()
   const { session } = item
@@ -330,7 +314,6 @@ function SessionHead({ item, prefix }: { item: RecentSession; prefix: ReactNode 
   )
 }
 
-/** A championship by its name, then its next game (or last, once over). */
 function CompetitionHead({ item, prefix }: { item: RecentCompetition; prefix: ReactNode }) {
   const intl = useIntl()
   const format = useFormat()

@@ -2,13 +2,13 @@ import { managesVenue, mayEditVenue, type GroupId, type Venue } from '@repo/doma
 import { useMemo } from 'react'
 import { useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
 
-/** What the viewer is to a venue. Computed once per screen and passed down. */
+/** Computed once per screen and passed down. */
 export type VenueAccess = {
-  /** May change the page: its club's managers once claimed, else who added it and the groups that play there. */
+  /** Its club's managers once claimed, else who added it and the admins of the groups that play there. */
   editable: boolean
-  /** Manages its club: answers bookings and holds courts for the venue itself. */
+  /** Answers bookings and holds courts for the venue itself. */
   manages: boolean
-  /** The groups the viewer organizes: the ones they may book for. */
+  /** The groups the viewer may book for. */
   adminOf: readonly GroupId[]
 }
 

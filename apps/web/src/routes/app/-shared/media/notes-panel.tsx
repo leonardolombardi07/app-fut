@@ -20,14 +20,8 @@ import { dot } from '@/lib/punctuation'
 import { type Spot } from './media-stage'
 import { clockOf } from './scope'
 
-/** A note being written: where it was pinned, and from when on a video. */
 export type PendingNote = { spot: Spot; from: number | undefined; until: number | undefined }
 
-/**
- * The notes of a photo or video as a list: each one's number, when it shows
- * and what it says. Choosing one shows it on the picture and, on a video,
- * goes to its moment. Writing one starts with a tap on the picture, or here.
- */
 export function NotesPanel({
   media,
   notes,
@@ -141,7 +135,6 @@ export function NotesPanel({
   )
 }
 
-/** Writing a new note: its text and, on a video, when it shows. */
 function Composer({
   pending,
   video,

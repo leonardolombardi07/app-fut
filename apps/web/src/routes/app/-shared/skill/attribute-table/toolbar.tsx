@@ -24,16 +24,9 @@ const standingShort: Record<Standing, MessageKey> = {
 const iconClass = 'size-11 md:size-9'
 
 /**
- * The common filters and the table's controls, as icons with tooltips, laid
- * out by the room it gets. The count is in the pages under the table. The
- * search and the icons sit together on the right, and on a narrow
- * toolbar the search is an icon that opens leftwards into the field. There
- * the chips stay in the filter sheet (which has all of them), so the table
- * starts right under one line. Only when there is room for all of it do the
- * chips share that line; they never wrap into a block. `relative` on the
- * chips keeps their hidden text inside the scrolling line, or it would widen
- * the page. Filters that are on show under it as chips that take themselves
- * off.
+ * On a narrow toolbar the chips stay in the filter sheet (which has all of
+ * them), so the table starts right under one line; they never wrap into a
+ * block.
  */
 export function Toolbar({
   query,
@@ -55,7 +48,6 @@ export function Toolbar({
   onQueryChange: (query: string) => void
   filters: Filters
   onFiltersChange: (next: Filters) => void
-  /** The standings someone in the table has. */
   standings: readonly Standing[]
   /** The positions someone in the table plays, in pitch order: thirteen chips would not fit. */
   positions: readonly Position[]
@@ -66,7 +58,6 @@ export function Toolbar({
   onFullscreenChange: (fullscreen: boolean) => void
   /** The list has no columns to choose or full screen to go to; it has an order to pick instead. */
   kind?: 'table' | 'list'
-  /** First on the line, such as the switch between the list and the table. */
   lead?: ReactNode
   /** The list's order, where the table's column and full screen buttons are. */
   sort?: ReactNode
@@ -178,7 +169,6 @@ export function Toolbar({
         </div>
       </div>
 
-      {/* The filters that are on, in one line that scrolls sideways on a phone; none, no line. */}
       {activeCount === 0 ? null : (
         <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
           {[...filters.billing].map((billing) => (

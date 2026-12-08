@@ -12,11 +12,7 @@ import { type BoardKick, type KickChange } from './use-shootout'
 /** No one named: the value of the "nobody" option. */
 const nobody = ''
 
-/**
- * One kick, to put right: its outcome, who kicked and who was in goal, each
- * change applied at once, and taking it out in the footer. A bottom sheet on
- * a phone, a sidebar from a tablet up.
- */
+/** One kick, to put right: each change applied at once. */
 export function KickSheet({
   kick,
   round,

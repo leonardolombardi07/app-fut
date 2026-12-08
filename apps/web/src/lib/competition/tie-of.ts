@@ -1,6 +1,5 @@
 import { type ChampionshipView, type KnockoutTie, type MatchId } from '@repo/domain'
 
-/** Every knockout tie of a championship, upper and lower brackets and grand final. */
 export function tiesOf(view: Pick<ChampionshipView, 'stages'>): KnockoutTie[] {
   return view.stages.flatMap((state) => [
     ...state.bracket.flat(),
@@ -9,7 +8,6 @@ export function tiesOf(view: Pick<ChampionshipView, 'stages'>): KnockoutTie[] {
   ])
 }
 
-/** The knockout tie a game is a leg of, if any. */
 export function tieOf(
   view: Pick<ChampionshipView, 'stages'>,
   matchId: MatchId,
@@ -17,7 +15,7 @@ export function tieOf(
   return tiesOf(view).find((tie) => tie.legs.some((leg) => leg?.id === matchId))
 }
 
-/** The tie a game settles, when it is the tie's last leg: what its result note reads. */
+/** Only when the game is the tie's last leg. */
 export function tieSettledBy(
   view: Pick<ChampionshipView, 'stages'>,
   matchId: MatchId,
@@ -26,7 +24,7 @@ export function tieSettledBy(
   return tie?.legs.at(-1)?.id === matchId ? tie : undefined
 }
 
-/** Each tie by the game that settles it, for a list of games: one pass, not one per row. */
+/** Each tie by the game that settles it: one pass, not one per row. */
 export function settledTies(
   view: Pick<ChampionshipView, 'stages'>,
 ): ReadonlyMap<MatchId, KnockoutTie> {

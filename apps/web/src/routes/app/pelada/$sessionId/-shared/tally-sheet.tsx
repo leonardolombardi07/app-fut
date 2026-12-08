@@ -8,10 +8,7 @@ import { saveTally } from '@/lib/data'
 import { type SessionPlay } from './use-session-play'
 import { nameOf, type Squad } from '../../../-shared/use-squad'
 
-/**
- * The laziest useful record: how many goals the day had and, only if wanted,
- * whose. It is the whole day, so it can never be below what the matches say.
- */
+/** A tally is the whole day, so it can never be below what the matches say. */
 export function TallySheet({
   open,
   onOpenChange,

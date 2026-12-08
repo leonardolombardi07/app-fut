@@ -42,11 +42,7 @@ import { PosterShare, posterFace } from './poster-share'
 import { type OpenRanking } from './ranking-panel'
 import { type Board } from './use-boards'
 
-/*
- * The period from one player's side: their numbers with their place in the
- * group, who they win with and lose to, and the round numbers coming up. The
- * rankings name the winners; this is the tab everybody else has something in.
- */
+/* The rankings name the winners; this is the tab everybody else has something in. */
 
 /** `note` is the text a poster prints; on screen a record shows as discs instead. */
 type Tile = { id: string; label: string; value: string; note: string; record?: ResultCounts }
@@ -67,10 +63,9 @@ const tileRanking: Partial<Record<string, MetricId>> = {
 }
 
 /**
- * The Destaques board each of the viewer's cards is their line of: their
- * partners among the duos, their rivals among the dominations, their passes
- * among the links. "Closest" and the trio have none: duos and trios are
- * ranked by results, not by games together, so the list would contradict the card.
+ * The Destaques board each of the viewer's cards is their line of. "Closest"
+ * and the trio have none: duos and trios are ranked by results, not by games
+ * together, so the list would contradict the card.
  */
 const factBoard: Partial<Record<string, string>> = {
   'me-partner': 'combo-2',
@@ -100,10 +95,7 @@ export function Personal({
   own = true,
 }: {
   stats: GroupStats
-  /**
-   * The whole history, for the marks coming up: they do not restart with the
-   * period. One pelada or championship has none to give, so its marks are left out.
-   */
+  /** For the marks coming up, which do not restart with the period; left out in one pelada or championship. */
   allTime?: Pick<GroupStats, 'players'> | undefined
   players: ReadonlyMap<PlayerId, Player>
   playerId: PlayerId
@@ -111,9 +103,9 @@ export function Personal({
   /** The highlights' rankings, so a place here is the place there. */
   boards: readonly Board[]
   origin: CardOrigin
-  /** The period's calendar, for the player's days; one pelada has no days to lay out. */
+  /** One pelada has no days to lay out. */
   range: DayRange | undefined
-  /** Set beside the numbers where there is room, as tall as they are: the last games. */
+  /** Set beside the numbers where there is room, as tall as they are. */
   recent?: ReactNode
   /** Opens a ranking in the screen's column; without it the numbers open only the days. */
   onOpenRanking?: (ranking: OpenRanking) => void
@@ -150,7 +142,7 @@ export function Personal({
     const other = players.get(id)
     return other ? displayName(other) : ''
   }
-  /** The place in the same ranking the Rankings tab shows, or why there is none. */
+  /** In the same ranking the Rankings tab shows. */
   function placeIn(metricId: MetricId): string {
     const metric = metrics[metricId]
     const entry = rank(stats.players.values(), metric, minGames, (other) =>
@@ -181,7 +173,7 @@ export function Personal({
       id: 'pointsRate',
       label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
       value: rate === null ? unknownValue : format.percent(rate),
-      /* What the percentage is of, said in points: it was read as a mystery. */
+      /* Said in points: the percentage alone was read as a mystery. */
       note: [row.games === 0 ? '' : pointsText(row), placeIn('pointsRate')]
         .filter((part) => part !== '')
         .join(dot),
@@ -406,7 +398,6 @@ export function Personal({
     )
   }
 
-  /** What pressing a number opens: its ranking, with the viewer marked; or their days. */
   function openerOf(tile: Tile): (() => void) | undefined {
     if (tile.id === 'days') {
       if (openSide === undefined || ownRow.days === 0) return undefined
@@ -428,7 +419,7 @@ export function Personal({
       onOpenRanking({ kind: 'metric', id: metric })
     }
   }
-  /** A card leads to the board it is the viewer's line of, showing only their lines. */
+  /** The board showing only the viewer's lines. */
   function rankingOf(fact: CardFact): (() => void) | undefined {
     const id = factBoard[fact.id]
     if (id === undefined || onOpenRanking === undefined) return undefined

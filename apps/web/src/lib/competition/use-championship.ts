@@ -20,7 +20,7 @@ import { groupEventsByMatch, useMatchEvents, useMatches, useRulings } from '@/li
 
 export type Championship = {
   competition: Competition
-  /** Its games, discarded ones included, in order of round and time. */
+  /** Discarded ones included. */
   matches: Match[]
   events: ReadonlyMap<MatchId, readonly MatchEvent[]>
   rulings: Ruling[]
@@ -34,7 +34,6 @@ export type Championship = {
 
 const noEvents: readonly MatchEvent[] = []
 
-/** Order of a fixture list: by stage, round, time, then id. */
 function byPlan(competition: Competition) {
   const stageOrder = new Map(competition.stages.map((stage, index) => [stage.id, index]))
   function place(match: Match): [number, number] {
@@ -54,11 +53,7 @@ function byPlan(competition: Competition) {
   }
 }
 
-/**
- * A championship as every screen reads it: computed once per screen and
- * passed down, like the group's insights. Tables, brackets and the champion
- * are projections of its games, their logs and its rulings.
- */
+/** Computed once per screen and passed down, like the group's insights. */
 export function useChampionship(competition: Competition): Championship {
   const all = useMatches()
   const matches = useMemo(

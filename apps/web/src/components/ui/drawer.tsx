@@ -8,26 +8,19 @@ import { useOpenChangeComplete } from './sheet'
 import { ToastAnchor } from './toast'
 
 /*
- * A modal panel for making something new. From tablet width up it comes in
- * from the right edge, as tall as the window, and the page behind it waits: it
- * traps focus and Escape closes it. On a phone it is a sheet as tall as the
- * screen, with the main action pinned at the bottom, in reach of the thumb.
- *
- * Unlike `SidePanel` (details beside a list that stays usable), a drawer is
- * for one task that has to be finished or dropped.
+ * Modal. Unlike `SidePanel` (details beside a list that stays usable), a
+ * drawer is for one task that has to be finished or dropped.
  */
 
 const widths = {
-  /** One column of fields, with room for two short ones side by side. */
   base: 'md:max-w-xl',
-  /** Two columns from desktop width, e.g. the fields and what they are compared with. */
+  /** Two columns from desktop width. */
   wide: 'md:max-w-2xl lg:max-w-5xl',
 } as const
 
 /**
- * A number that changes each time the drawer opens. Give it as the `key` of
- * whatever holds the form, so every opening starts from fresh defaults (read
- * when it opens, from the data as it is then) while closing still animates.
+ * Give it as the `key` of whatever holds the form, so every opening starts
+ * from fresh defaults while closing still animates.
  */
 export function useOpenKey(open: boolean): number {
   const [state, setState] = useState({ open, key: 0 })
@@ -39,16 +32,15 @@ type DrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  /** One line under the title, when the title alone is not enough to act. An explanation goes in `help`. */
+  /** One line, when the title alone is not enough to act. An explanation goes in `help`. */
   description?: string
-  /** What the drawer is for or how it works, behind a "?" beside the title. */
   help?: string
   size?: keyof typeof widths
   labels: { close: string }
   children: ReactNode
-  /** The main action and its alternatives. Pinned below the scrolling body. */
+  /** Pinned below the scrolling body. */
   footer?: ReactNode
-  /** Where focus lands on opening, when it is not the first control (the close button). */
+  /** When it is not the first control (the close button). */
   initialFocus?: RefObject<HTMLElement | null>
   testId?: string
 }

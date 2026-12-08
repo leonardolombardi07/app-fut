@@ -13,10 +13,9 @@ import { useViewer } from './persona'
 import { useAllSessions, usePlayers } from './queries'
 
 /*
- * How the viewer may reach each of a few people: only the channels whose
- * audience reaches them. The mock sends everyone's contact to every client
- * and this filter is the screen's; the real API must apply the same rule
- * (architecture.md, "What the mock fakes").
+ * The mock sends everyone's contact to every client and this filter is the
+ * screen's; the real API must apply the same rule (architecture.md 10 "What
+ * the mock fakes").
  */
 export function useContacts(playerIds: readonly PlayerId[]): ReadonlyMap<PlayerId, ContactLink[]> {
   useReady('memberships', 'attendances')

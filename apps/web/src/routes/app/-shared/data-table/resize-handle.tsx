@@ -6,10 +6,8 @@ import { cn } from '@/lib/cn'
 export const widthStep = 24
 
 /**
- * The edge of a column, to drag wider or narrower. Dragging is a shortcut: the
- * arrow keys do the same once it has focus, Home puts the width back, and the
- * column menu offers both for touch. Told only what it needs, so any table's
- * features fit.
+ * Dragging is a shortcut: the arrow keys do the same, Home puts the width
+ * back, and the column menu offers both for touch.
  */
 export function ResizeHandle({
   label,
@@ -22,7 +20,6 @@ export function ResizeHandle({
   onResizeBy,
   onReset,
 }: {
-  /** The column's name. */
   label: string
   testId: string
   size: number

@@ -44,7 +44,7 @@ export function useFormationOptions(size: TeamSize): readonly ComboboxOption<str
   }, [size, intl])
 }
 
-/** A team's size and formation. Playing with more or fewer is per team, and applies at once. */
+/** Playing with more or fewer is per team, and applies at once. */
 export function TeamShape({
   lineup,
   onChange,

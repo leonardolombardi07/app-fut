@@ -20,7 +20,6 @@ const steps: Partial<Record<string, number>> = {
   ArrowUp: -1,
 }
 
-/** Moves focus to the same column `by` rows away, as a spreadsheet does. */
 function moveFocus(from: HTMLInputElement, by: number): boolean {
   const table = from.closest('table')
   const row = Number(from.dataset.editRow) + by
@@ -35,10 +34,8 @@ function moveFocus(from: HTMLInputElement, by: number): boolean {
 }
 
 /**
- * A score the organizer types over, right in the table. It reads as plain
- * text until touched. Enter or leaving puts it in the table's draft; Escape
- * puts the number back. Enter and the arrow keys go down and up
- * the column.
+ * It reads as plain text until touched. Enter or leaving puts it in the
+ * table's draft; Escape puts the number back.
  */
 export function ScoreInput({
   value,
@@ -52,16 +49,13 @@ export function ScoreInput({
   value: SkillScore | null
   /** Says which player and which attribute, as the cell alone does not. */
   label: string
-  /** Where the row is shown, to move up and down the column. */
   rowIndex: number
   columnId: string
   testId: string
-  /** Changed and not saved yet: outlined until the table's save. */
   pending?: boolean
   onCommit: (value: number) => void
 }) {
   const format = useFormat()
-  /* What is being typed, while it is being typed. */
   const [draft, setDraft] = useState<string>()
   const shown = value === null ? '' : format.score(value)
   const invalid = draft !== undefined && draft.trim() !== '' && parsedScore(draft) === undefined

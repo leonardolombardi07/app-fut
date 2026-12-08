@@ -12,7 +12,7 @@ export const Route = createFileRoute('/app/grupo/$groupId/')({
   component: GroupHomeScreen,
 })
 
-/* A group's own address is its home, for the people in it. Anyone else gets what the group says about itself. */
+/** The group's home, for the people in it; anyone else is sent to its page (`/sobre`). */
 function GroupHomeScreen() {
   const { groupId } = Route.useParams()
   const viewer = useViewer()

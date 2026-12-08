@@ -7,7 +7,7 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { SetupChoices } from './setup-choices'
 import { friendships, type Friendship } from './suggest-teams'
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
+/** Drawn only while open or closing. */
 export function GenerateSheet(props: ComponentProps<typeof GenerateSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -16,7 +16,6 @@ export function GenerateSheet(props: ComponentProps<typeof GenerateSheetContent>
   )
 }
 
-/** Auto-balance, as a starting point: how the teams play and what friendship is worth. */
 function GenerateSheetContent({
   open,
   onOpenChange,
@@ -35,10 +34,7 @@ function GenerateSheetContent({
   onKindChange: (kind: TeamSetup['kind']) => void
   friendship: Friendship
   onFriendshipChange: (friendship: Friendship) => void
-  /**
-   * Where there is one way only, how the teams are made: behind the sheet's
-   * "?", in place of the choice of how the day plays.
-   */
+  /** Where there is one way only: behind the sheet's "?", in place of the choice. */
   about?: string | undefined
   onGenerate: () => void
 }) {

@@ -24,13 +24,10 @@ const medals = {
   stage: ['text-stage-medal-gold', 'text-stage-medal-silver', 'text-stage-medal-bronze'],
 } as const
 
-/** How a ranking is sent: a pelada's ballot, or one award of a championship. */
 export type SubmitRanking = (ranking: readonly PlayerId[]) => Promise<boolean>
 
-/** Where a dragged player lands: a place in the ranking, or off it. */
 type Drop = { to: number } | { to: 'off' }
 
-/** The place, as a trophy for the podium and a number below it. */
 export function Place({
   place,
   tone = 'base',
@@ -63,8 +60,7 @@ export function Place({
 
 /**
  * Builds the viewer's ranking as a draft and sends it whole. Every move, by
- * drag, tap or keyboard, is `moveInRanking`. On a phone the ranking sits above
- * the list to pick from; from tablet width up they are side by side.
+ * drag, tap or keyboard, is `moveInRanking`.
  */
 export function BallotSheet({
   open,
@@ -77,9 +73,8 @@ export function BallotSheet({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** What is being ranked: "Ranquear melhores da pelada", or a championship's award. */
   title: string
-  /** Sends the ranking whole; resolves to whether it was stored. */
+  /** Resolves to whether it was stored. */
   onSubmit: SubmitRanking
   /** Who may be ranked, the viewer already left out. */
   candidates: readonly PlayerId[]

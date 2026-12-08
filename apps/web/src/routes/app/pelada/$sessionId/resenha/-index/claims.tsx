@@ -24,9 +24,7 @@ import { useTeamName } from '@/lib/team-label'
 
 type Props = {
   viewerId: PlayerId
-  /** The viewer may operate the board: they can settle any claim. */
   operatesBoard: boolean
-  /** Who was at the session: they stand in where a match has no lineup. */
   attendees: readonly PlayerId[]
   /** Finished matches of the session, oldest first. */
   matches: Match[]
@@ -35,9 +33,8 @@ type Props = {
 }
 
 /**
- * Post-session claims. A goal logged as score only can be claimed by someone
- * who played for the scoring team; it counts once a player who was in that
- * match, or the organizer, confirms it.
+ * Post-session claims (architecture.md 18). Who may claim, confirm and reject
+ * is `mayClaim` and `claimPermissions`; a rejection wins over a confirmation.
  */
 export function Claims({
   viewerId,

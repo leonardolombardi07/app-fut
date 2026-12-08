@@ -15,7 +15,6 @@ import {
 } from '@/lib/data'
 import { PlayerAvatar } from '../player-avatar'
 
-/** How the person was recognised: the groups shared with them, or the code they gave. */
 function Known({ person }: { person: FoundPerson }) {
   const intl = useIntl()
   if (person.groups.length === 0) return <FormattedMessage id="create.player.existing.byCode" />
@@ -27,7 +26,6 @@ function Known({ person }: { person: FoundPerson }) {
   )
 }
 
-/** Whether there is someone to ask, and what was already asked. */
 function Standing({ person }: { person: FoundPerson }) {
   if (person.block !== undefined) {
     return (
@@ -44,12 +42,9 @@ function Standing({ person }: { person: FoundPerson }) {
 }
 
 /**
- * "Is this person already in the app?": the first thing in the add-player
- * form. A name finds people the organizer shares another group with; a code
- * finds the one person who handed it over. Each result shows only what
- * recognises them: face, name and the groups in common. Nothing typed, the
- * form below is the way, as before; a name typed here that finds nobody
- * becomes the new player's name with one tap.
+ * A name finds people the organizer shares another group with; a code finds
+ * the one person who handed it over. Each result shows only what recognises
+ * them: face, name and the groups in common.
  */
 export function FindExisting({
   groupId,
@@ -62,7 +57,6 @@ export function FindExisting({
   query: string
   onQueryChange: (query: string) => void
   onPick: (person: FoundPerson) => void
-  /** Carry the name typed into the form for a new player. */
   onCreateNew: (name: string) => void
 }) {
   const intl = useIntl()
@@ -121,7 +115,7 @@ export function FindExisting({
           ))}
         </ul>
       )}
-      {/* A code is nobody's name: only a name moves on to a new player. Many names read as a code, so digits tell. */}
+      {/* A code is nobody's name: only a name moves on to a new player. Digits mark a code. */}
       {searched && !/\d/.test(typed) && !found.some((person) => person.reach === 'code') ? (
         <Button
           variant="ghost"
@@ -141,7 +135,7 @@ export function FindExisting({
   )
 }
 
-/** Who was invited and has not answered: the way back from an invitation is in sight. */
+/** The way back from an invitation is in sight. */
 function Waiting({ groupId }: { groupId: GroupId }) {
   const invitations = useGroupInvitations(groupId)
   const players = usePlayers()
@@ -178,11 +172,7 @@ function Waiting({ groupId }: { groupId: GroupId }) {
   )
 }
 
-/**
- * Someone picked from the search: who they are, as far as the organizer may
- * see, and the one thing that is the group's to say now, their role. Nothing
- * of theirs is edited here, and no rating comes over from another group.
- */
+/** Nothing of theirs is edited here, and no rating comes over from another group. */
 export function PickedPerson({
   person,
   role,

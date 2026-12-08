@@ -9,9 +9,8 @@ import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * The team's games in the championship, played and to play. Who played a
- * game is what it kept when it started (`sideStart`); a game still to play
- * names the team that holds its place now. Each opens its page.
+ * Who played a game is what it kept when it started (`sideStart`); a game
+ * still to play names the team that holds its place now.
  */
 export function TeamGames({ team, championship }: { team: BoardTeam; championship: Championship }) {
   const teamName = useTeamName()
@@ -37,7 +36,6 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
     <ul className="max-w-xl divide-y divide-border" data-testid="team-matches">
       {games.map(({ match, round, home, away, played, events }) => (
         <li key={match.id}>
-          {/* The whole row opens the game's page, as a pelada team's matches open theirs. */}
           <Link
             to="/app/campeonatos/$competitionId/jogos/$matchId"
             params={{ competitionId: championship.competition.id, matchId: match.id }}

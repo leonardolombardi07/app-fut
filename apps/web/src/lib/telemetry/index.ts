@@ -2,14 +2,11 @@ import { prototypeEnabled } from '@/lib/data/prototype'
 import type * as Reporter from './reporter'
 
 /*
- * The browser's half of error reporting, as it sits in the first script:
- * only listeners that hold on to what happens until the reporter itself
- * (`reporter.ts`, which batches and sends) is loaded, after the page is
- * interactive and the browser is idle. A build on the prototype reports
- * nothing: there is no server to report to.
+ * In the first script: only listeners that hold on to what happens until the
+ * reporter (`reporter.ts`) is loaded, when the browser is idle. A build on the
+ * prototype reports nothing: there is no server to report to.
  */
 
-/** Something the page did not handle, and where it was caught. */
 export type Caught = { error: unknown; source: 'error' | 'rejection' | 'boundary' }
 
 /** At most this many are held before the reporter arrives; the rest would be the same story. */
@@ -41,11 +38,7 @@ function onRejection(event: PromiseRejectionEvent): void {
   hand({ error: reason, source: 'rejection' })
 }
 
-/**
- * Listen for what the page does not handle, and load the reporter once the
- * browser is idle. `routeOf` names the current route as a pattern
- * (`/app/$groupId/`), never as the address with its ids. Safe to call again.
- */
+/** `routeOf` names the route as a pattern, never as the address with its ids. Safe to call again. */
 export function startTelemetry(routeOf: () => string | null): void {
   if (prototypeEnabled || typeof window === 'undefined' || started) return
   started = true

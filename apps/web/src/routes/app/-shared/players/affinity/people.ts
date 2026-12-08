@@ -12,13 +12,11 @@ import {
 import { needlesOf, normalize } from '@/lib/search'
 import { type Level } from '../search'
 
-/** A member, with what a search compares against. */
 export type Person = { player: Player; search: string }
 
-/** A declared tie between two members, `a` before `b` by name. */
+/** `a` before `b` by name. */
 export type Pair = { key: string; a: Person; b: Person; kind: Tie['kind'] }
 
-/** The group's people by name, as the list and both edges of the matrix show them. */
 export function peopleOf(
   memberships: readonly Membership[],
   players: ReadonlyMap<PlayerId, Player>,
@@ -33,10 +31,7 @@ export function peopleOf(
     .sort((x, y) => displayName(x.player).localeCompare(displayName(y.player), 'pt-BR'))
 }
 
-/**
- * The declared ties between people still in the group: together first, then
- * apart, each by the first name. A tie with someone who left is kept, unseen.
- */
+/** Together first, then apart, each by name. A tie with someone who left is kept, unseen. */
 export function pairsOf(ties: readonly Tie[], people: readonly Person[]): Pair[] {
   const rank = new Map(people.map((person, index) => [person.player.id, index]))
   const pairs: Pair[] = []
@@ -58,11 +53,10 @@ export function pairsOf(ties: readonly Tie[], people: readonly Person[]): Pair[]
   )
 }
 
-/** Who has at least one declared tie of each level, and who has none. */
+/** `together` and `apart` count ties; `unset` counts people with no tie at all. */
 export type Tallies = {
   together: number
   apart: number
-  /** People with no tie at all. */
   unset: number
   withTie: ReadonlySet<PlayerId>
   byLevel: { together: ReadonlySet<PlayerId>; apart: ReadonlySet<PlayerId> }
@@ -90,14 +84,12 @@ export function talliesOf(pairs: readonly Pair[], people: readonly Person[]): Ta
   }
 }
 
-/** Whether a person's row belongs under a level, in the matrix and in "sem afinidade". */
 export function inLevel(level: Level | undefined, id: PlayerId, tallies: Tallies): boolean {
   if (level === undefined) return true
   if (level === 'sem') return !tallies.withTie.has(id)
   return (level === 'juntos' ? tallies.byLevel.together : tallies.byLevel.apart).has(id)
 }
 
-/** Whether a tie belongs under a level of the list. */
 export function pairInLevel(level: Level | undefined, kind: Tie['kind']): boolean {
   if (level === undefined) return true
   if (level === 'sem') return false
@@ -111,9 +103,8 @@ export function matches(query: string, ...people: readonly Person[]): boolean {
 }
 
 /**
- * Who a person is closest to by the history, for someone nothing has been said
- * about yet: who brought or vouched for them, else who they shared a side with
- * most, else who they turned up with most. None without any history.
+ * By the history: who brought or vouched for them, else who they shared a
+ * side with most, else who they turned up with most.
  */
 export function closestOf(
   bonds: Bonds,

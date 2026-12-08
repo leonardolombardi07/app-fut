@@ -3,12 +3,7 @@ import { quickRange, type Period } from './period'
 
 export type PeriodOption = { period: Period; label: string }
 
-/**
- * The period chips of the statistics' filters: this year first even before
- * its first day is played, the month just played and the one before (what
- * people ask about after a game day), the last twelve months, the earlier
- * years with a game, everything.
- */
+/** This year first even before its first day is played; earlier years only with a game. */
 export function periodOptions(
   intl: IntlShape,
   today: Date,

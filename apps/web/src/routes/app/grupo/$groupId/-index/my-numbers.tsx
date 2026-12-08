@@ -16,7 +16,6 @@ import { type Period } from '../../../-shared/stats/period'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { allSources } from '../../../-shared/stats/scope'
 
-/** A number, and when it can, the button to the games it counts. */
 function Figure({ label, value, onOpen }: { label: string; value: string; onOpen?: () => void }) {
   const body = (
     <>
@@ -39,11 +38,7 @@ function Figure({ label, value, onOpen }: { label: string; value: string; onOpen
   )
 }
 
-/**
- * The person's own year in the group, peladas and championships together:
- * the four numbers people ask about, a live winning run, and their place in
- * goals. The rows only, so the home never pays for pairs and rivalries.
- */
+/** The rows only, so the home never pays for pairs and rivalries. */
 export function MyNumbers({
   groupId,
   viewerId,

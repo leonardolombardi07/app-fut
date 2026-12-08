@@ -110,10 +110,6 @@ function Trigger({
   )
 }
 
-/**
- * The filters, on top of the list where they are seen: a period, a person and
- * a category, each one tap away. What is chosen stays visible on its button.
- */
 export function FilterBar({
   filters,
   onChange,
@@ -157,11 +153,7 @@ export function FilterBar({
 
   return (
     <div className="flex flex-col gap-3" data-testid="ledger-filter-bar">
-      {/*
-       * On a phone the chips scroll sideways in a strip of their own, edge to
-       * edge; where the caixa is wide (a pane beside it narrows it) they sit in one
-       * wrapping row.
-       */}
+      {/* Where the caixa is wide (a pane beside it narrows it) the chips sit in one wrapping row. */}
       <div className="@container/filters">
         <div className="scroll-strip -mx-4 flex items-center gap-2 overflow-x-auto px-4 @2xl/filters:mx-0 @2xl/filters:flex-wrap @2xl/filters:overflow-visible @2xl/filters:px-0">
           <ComboboxMenu

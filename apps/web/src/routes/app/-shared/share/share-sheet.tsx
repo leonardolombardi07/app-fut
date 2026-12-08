@@ -24,19 +24,12 @@ import {
 export type ShareChoice<Id extends string> = { id: Id; label: string }
 
 export type ShareChoices<Id extends string> = {
-  /** What the choices are, as a heading over them. */
   label: string
   options: readonly ShareChoice<Id>[]
-  /** On when the sheet opens. */
   initial: readonly Id[]
 }
 
-/**
- * Sharing outside the app: what goes in the message (each part on or off), a
- * live preview as WhatsApp will show it, and in a footer that stays in view,
- * WhatsApp, the phone's own share sheet and copying. The message is built as
- * the choices change, so sending needs nothing awaited first.
- */
+/** The message is built as the choices change, so sending needs nothing awaited first. */
 export function ShareSheet<Id extends string>({
   open,
   onOpenChange,
@@ -57,19 +50,14 @@ export function ShareSheet<Id extends string>({
   kicker?: string | undefined
   /** Absent: the message has no parts to choose. */
   choices?: ShareChoices<Id> | undefined
-  /** The message for what is chosen, linking to `url`. */
   text: (chosen: ReadonlySet<Id>, url: string) => string
-  /** The link back, as the preview shows it. */
   url: string
   /** Makes the link on sending (an invite nobody made yet); the preview shows `url` until then. */
   makeUrl?: (() => Promise<string>) | undefined
-  /** The same content as a picture to share, drawn only while the picture is chosen. */
+  /** Drawn only while the picture is chosen. */
   card?: ((chosen: ReadonlySet<Id>, url: string) => ShareCard | undefined) | undefined
   fileName?: string
-  /**
-   * The picture cut into one per part (a team each), offered beside the
-   * single picture while more than one part is in it. `label` names the cut.
-   */
+  /** One picture per part, offered while more than one part is in it. */
   split?:
     | { label: string; cards: (chosen: ReadonlySet<Id>, url: string) => readonly CardToDraw[] }
     | undefined
@@ -100,7 +88,6 @@ export function ShareSheet<Id extends string>({
   )
   const files = drawn?.map((entry) => entry.file)
 
-  /** The message with its final link, made now if it has to be. */
   async function final(): Promise<string> {
     return makeUrl === undefined ? message : text(chosen, await makeUrl())
   }
@@ -122,7 +109,6 @@ export function ShareSheet<Id extends string>({
     }, 2500)
   }
 
-  /* Several pictures go in one share where the platform takes them, else are saved one by one. */
   async function sendPictures(pictures: readonly File[]) {
     if (!sharesFiles(pictures)) {
       downloadAll(pictures)
@@ -236,7 +222,6 @@ export function ShareSheet<Id extends string>({
       footer={footer}
       testId={testId}
     >
-      {/* Options beside the preview where the sheet is wide enough, one above the other where not. */}
       <div className="@container">
         <div
           className={cn(
@@ -310,7 +295,6 @@ export function ShareSheet<Id extends string>({
                 data-testid="share-image-preview"
               />
             ) : (
-              /* Every picture that goes, side by side where the column has the room. */
               <div className="@container/preview">
                 <ul
                   className="grid grid-cols-1 items-start gap-2 @sm/preview:grid-cols-2"
@@ -354,7 +338,6 @@ function styled(line: string): ReactNode[] {
   })
 }
 
-/** The message as a chat bubble, read as the people receiving it will see it. */
 function Preview({ text }: { text: string }) {
   return (
     <div

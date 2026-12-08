@@ -1,7 +1,6 @@
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 
-/** How full the day's places are: no cap, still far, getting there, full. */
 export type FillTone = 'open' | 'low' | 'near' | 'full'
 
 /** From half the places the count turns amber, and green once every place is taken. */
@@ -21,12 +20,7 @@ export const fillText: Record<FillTone, string> = {
   full: 'text-positive',
 }
 
-/**
- * "Confirmados · 24", or "Confirmados · 24/30" with a cap, coloured by how
- * full the day is. One text for eyes and ears alike: a second sentence
- * beside it ("20 de 20 confirmados") only repeated it (C7.2.5). Inline, so
- * it can be a heading's text.
- */
+/** One text for eyes and ears alike. Inline, so it can be a heading's text. */
 export function FillCount({
   confirmed,
   capacity,

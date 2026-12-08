@@ -4,12 +4,7 @@ import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 
-/*
- * The small pieces a table's toolbar is made of, shared by the people tables
- * (the roster's attributes, the statistics) so they read and behave alike.
- */
-
-/** A small chip: 44px tall on a phone, compact where there is a mouse. */
+/** 44px tall on a phone, compact where there is a mouse. */
 export function SmallChip({
   active,
   testId,
@@ -43,7 +38,6 @@ export function ChipDivider() {
   return <span aria-hidden="true" className="my-2 w-px shrink-0 bg-border md:my-1.5" />
 }
 
-/** A filter that is on, said in words, that takes itself off when pressed. */
 export function ActiveFilter({
   children,
   testId,

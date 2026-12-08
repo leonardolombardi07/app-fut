@@ -5,7 +5,6 @@ import { z } from 'zod'
  * address, and a route's search schema is loaded with the app's first script.
  */
 
-/** A profile's tabs, named as they appear in the address. */
 export const ProfileTab = z.enum([
   'geral',
   'habilidades',

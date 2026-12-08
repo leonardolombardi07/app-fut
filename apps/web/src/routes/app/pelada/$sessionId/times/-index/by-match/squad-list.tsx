@@ -8,7 +8,6 @@ import { PlayerLink } from '../../../../../-shared/player-peek'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
 import { TeamMark } from '@/lib/team-mark'
 
-/** One person of a squad: face and name, leading to them beside the screen. */
 export function Person({
   playerId,
   squad,
@@ -57,12 +56,7 @@ export function Person({
   )
 }
 
-/**
- * Who wore a shirt in one match: each person with their face, whoever came in
- * since the shirt's match before ringed, whoever is of another team with that
- * team's badge, and who left on a muted line under them. With `fold`, a squad
- * that did not change is one line that opens the names.
- */
+/** With `fold`, a squad that did not change is one line that opens the names. */
 export function SquadList({
   row,
   squad,
@@ -71,7 +65,7 @@ export function SquadList({
 }: {
   row: TeamStoryRow
   squad: Squad
-  /** The board's teams: where someone lent comes from. */
+  /** Where someone lent comes from. */
   teams: readonly TeamSheet[]
   fold?: boolean
 }) {

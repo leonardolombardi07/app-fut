@@ -1,19 +1,15 @@
 import { useState } from 'react'
 import { cn } from '@/lib/cn'
 
-/** How wide the box is: room for the most digits it can hold, and no more. */
 function widthOf(max: number): string {
   const digits = String(max).length
   return digits <= 2 ? 'w-14' : digits === 3 ? 'w-18' : 'w-24'
 }
 
 /**
- * The number between a stepper's minus and plus, which can also be typed:
- * selected whole on focus so a new number replaces it, digits only, a numeric
- * keypad on phones. What is typed is kept on leaving the box (or on Enter),
- * pulled back into the range, so a live setting never receives the "2" on the
- * way to "20"; an empty box goes back to the value. The arrows step it at
- * once, like the buttons beside it.
+ * What is typed is kept on leaving the box (or on Enter), so a live setting
+ * never receives the "2" on the way to "20"; an empty box goes back to the
+ * value.
  */
 export function NumberInput({
   value,
@@ -33,15 +29,12 @@ export function NumberInput({
   max: number
   step?: number
   disabled?: boolean
-  /** The id of the visible text that names the number. */
   labelledBy?: string
-  /** A name for the number when no visible text names it. */
+  /** When no visible text names it. */
   label?: string
-  /** Type and colour for the digits, and a wider box for large ones. */
   className?: string
   testId?: string
 }) {
-  /* What is in the box while it is being typed; the value otherwise. */
   const [draft, setDraft] = useState<string | null>(null)
 
   function clamp(next: number): number {

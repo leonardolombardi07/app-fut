@@ -8,7 +8,6 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { PlayerAvatar } from '../player-avatar'
 
-/** Someone in the group a new player can start from. */
 export type Source = { membership: Membership; player: Player }
 
 type Ranked = { source: Source; overall: ReturnType<typeof overallOf> }
@@ -25,8 +24,6 @@ function byRating(a: Ranked, b: Ranked): number {
 }
 
 /**
- * Pick someone in the group who plays like the new player, then copy all of
- * how they play at once; each section below can also copy its own part.
  * Whoever rates players sees each one's overall at the position being added,
  * best first; anyone else sees names and positions only.
  */
@@ -39,7 +36,7 @@ export function StartFrom({
   onCopyAll,
 }: {
   members: readonly Source[]
-  /** The new player's position so far, for the overall each is shown with. */
+  /** For the overall each is shown with. */
   position: Position | undefined
   rates: boolean
   sourceId: Membership['id'] | undefined

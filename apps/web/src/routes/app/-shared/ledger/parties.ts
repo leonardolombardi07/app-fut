@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { unknownValue } from '@/lib/punctuation'
 
-/** Names a party for the screen: "Caixa", "Você", or the player's name. */
+/** Names a party for the screen: "Caixa", "Voce", or the player's name. */
 export type NameOf = (party: Party, options?: { you?: boolean }) => string
 
 export function usePartyNames(players: ReadonlyMap<PlayerId, Player>, viewer: PlayerId): NameOf {

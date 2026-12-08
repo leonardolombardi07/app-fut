@@ -6,7 +6,7 @@ import { useMemo } from 'react'
 import { useAttendances, useBonds, useSession, type GroupInsights } from '@/lib/data'
 import { TieEditor } from '../affinity/tie-editor'
 
-/** The pelada on screen, when the player is looked at from one: its players come first. */
+/** The pelada on screen, when the player is looked at from one. */
 function useSessionOnScreen(): SessionId | undefined {
   const raw = useRouterState({
     select: (state) => {
@@ -18,11 +18,7 @@ function useSessionOnScreen(): SessionId | undefined {
   return parsed.success ? parsed.data : undefined
 }
 
-/**
- * Who the player should play with or apart from, for organizers. Opened from
- * a pelada (its pages, or the panel beside them), that pelada's players come
- * first and the rest of the group stays a scroll or a search away.
- */
+/** For organizers. Opened from a pelada, that pelada's players come first. */
 export function AffinityTab({
   groupId,
   playerId,
@@ -37,7 +33,6 @@ export function AffinityTab({
   const sessionId = useSessionOnScreen()
   return (
     <div className="flex flex-col gap-3">
-      {/* The whole group's ties, every pair at once: above this player's own, so it is seen before their list. */}
       <Link
         to="/app/grupo/$groupId/jogadores"
         params={{ groupId }}

@@ -42,11 +42,7 @@ type Moment = 'start' | 'end'
 /* Lying down, each half needs about this much width for a line of markers. */
 const flatFrom = 520
 
-/**
- * Lying down where there is room, standing up where it is narrow, until
- * someone turns it. The room is the pitch's own: beside the timeline a wide
- * window can still leave it a narrow column.
- */
+/* The room is the pitch's own: beside the timeline a wide window can still leave it a narrow column. */
 function useOrientation(): [(element: HTMLDivElement | null) => () => void, boolean, () => void] {
   const [chosen, setChosen] = useState<boolean>()
   const [roomy, setRoomy] = useState(false)
@@ -71,10 +67,6 @@ function useOrientation(): [(element: HTMLDivElement | null) => () => void, bool
   ]
 }
 
-/**
- * Both sides on one pitch, facing each other, standing up or lying down. The
- * lens says what each player shows.
- */
 export function Lineups({
   match,
   events,
@@ -95,23 +87,18 @@ export function Lineups({
   squad: Squad
   bonds: Bonds
   insights: GroupInsights
-  /**
-   * The teams as they are now (the pelada's of the day, a championship's), whose
-   * formations a correction picks from, only while a side's team still exists.
-   */
+  /** The teams now, whose formations a correction picks from. */
   teams: readonly BoardTeam[]
-  /** Writes one team's own edit, such as a formation it keeps: live. */
+  /** Live. */
   onTeamEdit: (team: BoardTeam, next: BoardTeam) => void
   editable: boolean
-  /** Under the sides, asking for a reforco and the list of who is one: by the screen, which knows who may be asked. */
+  /** By the screen, which knows who may be asked. */
   reinforcements?: ReactNode
-  /** In place of a side's name, such as a link to its team's page. */
   teamName?: ((team: TeamSheet) => ReactNode) | undefined
-  /** Opens what each side wore, from its badge over the pitch. */
   onColours?: (() => void) | undefined
   /** Outsiders see what happened in the match, never the group's numbers. */
   member: boolean
-  /** Each new value opens the editor, as its own button does: a nudge elsewhere on the page. */
+  /** Each new value opens the editor, as its own button does. */
   editRequest?: number | undefined
 }) {
   const intl = useIntl()
@@ -126,7 +113,7 @@ export function Lineups({
 
   const startHome = sideStart(match, events, 'home')
   const startAway = sideStart(match, events, 'away')
-  /* Asked from elsewhere on the page ("Escalar"): open the editor once per ask. */
+  /* Open the editor once per ask. */
   const [askedEdit, setAskedEdit] = useState(editRequest)
   /* Opened to check who played: saving says so even when nothing moved. */
   const [confirming, setConfirming] = useState(false)
@@ -159,7 +146,6 @@ export function Lineups({
           insights={insights}
           shapes
           teamShape={(side, change) => {
-            /* The team as it is now, whose formations a side picks from: only while it still exists. */
             const team = teams.find((row) => row.id === side.id)
             return (
               <KeptFormations
@@ -216,7 +202,6 @@ export function Lineups({
     const person = squad.byId.get(playerId)
     if (!person) return null
     return (
-      /* The whole marker opens the player beside the match. */
       <PlayerLink
         playerId={playerId}
         testId={`lineup-player-${playerId}`}
@@ -386,7 +371,6 @@ export function Lineups({
   )
 }
 
-/** A side's badge with a brush: what it wore in this match, to change. */
 function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
   const intl = useIntl()
   const called = useTeamName()
@@ -415,9 +399,9 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
 }
 
 /**
- * Only the sides that changed, in one command, or both when the lineups were
- * opened to confirm who played: then an unchanged side is said to be right.
- * Reforcos stay marked while they stay in the side.
+ * Only the sides that changed, or both when opened to confirm who played:
+ * then an unchanged side is said to be right. Reforcos stay marked while
+ * they stay in the side.
  */
 function saveLineups(
   match: Match,

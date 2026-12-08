@@ -5,7 +5,6 @@ import { CourtChips } from './places/court-chips'
 
 export type Place = { venueId: Venue['id']; courtId?: Court['id'] }
 
-/** The court of a place, if it names one. */
 export function courtOf(
   venues: readonly Venue[],
   place: { venueId: Venue['id']; courtId?: Court['id'] | undefined },
@@ -16,9 +15,8 @@ export function courtOf(
 }
 
 /**
- * A venue, then a court there, as two fields: the venue from a list, its
- * courts as chips under it ("a definir" first), so a court can never belong
- * to another venue and a missing one can be put in right here.
+ * Courts as chips under their venue, so a court can never belong to another
+ * venue and a missing one can be put in right here.
  */
 export function PlaceSelect({
   venues,
@@ -29,7 +27,6 @@ export function PlaceSelect({
   venues: readonly Venue[]
   value: Place
   onValueChange: (place: Place, court: Court | undefined) => void
-  /** Marks the field as required, in a form that cannot be sent without a place. */
   required?: boolean
 }) {
   const intl = useIntl()

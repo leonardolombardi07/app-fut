@@ -4,31 +4,20 @@ import { RawIntlProvider, createIntl, createIntlCache, type IntlShape } from 're
 import { loadedMessages } from './messages'
 
 /*
- * The app's one `intl`, made once, with two short cuts.
+ * The app's one `intl`, with two short cuts. With a time zone set, react-intl's
+ * `formatMessage` rebuilds and serializes the date formats on every call (about
+ * 17 microseconds a label), and a long list asks for the same labels hundreds
+ * of times. So a message with no values is kept by id, and one with plain
+ * values is compiled once per id. Anything else (tags or elements, a date or
+ * time inside the message, a missing message) takes react-intl's own path.
  *
- * react-intl's `formatMessage` does the same work for "Fechar" as for a rich
- * message: with a time zone set it rebuilds the date and time formats, then
- * serializes them into a cache key, on every call: about 17 microseconds a
- * label, where filling in a compiled message takes under one. A long list asks
- * for the same few labels hundreds of times.
- *
- * - A message with no values always comes out the same: kept by id.
- * - A message whose values are plain (text, numbers) is compiled once per id
- *   and only filled in after that.
- *
- * Anything else takes react-intl's own path, which stays the reference: tags
- * and elements in the values, a date or time written inside the message (it
- * needs the time zone's formats), a message that is missing or fails.
- *
- * Its messages grow as code loads: each area arrives with the modules that
- * name its ids (`./messages`), so nothing missing is ever kept.
+ * Messages grow as code loads (`./messages`), so nothing missing is ever kept.
  */
 
 type FormatMessage = IntlShape['formatMessage']
 type Descriptor = Parameters<FormatMessage>[0]
 type Values = Parameters<FormatMessage>[1]
 type Options = Parameters<FormatMessage>[2]
-/** Text, or text with elements in it when the message has tags. */
 type Formatted = string | ReturnType<FormatMessage>
 type Compiled = ReturnType<IntlShape['formatters']['getMessageFormat']>
 type MessageId = NonNullable<Descriptor['id']>
@@ -90,7 +79,7 @@ function withShortCuts(intl: IntlShape): IntlShape {
       const formatted = compile(id)?.format(values)
       return typeof formatted === 'string' ? formatted : undefined
     } catch {
-      /* The reference path reports it and falls back, as it always did. */
+      /* React-intl's own path reports it and falls back. */
       return undefined
     }
   }

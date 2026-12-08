@@ -24,9 +24,9 @@ function momentOf(instant: string | null): Moment {
 }
 
 /**
- * A moment read back: `null` when both are empty, `undefined` while only the
- * day is filled. A time alone is on the day given as the fallback: a match
- * starts and ends on the day it is played.
+ * `null` when both are empty, `undefined` while only the day is filled. A
+ * time alone is on the fallback day: a match starts and ends on the day it is
+ * played.
  */
 function read(moment: Moment, fallbackDay: string): Instant | null | undefined {
   if (moment.day === '' && moment.time === '') return null
@@ -36,14 +36,8 @@ function read(moment: Moment, fallbackDay: string): Instant | null | undefined {
 }
 
 /**
- * When a match was meant to be and when it really was (C8.6.6): nothing to
- * fill for the common pelada match, all four optional. The real start only
- * once it started, the real end once it finished; a championship game's
- * planned start is its plan's, moved from the game sheet. A form that
- * submits, as the session's times: the four hold together, as one command.
- * Nothing explains itself in always-visible lines (C16.17): what the sheet is
- * for sits behind the "?" of its title, and what each half takes behind the
- * "?" of its heading.
+ * A championship game's planned start is its plan's, not edited here. A form
+ * that submits: the four hold together, as one command.
  */
 export function MatchTimesSheet({
   open,
@@ -54,7 +48,7 @@ export function MatchTimesSheet({
   open: boolean
   onOpenChange: (open: boolean) => void
   match: Match
-  /** The day the match belongs to, for a time typed without one: the pelada's, or the game's. */
+  /** For a time typed without a day. */
   day: Instant | undefined
 }) {
   const intl = useIntl()
@@ -232,8 +226,7 @@ function TimesForm({
 }
 
 /**
- * Home and away, ported from championships: in a pelada it only says which
- * side of the score a team reads on, so it sits here, out of the way, and
+ * In a pelada it only says which side of the score a team reads on, so it
  * swaps at once instead of waiting for the form: swapping again is the way back.
  */
 function Sides({ match }: { match: Match }) {

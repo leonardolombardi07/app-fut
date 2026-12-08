@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { rememberedChoice } from '../../data-table/remembered'
 import { type RosterSection } from '../../roster-section'
 
-/** Where someone stands in the group. `outside` is a player of the day who is not in it. */
+/** `outside` is a player of the day who is not in the group. */
 export type Standing = RosterSection | 'outside'
 export const standings: readonly Standing[] = ['admins', 'members', 'hired', 'guests', 'outside']
 
@@ -26,7 +26,6 @@ export const details: readonly { name: AttributeName; group: AttributeGroup }[] 
     attributesIn(group).map(({ name }) => ({ name, group })),
   )
 
-/** Every score column, in table order. */
 export const scoreColumnIds: readonly ScoreColumnId[] = [
   'overall',
   'general',
@@ -36,7 +35,6 @@ export const scoreColumnIds: readonly ScoreColumnId[] = [
   ]),
 ]
 
-/** A score column from its id, as a select or an address gives it. */
 export function scoreColumnOf(value: string): ScoreColumnId | undefined {
   return scoreColumnIds.find((id) => id === value)
 }
@@ -117,9 +115,7 @@ export type Layout = {
   open: ReadonlySet<AttributeGroup>
   /** Columns shown by default and taken off. */
   hidden: ReadonlySet<Exclude<HideableColumnId, Fact>>
-  /** Columns about the person that were asked for. */
   facts: ReadonlySet<Fact>
-  /** Long names wrap onto more lines instead of being cut. */
   wrap: boolean
 }
 
@@ -134,12 +130,10 @@ function isFact(id: HideableColumnId): id is Fact {
   return factOf(id) !== undefined
 }
 
-/** Whether a column is on, whichever way it is chosen. */
 export function isShown(layout: Layout, id: HideableColumnId): boolean {
   return isFact(id) ? layout.facts.has(id) : !layout.hidden.has(id)
 }
 
-/** The layout with a column turned on or off. */
 export function withShown(layout: Layout, id: HideableColumnId, shown: boolean): Layout {
   if (isFact(id)) {
     const next = new Set(layout.facts)
@@ -194,7 +188,6 @@ const StoredLayout = z.object({
   wrap: z.boolean(),
 })
 
-/** Which columns a table shows, remembered per table on this device. */
 export const useLayout = rememberedChoice<Layout>({
   what: 'columns',
   schema: StoredLayout,

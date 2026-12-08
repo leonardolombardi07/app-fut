@@ -22,7 +22,6 @@ export function TeamColourEditor({
   team: BoardTeam
   teams: BoardTeam[]
   onEdit: (edit: Edit) => void
-  /** Says it can be painted: a brush beside the badge, and a tooltip. */
   cue?: boolean
 }) {
   const intl = useIntl()
@@ -57,7 +56,7 @@ export function TeamColourEditor({
   )
 }
 
-/** The badge with a brush beside it, in a pill; it takes the popover's trigger props. */
+/** It takes the popover's trigger props. */
 function CueTrigger({
   team,
   label,
@@ -85,7 +84,6 @@ function CueTrigger({
   )
 }
 
-/** The colours to pick from, live: for a popover or a sheet. */
 export function ColourChoices({
   team,
   teams,

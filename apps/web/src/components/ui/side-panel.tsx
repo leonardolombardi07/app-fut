@@ -14,16 +14,11 @@ import { Button } from './button'
 import { IconButton } from './icon-button'
 import { Sheet } from './sheet'
 
-/*
- * Details beside a list. On a desktop it is a column at the right edge that
- * leaves the list usable, so people can open one thing after another and
- * compare. Below that width the list has no room to share and the details
- * come up as a sheet.
- */
+/* On a desktop a column that leaves the list usable; below that width a sheet. */
 
 const split = '(min-width: 64rem)'
 const storageKey = 'panel:width'
-/** Pixels: the narrowest that still reads, and the default. */
+/** In pixels. */
 const least = 320
 const initial = 448
 const step = 16
@@ -40,14 +35,13 @@ function isSplit(): boolean {
   return window.matchMedia(split).matches
 }
 
-/** The widest the panel may be: the list beside it keeps at least 40% of the room they share. */
+/** The list beside it keeps at least 40% of the room they share. */
 function most(room: number): number {
   return Math.max(least, Math.round(room * 0.6))
 }
 
-/** The width someone chose on this device. The room it gets is applied when shown. */
+/** The room it gets is applied when shown. */
 function storedWidth(): number {
-  /* On the server there is no storage: the default is all it renders. */
   if (typeof window === 'undefined') return initial
   const value = Number(window.localStorage.getItem(storageKey))
   return Number.isFinite(value) && value >= least ? Math.round(value) : initial
@@ -57,33 +51,21 @@ type SidePanelProps = {
   open: boolean
   onClose: () => void
   title: string
-  /** Small caps above the title, e.g. what kind of thing this is. */
   kicker?: string
-  /** Controls at the right of the title, before the close button. */
   actions?: ReactNode
-  /**
-   * When the panel shows a view stacked over another, the way back to it, at
-   * the left of the title. The panel stays open.
-   */
+  /** The way back to a view this one is stacked over. The panel stays open. */
   back?: { label: string; onBack: () => void }
   labels: {
     close: string
-    /** Names the edge that resizes the panel. */
     resize: string
   }
   children: ReactNode
-  /** On a phone: a footer that stays in reach of the thumb, such as the main action. */
   footer?: ReactNode
   testId?: string
-  /** `viewport`: a column as tall as the window, beside a page. `parent`: as tall as its box. */
   fill?: 'viewport' | 'parent'
 }
 
-/**
- * Whether the panel is a column beside the list (desktop) or a sheet over it.
- * A screen asks so that gathering several things to compare does not open a
- * sheet over the list at every tap.
- */
+/** A screen asks so that gathering several things to compare does not open a sheet at every tap. */
 export function useSplitView(): boolean {
   return useSyncExternalStore(subscribe, isSplit, () => true)
 }
@@ -174,15 +156,12 @@ function Column({
     }
   }, [open])
 
-  /*
-   * The width follows the pointer, so it cannot be a class: like the drag
-   * ghost, it is set on the element directly.
-   */
+  /* The width follows the pointer, so it cannot be a class: it is set on the element. */
   useLayoutEffect(() => {
     panel.current?.style.setProperty('width', `${String(shown)}px`)
   }, [shown, open])
 
-  /* Opening moves focus to the panel, so a keyboard lands on what it asked for. Only opening. */
+  /* Only opening moves focus, so a keyboard lands on what it asked for. */
   const wasOpen = useRef(false)
   useEffect(() => {
     if (open && !wasOpen.current) heading.current?.focus({ preventScroll: true })
@@ -306,7 +285,6 @@ function Column({
             <X aria-hidden="true" />
           </IconButton>
         </div>
-        {/* A container, so what is inside lays out for the panel's width, not the window's. */}
         <div className="scroll-thin @container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {children}
         </div>

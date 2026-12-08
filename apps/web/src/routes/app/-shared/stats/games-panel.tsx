@@ -3,11 +3,7 @@ import { SideView } from '../side-view'
 import { type Back } from './back-to-player'
 import { MatchHistory, type HistoryFilter } from './match-history'
 
-/**
- * A player's own games beside the screen, behind one of their numbers: all of
- * them, or those the number counts (the ones they scored in, for goals).
- * Never anyone else's, so it fits a page that crosses groups.
- */
+/** A player's own games, never anyone else's, so it fits a page that crosses groups. */
 export function GamesPanel({
   title,
   kicker,

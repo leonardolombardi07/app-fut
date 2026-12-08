@@ -20,7 +20,7 @@ function LedgerScreen() {
   return <Ledger session={session} />
 }
 
-/** One pelada's money: the group's caixa narrowed to this day. Only the group's people have one. */
+/** The group's caixa narrowed to this day, for the group's people only. */
 function Ledger({ session }: { session: Session }) {
   const access = useSessionAccess(session)
   if (access !== 'member') return <NotFound />
