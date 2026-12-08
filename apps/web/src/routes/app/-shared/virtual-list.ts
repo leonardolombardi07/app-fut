@@ -348,8 +348,21 @@ export function useVirtualList({
     }
   })
 
+  /*
+   * The rows' height is reserved as the list attaches, in the commit that adds
+   * it, not one commit later: an ancestor measuring in that commit (a tab that
+   * keeps the scroll, `useTabsInView`) would otherwise meet a collapsed page,
+   * and the browser would already have pulled the scroll back to the top.
+   */
+  const attach = useCallback((element: HTMLElement | null) => {
+    if (element !== null) {
+      element.style.paddingBottom = `${String(latest.current.count * latest.current.estimate)}px`
+    }
+    setList(element)
+  }, [])
+
   return {
-    ref: setList,
+    ref: attach,
     start: drawn?.start ?? 0,
     end: Math.min(count, drawn?.end ?? 0),
   }
