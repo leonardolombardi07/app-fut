@@ -512,9 +512,13 @@ function Viewer({
               testId: 'media-tab-notes',
             },
           ]}
-          className="min-h-0 flex-1 px-4"
+          /* The panels scroll to the aside's edge: their padding is inside the scroller. */
+          className="min-h-0 flex-1 [&>[role=tablist]]:px-4"
         >
-          <TabPanel value="details" className="scroll-thin min-h-0 flex-1 overflow-y-auto pb-8">
+          <TabPanel
+            value="details"
+            className="scroll-thin min-h-0 flex-1 overflow-y-auto pr-2 pb-8 pl-4"
+          >
             <DetailsPanel
               media={media}
               scope={scope}
@@ -528,7 +532,10 @@ function Viewer({
               }}
             />
           </TabPanel>
-          <TabPanel value="notes" className="scroll-thin min-h-0 flex-1 overflow-y-auto pb-8">
+          <TabPanel
+            value="notes"
+            className="scroll-thin min-h-0 flex-1 overflow-y-auto pr-2 pb-8 pl-4"
+          >
             <NotesPanel
               media={media}
               notes={notes}

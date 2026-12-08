@@ -48,7 +48,7 @@ export const meta = {
   'meta.session.match.title': 'Partida',
   'meta.session.ledger.title': 'Caixa da pelada',
   'meta.session.keeper.title': 'Goleiro da pelada',
-  'meta.session.media.title': 'Fotos e vídeos',
+  'meta.session.media.title': 'Mídia',
   'meta.session.recap.title': 'Resenha',
 
   'meta.competition.description':
@@ -70,7 +70,7 @@ export const meta = {
   'meta.competition.rules.title': 'Regras',
   'meta.competition.history.title': 'Histórico',
   'meta.competition.ledger.title': 'Caixa do campeonato',
-  'meta.competition.media.title': 'Fotos e vídeos',
+  'meta.competition.media.title': 'Mídia',
 
   'meta.public.competition.title': 'Campeonato',
   'meta.public.competition.description':
