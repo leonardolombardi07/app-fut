@@ -2,10 +2,12 @@ import {
   Line,
   type MemberRole,
   Position,
+  copiedAttributes,
   displayName,
   fullName,
   initials,
   lineOf,
+  lookAlikes,
   playingProfileOf,
   type Attributes,
   type GroupId,
@@ -33,10 +35,11 @@ import {
   type NewPerson,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { normalize } from '@/lib/search'
 import { Comparison } from './add-person/comparison'
 import { CopyFrom, hasSection, type CopySection } from './add-person/copy-button'
 import { FindExisting, PickedPerson } from './add-person/existing'
+import { LookAlikes } from './add-person/look-alikes'
+import { type Professional } from './add-person/professionals/pro-picker'
 import { StartFrom, type Source } from './add-person/start-from'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
@@ -53,6 +56,8 @@ type Props = {
   onEach?: (playerId: PlayerId) => void
   /** A name already typed elsewhere: the first word is the first name, the rest the last. */
   initialName?: string
+  /** What adding means where it was opened (a pelada's list...), behind the title's "?". */
+  help?: string
 }
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
@@ -80,7 +85,15 @@ type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 /** The usual one for someone new first. */
 const roles = ['guest', 'member', 'admin'] as const satisfies readonly MemberRole[]
 
-type Copied = { section: CopySection | 'all'; name: string }
+type Copied = {
+  section: CopySection | 'all' | 'pro'
+  name: string
+  /** The position came along, as the new player had none. */
+  withPosition?: boolean
+}
+
+/** At most this many look-alikes are shown: more is a common first name, and a full name narrows it. */
+const lookAlikeLimit = 3
 
 type Known = Omit<Details, 'position' | 'ageBand'>
 
@@ -137,7 +150,15 @@ function splitName(name: string | undefined): { first: string; last: string } {
   return { first, last: rest.join(' ') }
 }
 
-function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initialName }: Props) {
+function AddPersonDrawer({
+  groupId,
+  open,
+  onOpenChange,
+  onAdded,
+  onEach,
+  initialName,
+  help,
+}: Props) {
   const intl = useIntl()
   const formId = useId()
   const firstField = useRef<HTMLInputElement>(null)
@@ -174,6 +195,10 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<FoundPerson>()
   const [bringing, setBringing] = useState(false)
+  /* Look-alikes are keyed by who they are: a new match asks again. */
+  const [clearedAlikes, setClearedAlikes] = useState<string>()
+  const [warnedAlikes, setWarnedAlikes] = useState<string>()
+  const alikesRef = useRef<HTMLDivElement>(null)
 
   const members = useMemo(
     () =>
@@ -190,19 +215,17 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
   const last = lastName.trim()
   const called = nickname.trim()
   const valid = first.length >= 1
-  /* Someone in the group already goes by the name this person would be shown with. */
-  const namesake = useMemo(() => {
-    if (first === '' && called === '') return undefined
-    const shown = normalize(
-      called === ''
-        ? fullName({ firstName: first, ...(last === '' ? {} : { lastName: last }) })
-        : called,
-    )
-    return members.find(
-      ({ player }) =>
-        normalize(displayName(player)) === shown || normalize(fullName(player)) === shown,
-    )?.player
-  }, [members, first, last, called])
+  /* Someone in the group whose name is close to this one: maybe the same person. */
+  const alikes = useMemo(
+    () =>
+      lookAlikes(
+        { firstName: first, lastName: last, nickname: called },
+        members.map((member) => member.player),
+      ).slice(0, lookAlikeLimit),
+    [members, first, last, called],
+  )
+  const alikesKey = alikes.map((alike) => alike.person.id).join(' ')
+  const alikesPending = alikes.length > 0 && clearedAlikes !== alikesKey
 
   function choosePosition(next: Position | undefined): void {
     setPosition(next)
@@ -227,11 +250,32 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
       case 'playstyles':
         setPlaystyles([...(from.membership.playstyles ?? [])])
         break
-      case 'attributes':
-        setAttributes(from.membership.attributes)
-        break
+      case 'attributes': {
+        /* Their position comes along when there is none yet, or their groups would not show. */
+        const main = position ?? from.player.position
+        if (position === undefined && main !== undefined) choosePosition(main)
+        setAttributes(copiedAttributes(from.membership.attributes, from.player.position, main))
+        setCopied({ section, name, withPosition: position === undefined && main !== undefined })
+        return
+      }
     }
     setCopied({ section, name })
+  }
+
+  /** Only the scale: their attributes, and their position when the new player has none. */
+  function startFromPro(pro: Professional): void {
+    const main = position ?? pro.position
+    if (position === undefined) choosePosition(pro.position)
+    setAttributes(copiedAttributes(pro.attributes, pro.position, main))
+    setSourceId(undefined)
+    setCopied({ section: 'pro', name: pro.name, withPosition: position === undefined })
+  }
+
+  /** The look-alike is who they meant: that person, as if just added. */
+  function pickExisting(playerId: PlayerId): void {
+    onEach?.(playerId)
+    onOpenChange(false)
+    onAdded?.(playerId)
   }
 
   /** Who it is copied from becomes the starting player too. */
@@ -246,16 +290,22 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     setKnown(withPlayingOf(known, from, main))
     if (rates) {
       setPlaystyles([...(from.membership.playstyles ?? [])])
-      setAttributes(from.membership.attributes)
+      setAttributes(copiedAttributes(from.membership.attributes, main, main))
     }
     setCopied({ section: 'all', name: displayName(from.player) })
   }
 
-  function copiedNote(section: CopySection | 'all') {
+  function copiedNote(section: Copied['section']) {
     if (copied?.section !== section) return null
+    const id =
+      section === 'attributes' && copied.withPosition === true
+        ? 'create.player.copied.attributesPosition'
+        : section === 'pro' && copied.withPosition === true
+          ? 'create.player.copied.proPosition'
+          : (`create.player.copied.${section}` as const)
     return (
       <p role="status" className="text-sm text-text-muted" data-testid={`person-copied-${section}`}>
-        <FormattedMessage id={`create.player.copied.${section}`} values={{ name: copied.name }} />
+        <FormattedMessage id={id} values={{ name: copied.name }} />
       </p>
     )
   }
@@ -264,6 +314,12 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     if (!valid) {
       setShowError(true)
       firstField.current?.focus()
+      return
+    }
+    /* A look-alike is pointed at once; the next tap creates anyway. */
+    if (alikesPending && warnedAlikes !== alikesKey) {
+      setWarnedAlikes(alikesKey)
+      alikesRef.current?.focus()
       return
     }
     const person: NewPerson = {
@@ -303,6 +359,8 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     setSourceId(undefined)
     setCopied(undefined)
     setShowError(false)
+    setClearedAlikes(undefined)
+    setWarnedAlikes(undefined)
     firstField.current?.focus()
   }
 
@@ -344,6 +402,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
       onOpenChange={onOpenChange}
       size={rates && picked === undefined ? 'wide' : 'base'}
       title={intl.formatMessage({ id: 'roster.add.title' })}
+      {...(help === undefined ? {} : { help })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       initialFocus={firstField}
       testId="add-person-sheet"
@@ -434,7 +493,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
             onCreateNew={createNew}
           />
 
-          {members.length === 0 ? null : (
+          {members.length === 0 && !rates ? null : (
             <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
               <StartFrom
                 members={members}
@@ -446,8 +505,10 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
                   setCopied(undefined)
                 }}
                 onCopyAll={copyAll}
+                onPickPro={startFromPro}
               />
               {copiedNote('all')}
+              {copiedNote('pro')}
             </div>
           )}
 
@@ -487,14 +548,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
                 setNickname(event.target.value)
               }}
               help={intl.formatMessage({ id: 'person.displayName.hint' })}
-              {...(namesake === undefined
-                ? {}
-                : {
-                    hint: intl.formatMessage(
-                      { id: 'create.player.sameName' },
-                      { name: displayName(namesake) },
-                    ),
-                  })}
             />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField
@@ -523,6 +576,17 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
                 }}
               />
             </div>
+            {alikesPending ? (
+              <LookAlikes
+                ref={alikesRef}
+                alikes={alikes}
+                warned={warnedAlikes === alikesKey}
+                onUse={pickExisting}
+                onDifferent={() => {
+                  setClearedAlikes(alikesKey)
+                }}
+              />
+            ) : null}
 
             <div data-testid="person-role">
               <Segmented<MemberRole>
