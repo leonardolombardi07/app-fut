@@ -636,7 +636,7 @@ Rejected: one `name` split on spaces; a club as a link to a team in the app.
 - The API serves fixed smaller squares (`photoWidths`: 64, 128, 256, 512) at `GET /api/v1/photos/{id}?w=`; any other `w` is refused, so the cache stays small. The real API derives them on upload or at its edge.
 - **A photo belongs to the player** (`Photo`, resource `photos`), uploaded at `PUT /api/v1/photos/{id}?playerId=` by someone allowed to edit the player; `addPlayers` checks a photo was uploaded for that very id. Set with `photo` on `addPlayers` or `updatePlayerDetails` (`null` removes). Photos are immutable, so URLs are cacheable forever.
 - **Never a minor's**: `mayHavePhoto` gates the editor and the API; `shownPhoto` gates display.
-- Read scoping: the API serves a photo to whoever sees the player (`scope.ts`, 2026-12-08). Still open: re-encoding uploads and dropping photos never set.
+- Read scoping: with `READ_SCOPE=on` the API serves a photo to whoever sees the player (`scope.ts`, 2026-12-08; off until the screens in docs/backend.md "Reading" move). Still open: re-encoding uploads and dropping photos never set.
 
 Rejected: photos as group attachments; any `w` the client likes; a thumbnail uploaded by the client.
 

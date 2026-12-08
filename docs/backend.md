@@ -59,7 +59,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   writes, each command run by the prototype's handler on a private copy and stored as a diff in one
   transaction, with a command log and a change feed. Correct for a few groups; replaced by typed
   tables, per-scope locks and scoped reads (architecture.md section 8) without changing the
-  contract. `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
+  contract: package 7, "Typed store" (scoped reads behind `READ_SCOPE=on`). `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
   `import` the way in (`transfer.ts`).
 - **Sign-in** (`auth.ts`, `account.ts`, `session.ts`): Better Auth in the same Postgres, its
   tables in `auth-schema.ts`. Ways in: a link by email, Google, and any OpenID Connect provider,
@@ -180,7 +180,7 @@ What package 8 decided on the way:
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | two engines behind them (`store_meta.engine`): `rows` (`store_rows`) and `typed` (`typed-store.ts`, a table per resource), both running the prototype's handlers | `typed` only (release N+2); handlers per aggregate |
-| `scope.ts` (`readerOf`, `visibleTo`, `mayReadFile`, `feedScopes`) | who reads which rows, files and changes | the field-level rules of architecture.md section 10 |
+| `scope.ts` (`readerOf`, `visibleTo`, `mayReadFile`, `feedScopes`) | who reads which rows, files and changes, with `READ_SCOPE=on` (off in release N) | the field-level rules of architecture.md section 10 |
 | `actorOf(request)` in `session.ts` | Better Auth session cookie (an agent's bearer token is read and signs nobody in) | the same, or an agent's OAuth token |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
@@ -1765,7 +1765,13 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   reads it, a stranger gets 404), an open championship (seen by its creator and by others,
   `verify` the same), a dry run storing nothing, an agent's money command refused without its
   confirmation and applied once with it, and a visitor reading the same on both engines; an
-  import stopped half way, abandoned, and run again to the same digest.
+  import stopped half way, abandoned, and run again to the same digest. An open championship's
+  log row is written under `k:` and read by others; its games cannot be operated at all (the
+  handlers refuse with 403, "This competition has no organizer"), so no game, event or ruling
+  under `k:` has been written. With `READ_SCOPE` unset, the same season reads every row for
+  every person, as before, and both engines still agree. Not rerun on Neon: the tenth migration
+  and the trigger change ran on PGlite only. `typed_store_keys` was edited in place after stage
+  1, safe only because no kept database applied it.
 
 ## Running it locally
 

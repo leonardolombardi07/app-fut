@@ -94,7 +94,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | `lockWaitGlobalMs`, `lockWaitScopesMs`, `headWaitMs` | For a typed write: the wait for the shared lock (long only behind an operator change), for its scopes (behind other writes to the same group), and for the head (`store_meta`, the one point every write passes) |
 | `attempts`, `retried` | For a typed write: how many times it ran, and why it ran again: `scope` (it wrote outside what it held), `version` (a row changed meanwhile), `unique`, `deadlock`, `behind` |
 | `syncedRows` | Rows the typed tables took in from `store_rows` before answering (after an import, or writes by a build on `rows`) |
-| `reader` | For a list: `member:<groups>` (how many groups the person reads), `visitor` |
+| `reader` | For a list: `member:<groups>` (how many groups the person reads, with `READ_SCOPE=on`), `member` (unscoped, `READ_SCOPE` unset), `visitor` |
 | `vercelId` | Vercel's own request id (`x-vercel-id`), to find the same request in Vercel's request logs |
 | `commit`, `deployment`, `region`, `environment` | From `VERCEL_GIT_COMMIT_SHA` (else the build's commit), `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` (else `local`) |
 | `error` | For a 5xx or a store that failed: `name`, `message`, `stack`. Never the error object itself |
