@@ -48,7 +48,6 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 
 ### Seen and left open (screens)
 
-- No way to sign out inside the app (the owner, 2026-12-08): only `/sair` and the device list on `/entrar`. Wanted: an entry under the person's own menu, on the real API only.
 - A group address that does not exist renders a blank page instead of "not found"; the sign-in page's description still mentions email when only Google is offered.
 - At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch; the pelada header cuts its place on a phone.
 - An undated championship game can be started, as a secondary action.

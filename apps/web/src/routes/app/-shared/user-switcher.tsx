@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { UserRoundCog } from 'lucide-react'
+import { LogOut, UserRoundCog } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
@@ -58,13 +58,51 @@ function UserSwitcherSheet({
 }
 
 /**
+ * On the real API, the same two places hold the way out: `/sair` ends the
+ * session on the server and comes back to the sign-in page. A plain link,
+ * since that address is answered by the server, not by a screen. No question
+ * first: signing in again is the way back.
+ */
+function SignOut({ look, className }: { look: 'icon' | 'button'; className?: string }) {
+  const intl = useIntl()
+  const label = intl.formatMessage({ id: 'nav.signOut' })
+  if (look === 'icon') {
+    return (
+      <Tooltip label={label} side="right">
+        <a
+          href="/sair"
+          aria-label={label}
+          data-testid="nav-sign-out"
+          className={cn(
+            'flex size-11 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted hover:text-text',
+            className,
+          )}
+        >
+          <LogOut aria-hidden="true" className="size-5" />
+        </a>
+      </Tooltip>
+    )
+  }
+  return (
+    <a
+      href="/sair"
+      data-testid="you-sign-out"
+      className={cn(buttonClass({ variant: 'secondary' }), 'gap-2', className)}
+    >
+      <LogOut aria-hidden="true" className="size-4" />
+      {label}
+    </a>
+  )
+}
+
+/**
  * `icon` for the rail; `button` for the person's own screen, where phones
- * reach it. Absent when the prototype is off: there is a real sign-in then.
+ * reach it. The prototype switches persona here; the real API signs out.
  */
 export function UserSwitcher({ look, className }: { look: 'icon' | 'button'; className?: string }) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)
-  if (!prototypeEnabled) return null
+  if (!prototypeEnabled) return <SignOut look={look} {...(className === undefined ? {} : { className })} />
   const label = intl.formatMessage({ id: 'nav.switchUser' })
   function show() {
     setOpen(true)

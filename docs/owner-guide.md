@@ -22,9 +22,7 @@ No link needed: your account is already tied to your profile (Leonardo Lombardi,
 
 ## Signing out
 
-There is no button inside the app yet (on the roadmap). Until then:
-
-- This device: open `https://app-fut-beta.vercel.app/sair`.
+- This device: "Sair da conta", the icon at the foot of the side menu on a computer, or the button at the top of "Você" on a phone (or open `https://app-fut-beta.vercel.app/sair`).
 - Another device: open `https://app-fut-beta.vercel.app/entrar` while signed in; it lists
   every device signed in to your account, each with a way to end it.
 
