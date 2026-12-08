@@ -406,7 +406,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `AUTH_URL` | server | The public origin (`https://...`): emailed links and providers' return addresses are built on it, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Previews may leave it unset: `https://$VERCEL_URL`. |
 | `AUTH_TRUSTED_ORIGINS` | server | More origins, comma-separated, whose pages may write to `/api/auth` and `/api/account`. `AUTH_URL`'s origin is always trusted, and on a preview (`VERCEL_ENV=preview`) also its branch alias, `https://$VERCEL_BRANCH_URL`. |
 | `AUTH_IP_HEADERS` | server | Which request headers, comma-separated, name the caller's address for the per-caller limits. Unset = `x-forwarded-for`, which Vercel sets itself. Behind another proxy, the header it sets. |
-| `AUTH_TRUSTED_PROXIES` | server | The proxies (addresses or CIDR ranges, comma-separated) whose `x-forwarded-for` entries are skipped from the right to find the caller. Unset = none: the right-most entry is the caller, as on Vercel. |
+| `AUTH_TRUSTED_PROXIES` | server | The proxies (addresses or CIDR ranges, comma-separated) whose `x-forwarded-for` entries are skipped from the right; the first entry that is not one of them is the caller. Unset = only a header with one address is believed (Vercel's edge sends exactly one); a header with several counts as no address, and every such request shares one bucket per route (Better Auth's fallback, with a warn line). |
 | `AUTH_EMAILS_PER_HOUR`, `AUTH_EMAILS_PER_DAY` | server | The most sign-in emails the deployment sends in an hour and in a day, to every address together: `500` and `2000` unless set. Past it every ask gets the same answer as before and nothing is sent; a `warn` line `auth.emailCap` says so. Each address alone: 1 a minute, 5 an hour, 10 a day. |
 | `AUTH_COOKIE_DOMAIN` | server | A domain to share the session cookie across subdomains. Unset = the cookie stays on the host that set it. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | server | Resend, for sign-in emails; `EMAIL_FROM` on a domain verified there. Either unset = the email way in is hidden and refused (503 `noEmail`), except under `pnpm dev`, which writes the link to the log. |
@@ -762,8 +762,10 @@ neither is set by hand.
       (`/entrar/perfil`, which puts a claimed adult Player) or opens a claim link
       (`/entrar/vincular#secret`). **Who may make one**: an organizer (`roster.edit`) of the
       guest's *home group*, the group of its earliest membership (`joinedAt`): the one that added
-      it, or where it has been longest; a group someone made later and added the guest to never
-      qualifies. Or the operator. Hashed, single use, 7 days, refused for a minor (403) and for a
+      it, or where it has been longest; a group someone made later and added the guest to does
+      not qualify while an earlier membership stands. If the home group's organizers remove the
+      guest, the next earliest group becomes home (restoring the membership brings back its old
+      `joinedAt`, and with it the home); an outsider cannot cause that. Or the operator. Hashed, single use, 7 days, refused for a minor (403) and for a
       player that already has an account (409, unless the operator passes `--rebind`, which also
       ends the old account's sessions). When it is used, the age band and (for an organizer's
       link) the account kind are checked again before the link is spent. The operator's links
@@ -922,13 +924,16 @@ neither is set by hand.
     - npm dependencies in `apps/web/package.json` that belong to the server, added by package 6:
       `better-auth`, `@better-auth/core`, `@better-auth/drizzle-adapter` (1.7.29, exact).
     - Who the caller is, for the per-caller limits: `AUTH_IP_HEADERS` and `AUTH_TRUSTED_PROXIES`,
-      read in `authConfig()` only. Today Vercel's edge sets `x-forwarded-for` in front of the web
-      app; behind the web app's forward the API sees the web app's address unless the forward
-      passes the caller's on and these name it.
+      read in `authConfig()` only. Today Vercel's edge sets `x-forwarded-for` to the one caller's
+      address in front of the web app. Behind the web app's forward, the API sees a chain (caller,
+      then the web app) or the web app's address alone: `AUTH_TRUSTED_PROXIES` must name the web
+      app's egress, or every caller shares one limit.
     - The preview's branch alias (`VERCEL_BRANCH_URL`) is a trusted origin in `authConfig()`:
       the API on a preview must be told the web app's aliases the same way.
   - **Review answered** (an independent reader's findings, 1 HIGH, 3 MEDIUM, 9 LOW; commit
-    `15aebca`, then `main` merged in `cfd772c`). What changed is in the bullets above; in short:
+    `15aebca`, then `main` merged in `cfd772c`). A new migration, `20261208004846_email_sends_at`
+    (an index on `auth_email_sends.at`), must run before this deploys, or the API answers
+    `behind`. What changed is in the bullets above; in short:
     1. claim links only from an organizer of the guest's home group or the operator;
     2. links spent only by our POST (Origin checked), the signed-in address shown with a switch;
     3. the OIDC provider joins only for `OIDC_LINK_DOMAINS`;
@@ -941,8 +946,9 @@ neither is set by hand.
     10. `erro=sessao`; 11. `/sair` clears cookies on failure and keeps `signOutFailed`, a
     malformed session id is 400; 12. the preview's branch alias trusted; 13. accounts in the
     export. Outside the diff, `addPlayers` refuses a taken player or membership id (409).
-    - **Seen** on PGlite with the real build, stand-ins for Resend and an OIDC provider, before
-      and after the merge: the proof script, 65 checks plus 6 for `--rebind`, all passing. New
+    - **Seen** on PGlite with the real build, stand-ins for Resend and an OIDC provider; every
+      run below was made both before the merge and again on the merged build (`cfd772c`), all
+      passing: the proof script, 65 checks plus 6 for `--rebind`. New
       ones: a guest member of a group made his own group and added another guest of it
       (`createGroup`, `addExistingPlayer` both accepted), then was refused a claim link for that
       guest (404) while the guest's organizer got one; `GET /api/auth/magic-link/verify` 404, the
@@ -962,12 +968,18 @@ neither is set by hand.
       the name page names the address; at 375 the claim page names it, "Usar outra conta" signs
       out to `/entrar` with the secret in storage and `return-to` holding only the path, a
       second address signs in and comes back to the claim, confirming it lands on `/app/voce`
-      and forgets the secret.
+      and forgets the secret; the name and claim pages at 768, 1280 and 1920 too (merged
+      build). A returning person's sign-in through `/api/account/verify` keeps a `signIn`
+      `succeeded` event with the player as actor (2 of 2; the other 9 were new accounts).
     - **Not exercised**: `/sair` when Better Auth's sign-out fails (no way to make it fail from
-      outside), `AUTH_TRUSTED_PROXIES` and `AUTH_IP_HEADERS` set to other values, the daily
-      totals (only the hourly one was lowered), the preview's branch alias (no preview), the
-      new pages at 768, 1280 and 1920, and the first script after these changes (not measured
-      again; the client changes are in the sign-in step pages, which load on their own route).
+      outside), `AUTH_TRUSTED_PROXIES` and `AUTH_IP_HEADERS` set to other values (with neither,
+      a one-address header was limited per address: five asks then 429, and a two-address
+      header fell into the one shared bucket, as Better Auth's source says), the daily
+      totals (only the hourly one was lowered), the preview's branch alias (no preview), `Secure`
+      on `return-to` (no https run; every caller writes it from the page, where the default reads
+      the page's protocol), and the first script after these changes (not measured again: most
+      of the client change is in the sign-in step pages, which load on their own route, but
+      `wire.ts`, which is in the first script, gained a few bytes).
 
 ## Running it locally
 

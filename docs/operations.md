@@ -109,7 +109,8 @@ player in `actor` or `detail`. Neither ever holds an email address or a secret.
 
 The sign-in tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`,
 `auth_rate_limit`, `auth_claims`, `auth_email_sends`) belong to Better Auth and `account.ts`;
-read them, never write them by hand. An email address lives only in `auth_user`.
+read them, never write them by hand. In the database an email address lives only in
+`auth_user`; an export file holds them too (below), so it is kept like the database itself.
 
 `store_commands` gained `request_id` and `duration_ms` (from the request's arrival until the
 command was written, its commit excluded). Rows applied before package 2 have neither.
@@ -281,15 +282,18 @@ lives, so every restore uses one of the project's 10 branches for good.
 ## Export and import
 
 `node scripts/backend.mjs export --out store.ndjson` writes everything, one JSON record per
-line: the store's head, every row, the command log, the sessions (hashes only), and every
-uploaded file. It reads in pages and starts over if the store moved meanwhile, so the file is
+line: the store's head, every row, the command log, the old sessions (hashes only), the
+accounts (each one's email, name, player and the ids of its provider accounts; never a token),
+and every uploaded file. Better Auth's sessions, pending links and claim links are not in it:
+after an import everyone signs in again, and comes back to the same player. It reads in pages and starts over if the store moved meanwhile, so the file is
 one moment. It is the copy no vendor holds; `.github/workflows/export.yml` takes it nightly to
 a bucket once one is chosen (switch-over, step 9).
 
 `node scripts/backend.mjs import store.ndjson` loads it into an **empty, migrated** store
 (`seq` 0; anything else is refused with 409): a new Neon project, another provider's Postgres,
-a local PGlite folder. Sessions keep working there, uploads are there, and the store gets a new
-epoch. Moving providers is: migrate the new database, deploy a build against it, import, point
+a local PGlite folder. Accounts are there (people sign in again and are the same player),
+uploads are there, and the store gets a new epoch. An export of format 1 (before accounts)
+still loads. Moving providers is: migrate the new database, deploy a build against it, import, point
 the address at it.
 
 While an import runs nothing else writes: the store is marked, every command, upload and
