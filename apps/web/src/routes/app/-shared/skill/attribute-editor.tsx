@@ -1,14 +1,13 @@
 import {
   AttributeLink,
   attributesIn,
-  canKeepOverall,
   detailValue,
   editDetail,
-  editGroup,
   groupValue,
   groupsFor,
   neutralScore,
   overallOf,
+  setGroup,
   setOverall,
   simplifyGroup,
   skillScore,
@@ -29,16 +28,16 @@ import { setAttributes } from '@/lib/data'
 import { useSettled } from '../use-settled'
 import { AttributeHelp } from './attribute-info'
 
+/** A group's slider moves that group alone: never another one (architecture.md, attributes). */
 function GroupEditor({
   group,
   attributes,
-  position,
   link,
   onChange,
 }: {
   group: AttributeGroup
   attributes: Attributes
-  position: Position | undefined
+  /** For the details only: what a detail does to its group. */
   link: AttributeLink
   onChange: (control: string, edit: (from: Attributes) => Attributes) => void
 }) {
@@ -58,7 +57,7 @@ function GroupEditor({
             restAt={neutralScore}
             testId={`attribute-${group}`}
             onValueChange={(value) => {
-              onChange(group, (from) => editGroup(from, position, group, skillScore(value), link))
+              onChange(group, (from) => setGroup(from, group, skillScore(value)))
             }}
           />
         </div>
@@ -132,10 +131,7 @@ export function AttributeFields({
    * there means sliding to an end and back does not flatten the profile.
    */
   const [held, setHeld] = useState<{ control: string; from: Attributes; to: Attributes }>()
-  const [chosenLink, setLink] = useState<AttributeLink>('follow')
-  /* A goalkeeper's overall is one group: nothing else could keep it. */
-  const keepable = canKeepOverall(position)
-  const link = keepable ? chosenLink : 'follow'
+  const [link, setLink] = useState<AttributeLink>('follow')
 
   function change(control: string, edit: (from: Attributes) => Attributes): void {
     /* Attributes that changed since the last move (another edit) are where the hand starts. */
@@ -149,21 +145,19 @@ export function AttributeFields({
 
   return (
     <div className="flex flex-col gap-2" data-testid="attribute-editor">
-      {keepable ? (
-        <div data-testid="attribute-link">
-          <Segmented<AttributeLink>
-            label={intl.formatMessage({ id: 'attribute.link' })}
-            showLabel
-            help={intl.formatMessage({ id: 'attribute.link.help' })}
-            value={link}
-            onValueChange={setLink}
-            options={AttributeLink.options.map((value) => ({
-              value,
-              label: intl.formatMessage({ id: `attribute.link.${value}` }),
-            }))}
-          />
-        </div>
-      ) : null}
+      <div data-testid="attribute-link">
+        <Segmented<AttributeLink>
+          label={intl.formatMessage({ id: 'attribute.link' })}
+          showLabel
+          help={intl.formatMessage({ id: 'attribute.link.help' })}
+          value={link}
+          onValueChange={setLink}
+          options={AttributeLink.options.map((value) => ({
+            value,
+            label: intl.formatMessage({ id: `attribute.link.${value}` }),
+          }))}
+        />
+      </div>
       <div className="rounded-xl bg-surface-muted px-3 py-1">
         <Slider
           label={intl.formatMessage({ id: 'attribute.overall' })}
@@ -182,7 +176,6 @@ export function AttributeFields({
             key={group}
             group={group}
             attributes={attributes}
-            position={position}
             link={link}
             onChange={change}
           />

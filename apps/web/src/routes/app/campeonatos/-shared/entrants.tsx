@@ -19,8 +19,9 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { addPlayers, newId, useMemberships, usePlayers } from '@/lib/data'
+import { newId, useMemberships, usePlayers } from '@/lib/data'
 import { TeamColoursField } from '../../-shared/colours-editor'
+import { AddToGroupSheet } from '../../-shared/participants/add-to-group'
 import { ListToggle } from '../../-shared/participants/list-toggle'
 import { NameFilter, filterWords, nameMatches } from '../../-shared/participants/name-filter'
 import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/player-search'
@@ -228,7 +229,11 @@ export function PlayersField({
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState('')
   const [adding, setAdding] = useState('')
-  const [creating, setCreating] = useState(false)
+  /* The full add sheet, with the name typed in the search when it came from there. */
+  const [newcomer, setNewcomer] = useState<{ open: boolean; name: string }>({
+    open: false,
+    name: '',
+  })
   const [allOthers, setAllOthers] = useState(false)
   const chosen = useMemo(() => new Set(picked), [picked])
 
@@ -264,20 +269,6 @@ export function PlayersField({
   }
   function take(playerId: PlayerId): void {
     onChange(picked.filter((each) => each !== playerId))
-  }
-
-  /* Joining the group is saved at once and stays even if the championship is not created. */
-  async function create(name: string): Promise<boolean> {
-    const [firstName = name, ...rest] = name.split(/\s+/)
-    const lastName = rest.join(' ')
-    const added = await addPlayers({
-      groupId,
-      players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }],
-    })
-    const playerId = added?.[0]
-    if (playerId === undefined) return false
-    put(playerId)
-    return true
   }
 
   const words = filterWords(filter)
@@ -375,25 +366,18 @@ export function PlayersField({
             onPick={put}
             testId="championship-players-search"
           />
-          {typed === '' ? null : (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="self-start"
-              pending={creating}
-              data-testid="championship-players-new"
-              onClick={() => {
-                setCreating(true)
-                void create(typed).then((added) => {
-                  setCreating(false)
-                  if (added) setAdding('')
-                })
-              }}
-            >
-              <UserPlus aria-hidden="true" className="size-4" />
-              <FormattedMessage id="championship.new.playersNew" />
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start max-md:min-h-11"
+            data-testid="championship-players-new"
+            onClick={() => {
+              setNewcomer({ open: true, name: typed })
+            }}
+          >
+            <UserPlus aria-hidden="true" className="size-4" />
+            <FormattedMessage id="participants.addToGroup" />
+          </Button>
         </div>
       )}
 
@@ -452,6 +436,20 @@ export function PlayersField({
           </section>
         )}
       </div>
+      {/* Joining the group is saved at once and stays even if the championship is not created. */}
+      <AddToGroupSheet
+        groupId={groupId}
+        open={newcomer.open}
+        onOpenChange={(open) => {
+          setNewcomer({ ...newcomer, open })
+        }}
+        initialName={newcomer.name}
+        help={intl.formatMessage({ id: 'championship.new.playersAddHelp' })}
+        onAdded={(playerId) => {
+          setAdding('')
+          put(playerId)
+        }}
+      />
     </div>
   )
 }

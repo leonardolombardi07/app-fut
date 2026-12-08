@@ -4,7 +4,6 @@ import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import {
-  addPlayers,
   answerSession,
   setSessionDescription,
   useGroup,
@@ -280,25 +279,12 @@ function SessionDetail({ session }: { session: Session }) {
 
       {can('board.operate') && session.status !== 'cancelled' ? recording.sheets : null}
       <AddGuestSheet
+        groupId={groupId}
         open={guestOpen}
         onOpenChange={setGuestOpen}
-        onAdd={(guest) => {
-          /* Add the guest, then confirm them: two commands, the second only if the first held. */
-          void addPlayers({
-            groupId,
-            players: [
-              {
-                firstName: guest.firstName,
-                ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
-                ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-              },
-            ],
-          }).then((added) => {
-            const playerId = added?.[0]
-            if (playerId === undefined) return
-            setGuestOpen(false)
-            void answerSession({ sessionId, playerId, answer: 'in' })
-          })
+        onAdded={(playerId) => {
+          /* In the group first (the sheet), then on the list: the second only once the first held. */
+          void answerSession({ sessionId, playerId, answer: 'in' })
         }}
       />
     </SessionHub>

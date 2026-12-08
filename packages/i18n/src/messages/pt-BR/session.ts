@@ -118,13 +118,8 @@ export const session = {
   'session.manage.call': 'Pedir reforço na rede',
   'session.manage.called':
     'Reforço pedido · {count, plural, =0 {ninguém se candidatou} one {# candidato} other {# candidatos}}',
-  'session.addGuest.title': 'Adicionar jogador',
-  'session.addGuest.description': 'Entra na lista agora e cria o perfil depois, se quiser.',
-  'session.addGuest.name': 'Nome',
-  'session.addGuest.namePlaceholder': 'Como chamam na pelada',
-  'session.addGuest.goalkeeper': 'É goleiro',
-  'session.addGuest.submit': 'Adicionar e confirmar',
-  'session.addGuest.error': 'Digite um nome com pelo menos 2 letras.',
+  'session.addGuest.description':
+    'Quem você adicionar aqui entra no grupo e já fica confirmado nesta pelada. Busque quem já usa o app, ou cadastre alguém novo: só o nome basta, o resto pode ser completado depois.',
   'session.venue': '{venue} · {neighborhood}',
 
   'invite.kicker': 'Convite',

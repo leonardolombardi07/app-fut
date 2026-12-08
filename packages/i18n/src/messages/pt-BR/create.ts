@@ -21,7 +21,11 @@ export const create = {
   'create.player.role': 'Papel no grupo',
   'create.player.role.help':
     'Convidado joga quando é chamado. Membro faz parte do grupo de sempre. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
-  'create.player.sameName': 'Já tem {name} no grupo. Se for outra pessoa, diferencie pelo nome.',
+  'create.player.lookAlike.title': 'Já tem alguém parecido no grupo',
+  'create.player.lookAlike.confirm':
+    'Confira se não é alguém que já está no grupo. Se for outra pessoa, toque em Adicionar de novo.',
+  'create.player.lookAlike.use': 'Usar {name}',
+  'create.player.lookAlike.different': 'É outra pessoa',
   'create.player.attributes': 'Atributos',
   'create.player.attributes.help':
     'Opcional. Sem nota, o jogador entra sem avaliação e pode ser avaliado depois.',
@@ -29,7 +33,18 @@ export const create = {
   'create.player.playstyles.hint':
     'Opcional. Até {limit}: as mais comuns para a posição vêm primeiro, ou crie uma só deste jogador. Não entram na nota.',
   'create.player.more': 'Mais sobre o jogador',
-  'create.player.from': 'Começar a partir de um jogador',
+  'create.player.from': 'Começar a partir de',
+  'create.player.from.group': 'Um jogador do grupo',
+  'create.player.from.pro.option': 'Um profissional',
+  'create.player.from.member': 'Jogador do grupo',
+  'create.player.from.pro': 'Profissional',
+  'create.player.from.pro.help':
+    'Ninguém espera que o jogador seja um profissional: partir de um só ajuda a acertar a escala. Escolha quem joga parecido e abaixe o que for diferente. As notas são do EA FC 25.',
+  'create.player.pro.search': 'Buscar profissional',
+  'create.player.pro.search.placeholder': 'Nome do jogador',
+  'create.player.pro.positions': 'Posição',
+  'create.player.pro.allPositions': 'Todas',
+  'create.player.pro.none': 'Nenhum profissional com esse nome nessa posição.',
   'create.player.from.help':
     'Escolha alguém do grupo que joga parecido. Copiar tudo traz o jeito de jogar: posição, pé, talento e, para quem avalia, habilidades e atributos. Nome, foto, nascimento, altura, peso, país e time ficam de fora. Ou copie só uma parte, em cada seção.',
   'create.player.from.placeholder': 'Busque alguém parecido no grupo',
@@ -47,6 +62,12 @@ export const create = {
   'create.player.copied.details': 'Detalhes copiados de {name}.',
   'create.player.copied.playstyles': 'Habilidades copiadas de {name}.',
   'create.player.copied.attributes': 'Atributos copiados de {name}. Ajuste o que for diferente.',
+  'create.player.copied.attributesPosition':
+    'Atributos e posição copiados de {name}. Ajuste o que for diferente.',
+  'create.player.copied.pro':
+    'Atributos de {name} como ponto de partida. Ajuste o que for diferente.',
+  'create.player.copied.proPosition':
+    'Atributos e posição de {name} como ponto de partida. Ajuste o que for diferente.',
   'create.player.copy.overallAs': 'Geral como {position}',
   'create.player.copy.overallAll': 'Geral, sem posição',
   'create.player.copy.theirs': '{name}',
