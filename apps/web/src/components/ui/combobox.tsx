@@ -127,7 +127,7 @@ function Picker<Value extends string>({
 }
 
 /** The list, its search box and its sections: the same for one choice or several. */
-function Popup<Value extends string>({
+function Popup({
   grouped,
   searchLabel,
   testId,
@@ -171,7 +171,7 @@ function Popup<Value extends string>({
           </BaseCombobox.Empty>
           <BaseCombobox.List className="min-h-0 flex-1 scroll-popup overflow-y-auto overscroll-contain p-1 empty:hidden">
             {grouped
-              ? (section: Section<Value>) => (
+              ? (section: Section<string>) => (
                   <BaseCombobox.Group
                     key={section.value}
                     items={section.items}
@@ -183,13 +183,13 @@ function Popup<Value extends string>({
                       </BaseCombobox.GroupLabel>
                     )}
                     <BaseCombobox.Collection>
-                      {(option: ComboboxOption<Value>) => (
+                      {(option: ComboboxOption<string>) => (
                         <Item key={option.value} option={option} testId={testId} />
                       )}
                     </BaseCombobox.Collection>
                   </BaseCombobox.Group>
                 )
-              : (option: ComboboxOption<Value>) => (
+              : (option: ComboboxOption<string>) => (
                   <Item key={option.value} option={option} testId={testId} />
                 )}
           </BaseCombobox.List>
