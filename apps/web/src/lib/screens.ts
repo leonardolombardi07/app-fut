@@ -82,13 +82,17 @@ export const screenGroups: ScreenGroup[] = [
         path: realGroup,
         persona: 'macacos',
       },
-      ...['peladas', 'jogadores?vista=lista', 'jogadores?vista=tabela', 'jogadores?aba=geral', 'jogadores?aba=rankings'].map(
-        (area) => ({
-          title: `Real group: ${area}`,
-          path: `${realGroup}/${area}`,
-          persona: 'macacos' as const,
-        }),
-      ),
+      ...[
+        'peladas',
+        'jogadores?vista=lista',
+        'jogadores?vista=tabela',
+        'jogadores?aba=geral',
+        'jogadores?aba=rankings',
+      ].map((area) => ({
+        title: `Real group: ${area}`,
+        path: `${realGroup}/${area}`,
+        persona: 'macacos' as const,
+      })),
       ...['peladas', 'jogadores', 'caixa', 'campeonatos', 'jogadores?aba=geral'].map((area) => ({
         title: `Empty group: ${area}`,
         path: `${emptyGroup}/${area}`,
@@ -159,13 +163,23 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       {
-        title: 'Jogadores: Rankings as the leaders' boards',
+        title: "Jogadores: Rankings as the leaders' boards",
         path: `${group}/jogadores?aba=rankings&vista=lideres`,
         persona: 'organizer',
       },
       {
         title: 'Jogadores: Rankings as the list of one statistic',
         path: `${group}/jogadores?aba=rankings&vista=lista&ordem=assists`,
+        persona: 'player',
+      },
+      {
+        title: 'Quem subiu e quem caiu: everyone ranked by rise and fall (from the group home)',
+        path: `${group}/jogadores/evolucao`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Quem subiu e quem caiu: one detail over all time',
+        path: `${group}/jogadores/evolucao?periodo=tudo&atributo=finishing&lado=cairam`,
         persona: 'player',
       },
       {
@@ -385,7 +399,7 @@ export const screenGroups: ScreenGroup[] = [
       ...(
         [
           ['Rankings as the table', 'aba=rankings&vista=tabela'],
-          ['Rankings as the leaders' boards', 'aba=rankings&vista=lideres'],
+          ["Rankings as the leaders' boards", 'aba=rankings&vista=lideres'],
           ['Voce', 'aba=voce'],
           ['Mano a mano', 'aba=duelo'],
           ['Destaques', 'aba=destaques'],
