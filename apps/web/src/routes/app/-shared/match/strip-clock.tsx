@@ -24,7 +24,7 @@ export function StripClock({
     { silent: true },
   )
   const limit = useGoalLimit(match, events, { silent: true })
-  const reached = period === undefined ? limit.reached : undefined
+  const { reached } = limit
   return (
     <span
       className={cn(

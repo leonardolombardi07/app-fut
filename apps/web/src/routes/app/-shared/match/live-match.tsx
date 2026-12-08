@@ -195,13 +195,17 @@ export function LiveMatch({
   const extraGoals = scoringEvents(events).filter((event) => inExtraTime(event, events))
   const goldenScored = period?.goldenGoal === true && extraGoals.length > 0
   const shootoutScore = shootout?.score ?? shootout?.state?.scored
+  /* Whichever comes first, the clock or the goals. */
   const limit = useGoalLimit(match, events)
-  /* Whichever comes first, the clock or the goals; extra time and a shoot-out are past both. */
-  const reached = period === undefined && !shootout ? limit.reached : undefined
+  const reached = limit.reached
   const showsLimit = goalLimit !== undefined && (limit.target !== undefined || goalLimit.byRule)
   const [pending, setPending] = useState<Pending>()
   /* On a phone the scorer and the assist are each the whole screen; wider, chips under the goals. */
   const phone = usePhone()
+  /* What the full screen shows while it slides away, so it does not empty first. */
+  const [asked, setAsked] = useState<Pending>()
+  if (pending !== undefined && pending !== asked) setAsked(pending)
+  const shownGoal = pending ?? asked
   const [notice, setNotice] = useState('')
   const [carding, setCarding] = useState(false)
   const [lineupOf, setLineupOf] = useState<Side>()
@@ -601,28 +605,28 @@ export function LiveMatch({
             <PickScreen
               open={pending !== undefined}
               title={intl.formatMessage({
-                id: pending?.step === 'assist' ? 'play.assist.screen' : 'play.scorer.screen',
+                id: shownGoal?.step === 'assist' ? 'play.assist.screen' : 'play.scorer.screen',
               })}
               description={
-                pending === undefined
+                shownGoal === undefined
                   ? undefined
-                  : pending.step === 'assist'
+                  : shownGoal.step === 'assist'
                     ? intl.formatMessage(
                         { id: 'play.assist.screen.of' },
-                        { team: teamName(pending.team), name: nameOf(squad, pending.scorerId) },
+                        { team: teamName(shownGoal.team), name: nameOf(squad, shownGoal.scorerId) },
                       )
-                    : teamName(pending.team)
+                    : teamName(shownGoal.team)
               }
               people={
-                pending === undefined
+                shownGoal === undefined
                   ? []
-                  : pending.step === 'assist'
-                    ? peopleOf(pending.team).filter((id) => id !== pending.scorerId)
-                    : peopleOf(pending.team)
+                  : shownGoal.step === 'assist'
+                    ? peopleOf(shownGoal.team).filter((id) => id !== shownGoal.scorerId)
+                    : peopleOf(shownGoal.team)
               }
               squad={squad}
-              chosen={pending?.step === 'scorer' ? pending.scorerId : undefined}
-              testId={pending?.step === 'assist' ? 'assist-screen' : 'scorer-screen'}
+              chosen={shownGoal?.step === 'scorer' ? shownGoal.scorerId : undefined}
+              testId={shownGoal?.step === 'assist' ? 'assist-screen' : 'scorer-screen'}
               onPick={(playerId) => {
                 if (pending === undefined) return
                 if (pending.step === 'scorer') pickScorer(pending, playerId)
@@ -632,7 +636,7 @@ export function LiveMatch({
                 setPending(undefined)
               }}
               footer={
-                pending?.step === 'assist' ? (
+                shownGoal?.step === 'assist' ? (
                   <div className="grid grid-cols-2 gap-3">
                     <Button
                       variant="secondary"
@@ -642,9 +646,9 @@ export function LiveMatch({
                       onClick={() => {
                         setPending({
                           step: 'scorer',
-                          eventId: pending.eventId,
-                          team: pending.team,
-                          scorerId: pending.scorerId,
+                          eventId: shownGoal.eventId,
+                          team: shownGoal.team,
+                          scorerId: shownGoal.scorerId,
                         })
                       }}
                     >

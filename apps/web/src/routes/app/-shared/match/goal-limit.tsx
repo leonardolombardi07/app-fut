@@ -1,4 +1,6 @@
 import {
+  deciderOf,
+  extraTimeOf,
   goalLimitOf,
   goalLimitReached,
   maxGoalLimit,
@@ -22,7 +24,8 @@ const usual = [1, 2, 3, 4, 5, 6]
 /**
  * The number of goals a session match is played to and the side that reached
  * it. Reaching it sounds the horn once, as time running out does, and not on
- * a reload after it; an undone goal takes it back. `silent`: a second screen
+ * a reload after it; an undone goal takes it back. Never in extra time or a
+ * shoot-out. `silent`: a second screen
  * of the same match, whose pitch's own sounds it.
  */
 export function useGoalLimit(
@@ -32,7 +35,12 @@ export function useGoalLimit(
   { silent = false }: { silent?: boolean } = {},
 ): { target: number | undefined; reached: Side | undefined } {
   const target = match === undefined ? undefined : goalLimitOf(match)
-  const reached = match === undefined ? undefined : goalLimitReached(match, events)
+  /* Extra time and a shoot-out are past the clock and the goals alike. */
+  const past =
+    match === undefined ||
+    extraTimeOf(events) !== undefined ||
+    deciderOf(match, events)?.kind === 'shootout'
+  const reached = past ? undefined : goalLimitReached(match, events)
   const wasReached = useRef(reached !== undefined)
   useEffect(() => {
     /* The horn vibrates too. */

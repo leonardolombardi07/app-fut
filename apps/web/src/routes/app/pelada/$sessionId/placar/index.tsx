@@ -158,8 +158,7 @@ function Scoreboard({ session }: { session: Session }) {
   const standing = live ? deciderOf(live, events) : undefined
   const shootout = standing?.kind === 'shootout' ? standing : undefined
   const limit = useGoalLimit(live, events)
-  /* As on the board: extra time and a shoot-out are past the goal limit. */
-  const reached = period === undefined && !shootout ? limit.reached : undefined
+  const reached = limit.reached
   const result = shown ? matchResultOf(shown, events) : undefined
   const home = shown && sideStart(shown, events, 'home')
   const away = shown && sideStart(shown, events, 'away')

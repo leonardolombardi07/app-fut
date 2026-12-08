@@ -207,7 +207,10 @@ function NextMatchSetup({
                   sessionId: session.id,
                   ...matchUp.pair,
                   ...(place === undefined ? {} : { place }),
-                  ...(goals === undefined ? {} : { goalLimit: goals }),
+                  /* What the picker shows is what the match is played to: it says, the server need not guess. */
+                  ...(byRule === undefined
+                    ? {}
+                    : { goalLimit: goals === undefined ? byRule : goals }),
                 }).then((started) => {
                   if (started === undefined) setStarting(false)
                 })
@@ -269,7 +272,10 @@ function NextMatchSetup({
         matchUp={matchUp}
         squad={squad}
         bonds={bonds}
-        start={{ place, goalLimit: goals }}
+        start={{
+          place,
+          ...(byRule === undefined ? {} : { goalLimit: goals === undefined ? byRule : goals }),
+        }}
       />
     </>
   )
