@@ -43,9 +43,17 @@ type Championship = QueryResult<'championship'>
 /** Bumped when the picture's layout changes, so every championship gets a new image address. */
 const layoutVersion = 1
 
-/** Drawn and kept per instance; a picture's address names one version for ever. */
-const drawn = new Map<string, Promise<Uint8Array>>()
+/**
+ * Drawn and kept per instance, by address (`{id}/{version}.png`): an address
+ * names one version for ever, so a kept picture is right for it. Whether the
+ * championship is still shown is the API's to say, and a kept picture is
+ * served without asking only for a minute after the API last said so: a
+ * crawler fetching it again and again then costs one query a minute, and a
+ * championship taken down stops being drawn within that minute.
+ */
+const drawn = new Map<string, { png: Promise<Uint8Array>; confirmedAt: number }>()
 const keepDrawn = 64
+const trustDrawnFor = 60_000
 
 /** A championship's dates in words, on its own clock, as its pages show them. */
 function datesText(championship: Championship): string {
@@ -60,10 +68,7 @@ function datesText(championship: Championship): string {
     year: 'numeric',
     ...(whole ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
-  const range = format.formatRange(
-    localInstant(startsAt, timeZone),
-    localInstant(endsAt, timeZone),
-  )
+  const range = format.formatRange(localInstant(startsAt, timeZone), localInstant(endsAt, timeZone))
   /* Thin and narrow spaces are not in the scoreboard type. */
   return range.replace(/[\u2009\u202f]/g, ' ')
 }
@@ -129,12 +134,30 @@ export async function sessionLanding(address: string): Promise<SessionLanding> {
   return landing
 }
 
+function pictureResponse(bytes: Uint8Array): Response {
+  return new Response(Buffer.from(bytes), {
+    status: 200,
+    headers: {
+      'content-type': 'image/png',
+      'content-length': String(bytes.byteLength),
+      /* The address names one version, so the picture never changes under it. */
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  })
+}
+
 /** `/og/c/{id}/{version}.png`: the picture, or where its current version is. */
 export async function shareImageResponse(id: string, file: string): Promise<Response> {
+  const key = `${id}/${file}`
+  const kept = drawn.get(key)
+  if (kept !== undefined && Date.now() - kept.confirmedAt < trustDrawnFor) {
+    return pictureResponse(await kept.png)
+  }
   const asked = await askQuery('championship', { competition: id })
   /* By id only: the picture's address never changes with the championship's. */
   if (asked.kind !== 'answered' || asked.result.competitionId !== id) {
     const gone = asked.kind === 'answered' || asked.status === 404
+    if (gone) drawn.delete(key)
     return new Response(null, {
       status: gone ? 404 : 503,
       headers: { 'cache-control': gone ? 'public, max-age=60' : 'no-store' },
@@ -152,23 +175,16 @@ export async function shareImageResponse(id: string, file: string): Promise<Resp
       },
     })
   }
-  const key = `${id}/${version}`
-  let png = drawn.get(key)
-  if (png === undefined) {
+  let entry = drawn.get(key)
+  if (entry === undefined) {
     const { renderShareImage } = await import('./share-image')
-    png = renderShareImage(found)
-    drawn.set(key, png)
+    const png = renderShareImage(found)
+    entry = { png, confirmedAt: Date.now() }
+    drawn.set(key, entry)
     if (drawn.size > keepDrawn) drawn.delete(drawn.keys().next().value ?? key)
     png.catch(() => drawn.delete(key))
+  } else {
+    entry.confirmedAt = Date.now()
   }
-  const bytes = await png
-  return new Response(Buffer.from(bytes), {
-    status: 200,
-    headers: {
-      'content-type': 'image/png',
-      'content-length': String(bytes.byteLength),
-      /* The address names one version, so the picture never changes under it. */
-      'cache-control': 'public, max-age=31536000, immutable',
-    },
-  })
+  return pictureResponse(await entry.png)
 }

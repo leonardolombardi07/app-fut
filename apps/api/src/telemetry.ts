@@ -1,10 +1,11 @@
+import type { ReadableStreamReadResult } from 'node:stream/web'
 import { z } from 'zod'
 import { currentRequest, note } from './context'
 import { recentReports, recordEvent } from './events'
 
 /* Open to visitors too, so everything about it is bounded. */
 
-/** The biggest batch accepted, in characters of JSON. */
+/** The biggest batch accepted, in bytes of JSON. */
 const maxBody = 32_000
 /** Reports one client may have kept in ten minutes. */
 const perClient = 30
@@ -73,12 +74,52 @@ function answer(status: number): Response {
   return new Response(null, { status, headers: { 'cache-control': 'no-store' } })
 }
 
+/**
+ * Too big, and the body left unread: the connection is closed after the
+ * answer, or the caller (the web app's forward, a pool of kept connections)
+ * would send its next request on one that is about to close.
+ */
+function unread(): Response {
+  return new Response(null, {
+    status: 413,
+    headers: { 'cache-control': 'no-store', connection: 'close' },
+  })
+}
+
+/**
+ * The body as text, or null past `maxBody` bytes: read no further than that,
+ * whatever `content-length` says (the web app's forward does not pass it on).
+ */
+async function bodyWithin(request: Request): Promise<string | null> {
+  if (request.body === null) return ''
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    /* Chunks are typed loosely here: each is checked, not trusted. */
+    const step: ReadableStreamReadResult<unknown> = await reader.read()
+    if (step.done) break
+    const chunk = step.value
+    if (!(chunk instanceof Uint8Array)) {
+      await reader.cancel()
+      return null
+    }
+    size += chunk.byteLength
+    if (size > maxBody) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
 /** Anything wrong with a batch is refused without a word kept. */
 export async function receiveReports(request: Request, actor: string | null): Promise<Response> {
   const length = Number(request.headers.get('content-length') ?? 0)
-  if (length > maxBody) return answer(413)
-  const body = await request.text()
-  if (body.length > maxBody) return answer(413)
+  if (length > maxBody) return unread()
+  const body = await bodyWithin(request)
+  if (body === null) return unread()
   let parsed: unknown
   try {
     parsed = JSON.parse(body)

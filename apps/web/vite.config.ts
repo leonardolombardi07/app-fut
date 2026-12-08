@@ -41,6 +41,13 @@ function vercelFunctionEnvironment(): Record<string, string> {
   return api === undefined || api === '' ? {} : { API_URL: api }
 }
 
+/**
+ * Where the web app's Vercel functions run: beside the API's (`gru1`, written
+ * by `apps/api/scripts/build.mjs`) and its database, so a forwarded call
+ * crosses no ocean. In the build, not a dashboard setting someone must remember.
+ */
+const vercelRegions = ['gru1']
+
 export default defineConfig({
   server: { port: 3000 },
   define: {
@@ -52,7 +59,11 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     tanstackStart(),
-    nitro({ vercel: { functions: { environment: vercelFunctionEnvironment() } } }),
+    nitro({
+      vercel: {
+        functions: { environment: vercelFunctionEnvironment(), regions: vercelRegions },
+      },
+    }),
     // The React plugin must come after the Start plugin.
     viteReact(),
     babel({ presets: [compiler] }),

@@ -8,6 +8,7 @@
  *                                                     pending, rows writable (the release job);
  *                                                     asked through the web app's address,
  *                                                     also that the web app is that build
+ *                                                     and vouches for its visitors (forward)
  *   node scripts/backend.mjs setup                    make sure of the store's row, clear old events
  *                                                     (the tables are made by scripts/migrate.mjs)
  *   node scripts/backend.mjs person <first> [last]    add a person; prints their claim link: opened
@@ -57,6 +58,7 @@
  */
 
 import { Buffer } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { URLSearchParams } from 'node:url'
@@ -556,7 +558,9 @@ async function replayAction(file) {
 if (action === 'health') {
   let response
   try {
-    response = await fetch(`${site}/api/health`, { headers: passage })
+    /* A query of its own: an answer the CDN kept for someone else would say nothing of now. */
+    const fresh = new URLSearchParams({ fresh: randomUUID() })
+    response = await fetch(`${site}/api/health?${fresh}`, { headers: passage })
   } catch (error) {
     stop(`Could not reach ${site}: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -579,6 +583,10 @@ if (action === 'health') {
       web === '' || (passedBy !== '' && web.startsWith(passedBy))
         ? ''
         : `the web app is build ${passedBy || 'unknown'}, not ${web}`,
+      /* Without it every visitor shares one rate-limit count (apps/api/src/caller.ts). */
+      web === '' || said.forward === 'vouched'
+        ? ''
+        : `the API does not believe the web app's forward (forward is ${String(said.forward)}): FORWARD_SECRET differs between the two projects, is unset, or is under 32 characters`,
       said.status === expected ? '' : `status is ${String(said.status)}, not ${expected}`,
       /* The server reports twelve characters of the commit. */
       wanted === '' || (Boolean(said.commit) && wanted.startsWith(String(said.commit)))

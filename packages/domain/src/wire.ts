@@ -25,6 +25,15 @@ export const changeSeqHeader = 'x-change-seq'
 export const forwardSecretHeader = 'x-forward-secret'
 export const visitorAddressHeader = 'x-visitor-address'
 
+/**
+ * Sent by the web app's server on the named queries it asks while rendering
+ * a page (a link preview, the share picture), never on what it passes on
+ * for a browser. Believed only beside the secret: those queries count on a
+ * budget of their own, since a chat app's crawler renders many pages from
+ * few addresses.
+ */
+export const pageQueryHeader = 'x-page-query'
+
 /** `GET`, with `since`: which resources changed after that point. */
 export const changesPath = '/api/v1/changes'
 

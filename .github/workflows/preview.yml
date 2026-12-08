@@ -87,7 +87,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
 
-      - name: A database for this pull request, migrated
+      - name: A database for this pull request
         id: database
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
@@ -102,8 +102,16 @@ jobs:
           pooled=$(npx --yes neonctl@9.15.0 connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID" --pooled)
           echo "::add-mask::$direct"
           echo "::add-mask::$pooled"
-          DATABASE_URL_UNPOOLED="$direct" node apps/api/scripts/migrate.mjs
+          echo "direct=$direct" >> "$GITHUB_OUTPUT"
           echo "pooled=$pooled" >> "$GITHUB_OUTPUT"
+
+      # The pull request's own migrate.mjs runs here, so this step holds the branch's
+      # address and not NEON_API_KEY, which reaches every branch of the project.
+      - name: Migrate it
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ steps.database.outputs.direct }}
+        run: node apps/api/scripts/migrate.mjs
 
       # --- The API preview -----------------------------------------------------
 
@@ -123,6 +131,8 @@ jobs:
           PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
           POOLED: ${{ steps.database.outputs.pooled }}
         # AUTH_SECRET and FORWARD_SECRET are the API project's own Preview variables.
+        # Known limit: --env keeps DATABASE_URL in the deployment's settings as plain text,
+        # readable by anyone on the Vercel team (docs/operations.md, "Limits worth knowing").
         run: |
           url=$(npx --yes vercel@68.7.0 deploy --prebuilt --cwd apps/api --token="$VERCEL_TOKEN" \
             --env DATABASE_URL="$POOLED" \

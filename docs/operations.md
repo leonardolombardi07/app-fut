@@ -150,13 +150,25 @@ A prototype build (the default) reports nothing: there is no API.
 
 `GET /api/health` answers `{ status, store: { reachable, ms }, seq, epoch, migrations: { applied,
 expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writes, writable }, importing,
-commit, deployment, region, environment }`. No secret is in it. Point an uptime check at its
+forward, commit, deployment, region, environment }`. No secret is in it. Point an uptime check at its
 status code, through the web app's address: that one request proves both apps.
 
 The web app has no health of its own (it has no state). Every answer it passes on carries
 `x-web-commit`, its own build's commit, so `/api/health` asked through the web app says which
-web build and which API build answered. `backend.mjs health --web-commit <sha>` fails unless the
-web build is that one. With the web app's `API_URL` unset, or the API not answering, everything
+web build and which API build answered. `forward` says whether the API believed the web app's
+`FORWARD_SECRET` and the visitor's address with it: `vouched`, else `refused` (the secret is
+unset, under 32 characters or different on one side) or `noAddress`; `direct` when the request
+did not come through the web app. Asked through the web app it is never cached. `backend.mjs
+health --web-commit <sha>` (the release and preview gate) fails unless the web build is that one
+and `forward` is `vouched`; it asks with a query of its own (`?fresh=...`), so no answer the CDN
+kept stands in for its own. A refused secret also writes `caller.forwardRefused` (API, at most
+once a minute per instance) and a secret under 32 characters `forward.secretRefused` (web, the
+same): neither value is ever written.
+
+A forward that cannot reach the API, or gets no headers back within 15 s (2 min with a body to
+send first), answers 503 `unavailable` with the request id and writes `forward.failed`. A page
+that cannot ask the API (`/c`, `/p`, the share picture) writes `ask.unreachable`, and an answer
+this build cannot read (a newer API) `ask.unreadable`, then keeps the generic preview. With the web app's `API_URL` unset, or the API not answering, everything
 under `/api` answers 503 with the contract's error code `unavailable`.
 
 | `status` | Code | Meaning | Do |
@@ -358,6 +370,12 @@ in (by email, once Resend is set for previews), and the account becomes that pla
 on a preview needs `AUTH_SECRET` for Preview in the API's project ("Sign-in: what the owner sets
 up"). Open previews count against the 10 branches.
 
+Open a preview at its alias, never at the deployment address Vercel prints: the API preview
+trusts only `AUTH_URL`, the alias, so a sign-in or an agent's MCP connection started at the
+deployment address is refused as another origin, and the links in emails lead to the alias
+anyway. The deployment address is not added to `AUTH_TRUSTED_ORIGINS`: it is known only after
+the API preview is deployed, and trusting one more origin would buy nothing the alias lacks.
+
 Locally the same seed: start the API with `SEED_ALLOWED=1` on an empty migrated database,
 `node scripts/backend.mjs setup`, `node scripts/backend.mjs seed`.
 
@@ -383,6 +401,11 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   `dbMs`, `dbQueries`, `lockWaitMs` and `changeSeq` there as on PGlite.
 - A request refused because the database is behind its build (503 `behind`) is on stdout only:
   `store_events` lives in the database that is not ready.
+- A preview's database address is passed to its API preview with `vercel deploy --env`, so it
+  is kept in that deployment's settings in plain text, readable by anyone on the Vercel team. It
+  reaches one Neon branch of sample data, deleted when the pull request closes; a
+  branch-scoped Preview variable set by the workflow would keep it secret, at the price of one
+  more Vercel API call per push.
 - The two-project release, the previews' alias and `vercel deploy --prebuilt --env` have never
   run on Vercel (package 8 proved the apps on PGlite and Neon, not the workflows). Expect to
   check on the first run: `--cwd apps/api` against the API project's Root Directory, that
@@ -394,7 +417,10 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   what stop a flood.
 - The per-address limits (sign-in asks) know the visitor's address only from the web app's
   `x-visitor-address`, believed with `FORWARD_SECRET`; without that secret on both sides every
-  visitor through the web app shares one limit (`docs/backend.md`, "The caller's address").
+  visitor through the web app shares one limit (`docs/backend.md`, "The caller's address"); the
+  gate refuses a release in that state. The named queries the web app asks while rendering a
+  page count apart (`page:`, 300 a minute per caller), so a chat app's crawler keeps getting
+  previews.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
 
@@ -476,8 +502,9 @@ Step 8 is the one that changes how production is deployed.
    - Deployment Protection on for previews, and a "Protection Bypass for Automation" secret.
    Its production address (the `.vercel.app` one is enough; a domain such as `api.<domain>`
    if agents should see a stable one) is `API_PRODUCTION_URL` below.
-5. **Vercel: the web project** (the one that exists). Its functions' region São Paulo (`gru1`),
-   beside the API: every page and every `/api` call crosses from one to the other. Production: `VITE_PROTOTYPE` = `0`,
+5. **Vercel: the web project** (the one that exists). Its functions run in São Paulo (`gru1`),
+   beside the API: every page and every `/api` call crosses from one to the other. The build
+   writes the region into the function (`vite.config.ts`), which wins over the project setting. Production: `VITE_PROTOTYPE` = `0`,
    `VITE_SITE_URL`, `API_URL` (the API's production address) and `FORWARD_SECRET` (production's,
    **Sensitive**). Preview: `FORWARD_SECRET` (the previews') and `API_BYPASS_SECRET` (the API
    project's bypass secret), both **Sensitive**; `API_URL` is written into each preview's build.

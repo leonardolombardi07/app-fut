@@ -28,7 +28,7 @@ piece of it.
 ## Shape
 
 ```
-browser (TanStack DB collections, optimistic commands)                agents (MCP, bearer token)
+browser (TanStack DB collections, optimistic commands)                agents (MCP; bearer token later)
         |  same origin: /api/*, /sair, /entrar/pronto                    |  /api/mcp
         v                                                                |  (the API's own address,
    apps/web (pages; its server forwards, routes/api/$.ts)                |   or through the web app)
@@ -98,8 +98,9 @@ What the move makes true:
 - **The paths stay** (`/api/v1`, `/api/admin`, `/api/health`, `/api/auth`, `/api/mcp`). A
   browser keeps calling the web app's origin, which passes `/api/*` on to the API: cookies stay
   first-party, there is no CORS, and a preview's web talks to that preview's API. A client that
-  is not a browser on that origin (a native app, an agent) calls the API's own address with a
-  bearer token.
+  is not a browser on that origin (a native app, an agent) calls the API's own address. Its
+  own credential, a bearer token, is a seam today (`agentGrantOf` in `apps/api/src/channel.ts`
+  answers nobody): it signs someone in once OAuth for agents is built ("Agents").
 - **The prototype needs no API process**: `pnpm dev` and `pnpm check` with `VITE_PROTOTYPE`
   unset work with `apps/web` alone, as today.
 
@@ -145,6 +146,11 @@ What package 8 decided on the way:
   a caller of the API's own address (an agent); otherwise none. `withCaller` takes those headers
   off every request before any handler sees it and sets `x-caller-address`, the one header
   Better Auth (`ipAddressHeaders`) and `limit.ts` read. No caller can choose its address.
+  It also records how the request came (`vouched`, `refused`, `noAddress`, `direct`), which
+  `/api/health` reports as `forward` and the release gate requires to be `vouched`: a secret
+  the two sides do not share fails nothing else, it only puts every visitor in one count. The
+  web app's own page queries (`ask.ts`) are marked `x-page-query`, believed only when vouched,
+  and counted apart (`page:`, 300 a minute) so crawlers rendering link previews keep theirs.
   `AUTH_IP_HEADERS` and `AUTH_TRUSTED_PROXIES` are gone.
 - **`AUTH_URL` is required, and is the web app's address.** The API has no other way to know
   it, and the `VERCEL_URL` fallback would have been the API's own. A preview's API is given its
@@ -174,7 +180,7 @@ What package 8 decided on the way:
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
-| `actorOf(request)` in `session.ts` | Better Auth session cookie, or an agent's bearer token | the same, or an agent's OAuth token |
+| `actorOf(request)` in `session.ts` | Better Auth session cookie (an agent's bearer token is read and signs nobody in) | the same, or an agent's OAuth token |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
 | `caller.ts` | the caller's address, believed from the web app with `FORWARD_SECRET` | same, with the container's proxy |
@@ -1350,6 +1356,82 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     the 8 s timeout of `ask.ts` (a stopped API refuses at once, so only the fast failure was
     seen, and the API-down page only over HTTP, a 500 with the app's shell, not looked at in a
     browser); the web pages at 768 and 1920.
+  - **Review of package 8** (2026-12-08, an independent read of `2477861..49e3de3`: four
+    important findings, six minor, one question). Each was checked against the code first; all
+    held, and all are fixed:
+    1. A `FORWARD_SECRET` the API does not believe put every visitor in one count, silently.
+       `caller.ts` now decides how the request came (`direct`, `vouched` only with the right
+       secret **and** a valid address, `refused`, `noAddress`), `/api/health` says it as
+       `forward` (never cached when asked through the web app), and `backend.mjs health
+       --web-commit` (the release and preview gate) asks with a query of its own (`?fresh=`,
+       so no answer the CDN kept for a direct caller stands in) and fails unless it is
+       `vouched`. A wrong secret writes `caller.forwardRefused` (at most once a minute per
+       instance: the API's address is public), a web secret under 32 characters is not sent
+       and writes `forward.secretRefused`; neither line holds a value.
+    2. Link previews spent the visitor's anonymous 30 a minute. The web app's own page queries
+       (`ask.ts`) carry `x-page-query` (`pageQueryHeader` in `wire.ts`), believed only beside a
+       vouched forward, and count apart: `page:` per caller, 300 a minute. The forward strips the
+       header from what a browser sends, so a browser cannot claim the page budget. The share
+       picture now looks in its cache first: its key is the address (`{id}/{version}.png`), which
+       names one drawing for ever, so a kept picture is right for it; whether the championship
+       is still shown is the API's to say, so a kept picture is served without asking for one
+       minute after the API last confirmed it (a crawler fetching it again costs one query a
+       minute; a championship taken down stops within that minute).
+    3. The forward passes the visitor's `request.signal` (the visitor leaving ends the call to
+       the API, and is not logged) and gives the API 15 s to start answering (2 min with a body
+       to send first); after the headers nothing is cut, so streams and exports run on. A
+       failed forward writes `forward.failed` and answers 503 with the request id in the header
+       and the body (one is made when the browser sent none, and passed to the API too). `ask.ts`
+       writes `ask.unreachable` for `/c`, `/p` and the picture alike (logged where it is
+       thrown, so once).
+    4. The web functions' region was only a dashboard setting in `docs/operations.md`. It is
+       now `regions: ['gru1']` in the Nitro config (`vite.config.ts`), beside the API's. How the
+       web project is set today on Vercel could not be checked from here (no Vercel access in
+       this session); a function's own region wins over the project's, so it no longer matters.
+    5. `ask.ts` parses the answer with `safeParse`, and a body that is not JSON is caught too:
+       both are `refused` with 502 (never read as "not found") and write `ask.unreadable`.
+    6. Telemetry reads the body under a 32,000-byte cap whatever `content-length` says (the
+       forward drops it). Found while proving it: a 413 that leaves the body unread made the
+       API close that connection, and the web app's pool sent its next request on it ("other
+       side closed", a 503 for an unrelated command). The 413 now says `connection: close`.
+    7. A preview opened at its deployment address cannot sign in. Documented ("open the
+       alias", `docs/operations.md`, Previews) rather than trusted: the deployment address is
+       known only after the API preview is deployed, and sign-in links lead to the alias anyway.
+    8. `ask.ts` sends only `cookie`, `traceparent` and `user-agent` of the page's request (the
+       API reads nothing else on a query); the forward still passes everything on.
+    9. `preview.yml` runs the pull request's own `migrate.mjs` in a step of its own that holds
+       the branch's address and not `NEON_API_KEY`. The database address given with `vercel
+       deploy --env` stays plain text in the preview deployment's settings: written down as a
+       known limit (`docs/operations.md`), not fixed.
+    10. "a native app or an agent calls the API with a bearer token" now says the token is a
+        seam that signs nobody in until OAuth for agents; the seams table and the diagram too.
+    - **`addPlayers` and removed members**: the "id is taken" check did not see a removed
+      membership (kept apart, in the archive `restoreMember` reads), so a caller could take its
+      id and `restoreMember` would then put the old one back over the new. Fixed with
+      `refuseTakenIds`, and the same check added where it was missing: `createGroup` (also the
+      group id), `joinByInvite` (which could overwrite **any player's row**, one with an
+      account included, by naming its id: a signed-in person with an invite link),
+      `addExistingPlayer`, `inviteToGroup` and its answer, and a championship's guest
+      (`ensureGuest`). A separate commit.
+    - **Seen** on PGlite with production builds (the real web build, `VITE_PROTOTYPE=0`):
+      the review's proof 16 of 16 (health `vouched` and `no-store` through the web app,
+      `direct` and cached at the API, `refused` and the warning line for a forged secret,
+      `noAddress`; 40 renders of `/c` from one address all with the championship's preview;
+      a browser sending `x-page-query` itself limited at 30 of 35; the picture asking the API
+      once and then not at all for five more fetches; a 200 KB streamed telemetry body 413;
+      a removed member's id refused, the member still restorable; `joinByInvite` naming
+      `player-leo` refused and the player unchanged). A stand-in in the API's place, 12 of 12:
+      no answer, 503 after 15.2 s with the request id in header and body; an answer streaming
+      for 20 s whole; a visitor leaving after 2 s, nothing logged and the stand-in's connection
+      closed; `/c` given an unreadable answer, 200 with the generic preview and
+      `ask.unreadable`; the picture with no answer, 503 after 8.2 s and `ask.unreachable`. The
+      gate through three web apps on one API: the right secret passes, a different one fails
+      (`forward is refused`), a short one fails (`forward is direct`) with
+      `forward.secretRefused` in the web's log. A Vercel-preset web build: its one function,
+      `__server.func`, has `regions: ["gru1"]`.
+    - **Not exercised**: the workflow change (it has never run; a masked step output passing a
+      connection string to the next step is what the earlier version relied on too); the
+      region and the gate's `?fresh=` on Vercel's CDN; how the web project is set there today.
 
 ## Running it locally
 

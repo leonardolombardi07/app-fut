@@ -1,3 +1,4 @@
+import { forwardOf, type Forward } from './caller'
 import { note } from './context'
 import { within } from './events'
 import { migrationState } from './migrations'
@@ -12,7 +13,8 @@ import { upgrades } from './upgrades'
  * and the build belong together. For an uptime check, for a person asking
  * "is it up?", and for the release job, which lets a deployment stay only
  * when it says `current`. No secrets; cached for a few seconds, so a check
- * every second costs three queries every five.
+ * every second costs three queries every five. Asked through the web app, it
+ * is never cached: `forward` is about that one request.
  *
  * `status`:
  * - `current` (200): the database has exactly the migrations the build expects.
@@ -24,7 +26,11 @@ import { upgrades } from './upgrades'
  * Beside it: `upgrades.pending` (row upgrades of this build not yet run:
  * the build serves, the release is not finished) and `rows.writable` (false
  * when the store's rows are newer than this build reads, or while an import
- * is loading the store: it refuses writes).
+ * is loading the store: it refuses writes), and `forward` (`caller.ts`):
+ * `vouched` when the web app passed the request on with the right
+ * `FORWARD_SECRET` and the visitor's address, `direct` when it did not come
+ * through the web app; `refused` or `noAddress` mean every visitor shares
+ * one count, and the release gate fails on them.
  */
 
 /** Longer than this and the store counts as unreachable. */
@@ -37,8 +43,9 @@ function json(status: number, body: unknown, cache: string): Response {
   })
 }
 
-async function check(): Promise<Response> {
-  const build = deployment()
+async function check(forward: Forward): Promise<Response> {
+  const build = { ...deployment(), forward }
+  const cache = forward === 'direct' ? 'public, max-age=5, s-maxage=5' : 'no-store'
   let db: Database
   try {
     db = database()
@@ -88,7 +95,7 @@ async function check(): Promise<Response> {
         importing,
         ...build,
       },
-      'public, max-age=5, s-maxage=5',
+      cache,
     )
   } catch (error) {
     /* On stdout with the request; not in `store_events`, which lives in the store that failed. */
@@ -98,5 +105,5 @@ async function check(): Promise<Response> {
 }
 
 export function handleHealth(request: Request): Promise<Response> {
-  return observe(request, check)
+  return observe(request, () => check(forwardOf(request)))
 }
