@@ -54,17 +54,14 @@ export function addressKey(request: Request): string {
 
 /**
  * One more against a named count, kept per `unit` (a minute, an hour, a day)
- * in the same table: `who` is an address key or `all`. Answers the seconds to
- * wait when it is over `max`, else null. Used where a per-minute budget is
- * not the right shape: OAuth's registration, authorize and token endpoints
- * (`oauth.ts`), whose abuse is counted per address and in total.
+ * in the same table: `who` is an address key or `all`. Answers the count so
+ * far in this window and the seconds left in it.
  */
-export async function overCount(
+export async function countOne(
   name: string,
   who: string,
-  max: number,
   unit: 'minute' | 'hour' | 'day',
-): Promise<number | null> {
+): Promise<{ count: number; leftSeconds: number }> {
   const [record] = await database().query(
     `INSERT INTO store_limits (caller, window_start, count)
      VALUES ($1, date_trunc($2, now()), 1)
@@ -75,5 +72,22 @@ export async function overCount(
   )
   const count = Number(record?.count ?? 0)
   if (count === 1 && Math.random() < 0.05) await clearOld()
-  return count > max ? Math.max(1, Number(record?.left_seconds ?? 60)) : null
+  return { count, leftSeconds: Math.max(1, Number(record?.left_seconds ?? 60)) }
+}
+
+/**
+ * `countOne`, as a limit: the seconds to wait when it is over `max`, else
+ * null. Used where a per-minute budget is not the right shape: OAuth's
+ * registration, authorize and token endpoints (`oauth-http.ts`), counted per
+ * address. A total over everyone is never a limit there: anyone could spend
+ * it and shut everyone else out, so it is only logged.
+ */
+export async function overCount(
+  name: string,
+  who: string,
+  max: number,
+  unit: 'minute' | 'hour' | 'day',
+): Promise<number | null> {
+  const { count, leftSeconds } = await countOne(name, who, unit)
+  return count > max ? leftSeconds : null
 }

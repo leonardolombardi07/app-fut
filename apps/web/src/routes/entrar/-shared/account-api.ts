@@ -187,6 +187,8 @@ const AgentRequest = z.object({
   verifiedHost: z.string().nullable(),
   returnHost: z.string(),
   refusal: z.enum(['signedOut', 'noPlayer', 'minor']).nullable(),
+  /* What this account already let the client do; an older API leaves it out. */
+  granted: z.array(z.string()).default([]),
 })
 export type AgentRequest = z.infer<typeof AgentRequest>
 

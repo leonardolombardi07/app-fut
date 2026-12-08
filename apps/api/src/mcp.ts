@@ -580,7 +580,11 @@ async function answer(request: Request): Promise<Response> {
     const missing = call === null ? [] : missingScopes(grant, call.tool, call.args)
     if (missing.length > 0) {
       note({ outcome: 'forbidden', refusal: `Outside the grant: ${missing.join(' ')}` })
-      const wanted = [...new Set([...grant.scopes, ...missing])]
+      /* All it has and what it lacks: a client asking for exactly these keeps its refresh token. */
+      const wanted = [
+        ...new Set([...grant.scopes, ...missing]),
+        ...(grant.offline ? ['offline_access' as const] : []),
+      ]
       return rpcError(
         403,
         'This connection was not allowed to do this',

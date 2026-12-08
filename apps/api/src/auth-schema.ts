@@ -306,6 +306,8 @@ export const authOauthRefreshToken = pgTable(
     index('auth_oauth_refresh_token_session').on(table.sessionId),
     index('auth_oauth_refresh_token_user').on(table.userId),
     index('auth_oauth_refresh_token_code').on(table.authorizationCodeId),
+    /* Spent tokens are swept by age (`sweep` in `oauth-http.ts`). */
+    index('auth_oauth_refresh_token_expires').on(table.expiresAt),
   ],
 )
 
@@ -339,7 +341,7 @@ export const authOauthAccessToken = pgTable(
     index('auth_oauth_access_token_user').on(table.userId),
     index('auth_oauth_access_token_code').on(table.authorizationCodeId),
     index('auth_oauth_access_token_refresh').on(table.refreshId),
-    /* Spent tokens are cleared by age (`agents.ts`). */
+    /* Spent tokens are swept by age (`sweep` in `oauth-http.ts`). */
     index('auth_oauth_access_token_expires').on(table.expiresAt),
   ],
 )

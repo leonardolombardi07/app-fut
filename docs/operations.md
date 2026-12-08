@@ -77,7 +77,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing |
+| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
 | `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/api/account/landing` (what `/entrar/pronto` passes on), `/api/account/sign-out` (`/sair`); anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |

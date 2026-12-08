@@ -135,6 +135,7 @@ CREATE INDEX "auth_oauth_refresh_token_client" ON "auth_oauth_refresh_token" ("c
 CREATE INDEX "auth_oauth_refresh_token_session" ON "auth_oauth_refresh_token" ("session_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_refresh_token_user" ON "auth_oauth_refresh_token" ("user_id");--> statement-breakpoint
 CREATE INDEX "auth_oauth_refresh_token_code" ON "auth_oauth_refresh_token" ("authorization_code_id");--> statement-breakpoint
+CREATE INDEX "auth_oauth_refresh_token_expires" ON "auth_oauth_refresh_token" ("expires_at");--> statement-breakpoint
 ALTER TABLE "auth_oauth_access_token" ADD CONSTRAINT "auth_oauth_access_token_naGWi3hIwfxW_fkey" FOREIGN KEY ("client_id") REFERENCES "auth_oauth_client"("client_id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "auth_oauth_access_token" ADD CONSTRAINT "auth_oauth_access_token_session_id_auth_session_id_fkey" FOREIGN KEY ("session_id") REFERENCES "auth_session"("id") ON DELETE SET NULL;--> statement-breakpoint
 ALTER TABLE "auth_oauth_access_token" ADD CONSTRAINT "auth_oauth_access_token_user_id_auth_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth_user"("id") ON DELETE CASCADE;--> statement-breakpoint

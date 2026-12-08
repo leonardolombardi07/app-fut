@@ -15,6 +15,7 @@ import {
 } from '../entrar/-shared/account-api'
 import { Frame, Notice } from '../entrar/-shared/frame'
 import { SignedInAs } from '../entrar/-shared/signed-in-as'
+import { noFraming } from '../entrar/-shared/no-framing'
 
 /*
  * Consent for an assistant (an MCP client) that wants to act for the person
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/conectar/')({
     if (prototypeEnabled) throw redirect({ to: '/app' })
   },
   head: () => pageHead({ title: 'meta.agents.consent.title', hidden: true }),
+  headers: noFraming,
   ssr: false,
   component: Consent,
 })
@@ -134,9 +136,16 @@ function Ready({
   /* A request with no scope of ours gets the provider's default: say so honestly by listing reading. */
   const shown: Grantable[] = scopes.length === 0 ? ['read'] : scopes
   const offline = asked.includes('offline_access')
+  /*
+   * A step-up: the person already let this assistant in, and it now asks for
+   * more because a call needed it. Everything asked starts on, so Allow
+   * grants what was asked and the call can go through.
+   */
+  const stepUp =
+    request.granted.length > 0 && shown.some((scope) => !request.granted.includes(scope))
   const [granted, setGranted] = useState<ReadonlySet<Grantable>>(
-    /* Money, trust and deleting start off: the person turns them on (the conservative choice). */
-    () => new Set(shown.filter((scope) => scope !== 'sensitive')),
+    /* Otherwise money, trust and deleting start off: the person turns them on (the conservative choice). */
+    () => new Set(stepUp ? shown : shown.filter((scope) => scope !== 'sensitive')),
   )
   const [busy, setBusy] = useState<'allow' | 'refuse' | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -203,6 +212,11 @@ function Ready({
         </p>
       </div>
       {email === '' ? null : <SignedInAs email={email} />}
+      {stepUp ? (
+        <Notice tone="muted" testId="agent-consent-step-up">
+          <FormattedMessage id="agents.consent.stepUp" />
+        </Notice>
+      ) : null}
       <section className="flex flex-col gap-3" aria-label={canTitle}>
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold">{canTitle}</h2>

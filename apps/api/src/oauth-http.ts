@@ -1,7 +1,7 @@
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider'
 import { auth, authConfig } from './auth'
-import { note } from './context'
-import { addressKey, overCount } from './limit'
+import { describeError, note, writeLine } from './context'
+import { addressKey, countOne, overCount } from './limit'
 import { observe } from './observe'
 import { firstScopes, mcpPath, type AgentScope } from './oauth'
 import { accountOf } from './session'
@@ -76,7 +76,7 @@ function quoted(value: string): string {
  */
 export function challenge(
   request: Request,
-  scopes: readonly AgentScope[],
+  scopes: readonly (AgentScope | 'offline_access')[],
   error?: { code: 'invalid_token' | 'insufficient_scope'; description: string },
 ): Record<string, string> {
   const config = authConfig()
@@ -172,16 +172,17 @@ export function handleWellKnown(request: Request): Promise<Response> {
 /*
  * Limits, beside the provider's own per-address ones. A connector's backend
  * registers clients and trades codes for many people from few addresses, so
- * the per-address counts are generous and the totals are what bound abuse.
+ * the per-address counts are generous. Nothing counts everyone together as a
+ * limit: registration needs no account, so anyone could spend a shared
+ * budget and shut every other connector out. The total is logged instead
+ * (`oauth.registrations`, docs/operations.md), and what junk it leaves is
+ * swept (`sweepWhenDue`).
  */
 const registrationsPerAddressHour = 30
-const registrationsPerHour = 600
-const registrationsPerDay = 3000
+/** Each time the hour's total passes a multiple of this, one `warn` line says so. */
+const registrationsNoticedPerHour = 600
 const authorizesPerAddressMinute = 60
 const tokensPerAddressMinute = 600
-
-/** Clients nobody consented to and that hold no token, older than this, are deleted. */
-const unusedClientHours = 24
 
 function slowDown(seconds: number): Response {
   note({ outcome: 'limited' })
@@ -192,18 +193,80 @@ function slowDown(seconds: number): Response {
   )
 }
 
-/** A client nobody uses: registered a day ago or more, no grant, no token. A bounded delete. */
-async function expireUnusedClients(): Promise<void> {
-  await database().query(
+/** Counted, never refused: a line to alert on when registrations surge. */
+async function countRegistration(): Promise<void> {
+  const { count } = await countOne('register', 'all', 'hour')
+  if (count % registrationsNoticedPerHour === 0) {
+    writeLine({
+      level: 'warn',
+      event: 'oauth.registrations',
+      message: 'Client registrations this hour',
+      count,
+    })
+  }
+}
+
+/** Clients nobody consented to and that hold no token, older than this, are deleted. */
+const unusedClientHours = 24
+/** Spent tokens are kept this long past their expiry, then deleted. */
+const spentTokenHours = 24
+/** Rows one sweep deletes from each table at most: a sweep stays short, the next one goes on. */
+const sweepBatch = 1000
+
+/**
+ * Delete what nobody can use any more: access and refresh tokens a day past
+ * their expiry (a rotated or revoked refresh token is kept until then, so a
+ * replay of it is still caught and revokes its family), and clients of
+ * either kind (registered, or made from a metadata document) that nobody
+ * consented to and that hold no token, a day after they were made.
+ */
+async function sweep(): Promise<void> {
+  const db = database()
+  await db.query(
+    `DELETE FROM auth_oauth_access_token WHERE id IN (
+       SELECT id FROM auth_oauth_access_token
+       WHERE expires_at < now() - ($1::integer * interval '1 hour') LIMIT $2)`,
+    [spentTokenHours, sweepBatch],
+  )
+  await db.query(
+    `DELETE FROM auth_oauth_refresh_token WHERE id IN (
+       SELECT id FROM auth_oauth_refresh_token
+       WHERE expires_at < now() - ($1::integer * interval '1 hour') LIMIT $2)`,
+    [spentTokenHours, sweepBatch],
+  )
+  await db.query(
     `DELETE FROM auth_oauth_client WHERE id IN (
        SELECT c.id FROM auth_oauth_client c
        WHERE c.created_at < now() - ($1::integer * interval '1 hour')
          AND NOT EXISTS (SELECT 1 FROM auth_oauth_consent g WHERE g.client_id = c.client_id)
          AND NOT EXISTS (SELECT 1 FROM auth_oauth_refresh_token r WHERE r.client_id = c.client_id)
          AND NOT EXISTS (SELECT 1 FROM auth_oauth_access_token a WHERE a.client_id = c.client_id)
-       ORDER BY c.created_at LIMIT 200)`,
-    [unusedClientHours],
+       ORDER BY c.created_at LIMIT $2)`,
+    [unusedClientHours, sweepBatch],
   )
+}
+
+/** When this instance last asked whether a sweep is due. */
+let sweepAskedAt = 0
+
+/**
+ * Sweep at most once a minute across every instance (the first request of
+ * a minute wins, counted in `store_limits`), on OAuth traffic: registration,
+ * authorize and the token endpoint, which every connector calls at least
+ * hourly to refresh. It does not depend on registrations. There is no worker
+ * yet; when there is one, this becomes its job, every few minutes, and the
+ * call here goes (docs/backend.md, "Agents"). Never fails the request.
+ */
+async function sweepWhenDue(): Promise<void> {
+  const now = Date.now()
+  if (now - sweepAskedAt < 60_000) return
+  sweepAskedAt = now
+  try {
+    const { count } = await countOne('oauth-sweep', 'all', 'minute')
+    if (count === 1) await sweep()
+  } catch (error) {
+    writeLine({ level: 'error', event: 'oauth.sweep', ...describeError(error) })
+  }
 }
 
 /** A write from a page of this site: the cookie alone is not enough (as `account.ts`). */
@@ -240,13 +303,15 @@ export async function consentRefusalOf(request: Request): Promise<ConsentRefusal
 export async function guardOauth(request: Request, path: string): Promise<Response | undefined> {
   const { method } = request
   if (path === 'oauth2/register' && method === 'POST') {
-    const who = addressKey(request)
-    const wait =
-      (await overCount('register', who, registrationsPerAddressHour, 'hour')) ??
-      (await overCount('register', 'all', registrationsPerHour, 'hour')) ??
-      (await overCount('register', 'all', registrationsPerDay, 'day'))
+    const wait = await overCount(
+      'register',
+      addressKey(request),
+      registrationsPerAddressHour,
+      'hour',
+    )
     if (wait !== null) return slowDown(wait)
-    if (Math.random() < 0.1) await expireUnusedClients()
+    await countRegistration()
+    await sweepWhenDue()
     return undefined
   }
   if (path === 'oauth2/authorize' && method === 'GET') {
@@ -256,11 +321,27 @@ export async function guardOauth(request: Request, path: string): Promise<Respon
       authorizesPerAddressMinute,
       'minute',
     )
-    return wait === null ? undefined : slowDown(wait)
+    if (wait !== null) return slowDown(wait)
+    /*
+     * RFC 8707: the token names the MCP endpoint it is for, or `/api/mcp`
+     * refuses it. Without a resource the provider would issue a token that
+     * works nowhere, and the client would loop through sign-in for good.
+     */
+    if (!new URL(request.url).searchParams.has('resource')) {
+      note({ outcome: 'invalid' })
+      return json(400, {
+        error: 'invalid_target',
+        error_description: `resource is required: the MCP endpoint's address, ending in ${mcpPath}`,
+      })
+    }
+    await sweepWhenDue()
+    return undefined
   }
   if (path === 'oauth2/token' && method === 'POST') {
     const wait = await overCount('token', addressKey(request), tokensPerAddressMinute, 'minute')
-    return wait === null ? undefined : slowDown(wait)
+    if (wait !== null) return slowDown(wait)
+    await sweepWhenDue()
+    return undefined
   }
   if (path === 'oauth2/consent') {
     if (method !== 'POST' || !sameOrigin(request)) {

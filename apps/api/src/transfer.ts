@@ -502,7 +502,12 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
           `INSERT INTO auth_oauth_client
            SELECT * FROM json_populate_recordset(null::auth_oauth_client, ($1::text)::json)
            ON CONFLICT DO NOTHING`,
-          [JSON.stringify(grants.map((grant) => grant.client))],
+          /*
+           * Without its owner: `user_id` is the account that registered it
+           * while signed in (none of the ways this app registers), and that
+           * account may come in a later page, which would break the key.
+           */
+          [JSON.stringify(grants.map((grant) => ({ ...grant.client, user_id: null })))],
         )
         await tx.query(
           `INSERT INTO auth_oauth_consent

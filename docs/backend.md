@@ -66,7 +66,8 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   one declared list (`declaredProviders`); a way without its secrets is neither shown nor
   accepted. An account meets a player by saying a name (a new player) or by a claim link an
   organizer or the operator made (an existing one, through `claimProfile`); never by an email.
-  `actorOf(request)` reads the session and answers its player. OAuth for agents is still open.
+  `actorOf(request)` reads the session and answers its player. On `/api/mcp` an agent signs in
+  with an OAuth access token instead (`agentGrantOf`, "Agents").
 - **Realtime**: **interim**. The client polls `GET /api/v1/changes?since=` (resource names, never
   data) and reads the changed lists again. Replaced by synced shapes (Electric) for members.
 - **Public reads** (`public-view.ts`): a visitor without a session reads one championship, named in
@@ -98,9 +99,9 @@ What the move makes true:
 - **The paths stay** (`/api/v1`, `/api/admin`, `/api/health`, `/api/auth`, `/api/mcp`). A
   browser keeps calling the web app's origin, which passes `/api/*` on to the API: cookies stay
   first-party, there is no CORS, and a preview's web talks to that preview's API. A client that
-  is not a browser on that origin (a native app, an agent) calls the API's own address. Its
-  own credential, a bearer token, is a seam today (`agentGrantOf` in `apps/api/src/channel.ts`
-  answers nobody): it signs someone in once OAuth for agents is built ("Agents").
+  is not a browser on that origin (a native app, an agent) calls the API's own address. An
+  agent's credential is an OAuth access token on `/api/mcp` only (`agentGrantOf` in
+  `apps/api/src/channel.ts`, "Agents"); on `/api/v1` a bearer token signs nobody in.
 - **The prototype needs no API process**: `pnpm dev` and `pnpm check` with `VITE_PROTOTYPE`
   unset work with `apps/web` alone, as today.
 
@@ -514,18 +515,36 @@ through the agent channel.
     passes `/.well-known/*` on); the bare paths answer too, for older clients.
   - **Discovery.** `/api/mcp` without a good token answers 401 with
     `WWW-Authenticate: Bearer resource_metadata="...", scope="read write"`; a token that lacks a
-    scope a call needs gets 403 `insufficient_scope` naming the scopes to ask for (step-up).
+    scope a call needs gets 403 `insufficient_scope` naming the scopes to ask for (step-up):
+    what the grant has, what the call lacks, and `offline_access` when the grant had it, so a
+    client asking for exactly those keeps its refresh token.
   - **Clients.** A Client ID Metadata Document (an `https` URL as `client_id`; what the
     specification prefers and what Claude and ChatGPT try first), fetched by the provider with
     private addresses refused and no redirect followed; or dynamic registration (RFC 7591,
-    deprecated by the specification, kept for older clients). Both make public clients with
-    PKCE (S256 required). Registration is limited in `store_limits`: 30 an hour per address,
-    600 an hour and 3000 a day in all; a client nobody consented to and that holds no token is
-    deleted after a day (checked on one registration in ten).
+    deprecated by the specification, kept for older clients). PKCE (S256) is required of both.
+    A metadata document's client is public; a registered one is public only when it asks for
+    `token_endpoint_auth_method: none`, else the provider issues it a secret and it
+    authenticates with `client_secret_basic` (the default of RFC 7591), PKCE still required.
+    New clients are counted per address in `store_limits`: 30 registrations an hour, and 20
+    clients from new metadata documents an hour per address of the browser that brings them,
+    50 a day per host serving the documents (fetching again for a known client is not
+    counted). Nothing counts everyone together as a limit (anyone could spend it and shut every
+    connector out): the hour's total of registrations is logged instead, one `warn` line
+    `oauth.registrations` each time it passes a multiple of 600 (docs/operations.md).
+  - **Sweep.** A client of either kind that nobody consented to and that holds no token is
+    deleted a day after it was made; access and refresh tokens a day after they expire (a
+    rotated or revoked refresh token is kept until then, so its replay still revokes the
+    family). At most 1000 rows a table a run, at most once a minute across every instance (the
+    first OAuth request of a minute, counted in `store_limits`), run on registration,
+    authorize and the token endpoint, whatever the registrations do. There is no worker yet:
+    when there is one, this is its job (every few minutes) and the call on requests goes.
+    A failure is an `error` line `oauth.sweep` and never fails the request.
   - **Tokens.** Opaque, stored hashed (`auth_oauth_access_token`, `auth_oauth_refresh_token`),
     prefixed `ag_at_` and `ag_rt_` for secret scanners; access for an hour; checked on every call
     by hash, so revoking is immediate. A token must name this API's MCP endpoint as its audience
-    (RFC 8707 `resource`); one with none is refused. Refresh tokens rotate; a rotated one used
+    (RFC 8707 `resource`). An authorize request without `resource` is refused at once (400
+    `invalid_target`), so no token naming nothing is issued and a client cannot loop through
+    sign-in; a token for the other address is 401 `invalid_token`. Refresh tokens rotate; a rotated one used
     again revokes the family. Only `offline_access` gets a refresh token. A token is tied to
     the browser session it was given from: when that session ends (signing out at `/sair`, or
     "Encerrar" in the device list, which deletes the session itself and so ends the tokens
@@ -542,7 +561,11 @@ through the agent channel.
     a refresh token. Enforced twice: by the tool before it runs (403 `insufficient_scope`, or a
     tool error naming the missing scope) and inside `applyCommand` by the command's flags. A
     connector first asks for `read write`; `sensitive` comes by step-up when a call needs it,
-    and the person sees it as its own switch, with a warning, off until they turn it on.
+    and the person sees it as its own switch, with a warning. Asked for in a first request it
+    starts off; asked for in a step-up (the account already allowed this client, and the
+    client now asks for more) everything asked starts on, with a line saying the assistant
+    tried something that needs it, so Allow grants what was asked and the call is not
+    challenged again. The person can still turn it off.
   - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
     a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
     grant made before an account became a minor's stops too. Guests may grant; the agent then
@@ -553,7 +576,10 @@ through the agent channel.
     which account. The answer is a `POST` from that page only (Origin checked like
     `account.ts`), bound to the signed-in person and to the provider's signed copy of the
     request. Not signed in: `/conectar/entrar` keeps the request in a cookie of its own and
-    sends the person through `/entrar`, then back to authorize.
+    sends the person through `/entrar`, then back to authorize. `/conectar` and the `/entrar`
+    pages answer `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`
+    (route `headers`, `noFraming`): never framed by another site. Not reachable today (the
+    cookie is `SameSite=Lax`, so a framed page is signed out); defence in depth.
   - **Taking it back.** `/entrar` lists the connected assistants; "Desconectar" deletes the
     consent and every token the client holds for that account. The client can also revoke its
     own tokens (RFC 7009).
@@ -1593,6 +1619,34 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     this branch was cut (wave 18): it passes once this branch takes `main` in.
     `git merge-tree` with `main`: no conflict; `main` added no migration and did not touch
     `transfer.ts`, so `exportFormat` 3 is free.
+  - **Review fixes** (an independent review of `80a9732..32f9319`; one important finding, six
+    minor, each checked against the code first; all held):
+    - Registration had a total over everyone (600 an hour, 3000 a day) that anyone could fill
+      and so shut every connector out. Now counted per address only; the total is a logged
+      line (`oauth.registrations`), not a wall.
+    - Nothing deleted spent tokens, unused clients went only on one registration in ten, and
+      clients made from metadata documents (an anonymous authorize can make one) were outside
+      every cap. Now: a sweep at most once a minute on OAuth traffic (the worker's job once
+      there is one), an index on `auth_oauth_refresh_token.expires_at` (added to this branch's
+      one migration, still unmerged), and new metadata-document clients counted per address and
+      per host. The connected list's "last used" also reads refresh tokens, since spent access
+      tokens now go.
+    - Step-up lost `offline_access` (the grant's scopes were filtered to the three agent
+      scopes) and could loop (`sensitive` started off on the consent page). The challenge keeps
+      `offline_access` when the grant had it; the agent-request answer gains `granted` (what
+      this account already allowed the client), and on a step-up the page starts what was asked
+      on and says why.
+    - An authorize request without `resource` got a token naming nothing, then a 401 challenge
+      at `/api/mcp`, so the client looped through sign-in. Refused at authorize now (400
+      `invalid_target`).
+    - Import inserted a client with its `user_id`, which may name an account in a later page:
+      the foreign key would abort the import. Imported without it (null; no way this app
+      registers sets it).
+    - `frame-ancestors 'none'` and `X-Frame-Options: DENY` on `/conectar` and `/entrar`.
+    - This document said OAuth for agents was open, that `agentGrantOf` answered nobody, and
+      that both ways to register made public clients.
+    - `main` merged in (`afcbff2`: wave 18 and 19, the dev-server fix in
+      `apps/web/vite/server-bytes.ts`, the workflow fixes): no conflict.
 
 ## Running it locally
 

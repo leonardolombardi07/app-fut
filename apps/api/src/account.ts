@@ -489,8 +489,12 @@ function isoOf(value: unknown): string | null {
 async function listAgents(account: Account): Promise<Response> {
   const records = await database().query(
     `SELECT g.id, g.client_id, g.scopes, g.created_at, c.name, c.redirect_uris,
-            (SELECT max(a.created_at) FROM auth_oauth_access_token a
-             WHERE a.client_id = g.client_id AND a.user_id = g.user_id) AS last_token_at
+            /* Refresh tokens too: spent access tokens are swept a day after they expire (`oauth-http.ts`). */
+            GREATEST(
+              (SELECT max(a.created_at) FROM auth_oauth_access_token a
+               WHERE a.client_id = g.client_id AND a.user_id = g.user_id),
+              (SELECT max(r.created_at) FROM auth_oauth_refresh_token r
+               WHERE r.client_id = g.client_id AND r.user_id = g.user_id)) AS last_token_at
      FROM auth_oauth_consent g JOIN auth_oauth_client c ON c.client_id = g.client_id
      WHERE g.user_id = $1 ORDER BY g.created_at DESC LIMIT 50`,
     [account.userId],
@@ -571,11 +575,21 @@ async function agentRequest(request: Request, url: URL): Promise<Response> {
         : null
       : null
   if (returnHost === null) throw new Refused('notFound')
+  /* What this person already let the client do: a request for more is a step-up, asked for a call that needs it. */
+  const account = await accountOf(request)
+  const [consent] =
+    account === null
+      ? []
+      : await database().query(
+          `SELECT scopes FROM auth_oauth_consent WHERE user_id = $1 AND client_id = $2 LIMIT 1`,
+          [account.userId, input.data.client_id],
+        )
   return json(200, {
     name: (textOrNull(client, 'name') ?? '').slice(0, 80),
     verifiedHost: verifiedHostOf(input.data.client_id),
     returnHost,
     refusal: await consentRefusalOf(request),
+    granted: consent === undefined ? [] : scopesOf(consent.scopes),
   })
 }
 

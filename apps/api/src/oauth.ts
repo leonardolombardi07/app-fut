@@ -8,6 +8,8 @@ import {
 } from '@better-auth/oauth-provider'
 import { createAuthEndpoint } from 'better-auth/api'
 import { z } from 'zod'
+import { addressKey, overCount } from './limit'
+import { database } from './sql'
 
 /*
  * OAuth for agents (docs/backend.md, "Agents"): this API is an OAuth 2.1
@@ -34,9 +36,12 @@ import { z } from 'zod'
  * - **Ways to register**: a Client ID Metadata Document (what the MCP
  *   specification of 2026-07-28 prefers, and what Claude and ChatGPT use
  *   first) and dynamic registration (RFC 7591, deprecated by that revision
- *   but still how older clients connect). Both make a public client with
- *   PKCE. Registration is counted per address and in total (`guardOauth`),
- *   and a client nobody consented to is deleted after a day.
+ *   but still how older clients connect). PKCE is required of both. A
+ *   metadata document's client is public (no secret); a registered one is
+ *   public when it asks for `token_endpoint_auth_method: none`, else the
+ *   provider issues it a secret (`client_secret_basic`). New clients are
+ *   counted per address (`guardOauth`, `metadataClientAllowed`), and one
+ *   nobody consented to is swept after a day (`oauth-http.ts`).
  */
 
 /** What a person may grant an agent, as the consent page and the metadata name them. */
@@ -116,7 +121,7 @@ export function providerOptions(config: AgentConfig): OAuthOptions<Scope[]> {
     /*
      * Its own limits, in the database like the rest of Better Auth's. Sized
      * for connectors' backends, which call from few addresses for all their
-     * people: `guardOauth` holds the totals that bound abuse.
+     * people: `guardOauth` adds the app's own counts.
      */
     rateLimit: {
       register: { window: 60, max: 60 },
@@ -130,6 +135,38 @@ export function providerOptions(config: AgentConfig): OAuthOptions<Scope[]> {
   }
 }
 
+/** New clients from metadata documents: per address of the browser that brings them, and per host that serves them. */
+const metadataClientsPerAddressHour = 20
+const metadataClientsPerHostDay = 50
+
+/**
+ * Whether to fetch a metadata document. A client made from one is created
+ * by an anonymous `GET` of authorize, so new ones are bounded like
+ * registrations: per address, and per host serving the documents (a host
+ * spending its own budget shuts out nobody else; a real connector has one
+ * document). Fetching again for a client already known is never counted.
+ * Unused ones are swept with the rest (`oauth-http.ts`).
+ */
+async function metadataClientAllowed(
+  clientIdUrl: string,
+  context: { request?: Request | undefined },
+): Promise<boolean> {
+  const [known] = await database().query('SELECT 1 FROM auth_oauth_client WHERE client_id = $1', [
+    clientIdUrl,
+  ])
+  if (known !== undefined) return true
+  const who = context.request === undefined ? 'unknown' : addressKey(context.request)
+  return (
+    (await overCount('metadata-client', who, metadataClientsPerAddressHour, 'hour')) === null &&
+    (await overCount(
+      'metadata-client-host',
+      new URL(clientIdUrl).host,
+      metadataClientsPerHostDay,
+      'day',
+    )) === null
+  )
+}
+
 /** The provider and its companions, for `auth.ts`. */
 export function agentPlugins(options: OAuthOptions<Scope[]>) {
   return [
@@ -138,6 +175,7 @@ export function agentPlugins(options: OAuthOptions<Scope[]>) {
       /* Resolves once, refuses private addresses, pins the connection, follows no redirect. */
       fetchClientMetadataResource,
       metadataProfile: 'mcp-2026-07-28',
+      isMetadataDocumentUrlAllowed: metadataClientAllowed,
     }),
     agentTokens(options),
   ] as const

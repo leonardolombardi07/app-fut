@@ -50,6 +50,8 @@ export type AgentGrant = {
   /** The OAuth client's id, for a log line and for taking the grant back. */
   clientId: string
   scopes: readonly AgentScope[]
+  /** Whether the grant carries a refresh token (`offline_access`): a step-up asks for it again. */
+  offline: boolean
 }
 
 /** Why a bearer token signs nobody in: said in the challenge and on the request line. */
@@ -110,6 +112,7 @@ export async function agentGrantOf(
       client: grantClient(textOrNull(found, 'name'), checked.clientId),
       clientId: checked.clientId,
       scopes: agentScopes.filter((scope) => checked.scopes.includes(scope)),
+      offline: checked.scopes.includes('offline_access'),
     },
   }
 }
