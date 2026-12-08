@@ -79,7 +79,8 @@ export function NavPreview({
     /* The card mounts on open: wait a frame for its links. */
     window.requestAnimationFrame(() => {
       const links = linksIn(popup.current)
-      const target = which === 'first' ? links[0] : links.at(-1)
+      /* A menu still loading has no links yet: the card itself takes focus, and ArrowDown finds them. */
+      const target = (which === 'first' ? links[0] : links.at(-1)) ?? popup.current
       target?.focus()
     })
   }
@@ -179,7 +180,13 @@ export function NavPreview({
           <PreviewCard.Popup
             ref={popup}
             data-testid="nav-preview"
+            tabIndex={-1}
             onKeyDown={onPopupKeyDown}
+            /* A link chosen in it leads away: the card is not left over the next screen. */
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('a[href]') !== null)
+                setOpen(false)
+            }}
             onBlur={(event) => {
               const next = event.relatedTarget
               if (next === null) return

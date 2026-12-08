@@ -267,6 +267,8 @@ export function BottomNav({
           rail.open && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
           placeClass[item.place],
           expand && 'pointer-coarse:md:pr-11',
+          /* A finger holds it to open its card: no callout or selection on the way. */
+          preview !== undefined && 'pointer-coarse:md:drag-source',
           className,
         )}
         {...(item.onClick === undefined ? {} : { onClick: item.onClick })}

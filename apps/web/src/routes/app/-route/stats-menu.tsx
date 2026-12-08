@@ -45,7 +45,7 @@ export function StatsMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: P
           className={rowClass}
         >
           <ArrowUpDown aria-hidden="true" className={iconClass} />
-          <FormattedMessage id="moves.title" />
+          <FormattedMessage id="nav.card.roster.moves" />
         </Link>
       </li>
     </ul>
