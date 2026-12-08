@@ -69,9 +69,7 @@ export function CourtSplitPreview({
               const person = squad.byId.get(playerId)
               return (
                 <li key={playerId} className="flex min-h-11 items-center gap-2">
-                  {person === undefined ? null : (
-                    <PlayerAvatar player={person.player} size="sm" />
-                  )}
+                  {person === undefined ? null : <PlayerAvatar player={person.player} size="sm" />}
                   <span className="min-w-0 flex-1 truncate">
                     {person?.name ?? intl.formatMessage({ id: 'wrap.split.leftOut.unknown' })}
                   </span>

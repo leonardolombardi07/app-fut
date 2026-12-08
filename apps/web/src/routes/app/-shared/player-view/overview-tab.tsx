@@ -152,9 +152,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
         <Fact label={intl.formatMessage({ id: 'profile.fact.otherPositions' })}>
           {others.length === 0
             ? unknownValue
-            : others.map((position) => (
-                <PositionAbbreviation key={position} position={position} />
-              ))}
+            : others.map((position) => <PositionAbbreviation key={position} position={position} />)}
         </Fact>
         {membership ? (
           <>
