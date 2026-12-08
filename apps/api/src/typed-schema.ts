@@ -11,13 +11,7 @@ import {
   uniqueIndex,
   type AnyPgColumnBuilder,
 } from 'drizzle-orm/pg-core'
-import {
-  processedTable,
-  removedTable,
-  tables,
-  type Derived,
-  type TableSpec,
-} from './typed-tables'
+import { processedTable, removedTable, tables, type Derived, type TableSpec } from './typed-tables'
 
 /*
  * The typed store's tables (docs/backend.md, "Typed store"), declared from
@@ -72,7 +66,9 @@ function tombstoneCheck(name: string) {
 
 export const players = pgTable('players', frame(tables.players), () => [
   scopeCheck('players', `'p:' || key`),
-  uniqueIndex('players_code').on(sql`code`).where(sql`NOT gone AND code IS NOT NULL`),
+  uniqueIndex('players_code')
+    .on(sql`code`)
+    .where(sql`NOT gone AND code IS NOT NULL`),
 ])
 export const venues = pgTable('venues', frame(tables.venues), () => [
   scopeCheck('venues', `'v:' || key`),
@@ -100,18 +96,18 @@ export const memberships = pgTable('memberships', frame(tables.memberships), () 
     .on(sql`group_id`, sql`player_id`)
     .where(sql`NOT gone`),
 ])
-export const attributeChanges = pgTable(
-  'attribute_changes',
-  frame(tables.attributeChanges),
-  () => [scopeCheck('attribute_changes', byGroup)],
-)
+export const attributeChanges = pgTable('attribute_changes', frame(tables.attributeChanges), () => [
+  scopeCheck('attribute_changes', byGroup),
+])
 export const invites = pgTable('invites', frame(tables.invites), () => [
   scopeCheck('invites', byGroup),
 ])
 export const sessions = pgTable('sessions', frame(tables.sessions), () => [
   scopeCheck('sessions', byGroup),
   tombstoneCheck('sessions'),
-  uniqueIndex('sessions_slug').on(sql`slug`).where(sql`NOT gone AND slug IS NOT NULL`),
+  uniqueIndex('sessions_slug')
+    .on(sql`slug`)
+    .where(sql`NOT gone AND slug IS NOT NULL`),
 ])
 export const attendances = pgTable('attendances', frame(tables.attendances), () => [
   scopeCheck('attendances', byGroup),
@@ -160,7 +156,9 @@ export const pools = pgTable('pools', frame(tables.pools), () => [scopeCheck('po
 export const competitions = pgTable('competitions', frame(tables.competitions), () => [
   scopeCheck('competitions', byGroup),
   tombstoneCheck('competitions'),
-  uniqueIndex('competitions_slug').on(sql`slug`).where(sql`NOT gone AND slug IS NOT NULL`),
+  uniqueIndex('competitions_slug')
+    .on(sql`slug`)
+    .where(sql`NOT gone AND slug IS NOT NULL`),
 ])
 export const rulings = pgTable('rulings', frame(tables.rulings), () => [
   scopeCheck('rulings', byGroup),
@@ -171,15 +169,11 @@ export const competitionLog = pgTable('competition_log', frame(tables.competitio
 export const noticesSeen = pgTable('notices_seen', frame(tables.noticesSeen), () => [
   scopeCheck('notices_seen', byGroup),
 ])
-export const series = pgTable('series', frame(tables.series), () => [
-  scopeCheck('series', byGroup),
-])
+export const series = pgTable('series', frame(tables.series), () => [scopeCheck('series', byGroup)])
 export const polls = pgTable('polls', frame(tables.polls), () => [scopeCheck('polls', byGroup)])
-export const competitionPolls = pgTable(
-  'competition_polls',
-  frame(tables.competitionPolls),
-  () => [scopeCheck('competition_polls', byGroup)],
-)
+export const competitionPolls = pgTable('competition_polls', frame(tables.competitionPolls), () => [
+  scopeCheck('competition_polls', byGroup),
+])
 export const vouches = pgTable('vouches', frame(tables.vouches), () => [
   scopeCheck('vouches', byGroup),
 ])
@@ -195,11 +189,9 @@ export const reviews = pgTable('reviews', frame(tables.reviews), () => [
 export const overrides = pgTable('overrides', frame(tables.overrides), () => [
   scopeCheck('overrides', byGroup),
 ])
-export const groupInvitations = pgTable(
-  'group_invitations',
-  frame(tables.groupInvitations),
-  () => [scopeCheck('group_invitations', byGroup)],
-)
+export const groupInvitations = pgTable('group_invitations', frame(tables.groupInvitations), () => [
+  scopeCheck('group_invitations', byGroup),
+])
 
 /** Memberships taken out of a group, as they were: `restoreMember` puts one back. */
 export const removedMemberships = pgTable(removedTable, {

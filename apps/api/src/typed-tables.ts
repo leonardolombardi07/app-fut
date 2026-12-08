@@ -80,14 +80,20 @@ export const tables = {
     table: 'team_drafts',
     owner: 'parent',
     deletable: 'teamDraft',
-    derived: [text('session_id', 'context,sessionId'), text('competition_id', 'context,competitionId')],
+    derived: [
+      text('session_id', 'context,sessionId'),
+      text('competition_id', 'context,competitionId'),
+    ],
   },
   tallies: { table: 'tallies', owner: 'parent', appendOnly: true, derived: [sessionId] },
   ties: { table: 'ties', owner: 'group', derived: [groupId] },
   matches: {
     table: 'matches',
     owner: 'parent',
-    derived: [text('session_id', 'context,sessionId'), text('competition_id', 'context,competitionId')],
+    derived: [
+      text('session_id', 'context,sessionId'),
+      text('competition_id', 'context,competitionId'),
+    ],
   },
   matchEvents: {
     table: 'match_events',

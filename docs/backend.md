@@ -179,7 +179,8 @@ What package 8 decided on the way:
 | Seam | Today | Later |
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
-| `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
+| `execute` / `read` / `changesSince` in `store.ts` | two engines behind them (`store_meta.engine`): `rows` (`store_rows`) and `typed` (`typed-store.ts`, a table per resource), both running the prototype's handlers | `typed` only (release N+2); handlers per aggregate |
+| `scope.ts` (`readerOf`, `visibleTo`, `mayReadFile`, `feedScopes`) | who reads which rows, files and changes | the field-level rules of architecture.md section 10 |
 | `actorOf(request)` in `session.ts` | Better Auth session cookie (an agent's bearer token is read and signs nobody in) | the same, or an agent's OAuth token |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
@@ -473,8 +474,11 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   scope), so a scope never collides with the global lock. The `rows` engine, the move, row upgrades,
   the epoch and imports take the global lock exclusive, so they exclude every typed write and each
   other, and a mixed deploy (the previous build still writing) stays serial.
-- **The scopes are guessed, then checked.** The guess is the scope of every row the input names by
-  id (a membership, a pelada, a match: whatever its ids are); after the handler ran, every row it
+- **The scopes are guessed, then checked.** The guess is the group or venue of every row the
+  input names by id (a membership, a pelada, a match: whatever its ids are); people it names are
+  left out, since a payer or a scorer is only named, and locking them would make one organizer's
+  writes to two groups wait on each other (a command that does write a person runs again with
+  them, as below); after the handler ran, every row it
   writes has its scope, and if one is not held the transaction rolls back and runs again holding
   both. Locks are never upgraded in place. A third attempt takes the global lock exclusive.
 - **Deadlocks** cannot come from the advisory locks (one order: global, then scopes sorted) and
@@ -533,13 +537,13 @@ build keeps working at every step:
 1. **Release N** (this package) migrates only by adding: the typed tables, `store_meta.engine`
    (`rows`), `typed_seq` and `rows_current`, `store_changes.keys` and `scopes`, and the
    unique index. The previous build ignores all of it. N serves on `rows` exactly as before.
-2. **The move** (`backend.mjs move`, `POST /api/admin/move`): under the global lock, empties the
-   typed tables, copies every row of `store_rows` into them through the same function the import
-   loads with (`ingest` in `transfer.ts`), compares counts per resource and a digest of both
+2. **The move** (`backend.mjs move`, `POST /api/admin/store/move`): under the global lock,
+   empties the typed tables, copies every row of `store_rows` into them through the same
+   function the catch-up loads with (`ingest` in `typed-store.ts`), compares a digest of both
    sides (the contract's row with sorted keys, over every resource, the processed ids, removed
    memberships and tombstones), and only if they match sets `engine = typed` and
-   `typed_seq = seq`, in one transaction. A mismatch stores nothing and names the first rows
-   that differ. The export taken just before is the copy outside the database. In-database
+   `typed_seq = seq`, in one transaction. A mismatch stores nothing and answers both digests
+   with the counts per resource. The export taken just before is the copy outside the database. In-database
    rather than through an export file, because a copy in one transaction cannot be half done
    and needs no second database or address change; the file is the fallback.
 3. **While on `typed`**, every write also writes `store_rows` exactly as the `rows` engine
@@ -560,16 +564,35 @@ build keeps working at every step:
 6. **Release N+2** drops `store_rows`, the `rows` engine, the mirror and `typed_seq`, and makes
    the import load the typed tables directly.
 
-The export keeps format 2: on `typed` its `rows` part reads the typed tables and writes the
-same records, so old exports still import and a restore into an empty database (import, then
-`move`) gives the same digest. `backend.mjs digest` prints the digest of whichever engine
-serves; `backend.mjs verify` compares both while `store_rows` is kept.
+The export keeps format 2 and, in N, keeps reading `store_rows`, which N keeps current on
+either engine; the import keeps loading `store_rows`, and the typed tables take the imported
+rows in at the next request (step 4). So old exports import, and a restore into an empty store
+set up on `typed` gives the same digest (proven, see Status). N+2 moves both onto the typed
+tables. `backend.mjs verify` compares both sides in one snapshot; `backend.mjs store` shows the
+engine and the gap.
+
+### What later releases remove (written down by package 7)
+
+Nothing of the generic store is removed in N: `store_rows` is the truth until N+1's first write,
+and the previous build reads only it. Exactly this goes later:
+
+- **N+1** (after at least a week on `typed` everywhere): the mirror in `typedWrite` (the
+  `INSERT INTO store_rows` and the `_processed`, `_removed`, `_deleted` rows it writes), and
+  with it `move --back` (`moveBack`, `POST /api/admin/store/back`); its first write sets
+  `rows_current = false`; `rowShape` goes to `{ reads: 2, writes: 2 }`; the export's `rows`
+  part and the import read and write the typed tables (`ingest`), and `verify` compares the
+  export instead of `store_rows`.
+- **N+2**: the `rows` engine in `store.ts` (`rowsWrite`, `rowsRead`, its `catchUp`, `dbOver`,
+  the `UseTyped` switch and the dispatch), `syncTyped` and the behind detection,
+  `rowsDigest`, `moveToTyped`, `store_meta.engine`, `typed_seq` and `rows_current`, and, by a
+  contracting migration, the tables `store_rows` and the column `store_changes.resources`
+  (replaced by `keys`).
 
 ### Seen from outside
 
 - **Paths, contract and wire format** do not change; the row shape stays 1.
-- **Health** adds `store`: the engine, `seq`, `typedSeq`, the gap, and whether `store_rows` is
-  still current; `current`, pending upgrades and writability mean what they meant.
+- **Health** adds `engine`: the engine, `seq`, `typedSeq`, the gap (`behind`), and whether
+  `store_rows` is still current (`rowsCurrent`); `current`, pending upgrades and writability mean what they meant.
 - **Every command's line** adds the scopes it held, the lock wait (global and scopes), the wait
   for the head, the attempts and why one was run again (`version`, `scope`, `unique`,
   `deadlock`); a query's line adds the reader's kind and how many groups it saw; a statement
@@ -1673,6 +1696,34 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   on `rows` and one taken on `typed` each import into a fresh store with the same digest.
   Typed writes: 8 of 96 ran twice (a new row's scope cannot be guessed before), p50 6 ms.
   Not yet: the concurrency proof on Neon, the runbook, removing anything.
+
+- 2026-12-08: **package 7, stage 3, proven on Neon**: a child branch of `dev`
+  (`p7-typed-store-proof`, a role and a database of its own on it, deleted afterwards; `dev`
+  and `production` untouched), the nine migrations applied by `migrate.mjs`, the seed, the
+  proof server on a laptop in Rio (so every statement pays a round trip to `sa-east-1`;
+  `gru1` sits next to Neon). Payments (`registerPayment`), `rows` then `typed` after `move`
+  (1,453 rows, 2.8 s from the laptop, `verify` the same before and after):
+
+  | | `rows` | `typed` |
+  | --- | --- | --- |
+  | one write alone, p50 / p95 | 166 / 193 ms (6 statements) | 243 / 287 ms (10 statements) |
+  | 20 at once, 10 per group: wall time | 2,756 ms | 2,079 ms |
+  | 20 at once, one group: wall time | 3,101 ms | 4,075 ms |
+  | a group's lock held 3 s: a write to the other group / to it | - | 248 ms / 3,145 ms |
+  | one command id sent 8 times at once | 1 applied, 8 answered 204 | 1 applied, 8 answered 204 |
+
+  Different groups no longer wait on each other; one group stays serial, and on `typed` each
+  write costs four more round trips (the locks, the keyed catch-up, the mirror kept for going
+  back), which next to Neon is about 4 ms. A first measurement locked every person an input
+  named (`p:<player>`), so one organizer's writes to two groups would have queued: the guess now
+  leaves people out (stage 2's PGlite proof was run again after it, the same). Plans of the
+  hot reads (`EXPLAIN ANALYZE`, 164 changes, 250 events, 238 ledger rows): the catch-up's head
+  and feed use `store_changes_pkey` (0.14 ms), rows named by the feed `ledger_pkey`
+  (0.07 ms), a member's change feed the same index with the scope filter (0.08 ms), a cold
+  instance a sequential scan per table (0.28 ms for `match_events`). `db.slow` lines appeared
+  only for statements that waited on a held lock and for the first migration check. Not
+  proven: many instances at once (one server ran), a deploy that overlaps a build on `rows`
+  in a real environment (the catch-up from `store_rows` was proven only after an import).
 
 ## Running it locally
 

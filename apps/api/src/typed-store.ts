@@ -257,13 +257,19 @@ function parsedOrNull(body: string): unknown {
   }
 }
 
-/** The scopes of every row an input names by id: the first guess of what a command writes. */
+/** The scopes of the groups and venues an input names by id: the first guess of what a command writes. */
 function guessScopes(input: unknown): string[] {
   const found = new Set<string>()
   function walk(value: unknown): void {
     if (typeof value === 'string') {
       const scope = cache.scopeOf.get(value)
-      if (scope !== undefined) found.add(scope)
+      /*
+       * A person named in an input is nearly always only named (the payer, a
+       * scorer): locking them would make one organizer's writes to two groups
+       * wait on each other. A command that does write a person runs again
+       * holding them too.
+       */
+      if (scope !== undefined && !scope.startsWith('p:')) found.add(scope)
     } else if (Array.isArray(value)) {
       for (const inner of value) walk(inner)
     } else if (typeof value === 'object' && value !== null) {
