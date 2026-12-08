@@ -94,7 +94,6 @@ export const championship = {
   'championship.new.playersFilter.empty': 'Ninguém com esse nome.',
   'championship.new.playerPut': 'Inscrever {name}',
   'championship.new.playerTake': 'Tirar {name} do campeonato',
-  'championship.signUp.open': 'Inscrever jogadores',
   'championship.signUp.none': 'Ninguém inscrito esperando time.',
   'championship.teams.few': 'Inscreva pelo menos 4 jogadores para montar times.',
   'championship.teams.few.hint': 'Inscreva quem joga na lista de inscritos, e os times saem daqui.',
@@ -523,6 +522,7 @@ export const championship = {
   'championship.setup.players.some':
     '{count, plural, one {# inscrito} other {# inscritos}} · {missing, plural, one {falta # para completar os times} other {faltam # para completar os times}}',
   'championship.setup.players.enough': '{count, plural, one {# inscrito} other {# inscritos}}',
+  'championship.setup.players.list': 'Ver inscritos',
   'championship.setup.teams': 'Times',
   'championship.setup.teams.waiting': 'Depois dos jogadores',
   'championship.setup.teams.some': '{full} de {total} times completos',

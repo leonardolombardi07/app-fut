@@ -8,7 +8,7 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock, Check, Play, UserPlus, Users } from 'lucide-react'
+import { CalendarClock, Check, ListChecks, Play, Users } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -91,16 +91,21 @@ export function SetupSteps({ championship }: { championship: Championship }) {
                 )
               : intl.formatMessage({ id: 'championship.setup.players.enough' }, { count: signed })
         }
+        /*
+          The list, not an add button: most people are already in the group.
+          Signing up and adding someone new both stay inside the list.
+        */
         action={
           openSignUp === undefined ? null : (
             <Button
               size="sm"
               variant={playersStatus === 'now' ? 'primary' : 'secondary'}
+              aria-haspopup="dialog"
               data-testid="setup-sign-up"
               onClick={openSignUp}
             >
-              <UserPlus aria-hidden="true" className="size-4 shrink-0" />
-              <FormattedMessage id="championship.signUp.open" />
+              <ListChecks aria-hidden="true" className="size-4 shrink-0" />
+              <FormattedMessage id="championship.setup.players.list" />
             </Button>
           )
         }
