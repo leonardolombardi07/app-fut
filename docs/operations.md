@@ -365,6 +365,10 @@ and lets the store take writes again. A different file is refused until one of t
 
 ## Moving to the typed store
 
+**Production started on `typed`** (it was set up empty), so there was no move, and no store is on
+`rows` today: the move steps below are for one that is. `move --back`, the catch-up and the rule
+for N+1 apply to production.
+
 Release N (package 7, docs/backend.md "Typed store") serves from either of two stores, named in
 `store_meta.engine` and shown by health (`engine`) and every request line: `rows`, the one table
 `store_rows`, and `typed`, a table per resource. N keeps `store_rows` current on both, so going
@@ -373,8 +377,7 @@ existing one stays on `rows` until moved. The move is one transaction under the 
 nothing is written meanwhile (about half a second for 1,500 rows on PGlite, 2.8 s with the
 round trips from a laptop to Neon); writes wait, none is refused.
 
-With `APP_URL` and `ADMIN_TOKEN` set for the environment (`dev` first, a week before
-production):
+To move a store that is on `rows`, with `APP_URL` and `ADMIN_TOKEN` set for the environment:
 
 1. `node scripts/backend.mjs health --expect current --commit <N's commit>`: N is deployed,
    migrated (`typed_store`, `typed_store_keys`, `command_id_unique`,
@@ -562,7 +565,9 @@ whether Google is offered on previews, accounts for children under 12, another p
 
 ## Switch-over and what is set up where
 
-The switch-over to the real API was done on 2026-12-08. Names, never values:
+The switch-over to the real API was done on 2026-12-08. Names, never values. The GitHub names
+were read back that day; the Neon and Vercel settings are as the switch-over set them down, not
+read back:
 
 - **Neon**: `production` (Free plan: 6 hours of history), `preview` (sample data only, the parent
   of every preview branch), `dev`.
@@ -587,4 +592,5 @@ Not done yet:
 2. **A bucket for the nightly export** (any S3-compatible one: private, with a lifecycle rule).
    Secrets `EXPORT_ACCESS_KEY_ID`, `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for
    anything but S3, `EXPORT_ENDPOINT`. Run "Export" once by hand and download the file.
-3. **An uptime check** on `<site>/api/health` (status code): it passes through both apps.
+3. Later, not now: **an uptime check** on `<site>/api/health` (status code): it passes through
+   both apps.

@@ -516,7 +516,7 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   once it has started waits for it *before* taking a connection, and a guard wait that began
   earlier (requests that arrived together with the first, each already holding a connection)
   keeps waiting instead of timing out. So a first request after a deploy waits for the load
-  (about 3 s from a laptop to Neon, mostly round trips; Status stage 6) and is never refused
+  (about 3 s from a laptop to Neon, mostly round trips; "Status", package 7) and is never refused
   for it, with the guard at 1 s too; only a holder that is not long work (a handler, a
   catch-up of a few rows) stuck past the limit answers 503. Other instances do not know of
   another's long work: during a move their writes wait for the global lock holding a
@@ -527,11 +527,11 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   filled under another generation drops it and reads everything again, and so does one that
   meets a change row with no keys (the previous build's). Numbering from 1 again is safe only
   because every build that serves typed tables also reads the generation: no build without it
-  ever served a shared database (the typed migrations were applied only by throwaways, Status
-  stage 6), so no instance anywhere holds a cache from before one. Without it, a warm instance served
+  ever served a shared database without it (the typed migrations had been applied only by
+  throwaways), so no instance anywhere holds a cache from before one. Without it, a warm instance served
   rows from before a sync and refused writes to them (500), and after move, back and move
-  again its stale version 1 passed the version check and overwrote a newer row (proven, Status
-  stage 5).
+  again its stale version 1 passed the version check and overwrote a newer row (reproduced
+  before the fix).
 
 ### Reading
 
@@ -545,7 +545,7 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   - **Off in release N, behind `READ_SCOPE=on`.** Lists, files and the change feed are scoped
     only when the API runs with `READ_SCOPE=on`; unset, they answer as before (every row to any
     signed-in person) and the request line says `reader: member`. The rules are built and proven
-    (Status, stage 4), but nine web screens still read rows outside the caller's groups through
+    ("Status", package 7), but nine web screens still read rows outside the caller's groups through
     the lists and would go blank: the network feed (`descobrir`), goalkeeper offers
     (`goleiro`), a public championship opened by a signed-in non-member (`/c/$address`: the
     public header is sent only when signed out), the invite link (`/i/$inviteId`: `invites` are
@@ -854,11 +854,12 @@ through the agent channel.
     usual cause) everything asked starts on, with a line saying the assistant already
     connected now asks for more and that what it asked is on, so Allow grants what was asked
     and the call is not challenged again. The person can still turn each off. The owner's to
-    confirm (Status).
+    confirm ("Status").
   - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
     a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
     grant made before an account became a minor's stops too. Guests may grant; the agent then
-    has exactly their role's permissions. Both are the owner's to confirm (Status).
+    has exactly their role's permissions. No grants for minors is confirmed; guests granting is
+    the owner's to confirm ("Status").
   - **Consent** at `/conectar` (web, real build only): who asks (the client's name, and the
     host that vouches for it when its id is a metadata document's address; "not verified"
     otherwise), where the person goes back to (only a registered redirect), what it may do, and
@@ -895,8 +896,8 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
 - **Claim links** are hashed, single use, 7 days. Made by the operator, or by an organizer
   (`roster.edit`) of the guest's **home group** (the group of its earliest membership, so a group
   made later cannot take a guest over; if the home group removes them, the next earliest takes
-  its place). Refused for a minor and for a player that already has an account, unless the
-  operator passes `--rebind`, which ends the old account's sessions. Age band and (for an
+  its place). Always refused for a minor. Refused for a player that already has an account,
+  unless the operator passes `--rebind`, which ends the old account's sessions. Age band and (for an
   organizer's link) account kind are checked again at use. Taking one runs `claimProfile`.
 - **Emailed links** last 10 minutes, stored hashed, spent atomically and only by our own POST
   (`/api/account/verify`, Origin checked) after a button, so a mail scanner spends nothing and no
@@ -1175,8 +1176,9 @@ was proven, what was never run, and what is left for the owner. The step-by-step
 - **Review fixes**: a global registration cap anyone could fill; no sweep of spent tokens and
   unused clients; step-up losing `offline_access` and looping; a token with no `resource`;
   import of a client whose user comes later; framing of `/conectar` and `/entrar`.
-- **Proven** with a stand-in MCP client (the SDK's own discovery, registration and PKCE) on
-  PGlite and Neon, 66 checks, and the consent flow in the browser.
+- **Proven** with a stand-in MCP client (the SDK's own discovery, registration and PKCE): 65
+  checks on PGlite and Neon and the consent flow in the browser before the review; 66 on PGlite
+  after its fixes.
 - **Never run**: a real connector; a Client ID Metadata Document; `API_PUBLIC_URL`; the Allow
   button's last redirect; the step-up notice and anti-framing headers in a browser.
 - **For the owner to confirm**: guests may grant, with their role's permissions; `sensitive` is
@@ -1214,7 +1216,8 @@ was proven, what was never run, and what is left for the owner. The step-by-step
   by a third reviewer.
 - The typed migrations were edited in place before any shared database applied them; they are
   frozen now (rule 4). The `postgres` pool's `max` is 5.
-- **Never run**: timings from Vercel next to the database; more than two instances; production's
+- **Never run**: the full both-engines comparison on Neon since the open-championship change
+  (PGlite only); timings from Vercel next to the database; more than two instances; production's
   real size; the move and sync on a large store; an Instant Rollback.
 - **Open**: nine screens before `READ_SCOPE=on` ("Reading"); release N+1 after a week on `typed`,
   then N+2; the field-level read rules; loading per scope. The decisions under "For the owner to
