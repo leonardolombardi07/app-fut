@@ -1,10 +1,8 @@
 import {
   abandonmentOf,
   PostponeReason,
-  clashesOf,
   manualStages,
   planOf,
-  slotsOf,
   type Match,
   type StageId,
   type TeamId,
@@ -21,7 +19,7 @@ import {
   Users,
   Wand2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
@@ -46,6 +44,12 @@ import { teamNameById, useTeamName } from '@/lib/team-label'
 import { TeamMark } from '../-shared/team-mark'
 import { gameRoundName, roundKey, roundText } from '@/lib/competition/round-name'
 import { dot } from '@/lib/punctuation'
+import {
+  ConflictsButton,
+  ConflictsSummaryButton,
+  useConflictsSheet,
+  useScheduleConflicts,
+} from '../-shared/conflicts'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
   head: () => pageHead({ title: 'meta.competition.games.title' }),
@@ -90,16 +94,44 @@ function Games({ championship, manages }: { championship: Championship; manages:
   const waiting = matches.filter(
     (match) => !match.scheduledAt && match.status === 'scheduled' && !championship.played(match),
   )
-  const clashes = useMemo(
-    () => clashesOf(slotsOf(matches, competition.matchMinutes), competition),
-    [matches, competition],
-  )
+  const conflicts = useScheduleConflicts(championship)
+  const conflictsSheet = useConflictsSheet({
+    championship,
+    conflicts,
+    courts,
+    manages,
+    onSchedule: gameSheets.schedule,
+    onRound: (match) => {
+      const round = roundOfGame(match)
+      if (round) setRescheduling({ round, how: 'day', open: true })
+    },
+  })
+
+  /** The round a game is listed under, as its section names it. */
+  function roundOfGame(match: Match): RoundRef | undefined {
+    if (match.context.kind !== 'competition') return undefined
+    const { stageId: stage, round } = match.context
+    const name = gameRoundName(view, match)
+    return {
+      stageId: stage,
+      round,
+      key: roundKey(name, round),
+      title: [
+        competition.stages.length > 1
+          ? competition.stages.find((row) => row.id === stage)?.name
+          : undefined,
+        name === undefined ? undefined : roundText(intl, name),
+      ]
+        .filter(Boolean)
+        .join(dot),
+    }
+  }
 
   function pending(match: Match): boolean {
     if (match.status === 'discarded' || championship.played(match)) return false
     return (
       match.scheduledAt === undefined ||
-      clashes.has(match.id) ||
+      conflicts.byGame.has(match.id) ||
       Date.parse(match.scheduledAt) + competition.matchMinutes * 60_000 < nowMs
     )
   }
@@ -119,19 +151,11 @@ function Games({ championship, manages }: { championship: Championship; manages:
   >()
   for (const match of filtered) {
     if (match.context.kind !== 'competition') continue
-    const { stageId: stage, round } = match.context
-    const name = competition.stages.find((row) => row.id === stage)?.name ?? ''
     /* A knockout round is called by its name ("Mata-mata · Final"), a table's by its number. */
-    const roundName = gameRoundName(view, match)
-    const part = roundKey(roundName, round)
-    const key = `${stage}/${part}`
-    const title = [
-      competition.stages.length > 1 ? name : undefined,
-      roundName === undefined ? undefined : roundText(intl, roundName),
-    ]
-      .filter(Boolean)
-      .join(dot)
-    const section = sections.get(key) ?? { title, stageId: stage, round, key: part, games: [] }
+    const ref = roundOfGame(match)
+    if (ref === undefined) continue
+    const key = `${ref.stageId}/${ref.key}`
+    const section = sections.get(key) ?? { ...ref, games: [] }
     section.games.push(match)
     sections.set(key, section)
   }
@@ -159,6 +183,12 @@ function Games({ championship, manages }: { championship: Championship; manages:
           options={views}
           about="games.view"
           testId="games-view"
+        />
+        <ConflictsSummaryButton
+          conflicts={conflicts}
+          onOpen={() => {
+            conflictsSheet.open()
+          }}
         />
         {competition.stages.length > 1 ? (
           <ComboboxMenu
@@ -322,7 +352,18 @@ function Games({ championship, manages }: { championship: Championship; manages:
                           court.id === match.context.courtId,
                       )?.name
                     }
-                    clashes={clashes.get(match.id)?.length ?? 0}
+                    conflicts={
+                      conflicts.byGame.has(match.id) ? (
+                        <ConflictsButton
+                          count={conflicts.byGame.get(match.id)?.length ?? 0}
+                          home={teamNameById(teamName, teams, match.homeTeamId)}
+                          away={teamNameById(teamName, teams, match.awayTeamId)}
+                          onOpen={() => {
+                            conflictsSheet.open(match.id)
+                          }}
+                        />
+                      ) : undefined
+                    }
                     page={{ competitionId: competition.id }}
                     menu={
                       manages ? (
@@ -348,6 +389,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
         ))
       )}
 
+      {conflictsSheet.sheet}
       {manages ? (
         <>
           {gameSheets.sheets}

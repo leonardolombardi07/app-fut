@@ -9,7 +9,6 @@ import {
   type MatchEvent,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { AlertTriangle } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -50,7 +49,7 @@ export function FixtureRow({
   outcome,
   abandoned,
   courtName,
-  clashes = 0,
+  conflicts,
   onOpen,
   page,
   events,
@@ -69,7 +68,11 @@ export function FixtureRow({
   /** The decision standing on a game that stopped before its end. */
   abandoned?: AbandonDecision | undefined
   courtName: string | undefined
-  clashes?: number
+  /**
+   * What opens the game's schedule conflicts: under the card, apart from it,
+   * since the card itself opens the game.
+   */
+  conflicts?: ReactNode
   /** For an organizer: open the game's sheet. */
   onOpen?: () => void
   /** The game's own page, where it leads when it opens no sheet: its championship. */
@@ -103,12 +106,6 @@ export function FixtureRow({
           <span className="truncate">
             {dot}
             {courtName}
-          </span>
-        ) : null}
-        {clashes > 0 ? (
-          <span className="flex items-center gap-1 font-semibold text-danger">
-            <AlertTriangle aria-hidden="true" className="size-3.5" />
-            <FormattedMessage id="game.clashes" values={{ count: clashes }} />
           </span>
         ) : null}
         <span className="ml-auto flex gap-1">
@@ -161,14 +158,16 @@ export function FixtureRow({
     /* The menu's corner is kept clear: nothing of the card runs under it. */
     menu !== undefined && 'min-h-16 pr-15',
     match.status === 'discarded' && 'opacity-60',
+    conflicts !== undefined && 'rounded-b-none',
   )
   const card = cardOf()
-  return menu === undefined ? (
+  return menu === undefined && conflicts === undefined ? (
     card
   ) : (
     <div className="relative w-full min-w-0">
       {card}
-      <div className="absolute top-2 right-2">{menu}</div>
+      {conflicts}
+      {menu === undefined ? null : <div className="absolute top-2 right-2">{menu}</div>}
     </div>
   )
 
