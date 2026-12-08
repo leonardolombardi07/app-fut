@@ -265,7 +265,7 @@ function DayCard({
         {...occasionLink(day.occasion)}
         className="flex min-h-16 items-center gap-3 rounded-t-2xl px-4 py-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
       >
-        {group === undefined ? null : <GroupMark group={group} size="sm" />}
+        {group === undefined ? null : <GroupMark group={group} size="sm" zoomable={false} />}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
             {when}
@@ -317,11 +317,14 @@ function TeamName({
   team,
   mine,
   end = false,
+  zoomable,
 }: {
   team: MatchTeam | undefined
   mine: boolean
   /** The home side reads towards the score. */
   end?: boolean
+  /** Off inside the row's link. */
+  zoomable: boolean
 }) {
   const intl = useIntl()
   if (!team) return <span className="min-w-0 flex-1" />
@@ -333,7 +336,7 @@ function TeamName({
         mine ? 'font-semibold text-text' : 'text-text-muted',
       )}
     >
-      <TeamMark team={team} name={sideName(intl, team)} size="sm" />
+      <TeamMark team={team} name={sideName(intl, team)} size="sm" zoomable={zoomable} />
       <span className="min-w-0 truncate">{sideName(intl, team)}</span>
     </span>
   )
@@ -351,6 +354,7 @@ function MatchLine({
   const intl = useIntl()
   const format = useFormat()
   const { match, teams, score, side, result } = item
+  const linked = match.context.kind === 'session'
   /** The mark beside it is decorative. */
   function cardWords(colour: CardColour, count: number): string {
     const named = intl.formatMessage({ id: 'event.card.named' }, { card: colour })
@@ -413,9 +417,9 @@ function MatchLine({
           </span>
         )}
         <span className="flex min-w-0 items-center gap-2">
-          <TeamName team={teams.home} mine={side === 'home'} end />
+          <TeamName team={teams.home} mine={side === 'home'} end zoomable={!linked} />
           <span className="shrink-0 font-bold tabular-nums">{scoreText(score)}</span>
-          <TeamName team={teams.away} mine={side === 'away'} />
+          <TeamName team={teams.away} mine={side === 'away'} zoomable={!linked} />
         </span>
         {did.length === 0 ? null : (
           /* Inline, not a flex row: the dot's own spaces must survive between the pieces. */

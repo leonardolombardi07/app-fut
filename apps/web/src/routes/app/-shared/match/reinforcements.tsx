@@ -290,7 +290,7 @@ function AskForm({
                 }}
                 className={buttonClass({ variant: chosen ? 'primary' : 'secondary' })}
               >
-                <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
+                <TeamMark team={sheet} name={teamName(sheet)} size="sm" zoomable={false} />
                 <span className="truncate">{teamName(sheet)}</span>
               </button>
             )

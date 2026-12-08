@@ -459,7 +459,7 @@ function LateEntryForm({
         options={competition.teams.map((row) => ({
           value: row.id,
           label: teamName(row),
-          media: <TeamMark team={row} />,
+          media: <TeamMark team={row} zoomable={false} />,
         }))}
         onValueChange={setTeamId}
       />
@@ -584,7 +584,7 @@ function Availability({ championship, settings, save }: SectionProps) {
   const teamOptions = championship.competition.teams.map((team) => ({
     value: team.id,
     label: teamName(team),
-    media: <TeamMark team={team} />,
+    media: <TeamMark team={team} zoomable={false} />,
   }))
 
   return (
@@ -976,7 +976,7 @@ function Referees({ championship, settings, save }: SectionProps) {
               ...championship.competition.teams.map((team) => ({
                 value: team.id,
                 label: teamName(team),
-                media: <TeamMark team={team} />,
+                media: <TeamMark team={team} zoomable={false} />,
               })),
             ]}
             onValueChange={setTeamId}

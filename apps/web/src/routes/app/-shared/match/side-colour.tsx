@@ -105,7 +105,7 @@ function Trigger({
         className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-surface pr-2 pl-1 text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
         {...props}
       >
-        <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
+        <TeamMark team={sheet} name={teamName(sheet)} size="sm" zoomable={false} />
         <Palette aria-hidden="true" className="size-4" />
         <span className="sr-only">{label}</span>
       </button>

@@ -45,14 +45,14 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
             <span className="w-20 shrink-0 text-text-muted">
               <FormattedMessage id="competition.round" values={{ round }} />
             </span>
-            <TeamMark team={home} name={teamName(home)} size="sm" />
+            <TeamMark team={home} name={teamName(home)} size="sm" zoomable={false} />
             <span className="sr-only">{teamName(home)}</span>
             <span className="font-display text-xl">
               {played
                 ? scoreText(gameResultOf(match, events, settled.get(match.id)).score)
                 : versus}
             </span>
-            <TeamMark team={away} name={teamName(away)} size="sm" />
+            <TeamMark team={away} name={teamName(away)} size="sm" zoomable={false} />
             <span className="sr-only">{teamName(away)}</span>
             {played ? (
               <ResultNote

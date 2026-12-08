@@ -235,7 +235,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
               className="flex items-center gap-3"
             >
               <Trophy aria-hidden="true" className="size-9 shrink-0 text-volt" />
-              <TeamMark team={champion} size="lg" />
+              <TeamMark team={champion} size="lg" zoomable={false} />
               <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
             </TeamLink>
           </p>

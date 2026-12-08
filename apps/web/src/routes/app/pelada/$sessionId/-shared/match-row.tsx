@@ -151,9 +151,15 @@ function SideLine({
   featured: boolean
 }) {
   const teamName = useTeamName()
+  /* Never zooms: the row is a link under the card, a team's own link, or inside a picker's button. */
   const team = (
     <>
-      <TeamMark team={side} name={teamName(side)} size={featured ? 'base' : 'sm'} />
+      <TeamMark
+        team={side}
+        name={teamName(side)}
+        size={featured ? 'base' : 'sm'}
+        zoomable={false}
+      />
       <span className={cn('min-w-0 truncate font-semibold', featured && 'text-lg')}>
         {teamName(side)}
       </span>

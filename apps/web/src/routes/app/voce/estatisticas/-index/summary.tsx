@@ -337,7 +337,7 @@ function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
   const body = (
     <>
       <span className="flex min-w-0 items-center gap-3">
-        {group === undefined ? null : <GroupMark group={group} size="sm" />}
+        {group === undefined ? null : <GroupMark group={group} size="sm" zoomable={!open} />}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-semibold">
             {group?.name ?? intl.formatMessage({ id: 'career.byGroup.other' })}

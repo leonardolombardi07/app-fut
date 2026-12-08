@@ -237,8 +237,12 @@ function Avatar({
   const intl = useIntl()
   const teamName = useTeamName()
   const [open, setOpen] = useState(false)
-  const badge = <TeamMark team={team} name={teamName(team)} className="rounded-full" />
-  if (onEdit === undefined || groupId === undefined) return badge
+  const editable = onEdit !== undefined && groupId !== undefined
+  // Editable, the badge is the "change picture" button; else it zooms (data-no-drag above).
+  const badge = (
+    <TeamMark team={team} name={teamName(team)} zoomable={!editable} className="rounded-full" />
+  )
+  if (!editable) return badge
   const label = intl.formatMessage({ id: 'board.team.picture' }, { team: teamName(team) })
   return (
     <>

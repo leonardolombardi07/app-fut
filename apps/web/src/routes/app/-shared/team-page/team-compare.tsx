@@ -61,7 +61,13 @@ export function CompareWith({
             data-testid={`team-compare-${row.id}`}
             className={cn(chipClass(chosen), 'shrink-0')}
           >
-            <TeamMark team={row} name={teamName(row)} size="sm" className="size-4 rounded-full" />
+            <TeamMark
+              team={row}
+              name={teamName(row)}
+              size="sm"
+              zoomable={false}
+              className="size-4 rounded-full"
+            />
             {teamName(row)}
             {chosen ? (
               <>

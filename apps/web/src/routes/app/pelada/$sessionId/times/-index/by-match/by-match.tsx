@@ -205,7 +205,14 @@ export function ByMatch({
                 ...teams.shirts.map((shirt) => ({
                   value: shirt.teamId,
                   label: teamName(shirt.sheet),
-                  media: <TeamMark team={shirt.sheet} name={teamName(shirt.sheet)} size="sm" />,
+                  media: (
+                    <TeamMark
+                      team={shirt.sheet}
+                      name={teamName(shirt.sheet)}
+                      size="sm"
+                      zoomable={false}
+                    />
+                  ),
                 })),
               ]}
               trigger={

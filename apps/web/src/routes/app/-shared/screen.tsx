@@ -103,7 +103,17 @@ export function Screen({
                   group && '@2xl/screen:gap-3',
                 )}
               >
-                {group ? <GroupMark group={group} /> : mark}
+                {/* The group switcher's target reaches over the mark: that is what it does here. */}
+                {group ? (
+                  <GroupMark
+                    group={group}
+                    zoomable={
+                      !(above !== undefined && group.id !== undefined && back === undefined)
+                    }
+                  />
+                ) : (
+                  mark
+                )}
                 <div className="min-w-0 flex-1">
                   {above === undefined ? null : group?.id !== undefined && back === undefined ? (
                     <Switch groupId={group.id} above={above} />

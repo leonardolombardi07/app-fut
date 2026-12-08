@@ -92,7 +92,7 @@ export function DayMatches({
                     { side: away, goals: score.away, kicked: kicks?.away },
                   ].map(({ side, goals, kicked }) => (
                     <span key={side.id} className="flex min-w-0 items-center gap-2 font-semibold">
-                      <TeamMark team={side} name={teamName(side)} size="sm" />
+                      <TeamMark team={side} name={teamName(side)} size="sm" zoomable={false} />
                       <span className="min-w-0 flex-1 truncate">{teamName(side)}</span>
                       <span className="min-w-8 shrink-0 text-right font-display text-2xl leading-none">
                         {kicked === undefined ? goals : withKicks(goals, kicked)}

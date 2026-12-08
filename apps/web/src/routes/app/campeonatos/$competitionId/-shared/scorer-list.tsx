@@ -58,7 +58,7 @@ export function ScorerList({
                   teamId={team.id}
                   className="relative -my-1 flex min-w-0 items-center gap-1 self-start py-1 text-xs text-text-muted"
                 >
-                  <TeamMark team={team} name={teamName(team)} size="sm" />
+                  <TeamMark team={team} name={teamName(team)} size="sm" zoomable={false} />
                   <span className="truncate">{teamName(team)}</span>
                 </TeamLink>
               ) : null}

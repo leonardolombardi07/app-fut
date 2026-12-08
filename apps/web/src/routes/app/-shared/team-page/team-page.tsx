@@ -205,7 +205,13 @@ export function TeamPage({
               data-testid={`team-switch-${row.id}`}
               className={cn(chipClass(row.id === team.id), 'shrink-0')}
             >
-              <TeamMark team={row} name={teamName(row)} size="sm" className="size-4 rounded-full" />
+              <TeamMark
+                team={row}
+                name={teamName(row)}
+                size="sm"
+                zoomable={false}
+                className="size-4 rounded-full"
+              />
               {teamName(row)}
             </TeamPageLink>
           ))}

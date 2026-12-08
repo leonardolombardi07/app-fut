@@ -305,7 +305,7 @@ export function FillPlace({
                     matchUp.fill(side, playerId)
                     onClose()
                   }}
-                  media={<TeamMark team={team} name={teamName(team)} size="sm" />}
+                  media={<TeamMark team={team} name={teamName(team)} size="sm" zoomable={false} />}
                 >
                   <FormattedMessage id="nextMatch.fill.enter" values={{ team: teamName(team) }} />
                 </Row>
@@ -344,7 +344,12 @@ export function FillPlace({
                 }}
                 media={
                   option.team ? (
-                    <TeamMark team={option.team} name={teamName(option.team)} size="sm" />
+                    <TeamMark
+                      team={option.team}
+                      name={teamName(option.team)}
+                      size="sm"
+                      zoomable={false}
+                    />
                   ) : undefined
                 }
                 detail={

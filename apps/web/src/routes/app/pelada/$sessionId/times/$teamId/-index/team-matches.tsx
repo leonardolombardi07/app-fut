@@ -41,12 +41,12 @@ function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['sessio
       <span className="w-20 shrink-0 text-text-muted">
         <FormattedMessage id="match.title" values={{ number }} />
       </span>
-      <TeamMark team={home} name={teamName(home)} size="sm" />
+      <TeamMark team={home} name={teamName(home)} size="sm" zoomable={false} />
       <span className="sr-only">{teamName(home)}</span>
       <span className="font-display text-xl">
         {match.status === 'scheduled' ? versus : scoreText(result.score)}
       </span>
-      <TeamMark team={away} name={teamName(away)} size="sm" />
+      <TeamMark team={away} name={teamName(away)} size="sm" zoomable={false} />
       <span className="sr-only">{teamName(away)}</span>
       {match.status === 'scheduled' ? null : (
         <ResultNote

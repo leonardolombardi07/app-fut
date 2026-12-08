@@ -129,7 +129,7 @@ export function Discipline({
               teamId={row.teamId}
               className="inline-flex min-h-8 items-center gap-1"
             >
-              <TeamMark team={teams.get(row.teamId)} />
+              <TeamMark team={teams.get(row.teamId)} zoomable={false} />
               {teamNameById(teamName, teams, row.teamId)}
             </TeamLink>
             {dot}
@@ -293,7 +293,7 @@ export function Discipline({
                       teamId={row.teamId}
                       className="relative flex min-w-0 items-center gap-1 self-start text-sm text-text-muted"
                     >
-                      <TeamMark team={teams.get(row.teamId)} />
+                      <TeamMark team={teams.get(row.teamId)} zoomable={false} />
                       <span className="truncate">{teamNameById(teamName, teams, row.teamId)}</span>
                     </TeamLink>
                   </span>
@@ -397,7 +397,7 @@ function AdjustForm({
         options={competition.teams.map((row) => ({
           value: row.id,
           label: teamName(row),
-          media: <TeamMark team={row} />,
+          media: <TeamMark team={row} zoomable={false} />,
         }))}
         onValueChange={(id) => {
           const next = competition.teams.find((row) => row.id === id)

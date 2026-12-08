@@ -71,7 +71,7 @@ function AddGameSheetContent({
   const options = competition.teams.map((team) => ({
     value: team.id,
     label: teamName(team),
-    media: <TeamMark team={team} />,
+    media: <TeamMark team={team} zoomable={false} />,
   }))
 
   return (

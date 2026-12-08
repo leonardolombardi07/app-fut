@@ -226,7 +226,7 @@ function RulingSheet({
           options={candidates.map((team) => ({
             value: team.id,
             label: teamName(team),
-            media: <TeamMark team={team} />,
+            media: <TeamMark team={team} zoomable={false} />,
           }))}
           onValueChange={setTeamId}
         />

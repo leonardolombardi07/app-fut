@@ -114,7 +114,7 @@ function GameBody({ championship, match }: { championship: Championship; match: 
   const teamOptions = competition.teams.map((team) => ({
     value: team.id,
     label: teamName(team),
-    media: <TeamMark team={team} />,
+    media: <TeamMark team={team} zoomable={false} />,
   }))
 
   return (

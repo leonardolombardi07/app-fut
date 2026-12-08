@@ -194,7 +194,12 @@ function MatchLine({
           const won = outcome === (index === 0 ? 'home' : 'away')
           return (
             <span key={side.id} className="flex items-center gap-2">
-              <TeamMark team={side} name={teamName(side)} size="sm" />
+              <TeamMark
+                team={side}
+                name={teamName(side)}
+                size="sm"
+                zoomable={match.context.kind !== 'session'}
+              />
               <span className={cn('min-w-0 flex-1 truncate', won && 'font-semibold')}>
                 {teamName(side)}
               </span>

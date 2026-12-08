@@ -89,7 +89,12 @@ export function MatchLines({
                 </span>
                 <LookIcon look={lookOf(event)} size="sm" />
                 {team === undefined ? null : (
-                  <TeamMark team={team} name={teamName(team)} size="sm" />
+                  <TeamMark
+                    team={team}
+                    name={teamName(team)}
+                    size="sm"
+                    zoomable={!isEditable(current)}
+                  />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span

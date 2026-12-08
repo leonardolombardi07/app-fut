@@ -195,7 +195,7 @@ function Look({ group }: { group: Group }) {
   return (
     <SummaryCard tab="visual">
       <span className="flex items-center gap-3">
-        <GroupMark group={group} size="sm" />
+        <GroupMark group={group} size="sm" zoomable={false} />
         <span className="min-w-0 truncate font-semibold">{group.name}</span>
       </span>
       <Row label={intl.formatMessage({ id: 'settings.identity.shortName' })}>

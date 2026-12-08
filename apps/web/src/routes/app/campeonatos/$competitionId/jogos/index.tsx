@@ -222,7 +222,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
             ...competition.teams.map((team) => ({
               value: team.id,
               label: teamName(team),
-              media: <TeamMark team={team} />,
+              media: <TeamMark team={team} zoomable={false} />,
             })),
           ]}
           onValueChange={setTeamId}
@@ -231,7 +231,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
               {teamId === 'all' ? (
                 <Users aria-hidden="true" className="size-4" />
               ) : (
-                <TeamMark team={teams.get(teamId as TeamId)} />
+                <TeamMark team={teams.get(teamId as TeamId)} zoomable={false} />
               )}
               {teamId === 'all'
                 ? intl.formatMessage({ id: 'games.team.all' })

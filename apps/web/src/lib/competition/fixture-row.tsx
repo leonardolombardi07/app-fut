@@ -19,7 +19,16 @@ import { dot, scoreText, space, versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'start' | 'end' }) {
+function Side({
+  team,
+  align,
+  zoomable,
+}: {
+  team: CompetitionTeam | undefined
+  align: 'start' | 'end'
+  /** Off when the card around is one tap target. */
+  zoomable: boolean
+}) {
   const teamName = useTeamName()
   return (
     <span
@@ -30,7 +39,7 @@ function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'star
     >
       {team ? (
         <>
-          <TeamMark team={team} name={teamName(team)} size="sm" />
+          <TeamMark team={team} name={teamName(team)} size="sm" zoomable={zoomable} />
           <span className="truncate font-semibold">{teamName(team)}</span>
         </>
       ) : (
@@ -86,6 +95,8 @@ export function FixtureRow({
   const teamName = useTeamName()
   const plan = planOf(match)
   const result = outcome === 'annulled' ? undefined : outcome
+  /* The card is a link or a button whenever it opens something: no zoom inside it. */
+  const pressable = onOpen !== undefined || page !== undefined
   const when =
     plan.postponed !== null ? (
       <FormattedMessage id="game.postponed" values={{ reason: plan.postponed }} />
@@ -137,11 +148,11 @@ export function FixtureRow({
         </span>
       </span>
       <span className="flex items-center gap-3">
-        <Side team={home} align="start" />
+        <Side team={home} align="start" zoomable={!pressable} />
         <span className="shrink-0 font-display text-3xl leading-none tabular-nums">
           {result ? scoreText(result) : versus}
         </span>
-        <Side team={away} align="end" />
+        <Side team={away} align="end" zoomable={!pressable} />
       </span>
       {result && !result.absent && home && away ? (
         <ResultNote

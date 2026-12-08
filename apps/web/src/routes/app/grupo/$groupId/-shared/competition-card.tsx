@@ -309,6 +309,7 @@ export function CompetitionCard({
               team={facts.champion}
               name={competitionTeamName(intl, competition, facts.champion)}
               size="sm"
+              zoomable={false}
             />
             <span className="min-w-0 flex-1 truncate font-semibold">
               <span className="sr-only">

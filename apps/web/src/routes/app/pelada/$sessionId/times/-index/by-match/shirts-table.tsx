@@ -164,13 +164,23 @@ export function ShirtsTable({
                   </span>
                   <span className="flex items-center gap-1.5">
                     {home === undefined ? null : (
-                      <TeamMark team={home.sheet} name={teamName(home.sheet)} size="sm" />
+                      <TeamMark
+                        team={home.sheet}
+                        name={teamName(home.sheet)}
+                        size="sm"
+                        zoomable={false}
+                      />
                     )}
                     <span className="font-display text-xl leading-none">
                       {scoreText(matchResultOf(match, events).score)}
                     </span>
                     {away === undefined ? null : (
-                      <TeamMark team={away.sheet} name={teamName(away.sheet)} size="sm" />
+                      <TeamMark
+                        team={away.sheet}
+                        name={teamName(away.sheet)}
+                        size="sm"
+                        zoomable={false}
+                      />
                     )}
                   </span>
                   {match.status === 'live' ? (

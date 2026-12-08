@@ -27,7 +27,7 @@ export type DayStripProps = {
   onOpen?: (() => void) | undefined
 }
 
-function Side({ side }: { side: StripSide }) {
+function Side({ side, zoomable }: { side: StripSide; zoomable: boolean }) {
   const teamName = useTeamName()
   if (side.kind === 'winner') {
     return (
@@ -39,7 +39,7 @@ function Side({ side }: { side: StripSide }) {
   const name = teamName(side.team)
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <TeamMark team={side.team} name={name} size="sm" />
+      <TeamMark team={side.team} name={name} size="sm" zoomable={zoomable} />
       <span className="hidden truncate font-semibold @md:inline">{name}</span>
       {side.have < side.size ? (
         <span className="shrink-0 text-text-muted tabular-nums">
@@ -60,6 +60,8 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
     : ''
   const outside = line.filter((row) => row.standing.where === 'outside')
   if (!now && !next && outside.length === 0) return null
+  /* With `onOpen` the whole strip is one button. */
+  const zoomable = onOpen === undefined
 
   const body = (
     <>
@@ -68,7 +70,7 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
           <span className="hidden text-xs font-semibold tracking-wide text-text-muted uppercase @2xl:inline">
             <FormattedMessage id="nextMatch.now" />
           </span>
-          <TeamMark team={now.home} name={teamName(now.home)} size="sm" />
+          <TeamMark team={now.home} name={teamName(now.home)} size="sm" zoomable={zoomable} />
           <span className="hidden truncate font-semibold @2xl:inline">{teamName(now.home)}</span>
           <span className="shrink-0 font-display text-lg leading-none tabular-nums">
             {now.result.score.home} {versus} {now.result.score.away}
@@ -79,7 +81,7 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
             </span>
           )}
           <span className="hidden truncate font-semibold @2xl:inline">{teamName(now.away)}</span>
-          <TeamMark team={now.away} name={teamName(now.away)} size="sm" />
+          <TeamMark team={now.away} name={teamName(now.away)} size="sm" zoomable={zoomable} />
           {clock}
         </span>
       ) : null}
@@ -102,9 +104,9 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
             </span>
           ) : (
             <>
-              <Side side={next.home} />
+              <Side side={next.home} zoomable={zoomable} />
               <span className="text-text-muted">{versus}</span>
-              <Side side={next.away} />
+              <Side side={next.away} zoomable={zoomable} />
             </>
           )}
         </span>

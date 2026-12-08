@@ -80,9 +80,10 @@ export function SideColumn({
   const have = team.lineup.slots.filter((id) => id !== null).length
   const empty = size - have
   const name = teamName(team)
+  const changeable = canChange && onAsk !== undefined
   const header = (
     <>
-      <TeamMark team={team} name={name} size="sm" />
+      <TeamMark team={team} name={name} size="sm" zoomable={!changeable} />
       <span className="min-w-0 flex-1 truncate font-display text-xl leading-none uppercase">
         {name}
       </span>
@@ -105,7 +106,7 @@ export function SideColumn({
       className="flex min-w-0 flex-col rounded-2xl border-2 border-border p-1.5"
       data-testid={`next-side-${side}`}
     >
-      {canChange && onAsk ? (
+      {changeable ? (
         <button
           type="button"
           data-testid={`next-side-${side}-change`}
@@ -163,7 +164,12 @@ export function SideColumn({
                   </span>
                   {lender ? (
                     <span className="shrink-0" data-testid={`next-lent-${id}`}>
-                      <TeamMark team={lender} name={teamName(lender)} size="sm" />
+                      <TeamMark
+                        team={lender}
+                        name={teamName(lender)}
+                        size="sm"
+                        zoomable={onLeave === undefined}
+                      />
                       <span className="sr-only">
                         <FormattedMessage
                           id="nextMatch.fromTeam"

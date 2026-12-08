@@ -246,7 +246,12 @@ function OfferRow({
           </p>
           <p className="flex min-w-0 items-center gap-1.5 text-sm text-text-muted">
             {group ? (
-              <GroupMark group={group} size="sm" className="size-5 rounded-md text-xs" />
+              <GroupMark
+                group={group}
+                size="sm"
+                zoomable={!link}
+                className="size-5 rounded-md text-xs"
+              />
             ) : null}
             <span className="truncate">
               {group?.name}

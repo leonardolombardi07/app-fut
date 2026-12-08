@@ -196,7 +196,7 @@ export function Week({
               const body = (
                 <>
                   {item.group ? (
-                    <GroupMark group={item.group} size="sm" />
+                    <GroupMark group={item.group} size="sm" zoomable={false} />
                   ) : item.kind === 'game' ? (
                     <Trophy aria-hidden="true" className="size-5 text-text-muted" />
                   ) : (
