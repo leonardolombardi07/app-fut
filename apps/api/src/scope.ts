@@ -48,12 +48,13 @@ export function readerOf(db: Db, actor: string): Reader {
 }
 
 /**
- * The scopes a reader hears of in the change feed: their groups'. Every other
- * scope (a person, a venue, an open championship, `*` for groups and open
- * calls, `p:` for an invitation) is told to everyone, names of resources only.
+ * The scopes a reader hears of in the change feed: their groups' and
+ * `to:<themself>` (an invitation or a membership of theirs). Every other scope
+ * (a person's row, a venue, an open championship, `*` for groups and open
+ * calls) is told to everyone, names of resources only.
  */
 export function feedScopes(reader: Reader): string[] {
-  return [...reader.groups].map((group) => `g:${group}`).sort()
+  return [...[...reader.groups].map((group) => `g:${group}`), `to:${reader.actor}`].sort()
 }
 
 function lookupIn(db: Db) {

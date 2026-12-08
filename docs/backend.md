@@ -520,14 +520,16 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   connection was held by a write waiting for the guard (one on PGlite, five with the pool at
   five). A wait for the guard over 15 s (`STORE_GUARD_TIMEOUT_MS`) fails the request with 503
   `unavailable` and `store.guardTimeout` logged, instead of hanging every later request.
-- **Long work does not count against that wait, and nobody waits for it on a connection.**
-  Loading every table (a cold instance), the sync and the move mark themselves as long work:
-  while one runs, a request waits for it to finish *before* taking a connection, and a guard
-  wait that began earlier keeps waiting instead of timing out. So a first request after a
-  deploy waits for the load (about 3 s for 60,000 rows on Neon from a laptop, the six requests
-  that arrived together all answered; proven with the guard at 1 s, Status stage 6) and is never
-  refused for it; only a holder that is not long work (a handler, a catch-up of a few rows)
-  stuck past the limit answers 503.
+- **Long work does not count against that wait.** Loading every table (a cold instance), the
+  sync and the move mark themselves as long work: on the same instance, a request that arrives
+  once it has started waits for it *before* taking a connection, and a guard wait that began
+  earlier (requests that arrived together with the first, each already holding a connection)
+  keeps waiting instead of timing out. So a first request after a deploy waits for the load
+  (about 3 s from a laptop to Neon, mostly round trips; Status stage 6) and is never refused
+  for it, with the guard at 1 s too; only a holder that is not long work (a handler, a
+  catch-up of a few rows) stuck past the limit answers 503. Other instances do not know of
+  another's long work: during a move their writes wait for the global lock holding a
+  connection each, for as long as the move takes (2.2 s on Neon for the seed).
 - **Changes outside a keyed write raise a generation.** The sync, the move and `move --back`
   rewrite the typed tables without a change row naming the keys, and the move numbers every row
   from version 1 again. Each raises `store_meta.typed_generation`; an instance whose cache was
@@ -574,11 +576,11 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
   - The change feed tells a person only of writes to their groups or to rows others read
     (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
-    people outside the group read, and `p:<player>` for a `groupInvitations` or `memberships`
-    row, so the invitee and the member hear of it). A removal is told to the same audience as
+    people outside the group read, and `to:<player>` for a `groupInvitations` or `memberships`
+    row, told to that person only, so the invitee and the member hear of it). A removal is told to the same audience as
     the row had before it went: deleting a group tells everyone (`*`, its former members included; names of resources only), removing
     a member tells that person, though they are no longer in the group. Every scope
-    but a group's is told to everyone, by resource name only. A write by the previous build has
+    but a group's and a `to:` is told to everyone, by resource name only. A write by the previous build has
     none and is told to everyone.
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
     only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
@@ -1878,18 +1880,26 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   every statement pays a round trip to São Paulo).
   1. *Removals told to the wrong readers.* A tombstone took only the row's own scopes, so a
      removed member and outsiders who read a deleted group never heard. Tombstones now take
-     the same audience as puts (`audienceOf`: `*` for `groups` and `openCalls`, `p:<player>`
-     for `groupInvitations` and `memberships`). Proven (twins on PGlite): the removed member is
-     told `memberships`; after a group is deleted, a former member and an outsider are told.
+     the same audience as puts (`audienceOf`: `*` for `groups` and `openCalls`, `to:<player>`
+     for `groupInvitations` and `memberships`). A person was named `p:` in stage 5, but `p:` is
+     a row's scope and told to everyone, so every membership write anywhere reached every
+     reader; `to:` is told only to that person (`feedScopes`). Proven (twins on PGlite): the
+     removed member is told `memberships` and an outsider of that group nothing; the invitee
+     is told; after a group is deleted, a former member and an outsider are told.
   2. *The guard timeout against long work.* A cold load or a move longer than 15 s would have
      failed every request queued behind it, each holding a connection. Long work (the load, the
      sync, the move) now makes later requests wait before taking a connection, and a guard wait
      re-arms while long work runs. Cold load measured on Neon with the seed's bulkiest tables
      copied 60 times (about 60,000 typed rows, 37 MB): six first requests at once on a fresh
      process all answered (200 200 200 204 200 200) in 2.8-3.8 s; one first read on the other
-     process 2.7-3.0 s; the next read 150-160 ms. With the guard at 1 s, the same: no 503. A
-     first request after a deploy on a store that size waits about 3 s from a laptop (from Vercel,
-     next to the database, expected less, not measured), and is never refused for it.
+     process 2.7-3.0 s; the next read 150-160 ms. With the guard at 1 s, the same: no 503. The
+     split, from the request line: 44 statements, 2.1 s of database time of 2.7 s, with a round
+     trip near 45 ms (health's 4 statements took 183 ms); so most of it is round trips, which
+     the seed's size would pay too (no 1x run was timed), and about 0.6 s is taking the rows
+     in. A first request after a deploy on a store that size waits about 3 s from a laptop
+     (from Vercel, next to the database, expected less, not measured), and is never refused for
+     it. The requests that arrived together each held a connection while they waited (they
+     came before the load was marked); only later ones wait without one.
   3. *Failures without a SQLSTATE.* The move now answers `reason: failed` for any error, with
      `code: app` and the message, and `ingest` names the resource and row in every error
      (proven: `attendances orphan: No group for sessions session-nowhere`).
@@ -1904,7 +1914,8 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
      statements, each under `SHARE UPDATE EXCLUSIVE`, so writes go on. Applied on the Neon
      branch with the other eleven migrations.
   6. *Migration files rewritten after they were written* (`typed_store`, about 466 lines, and
-     nine lines of `open_championship_scopes`): no shared database applied them. None of the
+     nine lines of `open_championship_scopes`; and in this stage `validate_typed_checks`, item
+     5): no shared database applied them. None of the
      six typed migrations is on any pushed branch (checked against every remote branch on
      2026-12-08; this branch was never pushed), so no preview, `dev` or production ran them;
      the only databases that did are PGlite folders and two Neon child branches (stage 3's and

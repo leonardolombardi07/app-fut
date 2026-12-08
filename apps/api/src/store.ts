@@ -1000,9 +1000,10 @@ export async function changesSince(
   since: number | undefined,
   origin: string | null,
   /**
-   * The scopes the caller reads (`scope.ts`): a write only to other groups is
-   * not told. A write of shared rows (people, venues), or one by the rows
-   * engine, which records no scopes, is told to everyone. `null`: everything.
+   * The scopes the caller reads (`scope.ts`): a write only to other groups, or
+   * meant for other people (`to:`), is not told. A write of shared rows
+   * (people, venues), or one by the rows engine, which records no scopes, is
+   * told to everyone. `null`: everything.
    */
   groups: readonly string[] | null = null,
 ): Promise<{ seq: number; epoch: string; changed: ResourceName[] }> {
@@ -1013,7 +1014,8 @@ export async function changesSince(
        ON c.seq > $1::bigint AND ($2::text IS NULL OR c.origin IS DISTINCT FROM $2::text)
       AND ($3::text[] IS NULL OR c.scopes IS NULL
            OR EXISTS (SELECT 1 FROM unnest(c.scopes) AS s(scope)
-                      WHERE s.scope NOT LIKE 'g:%' OR s.scope = ANY($3::text[])))
+                      WHERE (s.scope NOT LIKE 'g:%' AND s.scope NOT LIKE 'to:%')
+                         OR s.scope = ANY($3::text[])))
      WHERE m.id = 1`,
     [
       since ?? Number.MAX_SAFE_INTEGER,

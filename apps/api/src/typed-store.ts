@@ -683,13 +683,15 @@ type Plan = {
  * group's members no longer read its scope, so they hear of it this way); an
  * invitation by the person invited; a membership by its person, who after a
  * removal is no longer in the group the row belongs to. Tombstones count too.
- * The feed tells these, or their screens would keep what is gone.
+ * The feed tells these, or their screens would keep what is gone. A person is
+ * named `to:<player>`, told to that reader only (`feedScopes`), not `p:`,
+ * which is a row's scope and told to everyone.
  */
 function audienceOf(resource: string, row: unknown): string[] {
   if (resource === 'groups' || resource === 'openCalls') return ['*']
   if (resource === 'groupInvitations' || resource === 'memberships') {
     const person = field(row, 'playerId')
-    return person === undefined ? [] : [`p:${person}`]
+    return person === undefined ? [] : [`to:${person}`]
   }
   return []
 }
