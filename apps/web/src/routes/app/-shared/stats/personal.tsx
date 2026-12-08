@@ -33,13 +33,15 @@ import {
 } from './highlight-card'
 import { DaysPanel } from './days-panel'
 import { useMetricFormat } from './metric-format'
-import { metrics, qualifies, rank, type MetricId } from './metrics'
+import { MetricGroups } from './metric-groups'
+import { metricIds, metrics, qualifies, type MetricId } from './metrics'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
 import { PointsHelp, pointsOf, usePointsText, type PointsNote } from './points'
 import { PosterShare, posterFace } from './poster-share'
 import { type OpenRanking } from './ranking-panel'
+import { type Rankings } from './rankings'
 import { type Board } from './use-boards'
 
 /* The rankings name the winners; this is the tab everybody else has something in. */
@@ -47,20 +49,23 @@ import { type Board } from './use-boards'
 /** `note` is the text a poster prints; on screen a record shows as discs instead. */
 type Tile = { id: string; label: string; value: string; note: string; record?: ResultCounts }
 
-/** The ranking each of the viewer's numbers is a place in; days open the viewer's days instead. */
-const tileRanking: Partial<Record<string, MetricId>> = {
-  games: 'games',
-  pointsRate: 'pointsRate',
-  goals: 'goals',
-  assists: 'assists',
-  bestRun: 'bestRun',
-  goalsPerGame: 'goalsPerGame',
-  minutes: 'minutes',
-  minutesPerGoal: 'minutesPerGoal',
-  minutesPerAssist: 'minutesPerAssist',
-  minutesPerContribution: 'minutesPerContribution',
-  hatTricks: 'hatTricks',
-}
+/**
+ * The card's numbers, a few of the catalogue in its order: the poster prints
+ * the first six. Every number, the card's included, is in the list under it.
+ */
+const headline: readonly MetricId[] = [
+  'days',
+  'games',
+  'pointsRate',
+  'bestRun',
+  'goals',
+  'assists',
+  'goalsPerGame',
+  'minutesPerGoal',
+  'minutesPerAssist',
+  'minutesPerContribution',
+  'hatTricks',
+]
 
 /**
  * The Destaques board each of the viewer's cards is their line of. "Closest"
@@ -87,6 +92,7 @@ export function Personal({
   players,
   playerId,
   minGames,
+  rankings,
   boards,
   origin,
   range,
@@ -100,6 +106,8 @@ export function Personal({
   players: ReadonlyMap<PlayerId, Player>
   playerId: PlayerId
   minGames: number
+  /** The screen's rankings, so a place here is the place on Rankings. */
+  rankings: Rankings
   /** The highlights' rankings, so a place here is the place there. */
   boards: readonly Board[]
   origin: CardOrigin
@@ -145,9 +153,7 @@ export function Personal({
   /** In the same ranking the Rankings tab shows. */
   function placeIn(metricId: MetricId): string {
     const metric = metrics[metricId]
-    const entry = rank(stats.players.values(), metric, minGames, (other) =>
-      nameOf(other.playerId),
-    ).find((ranked) => ranked.row.playerId === playerId)
+    const entry = rankings.of(metricId).find((ranked) => ranked.row.playerId === playerId)
     if (entry) return intl.formatMessage({ id: 'stats.me.place' }, { place: entry.place })
     return !qualifies(metric, ownRow, minGames)
       ? intl.formatMessage({ id: 'stats.me.fewGames' }, { count: minGames })
@@ -155,69 +161,39 @@ export function Personal({
   }
 
   const rate = pointsRate(row)
-  const tiles: Tile[] = [
-    {
-      id: 'games',
-      label: intl.formatMessage({ id: 'stats.metric.games' }),
-      value: intl.formatNumber(row.games),
-      note:
-        row.games === 0
+  /* What a few numbers say beyond the place, kept from the card for the list too. */
+  function noteOf(id: MetricId): string {
+    switch (id) {
+      case 'games':
+        return ownRow.games === 0
           ? intl.formatMessage({ id: 'stats.me.noGames' })
           : intl.formatMessage(
               { id: 'stats.highlight.record' },
-              { won: row.won, drawn: row.drawn, lost: row.lost },
-            ),
-      ...(row.games === 0 ? {} : { record: countsOf(row) }),
-    },
-    {
-      id: 'pointsRate',
-      label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
-      value: rate === null ? unknownValue : format.percent(rate),
+              { won: ownRow.won, drawn: ownRow.drawn, lost: ownRow.lost },
+            )
       /* Said in points: the percentage alone was read as a mystery. */
-      note: [row.games === 0 ? '' : pointsText(row), placeIn('pointsRate')]
-        .filter((part) => part !== '')
-        .join(dot),
-    },
-    {
-      id: 'goals',
-      label: intl.formatMessage({ id: 'stats.tile.goals' }),
-      value: intl.formatNumber(row.goals),
-      note: placeIn('goals'),
-    },
-    {
-      id: 'assists',
-      label: intl.formatMessage({ id: 'stats.tile.assists' }),
-      value: intl.formatNumber(row.assists),
-      note: placeIn('assists'),
-    },
-    {
-      id: 'days',
-      label: intl.formatMessage({ id: 'stats.tile.days' }),
-      value: intl.formatNumber(row.days),
-      note: intl.formatMessage({ id: 'stats.me.days' }, { total: stats.totals.days }),
-    },
-    {
-      id: 'bestRun',
-      label: intl.formatMessage({ id: 'stats.me.run.label' }),
-      value: intl.formatNumber(row.bestRun),
-      note: intl.formatMessage({ id: 'stats.me.run' }),
-    },
-    ...(
-      [
-        'goalsPerGame',
-        'minutes',
-        'minutesPerGoal',
-        'minutesPerAssist',
-        'minutesPerContribution',
-        'hatTricks',
-      ] as const
-    ).map((id) => ({
-      id,
-      label: intl.formatMessage({ id: metrics[id].label }),
-      value: formatValue(metrics[id], metrics[id].value(row)),
-      note: placeIn(id),
-    })),
-  ]
+      case 'pointsRate':
+        return [ownRow.games === 0 ? '' : pointsText(ownRow), placeIn('pointsRate')]
+          .filter((part) => part !== '')
+          .join(dot)
+      case 'days':
+        return intl.formatMessage({ id: 'stats.me.days' }, { total: stats.totals.days })
+      default:
+        return placeIn(id)
+    }
+  }
+  const tiles: Tile[] = headline.map((id) => ({
+    id,
+    label: intl.formatMessage({ id: metrics[id].label }),
+    value:
+      id === 'pointsRate'
+        ? rate === null
+          ? unknownValue
+          : format.percent(rate)
+        : formatValue(metrics[id], metrics[id].value(row)),
+    note: noteOf(id),
+    ...(id === 'games' && row.games > 0 ? { record: countsOf(row) } : {}),
+  }))
 
   const facts: CardFact[] = []
   function add(
@@ -398,22 +374,22 @@ export function Personal({
     )
   }
 
-  function openerOf(tile: Tile): (() => void) | undefined {
-    if (tile.id === 'days') {
+  function openerOf(id: string): (() => void) | undefined {
+    if (id === 'days') {
       if (openSide === undefined || ownRow.days === 0) return undefined
       const mine = stats.days.filter((day) => ownRow.occasions.has(occasionKey(day.occasion)))
       return () => {
         openSide('me-days', (close) => (
           <DaysPanel
             days={mine}
-            title={tile.label}
+            title={intl.formatMessage({ id: metrics.days.label })}
             periodLabel={origin.periodLabel}
             onClose={close}
           />
         ))
       }
     }
-    const metric = tileRanking[tile.id]
+    const metric = metricIds.find((each) => each === id)
     if (metric === undefined || onOpenRanking === undefined) return undefined
     return () => {
       onOpenRanking({ kind: 'metric', id: metric })
@@ -463,7 +439,7 @@ export function Personal({
           </div>
           <ul className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6">
             {tiles.map((tile) => {
-              const open = openerOf(tile)
+              const open = openerOf(tile.id)
               const body = (
                 <>
                   <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
@@ -539,6 +515,20 @@ export function Personal({
         </StageCard>
         {recent}
       </div>
+
+      <Card className="flex flex-col gap-4" data-testid="me-all">
+        <h3 className="text-lg font-semibold">
+          <FormattedMessage id="stats.me.all" />
+        </h3>
+        <MetricGroups
+          view="you"
+          row={row}
+          noteOf={noteOf}
+          openerOf={openerOf}
+          heading="h4"
+          testId="me-metric"
+        />
+      </Card>
 
       {facts.length === 0 ? null : (
         <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:gap-6 @4xl:grid-cols-3 @7xl:grid-cols-4">

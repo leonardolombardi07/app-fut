@@ -52,6 +52,7 @@ export const stats = {
   'stats.poster.failed': 'Não deu para gerar',
 
   'stats.me.title': 'Resumo',
+  'stats.me.all': 'Todos os números',
   'stats.me.empty': 'Você não tem números aqui',
   'stats.me.empty.hint':
     'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada.',

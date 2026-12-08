@@ -23,7 +23,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue, versus } from '@/lib/punctuation'
 import { type CardOrigin } from './highlight-card'
-import { metrics, qualifies, type MetricId } from './metrics'
+import { metricFamiliesFor, metrics, qualifies, type MetricId } from './metrics'
 import { PosterShare, posterFace } from './poster-share'
 import { useMetricFormat } from './metric-format'
 import { PlayerAvatar } from '../player-avatar'
@@ -40,8 +40,12 @@ import { SkillsView } from '../compare/skills-view'
  * wins the card. One view for the tab, the page and the player's panel.
  */
 
-/** What is compared, in the order it is read. */
-const compared: readonly MetricId[] = [
+/** What is compared: the catalogue, in its order and families (`metrics.ts`). */
+const families = metricFamiliesFor('duel')
+const compared: readonly MetricId[] = families.flatMap((family) => family.ids)
+
+/** What the poster prints: it has room for a dozen lines, the tally counts them all. */
+const posterLines: ReadonlySet<MetricId> = new Set([
   'games',
   'pointsRate',
   'goals',
@@ -54,7 +58,7 @@ const compared: readonly MetricId[] = [
   'crowns',
   'bestRun',
   'hatTricks',
-]
+])
 
 type Lead = 'left' | 'right' | 'none'
 
@@ -456,12 +460,14 @@ export function Duel({
                   leftFace: posterFace(leftPlayer),
                   rightFace: posterFace(rightPlayer),
                   score: tally,
-                  rows: lines.map((line) => ({
-                    label: line.label,
-                    left: line.leftText,
-                    right: line.rightText,
-                    lead: line.lead,
-                  })),
+                  rows: lines
+                    .filter((line) => posterLines.has(line.id))
+                    .map((line) => ({
+                      label: line.label,
+                      left: line.leftText,
+                      right: line.rightText,
+                      lead: line.lead,
+                    })),
                   detail: againstText,
                 })}
               />
@@ -495,24 +501,37 @@ export function Duel({
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {lines.map((line) => (
-                  <tr
-                    key={line.id}
-                    className="border-t border-border"
-                    data-testid={`duel-${line.id}`}
-                  >
-                    {cell(line, 'left')}
+              {families.map(({ group, ids }) => (
+                <tbody key={group} data-testid={`duel-group-${group}`}>
+                  <tr>
                     <th
-                      scope="row"
-                      className="px-1 py-2 text-center text-sm font-normal text-text-muted"
+                      scope="colgroup"
+                      colSpan={3}
+                      className="pt-4 pb-1 text-center text-xs font-semibold tracking-wide text-text-muted uppercase"
                     >
-                      {line.label}
+                      {intl.formatMessage({ id: `stats.table.group.${group}` })}
                     </th>
-                    {cell(line, 'right')}
                   </tr>
-                ))}
-              </tbody>
+                  {lines
+                    .filter((line) => ids.includes(line.id))
+                    .map((line) => (
+                      <tr
+                        key={line.id}
+                        className="border-t border-border"
+                        data-testid={`duel-${line.id}`}
+                      >
+                        {cell(line, 'left')}
+                        <th
+                          scope="row"
+                          className="px-1 py-2 text-center text-sm font-normal text-text-muted"
+                        >
+                          {line.label}
+                        </th>
+                        {cell(line, 'right')}
+                      </tr>
+                    ))}
+                </tbody>
+              ))}
             </table>
             <p className="mt-3 text-sm text-text-muted">
               <FormattedMessage

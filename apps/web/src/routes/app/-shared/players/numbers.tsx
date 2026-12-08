@@ -54,6 +54,7 @@ import { type MetricId } from '../stats/metric-ids'
 import { Overview, type DayRange } from '../stats/overview'
 import { Personal } from '../stats/personal'
 import { RankingPanel, type OpenRanking } from '../stats/ranking-panel'
+import { useRankings } from '../stats/rankings'
 import { type Sample } from '../stats/sample'
 import { StatsFilters, type PeriodFacet, type SourcesFacet } from '../stats/stats-filters'
 import { StatsTable } from '../stats/stats-table/stats-table'
@@ -253,9 +254,14 @@ export function Numbers({
           { count: cap },
         )
   const boards = useBoards(listed, players, minGames, capNote, sample)
+  /*
+   * Every statistic's ranking, worked out once per scope, period and minimum
+   * and read by the leaders, an opened ranking and Voce's places alike.
+   */
+  const rankings = useRankings(listed, players, minGames)
   const metricBoard = useMetricBoard(
     opened?.kind === 'metric' ? opened.id : undefined,
-    listed,
+    rankings,
     players,
     minGames,
     capNote,
@@ -604,6 +610,7 @@ export function Numbers({
               playerId={subject}
               own={subject === viewer.playerId}
               minGames={minGames}
+              rankings={rankings}
               boards={boards}
               origin={originOf('voce')}
               range={range}
@@ -674,6 +681,7 @@ export function Numbers({
             ) : (
               <Leaderboards
                 stats={listed}
+                rankings={rankings}
                 players={players}
                 viewerId={viewer.playerId}
                 minGames={minGames}
@@ -707,12 +715,7 @@ export function Numbers({
   )
 
   const body = (
-    <PlayersFrame
-      place={place}
-      containerRef={container}
-      condensed={condensed}
-      side={sidePanels}
-    >
+    <PlayersFrame place={place} containerRef={container} condensed={condensed} side={sidePanels}>
       <div className="flex flex-col gap-4">
         {tabsOf(
           <>

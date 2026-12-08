@@ -200,6 +200,41 @@ export const metricOrder: readonly MetricId[] = metricGroupIds.flatMap(
   (group) => metricGroups[group],
 )
 
+/** The views that show players' numbers from the catalogue. */
+export type MetricView = 'leaders' | 'list' | 'table' | 'you' | 'duel' | 'profile'
+
+/** What a view leaves out of the catalogue; each one says why. */
+const leftOut: Record<MetricView, readonly MetricId[]> = {
+  /*
+   * A draw is neither a feat nor a failure, so nobody leads it. Fewest
+   * defeats, goals let in or cards is no feat either: whoever played least
+   * would lead. The list and the table still rank all four, either way.
+   */
+  leaders: ['drawn', 'lost', 'goalsAgainst', 'yellow', 'red'],
+  list: [],
+  table: [],
+  you: [],
+  /* A draw is neither better nor worse: nobody can be ahead in it. */
+  duel: ['drawn'],
+  profile: [],
+}
+
+export type MetricFamily = { group: MetricGroup; ids: readonly MetricId[] }
+
+/** The catalogue's families as a view shows them, in order; a family left empty is left out. */
+export function metricFamiliesFor(view: MetricView): readonly MetricFamily[] {
+  const out = new Set(leftOut[view])
+  return metricGroupIds.flatMap((group) => {
+    const ids = metricGroups[group].filter((id) => !out.has(id))
+    return ids.length === 0 ? [] : [{ group, ids }]
+  })
+}
+
+/** The catalogue as a view shows it, in order. */
+export function metricsFor(view: MetricView): readonly MetricId[] {
+  return metricFamiliesFor(view).flatMap((family) => family.ids)
+}
+
 /** A keeper's games for what keepers let in, the timed games for a rate per minute. */
 export function gamesFor(metric: Metric, row: PlayerStats): number {
   if (metric.id === 'concededPerGame') return row.keeperGames
