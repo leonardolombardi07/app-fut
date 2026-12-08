@@ -43,6 +43,7 @@ export function Toolbar({
   onFullscreenChange,
   kind = 'table',
   lead,
+  scale,
   sort,
 }: {
   query: string
@@ -60,6 +61,8 @@ export function Toolbar({
   /** The list has no columns to choose or full screen to go to; it has an order to pick instead. */
   kind?: 'table' | 'list'
   lead?: ReactNode
+  /** The way into the scale, for whoever may rate: beside the views, since it is one more. */
+  scale?: ReactNode
   /** The list's order, where the table's column and full screen buttons are. */
   sort?: ReactNode
 }) {
@@ -69,7 +72,12 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="attribute-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
-        {lead === undefined ? null : <div className="order-1 shrink-0">{lead}</div>}
+        {lead === undefined && scale === undefined ? null : (
+          <div className="order-1 flex shrink-0 items-center gap-2">
+            {lead}
+            {scale}
+          </div>
+        )}
         <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end @7xl:order-3 @7xl:flex-none">
           <ExpandingSearch
             query={query}

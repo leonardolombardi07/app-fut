@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
+import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 
 /*
@@ -56,11 +57,17 @@ function ConfirmSheet({
 /** Discarding asks first: it throws away every change in the table at once. */
 export function BulkBar({
   count,
+  conflicts = 0,
+  compact = false,
   saving,
   onSave,
   onDiscard,
 }: {
   count: number
+  /** How many of them someone else saved since the draft first touched them. */
+  conflicts?: number
+  /** One line, for under a full-screen editor where height is short. */
+  compact?: boolean
   saving: boolean
   onSave: () => void
   onDiscard: () => void
@@ -74,24 +81,34 @@ export function BulkBar({
       aria-label={intl.formatMessage({ id: 'snapshot.bulk.title' })}
       data-testid="attribute-bulk"
     >
-      <div className="flex flex-col gap-2 @xl:flex-row @xl:items-center">
+      <div
+        className={cn(
+          'flex gap-2',
+          compact ? 'flex-row items-center' : 'flex-col @xl:flex-row @xl:items-center',
+        )}
+      >
         <div className="min-w-0 flex-1" aria-live="polite">
-          <p className="font-semibold">
+          <p className={cn('font-semibold', compact && 'sr-only @xl:not-sr-only')}>
             <FormattedMessage id="snapshot.bulk.title" />
           </p>
           <p className="text-sm text-text-muted">
             <FormattedMessage id="snapshot.bulk.count" values={{ count }} />
-            <span className="hidden @3xl:inline">
+            <span className={cn('hidden', !compact && '@3xl:inline')}>
               {space}
               <FormattedMessage id="snapshot.bulk.hint" />
             </span>
           </p>
+          {conflicts > 0 ? (
+            <p className="text-sm" data-testid="attribute-bulk-conflicts">
+              <FormattedMessage id="snapshot.bulk.conflicts" values={{ count: conflicts }} />
+            </p>
+          ) : null}
         </div>
         <div className="flex gap-2">
           <Button
             variant="secondary"
             size="sm"
-            className="max-md:min-h-11 max-md:flex-1"
+            className={cn('max-md:min-h-11', !compact && 'max-md:flex-1')}
             disabled={saving}
             data-testid="attribute-bulk-discard"
             onClick={() => {
@@ -102,7 +119,7 @@ export function BulkBar({
           </Button>
           <Button
             size="sm"
-            className="max-md:min-h-11 max-md:flex-1"
+            className={cn('max-md:min-h-11', !compact && 'max-md:flex-1')}
             pending={saving}
             disabled={saving}
             data-testid="attribute-bulk-save"

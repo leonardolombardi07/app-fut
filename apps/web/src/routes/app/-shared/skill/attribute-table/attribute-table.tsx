@@ -33,6 +33,7 @@ import {
   type GroupInsights,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { sameValue } from '@/lib/data/same-value'
 import { normalize } from '@/lib/search'
 import { Pager, usePages } from '../../data-table/pages'
 import { TablePane } from '../../data-table/table-pane'
@@ -78,12 +79,25 @@ import {
   type Standing,
 } from './filters'
 import { PlayerSheet } from './player-sheet'
+import { ratingEditor, ScaleButton } from '../rating-editor/lazy'
+import { type ScalePerson } from '../rating-editor/scale'
 import { Toolbar } from './toolbar'
 
 export type { AttributeRow } from './columns'
 
 const unrated: Attributes = {}
+const noPeople: readonly ScalePerson[] = []
 const noDraft: ReadonlyMap<Membership['id'], Attributes> = new Map()
+
+function without<Value>(
+  map: ReadonlyMap<Membership['id'], Value>,
+  id: Membership['id'],
+): ReadonlyMap<Membership['id'], Value> {
+  if (!map.has(id)) return map
+  const left = new Map(map)
+  left.delete(id)
+  return left
+}
 
 /** The order to fall back to when the columns it used are gone. */
 function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
@@ -190,9 +204,26 @@ export function AttributeTable({
   /* Kept after closing, so the sheet slides out with its player. */
   const [reviewing, setReviewing] = useState<{ playerId: Player['id']; open: boolean }>()
   const [saving, setSaving] = useState(false)
+  /*
+   * What was stored when the draft first touched each player. Stored
+   * attributes that differ from it were saved by someone else meanwhile, and
+   * this draft would write over them: the organizer is told (the save itself
+   * is last write wins, and both stay in the history).
+   */
+  const [bases, setBases] = useState(noDraft)
+  const [scaleOpen, setScaleOpen] = useState(false)
 
   function edit(membership: Membership, attributes: Attributes): void {
+    /* A base outlives its draft entry (a save, a discard): the first edit after that starts over. */
+    if (!draft.has(membership.id)) {
+      setBases((current) => new Map(current).set(membership.id, membership.attributes))
+    }
     setDraft((current) => new Map(current).set(membership.id, attributes))
+  }
+
+  /** Back to what is stored, for one player. */
+  function revert(membershipId: Membership['id']): void {
+    setDraft((current) => without(current, membershipId))
   }
 
   async function save(): Promise<void> {
@@ -220,6 +251,8 @@ export function AttributeTable({
       const left = new Map([...current].filter(([id, attributes]) => sent.get(id) !== attributes))
       return left.size === 0 ? noDraft : left
     })
+    /* Whatever is left was typed over what this save just stored. */
+    setBases((current) => new Map([...current, ...sent]))
   }
 
   function changeQuery(next: string): void {
@@ -256,6 +289,40 @@ export function AttributeTable({
         }))
         .sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR')),
     [rows, ratings, changes, diffs, draft],
+  )
+  /* Players whose stored attributes are no longer what the draft started from. */
+  const conflicts = useMemo(() => {
+    const changed = new Set<Membership['id']>()
+    for (const row of rows) {
+      if (!row.membership || !draft.has(row.membership.id)) continue
+      const base = bases.get(row.membership.id)
+      if (base && !sameValue(base, row.membership.attributes)) {
+        changed.add(row.membership.id)
+      }
+    }
+    return changed
+  }, [rows, bases, draft])
+  /* Only while the scale is open: it is the whole group, drawn again on every move. */
+  const scalePeople = useMemo(
+    () =>
+      scaleOpen
+        ? rows.flatMap((row): ScalePerson[] =>
+            row.membership
+              ? [
+                  {
+                    player: row.player,
+                    membership: row.membership,
+                    attributes: draft.get(row.membership.id) ?? row.membership.attributes,
+                    saved: row.membership.attributes,
+                    pending: draft.has(row.membership.id),
+                    conflict: conflicts.has(row.membership.id),
+                    rating: ratings.get(row.player.id),
+                  },
+                ]
+              : [],
+          )
+        : noPeople,
+    [scaleOpen, rows, draft, conflicts, ratings],
   )
   const columnFilters = useMemo(() => columnFiltersOf(filters), [filters])
   const columnVisibility = useMemo(() => visibilityOf(layout), [layout])
@@ -461,6 +528,15 @@ export function AttributeTable({
           onFullscreenChange={setFullscreen}
           kind={kind}
           lead={lead}
+          scale={
+            editable ? (
+              <ScaleButton
+                onClick={() => {
+                  setScaleOpen(true)
+                }}
+              />
+            ) : undefined
+          }
           sort={
             <SortMenu
               sorting={sorting}
@@ -482,6 +558,7 @@ export function AttributeTable({
             onSave={() => {
               void save()
             }}
+            conflicts={conflicts.size}
             onDiscard={() => {
               setDraft(noDraft)
             }}
@@ -675,6 +752,28 @@ export function AttributeTable({
         ) : null}
       </Sheet>
       <LeaveGuard count={draft.size} />
+      {editable ? (
+        <ratingEditor.Sheet
+          open={scaleOpen}
+          onOpenChange={setScaleOpen}
+          people={scalePeople}
+          draftCount={draft.size}
+          conflicts={conflicts.size}
+          saving={saving}
+          onEdit={edit}
+          onRevert={revert}
+          onKeepMine={(membershipId) => {
+            const stored = rows.find((row) => row.membership?.id === membershipId)?.membership
+            if (stored) setBases((current) => new Map(current).set(membershipId, stored.attributes))
+          }}
+          onSave={() => {
+            void save()
+          }}
+          onDiscard={() => {
+            setDraft(noDraft)
+          }}
+        />
+      ) : null}
       <ActionsSheet
         open={editing?.what === 'actions' && selected !== undefined}
         onOpenChange={(open) => {
