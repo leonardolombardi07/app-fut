@@ -2158,6 +2158,18 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     copy repeats the seed's shape); the move and the sync on that larger store; an Instant
     Rollback for real; the stage 4 proofs on Neon (PGlite only since stage 3).
 
+- 2026-12-08: **the workflow fixes, OAuth for agents and package 7 merged into `main`**
+  (`a015e07` from `ci/lint-memory`, `529c1be` from `claude/backend-oauth-agents-a460e3`,
+  `bfc7df7` from `claude/backend-typed-store-cc6ebd`), on the owner's word. OAuth was reviewed
+  independently and its fixes read; the typed store was reviewed twice, and its last round of
+  fixes is the session's own report (the entries above), not read by a third reviewer. Only
+  this document and the roadmap conflicted. On `main` after the merge:
+  `pnpm install --frozen-lockfile`, `pnpm lint`, `turbo run build typecheck` (9 of 9 tasks, one
+  at a time: the machine was short of memory) and `pnpm db:check` (`shape.ok`) pass. Not
+  pushed. The store still runs on the `rows` engine with `READ_SCOPE` off: the move to `typed`
+  is its own step ("Typed store"), first on Neon `dev`, on the owner's word. Still never run:
+  the three together on a deployment, a real agent connector, the release to production.
+
 ## Running it locally
 
 Two processes: the API on PGlite, then the web app pointed at it. Any long random
