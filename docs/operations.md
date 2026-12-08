@@ -365,8 +365,9 @@ and lets the store take writes again. A different file is refused until one of t
 
 ## Moving to the typed store
 
-**Production started on `typed`** (it was set up empty), so there was no move, and no store is on
-`rows` today: the move steps below are for one that is. `move --back`, the catch-up and the rule
+**Production started on `typed`** (it was set up empty), so there was no move. Neon `dev` was not
+looked at (a store that existed before the typed migrations stays on `rows`; `backend.mjs store`
+tells): the move steps below are for such a store. `move --back`, the catch-up and the rule
 for N+1 apply to production.
 
 Release N (package 7, docs/backend.md "Typed store") serves from either of two stores, named in
@@ -464,6 +465,11 @@ the API preview is deployed, and trusting one more origin would buy nothing the 
 
 Locally the same seed: start the API with `SEED_ALLOWED=1` on an empty migrated database,
 `node scripts/backend.mjs setup`, `node scripts/backend.mjs seed`.
+
+An empty production store is brought up the same way, without the seed: after the first release
+has migrated it, `APP_URL=<API address> node scripts/backend.mjs setup` (which is also what
+starts it on `typed`), then `import` a file or `person <first> [last]` for the first organizer,
+which prints their claim link.
 
 ## Plugging in a vendor
 
@@ -571,8 +577,10 @@ read back:
 
 - **Neon**: `production` (Free plan: 6 hours of history), `preview` (sample data only, the parent
   of every preview branch), `dev`.
-- **Vercel**, two projects, both in `gru1`. The API's, `app-fut-api`: no Git link (only the
-  workflows deploy it), Root Directory empty, Vercel Authentication on previews, one Protection
+- **Vercel**, two projects, both meant for `gru1` (the builds write it; seen on a preview, not
+  read back for production). The API's, `app-fut-api`: no Git link (only the
+  workflows deploy it), Root Directory empty (the workflows upload `apps/api/.vercel/output` with `--cwd apps/api`, and a
+  Root Directory of `apps/api` might be applied on top: do not "fix" it), Vercel Authentication on previews, one Protection
   Bypass secret; Production has `DATABASE_URL` (pooled), `ADMIN_TOKEN`, `FORWARD_SECRET` and the
   sign-in variables, never `SEED_ALLOWED`; Preview has `FORWARD_SECRET` and `AUTH_SECRET`. The
   web's, `app-fut`: Production has `VITE_PROTOTYPE=0`, `VITE_SITE_URL`, `API_URL`,

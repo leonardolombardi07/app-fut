@@ -115,7 +115,7 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 - **Offline scope of the session day**: local-first with PowerSync is the intent (architecture.md section 9); the app is online-only with a 20-second lost-connection failure.
 - **Real-time vendor** (the client polls the change feed), **file storage provider**, **Postgres queue library**, **infrastructure-as-code tool** (section 17).
 - **Where projections run**: clients project from raw rows today; whether the API serves projections, and with what caching, is not decided.
-- **Server-side jobs**: which of fixtures due after a championship command, vote closing, booking and court give-back on cancel and notices stay in the command's transaction and which move to the worker.
+- **Server-side jobs**: which of fixtures due after a championship command, `finishedAt` stamping, vote closing, booking and court give-back on cancel and notices stay in the command's transaction and which move to the worker.
 - **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), which the API runs: move it into `@repo/domain` beside the contract, or restate it in the API.
 
 ## 4. Performance measurements

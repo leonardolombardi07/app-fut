@@ -58,7 +58,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
 - **Store** (`store.ts`): the contract's rows in Postgres, each command run by the prototype's
   handler and stored as a diff in one transaction, with a command log and a change feed. Two
   engines behind the same exports: `typed` (a table per resource, per-scope locks), which
-  production started on, and `rows` (one table, one lock), kept current until release N+2
+  production started on, and `rows` (one table, one lock), kept current until release N+1 stops writing it and N+2 drops it
   ("Typed store"). Scoped reads are off (`READ_SCOPE`). `backend.mjs export` (paged
   `GET /api/admin/export`) is the lossless way out, and `import` the way in (`transfer.ts`).
 - **Sign-in** (`auth.ts`, `account.ts`, `session.ts`): Better Auth in the same Postgres, its
@@ -690,6 +690,8 @@ and the previous build reads only it. Exactly this goes later:
    that scope held.
 9. `search` cuts its list before sorting it, so on either engine which matches it returns past
    its limit depends on load order. The fix is in `@repo/mocks` `queries.ts` (sort, then cut).
+   Also unsorted, so their order differs between engines: `groupTies`, `groupOverview`'s
+   championships and `playerProfile`'s groups.
 10. The Neon proof used a fresh database on a child branch of `dev` with the seed. Moving real
     data was never run: production started on `typed` and had nothing to move.
 
@@ -923,7 +925,9 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   `setSessionAddress`): `/c/{id or slug}`, `/p/{id or slug}`;
   the id always works. Rules in `@repo/domain` (`address.ts`): 3 to 40 lowercase letters, digits
   and single hyphens, not reserved, never shaped like or equal to an id, unique across both,
-  deleted ones included. A new season does not inherit it.
+  deleted ones included. A new season does not inherit it. The other way round too: creating a
+  championship, a pelada or a season refuses an id that is already someone's address. A
+  cancelled pelada's address can be removed, and only removed.
 - **An address once used is its owner's for good** (`formerSlugs`): it redirects (307, since it
   may be taken back) to the current one. Former addresses never expire.
 - A stranger at `/p/{id}`, an unknown address or a deleted pelada gets the same generic page;
@@ -933,7 +937,9 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   `x-forwarded-host`), and for a championship a 1200x630 picture at
   `/og/c/{id}/{version}.png`, the version a hash of what is drawn (`layoutVersion` in
   `preview.ts`: bump it when the drawing changes). A kept picture is served for one minute
-  after the API last confirmed the championship is still shown.
+  after the API last confirmed the championship is still shown. Another version answers 302 to
+  the current one; the picture itself is `immutable` for a year and kept in memory (64 per
+  instance).
 
 ## Work packages
 
@@ -1049,6 +1055,10 @@ was proven, what was never run, and what is left for the owner. The step-by-step
 - Email sign-in with a real Resend account (no sending domain).
 - The typed store's releases N+1 and N+2, and `move` on real data.
 - A chat app (WhatsApp) fetching a shared link; real-time across two real devices.
+- A visitor's "every other list is empty": sampled on nine lists, not all thirty-two.
+- A person who signs in with Google first and later by email (matters once email is on).
+- `/api/account/verify` calls Better Auth directly, so Better Auth's limiter does not count it:
+  what protects a link is its secret (about 190 bits) and the API's own limits.
 
 ### Package 1, core wiring (2026-12-07)
 
@@ -1122,7 +1132,8 @@ was proven, what was never run, and what is left for the owner. The step-by-step
   (scoping, dry runs, confirmations, rate limits, money visibility).
 - **Never provoked**: a tool that throws; an MCP call while a store is importing or `outdated`; a
   short token refusing confirmations; an effect changing between dry run and confirmation;
-  concurrent agents on the `postgres` driver.
+  concurrent agents on the `postgres` driver. Not exercised: a minor shown to an organizer, and
+  minors in a public championship (the whitelist is package 1's, unchanged).
 - **Open**: the visitor's championship page reads the whitelisted lists, not the `championship`
   query (one whitelist, a follow-up); a 2025-era MCP client is named by its User-Agent;
   elicitation per sensitive action is not built; `pnpm --filter @repo/api-client generate` writes
@@ -1155,7 +1166,8 @@ was proven, what was never run, and what is left for the owner. The step-by-step
 - **Review fixes**: a wrong `FORWARD_SECRET` silently put every visitor in one count (now
   `forward` in health and the release gate); link previews spent the visitor's rate limit; the
   forward's timeouts and logs; the web functions' region in the build; an unreadable API answer
-  read as "not found"; a 413 that left its body unread poisoned the web app's connection pool;
+  read as "not found"; a 413 that left its body unread poisoned the web app's connection pool (the 413 now says
+  `connection: close`: keep it);
   `joinByInvite` could overwrite any player's row by naming its id, and other commands could take
   a removed membership's id (`refuseTakenIds`).
 - **Proven** with production builds of both apps on PGlite and Neon, everything through the web
@@ -1228,9 +1240,14 @@ was proven, what was never run, and what is left for the owner. The step-by-step
 - `https://app-fut-beta.vercel.app` (web) and `https://app-fut-api.vercel.app` (API), Neon
   `production` on Free, Google only, invite only (`SIGN_UP=invite`, `FOUNDERS`;
   `apps/api/src/invite.ts`). Decided and set up as `docs/operations.md` says.
-- **The first release** (`release.yml`, `1530924`): pre-release branch, six migrations, API then
+- **The first release** (`release.yml`, `1530924`): pre-release branch, all 13 migrations, API then
   web, every health step passed, `forward: vouched`. The first attempt started before the values
-  were set and skipped, as designed. Previews and their seed run too (pull requests 4 and 5).
+  were set and skipped, as designed. Previews and their seed run too (pull requests 3, 4 and 5: the per-deployment `--env`, the
+  alias and `--cwd apps/api` all work; pull request 3's preview ran both functions in `gru1`).
+  Read back from Vercel that day: every Production variable of the API's project and the web's
+  `API_URL` and `FORWARD_SECRET` are Sensitive, so `vercel pull` hands the release build no
+  secret; the web project holds no database address or `ADMIN_TOKEN`. Not read back: the region
+  the production functions run in.
 - **The data**: Fut Macacos only (478 rows, 54 people, 7 days, 14 matches, 33 photos). Made by
   seeding a local store, exporting, cutting the file to that group and adding the photo files,
   rehearsed into an empty store, then `import`. `SEED_ALLOWED` was never set in production.
@@ -1241,8 +1258,10 @@ was proven, what was never run, and what is left for the owner. The step-by-step
 - **Sign-out inside the app** shipped the same day (pull request 5).
 - **Found, open** (`docs/roadmap.md`): a blank page for a group address that does not exist; the
   sign-in page still mentions email; Google is in "Testing".
-- **Not confirmed**: the photos seen in a browser on the real API; `FOUNDERS` (Sensitive, so
-  unreadable: the first `createGroup` in production tells).
+- **Seen by the owner on production** that day: signing in with Google, the claim of their own
+  profile, the group loading, the photos.
+- **Not confirmed**: `FOUNDERS` by use (Sensitive, so unreadable; it was last changed before the
+  API was deployed: the first `createGroup` in production tells).
 
 ## Running it locally
 
