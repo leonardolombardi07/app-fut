@@ -10,6 +10,7 @@ import {
   type BoardTeam,
   type Bonds,
   type PlayerId,
+  type TeamId,
 } from '@repo/domain'
 import { spreadOf } from '../team-board/board-state'
 import { type Squad } from '../use-squad'
@@ -201,4 +202,35 @@ export function suggestionsFor(input: {
 /** What the button counts. */
 export function needsLook(suggestion: Suggestion): boolean {
   return suggestion.severity === 'danger' || suggestion.severity === 'warning'
+}
+
+/** The teams a suggestion is about; none when it is about the whole board. */
+function teamsOf(suggestion: Suggestion): readonly TeamId[] {
+  switch (suggestion.kind) {
+    case 'apart':
+    case 'alone':
+      return [suggestion.team.id]
+    case 'colours':
+      return [suggestion.a.id, suggestion.b.id]
+    case 'size':
+      return [suggestion.most.id, suggestion.least.id]
+    case 'keeper':
+      return suggestion.teams.map((team) => team.id)
+    case 'balance':
+    case 'friends':
+    case 'unknown':
+      return []
+  }
+}
+
+/** Each team's own suggestions, in the list's order: what its column's bulb opens. */
+export function suggestionsByTeam(list: readonly Suggestion[]): ReadonlyMap<TeamId, Suggestion[]> {
+  const byTeam = new Map<TeamId, Suggestion[]>()
+  for (const suggestion of list) {
+    if (suggestion.severity === 'ok') continue
+    for (const teamId of teamsOf(suggestion)) {
+      byTeam.set(teamId, [...(byTeam.get(teamId) ?? []), suggestion])
+    }
+  }
+  return byTeam
 }

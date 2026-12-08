@@ -169,14 +169,93 @@ function TipsSide({ store, onClose }: { store: TipsStore; onClose: () => void })
 }
 
 function TipsBody({ teams, squad, bonds, ties, onEdit }: Tips) {
-  const intl = useIntl()
-  const teamName = useTeamName()
   const format = useFormat()
   const list = useMemo(
     () => suggestionsFor({ teams, squad, bonds, ties }),
     [teams, squad, bonds, ties],
   )
   const balance = list.find((item) => item.kind === 'balance')
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 @3xl:grid-cols-2">
+      {balance ? (
+        <section className="flex min-w-0 flex-col gap-2" data-testid="tips-balance">
+          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <span role="status">
+              <FormattedMessage
+                id="teams.balance"
+                values={{ spread: format.average(balance.spread) }}
+              />
+            </span>
+            <Badge tone={looks[balance.severity].tone}>
+              <FormattedMessage id={balanceLabels[balance.severity]} />
+            </Badge>
+          </h3>
+          <h4 className="sr-only">
+            <FormattedMessage id="teams.averages" />
+          </h4>
+          <TeamAverages teams={teams} squad={squad} />
+          <h4 className="mt-2 text-xs text-text-muted">
+            <FormattedMessage id="teams.compare" />
+          </h4>
+          <BalanceTable teams={teams} squad={squad} />
+        </section>
+      ) : null}
+      <div className="flex min-w-0 flex-col gap-4">
+        {groups
+          .filter(({ group }) => ties || group !== 'affinity')
+          .map(({ group, heading, none }) => {
+            const items = list.filter((item) => groupOf[item.kind] === group)
+            return (
+              <section
+                key={group}
+                className="flex flex-col gap-2 border-t border-border pt-3 @3xl:first:border-t-0 @3xl:first:pt-0"
+              >
+                <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+                  <FormattedMessage id={heading} />
+                </h3>
+                {group === 'teams' ? <Headcounts teams={teams} /> : null}
+                {items.length === 0 ? (
+                  <p className="flex items-center gap-2 text-sm text-text-muted">
+                    <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
+                    <FormattedMessage id={none} />
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {items.map((item, index) => (
+                      <TipItem
+                        key={`${item.kind}-${String(index)}`}
+                        item={item}
+                        teams={teams}
+                        squad={squad}
+                        onEdit={onEdit}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+      </div>
+    </div>
+  )
+}
+
+/** One suggestion, said in words, with the fix it offers when there is one. */
+export function TipItem({
+  item,
+  teams,
+  squad,
+  onEdit,
+}: {
+  item: Suggestion
+  teams: BoardTeam[]
+  squad: Squad
+  onEdit: ((edit: Edit) => void) | undefined
+}) {
+  const intl = useIntl()
+  const teamName = useTeamName()
+  const look = looks[item.severity]
 
   function names(ids: readonly string[]): string {
     return intl.formatList(ids, { type: 'conjunction' })
@@ -296,77 +375,13 @@ function TipsBody({ teams, squad, bonds, ties, onEdit }: Tips) {
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 @3xl:grid-cols-2">
-      {balance ? (
-        <section className="flex min-w-0 flex-col gap-2" data-testid="tips-balance">
-          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span role="status">
-              <FormattedMessage
-                id="teams.balance"
-                values={{ spread: format.average(balance.spread) }}
-              />
-            </span>
-            <Badge tone={looks[balance.severity].tone}>
-              <FormattedMessage id={balanceLabels[balance.severity]} />
-            </Badge>
-          </h3>
-          <h4 className="sr-only">
-            <FormattedMessage id="teams.averages" />
-          </h4>
-          <TeamAverages teams={teams} squad={squad} />
-          <h4 className="mt-2 text-xs text-text-muted">
-            <FormattedMessage id="teams.compare" />
-          </h4>
-          <BalanceTable teams={teams} squad={squad} />
-        </section>
-      ) : null}
-      <div className="flex min-w-0 flex-col gap-4">
-        {groups
-          .filter(({ group }) => ties || group !== 'affinity')
-          .map(({ group, heading, none }) => {
-            const items = list.filter((item) => groupOf[item.kind] === group)
-            return (
-              <section
-                key={group}
-                className="flex flex-col gap-2 border-t border-border pt-3 @3xl:first:border-t-0 @3xl:first:pt-0"
-              >
-                <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-                  <FormattedMessage id={heading} />
-                </h3>
-                {group === 'teams' ? <Headcounts teams={teams} /> : null}
-                {items.length === 0 ? (
-                  <p className="flex items-center gap-2 text-sm text-text-muted">
-                    <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
-                    <FormattedMessage id={none} />
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {items.map((item, index) => {
-                      const look = looks[item.severity]
-                      return (
-                        <li
-                          key={`${item.kind}-${String(index)}`}
-                          className="flex flex-col items-start gap-2 text-sm"
-                          data-testid={`tip-${item.kind}`}
-                        >
-                          <p className="flex items-start gap-2">
-                            <look.icon
-                              aria-hidden="true"
-                              className={cn('mt-0.5 size-4 shrink-0', look.text)}
-                            />
-                            <span>{text(item)}</span>
-                          </p>
-                          {action(item)}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </section>
-            )
-          })}
-      </div>
-    </div>
+    <li className="flex flex-col items-start gap-2 text-sm" data-testid={`tip-${item.kind}`}>
+      <p className="flex items-start gap-2">
+        <look.icon aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0', look.text)} />
+        <span>{text(item)}</span>
+      </p>
+      {action(item)}
+    </li>
   )
 }
 

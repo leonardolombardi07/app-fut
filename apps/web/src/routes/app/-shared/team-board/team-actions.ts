@@ -8,6 +8,7 @@ import {
   type BoardPick,
   type BoardTarget,
   type BoardTeam,
+  type Joining,
   freePaletteEntry,
   paletteColours,
   type Lineup,
@@ -37,8 +38,12 @@ export type Edit<Team extends TeamSheet = BoardTeam> = {
   removed?: RemovedLabel
 }
 
-function isKeeper(squad: Squad, pick: BoardPick): boolean {
-  return squad.byId.get(pick.playerId)?.position === 'goalkeeper'
+/** Whether they keep goal, and where they play: what picks their place in a team they join. */
+function joining(squad: Squad, pick: BoardPick): Joining {
+  const person = squad.byId.get(pick.playerId)
+  return person === undefined
+    ? {}
+    : { keeper: person.position === 'goalkeeper', plays: person.player }
 }
 
 /** `undefined` when that changes nothing. */
@@ -48,7 +53,7 @@ export function moved<Team extends TeamSheet>(
   pick: BoardPick,
   target: BoardTarget,
 ): Edit<Team> | undefined {
-  const next = movePlayer(teams, pick, target, { keeper: isKeeper(squad, pick) })
+  const next = movePlayer(teams, pick, target, joining(squad, pick))
   return next === teams ? undefined : { teams: next }
 }
 
@@ -100,7 +105,7 @@ export function inserted(
   teamId: TeamId,
   index: number,
 ): Edit | undefined {
-  const next = insertCard(teams, pick, teamId, index, { keeper: isKeeper(squad, pick) })
+  const next = insertCard(teams, pick, teamId, index, joining(squad, pick))
   if (next === teams) return undefined
   return { teams: next }
 }
@@ -112,7 +117,7 @@ export function shared(
   pick: BoardPick,
   teamId: TeamId,
 ): Edit | undefined {
-  const next = sharePlayer(teams, pick.playerId, teamId, { keeper: isKeeper(squad, pick) })
+  const next = sharePlayer(teams, pick.playerId, teamId, joining(squad, pick))
   if (next === teams) return undefined
   return { teams: next }
 }

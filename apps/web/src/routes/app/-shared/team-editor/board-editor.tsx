@@ -51,7 +51,9 @@ import { PitchActions } from './pitch-actions'
 import { SetupChoices } from './setup-choices'
 import { SortMenu } from './sort-menu'
 import { TeamLink } from './team-link'
+import { suggestionsByTeam, suggestionsFor } from './suggestions'
 import { SuggestionsPanel } from './suggestions-panel'
+import { TeamTips } from './team-tips'
 import { type BoardTeams } from './use-board-teams'
 import { useTeamName } from '@/lib/team-label'
 
@@ -162,6 +164,12 @@ export function BoardEditor({
           )
         : new Set<PlayerId>(),
     [checksGone, teams, squad.byId],
+  )
+
+  /* Each team's own, for the bulb in its column's head. */
+  const tipsByTeam = useMemo(
+    () => suggestionsByTeam(suggestionsFor({ teams, squad, bonds, ties: ties.view })),
+    [teams, squad, bonds, ties.view],
   )
 
   const matches = useMemo(() => playerMatcher(filter, squad), [filter, squad])
@@ -464,6 +472,15 @@ export function BoardEditor({
           waitingOrderLabel={waitingOrderLabel}
           adding={editable ? adding : undefined}
           status={status}
+          teamTips={(team) => (
+            <TeamTips
+              team={team}
+              tips={tipsByTeam.get(team.id) ?? []}
+              teams={teams}
+              squad={squad}
+              onEdit={editable ? (edit) => void commit(edit) : undefined}
+            />
+          )}
         />
       ) : (
         <LineupEditor
@@ -564,11 +581,12 @@ export function BoardEditor({
         setups={setups}
         kind={setup?.kind ?? 'bench'}
         onKindChange={board.setSetupKind}
-        friendship={board.friendship}
-        onFriendshipChange={board.setFriendship}
+        weights={board.weights}
+        onWeightsChange={board.setWeights}
+        ties={ties.view}
         about={generateAbout}
         onGenerate={() => {
-          const generated = board.generate()
+          const generated = board.generate(ties.view)
           setGenerating(false)
           if (generated) void commit({ teams: generated })
         }}
