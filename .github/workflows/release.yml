@@ -52,7 +52,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # eslint with type information needs more than Node's default heap (it died at 2 GB).
       - run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm exec turbo run build typecheck
 
       - name: What production runs now
