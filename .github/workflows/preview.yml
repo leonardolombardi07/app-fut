@@ -134,7 +134,7 @@ jobs:
         # Known limit: --env keeps DATABASE_URL in the deployment's settings as plain text,
         # readable by anyone on the Vercel team (docs/operations.md, "Limits worth knowing").
         run: |
-          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --cwd apps/api --token="$VERCEL_TOKEN" \
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --cwd apps/api --token="$VERCEL_TOKEN" \
             --env DATABASE_URL="$POOLED" \
             --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN" \
             --env SEED_ALLOWED=1 \
@@ -180,7 +180,7 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --token="$VERCEL_TOKEN")
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --token="$VERCEL_TOKEN")
           npx --yes vercel@68.7.0 alias set "$url" "$WEB_ALIAS" --token="$VERCEL_TOKEN"
           echo "url=https://$WEB_ALIAS" >> "$GITHUB_OUTPUT"
 
