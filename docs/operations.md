@@ -479,6 +479,24 @@ Nothing below is done yet, and nothing in the repository forces it: until these 
 secret skips with a notice. Do them in this order, on a day with time to watch the first release.
 Step 8 is the one that changes how production is deployed.
 
+**Done on 2026-12-08 (the preview side only; names, never values):**
+
+- Neon: the branch `preview` exists (child of `production`, made while it was empty).
+- Vercel: the API's project is `app-fut-api` (no Git link, so only the workflows can deploy it;
+  region `gru1`; Vercel Authentication on; one Protection Bypass secret). Both projects are
+  linked locally (`.vercel/project.json` at the root and in `apps/api`, ignored by git).
+- Vercel, Preview environment: `FORWARD_SECRET` on both projects (one value), `AUTH_SECRET` on
+  the API's, `API_BYPASS_SECRET` on the web's.
+- GitHub secrets: `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_API_PROJECT_ID`,
+  `PREVIEW_ADMIN_TOKEN`, `API_BYPASS_SECRET`. Variables: `NEON_PROJECT_ID`,
+  `PREVIEW_ALIAS_PREFIX` (`app-fut-pr-`).
+- Still missing for previews to switch on: `NEON_API_KEY` and `VERCEL_TOKEN` (the owner makes
+  both). Deliberately not set, so that no push can release to production yet:
+  `DATABASE_URL_UNPOOLED`, `ADMIN_TOKEN`, `PRODUCTION_URL`, `API_PRODUCTION_URL`, and every
+  Production variable on either Vercel project.
+- On Windows, `vercel link` rewrites `.gitignore` and writes a `VERCEL_OIDC_TOKEN` into
+  `.env.local`: undo the first. In Git Bash, `vercel api /v9/...` needs `MSYS_NO_PATHCONV=1`.
+
 1. **Neon: move the project to Launch** before real people's data is in `production`. Free keeps
    6 hours of history, shorter than a night; Launch keeps up to 7 days. (Console: Billing.)
 2. **Neon: make the branch `preview`** now, while `production` is empty, so that it never holds
