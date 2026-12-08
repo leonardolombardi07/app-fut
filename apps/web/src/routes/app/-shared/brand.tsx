@@ -11,12 +11,9 @@ const enlarged = '/icon-512.png'
 
 /** In the base register, no volt: the rail sits beside the caixa. */
 export function Brand({
-  nameHidden = false,
   zoomable = false,
   className,
 }: {
-  /** The name stays for screen readers. */
-  nameHidden?: boolean
   /** The mark opens enlarged, as an avatar does. Never inside a link or a button. */
   zoomable?: boolean
   className?: string
@@ -47,12 +44,7 @@ export function Brand({
       ) : (
         mark
       )}
-      <span
-        className={cn(
-          'truncate font-display text-xl leading-none tracking-wide uppercase',
-          nameHidden && 'sr-only',
-        )}
-      >
+      <span className="truncate font-display text-xl leading-none tracking-wide uppercase">
         <FormattedMessage id="app.name" />
       </span>
     </span>

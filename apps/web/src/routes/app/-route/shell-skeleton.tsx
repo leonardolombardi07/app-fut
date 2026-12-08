@@ -15,6 +15,23 @@ export function RailSkeleton() {
         rail.open ? 'md:w-56 md:px-3' : 'md:w-18 md:px-2',
       )}
     >
+      {/* The header: the mark and name with the collapse control, or the mark alone. */}
+      <span
+        className={cn(
+          'mb-2 hidden min-h-11 items-center gap-1 md:flex',
+          rail.open ? 'pl-2' : 'justify-center',
+        )}
+      >
+        {rail.open ? (
+          <>
+            <Bar className="size-7 shrink-0" />
+            <Bar className="ml-1.5 h-5 min-w-0 flex-1" />
+          </>
+        ) : null}
+        <span className="flex size-11 shrink-0 items-center justify-center">
+          {rail.open ? null : <Bar className="size-7" />}
+        </span>
+      </span>
       {Array.from({ length: 6 }, (_, index) => (
         <span
           key={index}
