@@ -27,18 +27,24 @@ import { Slider } from '@/components/ui/slider'
 import { setAttributes } from '@/lib/data'
 import { useSettled } from '../use-settled'
 import { AttributeHelp } from './attribute-info'
+import { PlaceInGroup, peerValues, type RatedPeer } from './place-in-group'
 
 /** A group's slider moves that group alone: never another one (architecture.md, attributes). */
 function GroupEditor({
   group,
   attributes,
   link,
+  peers,
+  held,
   onChange,
 }: {
   group: AttributeGroup
   attributes: Attributes
   /** For the details only: what a detail does to its group. */
   link: AttributeLink
+  peers: readonly RatedPeer[] | undefined
+  /** The control last moved: only it shows its place in the group, so the list stays quiet. */
+  held: string | undefined
   onChange: (control: string, edit: (from: Attributes) => Attributes) => void
 }) {
   const intl = useIntl()
@@ -60,6 +66,13 @@ function GroupEditor({
               onChange(group, (from) => setGroup(from, group, skillScore(value)))
             }}
           />
+          {peers !== undefined && held === group ? (
+            <PlaceInGroup
+              value={groupValue(attributes, group)}
+              others={peerValues(peers, (peer) => groupValue(peer.attributes, group))}
+              testId={`attribute-${group}-place`}
+            />
+          ) : null}
         </div>
         <IconButton
           label={intl.formatMessage(
@@ -78,22 +91,32 @@ function GroupEditor({
       {open ? (
         <div className="ml-3 border-l border-border pl-3">
           {attributesIn(group).map((detail) => (
-            <Slider
-              key={detail.name}
-              size="sm"
-              label={intl.formatMessage({ id: `attribute.${detail.name}` })}
-              info={
-                <AttributeHelp inline attribute={{ kind: 'detail', group, name: detail.name }} />
-              }
-              value={detailValue(attributes, group, detail.name)}
-              restAt={neutralScore}
-              testId={`attribute-${detail.name}`}
-              onValueChange={(value) => {
-                onChange(`${group}/${detail.name}`, (from) =>
-                  editDetail(from, group, detail.name, skillScore(value), link),
-                )
-              }}
-            />
+            <div key={detail.name}>
+              <Slider
+                size="sm"
+                label={intl.formatMessage({ id: `attribute.${detail.name}` })}
+                info={
+                  <AttributeHelp inline attribute={{ kind: 'detail', group, name: detail.name }} />
+                }
+                value={detailValue(attributes, group, detail.name)}
+                restAt={neutralScore}
+                testId={`attribute-${detail.name}`}
+                onValueChange={(value) => {
+                  onChange(`${group}/${detail.name}`, (from) =>
+                    editDetail(from, group, detail.name, skillScore(value), link),
+                  )
+                }}
+              />
+              {peers !== undefined && held === `${group}/${detail.name}` ? (
+                <PlaceInGroup
+                  value={detailValue(attributes, group, detail.name)}
+                  others={peerValues(peers, (peer) =>
+                    detailValue(peer.attributes, group, detail.name),
+                  )}
+                  testId={`attribute-${detail.name}-place`}
+                />
+              ) : null}
+            </div>
           ))}
           {detailed ? (
             <Button
@@ -119,10 +142,16 @@ function GroupEditor({
 export function AttributeFields({
   attributes,
   position,
+  peers,
   onChange,
 }: {
   attributes: Attributes
   position: Position | undefined
+  /**
+   * The rest of the group as the screen already has it, the player being
+   * rated left out: each number then says where it sits among theirs.
+   */
+  peers?: readonly RatedPeer[] | undefined
   onChange: (next: Attributes) => void
 }) {
   const intl = useIntl()
@@ -169,6 +198,13 @@ export function AttributeFields({
             change('overall', (from) => setOverall(from, position, skillScore(value)))
           }}
         />
+        {peers === undefined ? null : (
+          <PlaceInGroup
+            value={overallOf(attributes, position)}
+            others={peerValues(peers, (peer) => overallOf(peer.attributes, peer.position))}
+            testId="attribute-overall-place"
+          />
+        )}
       </div>
       <ul className="divide-y divide-border">
         {groupsFor(position).map((group) => (
@@ -177,6 +213,8 @@ export function AttributeFields({
             group={group}
             attributes={attributes}
             link={link}
+            peers={peers}
+            held={held?.control}
             onChange={change}
           />
         ))}
@@ -191,9 +229,11 @@ export function AttributeFields({
 export function AttributeEditor({
   membership,
   player,
+  peers,
 }: {
   membership: Membership
   player: Player
+  peers?: readonly RatedPeer[] | undefined
 }) {
   const [draft, setDraft] = useState<Attributes>()
   const settle = useSettled((next: Attributes) => {
@@ -206,6 +246,7 @@ export function AttributeEditor({
     <AttributeFields
       attributes={draft ?? membership.attributes}
       position={player.position}
+      peers={peers}
       onChange={(next) => {
         setDraft(next)
         settle(next)

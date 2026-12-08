@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn'
 import { useOpenSide, useSideGroupId } from '../player-peek'
 import { PlayerRow } from '../player-row'
 import { SideView } from '../side-view'
+import { GuideHelp } from './attribute-guide/guide-help'
 import { ScoreChip } from './score-chip'
 
 export function attributeName(intl: IntlShape, attribute: AttributeRef): string {
@@ -247,6 +248,16 @@ export function AttributeDetails({
             />
           </p>
         )}
+      </section>
+      <section className="flex flex-col items-start gap-1">
+        <h3 className="text-lg font-semibold">
+          <FormattedMessage id="attribute.info.rate" />
+        </h3>
+        <p className="text-text-muted">
+          <FormattedMessage id="attribute.info.rate.hint" />
+        </p>
+        {/* Opens at this attribute's group, unfolded, with its example on the pitch. */}
+        <GuideHelp look="link" target={attribute.group} className="-ml-4" />
       </section>
       <section className="flex flex-col gap-1">
         <h3 className="text-lg font-semibold">

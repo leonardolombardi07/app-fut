@@ -39,7 +39,7 @@ export const create = {
   'create.player.from.member': 'Jogador do grupo',
   'create.player.from.pro': 'Profissional',
   'create.player.from.pro.help':
-    'Ninguém espera que o jogador seja um profissional: partir de um só ajuda a acertar a escala. Escolha quem joga parecido e abaixe o que for diferente. As notas são do EA FC 25.',
+    'Um profissional dá o formato do jogador, não o nível: onde ele é mais forte e mais fraco. Escolha quem joga parecido e depois desça o geral até o lugar dele no grupo. As notas são do EA FC 25.',
   'create.player.pro.search': 'Buscar profissional',
   'create.player.pro.search.placeholder': 'Nome do jogador',
   'create.player.pro.positions': 'Posição',

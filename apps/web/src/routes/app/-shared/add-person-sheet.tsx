@@ -44,6 +44,8 @@ import { StartFrom, type Source } from './add-person/start-from'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
 import { AttributeFields } from './skill/attribute-editor'
+import { GuideHelp, GuideOffer } from './skill/attribute-guide/guide-help'
+import { type RatedPeer } from './skill/place-in-group'
 import { PlaystyleEditor } from './skill/playstyle-editor'
 
 type Props = {
@@ -207,6 +209,15 @@ function AddPersonDrawer({
         return player ? [{ membership, player }] : []
       }),
     [memberships, players],
+  )
+  /* Everyone already in the group: where the new player's numbers sit among theirs. */
+  const peers = useMemo(
+    () =>
+      members.map((member): RatedPeer => ({
+        attributes: member.membership.attributes,
+        position: member.player.position,
+      })),
+    [members],
   )
   const source = members.find((row) => row.membership.id === sourceId)
   const sourceName = source === undefined ? undefined : displayName(source.player)
@@ -706,13 +717,17 @@ function AddPersonDrawer({
 
         {rates ? (
           <section className="flex min-w-0 flex-col gap-3 max-lg:border-t max-lg:border-border max-lg:pt-5 lg:border-l lg:border-border lg:pl-8">
-            <h3 className="flex items-center gap-1 font-semibold">
-              <FormattedMessage id="create.player.attributes" />
-              <FieldHelp
-                label={intl.formatMessage({ id: 'create.player.attributes' })}
-                help={intl.formatMessage({ id: 'create.player.attributes.help' })}
-              />
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <h3 className="flex items-center gap-1 font-semibold">
+                <FormattedMessage id="create.player.attributes" />
+                <FieldHelp
+                  label={intl.formatMessage({ id: 'create.player.attributes' })}
+                  help={intl.formatMessage({ id: 'create.player.attributes.help' })}
+                />
+              </h3>
+              <GuideHelp look="link" target="scale" className="-mr-4" />
+            </div>
+            <GuideOffer />
             {source === undefined ||
             sourceName === undefined ||
             !hasSection('attributes', source) ? (
@@ -736,7 +751,12 @@ function AddPersonDrawer({
               />
             )}
             {copiedNote('attributes')}
-            <AttributeFields attributes={attributes} position={position} onChange={setAttributes} />
+            <AttributeFields
+              attributes={attributes}
+              position={position}
+              peers={peers}
+              onChange={setAttributes}
+            />
           </section>
         ) : null}
       </div>

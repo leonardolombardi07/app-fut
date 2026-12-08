@@ -17,6 +17,23 @@ export const attributeInfo = {
   'attribute.info.resize': 'Largura do painel do atributo',
   'attribute.info.column': 'Sobre {column}',
   'attribute.info.weight': 'Vale {share, number, percent} da nota de {group}.',
+  'attribute.info.rate': 'Como dar nota',
+  'attribute.info.rate.hint':
+    'O guia explica a escala do grupo, o teste da troca e um exemplo em campo de cada atributo.',
+
+  /* The way into the guide (ratingGuide.*), named where it opens from. */
+  'attribute.guide.open': 'Guia dos atributos',
+  'attribute.guide.help': 'Guia dos atributos: o que significam e como dar nota',
+  'attribute.guide.offer.title': 'Primeira vez dando notas?',
+  'attribute.guide.offer.body':
+    'Um guia curto explica para que servem os atributos e como escolher cada número.',
+  'attribute.guide.offer.open': 'Ver o guia',
+  'attribute.guide.offer.dismiss': 'Agora não',
+
+  /* The quiet aid under a number being rated. */
+  'attribute.place':
+    '{place, selectordinal, other {#º}} de {total} no grupo{tied, plural, =0 {} one { (empatado com 1)} other { (empatado com #)}}, mediana {median}',
+  'attribute.place.few': 'Poucos jogadores do grupo têm nota aqui para comparar.',
 
   'attribute.summary.pace': 'Quão rápido o jogador é, na arrancada e na corrida.',
   'attribute.about.pace':

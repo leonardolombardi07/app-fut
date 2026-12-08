@@ -33,6 +33,7 @@ import { signIn } from './sign-in'
 import { dataReview } from './data-review'
 import { playerView } from './player-view'
 import { quick } from './quick'
+import { ratingGuide } from './rating-guide'
 import { session } from './session'
 import { share } from './share'
 import { snapshots } from './snapshots'
@@ -82,6 +83,7 @@ export const ptBR = {
   ...review,
   ...dataReview,
   ...quick,
+  ...ratingGuide,
   ...squad,
   ...stats,
   ...statsMore,

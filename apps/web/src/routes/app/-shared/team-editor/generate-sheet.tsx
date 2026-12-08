@@ -3,6 +3,7 @@ import { type TeamSetup } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
+import { GuideHelp } from '../skill/attribute-guide/guide-help'
 import { Slider } from '@/components/ui/slider'
 import { defaultWeights, weightKeys, weightMax, type GenerateWeights } from './generate-weights'
 import { SetupChoices } from './setup-choices'
@@ -51,6 +52,8 @@ function GenerateSheetContent({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'teams.generate' })}
+      /* The level the teams are balanced on comes from the players' attributes. */
+      actions={<GuideHelp look="button" target="purpose" />}
       help={about ?? intl.formatMessage({ id: 'teams.generate.description' })}
       footer={
         <Button fullWidth data-testid="generate-submit" onClick={onGenerate}>

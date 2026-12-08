@@ -42,6 +42,8 @@ import { ConfirmDelete } from '../../confirm-delete'
 import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
 import { AttributeFields } from '../attribute-editor'
+import { GuideHelp } from '../attribute-guide/guide-help'
+import { type RatedPeer } from '../place-in-group'
 import { AttributeList } from '../attribute-list'
 import { PlaystyleEditor } from '../playstyle-editor'
 import { shownScore } from '../score-chip'
@@ -422,6 +424,18 @@ export function AttributeTable({
   }
   const activeCount = filterCount(filters)
   const selected = rows.find((row) => row.player.id === editing?.playerId)
+  /** Everyone else in the group as the table shows them, unsaved edits included. */
+  function peersOf(playerId: Player['id']): RatedPeer[] {
+    const peers: RatedPeer[] = []
+    for (const row of rows) {
+      if (row.membership === undefined || row.player.id === playerId) continue
+      peers.push({
+        attributes: draft.get(row.membership.id) ?? row.membership.attributes,
+        position: row.player.position,
+      })
+    }
+    return peers
+  }
   /* Kept while the sheet closes, so it slides away rather than vanishing. */
   const tiesGroup =
     selected?.membership?.groupId ?? rows.find((row) => row.membership)?.membership?.groupId
@@ -621,6 +635,7 @@ export function AttributeTable({
         description={intl.formatMessage({
           id: editable && selected?.membership ? 'snapshot.sheet.description' : 'attribute.sheet',
         })}
+        actions={<GuideHelp look="button" target="scale" />}
         footer={
           editable && selected?.membership ? (
             <div className="flex sm:justify-end">
@@ -644,6 +659,7 @@ export function AttributeTable({
               key={selected.player.id}
               attributes={draft.get(selected.membership.id) ?? selected.membership.attributes}
               position={selected.player.position}
+              peers={peersOf(selected.player.id)}
               onChange={(next) => {
                 if (!selected.membership) return
                 setFrozen((current) => current ?? shown.map((each) => each.id))
