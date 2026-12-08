@@ -223,7 +223,7 @@ export function UploadSheet({
         if (!next) reset()
       }}
       title={intl.formatMessage({ id: 'media.upload.title' })}
-      description={intl.formatMessage({ id: 'media.upload.description' })}
+      help={intl.formatMessage({ id: 'media.upload.description' })}
       size="wide"
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="media-upload"

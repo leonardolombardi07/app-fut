@@ -45,7 +45,7 @@ export function PickSheet({
           ? intl.formatMessage({ id: 'affinity.pick.title' })
           : intl.formatMessage({ id: 'ties.title' }, { name: displayName(chosen.player) })
       }
-      description={intl.formatMessage({
+      help={intl.formatMessage({
         id: chosen === undefined ? 'affinity.pick.description' : 'ties.description',
       })}
       testId="affinity-pick"

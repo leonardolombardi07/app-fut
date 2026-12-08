@@ -63,7 +63,7 @@ export function RecordMatchSheet({
       onOpenChange={onOpenChange}
       size="wide"
       title={intl.formatMessage({ id: 'record.title' }, { number: day.play.matches.length + 1 })}
-      description={intl.formatMessage({
+      help={intl.formatMessage({
         id: kind === 'score' ? 'record.description' : 'record.match.description',
       })}
       testId={`record-sheet-${kind}`}

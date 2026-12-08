@@ -165,7 +165,7 @@ export function OpenCallSheet({
         if (!open) onClose()
       }}
       title={intl.formatMessage({ id: 'discover.open.title' })}
-      description={intl.formatMessage({ id: 'discover.open.description' })}
+      help={intl.formatMessage({ id: 'discover.open.description' })}
       footer={
         <Button
           type="submit"

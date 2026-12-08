@@ -38,7 +38,7 @@ function AddGuestSheetContent({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'session.addGuest.title' })}
-      description={intl.formatMessage({ id: 'session.addGuest.description' })}
+      help={intl.formatMessage({ id: 'session.addGuest.description' })}
       footer={
         <Button type="submit" form={formId} fullWidth data-testid="guest-submit">
           <FormattedMessage id="session.addGuest.submit" />

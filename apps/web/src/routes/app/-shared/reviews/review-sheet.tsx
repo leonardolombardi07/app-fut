@@ -92,6 +92,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
           ? intl.formatMessage({ id: queueTitle })
           : intl.formatMessage({ id: 'review.sheet.title' }, { name: displayName(player) })
       }
+      {...(view === 'list' ? { help: intl.formatMessage({ id: 'review.session.body' }) } : {})}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="review-sheet"
     >
@@ -278,13 +279,12 @@ function PickList({
   }
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-text-muted">
-        {done === candidates.length ? (
+      {/* How it works is behind the header's "?"; that everyone is done is news. */}
+      {done === candidates.length ? (
+        <p className="text-sm text-text-muted">
           <FormattedMessage id="review.pick.allDone" />
-        ) : (
-          <FormattedMessage id="review.session.body" />
-        )}
-      </p>
+        </p>
+      ) : null}
       <div className="relative">
         <SearchBox
           query={query}

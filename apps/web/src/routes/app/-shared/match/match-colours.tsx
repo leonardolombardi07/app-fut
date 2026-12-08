@@ -47,7 +47,7 @@ export function MatchColoursSheet({
       onOpenChange={onOpenChange}
       size="wide"
       title={intl.formatMessage({ id: 'match.colours' })}
-      description={intl.formatMessage({ id: 'match.colours.hint' })}
+      help={intl.formatMessage({ id: 'match.colours.hint' })}
     >
       <div className="grid grid-cols-1 gap-6 pb-4 md:grid-cols-2">
         <SideColours
