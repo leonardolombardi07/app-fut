@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6d6faf6c-6be8-4b7d-bf9d-860a24a8c365",
+  "prevIds": [
+    "bb6c3df0-aafe-407b-ac11-ab78ee1c74f5"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "auth_email_sends",
+        "auth_email_sends_at"
+      ],
+      "writes": [
+        "s|idx|public.auth_email_sends_at",
+        "n|idx|public.auth_email_sends_at",
+        "e|idx|public.auth_email_sends_at",
+        "n|rel|public.auth_email_sends_at"
+      ],
+      "reads": [
+        "n|tbl|public.auth_email_sends",
+        "n|sch|public",
+        "n|col|public.auth_email_sends.at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "auth_email_sends",
+        "name": "auth_email_sends_at",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

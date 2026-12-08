@@ -1,0 +1,160 @@
+import { requestIdHeader } from '@repo/domain'
+import { z } from 'zod'
+
+/*
+ * What the sign-in pages ask the server, with a plain `fetch`: Better Auth's
+ * own client is not loaded, and nothing here touches the data layer. Every
+ * request carries an id of its own, so a failure can be found in the logs.
+ */
+
+const Ways = z.object({
+  email: z.boolean(),
+  providers: z.array(z.object({ id: z.string(), name: z.string() })),
+})
+export type Ways = z.infer<typeof Ways>
+
+const AccountState = z.object({
+  ways: Ways,
+  account: z
+    .object({ playerId: z.string().nullable(), name: z.string(), email: z.string() })
+    .nullable(),
+})
+export type AccountState = z.infer<typeof AccountState>
+
+/** What came back, or why not: a code the page has words for. */
+export type Answer<Body> =
+  { ok: true; body: Body } | { ok: false; status: number; code: string | undefined }
+
+const Refusal = z.object({ error: z.object({ code: z.string() }) })
+
+async function ask<Body>(
+  path: string,
+  schema: z.ZodType<Body>,
+  init: RequestInit = {},
+): Promise<Answer<Body>> {
+  const headers = new Headers(init.headers)
+  headers.set(requestIdHeader, crypto.randomUUID())
+  if (init.body !== undefined) headers.set('content-type', 'application/json')
+  let response: Response
+  try {
+    response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  } catch {
+    return { ok: false, status: 0, code: undefined }
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    body = undefined
+  }
+  if (response.ok) {
+    const parsed = schema.safeParse(body)
+    return parsed.success
+      ? { ok: true, body: parsed.data }
+      : { ok: false, status: response.status, code: undefined }
+  }
+  const refusal = Refusal.safeParse(body)
+  return {
+    ok: false,
+    status: response.status,
+    code: refusal.success ? refusal.data.error.code : undefined,
+  }
+}
+
+export function accountState(): Promise<Answer<AccountState>> {
+  return ask('/api/account/state', AccountState)
+}
+
+/**
+ * Spend an emailed link: the server signs this browser in and says where to
+ * go. A `POST` from this page only; nobody else can spend a link for it.
+ */
+export function verifyLink(token: string): Promise<Answer<{ next: string }>> {
+  return ask('/api/account/verify', z.object({ next: z.string() }), {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  })
+}
+
+/** Ask for a link by email. The answer is the same whether or not the address has an account. */
+export function askForLink(email: string): Promise<Answer<unknown>> {
+  return ask('/api/auth/sign-in/magic-link', z.unknown(), {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+/** Where a provider's sign-in starts: the page goes there next. */
+export function providerStart(provider: string): Promise<Answer<{ url: string }>> {
+  return ask('/api/auth/sign-in/social', z.object({ url: z.string() }), {
+    method: 'POST',
+    body: JSON.stringify({
+      provider,
+      callbackURL: '/entrar/pronto',
+      newUserCallbackURL: '/entrar/pronto',
+      errorCallbackURL: '/entrar?erro=conta',
+      disableRedirect: true,
+    }),
+  })
+}
+
+const Bound = z.object({ playerId: z.string(), next: z.string() })
+
+export function createProfile(input: {
+  firstName: string
+  lastName?: string
+  /** `YYYY-MM-DD`. */
+  birthDate: string
+}): Promise<Answer<z.infer<typeof Bound>>> {
+  return ask('/api/account/profile', Bound, { method: 'POST', body: JSON.stringify(input) })
+}
+
+const ClaimPreview = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('yours') }),
+  z.object({
+    state: z.literal('open'),
+    firstName: z.string(),
+    lastName: z.string().nullable(),
+    nickname: z.string().nullable(),
+  }),
+])
+export type ClaimPreview = z.infer<typeof ClaimPreview>
+
+export function previewClaim(token: string): Promise<Answer<ClaimPreview>> {
+  return ask('/api/account/claim', ClaimPreview, {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  })
+}
+
+export function takeClaim(token: string): Promise<Answer<z.infer<typeof Bound>>> {
+  return ask('/api/account/claim', Bound, { method: 'PUT', body: JSON.stringify({ token }) })
+}
+
+const DeviceSession = z.object({
+  id: z.string(),
+  current: z.boolean(),
+  startedAt: z.string(),
+  browser: z.string().nullable(),
+  system: z.string().nullable(),
+})
+export type DeviceSession = z.infer<typeof DeviceSession>
+
+export function listSessions(): Promise<Answer<{ sessions: DeviceSession[] }>> {
+  return ask('/api/account/sessions', z.object({ sessions: z.array(DeviceSession) }))
+}
+
+/** End one session by id, or `others` for every one but this. */
+export function endSessions(id: string): Promise<Answer<{ ended: number }>> {
+  return ask(`/api/account/sessions/${encodeURIComponent(id)}`, z.object({ ended: z.number() }), {
+    method: 'DELETE',
+  })
+}
+
+/**
+ * Go somewhere with a full page load: the cookies a sign-in set must be read
+ * again by the app. Only a path of this site.
+ */
+export function goTo(path: string): void {
+  window.location.assign(path.startsWith('/') && !path.startsWith('//') ? path : '/app')
+}

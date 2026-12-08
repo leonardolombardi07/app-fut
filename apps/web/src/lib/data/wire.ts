@@ -1,12 +1,9 @@
 /*
  * What the web client and the real API agree on beside the contract: the
- * session's cookies, three headers and the change feed's path. Kept in a file
+ * viewer's cookie, three headers and the change feed's path. Kept in a file
  * of its own, with no imports, so the server and the first script can both
  * take it.
  */
-
-/** The session itself. HTTP only: the page never reads it. */
-export const sessionCookie = 'session'
 
 /** Who is signed in, as a player id the page can read. Says nothing to the server. */
 export const viewerCookie = 'viewer'
@@ -23,20 +20,57 @@ export const changeSeqHeader = 'x-change-seq'
 /** `GET`, with `since`: which resources changed after that point. */
 export const changesPath = '/api/v1/changes'
 
-/** Where a sign-in link lands: `/entrar/{token}`. */
+/** The page where people sign in. */
 export const signInPath = '/entrar'
 
+/** Where the link in an email lands: a page with one button. Its secret is the fragment. */
+export const confirmPath = '/entrar/confirmar'
+
+/** Where a sign-in ends on the server: it names the viewer and sends the person on. */
+export const landingPath = '/entrar/pronto'
+
+/** Where an account without a player says its name. */
+export const profilePath = '/entrar/perfil'
+
+/** Where a claim link lands: `/entrar/vincular#{secret}`. */
+export const claimPath = '/entrar/vincular'
+
 /**
- * Where to go once signed in: a pelada's address opened signed out, kept for
- * a quarter of an hour. Read by `/entrar/{token}` through `returnPath` only.
+ * Where to go once signed in: the page someone asked for while signed out,
+ * kept for a quarter of an hour. Read on the server through `returnPath` only.
  */
 export const returnCookie = 'return-to'
 export const returnSeconds = 900
 
-/** A path to send someone back to after sign-in: only a pelada's address on this site. */
+/**
+ * A path to send someone back to after sign-in: one on this site, and
+ * nothing else. It starts with exactly one `/` (so never `//host` or a
+ * scheme), holds only characters an address of ours is made of (no
+ * backslash, no control character, no space), and is not a server path or
+ * the sign-in pages themselves, except a claim link, which is where a person
+ * who was handed one is going.
+ */
 export function returnPath(value: string | undefined): string | undefined {
-  return value !== undefined && /^\/p\/[a-z0-9-]{1,64}$/i.test(value) ? value : undefined
+  if (value === undefined || value.length > 512) return undefined
+  if (!/^\/[A-Za-z0-9\-._~!$&'()*+,;=:@%/?#]*$/.test(value) || value.startsWith('//')) {
+    return undefined
+  }
+  const [path = ''] = value.split(/[?#]/)
+  if (path === claimPath) return value
+  const first = path.split('/')[1] ?? ''
+  return first === 'api' || first === 'entrar' || first === 'sair' ? undefined : value
 }
+
+/** `Set-Cookie` (or `document.cookie`) text that remembers where to come back to. */
+export function returnCookieText(
+  path: string,
+  secure = typeof window !== 'undefined' && window.location.protocol === 'https:',
+): string {
+  return `${returnCookie}=${encodeURIComponent(path)}; Path=/; Max-Age=${String(returnSeconds)}; SameSite=Lax${secure ? '; Secure' : ''}`
+}
+
+/** The same, forgetting it. */
+export const returnCookieGone = `${returnCookie}=; Path=/; Max-Age=0; SameSite=Lax`
 
 /** The value of a cookie in a `Cookie` header or in `document.cookie`. */
 export function cookieValue(cookies: string, name: string): string | undefined {

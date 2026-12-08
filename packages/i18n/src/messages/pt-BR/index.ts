@@ -28,6 +28,7 @@ import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
 import { review } from './review'
+import { signIn } from './sign-in'
 import { dataReview } from './data-review'
 import { playerView } from './player-view'
 import { quick } from './quick'
@@ -85,4 +86,5 @@ export const ptBR = {
   ...teams,
   ...teamPage,
   ...venue,
+  ...signIn,
 } as const

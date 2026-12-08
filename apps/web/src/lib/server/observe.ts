@@ -45,11 +45,29 @@ const adminActions = new Set([
   'seed',
 ])
 const fileKinds = new Set(['files', 'photos', 'media'])
+const accountActions = new Set(['state', 'profile', 'claim-links', 'claim', 'sessions', 'verify'])
+/** Better Auth's paths that are in use here; a provider's id is not a secret, but it is not a route. */
+const authPaths = new Set([
+  'sign-in/magic-link',
+  'magic-link/verify',
+  'sign-in/social',
+  'get-session',
+  'sign-out',
+  'error',
+])
+
+function authPattern(rest: readonly string[]): string {
+  const path = rest.join('/')
+  if (authPaths.has(path)) return `/api/auth/${path}`
+  return rest[0] === 'callback' && rest.length === 2
+    ? '/api/auth/callback/{provider}'
+    : '/api/auth/:other'
+}
 
 /**
  * A path as a pattern: only known shapes, every id and token replaced by a
  * placeholder, anything else `:other`. A raw path never reaches a log; above
- * all not `/entrar/{token}`, whose token is a session.
+ * all not one that carries a secret.
  */
 export function routePattern(pathname: string): string {
   const parts = pathname.split('/').filter((part) => part !== '')
@@ -71,7 +89,15 @@ export function routePattern(pathname: string): string {
     return `/api/admin/${third !== undefined && parts.length === 3 && adminActions.has(third) ? third : ':other'}`
   }
   if (first === 'api' && second === 'health' && parts.length === 2) return '/api/health'
-  if (first === 'entrar' && parts.length === 2) return '/entrar/{token}'
+  if (first === 'api' && second === 'auth') return authPattern(parts.slice(2))
+  if (first === 'api' && second === 'account') {
+    const known = parts.length === 3 && third !== undefined && accountActions.has(third)
+    if (known) return `/api/account/${third}`
+    return third === 'sessions' && parts.length === 4
+      ? '/api/account/sessions/{id}'
+      : '/api/account/:other'
+  }
+  if (first === 'entrar' && second === 'pronto' && parts.length === 2) return '/entrar/pronto'
   if (first === 'sair' && parts.length === 1) return '/sair'
   if (first === 'og' && second === 'c' && parts.length === 4) return '/og/c/{id}/{version}'
   return ':other'
@@ -191,6 +217,8 @@ export async function observe(
       clientId: context.clientId ?? undefined,
       command: facts.command,
       commandId: facts.commandId,
+      signIn: facts.signIn,
+      provider: facts.provider,
       changeSeq: facts.changeSeq,
       rowsChanged: facts.rowsChanged,
       dbMs: Math.round(context.db.ms),

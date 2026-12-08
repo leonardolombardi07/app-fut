@@ -50,9 +50,9 @@ client reports (last request id)  x-request-id + server-timing back
 
 | What | Where | Kept |
 | --- | --- | --- |
-| Every request to `/api/*`, `/entrar/{token}`, `/sair`: one line | stdout, so Vercel's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
+| Every request to `/api/*`, `/entrar/pronto`, `/sair`: one line | stdout, so Vercel's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
-| Every refused command or upload (4xx), every server failure (5xx), every sign-in link that was not one | `store_events` | 30 days |
+| Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors and each page's web vitals | `store_events` (`client.error`, `client.vitals`) | 30 days |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
@@ -67,11 +67,12 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `event.notStored` when a durable event could not be written |
+| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
-| `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/entrar/{token}`; anything else `:other`. Never the address as asked, which may hold a token |
+| `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/entrar/pronto`; anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
-| `outcome` | `ok`, a contract code (`invalid`, `unauthenticated`, `forbidden`, `notFound`, `conflict`), `error` (5xx), `unavailable` (no store, or the store did not answer), `limited` (too many reports), `unknownLink` |
+| `outcome` | `ok`, a contract code (`invalid`, `unauthenticated`, `forbidden`, `notFound`, `conflict`), `error` (5xx), `unavailable` (no store, or the store did not answer), `limited` (too many reports), `noSignIn` (no `AUTH_SECRET`, or the email way asked for without an email provider) |
+| `signIn`, `provider` | On `/api/auth/*`: `asked`, `succeeded` or `failed`, and the way (`email`, `google`, an OpenID Connect provider's id). Never the address or the link |
 | `caller` | `member` (signed in), `visitor` (a public championship), `anonymous`, `operator` |
 | `actor`, `clientId` | The player id, and the page's id |
 | `command`, `commandId` | For a command |
@@ -92,12 +93,24 @@ panel's Timing tab.
 
 ## The durable tables
 
-`store_events`: `at`, `kind` (`refused`, `error`, `client.error`, `client.vitals`), `request_id`,
+`store_events`: `at`, `kind` (`refused`, `error`, `client.error`, `client.vitals`, `signIn`,
+`account`), `request_id`,
 `trace_id`, `actor`, `client_id`, `route`, `command`, `command_id`, `status`, `code` (the outcome;
 for a browser error where it was caught: `error`, `rejection` or `boundary`), `message` (a
 refusal's words, an error's name and message), `detail` (JSON text: a stack; for browser reports
 the build commit, viewport, user agent, route pattern, the page's last request id and how many
-times the same error happened; for vitals LCP and INP in ms and CLS).
+times the same error happened; for vitals LCP and INP in ms and CLS). A `signIn` event's `code`
+is `asked`, `succeeded` or `failed`, its `message` the reason or the refusal
+(`addressLimited`, `totalLimited` when the deployment's cap was reached, Better Auth's error
+code), its `detail` the provider; an `account` event's `code` is `claimLinkMade`, `claimed`,
+`rebound`, `playerCreated`, `sessionsEnded` or `signOutFailed` (`/sair` could not end the
+session on the server; its cookies were cleared anyway), with the
+player in `actor` or `detail`. Neither ever holds an email address or a secret.
+
+The sign-in tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`,
+`auth_rate_limit`, `auth_claims`, `auth_email_sends`) belong to Better Auth and `account.ts`;
+read them, never write them by hand. In the database an email address lives only in
+`auth_user`; an export file holds them too (below), so it is kept like the database itself.
 
 `store_commands` gained `request_id` and `duration_ms` (from the request's arrival until the
 command was written, its commit excluded). Rows applied before package 2 have neither.
@@ -259,7 +272,8 @@ goes on showing the lost timeline, and its next command is judged against the re
 (refused if it names something that no longer exists). Hence "at once".
 
 What the replay does not bring back, because it is not a command: people added by the
-operator, sign-in links and sessions made after the moment (make new links), and photos
+operator, accounts, sessions and claim links made after the moment (make new claim links),
+and photos
 uploaded after it (they are in `before.ndjson`; ask for a session's help to copy them).
 
 The kept branch becomes the parent of `production` and cannot be deleted while `production`
@@ -268,15 +282,18 @@ lives, so every restore uses one of the project's 10 branches for good.
 ## Export and import
 
 `node scripts/backend.mjs export --out store.ndjson` writes everything, one JSON record per
-line: the store's head, every row, the command log, the sessions (hashes only), and every
-uploaded file. It reads in pages and starts over if the store moved meanwhile, so the file is
+line: the store's head, every row, the command log, the old sessions (hashes only), the
+accounts (each one's email, name, player and the ids of its provider accounts; never a token),
+and every uploaded file. Better Auth's sessions, pending links and claim links are not in it:
+after an import everyone signs in again, and comes back to the same player. It reads in pages and starts over if the store moved meanwhile, so the file is
 one moment. It is the copy no vendor holds; `.github/workflows/export.yml` takes it nightly to
 a bucket once one is chosen (switch-over, step 9).
 
 `node scripts/backend.mjs import store.ndjson` loads it into an **empty, migrated** store
 (`seq` 0; anything else is refused with 409): a new Neon project, another provider's Postgres,
-a local PGlite folder. Sessions keep working there, uploads are there, and the store gets a new
-epoch. Moving providers is: migrate the new database, deploy a build against it, import, point
+a local PGlite folder. Accounts are there (people sign in again and are the same player),
+uploads are there, and the store gets a new epoch. An export of format 1 (before accounts)
+still loads. Moving providers is: migrate the new database, deploy a build against it, import, point
 the address at it.
 
 While an import runs nothing else writes: the store is marked, every command, upload and
@@ -293,9 +310,11 @@ from the branch `preview`, migrates it, and deploys a real-API build against it;
 posted on the pull request, and the branch is deleted when it closes. `preview` holds the
 prototype's sample data and nothing from production. To rebuild it (after the sample data
 changes, or when its migrations have fallen far behind): run the workflow "Seed the preview
-database" by hand. To sign in to a preview:
-`APP_URL=<preview address> node scripts/backend.mjs link player-leo` with the preview token.
-Open previews count against the 10 branches.
+database" by hand. To sign in to a preview as the sample organizer:
+`APP_URL=<preview address> node scripts/backend.mjs link player-leo` with the preview token
+prints a claim link; open it, sign in (by email, once Resend is set for previews), and the
+account becomes that player. Signing in on a preview needs `AUTH_SECRET` for Preview in Vercel
+("Sign-in: what the owner sets up"). Open previews count against the 10 branches.
 
 Locally the same seed: start a build with `SEED_ALLOWED=1` on an empty migrated database,
 `node scripts/backend.mjs setup`, `node scripts/backend.mjs seed`.
@@ -329,6 +348,51 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   what stop a flood.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
+
+## Sign-in: what the owner sets up
+
+Nothing here is done yet. Until it is, a real-API build offers no way in (`AUTH_SECRET` unset),
+or only the ways whose secrets are set. Every secret below goes into **Vercel** (project
+settings, Environment Variables, marked **Sensitive**); none goes into GitHub, whose workflows
+never sign anyone in. `<site>` is the public address, for example `https://jogabonito.app`.
+
+1. **The auth secret.** Make two long random strings (32 characters or more), one for
+   Production and one for Preview: `AUTH_SECRET`. Never the same in both; changing one signs
+   everyone out of that environment and spends every unused link.
+2. **The address.** Production: `AUTH_URL` = `<site>` (with `https://`, no trailing slash).
+   Preview: leave it unset; a preview uses its own `https://<deployment>.vercel.app`.
+3. **Email: a Resend account** (resend.com). Add the sending domain (a subdomain such as
+   `mail.<domain>` keeps the main domain's reputation apart) and put the DNS records it shows
+   (SPF, DKIM; DMARC advised) at the domain's registrar; wait until Resend says "Verified".
+   Make an API key with "Sending access" only, for that domain. In Vercel, Production and
+   Preview: `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
+   `RESEND_API_URL` anywhere but a rehearsal. Without these two, the email way in is hidden.
+4. **Google: an OAuth client** (console.cloud.google.com, a project of the owner's).
+   - OAuth consent screen: External; app name, support email, the domain under "Authorized
+     domains"; scopes `openid`, `email`, `profile` only (no review needed for those). Publish
+     it ("In production"), or only test users can sign in.
+   - Credentials, Create credentials, OAuth client ID, type "Web application". Authorized
+     redirect URIs, exactly:
+     - production: `<site>/api/auth/callback/google`
+     - local development: `http://localhost:3000/api/auth/callback/google` (and the port of any
+       local production build, for example `http://localhost:3187/api/auth/callback/google`)
+     - previews: Google accepts no wildcards, so leave Google off on previews (do not set its
+       variables for Preview), or add one preview's address by hand while testing it.
+   - In Vercel, Production: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Without both, the
+     button does not appear.
+5. **Another provider** (Microsoft, a company's own): any OpenID Connect provider is the five
+   `OIDC_*` variables (`.env.example`); its redirect URI is `<site>/api/auth/callback/<OIDC_ID>`.
+   A second one is one more entry in `declaredProviders()` in `lib/server/auth.ts`. It only
+   makes new accounts unless `OIDC_LINK_DOMAINS` names the email domains it may join existing
+   ones for: set it only for domains that provider owns (a company's own directory).
+6. **Check it** on a preview first, then production: `/entrar` shows the ways set; ask for a
+   link, open it from the email, say a name; sign out at `/sair`. The request lines show
+   `signIn` and `provider`, never the address.
+
+Decisions that are the owner's: the sending domain; whether Google is offered on previews;
+accounts for children under 12 (sign-up asks the birth date and refuses them today, since a
+parent's consent cannot be given yet; 12 to 17 sign up as minors); and when to add another
+provider.
 
 ## Switch-over: what the owner does, once
 
@@ -369,7 +433,8 @@ Step 8 is the one that changes how production is deployed.
    (or `git.deploymentEnabled.main = false` in `vercel.json`). From here only `release.yml`
    deploys production. Then push to `main` and watch "Release" through: the first run creates
    the tables in `production`. After it: `APP_URL=<site> node scripts/backend.mjs setup`, then
-   `person` for the first organizer.
+   `person` for the first organizer, which prints a claim link: open it, sign in, and that
+   account is the organizer. Sign-in must be set up first ("Sign-in: what the owner sets up").
 9. **Choose a bucket for the nightly export** (any S3-compatible one: S3, R2, Backblaze; private,
    with a lifecycle rule for old files). Secrets `EXPORT_ACCESS_KEY_ID`,
    `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for anything but S3,

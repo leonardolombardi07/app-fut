@@ -25,8 +25,8 @@ export type Outcome =
   | 'outdated'
   /** Too many reports from one client. */
   | 'limited'
-  /** A sign-in link that is not one. */
-  | 'unknownLink'
+  /** Sign-in is not configured here (`auth.ts`). */
+  | 'noSignIn'
 
 /** Facts a handler adds along the way. All optional: a request may end before any is known. */
 export type Facts = {
@@ -45,6 +45,9 @@ export type Facts = {
   /** Keep this request's refusal in `store_events` (not reads). */
   durable?: boolean
   error?: unknown
+  /** A step of signing in, and the way in it went by (`email`, `google`, ...): never an address. */
+  signIn?: 'asked' | 'succeeded' | 'failed'
+  provider?: string
 }
 
 export type RequestContext = {

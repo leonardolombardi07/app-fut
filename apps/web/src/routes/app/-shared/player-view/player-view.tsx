@@ -23,10 +23,12 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { useRef } from 'react'
 import { type ProfileTab } from './profile-tab'
 import { useTabsInView } from './tabs-in-view'
+import { ClaimLink } from './claim-link'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { prototypeEnabled } from '@/lib/data/prototype'
 import { useFormat } from '@/lib/format'
 import { DebtBadge } from '../ledger/debt'
 import { useOpenSide } from '../player-peek'
@@ -86,6 +88,8 @@ function Heading({
   const intl = useIntl()
   const format = useFormat()
   const { membership } = useStanding(groupId, player.id)
+  const viewerId = useViewer().playerId
+  const { can: viewerCan } = useStanding(groupId, viewerId)
   const overall = membership ? overallOf(membership.attributes, player.position) : null
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-3 @xl:gap-4">
@@ -112,6 +116,13 @@ function Heading({
             <Badge>
               <FormattedMessage id="profile.guest" />
             </Badge>
+          ) : null}
+          {/* Real API only: someone added by hand gets a link to take this profile. */}
+          {!prototypeEnabled &&
+          player.account.kind === 'guest' &&
+          player.ageBand === 'adult' &&
+          viewerCan('roster.edit') ? (
+            <ClaimLink player={player} />
           ) : null}
           {overall === null || membership === undefined ? null : (
             <OverallTooltip attributes={membership.attributes} position={player.position}>

@@ -8,16 +8,21 @@
  *                                                     pending, rows writable (the release job)
  *   node scripts/backend.mjs setup                    make sure of the store's row, clear old events
  *                                                     (the tables are made by scripts/migrate.mjs)
- *   node scripts/backend.mjs person <first> [last]    add a person; prints their sign-in link
+ *   node scripts/backend.mjs person <first> [last]    add a person; prints their claim link: opened
+ *                                                     by someone signed in, it makes them that
+ *                                                     person (once, within 7 days)
  *   node scripts/backend.mjs people                   list everyone
- *   node scripts/backend.mjs link <playerId>          a new sign-in link for someone
+ *   node scripts/backend.mjs link <playerId>          a new claim link for someone
+ *       [--rebind]                                    even if an account has them: that account
+ *                                                     loses the player and is signed out
  *   node scripts/backend.mjs seed                     the prototype's sample data, into an empty store
  *                                                     of a deployment with SEED_ALLOWED=1 (previews)
  *
  * Moving data, and coming back from a mistake (docs/operations.md):
  *
  *   node scripts/backend.mjs export [--out <file>]    everything, one JSON record per line: rows,
- *                                                     the command log, uploads, sessions
+ *                                                     the command log, uploads, sessions,
+ *                                                     accounts (ids of their ways in, no tokens)
  *   node scripts/backend.mjs import <file>            load an export into an empty, migrated store;
  *                                                     nothing else writes meanwhile, and the same
  *                                                     file run again picks up where it stopped
@@ -57,7 +62,7 @@ import { URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry', 'abandon'])
+const switches = new Set(['json', 'dry', 'abandon', 'rebind'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -333,10 +338,10 @@ async function* partOf(part, seq) {
 /** Write the whole store to `write`, one record per line. Returns what was written. */
 async function exportTo(write) {
   const [meta, ...upgrades] = (await call('GET', 'export?part=meta')).records
-  const counts = { row: 0, command: 0, session: 0, file: 0 }
+  const counts = { row: 0, command: 0, session: 0, account: 0, file: 0 }
   await write(meta)
   for (const upgrade of upgrades) await write(upgrade)
-  for (const part of ['rows', 'commands', 'sessions']) {
+  for (const part of ['rows', 'commands', 'sessions', 'accounts']) {
     for await (const record of partOf(part, meta.seq)) {
       counts[record.type] += 1
       await write(record)
@@ -368,7 +373,7 @@ async function exportAction() {
       const done = await exportTo(write)
       if (stream !== process.stdout) await new Promise((closed) => stream.end(closed))
       console.error(
-        `Exported at seq ${String(done.seq)}: ${String(done.row)} rows, ${String(done.command)} commands, ${String(done.session)} sessions, ${String(done.file)} files.`,
+        `Exported at seq ${String(done.seq)}: ${String(done.row)} rows, ${String(done.command)} commands, ${String(done.session)} sessions, ${String(done.account)} accounts, ${String(done.file)} files.`,
       )
       return
     } catch (error) {
@@ -404,7 +409,7 @@ async function importAction(file) {
   let meta
   const upgrades = []
   const batch = { part: undefined, records: [], bytes: 0 }
-  const counts = { rows: 0, commands: 0, sessions: 0, files: 0 }
+  const counts = { rows: 0, commands: 0, sessions: 0, accounts: 0, files: 0 }
   async function flush() {
     if (batch.records.length === 0) return
     await call('POST', 'import', { part: batch.part, import: name, records: batch.records })
@@ -435,6 +440,8 @@ async function importAction(file) {
       await add('commands', record, record.body.length + record.minted.length)
     } else if (type === 'session') {
       await add('sessions', record, 200)
+    } else if (type === 'account') {
+      await add('accounts', record, 400 + 200 * record.providers.length)
     } else if (type === 'file') {
       await flush()
       const response = await ask(
@@ -455,7 +462,7 @@ async function importAction(file) {
   await flush()
   await call('POST', 'import', { part: 'finish', import: name, meta, upgrades })
   console.log(
-    `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.files)} files.`,
+    `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.accounts)} accounts, ${String(counts.files)} files.`,
   )
 }
 
@@ -579,7 +586,7 @@ if (action === 'health') {
   const made = await call('POST', 'seed')
   console.log(`${String(made.rows)} rows of sample data.`)
   console.log(`organizer: ${made.playerId}`)
-  console.log(`sign-in:   ${signInUrl(made.signIn)}`)
+  console.log(`claim:     ${signInUrl(made.signIn)}`)
 } else if (action === 'upgrades') {
   const { known, pending } = await call('GET', 'upgrades')
   console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
@@ -601,7 +608,7 @@ if (action === 'health') {
     ...(lastName === '' ? {} : { lastName }),
   })
   console.log(`playerId: ${made.playerId}`)
-  console.log(`sign-in:  ${signInUrl(made.signIn)}`)
+  console.log(`claim:    ${signInUrl(made.signIn)}`)
 } else if (action === 'people') {
   const list = await people()
   for (const person of list) {
@@ -613,8 +620,8 @@ if (action === 'health') {
 } else if (action === 'link') {
   const [playerId] = rest
   if (playerId === undefined) stop('link needs a player id (see: people)')
-  const made = await call('POST', 'links', { playerId })
-  console.log(`sign-in:  ${signInUrl(made.signIn)}`)
+  const made = await call('POST', 'links', { playerId, rebind: options.has('rebind') })
+  console.log(`claim:    ${signInUrl(made.signIn)}`)
 } else if (action === 'export') {
   await exportAction()
 } else if (action === 'commands') {

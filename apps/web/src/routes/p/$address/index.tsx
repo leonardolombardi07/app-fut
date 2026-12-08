@@ -4,7 +4,7 @@ import { useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { DataGate, useMembershipsOf, useSessionAt, useViewer } from '@/lib/data'
-import { cookieValue, returnCookie, returnPath, returnSeconds, viewerCookie } from '@/lib/data/wire'
+import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@/lib/data/wire'
 import { pageHead } from '@/lib/head'
 import { messageText } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
@@ -89,7 +89,7 @@ function SignInFirst() {
   useEffect(() => {
     const path = returnPath(`/p/${address}`)
     if (path === undefined) return
-    document.cookie = `${returnCookie}=${encodeURIComponent(path)}; Path=/; Max-Age=${String(returnSeconds)}; SameSite=Lax`
+    document.cookie = returnCookieText(path)
   }, [address])
   return <Navigate to="/entrar" replace />
 }

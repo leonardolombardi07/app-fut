@@ -18,8 +18,11 @@ import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as EntrarIndexRouteImport } from './routes/entrar/index'
-import { Route as EntrarTokenRouteImport } from './routes/entrar/$token'
+import { Route as EntrarPassoRouteImport } from './routes/entrar/$passo'
+import { Route as EntrarProntoRouteImport } from './routes/entrar/pronto'
+import { Route as ApiAccountSplatRouteImport } from './routes/api/account/$'
 import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as AppCampeonatosCompetitionIdRouteRouteImport } from './routes/app/campeonatos/$competitionId/route'
 import { Route as AppCampoVenueIdRouteRouteImport } from './routes/app/campo/$venueId/route'
@@ -131,14 +134,29 @@ const EntrarIndexRoute = EntrarIndexRouteImport.update({
   path: '/entrar/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EntrarTokenRoute = EntrarTokenRouteImport.update({
-  id: '/entrar/$token',
-  path: '/entrar/$token',
+const EntrarPassoRoute = EntrarPassoRouteImport.update({
+  id: '/entrar/$passo',
+  path: '/entrar/$passo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarProntoRoute = EntrarProntoRouteImport.update({
+  id: '/entrar/pronto',
+  path: '/entrar/pronto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccountSplatRoute = ApiAccountSplatRouteImport.update({
+  id: '/api/account/$',
+  path: '/api/account/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminSplatRoute = ApiAdminSplatRouteImport.update({
   id: '/api/admin/$',
   path: '/api/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
@@ -519,7 +537,8 @@ export interface FileRoutesByFullPath {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
-  '/entrar/$token': typeof EntrarTokenRoute
+  '/entrar/$passo': typeof EntrarPassoRoute
+  '/entrar/pronto': typeof EntrarProntoRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
@@ -528,7 +547,9 @@ export interface FileRoutesByFullPath {
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
+  '/api/account/$': typeof ApiAccountSplatRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir/': typeof AppDescobrirIndexRoute
   '/app/goleiro/': typeof AppGoleiroIndexRoute
@@ -596,12 +617,15 @@ export interface FileRoutesByTo {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
-  '/entrar/$token': typeof EntrarTokenRoute
+  '/entrar/$passo': typeof EntrarPassoRoute
+  '/entrar/pronto': typeof EntrarProntoRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/dev': typeof DevIndexRoute
   '/entrar': typeof EntrarIndexRoute
+  '/api/account/$': typeof ApiAccountSplatRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir': typeof AppDescobrirIndexRoute
   '/app/goleiro': typeof AppGoleiroIndexRoute
@@ -671,7 +695,8 @@ export interface FileRoutesById {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
-  '/entrar/$token': typeof EntrarTokenRoute
+  '/entrar/$passo': typeof EntrarPassoRoute
+  '/entrar/pronto': typeof EntrarProntoRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
@@ -680,7 +705,9 @@ export interface FileRoutesById {
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
+  '/api/account/$': typeof ApiAccountSplatRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir/': typeof AppDescobrirIndexRoute
   '/app/goleiro/': typeof AppGoleiroIndexRoute
@@ -751,7 +778,8 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
-    | '/entrar/$token'
+    | '/entrar/$passo'
+    | '/entrar/pronto'
     | '/app/'
     | '/catalog/'
     | '/dev/'
@@ -760,7 +788,9 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
+    | '/api/account/$'
     | '/api/admin/$'
+    | '/api/auth/$'
     | '/api/v1/$'
     | '/app/descobrir/'
     | '/app/goleiro/'
@@ -828,12 +858,15 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
-    | '/entrar/$token'
+    | '/entrar/$passo'
+    | '/entrar/pronto'
     | '/app'
     | '/catalog'
     | '/dev'
     | '/entrar'
+    | '/api/account/$'
     | '/api/admin/$'
+    | '/api/auth/$'
     | '/api/v1/$'
     | '/app/descobrir'
     | '/app/goleiro'
@@ -902,7 +935,8 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
-    | '/entrar/$token'
+    | '/entrar/$passo'
+    | '/entrar/pronto'
     | '/app/'
     | '/catalog/'
     | '/dev/'
@@ -911,7 +945,9 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
+    | '/api/account/$'
     | '/api/admin/$'
+    | '/api/auth/$'
     | '/api/v1/$'
     | '/app/descobrir/'
     | '/app/goleiro/'
@@ -981,11 +1017,14 @@ export interface RootRouteChildren {
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   SairRoute: typeof SairRoute
   ApiHealthRoute: typeof ApiHealthRoute
-  EntrarTokenRoute: typeof EntrarTokenRoute
+  EntrarPassoRoute: typeof EntrarPassoRoute
+  EntrarProntoRoute: typeof EntrarProntoRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   DevIndexRoute: typeof DevIndexRoute
   EntrarIndexRoute: typeof EntrarIndexRoute
+  ApiAccountSplatRoute: typeof ApiAccountSplatRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   CAddressIndexRoute: typeof CAddressIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
@@ -1058,11 +1097,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EntrarIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/entrar/$token': {
-      id: '/entrar/$token'
-      path: '/entrar/$token'
-      fullPath: '/entrar/$token'
-      preLoaderRoute: typeof EntrarTokenRouteImport
+    '/entrar/$passo': {
+      id: '/entrar/$passo'
+      path: '/entrar/$passo'
+      fullPath: '/entrar/$passo'
+      preLoaderRoute: typeof EntrarPassoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar/pronto': {
+      id: '/entrar/pronto'
+      path: '/entrar/pronto'
+      fullPath: '/entrar/pronto'
+      preLoaderRoute: typeof EntrarProntoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/$': {
+      id: '/api/account/$'
+      path: '/api/account/$'
+      fullPath: '/api/account/$'
+      preLoaderRoute: typeof ApiAccountSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/$': {
@@ -1070,6 +1123,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/$'
       fullPath: '/api/admin/$'
       preLoaderRoute: typeof ApiAdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/$': {
@@ -1732,11 +1792,14 @@ const rootRouteChildren: RootRouteChildren = {
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   SairRoute: SairRoute,
   ApiHealthRoute: ApiHealthRoute,
-  EntrarTokenRoute: EntrarTokenRoute,
+  EntrarPassoRoute: EntrarPassoRoute,
+  EntrarProntoRoute: EntrarProntoRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   DevIndexRoute: DevIndexRoute,
   EntrarIndexRoute: EntrarIndexRoute,
+  ApiAccountSplatRoute: ApiAccountSplatRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   CAddressIndexRoute: CAddressIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
