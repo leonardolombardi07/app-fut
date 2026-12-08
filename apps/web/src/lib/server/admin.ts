@@ -290,10 +290,10 @@ async function answer(request: Request): Promise<Response> {
   if (action === 'links' && method === 'POST') {
     const input = LinkFor.safeParse(await body(request))
     if (!input.success) return json(400, { error: input.error.message })
-    const { result: known } = await read((_backend, db) =>
-      Boolean(db.get('players', input.data.playerId)),
-    )
+    const { result: known } = await read((_backend, db) => db.get('players', input.data.playerId))
     if (!known) return json(404, { error: 'No such player' })
+    /* Nobody signs in as a minor, the operator's links included: checked again when used. */
+    if (known.ageBand === 'teen') return json(403, { error: "A minor's profile cannot be claimed" })
     const rebind = input.data.rebind === true
     if (!rebind && (await accountOfPlayer(input.data.playerId))) {
       /* Moving a player away from the account that has it is said out loud. */

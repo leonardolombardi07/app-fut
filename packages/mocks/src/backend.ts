@@ -1631,6 +1631,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     for (const person of input.players) {
       const { playerId, membershipId, attributes, playstyles, role, ...details } = person
+      /*
+       * The caller makes the ids: one that is taken would overwrite someone
+       * (a profile with an account, or another group's member).
+       */
+      if (ctx.db.get('players', playerId) || ctx.db.get('memberships', membershipId)) {
+        refuse('conflict', 'This id is taken')
+      }
       /* No position is a position nobody said: none is assumed. */
       const position = details.position
       if (position !== undefined && details.otherPositions?.includes(position)) {

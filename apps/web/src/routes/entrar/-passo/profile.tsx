@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { accountState, createProfile, goTo } from '../-shared/account-api'
 import { Frame, Notice } from '../-shared/frame'
+import { SignedInAs } from '../-shared/signed-in-as'
 
 /**
  * `/entrar/perfil`: an account with no player yet says its name and gets a
@@ -14,7 +15,7 @@ import { Frame, Notice } from '../-shared/frame'
  */
 export function Profile() {
   const intl = useIntl()
-  const [ready, setReady] = useState(false)
+  const [email, setEmail] = useState<string | undefined>(undefined)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [problem, setProblem] = useState<'invalid' | 'failed' | undefined>(undefined)
@@ -34,7 +35,7 @@ export function Profile() {
       const [given = '', ...rest] = answer.body.account.name.trim().split(/\s+/)
       setFirstName(given.slice(0, 40))
       setLastName(rest.join(' ').slice(0, 40))
-      setReady(true)
+      setEmail(answer.body.account.email)
     })
   }, [])
 
@@ -66,7 +67,8 @@ export function Profile() {
       <p className="text-lg text-text-muted">
         <FormattedMessage id="signIn.profile.body" />
       </p>
-      {ready ? (
+      {email === undefined ? null : <SignedInAs email={email} />}
+      {email !== undefined ? (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {

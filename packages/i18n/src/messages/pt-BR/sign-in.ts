@@ -31,6 +31,9 @@ export const signIn = {
   'signIn.signedIn': 'Você já entrou neste aparelho.',
   'signIn.open': 'Abrir o app',
   'signIn.leave': 'Sair',
+  /** Before the address of the account this browser is signed in to. */
+  'signIn.as': 'Conectado como {email}.',
+  'signIn.switch': 'Usar outra conta',
 
   'signIn.email.subject': 'Seu link de acesso',
   'signIn.email.intro': 'Para entrar, abra este link e toque em "Entrar":',

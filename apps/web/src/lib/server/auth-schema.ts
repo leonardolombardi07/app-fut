@@ -147,5 +147,9 @@ export const authEmailSends = pgTable(
     addressHash: text('address_hash').notNull(),
     at: time('at').notNull().defaultNow(),
   },
-  (table) => [index('auth_email_sends_address').on(table.addressHash, table.at)],
+  (table) => [
+    index('auth_email_sends_address').on(table.addressHash, table.at),
+    /* The totals across every address, and the clearing of old rows. */
+    index('auth_email_sends_at').on(table.at),
+  ],
 )

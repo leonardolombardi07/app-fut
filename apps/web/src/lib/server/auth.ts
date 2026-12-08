@@ -23,31 +23,35 @@ import { database, whole } from './sql'
  *   joins an existing account only when the provider itself says the address
  *   is verified, and an account is never created from an address nobody
  *   verified. No provider is trusted beyond that, and two different
- *   addresses are never joined.
+ *   addresses are never joined. A provider declared only by the environment
+ *   (`OIDC_*`) may make accounts but join an existing one only for the
+ *   domains `OIDC_LINK_DOMAINS` names: whoever runs such a provider could
+ *   otherwise call any address verified.
  * - **The link in the email is ours**: it opens a page with one button
- *   (`/entrar/confirmar`), and only that button spends it. A mail scanner
- *   that fetches links therefore does not use it up. Its secret travels in
- *   the address's fragment, which no server or log ever sees, and only its
- *   hash is stored.
- * - **Addresses come from configuration** (`AUTH_URL`), never from the
+ *   (`/entrar/confirmar`), and only that button spends it, by a `POST` of
+ *   ours whose origin is checked (`verifyLink` in `account.ts`); Better
+ *   Auth's own `GET` for it is shut, so no other site can sign a visitor in
+ *   to an account of its choosing. A mail scanner that fetches links does
+ *   not use it up either. Its secret travels in the address's fragment,
+ *   which no server or log ever sees, and only its hash is stored.
+ * - **Addresses come from configuration** (`authConfig`), never from the
  *   request's `Host`: the link in an email and the address a provider sends
  *   people back to cannot be steered by whoever makes the request.
- * - **Nothing is refreshed while answering the API.** `actorOf` reads a
- *   session without extending it, because it cannot set the cookie that
- *   would have to follow; the page asks `/api/auth/get-session` once per
- *   load, and that keeps both in step.
+ * - **A session lasts 60 days from sign-in and is never extended.** `actorOf`
+ *   cannot set the cookie an extension would need, and nothing else is asked
+ *   on every visit; signing in again is one email or one tap.
  */
 
 /** How long an emailed link works, in seconds. */
 export const linkSeconds = 600
-/** How long a session lasts without being used, and how often its end is pushed out. */
+/** How long a session lasts from sign-in. */
 const sessionSeconds = 60 * 60 * 24 * 60
-const sessionRefreshSeconds = 60 * 60 * 24
 
-/** At most one email a minute and five an hour to one address, whoever asks. */
+/** At most one email a minute, five an hour and ten a day to one address, whoever asks. */
 const addressLimits = [
   { seconds: 60, max: 1 },
   { seconds: 3600, max: 5 },
+  { seconds: 86400, max: 10 },
 ] as const
 
 type Configured = {
@@ -64,6 +68,24 @@ type Configured = {
   trustedOrigins: string[]
   /** The cookie's domain; `undefined` keeps it to the exact host that set it. */
   cookieDomain: string | undefined
+  /** Where a caller's address is read from, for rate limits, and the proxies that append to it. */
+  ipHeaders: string[]
+  trustedProxies: string[]
+  /** Emails sent in all, at most, per hour and per day: cost and the sender's name. */
+  emailsPerHour: number
+  emailsPerDay: number
+}
+
+function list(name: string): string[] {
+  return (env(name) ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+}
+
+function count(name: string, fallback: number): number {
+  const value = Number(env(name))
+  return Number.isInteger(value) && value > 0 ? value : fallback
 }
 
 /**
@@ -76,21 +98,30 @@ type Configured = {
 export function authConfig(): Configured | null {
   const secret = env('AUTH_SECRET')
   if (secret === undefined || secret.length < 32) return null
-  const preview = process.env.VERCEL_ENV === 'preview' ? env('VERCEL_URL') : undefined
+  const onPreview = process.env.VERCEL_ENV === 'preview'
+  const preview = onPreview ? env('VERCEL_URL') : undefined
   const named = env('AUTH_URL')?.replace(/\/+$/, '')
   const url = named ?? (preview === undefined ? undefined : `https://${preview}`)
   if (url === undefined) return null
-  const added = (env('AUTH_TRUSTED_ORIGINS') ?? '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => /^https?:\/\/[^/]+$/.test(origin))
+  /* A preview is also opened by its branch's address, which Vercel names beside its own. */
+  const branch = onPreview ? env('VERCEL_BRANCH_URL') : undefined
+  const added = list('AUTH_TRUSTED_ORIGINS').filter((origin) => /^https?:\/\/[^/]+$/.test(origin))
   return {
     url,
     secret,
     /* Where the route that hands requests to `handleAuth` is mounted; it moves with that route. */
     basePath: '/api/auth',
-    trustedOrigins: [new URL(url).origin, ...added],
+    trustedOrigins: [
+      new URL(url).origin,
+      ...(branch === undefined ? [] : [`https://${branch}`]),
+      ...added,
+    ],
     cookieDomain: env('AUTH_COOKIE_DOMAIN'),
+    /* Vercel sets `x-forwarded-for` to the one caller; a proxy that appends needs its hops named. */
+    ipHeaders: list('AUTH_IP_HEADERS').length > 0 ? list('AUTH_IP_HEADERS') : ['x-forwarded-for'],
+    trustedProxies: list('AUTH_TRUSTED_PROXIES'),
+    emailsPerHour: count('AUTH_EMAILS_PER_HOUR', 500),
+    emailsPerDay: count('AUTH_EMAILS_PER_DAY', 2000),
   }
 }
 
@@ -187,27 +218,53 @@ function addressHash(secret: string, email: string): string {
   return createHmac('sha256', secret).update(email.trim().toLowerCase()).digest('hex')
 }
 
-/** Whether one more email may go to this address now; counted either way. */
-async function addressAllows(secret: string, email: string): Promise<boolean> {
-  const hash = addressHash(secret, email)
-  const [counts] = await database().query(
-    `SELECT count(*) FILTER (WHERE at > now() - make_interval(secs => $2::integer)) AS short,
-            count(*) FILTER (WHERE at > now() - make_interval(secs => $3::integer)) AS long
-     FROM auth_email_sends WHERE address_hash = $1`,
-    [hash, addressLimits[0].seconds, addressLimits[1].seconds],
-  )
-  const allowed =
-    counts === undefined ||
-    (whole(counts, 'short') < addressLimits[0].max && whole(counts, 'long') < addressLimits[1].max)
-  if (allowed) {
-    await database().query('INSERT INTO auth_email_sends (id, address_hash) VALUES ($1, $2)', [
+/** Any fixed number: the lock every email's count takes, so two asks cannot both pass. */
+const emailLock = 640_006
+
+/**
+ * Whether one more email may go now, to this address and in all; counted
+ * when it may. One transaction under one lock: sends are few, and the counts
+ * must not be read twice before either is written.
+ */
+async function emailAllowed(
+  config: Configured,
+  email: string,
+): Promise<'ok' | 'addressLimited' | 'totalLimited'> {
+  const hash = addressHash(config.secret, email)
+  return await database().transaction(async (tx) => {
+    await tx.query('SELECT pg_advisory_xact_lock($1)', [emailLock])
+    /* What no limit looks at any more goes first: one indexed delete. */
+    await tx.query(`DELETE FROM auth_email_sends WHERE at < now() - interval '1 day'`)
+    const [counts] = await tx.query(
+      `SELECT count(*) FILTER (WHERE address_hash = $1 AND at > now() - interval '1 minute') AS minute,
+              count(*) FILTER (WHERE address_hash = $1 AND at > now() - interval '1 hour') AS hour,
+              count(*) FILTER (WHERE address_hash = $1) AS day,
+              count(*) FILTER (WHERE at > now() - interval '1 hour') AS all_hour,
+              count(*) AS all_day
+       FROM auth_email_sends`,
+      [hash],
+    )
+    if (counts === undefined) return 'totalLimited'
+    const [minute, hour, day] = addressLimits
+    if (
+      whole(counts, 'minute') >= minute.max ||
+      whole(counts, 'hour') >= hour.max ||
+      whole(counts, 'day') >= day.max
+    ) {
+      return 'addressLimited'
+    }
+    if (
+      whole(counts, 'all_hour') >= config.emailsPerHour ||
+      whole(counts, 'all_day') >= config.emailsPerDay
+    ) {
+      return 'totalLimited'
+    }
+    await tx.query('INSERT INTO auth_email_sends (id, address_hash) VALUES ($1, $2)', [
       randomUUID(),
       hash,
     ])
-    /* What no limit looks at any more goes with the same request: one indexed delete. */
-    await database().query(`DELETE FROM auth_email_sends WHERE at < now() - interval '1 day'`)
-  }
-  return allowed
+    return 'ok'
+  })
 }
 
 /** The message that carries a sign-in link: calm, short, and nothing else in it. */
@@ -260,8 +317,26 @@ function build(config: Configured) {
         /* Set only by `account.ts`: never taken from a request. */
         playerId: { type: 'string', required: false, input: false },
       },
+      /*
+       * A provider named only by the environment joins an existing account
+       * only for the domains it is trusted with (`OIDC_LINK_DOMAINS`); by
+       * default it may only make new ones.
+       */
+      validateUserInfo({ user, source }) {
+        const provider = source.oauth?.providerId
+        if (source.action !== 'link-account' || provider === undefined) return
+        if (!oidc.some((entry) => entry.providerId === provider)) return
+        const domain = user.email?.split('@').at(-1)?.toLowerCase() ?? ''
+        if (
+          list('OIDC_LINK_DOMAINS')
+            .map((d) => d.toLowerCase())
+            .includes(domain)
+        )
+          return
+        return { error: 'account_not_linked' }
+      },
     },
-    session: { expiresIn: sessionSeconds, updateAge: sessionRefreshSeconds },
+    session: { expiresIn: sessionSeconds, disableSessionRefresh: true },
     account: {
       /* The default rule, spelled out: joined only on a provider-verified, equal address. */
       accountLinking: { enabled: true, trustedProviders: [], allowDifferentEmails: false },
@@ -291,6 +366,10 @@ function build(config: Configured) {
       '/refresh-token',
       '/get-access-token',
       '/account-info',
+      /* Hands the session's token to the page; the server asks Better Auth directly instead. */
+      '/get-session',
+      /* Spent only through `account.ts`, by a `POST` of our own pages (see above). */
+      '/magic-link/verify',
     ],
     rateLimit: {
       /* On in every build, and in the database: a serverless instance remembers nothing. */
@@ -309,6 +388,10 @@ function build(config: Configured) {
       ...(config.cookieDomain === undefined
         ? {}
         : { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } }),
+      ipAddress: {
+        ipAddressHeaders: config.ipHeaders,
+        ...(config.trustedProxies.length === 0 ? {} : { trustedProxies: config.trustedProxies }),
+      },
     },
     telemetry: { enabled: false },
     logger: {
@@ -369,9 +452,13 @@ function build(config: Configured) {
               note({ signIn: 'failed', refusal: 'No email provider is configured' })
               return
             }
-            if (!(await addressAllows(config.secret, email))) {
+            const allowed = await emailAllowed(config, email)
+            if (allowed !== 'ok') {
               /* Kept with the step: the asker is told nothing different. */
-              note({ refusal: 'addressLimited' })
+              note({ refusal: allowed })
+              if (allowed === 'totalLimited') {
+                writeLine({ level: 'warn', event: 'auth.emailCap', message: 'Email cap reached' })
+              }
               return
             }
             await sendEmail({ to: email, ...linkEmail(`${config.url}${confirmPath}#${token}`) })

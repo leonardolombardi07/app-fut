@@ -21,7 +21,8 @@
  * Moving data, and coming back from a mistake (docs/operations.md):
  *
  *   node scripts/backend.mjs export [--out <file>]    everything, one JSON record per line: rows,
- *                                                     the command log, uploads, sessions
+ *                                                     the command log, uploads, sessions,
+ *                                                     accounts (ids of their ways in, no tokens)
  *   node scripts/backend.mjs import <file>            load an export into an empty, migrated store;
  *                                                     nothing else writes meanwhile, and the same
  *                                                     file run again picks up where it stopped
@@ -337,10 +338,10 @@ async function* partOf(part, seq) {
 /** Write the whole store to `write`, one record per line. Returns what was written. */
 async function exportTo(write) {
   const [meta, ...upgrades] = (await call('GET', 'export?part=meta')).records
-  const counts = { row: 0, command: 0, session: 0, file: 0 }
+  const counts = { row: 0, command: 0, session: 0, account: 0, file: 0 }
   await write(meta)
   for (const upgrade of upgrades) await write(upgrade)
-  for (const part of ['rows', 'commands', 'sessions']) {
+  for (const part of ['rows', 'commands', 'sessions', 'accounts']) {
     for await (const record of partOf(part, meta.seq)) {
       counts[record.type] += 1
       await write(record)
@@ -372,7 +373,7 @@ async function exportAction() {
       const done = await exportTo(write)
       if (stream !== process.stdout) await new Promise((closed) => stream.end(closed))
       console.error(
-        `Exported at seq ${String(done.seq)}: ${String(done.row)} rows, ${String(done.command)} commands, ${String(done.session)} sessions, ${String(done.file)} files.`,
+        `Exported at seq ${String(done.seq)}: ${String(done.row)} rows, ${String(done.command)} commands, ${String(done.session)} sessions, ${String(done.account)} accounts, ${String(done.file)} files.`,
       )
       return
     } catch (error) {
@@ -408,7 +409,7 @@ async function importAction(file) {
   let meta
   const upgrades = []
   const batch = { part: undefined, records: [], bytes: 0 }
-  const counts = { rows: 0, commands: 0, sessions: 0, files: 0 }
+  const counts = { rows: 0, commands: 0, sessions: 0, accounts: 0, files: 0 }
   async function flush() {
     if (batch.records.length === 0) return
     await call('POST', 'import', { part: batch.part, import: name, records: batch.records })
@@ -439,6 +440,8 @@ async function importAction(file) {
       await add('commands', record, record.body.length + record.minted.length)
     } else if (type === 'session') {
       await add('sessions', record, 200)
+    } else if (type === 'account') {
+      await add('accounts', record, 400 + 200 * record.providers.length)
     } else if (type === 'file') {
       await flush()
       const response = await ask(
@@ -459,7 +462,7 @@ async function importAction(file) {
   await flush()
   await call('POST', 'import', { part: 'finish', import: name, meta, upgrades })
   console.log(
-    `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.files)} files.`,
+    `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.accounts)} accounts, ${String(counts.files)} files.`,
   )
 }
 

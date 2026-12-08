@@ -62,8 +62,11 @@ export function returnPath(value: string | undefined): string | undefined {
 }
 
 /** `Set-Cookie` (or `document.cookie`) text that remembers where to come back to. */
-export function returnCookieText(path: string): string {
-  return `${returnCookie}=${encodeURIComponent(path)}; Path=/; Max-Age=${String(returnSeconds)}; SameSite=Lax`
+export function returnCookieText(
+  path: string,
+  secure = typeof window !== 'undefined' && window.location.protocol === 'https:',
+): string {
+  return `${returnCookie}=${encodeURIComponent(path)}; Path=/; Max-Age=${String(returnSeconds)}; SameSite=Lax${secure ? '; Secure' : ''}`
 }
 
 /** The same, forgetting it. */

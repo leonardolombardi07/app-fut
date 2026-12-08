@@ -11,18 +11,24 @@ import { rowShape, writeLock } from './store'
  * line of JSON per record and loaded by `backend.mjs import`.
  *
  * What is in it: every row that exists (as the exact text stored), the command
- * log, the uploaded files, the sign-in sessions (hashes only), which row
- * upgrades ran, and the store's head, shape and migrations. What is not: rows
- * that were removed, the change feed, and `store_events` (30 days of
- * diagnostics, about a deployment and not about anyone's data).
+ * log, the uploaded files, the sign-in sessions (hashes only), the accounts
+ * (each with the player it is and the ids of its ways in: Google's subject,
+ * an OIDC provider's), which row upgrades ran, and the store's head, shape
+ * and migrations. What is not: rows that were removed, the change feed,
+ * `store_events` (30 days of diagnostics, about a deployment and not about
+ * anyone's data), Better Auth's sessions and pending links (everyone signs in
+ * again), claim links, and any provider's tokens.
  *
  * Every piece says where the store's head was when it was read. The script
  * starts over when the head moved between two pieces, so an export is one
  * moment of the store.
  */
 
-/** Bump when a record's fields change in a way an older `import` cannot read. */
-export const exportFormat = 1
+/**
+ * Bump when a record's fields change in a way an older `import` cannot read,
+ * or when it holds records an older one would skip. 2: accounts.
+ */
+export const exportFormat = 2
 
 const pageSize = 500
 
@@ -36,10 +42,23 @@ async function headOf(db: Queryable): Promise<{ seq: number; epoch: string; shap
   return { seq: whole(head, 'seq'), epoch: text(head, 'epoch'), shape: whole(head, 'shape') }
 }
 
-export type ExportPart = 'meta' | 'rows' | 'commands' | 'sessions' | 'files'
+export type ExportPart = 'meta' | 'rows' | 'commands' | 'sessions' | 'accounts' | 'files'
 
 export function isExportPart(value: string): value is ExportPart {
-  return ['meta', 'rows', 'commands', 'sessions', 'files'].includes(value)
+  return ['meta', 'rows', 'commands', 'sessions', 'accounts', 'files'].includes(value)
+}
+
+/** A page of accounts, each with the ids of its ways in. */
+async function accountsAfter(tx: Queryable, after: string): Promise<Row[]> {
+  return await tx.query(
+    `SELECT u.id, u.name, u.email, u.email_verified, u.image, u.created_at, u.updated_at, u.player_id,
+            COALESCE((SELECT json_agg(json_build_object(
+                        'id', a.id, 'accountId', a.account_id, 'providerId', a.provider_id,
+                        'createdAt', a.created_at, 'updatedAt', a.updated_at) ORDER BY a.id)
+                      FROM auth_account a WHERE a.user_id = u.id), '[]'::json)::text AS providers
+     FROM auth_user u WHERE u.id > $1 ORDER BY u.id LIMIT $2::integer`,
+    [after, pageSize],
+  )
 }
 
 /**
@@ -61,6 +80,7 @@ export async function exportPart(
         `SELECT (SELECT count(*) FROM store_rows WHERE NOT gone) AS rows,
                 (SELECT count(*) FROM store_commands) AS commands,
                 (SELECT count(*) FROM store_sessions) AS sessions,
+                (SELECT count(*) FROM auth_user) AS accounts,
                 (SELECT count(*) FROM store_files) AS files`,
       )
       const applied = await tx.query('SELECT name FROM drizzle.__drizzle_migrations ORDER BY name')
@@ -82,6 +102,7 @@ export async function exportPart(
                   rows: whole(counts, 'rows'),
                   commands: whole(counts, 'commands'),
                   sessions: whole(counts, 'sessions'),
+                  accounts: whole(counts, 'accounts'),
                   files: whole(counts, 'files'),
                 }
               : null,
@@ -150,6 +171,22 @@ export async function exportPart(
       }))
       const final = records.at(-1)
       if (final) last = text(final, 'token_hash')
+    } else if (part === 'accounts') {
+      records = await accountsAfter(tx, after ?? '')
+      shaped = records.map((record) => ({
+        type: 'account',
+        id: text(record, 'id'),
+        name: text(record, 'name'),
+        email: text(record, 'email'),
+        emailVerified: record.email_verified === true,
+        image: textOrNull(record, 'image'),
+        createdAt: iso(record.created_at),
+        updatedAt: iso(record.updated_at),
+        playerId: textOrNull(record, 'player_id'),
+        providers: z.array(ProviderAccount).parse(JSON.parse(text(record, 'providers'))),
+      }))
+      const final = records.at(-1)
+      if (final) last = text(final, 'id')
     } else {
       /* The bytes are asked for one file at a time (`exportedFile`). */
       records = await tx.query(
@@ -175,8 +212,18 @@ export async function exportPart(
 /** Which import a piece belongs to: the export's own identity, so the same file resumes. */
 const ImportName = z.string().min(1).max(200)
 
+/* Its ways in: ids only, never a token. */
+const ProviderAccount = z.object({
+  id: z.string().min(1),
+  accountId: z.string().min(1),
+  providerId: z.string().min(1),
+  createdAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString()),
+  updatedAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString()),
+})
+
 const Meta = z.object({
-  format: z.literal(exportFormat),
+  /* An export without accounts (1) still loads: it had none to carry. */
+  format: z.number().int().min(1).max(exportFormat),
   seq: z.number().int().min(0),
   shape: z.number().int().min(1),
 })
@@ -208,6 +255,18 @@ const Session = z.object({
   createdAt: z.iso.datetime(),
 })
 
+const Account = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  email: z.string().min(1),
+  emailVerified: z.boolean(),
+  image: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  playerId: z.string().nullable(),
+  providers: z.array(ProviderAccount).max(20),
+})
+
 export const ImportBody = z.discriminatedUnion('part', [
   z.object({ part: z.literal('begin'), import: ImportName, meta: Meta }),
   z.object({ part: z.literal('rows'), import: ImportName, records: z.array(StoredRow).max(2000) }),
@@ -220,6 +279,11 @@ export const ImportBody = z.discriminatedUnion('part', [
     part: z.literal('sessions'),
     import: ImportName,
     records: z.array(Session).max(5000),
+  }),
+  z.object({
+    part: z.literal('accounts'),
+    import: ImportName,
+    records: z.array(Account).max(2000),
   }),
   z.object({
     part: z.literal('finish'),
@@ -305,6 +369,8 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
         'store_sessions',
         'store_files',
         'store_upgrades',
+        /* Its provider accounts go with each one (`ON DELETE CASCADE`). */
+        'auth_user',
       ]) {
         await tx.query(`DELETE FROM ${table}`)
       }
@@ -320,11 +386,12 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
       }
       const [found] = await tx.query(
         `SELECT (SELECT count(*) FROM store_rows) + (SELECT count(*) FROM store_commands)
-              + (SELECT count(*) FROM store_sessions) + (SELECT count(*) FROM store_files) AS held`,
+              + (SELECT count(*) FROM store_sessions) + (SELECT count(*) FROM store_files)
+              + (SELECT count(*) FROM auth_user) AS held`,
       )
       if (found && whole(found, 'held') > 0) {
         throw new ImportRefused(
-          'This store already holds rows, commands, sessions or files: an import goes into an empty one',
+          'This store already holds rows, commands, sessions, accounts or files: an import goes into an empty one',
         )
       }
       await tx.query('UPDATE store_meta SET importing = $1 WHERE id = 1', [body.import])
@@ -363,6 +430,40 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
          FROM json_to_recordset(($1::text)::json) AS x("tokenHash" text, "playerId" text, "createdAt" timestamptz)
          ON CONFLICT (token_hash) DO NOTHING`,
         body.records,
+      )
+      return { stored: body.records.length }
+    }
+    if (body.part === 'accounts') {
+      await insertAll(
+        tx,
+        `INSERT INTO auth_user
+           (id, name, email, email_verified, image, created_at, updated_at, player_id)
+         SELECT x.id, x.name, x.email, x."emailVerified", x.image, x."createdAt", x."updatedAt", x."playerId"
+         FROM json_to_recordset(($1::text)::json) AS x(id text, name text, email text,
+           "emailVerified" boolean, image text, "createdAt" timestamptz, "updatedAt" timestamptz,
+           "playerId" text)
+         ON CONFLICT (id) DO NOTHING`,
+        body.records.map((account) => ({
+          id: account.id,
+          name: account.name,
+          email: account.email,
+          emailVerified: account.emailVerified,
+          image: account.image,
+          createdAt: account.createdAt,
+          updatedAt: account.updatedAt,
+          playerId: account.playerId,
+        })),
+      )
+      await insertAll(
+        tx,
+        `INSERT INTO auth_account (id, account_id, provider_id, user_id, created_at, updated_at)
+         SELECT x.id, x."accountId", x."providerId", x."userId", x."createdAt", x."updatedAt"
+         FROM json_to_recordset(($1::text)::json) AS x(id text, "accountId" text, "providerId" text,
+           "userId" text, "createdAt" timestamptz, "updatedAt" timestamptz)
+         ON CONFLICT (id) DO NOTHING`,
+        body.records.flatMap((account) =>
+          account.providers.map((provider) => ({ ...provider, userId: account.id })),
+        ),
       )
       return { stored: body.records.length }
     }

@@ -67,9 +67,9 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `event.notStored` when a durable event could not be written |
+| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
-| `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/auth/magic-link/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/entrar/pronto`; anything else `:other`. Never the address as asked, which may hold a token |
+| `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/entrar/pronto`; anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
 | `outcome` | `ok`, a contract code (`invalid`, `unauthenticated`, `forbidden`, `notFound`, `conflict`), `error` (5xx), `unavailable` (no store, or the store did not answer), `limited` (too many reports), `noSignIn` (no `AUTH_SECRET`, or the email way asked for without an email provider) |
 | `signIn`, `provider` | On `/api/auth/*`: `asked`, `succeeded` or `failed`, and the way (`email`, `google`, an OpenID Connect provider's id). Never the address or the link |
@@ -101,8 +101,10 @@ refusal's words, an error's name and message), `detail` (JSON text: a stack; for
 the build commit, viewport, user agent, route pattern, the page's last request id and how many
 times the same error happened; for vitals LCP and INP in ms and CLS). A `signIn` event's `code`
 is `asked`, `succeeded` or `failed`, its `message` the reason or the refusal
-(`addressLimited`, Better Auth's error code), its `detail` the provider; an `account` event's
-`code` is `claimLinkMade`, `claimed`, `rebound`, `playerCreated` or `sessionsEnded`, with the
+(`addressLimited`, `totalLimited` when the deployment's cap was reached, Better Auth's error
+code), its `detail` the provider; an `account` event's `code` is `claimLinkMade`, `claimed`,
+`rebound`, `playerCreated`, `sessionsEnded` or `signOutFailed` (`/sair` could not end the
+session on the server; its cookies were cleared anyway), with the
 player in `actor` or `detail`. Neither ever holds an email address or a secret.
 
 The sign-in tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`,
@@ -376,7 +378,9 @@ never sign anyone in. `<site>` is the public address, for example `https://jogab
      button does not appear.
 5. **Another provider** (Microsoft, a company's own): any OpenID Connect provider is the five
    `OIDC_*` variables (`.env.example`); its redirect URI is `<site>/api/auth/callback/<OIDC_ID>`.
-   A second one is one more entry in `declaredProviders()` in `lib/server/auth.ts`.
+   A second one is one more entry in `declaredProviders()` in `lib/server/auth.ts`. It only
+   makes new accounts unless `OIDC_LINK_DOMAINS` names the email domains it may join existing
+   ones for: set it only for domains that provider owns (a company's own directory).
 6. **Check it** on a preview first, then production: `/entrar` shows the ways set; ask for a
    link, open it from the email, say a name; sign out at `/sair`. The request lines show
    `signIn` and `provider`, never the address.

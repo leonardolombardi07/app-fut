@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { returnCookieText } from '@/lib/data/wire'
+import { claimPath, returnCookieText } from '@/lib/data/wire'
 import {
   accountState,
   goTo,
@@ -10,15 +10,16 @@ import {
   type ClaimPreview,
 } from '../-shared/account-api'
 import { Frame, Notice } from '../-shared/frame'
-import { useFragment } from './fragment'
+import { SignedInAs } from '../-shared/signed-in-as'
+import { forgetSecret, keepSecret, useClaimSecret } from './claim-secret'
 
 type Refusal = 'bad' | 'hasPlayer' | 'taken' | 'minor' | 'failed'
 
 type Step =
   | { kind: 'loading' }
   | { kind: 'signedOut' }
-  | { kind: 'open'; claim: ClaimPreview & { state: 'open' } }
-  | { kind: 'refused'; why: Refusal }
+  | { kind: 'open'; claim: ClaimPreview & { state: 'open' }; email: string }
+  | { kind: 'refused'; why: Refusal; email?: string }
 
 const refusalMessage = {
   bad: 'signIn.claim.bad',
@@ -34,18 +35,25 @@ function refusalOf(code: string | undefined): Refusal {
   return 'failed'
 }
 
+/** Come back to this page after a sign-in, with the secret waiting here. */
+function waitForSignIn(secret: string): void {
+  keepSecret(secret)
+  document.cookie = returnCookieText(claimPath)
+}
+
 /**
  * A claim link: `/entrar/vincular#{secret}`, made by an organizer for
  * someone they added, or by the operator. Signed out, the person signs in
  * first and comes back here. Signed in, the page shows whose profile it is
  * and the person confirms: their account becomes that player (`account.ts`).
- * The secret is the fragment, so it reaches no server's log. It is sent in a
- * request's body, and, while the person signs in first, kept in this
- * browser's `return-to` cookie (a quarter of an hour) so the claim waits
- * for them; `/entrar/pronto` reads that cookie and never logs it.
+ * The page names the account that is signed in, with a way to another one.
+ * The secret is the fragment, so it reaches no server's log, and it is sent
+ * only in a request's body. While the person signs in first it waits in this
+ * browser's storage (`claim-secret.ts`), never in a cookie: `return-to`
+ * holds only this page's path.
  */
 export function Claim() {
-  const secret = useFragment()
+  const secret = useClaimSecret()
   const [step, setStep] = useState<Step>({ kind: 'loading' })
   const [busy, setBusy] = useState(false)
 
@@ -59,20 +67,22 @@ export function Claim() {
       }
       if (state.body.account === null) {
         /* Back here after signing in, wherever the sign-in finishes in this browser. */
-        document.cookie = returnCookieText(`${window.location.pathname}#${secret}`)
+        waitForSignIn(secret)
         setStep({ kind: 'signedOut' })
         return
       }
+      const { email } = state.body.account
       const preview = await previewClaim(secret)
       if (!preview.ok) {
-        setStep({ kind: 'refused', why: refusalOf(preview.code) })
+        setStep({ kind: 'refused', why: refusalOf(preview.code), email })
         return
       }
       if (preview.body.state === 'yours') {
+        forgetSecret()
         goTo('/app')
         return
       }
-      setStep({ kind: 'open', claim: preview.body })
+      setStep({ kind: 'open', claim: preview.body, email })
     })()
   }, [secret])
 
@@ -80,6 +90,7 @@ export function Claim() {
     setBusy(true)
     const answer = await takeClaim(secret)
     if (answer.ok) {
+      forgetSecret()
       goTo(answer.body.next)
       return
     }
@@ -93,6 +104,14 @@ export function Claim() {
         <Notice tone="danger" testId="sign-in-claim-problem">
           <FormattedMessage id={refusalMessage[step.kind === 'refused' ? step.why : 'bad']} />
         </Notice>
+        {step.kind === 'refused' && step.email !== undefined ? (
+          <SignedInAs
+            email={step.email}
+            beforeLeave={() => {
+              waitForSignIn(secret)
+            }}
+          />
+        ) : null}
         <a href="/entrar" className={buttonClass({ variant: 'secondary', fullWidth: true })}>
           <FormattedMessage id="signIn.title" />
         </a>
@@ -128,6 +147,12 @@ export function Claim() {
       <p className="text-text-muted">
         <FormattedMessage id="signIn.claim.body" />
       </p>
+      <SignedInAs
+        email={step.email}
+        beforeLeave={() => {
+          waitForSignIn(secret)
+        }}
+      />
       <div className="rounded-xl border border-border px-4 py-4" data-testid="sign-in-claim-name">
         <p className="text-2xl font-semibold">
           {[claim.firstName, claim.lastName].filter((part) => part !== null).join(' ')}

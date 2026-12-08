@@ -15,7 +15,9 @@ export type Ways = z.infer<typeof Ways>
 
 const AccountState = z.object({
   ways: Ways,
-  account: z.object({ playerId: z.string().nullable(), name: z.string() }).nullable(),
+  account: z
+    .object({ playerId: z.string().nullable(), name: z.string(), email: z.string() })
+    .nullable(),
 })
 export type AccountState = z.infer<typeof AccountState>
 
@@ -61,6 +63,17 @@ async function ask<Body>(
 
 export function accountState(): Promise<Answer<AccountState>> {
   return ask('/api/account/state', AccountState)
+}
+
+/**
+ * Spend an emailed link: the server signs this browser in and says where to
+ * go. A `POST` from this page only; nobody else can spend a link for it.
+ */
+export function verifyLink(token: string): Promise<Answer<{ next: string }>> {
+  return ask('/api/account/verify', z.object({ next: z.string() }), {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  })
 }
 
 /** Ask for a link by email. The answer is the same whether or not the address has an account. */

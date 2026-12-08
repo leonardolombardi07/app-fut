@@ -51,7 +51,7 @@ const adminActions = new Set([
   'seed',
 ])
 const fileKinds = new Set(['files', 'photos', 'media'])
-const accountActions = new Set(['state', 'profile', 'claim-links', 'claim', 'sessions'])
+const accountActions = new Set(['state', 'profile', 'claim-links', 'claim', 'sessions', 'verify'])
 /** Better Auth's paths that are in use here; a provider's id is not a secret, but it is not a route. */
 const authPaths = new Set([
   'sign-in/magic-link',

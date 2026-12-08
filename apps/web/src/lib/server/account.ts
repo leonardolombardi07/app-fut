@@ -1,13 +1,29 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { PersonName, Player, PlayerId, can } from '@repo/domain'
+import { PersonName, Player, PlayerId, can, type Membership } from '@repo/domain'
 import { z } from 'zod'
-import { claimPath, cookieValue, returnCookie, returnCookieGone, returnPath } from '@/lib/data/wire'
+import {
+  claimPath,
+  cookieValue,
+  landingPath,
+  returnCookie,
+  returnCookieGone,
+  returnPath,
+  signInPath,
+} from '@/lib/data/wire'
 import { auth, authConfig, signInWays } from './auth'
+import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'
 import { recordEvent } from './events'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
-import { accountOf, isSecure, viewerCookieGone, viewerCookieText, type Account } from './session'
+import {
+  accountOf,
+  isSecure,
+  sessionCookiesGone,
+  viewerCookieGone,
+  viewerCookieText,
+  type Account,
+} from './session'
 import { NotConfigured, database, text, textOrNull, type Row } from './sql'
 import { execute, operate, read } from './store'
 
@@ -21,8 +37,9 @@ import { execute, operate, read } from './store'
  *   in and takes that player: the contract's `claimProfile` then runs as
  *   them, so the claim is in the command log like any other. The link is the
  *   proof of being that person, which the contract does not have: it is made
- *   by an organizer of a group the player is in (or by the operator), its
- *   secret is kept only as a hash, it works once, and it ends after a week.
+ *   by an organizer of the player's home group (`homeGroups`) or by the
+ *   operator, its secret is kept only as a hash, it works once, it ends after
+ *   a week, and the profile is checked again when it is used.
  *   Typing an address that happens to match somebody proves nothing and
  *   links nothing.
  * - **The operator moves a player to another account** (`rebind`): the way
@@ -136,23 +153,59 @@ export async function accountOfPlayer(playerId: string): Promise<boolean> {
   return rows.length > 0
 }
 
-/** An organizer asks for a claim link for someone they added. */
+/**
+ * The groups that stand for a guest: those of their first membership (the
+ * earliest `joinedAt`; several only on a tie). That is the group that made
+ * the profile, or the one they have been in longest. A group anyone can
+ * found and add an existing guest to later never qualifies, so nobody earns
+ * the right to hand out someone's profile by acts they can take alone.
+ */
+function homeGroups(memberships: readonly Membership[], playerId: string): Set<string> {
+  const theirs = memberships.filter((row) => row.playerId === playerId)
+  const first = Math.min(...theirs.map((row) => Date.parse(row.joinedAt)))
+  return new Set(
+    theirs.filter((row) => Date.parse(row.joinedAt) === first).map((row) => row.groupId),
+  )
+}
+
+/** Why a player cannot be claimed now, or `null`: asked when a link is made and again when used. */
+function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Refusal | null {
+  /* Nobody signs in as a minor: their accounts and guardian links are not built. */
+  if (player.ageBand === 'teen') return 'minor'
+  /*
+   * An organizer hands out only a guest's profile. The operator may also
+   * hand out one marked claimed that has no account yet (the sample data's,
+   * one moved by hand): whether an account has it is checked in the database.
+   */
+  if (claim.kind === 'claim' && claim.madeBy !== 'operator' && player.account.kind !== 'guest') {
+    return 'taken'
+  }
+  return null
+}
+
+/** Whether a player may be claimed through a link of this kind, read from the store. */
+export async function claimableNow(claim: Claim): Promise<Refusal | null> {
+  const { result } = await read((_backend, db) => {
+    const id = PlayerId.safeParse(claim.playerId)
+    return id.success ? db.get('players', id.data) : undefined
+  })
+  return result === undefined ? 'notFound' : unclaimable(result, claim)
+}
+
+/** An organizer of the guest's home group asks for a claim link for them. */
 async function claimLinkFor(actor: string, playerId: string): Promise<Response> {
   const { result } = await read((_backend, db): Refusal | 'ok' => {
     const id = PlayerId.safeParse(playerId)
     const player = id.success ? db.get('players', id.data) : undefined
     if (!player) return 'notFound'
     const memberships = db.rows('memberships')
-    const theirs = new Set(
-      memberships.filter((row) => row.playerId === player.id).map((row) => row.groupId),
-    )
+    const home = homeGroups(memberships, player.id)
     const organizes = memberships.some(
-      (row) => row.playerId === actor && theirs.has(row.groupId) && can(row.role, 'roster.edit'),
+      (row) => row.playerId === actor && home.has(row.groupId) && can(row.role, 'roster.edit'),
     )
     /* The same answer as for someone who is not there: an outsider learns nothing. */
     if (!organizes) return 'notFound'
-    if (player.ageBand === 'teen') return 'minor'
-    return player.account.kind === 'guest' ? 'ok' : 'taken'
+    return unclaimable(player, { kind: 'claim', madeBy: actor }) ?? 'ok'
   })
   if (result !== 'ok') throw new Refused(result)
   if (await accountOfPlayer(playerId)) throw new Refused('taken')
@@ -161,16 +214,22 @@ async function claimLinkFor(actor: string, playerId: string): Promise<Response> 
   return json(200, link)
 }
 
-type Claim = { playerId: string; kind: string }
+type Claim = { playerId: string; kind: string; madeBy: string }
 
 function claimOf(record: Row | undefined): Claim | null {
-  return record ? { playerId: text(record, 'player_id'), kind: text(record, 'kind') } : null
+  return record
+    ? {
+        playerId: text(record, 'player_id'),
+        kind: text(record, 'kind'),
+        madeBy: text(record, 'made_by'),
+      }
+    : null
 }
 
 /** What a claim link shows before it is used: the name on the profile, to recognise it by. */
 async function claimPreview(account: Account, secret: string): Promise<Response> {
   const [record] = await database().query(
-    `SELECT player_id, kind FROM auth_claims
+    `SELECT player_id, kind, made_by FROM auth_claims
      WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
     [hashOf(secret)],
   )
@@ -183,6 +242,8 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
     return id.success ? db.get('players', id.data) : undefined
   })
   if (!player) throw new Refused('badLink')
+  const refusal = unclaimable(player, claim)
+  if (refusal !== null) throw new Refused(refusal)
   return json(200, {
     state: 'open',
     firstName: player.firstName,
@@ -193,13 +254,26 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
 
 /** Use a claim link: the account becomes that player, once and for good. */
 async function useClaim(account: Account, secret: string, request: Request): Promise<Response> {
+  /*
+   * The profile is checked again before the link is spent: it may have been
+   * marked a minor's, or claimed, since the link was made.
+   */
+  const [pending] = await database().query(
+    `SELECT player_id, kind, made_by FROM auth_claims
+     WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
+    [hashOf(secret)],
+  )
+  const waiting = claimOf(pending)
+  if (waiting === null) throw new Refused('badLink')
+  const refusal = await claimableNow(waiting)
+  if (refusal !== null) throw new Refused(refusal)
   const claim = await database().transaction(async (tx) => {
     const used = claimOf(
       (
         await tx.query(
           `UPDATE auth_claims SET used_at = now(), used_by = $2
            WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-           RETURNING player_id, kind`,
+           RETURNING player_id, kind, made_by`,
           [hashOf(secret), account.userId],
         )
       )[0],
@@ -361,6 +435,37 @@ function sameOrigin(request: Request): boolean {
   return origin !== null && (authConfig()?.trustedOrigins.includes(origin) ?? false)
 }
 
+/**
+ * Spend an emailed link: only the confirm page does this, by a `POST` whose
+ * origin was checked above. Better Auth's own `GET` for it is shut
+ * (`auth.ts`), so no other site can send a visitor to it and sign them in to
+ * an account of its choosing. The session's cookie comes back with the answer,
+ * and the page goes where it says.
+ */
+async function verifyLink(secret: string, request: Request): Promise<Response> {
+  const instance = auth()
+  if (instance === null) throw new Refused('notFound')
+  const response = await instance.api.magicLinkVerify({
+    query: {
+      token: secret,
+      callbackURL: landingPath,
+      newUserCallbackURL: landingPath,
+      errorCallbackURL: '/entrar?erro=link',
+    },
+    headers: request.headers,
+    asResponse: true,
+  })
+  await recordStep(returnStep('email', response), response.status)
+  const location = response.headers.get('location')
+  const next = location === null ? '/entrar?erro=link' : new URL(location, 'http://local')
+  const cookies = response.headers.getSetCookie()
+  return json(
+    200,
+    { next: typeof next === 'string' ? next : `${next.pathname}${next.search}` },
+    cookies,
+  )
+}
+
 async function answer(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const [action = '', id] = url.pathname.replace(/^\/api\/account\//, '').split('/')
@@ -375,11 +480,22 @@ async function answer(request: Request): Promise<Response> {
       account:
         signedIn === null
           ? null
-          : { playerId: signedIn.playerId, name: signedIn.name.slice(0, 80) },
+          : {
+              playerId: signedIn.playerId,
+              name: signedIn.name.slice(0, 80),
+              /* Which account this browser is in, so a planted sign-in is seen and left. */
+              email: signedIn.email,
+            },
     })
   }
 
   if (method !== 'GET' && !sameOrigin(request)) throw new Refused('forbidden')
+
+  if (action === 'verify' && method === 'POST') {
+    const input = ClaimSecret.safeParse(await bodyOf(request))
+    return await verifyLink(input.success ? input.data.token : '', request)
+  }
+
   if (signedIn === null) throw new Refused('signedOut')
 
   if (action === 'profile' && method === 'POST') {
@@ -408,6 +524,7 @@ async function answer(request: Request): Promise<Response> {
 
   if (action === 'sessions' && id !== undefined && method === 'DELETE') {
     /* `others`: every session but this one. Else one, by id, and only the account's own. */
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Refused('invalid')
     const ended =
       id === 'others'
         ? await database().query(
@@ -416,7 +533,7 @@ async function answer(request: Request): Promise<Response> {
           )
         : await database().query(
             'DELETE FROM auth_session WHERE user_id = $1 AND id = $2 RETURNING id',
-            [signedIn.userId, decodeURIComponent(id)],
+            [signedIn.userId, id],
           )
     await keep('sessionsEnded', signedIn.playerId, { count: ended.length })
     return json(200, { ended: ended.length })
@@ -463,7 +580,7 @@ export function handleLanding(request: Request): Promise<Response> {
     const account = await accountOf(request)
     if (account === null) {
       note({ caller: 'anonymous', outcome: 'unauthenticated' })
-      headers.set('location', '/entrar?error=session')
+      headers.set('location', '/entrar?erro=sessao')
       return new Response(null, { status: 302, headers })
     }
     note({ caller: 'member', actor: account.playerId })
@@ -487,7 +604,9 @@ export function handleLanding(request: Request): Promise<Response> {
  */
 export function handleSignOut(request: Request): Promise<Response> {
   return observe(request, async () => {
-    const headers = new Headers({ ...noStore, location: '/' })
+    /* `?para=entrar`: switching accounts goes straight back to signing in. */
+    const after = new URL(request.url).searchParams.get('para') === 'entrar' ? signInPath : '/'
+    const headers = new Headers({ ...noStore, location: after })
     if (request.headers.get('sec-fetch-site') === 'cross-site') {
       /* Another site may not sign people out by linking here. */
       note({ outcome: 'forbidden' })
@@ -506,8 +625,13 @@ export function handleSignOut(request: Request): Promise<Response> {
         const ended = await instance.api.signOut({ headers: request.headers, returnHeaders: true })
         for (const cookie of ended.headers.getSetCookie()) headers.append('set-cookie', cookie)
       } catch (error) {
-        /* Still signed out of this browser; written down with the request. */
+        /*
+         * The session may still stand on the server: its cookie leaves this
+         * browser anyway, so it is out here, and the failure is kept.
+         */
+        for (const cookie of sessionCookiesGone(request)) headers.append('set-cookie', cookie)
         note({ error })
+        await keep('signOutFailed', null)
       }
     }
     return new Response(null, { status: 302, headers })

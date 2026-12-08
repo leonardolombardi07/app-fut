@@ -23,7 +23,7 @@ function json(status: number, body: unknown): Response {
   })
 }
 
-type Step = { signIn: 'asked' | 'succeeded' | 'failed'; provider: string; reason?: string }
+export type Step = { signIn: 'asked' | 'succeeded' | 'failed'; provider: string; reason?: string }
 
 /** Which step of a sign-in a request was, read from its path and its answer alone. */
 function stepOf(
@@ -46,31 +46,72 @@ function stepOf(
     return status < 300 ? { signIn: 'asked', provider } : failed(provider, 'refused')
   }
   const callback = /^callback\/([a-z][a-z0-9-]{1,30})$/.exec(path)
-  if (path === 'magic-link/verify' || callback) {
-    const provider = callback?.[1] ?? 'email'
-    if (status === 429) return failed(provider, 'limited')
-    const location = response.headers.get('location')
-    if (status < 300 || status >= 400 || location === null) return failed(provider, 'refused')
-    /* Better Auth's own code for what went wrong, a fixed word: `INVALID_TOKEN`, `account_not_linked`. */
-    const error = new URL(location, 'http://local').searchParams.get('error')
-    if (error !== null) return failed(provider, error.slice(0, 60).replace(/[^\w-]/g, '_'))
-    return { signIn: 'succeeded', provider }
-  }
+  if (callback) return returnStep(callback[1] ?? 'unknown', response)
   return null
 }
 
-/** The provider a social sign-in names, when it is one of the shape ids have. */
-async function providerAsked(copy: Request): Promise<string | undefined> {
+/** A provider's return, or an emailed link spent: where Better Auth sends the browser says how it went. */
+export function returnStep(provider: string, response: Response): Step {
+  const { status } = response
+  if (status === 429) return { signIn: 'failed', provider, reason: 'limited' }
+  const location = response.headers.get('location')
+  if (status < 300 || status >= 400 || location === null) {
+    return { signIn: 'failed', provider, reason: 'refused' }
+  }
+  /* Better Auth's own code for what went wrong, a fixed word: `INVALID_TOKEN`, `account_not_linked`. */
+  const error = new URL(location, 'http://local').searchParams.get('error')
+  if (error !== null) {
+    return { signIn: 'failed', provider, reason: error.slice(0, 60).replace(/[^\w-]/g, '_') }
+  }
+  return { signIn: 'succeeded', provider }
+}
+
+/**
+ * What a social sign-in asks for: the provider, when it is one of the shape
+ * ids have, and whether it brings an ID token of its own (a way in that
+ * answers the session's token in the body, which nothing here uses).
+ */
+async function socialAsked(copy: Request): Promise<{ provider?: string; idToken: boolean }> {
   try {
     const body: unknown = await copy.json()
-    const provider =
-      typeof body === 'object' && body !== null && 'provider' in body ? body.provider : undefined
-    return typeof provider === 'string' && /^[a-z][a-z0-9-]{1,30}$/.test(provider)
-      ? provider
-      : undefined
+    if (typeof body !== 'object' || body === null) return { idToken: false }
+    const provider = 'provider' in body ? body.provider : undefined
+    return {
+      ...(typeof provider === 'string' && /^[a-z][a-z0-9-]{1,30}$/.test(provider)
+        ? { provider }
+        : {}),
+      idToken: 'idToken' in body && body.idToken !== undefined,
+    }
   } catch {
-    return undefined
+    return { idToken: false }
   }
+}
+
+/** One kept event per sign-in step, and the step on the request's line. */
+export async function recordStep(step: Step, status: number): Promise<void> {
+  const context = currentRequest()
+  /* The hook in `auth.ts` has named the player by now, if a session was made. */
+  const refusal = context?.facts.refusal
+  const signIn = context?.facts.signIn ?? step.signIn
+  note({
+    signIn,
+    provider: step.provider,
+    ...(signIn === 'failed' ? { outcome: 'unauthenticated' as const } : {}),
+  })
+  await recordEvent({
+    kind: 'signIn',
+    requestId: context?.requestId ?? null,
+    traceId: context?.traceId ?? null,
+    actor: context?.facts.actor ?? null,
+    clientId: context?.clientId ?? null,
+    route: context?.route ?? null,
+    command: null,
+    commandId: null,
+    status,
+    code: signIn,
+    message: step.reason ?? refusal ?? null,
+    detail: { provider: step.provider },
+  })
 }
 
 async function answer(request: Request): Promise<Response> {
@@ -86,37 +127,17 @@ async function answer(request: Request): Promise<Response> {
     return json(503, { error: { code: 'noEmail' } })
   }
   /* A provider's id is no secret: read from a copy, before Better Auth reads the body. */
-  const asked =
+  const social =
     path === 'sign-in/social' && request.method === 'POST'
-      ? await providerAsked(request.clone())
+      ? await socialAsked(request.clone())
       : undefined
-  const response = await instance.handler(request)
-  const step = stepOf(request.method, path, response, asked)
-  if (step !== null) {
-    const context = currentRequest()
-    /* The hook in `auth.ts` has named the player by now, if a session was made. */
-    const refusal = context?.facts.refusal
-    const signIn = context?.facts.signIn ?? step.signIn
-    note({
-      signIn,
-      provider: step.provider,
-      ...(signIn === 'failed' ? { outcome: 'unauthenticated' as const } : {}),
-    })
-    await recordEvent({
-      kind: 'signIn',
-      requestId: context?.requestId ?? null,
-      traceId: context?.traceId ?? null,
-      actor: context?.facts.actor ?? null,
-      clientId: context?.clientId ?? null,
-      route: context?.route ?? null,
-      command: null,
-      commandId: null,
-      status: response.status,
-      code: signIn,
-      message: step.reason ?? refusal ?? null,
-      detail: { provider: step.provider },
-    })
+  if (social?.idToken === true) {
+    note({ outcome: 'invalid' })
+    return json(400, { error: { code: 'invalid' } })
   }
+  const response = await instance.handler(request)
+  const step = stepOf(request.method, path, response, social?.provider)
+  if (step !== null) await recordStep(step, response.status)
   return response
 }
 

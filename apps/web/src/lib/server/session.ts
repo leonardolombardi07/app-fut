@@ -21,6 +21,8 @@ export type Account = {
   playerId: string | null
   /** What the provider called the person, if it said. Only ever offered back to them. */
   name: string
+  /** The address the account proves. Shown to its owner alone, never logged. */
+  email: string
 }
 
 /**
@@ -45,6 +47,7 @@ export async function accountOf(request: Request): Promise<Account | null> {
     sessionId: found.session.id,
     playerId: typeof playerId === 'string' && playerId !== '' ? playerId : null,
     name: found.user.name,
+    email: found.user.email,
   }
 }
 
@@ -66,6 +69,21 @@ export function viewerCookieText(playerId: string, secure: boolean): string {
 
 /** The same cookie, taken away. */
 export const viewerCookieGone = `${viewerCookie}=; Path=/; Max-Age=0; SameSite=Lax`
+
+/**
+ * Better Auth's session cookies, taken away by hand: for when it cannot be
+ * asked to (its sign-out failed). Both names, with and without the prefix
+ * `https` adds.
+ */
+export function sessionCookiesGone(request: Request): string[] {
+  const secure = isSecure(request)
+  return ['session_token', 'session_data'].flatMap((name) => [
+    `better-auth.${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
+    ...(secure
+      ? [`__Secure-better-auth.${name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`]
+      : []),
+  ])
+}
 
 /** Whether the request reached the server over HTTPS, behind a proxy or not. */
 export function isSecure(request: Request): boolean {
