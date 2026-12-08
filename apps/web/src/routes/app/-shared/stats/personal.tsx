@@ -163,24 +163,24 @@ export function Personal({
   const rate = pointsRate(row)
   /* What a few numbers say beyond the place, kept from the card for the list too. */
   function noteOf(id: MetricId): string {
-    switch (id) {
-      case 'games':
-        return ownRow.games === 0
-          ? intl.formatMessage({ id: 'stats.me.noGames' })
-          : intl.formatMessage(
-              { id: 'stats.highlight.record' },
-              { won: ownRow.won, drawn: ownRow.drawn, lost: ownRow.lost },
-            )
-      /* Said in points: the percentage alone was read as a mystery. */
-      case 'pointsRate':
-        return [ownRow.games === 0 ? '' : pointsText(ownRow), placeIn('pointsRate')]
-          .filter((part) => part !== '')
-          .join(dot)
-      case 'days':
-        return intl.formatMessage({ id: 'stats.me.days' }, { total: stats.totals.days })
-      default:
-        return placeIn(id)
+    if (id === 'games') {
+      return ownRow.games === 0
+        ? intl.formatMessage({ id: 'stats.me.noGames' })
+        : intl.formatMessage(
+            { id: 'stats.highlight.record' },
+            { won: ownRow.won, drawn: ownRow.drawn, lost: ownRow.lost },
+          )
     }
+    /* Said in points: the percentage alone was read as a mystery. */
+    if (id === 'pointsRate') {
+      return [ownRow.games === 0 ? '' : pointsText(ownRow), placeIn('pointsRate')]
+        .filter((part) => part !== '')
+        .join(dot)
+    }
+    if (id === 'days') {
+      return intl.formatMessage({ id: 'stats.me.days' }, { total: stats.totals.days })
+    }
+    return placeIn(id)
   }
   const tiles: Tile[] = headline.map((id) => ({
     id,

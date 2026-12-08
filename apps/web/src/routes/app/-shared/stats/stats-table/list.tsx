@@ -1,4 +1,4 @@
-import { displayName, type PlayerId } from '@repo/domain'
+import { displayName } from '@repo/domain'
 import { type Row, type SortingState } from '@tanstack/react-table'
 import { ArrowDownUp, ChevronDown, Trophy } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
