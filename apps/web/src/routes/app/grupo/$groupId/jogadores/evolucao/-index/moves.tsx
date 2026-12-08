@@ -51,6 +51,8 @@ import { type MovesSearch, type MovesSide } from './search'
  * "Attribute snapshots"). A number unknown at either end gives no row.
  */
 
+type Placed = { move: Move; place: number }
+
 type Move = {
   player: Player
   from: SkillScore
@@ -156,22 +158,30 @@ export function Moves({
     () => movesOf(changes, members, key, period, today),
     [changes, members, key, period, today],
   )
-  const shown = useMemo(() => {
+  /* Places come from everyone, so a search narrows the list without renumbering it. */
+  const { rises, falls } = useMemo(() => {
     const needles = needlesOf(query)
-    return moves.filter((move) => {
-      const haystack = normalize(`${fullName(move.player)} ${move.player.nickname ?? ''}`)
-      return needles.every((needle) => haystack.includes(needle))
-    })
+    function placed(list: Move[]): Placed[] {
+      const places = sharedPlaces(list.map((move) => Math.abs(move.delta)))
+      return list
+        .map((move, index) => ({ move, place: places[index] ?? index + 1 }))
+        .filter(({ move }) => {
+          const haystack = normalize(`${fullName(move.player)} ${move.player.nickname ?? ''}`)
+          return needles.every((needle) => haystack.includes(needle))
+        })
+    }
+    return {
+      rises: placed(
+        moves.filter((move) => move.delta > 0).sort((a, b) => b.delta - a.delta || byName(a, b)),
+      ),
+      falls: placed(
+        moves.filter((move) => move.delta < 0).sort((a, b) => a.delta - b.delta || byName(a, b)),
+      ),
+    }
   }, [moves, query])
-  const rises = shown
-    .filter((move) => move.delta > 0)
-    .sort((a, b) => b.delta - a.delta || byName(a, b))
-  const falls = shown
-    .filter((move) => move.delta < 0)
-    .sort((a, b) => a.delta - b.delta || byName(a, b))
   const attributeLabel = intl.formatMessage({ id: 'moves.attribute' })
 
-  function column(which: MovesSide, list: readonly Move[]) {
+  function column(which: MovesSide, list: readonly Placed[]) {
     const title = intl.formatMessage({ id: which === 'subiram' ? 'moves.up' : 'moves.down' })
     return (
       /* On a narrow screen only the chosen side shows; a wide one has room for both. */
@@ -316,14 +326,12 @@ export function Moves({
 }
 
 /** The whole line opens the player. */
-function MoveList({ moves }: { moves: readonly Move[] }) {
+function MoveList({ moves }: { moves: readonly Placed[] }) {
   const intl = useIntl()
   const format = useFormat()
-  /* Equal moves share a place. */
-  const places = sharedPlaces(moves.map((move) => Math.abs(move.delta)))
   return (
     <ol className="divide-y divide-border">
-      {moves.map((move, index) => (
+      {moves.map(({ move, place }) => (
         <li key={move.player.id}>
           <PlayerLink
             playerId={move.player.id}
@@ -331,7 +339,7 @@ function MoveList({ moves }: { moves: readonly Move[] }) {
             testId={`moves-row-${move.player.id}`}
           >
             <span className="inline-flex w-6 shrink-0 justify-end text-xs text-text-muted tabular-nums">
-              {places[index] ?? index + 1}
+              {place}
             </span>
             <PlayerAvatar player={move.player} zoomable={false} />
             <span className="flex min-w-0 flex-1 flex-col">
