@@ -30,7 +30,19 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 - [ ] A group address that does not exist renders a blank page instead of "not found".
 - [ ] The sign-in page's description still mentions email with only Google offered.
 
-- [ ] To check: Vercel's own preview of each branch builds the prototype with the Macacos seed (real names and photos). Confirm that Deployment Protection covers it.
+Vercel's own preview of each branch (the prototype with the Macacos seed) is behind Vercel Authentication: read back on 2026-12-08, the web project protects every deployment but the production address.
+
+### Wave 20 (organized 2026-12-08, rows C20.1 to C20.11 in [backlog.csv](backlog.csv))
+
+The open items above and below that an agent can build, each as one pull request with its preview; merging is the owner's word, since it releases.
+
+- **Round 1** (started): the hub header on desktop (C20.1); a missing group address and the sign-in text (C20.2, C20.3).
+- **Round 2**: members instead of "Avulso" and the court split (C20.4, C20.5); the privacy policy page (C20.6); match day details (C20.9).
+- **Round 3**: scoped reads, then the Descobrir paging (C20.7, C20.8).
+- **Round 4**: adult at 18 (C20.10); the "?" sweep, last and alone (C20.11).
+- **One writer at a time on the contract** (`contract.ts`, the handlers, the generated client): C20.4, then C20.7, then C20.10. The first pull request with a migration is watched alone.
+- **Two sessions at once, about four open pull requests**: memory is the limit on this machine, and each pull request holds a Neon branch (4 of 10 in use).
+- **The owner's, no session**: the Neon Launch plan and the export bucket; an export by hand before C20.4 merges; reading the privacy text, then publishing the Google client; `READ_SCOPE=on` in production after C20.7; a sending domain for email.
 
 ### Decided on 2026-12-08, not built
 
