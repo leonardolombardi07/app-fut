@@ -17,7 +17,16 @@ import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
 import { callerOf } from './channel'
 import { NotConfigured, database } from './sql'
-import { Importing, Outdated, changesSince, isResource, read, readFile, upload } from './store'
+import {
+  Importing,
+  Outdated,
+  StoreUnavailable,
+  changesSince,
+  isResource,
+  read,
+  readFile,
+  upload,
+} from './store'
 
 /*
  * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
@@ -332,6 +341,11 @@ async function answerSafely(request: Request): Promise<Response> {
     if (error instanceof Importing) {
       note({ outcome: 'unavailable', error })
       return json(503, { error: { code: 'importing', message: error.message } })
+    }
+    if (error instanceof StoreUnavailable) {
+      /* The cache stuck, or the typed tables failing to catch up: health says which. */
+      note({ outcome: 'unavailable', error })
+      return json(503, { error: { code: 'unavailable', message: error.message } })
     }
     if (error instanceof Outdated) {
       /* Loud instead of lossy: this build would strip fields a newer one wrote. */

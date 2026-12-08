@@ -29,6 +29,7 @@ import {
   removedTable as removedRows,
   rowShape,
   rules,
+  StoreUnavailable,
   stored,
   writeLock,
   type Effect,
@@ -137,14 +138,47 @@ function dropCache(): void {
 let last: Promise<void> = Promise.resolve()
 
 /** How long a request waits for the cache before giving up: a stuck holder becomes an error, not a hang. */
-const guardTimeoutMs = 15_000
+const guardTimeoutMs = Number(process.env.STORE_GUARD_TIMEOUT_MS ?? 15_000)
 
-/** Raised when this instance's cache stayed held past `guardTimeoutMs`. */
-export class GuardTimeout extends Error {
+/** Raised when this instance's cache stayed held past `guardTimeoutMs` by something not known to be long. */
+export class GuardTimeout extends StoreUnavailable {
   constructor() {
-    super(`The store's cache stayed held for ${String(guardTimeoutMs)} ms`)
+    super('guardTimeout', `The store's cache stayed held for ${String(guardTimeoutMs)} ms`)
     this.name = 'GuardTimeout'
   }
+}
+
+/*
+ * Work known to hold the guard for long: a cold load of every table, the
+ * sync, the move. While one runs, a wait for the guard is not a stuck holder
+ * (the timeout waits on), and new requests wait for it before taking a
+ * connection, so the pool is not filled with transactions idling meanwhile.
+ */
+let longWork = 0
+let longDone: Promise<void> | undefined
+let endLong: (() => void) | undefined
+
+async function asLongWork<Result>(work: () => Promise<Result>): Promise<Result> {
+  if (longWork === 0) {
+    longDone = new Promise<void>((resolve) => {
+      endLong = resolve
+    })
+  }
+  longWork += 1
+  try {
+    return await work()
+  } finally {
+    longWork -= 1
+    if (longWork === 0) {
+      endLong?.()
+      longDone = undefined
+    }
+  }
+}
+
+/** Before taking a connection: let long work on this instance finish first. */
+async function afterLongWork(): Promise<void> {
+  if (longDone !== undefined) await longDone
 }
 
 /*
@@ -166,9 +200,14 @@ function guarded<Result>(work: () => Promise<Result>): Promise<Result> {
   const asked = performance.now()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new GuardTimeout())
-    }, guardTimeoutMs)
+    function arm(): void {
+      timer = setTimeout(() => {
+        /* A cold load or a move is slow, not stuck: keep waiting while one runs. */
+        if (longWork > 0) arm()
+        else reject(new GuardTimeout())
+      }, guardTimeoutMs)
+    }
+    arm()
   })
   return Promise.race([before, timeout]).then(
     async () => {
@@ -483,7 +522,7 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
     return await catchUp(db, allowBehind)
   }
   if (cache.seq === 0 && head.seq > 0) {
-    await loadAll(db)
+    await asLongWork(() => loadAll(db))
   } else {
     const wanted = new Map<string, Set<string>>()
     for (const record of records) {
@@ -638,16 +677,19 @@ type Plan = {
 }
 
 /**
- * Readers of a row outside its own scope (scope.ts): a group's row or open
- * call is read by people a row names or by anyone looking for a game (`*`,
- * told to everyone); an invitation by the person invited. The feed tells
- * these too, or their screens would not hear of the change.
+ * Readers of a row outside its own scope (scope.ts), as it was before the
+ * write as well as after: a group's row or open call is read by people a row
+ * names or by anyone looking for a game (`*`, told to everyone; a deleted
+ * group's members no longer read its scope, so they hear of it this way); an
+ * invitation by the person invited; a membership by its person, who after a
+ * removal is no longer in the group the row belongs to. Tombstones count too.
+ * The feed tells these, or their screens would keep what is gone.
  */
 function audienceOf(resource: string, row: unknown): string[] {
   if (resource === 'groups' || resource === 'openCalls') return ['*']
-  if (resource === 'groupInvitations') {
-    const invited = field(row, 'playerId')
-    return invited === undefined ? [] : [`p:${invited}`]
+  if (resource === 'groupInvitations' || resource === 'memberships') {
+    const person = field(row, 'playerId')
+    return person === undefined ? [] : [`p:${person}`]
   }
   return []
 }
@@ -709,6 +751,7 @@ function changesOf(overlay: Overlay): Plan {
     const resource = deletionTables[kind as DeletionKind]
     const entry = cache.rows.get(resource)?.get(id)
     const before = entry?.deletion
+    for (const reader of audienceOf(resource, entry?.row)) audience.add(reader)
     if (
       (before === undefined && deletion === null) ||
       (before !== undefined && deletion !== null && canonical(before) === canonical(deletion))
@@ -992,6 +1035,7 @@ export async function typedWrite(
       head: 0,
     }
     try {
+      await afterLongWork()
       const response = await database().transaction(async (tx) => {
         const locks = await takeLocks(tx, exclusive, held)
         waited = {
@@ -1189,6 +1233,7 @@ export async function typedRead<Result>(
   for (let attempt = 1; ; attempt += 1) {
     try {
       /* A connection first, then the guard (see `guarded`). */
+      await afterLongWork()
       return await database().transaction(
         async (tx) =>
           await guarded(async () => {
@@ -1255,12 +1300,21 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
     }
     const body: unknown = JSON.parse(record.data)
     if (entry?.canonical === canonical(body)) continue
-    const scope =
-      resource === removedName
-        ? `g:${field(body, 'groupId') ?? ''}`
-        : isResource(resource)
-          ? scopeOfRow(resource, body, lookup)
-          : ''
+    let scope: string
+    try {
+      scope =
+        resource === removedName
+          ? `g:${field(body, 'groupId') ?? ''}`
+          : isResource(resource)
+            ? scopeOfRow(resource, body, lookup)
+            : ''
+    } catch (error) {
+      /* An orphan (an attendance whose pelada is not there): name the row, not only the rule. */
+      throw new Error(
+        `${resource} ${record.key}: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      )
+    }
     writes.push({
       resource,
       key: record.key,
@@ -1316,10 +1370,42 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
  * the global lock held alone: the previous build served during a deploy or
  * after a rollback. Nothing for an operator to do; health shows the gap.
  */
+/** The last sync that failed on this instance, and at which head: not tried again for a while. */
+let syncFailure: { seq: number; at: number; message: string } | undefined
+
+/** How long a failed sync is not tried again at the same head: every request would take the global lock alone. */
+const syncRetryMs = 30_000
+
 export async function syncTyped(): Promise<{ from: number; to: number; rows: number }> {
+  if (syncFailure !== undefined && Date.now() - syncFailure.at < syncRetryMs) {
+    const [meta] = await database().query('SELECT seq FROM store_meta WHERE id = 1')
+    if (meta !== undefined && whole(meta, 'seq') === syncFailure.seq) {
+      throw new StoreUnavailable(
+        'syncFailing',
+        `The typed tables cannot catch up: ${syncFailure.message}`,
+      )
+    }
+  }
+  try {
+    const done = await syncOnce()
+    syncFailure = undefined
+    return done
+  } catch (error) {
+    if (error instanceof StoreUnavailable) throw error
+    const message = error instanceof Error ? error.message.slice(0, 300) : 'failed'
+    const [meta] = await database()
+      .query('SELECT seq FROM store_meta WHERE id = 1')
+      .catch(() => [])
+    syncFailure = { seq: meta === undefined ? -1 : whole(meta, 'seq'), at: Date.now(), message }
+    writeLine({ level: 'error', event: 'store.syncFailed', message })
+    throw new StoreUnavailable('syncFailing', `The typed tables cannot catch up: ${message}`)
+  }
+}
+
+async function syncOnce(): Promise<{ from: number; to: number; rows: number }> {
   return await database().transaction(async (tx) => {
     await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
-    return await guarded(async () => {
+    return await guarded(async () => await asLongWork(async () => {
       const head = await catchUp(tx, true)
       if (head.typedSeq >= head.seq) return { from: head.typedSeq, to: head.seq, rows: 0 }
       const records = await tx.query(
@@ -1341,8 +1427,14 @@ export async function syncTyped(): Promise<{ from: number; to: number; rows: num
       dropCache()
       note({ engine: 'typed', syncedRows: rows })
       return { from: head.typedSeq, to: head.seq, rows }
-    })
+    }))
   })
+}
+
+/** What health tells of this instance's last failed sync, if it is recent. */
+export function lastSyncFailure(): { at: string; message: string } | null {
+  if (syncFailure === undefined || Date.now() - syncFailure.at >= syncRetryMs) return null
+  return { at: new Date(syncFailure.at).toISOString(), message: syncFailure.message }
 }
 
 /* ------------------------------- Digest and move -------------------------- */
@@ -1476,7 +1568,7 @@ export async function moveToTyped(): Promise<MoveResult> {
         await tx.query(`DELETE FROM ${tableName(resource)}`)
       await tx.query(`DELETE FROM ${removedTable}`)
       await tx.query(`DELETE FROM ${processedTable}`)
-      return await guarded(async (): Promise<MoveResult> => {
+      return await guarded(async (): Promise<MoveResult> => await asLongWork(async () => {
         dropCache()
         const records = await tx.query(
           'SELECT resource, key, data FROM store_rows WHERE NOT gone ORDER BY resource, key',
@@ -1502,7 +1594,7 @@ export async function moveToTyped(): Promise<MoveResult> {
         )
         dropCache()
         return { moved: true, seq, rows, digest: after.digest, counts: after.counts }
-      })
+      }))
     })
     .catch((error: unknown) => {
       if (error instanceof MoveMismatch) {
@@ -1513,16 +1605,21 @@ export async function moveToTyped(): Promise<MoveResult> {
           typed: error.typed,
         } satisfies MoveResult
       }
-      /* A refusal by the database (a key, a check): the transaction stored nothing; say what. */
-      const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
-      if (typeof code === 'string' && error instanceof Error) {
-        return {
-          moved: false,
-          reason: 'failed',
-          failure: { code, message: error.message },
-        } satisfies MoveResult
-      }
-      throw error
+      /*
+       * Anything else that stopped it (a key or check the database refused, a
+       * row whose scope cannot be found): the transaction stored nothing; say
+       * what, and which row when it is known.
+       */
+      const code: unknown =
+        typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
+      return {
+        moved: false,
+        reason: 'failed',
+        failure: {
+          code: typeof code === 'string' ? code : 'app',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      } satisfies MoveResult
     })
 }
 

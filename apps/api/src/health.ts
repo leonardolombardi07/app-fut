@@ -82,7 +82,7 @@ async function check(forward: Forward): Promise<Response> {
     const { storeState, syncTyped } = await import('./typed-store')
     /* A database migrated and not yet set up has no `store_meta` row: nothing serves yet, and health says so. */
     let engine = head ? await within(reachWithin, storeState(db)) : null
-    /* Behind: catch up as any request would, and say whether that worked. */
+    /* Behind: catch up as any request would (a failing sync is tried at most every 30 s), and say how it went. */
     let sync: { ok: true; rows: number } | { ok: false; error: string } | undefined
     if (engine !== null && engine.engine === 'typed' && engine.behind > 0) {
       try {

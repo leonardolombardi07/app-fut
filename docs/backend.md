@@ -287,7 +287,9 @@ run** where that matters.
    warm instances and open browsers learn of it, and recorded in `store_upgrades` in the same
    transaction, so it runs once. It is still written to be run twice without harm. Health
    lists the ones not yet run, and the release job does not promote while any is pending.
-4. **A migration file never changes once on `main`.** A mistake is a new file.
+4. **A migration file never changes once on `main`**, nor once any shared database (a preview,
+   `dev`, production) has applied it. A mistake is a new file. Before that, a file may be
+   rewritten only while every database that applied it is a throwaway that gets deleted.
 5. **Every pull request with a migration says how it is undone** (which later migration, or
    "restore") and passes the rehearsal below before review.
 6. **What cannot run in a transaction** (`CREATE INDEX CONCURRENTLY`) is a migration file of its
@@ -516,13 +518,24 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   opens its transaction first and only then waits for the cache's guard; none asks for a
   connection while holding the guard. The other order hung an instance for good once every
   connection was held by a write waiting for the guard (one on PGlite, five with the pool at
-  five). A wait for the guard over 15 s fails the request with `store.guardTimeout` logged,
-  instead of hanging every later request.
+  five). A wait for the guard over 15 s (`STORE_GUARD_TIMEOUT_MS`) fails the request with 503
+  `unavailable` and `store.guardTimeout` logged, instead of hanging every later request.
+- **Long work does not count against that wait, and nobody waits for it on a connection.**
+  Loading every table (a cold instance), the sync and the move mark themselves as long work:
+  while one runs, a request waits for it to finish *before* taking a connection, and a guard
+  wait that began earlier keeps waiting instead of timing out. So a first request after a
+  deploy waits for the load (about 3 s for 60,000 rows on Neon from a laptop, the six requests
+  that arrived together all answered; proven with the guard at 1 s, Status stage 6) and is never
+  refused for it; only a holder that is not long work (a handler, a catch-up of a few rows)
+  stuck past the limit answers 503.
 - **Changes outside a keyed write raise a generation.** The sync, the move and `move --back`
   rewrite the typed tables without a change row naming the keys, and the move numbers every row
   from version 1 again. Each raises `store_meta.typed_generation`; an instance whose cache was
   filled under another generation drops it and reads everything again, and so does one that
-  meets a change row with no keys (the previous build's). Without it, a warm instance served
+  meets a change row with no keys (the previous build's). Numbering from 1 again is safe only
+  because every build that serves typed tables also reads the generation: no build without it
+  ever served a shared database (the typed migrations were applied only by throwaways, Status
+  stage 6), so no instance anywhere holds a cache from before one. Without it, a warm instance served
   rows from before a sync and refused writes to them (500), and after move, back and move
   again its stale version 1 passed the version check and overwrote a newer row (proven, Status
   stage 5).
@@ -561,7 +574,10 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
   - The change feed tells a person only of writes to their groups or to rows others read
     (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
-    people outside the group read, and `p:<invitee>` for a `groupInvitations` row); every scope
+    people outside the group read, and `p:<player>` for a `groupInvitations` or `memberships`
+    row, so the invitee and the member hear of it). A removal is told to the same audience as
+    the row had before it went: deleting a group tells everyone (`*`, its former members included; names of resources only), removing
+    a member tells that person, though they are no longer in the group. Every scope
     but a group's is told to everyone, by resource name only. A write by the previous build has
     none and is told to everyone.
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
@@ -583,8 +599,10 @@ build keeps working at every step:
    sides (the contract's row with sorted keys, over every resource, the processed ids, removed
    memberships and tombstones), and only if they match sets `engine = typed` and
    `typed_seq = seq`, in one transaction. A mismatch stores nothing and answers both digests
-   with the counts per resource; a copy the database refuses (a key, a check) stores nothing
-   and answers `reason: failed` with the code and the constraint. The export taken just before is the copy outside the database. In-database
+   with the counts per resource; a copy that fails for any other reason stores nothing and
+   answers `reason: failed` with what failed and which row: the SQLSTATE and constraint when
+   the database refused it (a key, a check), `code: app` when the copy did (a row whose parent
+   is not there: `attendances orphan: No group for sessions session-nowhere`). The export taken just before is the copy outside the database. In-database
    rather than through an export file, because a copy in one transaction cannot be half done
    and needs no second database or address change; the file is the fallback.
 3. **While on `typed`**, every write also writes `store_rows` exactly as the `rows` engine
@@ -595,7 +613,12 @@ build keeps working at every step:
 4. **Writes the typed tables missed** (the previous build serving during a deploy or after a
    rollback raises `seq` without raising `typed_seq`) are found by the typed engine at its next
    catch-up: it takes the global lock exclusive and applies the rows of `store_rows` written
-   after `typed_seq` (removals included), with no operator step. Health shows the gap.
+   after `typed_seq` (removals included), with no operator step. Health shows the gap. A sync
+   that fails (a row the typed tables refuse) is not tried again by every request: for 30 s
+   at the same `seq` an instance answers 503 `unavailable` without asking for the lock, logs
+   `store.syncFailed` once per try with the row that failed, and health shows `engine.sync`
+   with `ok: false` and the message. The runbook says what the operator does
+   (operations.md, "Moving to the typed store").
 5. **Release N+1** stops writing `store_rows` (the typed tables become the truth), sets
    `rows_current = false` at its first write (N refuses `move --back` from then on), and takes
    the row shape up (`writes: 2`, with N's `reads: 2`) so the build before N refuses writes
@@ -836,6 +859,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `ADMIN_TOKEN` | API, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
 | `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
 | `READ_SCOPE` | API | `on` scopes lists, files and the change feed to what the person may see ("Typed store", "Reading"). Unset = every row to any signed-in person, as before package 7. Off until the screens listed there read another way. |
+| `STORE_GUARD_TIMEOUT_MS` | API | How long a request waits for an instance's cache before answering 503 `unavailable` (`store.guardTimeout`). Unset = 15000. Time spent waiting for long work (a cold load, a sync, a move) does not count. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `AUTH_SECRET` | API | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
 | `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
@@ -1818,14 +1842,16 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     `attribute_changes_membership_id_fk` with an opaque 500, and after an import onto empty
     typed tables every request answered 500. Of the four resources ever removed, only
     memberships had a key pointing at them; `attribute_changes` now keys to its group. A move
-    the database refuses answers `reason: failed` with the code and constraint (shown with a
+    the database refuses answers `reason: failed` with the code and constraint (stage 6: any
+    failure, with the row; shown here with a
     session whose group is not there: `23503 sessions_group_id_fk`, still on `rows`). Run
     again: the move succeeds and reads after the import answer 200.
   - *A self-deadlock.* One write and one read at once hung on the second try (PGlite, one
     connection). Every path now takes a connection, then the cache's guard; a guard held past
     15 s fails with `store.guardTimeout`. Run again: ten pairs, none hung.
-  - Also fixed: the change feed tells readers outside a row's group (`*` for `groups` and
-    `openCalls`, `p:<invitee>` for an invitation: proven, the invitee is told); a cold
+  - Also fixed: the change feed tells readers outside a row's group of writes (`*` for
+    `groups` and `openCalls`, `p:<invitee>` for an invitation: proven, the invitee is told;
+    removals were still told to the row's own group only, fixed in stage 6); a cold
     instance no longer joins the whole feed; who is in the reader's groups is worked out once
     per request; addresses are kept by the `a:addresses` lock (both groups' address writes held
     it; a taken address is refused 409 across instances); `verify` checks every row's scope;
@@ -1838,12 +1864,70 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     `namedIds` was already worked out at most once per request (a per-instance index kept
     across requests is left for when lists are scoped by default); a second move still numbers
     rows from 1, which is harmless now that every cache filled before it is dropped before use
-    (a write catches up only after the global lock, which the move holds alone).
+    (a write catches up only after the global lock, which the move holds alone) and because no
+    build without the generation ever served a shared database (stage 6).
   - The stage 4 PGlite proofs ran again on these twelve migrations, all as before. **Never
     run with more than one instance on real Postgres**: the two instances shared one PGlite
     connection, so their transactions never overlapped; the pool-of-five deadlock, a real
     address race, the guard timeout and two Node processes on one database are unproven, and
     the Neon numbers are still stage 3's.
+
+- 2026-12-08: **package 7, stage 6, second review** (of `52b83fe`): six findings, each checked
+  first; all six held and are fixed. Then the first run with **two API processes on one real
+  Postgres** (a Neon child branch of `dev`, deleted afterwards; the processes on a laptop, so
+  every statement pays a round trip to São Paulo).
+  1. *Removals told to the wrong readers.* A tombstone took only the row's own scopes, so a
+     removed member and outsiders who read a deleted group never heard. Tombstones now take
+     the same audience as puts (`audienceOf`: `*` for `groups` and `openCalls`, `p:<player>`
+     for `groupInvitations` and `memberships`). Proven (twins on PGlite): the removed member is
+     told `memberships`; after a group is deleted, a former member and an outsider are told.
+  2. *The guard timeout against long work.* A cold load or a move longer than 15 s would have
+     failed every request queued behind it, each holding a connection. Long work (the load, the
+     sync, the move) now makes later requests wait before taking a connection, and a guard wait
+     re-arms while long work runs. Cold load measured on Neon with the seed's bulkiest tables
+     copied 60 times (about 60,000 typed rows, 37 MB): six first requests at once on a fresh
+     process all answered (200 200 200 204 200 200) in 2.8-3.8 s; one first read on the other
+     process 2.7-3.0 s; the next read 150-160 ms. With the guard at 1 s, the same: no 503. A
+     first request after a deploy on a store that size waits about 3 s from a laptop (from Vercel,
+     next to the database, expected less, not measured), and is never refused for it.
+  3. *Failures without a SQLSTATE.* The move now answers `reason: failed` for any error, with
+     `code: app` and the message, and `ingest` names the resource and row in every error
+     (proven: `attendances orphan: No group for sessions session-nowhere`).
+  4. *A failing sync after an import.* Every request took the exclusive lock to try again, and
+     so did every health probe. Now a failed sync is tried at most every 30 s per instance at
+     the same `seq`; meanwhile requests answer 503 `unavailable` at once without the lock
+     (7, 2, 2 ms) and health reports `engine.sync: { ok: false, message }` and
+     `writable: false`. `move --back` serves again from `store_rows` (proven: reads 200). The
+     runbook says what the operator does (operations.md, "Moving to the typed store").
+  5. *Foreign keys left `NOT VALID`.* `validate_typed_checks` now validates all 18 (the 17 of
+     `typed_store_keys` and `attribute_changes_group_id_fk`) besides the 10 checks: 28
+     statements, each under `SHARE UPDATE EXCLUSIVE`, so writes go on. Applied on the Neon
+     branch with the other eleven migrations.
+  6. *Migration files rewritten after they were written* (`typed_store`, about 466 lines, and
+     nine lines of `open_championship_scopes`): no shared database applied them. None of the
+     six typed migrations is on any pushed branch (checked against every remote branch on
+     2026-12-08; this branch was never pushed), so no preview, `dev` or production ran them;
+     the only databases that did are PGlite folders and two Neon child branches (stage 3's and
+     this stage's), both deleted. **From the merge on, all of them are frozen** (rule 4 of
+     "Migrations and rollback" now says so for any file a shared database has applied).
+  - Two processes, one database (P1 and P2, pool of five each, `READ_SCOPE=on`):
+    - (a) Both warm; a write by the previous build (engine set to `rows`), then P1 reads and
+      syncs: P2 serves the synced row; P2 writes the same row (204, 350 ms), P1 sees it. Back,
+      a write on `rows`, move again (2.2 s): P2's write to the same row lands (204), both see
+      both writes; `verify` the same. Nothing stale, nothing lost.
+    - (b) Five writes to five groups and two reads at once on P1, ten rounds: all 204/200,
+      550-650 ms a round. No hang.
+    - (c) The same new address claimed by P1 and P2 at the same moment, six tries: each time
+      one 204 and one 409, and one row holds it.
+    - (d) Another session holding `store_changes` exclusively for 9 s, P2's guard at 3 s: the
+      read behind the stuck write answered 503 `unavailable` at 3.1 s (`store.guardTimeout`
+      logged), the write 204 once the lock went, the next read 200 in 90 ms.
+  - Docs corrected: the feed text (removals), "a refused move answers failed" (now any
+    failure, with the row), and why a second move numbering from 1 is harmless.
+  - **Still never run**: the API on Vercel next to the database (all timings above include a
+    laptop's round trips); more than two instances; a store of production's real size (the 60×
+    copy repeats the seed's shape); the move and the sync on that larger store; an Instant
+    Rollback for real; the stage 4 proofs on Neon (PGlite only since stage 3).
 
 ## Running it locally
 

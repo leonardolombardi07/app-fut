@@ -86,6 +86,17 @@ const cache = {
  */
 export const rowShape = { reads: 2, writes: 1 } as const
 
+/** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
+export class StoreUnavailable extends Error {
+  constructor(
+    readonly reason: 'guardTimeout' | 'syncFailing',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'StoreUnavailable'
+  }
+}
+
 /** Raised instead of writing while an import is loading this store (`transfer.ts`). */
 export class Importing extends Error {
   constructor() {

@@ -393,7 +393,8 @@ production):
 6. Use the app; watch the request lines: `engine: typed`, `attempts` mostly 1, `retried`
    rare, `lockWaitScopesMs` near 0 except for writes to one group at the same moment,
    `db.slow` only where a write waited on a lock another held, never a `store.guardTimeout`
-   line (an instance's cache held past 15 s: a bug, report it). Health: `engine.behind` 0.
+   line (an instance's cache held past 15 s, `STORE_GUARD_TIMEOUT_MS`, by something other than
+   a load, a sync or a move: a bug, report it). Health: `engine.behind` 0.
 7. Run `verify` again after a day of writes: still `The same.` (the mirror kept up).
 
 Scoped reads are separate from the move: leave `READ_SCOPE` unset until the screens listed in
@@ -411,6 +412,25 @@ sync raised `typed_generation`), so none serves what it read before.
 After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
 imported `seq`) until the first request, which takes the rows in; `verify` then says
 `The same.`.
+
+**When the typed tables cannot catch up.** Health shows `engine.sync` with `ok: false` and a
+message, `writable: false`; requests answer 503 `unavailable` ("The typed tables cannot catch
+up: ..."); the log has `store.syncFailed` with the same message, at most every 30 s per
+instance. It means a row in `store_rows` (written by the previous build, or imported) that the
+typed tables refuse; the message names the resource and the row's key. `store_rows` is current,
+so nothing is lost:
+
+1. `node scripts/backend.mjs move --back`: `Served from store_rows again.` The app works again
+   at once (every instance reads `engine` on its next request).
+2. Find the row named in the message (`backend.mjs export` and search for its key, or ask
+   whoever wrote it). Usually its parent is gone or a field breaks a check; fix it through the
+   app or a corrective row upgrade, never by editing the typed tables.
+3. `node scripts/backend.mjs move`. If the copy still fails it answers
+   `The database refused the copy; nothing changed.` with the code and the row (`app` when the
+   copy itself refused it); repeat step 2. Then `verify`: `The same.`
+
+A first request after a deploy loads every table (about 3 s for 60,000 rows from a laptop to
+Neon); requests that arrive meanwhile wait for it and are not refused.
 
 The point of no return is release N+1's first write: it stops writing `store_rows` and
 `move --back` answers that there is no going back. Do not ship N+1 before a week on `typed` in
