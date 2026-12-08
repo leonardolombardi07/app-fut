@@ -1446,6 +1446,14 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
       connection string to the next step is what the earlier version relied on too); the
       region and the gate's `?fresh=` on Vercel's CDN; how the web project is set there today.
 
+- 2026-12-08: **packages 5, 6 and 8 merged into `main` together** (`ee52127`, from
+  `claude/magical-wu-1d3d71`, which held all three), on the owner's word, after an independent
+  review of each. On `main` after the merge: `pnpm install --frozen-lockfile`, `pnpm check`
+  (9 of 9 tasks) and `pnpm db:check` (`shape.ok`) pass. Not pushed. Still never run: the two
+  Vercel projects, the GitHub workflows, Google sign-in, Resend, a real agent connector, and
+  the merged build on Neon `dev`. Next: the owner's switch-over steps, then OAuth for agents
+  and package 7.
+
 ## Running it locally
 
 Two processes: the API on PGlite, then the web app pointed at it. Any long random
