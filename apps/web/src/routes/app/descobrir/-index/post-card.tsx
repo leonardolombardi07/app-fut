@@ -9,7 +9,7 @@ import { dot } from '@/lib/punctuation'
 import { CallAction, Requirements } from './call-parts'
 import { ago, callTitle, callWhere } from './words'
 import { decisionFor, type Subject, type Viewer } from './world'
-import { CourtFormat } from '../../-shared/places/court-format'
+import { CourtFormat } from '../../-shared/places/format-icon'
 
 /** The action sits above the card's stretched link, so the two never fight. */
 export function PostCard({

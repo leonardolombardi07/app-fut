@@ -13,7 +13,7 @@ import { ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { lazySheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
-import { FormatIcon } from './court-format'
+import { FormatIcon } from './format-icon'
 import { placeKey, placeLabel } from './place-label'
 import { type PlacesTarget } from './places-sheet'
 

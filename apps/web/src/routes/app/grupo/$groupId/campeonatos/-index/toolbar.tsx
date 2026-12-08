@@ -21,7 +21,7 @@ import { ExpandingSearch } from '../../../../-shared/data-table/expanding-search
 import { FiltersButton } from '../../../../-shared/data-table/filters-button'
 import { type Filters, type Show, type Sort } from './filters'
 import { StripArrows } from '@/components/ui/strip-arrows'
-import { FormatIcon } from '../../../../-shared/places/court-format'
+import { FormatIcon } from '../../../../-shared/places/format-icon'
 
 const sorts: readonly { value: Sort; label: MessageKey; icon: LucideIcon }[] = [
   { value: 'date', label: 'sessions.sort.date', icon: CalendarDays },

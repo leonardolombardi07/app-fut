@@ -78,7 +78,6 @@ function Picker<Value extends string>({
   align,
   trigger,
 }: PickerProps<Value>) {
-  const intl = useIntl()
   const { contains } = BaseCombobox.useFilter()
   const grouped = options.some((option) => option.group !== undefined)
   const items = grouped ? sectionsOf(options) : options
@@ -116,61 +115,87 @@ function Picker<Value extends string>({
         setQuery((current) => (open ? current + key : key))
         setOpen(true)
       })}
-      <BaseCombobox.Portal>
-        {/* The room left caps the positioner: on the popup, `md:max-h-96` would replace it. */}
-        <BaseCombobox.Positioner
-          sideOffset={6}
-          align={align}
-          collisionPadding={8}
-          className="z-50 flex max-h-(--available-height) flex-col outline-none"
-        >
-          <BaseCombobox.Popup
-            initialFocus={focusOnOpen}
-            className={cn(
-              'flex min-h-0 max-w-dvw flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg outline-none md:max-h-96',
-              width === 'anchor' ? 'w-(--anchor-width) min-w-64' : 'w-72',
-            )}
-          >
-            <div className="flex shrink-0 items-center gap-2 border-b border-border px-3">
-              <Search aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
-              <BaseCombobox.Input
-                aria-label={intl.formatMessage({ id: 'combobox.search' }, { label: searchLabel })}
-                placeholder={intl.formatMessage({ id: 'combobox.search.placeholder' })}
-                data-testid={testId === undefined ? undefined : `${testId}-search`}
-                className="min-h-11 w-full bg-transparent text-base text-text outline-none placeholder:text-text-muted md:min-h-10 md:text-sm"
-              />
-            </div>
-            <BaseCombobox.Empty className="px-3 py-4 text-sm text-text-muted empty:hidden">
-              {intl.formatMessage({ id: 'combobox.empty' })}
-            </BaseCombobox.Empty>
-            <BaseCombobox.List className="min-h-0 flex-1 scroll-popup overflow-y-auto overscroll-contain p-1 empty:hidden">
-              {grouped
-                ? (section: Section<Value>) => (
-                    <BaseCombobox.Group
-                      key={section.value}
-                      items={section.items}
-                      className="border-t border-border pt-1 first:border-t-0 first:pt-0"
-                    >
-                      {section.value === '' ? null : (
-                        <BaseCombobox.GroupLabel className="px-3 py-1 text-xs font-semibold tracking-wide text-text-muted uppercase">
-                          {section.value}
-                        </BaseCombobox.GroupLabel>
-                      )}
-                      <BaseCombobox.Collection>
-                        {(option: ComboboxOption<Value>) => (
-                          <Item key={option.value} option={option} testId={testId} />
-                        )}
-                      </BaseCombobox.Collection>
-                    </BaseCombobox.Group>
-                  )
-                : (option: ComboboxOption<Value>) => (
-                    <Item key={option.value} option={option} testId={testId} />
-                  )}
-            </BaseCombobox.List>
-          </BaseCombobox.Popup>
-        </BaseCombobox.Positioner>
-      </BaseCombobox.Portal>
+      <Popup
+        grouped={grouped}
+        searchLabel={searchLabel}
+        testId={testId}
+        width={width}
+        align={align}
+      />
     </BaseCombobox.Root>
+  )
+}
+
+/** The list, its search box and its sections: the same for one choice or several. */
+function Popup<Value extends string>({
+  grouped,
+  searchLabel,
+  testId,
+  width,
+  align,
+}: {
+  grouped: boolean
+  searchLabel: string
+  testId: string | undefined
+  width: 'anchor' | 'menu'
+  align: 'start' | 'center' | 'end'
+}) {
+  const intl = useIntl()
+  return (
+    <BaseCombobox.Portal>
+      {/* The room left caps the positioner: on the popup, `md:max-h-96` would replace it. */}
+      <BaseCombobox.Positioner
+        sideOffset={6}
+        align={align}
+        collisionPadding={8}
+        className="z-50 flex max-h-(--available-height) flex-col outline-none"
+      >
+        <BaseCombobox.Popup
+          initialFocus={focusOnOpen}
+          className={cn(
+            'flex min-h-0 max-w-dvw flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg outline-none md:max-h-96',
+            width === 'anchor' ? 'w-(--anchor-width) min-w-64' : 'w-72',
+          )}
+        >
+          <div className="flex shrink-0 items-center gap-2 border-b border-border px-3">
+            <Search aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+            <BaseCombobox.Input
+              aria-label={intl.formatMessage({ id: 'combobox.search' }, { label: searchLabel })}
+              placeholder={intl.formatMessage({ id: 'combobox.search.placeholder' })}
+              data-testid={testId === undefined ? undefined : `${testId}-search`}
+              className="min-h-11 w-full bg-transparent text-base text-text outline-none placeholder:text-text-muted md:min-h-10 md:text-sm"
+            />
+          </div>
+          <BaseCombobox.Empty className="px-3 py-4 text-sm text-text-muted empty:hidden">
+            {intl.formatMessage({ id: 'combobox.empty' })}
+          </BaseCombobox.Empty>
+          <BaseCombobox.List className="min-h-0 flex-1 scroll-popup overflow-y-auto overscroll-contain p-1 empty:hidden">
+            {grouped
+              ? (section: Section<Value>) => (
+                  <BaseCombobox.Group
+                    key={section.value}
+                    items={section.items}
+                    className="border-t border-border pt-1 first:border-t-0 first:pt-0"
+                  >
+                    {section.value === '' ? null : (
+                      <BaseCombobox.GroupLabel className="px-3 py-1 text-xs font-semibold tracking-wide text-text-muted uppercase">
+                        {section.value}
+                      </BaseCombobox.GroupLabel>
+                    )}
+                    <BaseCombobox.Collection>
+                      {(option: ComboboxOption<Value>) => (
+                        <Item key={option.value} option={option} testId={testId} />
+                      )}
+                    </BaseCombobox.Collection>
+                  </BaseCombobox.Group>
+                )
+              : (option: ComboboxOption<Value>) => (
+                  <Item key={option.value} option={option} testId={testId} />
+                )}
+          </BaseCombobox.List>
+        </BaseCombobox.Popup>
+      </BaseCombobox.Positioner>
+    </BaseCombobox.Portal>
   )
 }
 
@@ -329,5 +354,122 @@ export function ComboboxMenu<Value extends string>({
       align={align}
       trigger={(onKeyDown) => <BaseCombobox.Trigger render={trigger} onKeyDown={onKeyDown} />}
     />
+  )
+}
+
+/**
+ * Several of a list, by autocomplete: the list stays open while choosing, and
+ * the field names what is chosen. With nothing chosen it shows `emptyText`,
+ * which says what none means (such as "every court").
+ */
+export function ComboboxMulti<Value extends string>({
+  label,
+  hint,
+  help,
+  required = false,
+  error,
+  options,
+  value,
+  onValueChange,
+  emptyText,
+  disabled = false,
+  className,
+  'data-testid': testId,
+}: FieldChrome & {
+  options: readonly ComboboxOption<Value>[]
+  value: readonly Value[]
+  onValueChange: (value: Value[]) => void
+  /** What the field says with nothing chosen. */
+  emptyText: string
+  disabled?: boolean
+  className?: string
+  'data-testid'?: string
+}) {
+  const intl = useIntl()
+  const id = useId()
+  const labelId = `${id}-label`
+  const valueId = `${id}-value`
+  const described = error !== undefined || hint !== undefined
+  const { contains } = BaseCombobox.useFilter()
+  const grouped = options.some((option) => option.group !== undefined)
+  const items = grouped ? sectionsOf(options) : options
+  const selected = options.filter((option) => value.includes(option.value))
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const shown =
+    selected.length === 0 ? emptyText : intl.formatList(selected.map((option) => option.label))
+
+  return (
+    <Chrome
+      id={id}
+      labelId={labelId}
+      label={label}
+      required={required}
+      {...(hint === undefined ? {} : { hint })}
+      {...(help === undefined ? {} : { help })}
+      {...(error === undefined ? {} : { error })}
+    >
+      <BaseCombobox.Root
+        multiple
+        items={items}
+        value={selected}
+        disabled={disabled}
+        autoHighlight
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) setQuery('')
+        }}
+        inputValue={query}
+        onInputValueChange={setQuery}
+        filter={(option: ComboboxOption<Value>, text: string) =>
+          contains(option, text, searchTextOf)
+        }
+        isItemEqualToValue={(item: ComboboxOption<Value>, current: ComboboxOption<Value>) =>
+          item.value === current.value
+        }
+        onValueChange={(next: ComboboxOption<Value>[]) => {
+          /* In the order of the options, whatever order they were picked in. */
+          const picked = new Set(next.map((option) => option.value))
+          onValueChange(
+            options.flatMap((option) => (picked.has(option.value) ? [option.value] : [])),
+          )
+        }}
+      >
+        <BaseCombobox.Trigger
+          id={id}
+          aria-labelledby={`${labelId} ${valueId}`}
+          aria-invalid={error !== undefined || undefined}
+          aria-required={required || undefined}
+          aria-describedby={described ? `${id}-message` : undefined}
+          data-testid={testId}
+          onKeyDown={(event) => {
+            if (!isTyping(event)) return
+            event.preventDefault()
+            const key = event.key
+            setQuery((current) => (open ? current + key : key))
+            setOpen(true)
+          }}
+          className={cn(
+            control,
+            'flex min-h-12 cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-default disabled:opacity-60 data-popup-open:border-action',
+            className,
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {selected.length === 1 && selected[0]?.media !== undefined ? (
+              <span aria-hidden="true" className="flex shrink-0 items-center">
+                {selected[0].media}
+              </span>
+            ) : null}
+            <span id={valueId} className="min-w-0 truncate">
+              {shown}
+            </span>
+          </span>
+          <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+        </BaseCombobox.Trigger>
+        <Popup grouped={grouped} searchLabel={label} testId={testId} width="anchor" align="start" />
+      </BaseCombobox.Root>
+    </Chrome>
   )
 }

@@ -17,7 +17,8 @@ import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
 import { newCourtId, removeCourt, setCourt } from '@/lib/data'
-import { CourtSummary, CourtTile, FormatIcon } from './court-format'
+import { CourtSummary, CourtTile } from './court-format'
+import { FormatIcon } from './format-icon'
 
 /*
  * The format and the team size are facts of a court, never of the venue or the
