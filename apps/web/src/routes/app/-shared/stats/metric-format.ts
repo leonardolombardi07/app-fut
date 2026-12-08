@@ -23,6 +23,12 @@ export function useMetricFormat(): (
           return format.percent(value)
         case 'signed':
           return intl.formatNumber(value, { signDisplay: 'exceptZero' })
+        case 'signedRate':
+          return intl.formatNumber(value, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+            signDisplay: 'exceptZero',
+          })
         case 'duration':
           return format.duration(value)
       }

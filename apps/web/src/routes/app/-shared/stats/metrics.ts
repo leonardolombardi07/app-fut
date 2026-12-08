@@ -17,8 +17,8 @@ import { metricIds, type MetricId } from './metric-ids'
 
 export { metricIds, type MetricId }
 
-/** `duration`: minutes, as hours and minutes. */
-export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'duration'
+/** `duration`: minutes, as hours and minutes. `signedRate`: a rate that may be below zero. */
+export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'signedRate' | 'duration'
 
 export type Metric = {
   id: MetricId
@@ -27,7 +27,7 @@ export type Metric = {
   short: MessageKey
   hint: MessageKey
   format: MetricFormat
-  /** Goals let in. */
+  /** Goals let in, minutes it takes to score, defeats, cards. */
   lowerIsBetter?: true
   /** Counts only from the minimum number of games. */
   rate?: true
@@ -95,6 +95,13 @@ export const metrics: Record<MetricId, Metric> = {
     rate: true,
   }),
   contributions: metric('contributions', 'count', (row) => row.goals + row.assists),
+  /* Over the same goals as the goals per game, so a day's total does not lift it. */
+  contributionsPerGame: metric(
+    'contributionsPerGame',
+    'rate',
+    (row) => perGame(row.goalsInGames + row.assists, row.games),
+    { rate: true },
+  ),
   minutesPerGoal: metric(
     'minutesPerGoal',
     'duration',
@@ -126,10 +133,37 @@ export const metrics: Record<MetricId, Metric> = {
       lowerIsBetter: true,
     },
   ),
+  goalsAgainstPerGame: metric(
+    'goalsAgainstPerGame',
+    'rate',
+    (row) => perGame(row.goalsAgainst, row.games),
+    { rate: true, lowerIsBetter: true },
+  ),
+  /*
+   * More is better: the longer it takes to let one in. With none let in it is
+   * a dash, as every rate per minute of nothing is, never infinity.
+   */
+  minutesPerGoalAgainst: metric(
+    'minutesPerGoalAgainst',
+    'duration',
+    (row) => minutesPer(row.minutes, row.goalsAgainstTimed),
+    { rate: true },
+  ),
+  cleanGames: metric(
+    'cleanGames',
+    'count',
+    inGames((row) => row.cleanGames),
+  ),
   goalDifference: metric(
     'goalDifference',
     'signed',
     inGames((row) => row.goalsFor - row.goalsAgainst),
+  ),
+  goalDifferencePerGame: metric(
+    'goalDifferencePerGame',
+    'signedRate',
+    (row) => perGame(row.goalsFor - row.goalsAgainst, row.games),
+    { rate: true },
   ),
   cleanSheets: metric('cleanSheets', 'count', (row) =>
     row.keeperGames === 0 ? null : row.cleanSheets,
@@ -172,13 +206,24 @@ export const metricGroups = {
     'assists',
     'assistsPerGame',
     'contributions',
+    'contributionsPerGame',
     'minutesPerGoal',
     'minutesPerAssist',
     'minutesPerContribution',
     'hatTricks',
     'goalsFor',
   ],
-  defence: ['goalsAgainst', 'goalDifference', 'cleanSheets', 'concededPerGame'],
+  /* Everyone's first, on the pitch; then the keepers', in goal. */
+  defence: [
+    'goalsAgainst',
+    'goalsAgainstPerGame',
+    'minutesPerGoalAgainst',
+    'cleanGames',
+    'goalDifference',
+    'goalDifferencePerGame',
+    'cleanSheets',
+    'concededPerGame',
+  ],
   honours: ['crowns', 'bestGoals'],
   conduct: ['yellow', 'red'],
 } as const satisfies Record<string, readonly MetricId[]>
@@ -208,7 +253,9 @@ const leftOut: Record<MetricView, readonly MetricId[]> = {
   /*
    * A draw is neither a feat nor a failure, so nobody leads it. Fewest
    * defeats, goals let in or cards is no feat either: whoever played least
-   * would lead. The list and the table still rank all four, either way.
+   * would lead. Goals let in lead by their rates instead (per game, minutes
+   * per goal), which ask for the minimum of games. The list and the table
+   * still rank all of them, either way.
    */
   leaders: ['drawn', 'lost', 'goalsAgainst', 'yellow', 'red'],
   list: [],

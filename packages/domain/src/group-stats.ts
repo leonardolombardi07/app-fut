@@ -103,9 +103,16 @@ export type PlayerStats = {
   /** Only the goals of `games`, so a rate per game compares like with like. */
   goalsInGames: number
   assists: number
-  /** Goals their side scored and let in while they played. */
+  /**
+   * Goals their side scored and let in while they were on the pitch, keeper or
+   * not. Like `minutes`, a match counts whole for whoever played it
+   * (`participantsOf`): a substitution is rarely logged with a minute, and the
+   * order lines were entered in says nothing about when a goal went in.
+   */
   goalsFor: number
   goalsAgainst: number
+  /** Matches they played in which their side let in nothing. */
+  cleanGames: number
   /** Matches they started in goal, and how those went. */
   keeperGames: number
   cleanSheets: number
@@ -135,6 +142,8 @@ export type PlayerStats = {
   /** Only the goals and assists of `timedGames`, so a rate per minute compares like with like. */
   goalsTimed: number
   assistsTimed: number
+  /** Only the goals let in of `timedGames`, for the minutes per goal let in. */
+  goalsAgainstTimed: number
   /** Their most goals in one day; the first such day stands until beaten. */
   bestDay: { occasion: Occasion; goals: number } | undefined
   /** The last results, oldest first. */
@@ -367,6 +376,7 @@ function emptyPlayer(playerId: PlayerId): PlayerBuilder {
     assists: 0,
     goalsFor: 0,
     goalsAgainst: 0,
+    cleanGames: 0,
     keeperGames: 0,
     cleanSheets: 0,
     conceded: 0,
@@ -383,6 +393,7 @@ function emptyPlayer(playerId: PlayerId): PlayerBuilder {
     timedGames: 0,
     goalsTimed: 0,
     assistsTimed: 0,
+    goalsAgainstTimed: 0,
     bestDay: undefined,
     form: [],
     occasions: new Set(),
@@ -639,6 +650,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
         row.points += resultPoints[result]
         row.goalsFor += score[side]
         row.goalsAgainst += score[other]
+        if (score[other] === 0) row.cleanGames += 1
         row.results.push(result)
         const day = playedOn(row, key)
         day.games += 1
@@ -646,6 +658,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
         if (length !== undefined) {
           row.minutes += length
           row.timedGames += 1
+          row.goalsAgainstTimed += score[other]
           day.minutes += length
           day.timedGames += 1
         }
