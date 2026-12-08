@@ -1,6 +1,7 @@
 import {
   ratingBandOf,
   displayName,
+  neutralScore,
   skillScore,
   type Player,
   type RatingBand,
@@ -172,7 +173,7 @@ export function Ladder({
   function step(entry: ScaleEntry, by: number): void {
     refocus.current = entry.person.player.id
     /* Nobody rated them yet: the first press puts them in the middle of the group. */
-    const to = entry.value === null ? (median ?? 74) : entry.value + by
+    const to = entry.value === null ? (median ?? neutralScore) : entry.value + by
     onPlace(entry.person, skillScore(to))
     onSelect(entry.person.player.id)
   }

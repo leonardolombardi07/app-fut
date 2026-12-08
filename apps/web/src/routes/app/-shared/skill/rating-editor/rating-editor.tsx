@@ -4,6 +4,7 @@ import {
   displayName,
   fitToBand,
   medianScore,
+  neutralScore,
   overallOf,
   ratingWithOverall,
   type Attributes,
@@ -205,7 +206,7 @@ export function RatingEditor({
           .map((rival) => displayName(rival.player))}
         rivals={rivals}
         projected={projected === null || projected.provisional ? null : projected.value}
-        start={median ?? 74}
+        start={median ?? neutralScore}
         dueling={dueling}
         onDuelChange={setDueling}
         onPlace={(score, then) => {
