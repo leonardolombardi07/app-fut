@@ -10,6 +10,7 @@ import {
   planOf,
   proposeSchedule,
   settingsOf,
+  slotMinutes,
   slotsOf,
   withPlacements,
   type Court,
@@ -66,13 +67,13 @@ function later(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** The group's usual days, each three hours from its start; else Saturday morning. */
+/** The group's usual days, each as long as it lasts; else Saturday morning. */
 function usualTimes(group: Group | undefined): PlayTime[] {
   const times = (group?.slots ?? []).flatMap((slot) => {
     const parsed = PlayTime.safeParse({
       weekday: slot.weekday,
       from: slot.startTime,
-      to: later(slot.startTime, 180),
+      to: later(slot.startTime, slotMinutes(slot)),
     })
     return parsed.success ? [parsed.data] : []
   })

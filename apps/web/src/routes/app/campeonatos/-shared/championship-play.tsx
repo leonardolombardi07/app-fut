@@ -11,6 +11,7 @@ import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { FieldHelp } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
+import { FormatIcon } from '../../-shared/places/format-icon'
 
 /*
  * The format and how many a side are facts of the courts it uses (`play.ts`),
@@ -107,7 +108,10 @@ export function PlayField({
       </div>
       {pick.kind === 'usual' ? (
         <div className="flex flex-col rounded-xl border border-border px-3 py-2">
-          <span className="font-semibold">{playText(intl, pick.play)}</span>
+          <span className="flex items-center gap-1.5 font-semibold">
+            <FormatIcon format={pick.play.format} />
+            {playText(intl, pick.play)}
+          </span>
           <span className="text-sm text-text-muted">
             {pick.play.court === undefined ? (
               <FormattedMessage id="championship.new.play.fallback" />
@@ -149,7 +153,10 @@ export function PlayField({
                     }}
                   />
                   <span className="flex min-w-0 flex-col">
-                    <span className="font-semibold">{playText(intl, option)}</span>
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <FormatIcon format={option.format} />
+                      {playText(intl, option)}
+                    </span>
                     <span className="text-sm text-text-muted">
                       {courtsText(intl, venues, option.courts)}
                     </span>
@@ -161,7 +168,10 @@ export function PlayField({
         </>
       ) : (
         <div className="flex flex-col rounded-xl border border-border px-3 py-2">
-          <span className="font-semibold">{playText(intl, pick.play)}</span>
+          <span className="flex items-center gap-1.5 font-semibold">
+            <FormatIcon format={pick.play.format} />
+            {playText(intl, pick.play)}
+          </span>
           <span className="text-sm text-text-muted">
             <FormattedMessage
               id="championship.new.play.from"
