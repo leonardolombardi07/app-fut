@@ -384,7 +384,9 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
 - A request refused because the database is behind its build (503 `behind`) is on stdout only:
   `store_events` lives in the database that is not ready.
 - The two-project release, the previews' alias and `vercel deploy --prebuilt --env` have never
-  run on Vercel (package 8 proved the apps on PGlite and Neon, not the workflows).
+  run on Vercel (package 8 proved the apps on PGlite and Neon, not the workflows). Expect to
+  check on the first run: `--cwd apps/api` against the API project's Root Directory, that
+  `--env` reaches a prebuilt function, and that the web preview's alias can be set.
 - The workflows in `.github/workflows` have never run. Expect to fix small things on the first
   pull request with a migration and on the first release (Squawk's rules, the Vercel CLI's
   flags), and do the first release while watching it.
@@ -459,9 +461,12 @@ Step 8 is the one that changes how production is deployed.
 3. **Make the random values** (32 characters or more each, never one reused for another): an
    admin token for production and one for previews, and a `FORWARD_SECRET` for production and
    one for previews.
-4. **Vercel: a second project, the API.** New project from the same repository, root directory
-   `apps/api`, region São Paulo (`gru1`; the build writes it too), its own Git deploys off
-   (Ignored Build Step, "Don't build anything": only the workflows deploy it). Its
+4. **Vercel: a second project, the API.** New project from the same repository, Root Directory
+   left **empty** (the project never builds on Vercel: the workflows build it and upload
+   `apps/api/.vercel/output` with `--cwd apps/api`, and a Root Directory of `apps/api` might be
+   applied on top of that), region São Paulo (`gru1`; the build writes it into the function
+   too), its own Git deploys off (Ignored Build Step, "Don't build anything": only the
+   workflows deploy it). Its
    Environment Variables, all **Sensitive**:
    - Production: `DATABASE_URL` (the pooled address of `production`), `ADMIN_TOKEN` (the
      production token), `FORWARD_SECRET` (production's), and the sign-in ones ("Sign-in: what the
@@ -471,7 +476,8 @@ Step 8 is the one that changes how production is deployed.
    - Deployment Protection on for previews, and a "Protection Bypass for Automation" secret.
    Its production address (the `.vercel.app` one is enough; a domain such as `api.<domain>`
    if agents should see a stable one) is `API_PRODUCTION_URL` below.
-5. **Vercel: the web project** (the one that exists). Production: `VITE_PROTOTYPE` = `0`,
+5. **Vercel: the web project** (the one that exists). Its functions' region São Paulo (`gru1`),
+   beside the API: every page and every `/api` call crosses from one to the other. Production: `VITE_PROTOTYPE` = `0`,
    `VITE_SITE_URL`, `API_URL` (the API's production address) and `FORWARD_SECRET` (production's,
    **Sensitive**). Preview: `FORWARD_SECRET` (the previews') and `API_BYPASS_SECRET` (the API
    project's bypass secret), both **Sensitive**; `API_URL` is written into each preview's build.

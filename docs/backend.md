@@ -1322,7 +1322,16 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     the MCP proof 44 of 44, 131 request lines, none an error. In the browser pane at 360:
     `/entrar`, the emailed link, a name and a birth date, `/app/voce`, a new group created
     (`createGroup`), the championship's public page; at 1280 the same through the OIDC
-    stand-in, a group created, the public page; no console error.
+    stand-in, a group created, the public page; no console error. Package 5's review proof
+    (dry-run money as each caller may see it, one limit per person across REST and MCP)
+    11 of 11 at the API's own address. An export through the API (1,354 rows, 6 commands, 2
+    accounts) imported into another, empty one: `current` at the same `seq`. The Vercel
+    function copied out of the repository (`.vercel/output/functions/index.func` alone) loads
+    and serves: `unconfigured` without a database, `unreachable` with a `postgres://` one that
+    does not answer, no missing module (PGlite is left out of the bundle on purpose: it is for
+    local folders only). A web build with Nitro's Vercel preset and `API_URL` set writes it into
+    `__server.func/.vc-config.json` `environment`, and that output has no server code either.
+    `pnpm install --frozen-lockfile` at the end: up to date.
   - First script (gzip, root preloads), against `5621306`: prototype 230,541 -> 230,506 B
     (-35), real 230,922 -> 230,909 B (-13), 23 files each. `apps/web/.output` (server and
     public) holds no `pg_advisory_xact_lock`, `store_rows`, `better-auth`, `drizzle-orm`,
@@ -1335,8 +1344,12 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     --prebuilt --env`, the preview alias, promote and rollback): the workflows have never run;
     an https run (the `Secure` cookies were seen only through `x-forwarded-proto`); Google; a
     long-lived stream through the forward (MCP is stateless here); the `teen` and `cap` modes
-    of package 6's proof (they need the database edited or the server restarted with other
-    limits; the code they cover did not change); the web pages at 768 and 1920.
+    of package 6's proof (`teen` needs the database edited with the server stopped; `cap`
+    needs a restart with other limits, and `limit.ts` did change: it now takes the address from
+    `caller.ts`, which the per-caller 429 above exercised, but the deployment-wide cap was not);
+    the 8 s timeout of `ask.ts` (a stopped API refuses at once, so only the fast failure was
+    seen, and the API-down page only over HTTP, a 500 with the app's shell, not looked at in a
+    browser); the web pages at 768 and 1920.
 
 ## Running it locally
 
