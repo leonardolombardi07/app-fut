@@ -155,7 +155,7 @@ export function EventSheet({
           ? lookLabel(intl, lookOfStart(draft?.start ?? { type: 'goal' }))
           : intl.formatMessage({ id: 'event.edit.title' })
       }
-      description={intl.formatMessage({ id: 'event.optional' })}
+      help={intl.formatMessage({ id: 'event.optional' })}
     >
       {draft ? (
         <Form

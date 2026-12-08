@@ -36,7 +36,7 @@ export function PeriodSheet({
       onOpenChange={onOpenChange}
       phone="full"
       title={intl.formatMessage({ id: 'stats.period.custom.title' })}
-      description={intl.formatMessage({ id: 'stats.period.custom.hint' })}
+      help={intl.formatMessage({ id: 'stats.period.custom.hint' })}
     >
       {/* Mounted when opened, so it starts from the period on screen. */}
       {open ? (

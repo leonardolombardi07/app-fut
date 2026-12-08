@@ -116,7 +116,7 @@ export function PosterShare({
           if (!next) setPreview(undefined)
         }}
         title={intl.formatMessage({ id: 'stats.poster.title' })}
-        description={intl.formatMessage({ id: 'stats.poster.hint' })}
+        help={intl.formatMessage({ id: 'stats.poster.hint' })}
         {...(preview === undefined
           ? {}
           : {

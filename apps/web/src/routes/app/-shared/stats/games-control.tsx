@@ -147,7 +147,7 @@ export function GamesSheet({
       onOpenChange={onOpenChange}
       phone="full"
       title={intl.formatMessage({ id: 'stats.games' })}
-      description={intl.formatMessage({ id: 'stats.games.sheet.hint' }, { total: range.days })}
+      help={intl.formatMessage({ id: 'stats.games.sheet.hint' }, { total: range.days })}
     >
       {/* Mounted when opened, so it starts from the filter on screen. */}
       {open ? (

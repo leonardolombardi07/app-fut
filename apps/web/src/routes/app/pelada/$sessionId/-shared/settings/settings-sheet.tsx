@@ -209,6 +209,10 @@ export function SettingsSheet({
         }
       }}
       title={intl.formatMessage({ id: 'rules.title' })}
+      /* The places tab's explanation follows the tab shown, behind the header's "?". */
+      {...(!cancelled && section === 'places'
+        ? { help: intl.formatMessage({ id: 'places.description.session' }) }
+        : {})}
       testId="session-settings"
       {...(cancelled
         ? {}
@@ -307,9 +311,6 @@ export function SettingsSheet({
             />
           </TabPanel>
           <TabPanel value="places" className="flex flex-col gap-4">
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="places.description.session" />
-            </p>
             <PlacesEditor
               target={{ kind: 'session', session }}
               form={{

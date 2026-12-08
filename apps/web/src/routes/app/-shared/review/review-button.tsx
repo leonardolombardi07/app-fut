@@ -36,20 +36,29 @@ export function ReviewButton({
           className,
         )}
       >
-        <ScoreGauge score={review.score} />
+        {/*
+          The count sits on the ring's corner, pushed outward, so it never
+          covers the score inside: the button shrinks to the ring on wider
+          headers, so its own corner is no anchor.
+        */}
+        <span className="relative inline-flex">
+          <ScoreGauge score={review.score} />
+          {review.count > 0 ? (
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute -top-2 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-semibold text-surface tabular-nums',
+                /* The colour of the worst, as the board's tips do. */
+                review.items.some((item) => item.severity === 'danger')
+                  ? 'bg-danger'
+                  : 'bg-warning',
+              )}
+            >
+              {review.count}
+            </span>
+          ) : null}
+        </span>
         <span className="sr-only">{label}</span>
-        {review.count > 0 ? (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute top-0.5 right-0.5 inline-flex min-w-4.5 items-center justify-center rounded-full px-1 text-xs leading-4.5 font-semibold text-surface tabular-nums',
-              /* The colour of the worst, as the board's tips do. */
-              review.items.some((item) => item.severity === 'danger') ? 'bg-danger' : 'bg-warning',
-            )}
-          >
-            {review.count}
-          </span>
-        ) : null}
       </button>
     </Tooltip>
   )

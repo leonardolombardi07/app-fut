@@ -90,7 +90,7 @@ export function BallotSheet({
       onOpenChange={onOpenChange}
       size="wide"
       title={title}
-      description={intl.formatMessage({ id: 'ballot.description' }, { max: maxRanked })}
+      help={intl.formatMessage({ id: 'ballot.description' }, { max: maxRanked })}
     >
       {/* Mounted only while open, so the draft starts from what is stored each time. */}
       {open ? (

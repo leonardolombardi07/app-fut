@@ -29,7 +29,7 @@ export function TallySheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'tally.title' })}
-      description={intl.formatMessage({ id: 'tally.description' })}
+      help={intl.formatMessage({ id: 'tally.description' })}
     >
       {open ? (
         <Form

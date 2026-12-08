@@ -33,7 +33,7 @@ export function TiesSheet({
         if (!open) onClose()
       }}
       title={player ? intl.formatMessage({ id: 'ties.title' }, { name: displayName(player) }) : ''}
-      description={intl.formatMessage({ id: 'ties.description' })}
+      help={intl.formatMessage({ id: 'ties.description' })}
       testId="ties-sheet"
     >
       {playerId === undefined ? null : source.kind === 'bonds' ? (

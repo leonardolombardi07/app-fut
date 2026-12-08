@@ -174,7 +174,7 @@ function AskSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'reinforcement.ask' })}
-      description={intl.formatMessage({ id: 'reinforcement.ask.hint' })}
+      help={intl.formatMessage({ id: 'reinforcement.ask.hint' })}
       testId="reinforcement-sheet"
     >
       {open ? (
