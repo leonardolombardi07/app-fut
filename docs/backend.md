@@ -66,7 +66,8 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   one declared list (`declaredProviders`); a way without its secrets is neither shown nor
   accepted. An account meets a player by saying a name (a new player) or by a claim link an
   organizer or the operator made (an existing one, through `claimProfile`); never by an email.
-  `actorOf(request)` reads the session and answers its player. OAuth for agents is still open.
+  `actorOf(request)` reads the session and answers its player. On `/api/mcp` an agent signs in
+  with an OAuth access token instead (`agentGrantOf`, "Agents").
 - **Realtime**: **interim**. The client polls `GET /api/v1/changes?since=` (resource names, never
   data) and reads the changed lists again. Replaced by synced shapes (Electric) for members.
 - **Public reads** (`public-view.ts`): a visitor without a session reads one championship, named in
@@ -98,9 +99,9 @@ What the move makes true:
 - **The paths stay** (`/api/v1`, `/api/admin`, `/api/health`, `/api/auth`, `/api/mcp`). A
   browser keeps calling the web app's origin, which passes `/api/*` on to the API: cookies stay
   first-party, there is no CORS, and a preview's web talks to that preview's API. A client that
-  is not a browser on that origin (a native app, an agent) calls the API's own address. Its
-  own credential, a bearer token, is a seam today (`agentGrantOf` in `apps/api/src/channel.ts`
-  answers nobody): it signs someone in once OAuth for agents is built ("Agents").
+  is not a browser on that origin (a native app, an agent) calls the API's own address. An
+  agent's credential is an OAuth access token on `/api/mcp` only (`agentGrantOf` in
+  `apps/api/src/channel.ts`, "Agents"); on `/api/v1` a bearer token signs nobody in.
 - **The prototype needs no API process**: `pnpm dev` and `pnpm check` with `VITE_PROTOTYPE`
   unset work with `apps/web` alone, as today.
 
@@ -180,7 +181,7 @@ What package 8 decided on the way:
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
-| `actorOf(request)` in `session.ts` | Better Auth session cookie (an agent's bearer token is read and signs nobody in) | the same, or an agent's OAuth token |
+| `actorOf(request)` in `session.ts` | Better Auth session cookie; on `/api/mcp`, an agent's OAuth access token through `agentGrantOf` (`channel.ts`) | the same |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
 | `caller.ts` | the caller's address, believed from the web app with `FORWARD_SECRET` | same, with the container's proxy |
@@ -460,14 +461,18 @@ through the agent channel.
     effect happened for this person in the last five minutes. It is not the person's approval:
     the same model receives it and spends it in two consecutive calls, so text the agent reads
     (a nickname, a description, a note) can lead it to preview and run. The human step is the
-    connector's own approval of a tool marked destructive (`run_command` is), and, with OAuth
-    for agents (package 6), grants per client and elicitation (the server asking the person
-    through the client): open, not built.
+    connector's own approval of a tool marked destructive (`run_command` is). OAuth for agents
+    adds a person's yes per client, given once on our own page (`/conectar`), and the
+    `sensitive` scope: without it a money, trust or destructive command is refused before any
+    dry run, so a client the person allowed only `read` and `write` cannot be talked into one.
+    It still does not add a yes per action: once `sensitive` is granted, the model previews and
+    runs such a command on its own, as before. Elicitation (the server asking the person through
+    the client before each one) stays open, not built.
   - **Who it binds.** The session cookie on `/api/v1/commands` is the web channel and needs no
-    confirmation: the app's screens confirm what needs it. On `/api/mcp` the cookie stands in
-    for the person until agents have a credential, and confirmations are required there. Over
-    REST, the agent channel binds only callers that come with a bearer, which means once OAuth
-    for agents exists.
+    confirmation: the app's screens confirm what needs it. On `/api/mcp` a cookie still stands
+    in for the person (a page of the app's own origin, or a local tool), and confirmations are
+    required there as with a token. Over REST a bearer signs nobody in: agents' tokens are for
+    `/api/mcp` only (their audience), so `/api/v1` answers a bearer as nobody.
 - **Channel** (`apps/api/src/channel.ts`): `web`, `operator` or `agent` with the
   client's name, kept in `store_commands.channel` and `client`, on the request line (`channel`,
   `client`, `query`, `tool`, `dryRun`) and in `backend.mjs commands` and `find`. A 2026-07-28 MCP
@@ -489,9 +494,106 @@ through the agent channel.
   `store_limits` (shared by instances; `limit.ts`), on `/api/mcp` and on named queries and dry
   runs over REST: 120 for a person, 30 for an address (kept as a hash, taken as the host vouches
   for it: `x-real-ip` on Vercel; elsewhere every anonymous caller shares one count).
-- **Identity.** The person is the session cookie's for now. `Authorization: Bearer` goes to
-  `agentGrantOf`, which answers nobody until OAuth for agents (package 6) fills it; a bearer
-  request never falls back to the cookie beside it.
+- **Identity.** On `/api/mcp`, `Authorization: Bearer` goes to `agentGrantOf`
+  (`channel.ts`): the person behind an active OAuth access token, its client and its scopes. A
+  bearer request never falls back to the cookie beside it. Without either, `/api/mcp` answers
+  401 with the challenge below whenever sign-in is configured (it used to offer the two public
+  tools to anyone; a connector only starts its sign-in on a real 401). Without sign-in
+  configured, the anonymous public tools stay.
+- **OAuth for agents** (`apps/api/src/oauth.ts`, `oauth-http.ts`; decided 2026-12-08). The API
+  is an OAuth 2.1 authorization server for its own MCP endpoint, as the MCP authorization
+  specification (2026-07-28) asks, with Better Auth's provider
+  (`@better-auth/oauth-provider`, and `@better-auth/cimd`), pinned exactly; no token crypto of
+  our own.
+  - **Issuer and addresses.** The issuer is `AUTH_URL` + `/api/auth` (the web origin: sign-in
+    and consent are its pages, its cookie is first-party there, and the person sees that address
+    when they allow a connector). A connector's user types `<site>/api/mcp`. The API's own
+    address works too when `API_PUBLIC_URL` is set: its `/api/mcp` is a second resource
+    identifier, sends the person to the same pages, and gets tokens for that address only.
+    Metadata: `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728) and
+    `/.well-known/oauth-authorization-server/api/auth` (RFC 8414), on both origins (the web app
+    passes `/.well-known/*` on); the bare paths answer too, for older clients.
+  - **Discovery.** `/api/mcp` without a good token answers 401 with
+    `WWW-Authenticate: Bearer resource_metadata="...", scope="read write"`; a token that lacks a
+    scope a call needs gets 403 `insufficient_scope` naming the scopes to ask for (step-up):
+    what the grant has, what the call lacks, and `offline_access` when the grant had it, so a
+    client asking for exactly those keeps its refresh token.
+  - **Clients.** A Client ID Metadata Document (an `https` URL as `client_id`; what the
+    specification prefers and what Claude and ChatGPT try first), fetched by the provider with
+    private addresses refused and no redirect followed; or dynamic registration (RFC 7591,
+    deprecated by the specification, kept for older clients). PKCE (S256) is required of both.
+    A metadata document's client is public; a registered one is public only when it asks for
+    `token_endpoint_auth_method: none`, else the provider issues it a secret and it
+    authenticates with `client_secret_basic` (the default of RFC 7591), PKCE still required.
+    New clients are bounded: 30 registrations an hour per address (`store_limits`); 20 unknown
+    metadata documents an hour per address of the browser that brings them (a request with no
+    address is not counted), and 50 clients made in a day from one host's documents (counted
+    from the client rows, which only a valid document on that host creates, so nobody else
+    can spend a real connector's budget). Fetching again for a known client is not counted. Nothing counts everyone together as a limit (anyone could spend it and shut every
+    connector out): the hour's total of registrations is logged instead, one `warn` line
+    `oauth.registrations` each time it passes a multiple of 600 (docs/operations.md).
+  - **Sweep.** A client of either kind that nobody consented to and that holds no token is
+    deleted a day after it was made; access and refresh tokens a day after they expire (a
+    rotated or revoked refresh token is kept until then, so its replay still revokes the
+    family). At most 1000 rows a table a run, at most once a minute across every instance (the
+    first OAuth request of a minute, counted in `store_limits`), run on registration,
+    authorize and the token endpoint, whatever the registrations do. There is no worker yet:
+    when there is one, this is its job (every few minutes) and the call on requests goes.
+    A failure is an `error` line `oauth.sweep` and never fails the request.
+  - **Tokens.** Opaque, stored hashed (`auth_oauth_access_token`, `auth_oauth_refresh_token`),
+    prefixed `ag_at_` and `ag_rt_` for secret scanners; access for an hour; checked on every call
+    by hash, so revoking is immediate. A token must name this API's MCP endpoint as its audience
+    (RFC 8707 `resource`). An authorize request without `resource` is refused at once (400
+    `invalid_target`), so no token naming nothing is issued and a client cannot loop through
+    sign-in; a token for the other address is 401 `invalid_token`. Refresh tokens rotate; a rotated one used
+    again revokes the family. Only `offline_access` gets a refresh token. A token is tied to
+    the browser session it was given from: when that session ends (signing out at `/sair`, or
+    "Encerrar" in the device list, which deletes the session itself and so ends the tokens
+    first: `endAgentTokens` in `account.ts`), its access tokens end with it. Without
+    `offline_access` that is the end of the grant's use until the person is back. With it, the
+    refresh token outlives the session and the client keeps working until the person
+    disconnects it, or 30 days without use. A player moving to another account (`--rebind`)
+    takes every grant of the account it left with it.
+  - **Scopes**, from `command-docs.ts`'s flags: `read` (named queries, `find_commands`,
+    `describe_command`, `preview_command` of a plain command), `write` (commands that need no
+    confirmation, and the pelada-day tools), `sensitive` (commands flagged money, trust or
+    destructive, still each behind its dry-run confirmation; `preview_command` of one needs it
+    too, so no confirmation is ever handed to a client that may not spend it). `offline_access`:
+    a refresh token. Enforced twice: by the tool before it runs (403 `insufficient_scope`, or a
+    tool error naming the missing scope) and inside `applyCommand` by the command's flags. A
+    connector first asks for `read write`; `sensitive` comes by step-up when a call needs it,
+    and the person sees it as its own switch, with a warning. Asked for in a first request it
+    starts off; asked for in a step-up (the account already allowed this client, and the
+    client now asks for more; the page cannot know why, though a step-up challenge is the
+    usual cause) everything asked starts on, with a line saying the assistant already
+    connected now asks for more and that what it asked is on, so Allow grants what was asked
+    and the call is not challenged again. The person can still turn each off. The owner's to
+    confirm (Status).
+  - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
+    a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
+    grant made before an account became a minor's stops too. Guests may grant; the agent then
+    has exactly their role's permissions. Both are the owner's to confirm (Status).
+  - **Consent** at `/conectar` (web, real build only): who asks (the client's name, and the
+    host that vouches for it when its id is a metadata document's address; "not verified"
+    otherwise), where the person goes back to (only a registered redirect), what it may do, and
+    which account. The answer is a `POST` from that page only (Origin checked like
+    `account.ts`), bound to the signed-in person and to the provider's signed copy of the
+    request. Not signed in: `/conectar/entrar` keeps the request in a cookie of its own and
+    sends the person through `/entrar`, then back to authorize. `/conectar` and the `/entrar`
+    pages answer `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`
+    (route `headers`, `noFraming`): never framed by another site. Not reachable today (the
+    cookie is `SameSite=Lax`, so a framed page is signed out); defence in depth.
+  - **Taking it back.** `/entrar` lists the connected assistants; "Desconectar" deletes the
+    consent and every token the client holds for that account. The client can also revoke its
+    own tokens (RFC 7009).
+  - **The web app passes on** `/.well-known/oauth-protected-resource*` and
+    `/.well-known/oauth-authorization-server*` only, and only when it has an API; anything else
+    there is a 404, as before (the prototype included).
+  - **Shut.** The provider's OpenID Connect parts (`openid`, `userinfo`, `id_token`,
+    end-session), introspection, and its client and consent management endpoints are disabled
+    (`unusedOauthPaths`); nothing here needs them.
+  - **Logged.** The command log keeps channel `agent` and the client as the person saw it named
+    (its name and host); request lines never carry a token, a code or a verifier.
 
 ## Work packages
 
@@ -568,7 +670,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `AUTH_SECRET` | API | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
-| `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
+| `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, it is the OAuth issuer for agents (`AUTH_URL/api/auth`), its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
+| `API_PUBLIC_URL` | API | The API's own public origin, when connectors may be given it directly (`https://api.example.com`). Set = its `/api/mcp` is a second address tokens may be issued for ("Agents", OAuth). Unset = connectors use `AUTH_URL`'s `/api/mcp` only. |
 | `AUTH_TRUSTED_ORIGINS` | API | More origins, comma-separated, whose pages may write to `/api/auth` and `/api/account`. `AUTH_URL`'s origin is always trusted. |
 | `AUTH_EMAILS_PER_HOUR`, `AUTH_EMAILS_PER_DAY` | API | The most sign-in emails the deployment sends in an hour and in a day, to every address together: `500` and `2000` unless set. Past it every ask gets the same answer as before and nothing is sent; a `warn` line `auth.emailCap` says so. Each address alone: 1 a minute, 5 an hour, 10 a day. |
 | `AUTH_COOKIE_DOMAIN` | API | A domain to share the session cookie across subdomains. Unset = the cookie stays on the host that set it. |
@@ -1453,6 +1556,121 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   Vercel projects, the GitHub workflows, Google sign-in, Resend, a real agent connector, and
   the merged build on Neon `dev`. Next: the owner's switch-over steps, then OAuth for agents
   and package 7.
+
+- 2026-12-08: **OAuth for agents** (branch `claude/backend-oauth-agents-a460e3`, from
+  `6a1a46e`; "Agents" has the design). Better Auth's provider 1.7.29 with `@better-auth/cimd`,
+  pinned exactly (with `@better-auth/utils` 0.5.1, so one `@better-auth/core` resolves).
+  - **Built.** `oauth.ts` (the provider's options, the scopes, a server-only token check),
+    `oauth-http.ts` (the two metadata documents, the challenge, limits, who may consent),
+    `agentGrantOf` and the agent channel with client and scopes (`channel.ts`), scopes checked
+    in `mcp.ts` and again in `applyCommand` (`agent.ts`), the connected list, revoke and the
+    sign-in bridge (`account.ts`), seven `auth_oauth_*` tables in `auth-schema.ts` and one
+    migration (`20261208060028_oauth_agents`, additive). Web: `/conectar` (consent),
+    `/conectar/entrar` and `/.well-known/*` (passed on), the list on `/entrar`.
+  - **`transfer.ts`**, the only store-side file touched: `exportFormat` 3; an account record
+    carries `grants` (its consents, each with its client's row; never a token), imported with
+    `json_populate_recordset` and `ON CONFLICT DO NOTHING`, a consent always given to the
+    account it came with. `store.ts` and `schema.ts` are untouched.
+  - **Found on the way.** The web app's forward is a server `fetch`, which says
+    `sec-fetch-mode: cors`, so the provider answered a person's browser with JSON instead of a
+    redirect; an authorize `GET` now reaches it without that header (`handedOn`). And Better
+    Auth's Drizzle adapter writes JSON text into `jsonb`, which the `postgres` driver encoded a
+    second time (a JSON string in the column, so registration failed on Neon while PGlite
+    passed): the columns are a `jsonb` type written as `($1::text)::jsonb`.
+  - **Seen.** A script (a stand-in MCP client: the SDK's own discovery, DCR, PKCE and
+    `finishAuth`, plus raw HTTP for the refusals), 65 checks, on production builds of both
+    apps (`build:development` for the API, which logs emailed links), on the code of this
+    commit: through the web origin and directly at the API on PGlite, and through the web
+    origin on a Neon child of `dev` (cut, migrated, seeded, deleted), 65 of 65 each. An
+    earlier version of the script (54 checks, before the step-up and sign-out cases) also
+    passed directly on Neon. It covers discovery (401 and its challenge, both
+    metadata documents, no OpenID discovery); registration; a signed-out person sent through
+    `/entrar` and brought back; consent learning who asks, refusing an unregistered return
+    address, a foreign or missing Origin, no session, a tampered query; the code for a token
+    with `iss`; a spent code refused and its tokens revoked; tools listed, a read and a write
+    applied (logged as channel `agent` with the client); a sensitive command and its preview
+    403 `insufficient_scope`; a bearer on `/api/v1` signing nobody in; a token refused at the
+    other address; refresh rotation, a replayed refresh revoking the family; a read-only
+    grant refusing a write; the person listing and disconnecting, the next call 401
+    `invalid_token`, its refresh refused; RFC 7009 revocation by the client; a token without
+    `resource` refused; a foreign `resource`, a wrong or foreign redirect URI and a missing
+    PKCE refused; a loopback redirect on another port accepted; step-up (asking again with
+    `sensitive` shows consent again; the preview then gives a confirmation; `run_command` is
+    refused without it and applied with it; still one grant row; disconnecting ends every
+    token and the next request needs a new yes); signing out at `/sair` without
+    `offline_access` ending the token, with it ending the access token while the refresh
+    token still works, and the same for "Encerrar" in the device list (which first left the
+    access token alive: found by this case, fixed); a minor refused; registration capped. Export, import into an empty store, export again: the same grants. No token,
+    code or verifier in any log line. In the browser pane: a connection request signed out,
+    the email link, a name, back on `/conectar` (360, 768 and 1920; 1280 again on the final
+    build, `sensitive` off by default), the list on `/entrar` at 1280 and 360, disconnecting
+    emptying it.
+  - **Never run.** A real Claude or ChatGPT connector (needs a deploy); a Client ID Metadata
+    Document (the provider refuses private addresses, so only a public `https` client can
+    try it); `API_PUBLIC_URL` on Vercel; the Allow button's last step (it sends the browser to
+    the client's address; the script proved the request it makes).
+  - **For the owner to confirm.** No agent grants for a minor's account (refused at consent
+    and on every call); guests may grant, with their role's permissions; `sensitive` is a
+    scope of its own, asked for by step-up, off on a first request's consent page until the
+    person turns it on but on (with a line saying so) when an already connected client asks
+    for more (review fixes, below), and still needs each action's confirmation;
+    anonymous `/api/mcp` now answers 401 when sign-in is configured (the two public tools are
+    no longer offered without a person); `offline_access` lets a grant outlive the browser
+    session (30 days unused); an unverified client's name is shown as it gave it, beside the
+    host it returns to.
+  - `pnpm db:check`: Drizzle "Everything's fine"; the shape check passes against this
+    branch's base and fails against today's `main`, whose `rowShape.reads` moved to 2 after
+    this branch was cut (wave 18): it passes once this branch takes `main` in.
+    `git merge-tree` with `main`: no conflict; `main` added no migration and did not touch
+    `transfer.ts`, so `exportFormat` 3 is free.
+  - **Review fixes** (an independent review of `80a9732..32f9319`; one important finding, six
+    minor, each checked against the code first; all held):
+    - Registration had a total over everyone (600 an hour, 3000 a day) that anyone could fill
+      and so shut every connector out. Now counted per address only; the total is a logged
+      line (`oauth.registrations`), not a wall.
+    - Nothing deleted spent tokens, unused clients went only on one registration in ten, and
+      clients made from metadata documents (an anonymous authorize can make one) were outside
+      every cap. Now: a sweep at most once a minute on OAuth traffic (the worker's job once
+      there is one), an index on `auth_oauth_refresh_token.expires_at` (added to this branch's
+      one migration, still unmerged: the migrator records a migration by its file's hash, so a
+      database that applied the old bytes, none kept, must be made again), and new
+      metadata-document clients bounded per address and by the clients made per host. The connected list's "last used" also reads refresh tokens, since spent access
+      tokens now go.
+    - Step-up lost `offline_access` (the grant's scopes were filtered to the three agent
+      scopes) and could loop (`sensitive` started off on the consent page). The challenge keeps
+      `offline_access` when the grant had it; the agent-request answer gains `granted` (what
+      this account already allowed the client), and on a step-up the page starts what was asked
+      on and says so (the page cannot know a call needed it: any connected client may ask
+      again for more). This changes a default near money and trust: the owner's to confirm.
+    - An authorize request without `resource` got a token naming nothing, then a 401 challenge
+      at `/api/mcp`, so the client looped through sign-in. Refused at authorize now (400
+      `invalid_target`). That closes it for every token: the code exchange falls back to the
+      authorize request's `resource` and a refresh to its token's (the provider's
+      `checkVerificationValue` and refresh grant).
+    - Import inserted a client with its `user_id`, which may name an account in a later page:
+      the foreign key would abort the import. Imported without it (null; no way this app
+      registers sets it).
+    - `frame-ancestors 'none'` and `X-Frame-Options: DENY` on `/conectar` and `/entrar`.
+    - This document said OAuth for agents was open, that `agentGrantOf` answered nobody, and
+      that both ways to register made public clients.
+    - `main` merged in (`afcbff2`: wave 18 and 19, the dev-server fix in
+      `apps/web/vite/server-bytes.ts`, the workflow fixes): no conflict.
+    - **Seen.** `pnpm check` passes; `pnpm db:check` is fine and its shape check now passes
+      against `main`; `pnpm db:generate` finds no change (the migration's snapshot matches the
+      schema). The proof script, 66 checks, on a fresh PGlite store with a development build
+      of the API alone (`AUTH_URL` its own address; the two web routes it meets,
+      `/conectar/entrar` and `/sair`, mapped to the API endpoints they forward to): 66 of 66,
+      among them the step-up challenge keeping `offline_access`, the consent page learning
+      what was already granted, and authorize without `resource` answering 400
+      `invalid_target`. No error line, no token in the log. The sweep, with the API stopped,
+      every token aged past expiry and every client two days back, then one token request in
+      a fresh minute: 5 access and 6 refresh tokens and 24 unconsented clients deleted, the 6
+      consented clients and their consents kept.
+    - **Not run.** The web app (so the `frame-ancestors` headers and the step-up notice on
+      `/conectar` have not been seen in a browser; the route `headers` are applied to
+      client-only matches, by the router's code); a real metadata document (private addresses
+      are refused, so the new gate has not been hit); the `oauth.registrations` line (600 an
+      hour); an import whose client's owner comes in a later page; Neon.
 
 ## Running it locally
 

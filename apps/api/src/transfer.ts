@@ -12,8 +12,9 @@ import { rowShape, writeLock } from './store'
  *
  * What is in it: every row that exists (as the exact text stored), the command
  * log, the uploaded files, the sign-in sessions (hashes only), the accounts
- * (each with the player it is and the ids of its ways in: Google's subject,
- * an OIDC provider's), which row upgrades ran, and the store's head, shape
+ * (each with the player it is, the ids of its ways in: Google's subject,
+ * an OIDC provider's, and the agents it allowed, each with the OAuth client
+ * it allowed; never a token), which row upgrades ran, and the store's head, shape
  * and migrations. What is not: rows that were removed, the change feed,
  * `store_events` (30 days of diagnostics, about a deployment and not about
  * anyone's data), Better Auth's sessions and pending links (everyone signs in
@@ -26,9 +27,9 @@ import { rowShape, writeLock } from './store'
 
 /**
  * Bump when a record's fields change in a way an older `import` cannot read,
- * or when it holds records an older one would skip. 2: accounts.
+ * or when it holds records an older one would skip. 2: accounts. 3: agents' grants.
  */
-export const exportFormat = 2
+export const exportFormat = 3
 
 const pageSize = 500
 
@@ -55,7 +56,11 @@ async function accountsAfter(tx: Queryable, after: string): Promise<Row[]> {
             COALESCE((SELECT json_agg(json_build_object(
                         'id', a.id, 'accountId', a.account_id, 'providerId', a.provider_id,
                         'createdAt', a.created_at, 'updatedAt', a.updated_at) ORDER BY a.id)
-                      FROM auth_account a WHERE a.user_id = u.id), '[]'::json)::text AS providers
+                      FROM auth_account a WHERE a.user_id = u.id), '[]'::json)::text AS providers,
+            COALESCE((SELECT json_agg(json_build_object('consent', row_to_json(g), 'client', row_to_json(c))
+                        ORDER BY g.id)
+                      FROM auth_oauth_consent g JOIN auth_oauth_client c ON c.client_id = g.client_id
+                      WHERE g.user_id = u.id), '[]'::json)::text AS grants
      FROM auth_user u WHERE u.id > $1 ORDER BY u.id LIMIT $2::integer`,
     [after, pageSize],
   )
@@ -186,6 +191,7 @@ export async function exportPart(
         updatedAt: iso(record.updated_at),
         playerId: textOrNull(record, 'player_id'),
         providers: z.array(ProviderAccount).parse(JSON.parse(text(record, 'providers'))),
+        grants: z.array(Grant).parse(JSON.parse(text(record, 'grants'))),
       }))
       const final = records.at(-1)
       if (final) last = text(final, 'id')
@@ -221,6 +227,17 @@ const ProviderAccount = z.object({
   providerId: z.string().min(1),
   createdAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString()),
   updatedAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString()),
+})
+
+/**
+ * An agent's grant (`oauth.ts`): the consent row and the OAuth client it is
+ * to, each as its table holds it (a client secret only as its hash). Tokens
+ * stay behind: a restored grant gets new ones at the connector's next
+ * sign-in, without asking the person again.
+ */
+const Grant = z.object({
+  consent: z.looseObject({ client_id: z.string().min(1) }),
+  client: z.looseObject({ client_id: z.string().min(1) }),
 })
 
 const Meta = z.object({
@@ -270,6 +287,8 @@ const Account = z.object({
   updatedAt: z.iso.datetime(),
   playerId: z.string().nullable(),
   providers: z.array(ProviderAccount).max(20),
+  /* Absent from an export of format 2. */
+  grants: z.array(Grant).max(100).default([]),
 })
 
 export const ImportBody = z.discriminatedUnion('part', [
@@ -472,6 +491,31 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
           account.providers.map((provider) => ({ ...provider, userId: account.id })),
         ),
       )
+      /* The clients first (a grant points at one), each column as it was; a grant is always its account's. */
+      const grants = body.records.flatMap((account) =>
+        account.grants
+          .filter((grant) => grant.consent.client_id === grant.client.client_id)
+          .map((grant) => ({ ...grant, consent: { ...grant.consent, user_id: account.id } })),
+      )
+      if (grants.length > 0) {
+        await tx.query(
+          `INSERT INTO auth_oauth_client
+           SELECT * FROM json_populate_recordset(null::auth_oauth_client, ($1::text)::json)
+           ON CONFLICT DO NOTHING`,
+          /*
+           * Without its owner: `user_id` is the account that registered it
+           * while signed in (none of the ways this app registers), and that
+           * account may come in a later page, which would break the key.
+           */
+          [JSON.stringify(grants.map((grant) => ({ ...grant.client, user_id: null })))],
+        )
+        await tx.query(
+          `INSERT INTO auth_oauth_consent
+           SELECT * FROM json_populate_recordset(null::auth_oauth_consent, ($1::text)::json)
+           ON CONFLICT DO NOTHING`,
+          [JSON.stringify(grants.map((grant) => grant.consent))],
+        )
+      }
       return { stored: body.records.length }
     }
     readable(body.meta)

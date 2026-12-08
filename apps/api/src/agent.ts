@@ -9,6 +9,7 @@ import {
 } from '@repo/domain'
 import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { type Channel } from './channel'
+import { type AgentScope } from './oauth'
 import { checkConfirmation, confirmationAdvice, issueConfirmation } from './confirm'
 import { EffectChanged, effectDigest, execute, preview, read, type Effect } from './store'
 
@@ -60,17 +61,23 @@ async function moneyFor(money: Effect['money'], actor: string | null): Promise<E
   return result
 }
 
-/** A dry run, and for a command that needs one and was accepted, a confirmation. */
+/**
+ * A dry run, and for a command that needs one and was accepted, a
+ * confirmation: not for an agent whose grant lacks `sensitive`, which could
+ * not spend it (`applyCommand`).
+ */
 export async function dryRun(
   name: string,
   body: unknown,
   actor: string | null,
+  scopes?: readonly AgentScope[],
 ): Promise<CommandPreview> {
   const envelope = CommandEnvelope.safeParse(body)
   const result = await preview(name, body, actor, envelope.success ? envelope.data.commandId : '')
   if (!result.accepted) return result
   const issued =
     actor !== null &&
+    (scopes === undefined || scopes.includes('sensitive')) &&
     isCommand(name) &&
     needsConfirmation(name, envelope.success ? envelope.data.input : undefined)
       ? issueConfirmation(actor, name, body, effectDigest(result.effect), Date.now())
@@ -103,6 +110,19 @@ export async function applyCommand(
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
+  if (channel.kind === 'agent' && channel.scopes !== undefined && isCommand(name)) {
+    /* Within the grant the person allowed (`oauth.ts`), before anything else is looked at. */
+    const needed = needsConfirmation(name, envelope.success ? envelope.data.input : undefined)
+      ? 'sensitive'
+      : 'write'
+    if (!channel.scopes.includes(needed)) {
+      return refused(
+        403,
+        'forbidden',
+        `This connection was not allowed to do this (it needs: ${needed}). The person can allow it by connecting the app again.`,
+      )
+    }
+  }
   if (
     channel.kind !== 'agent' ||
     !isCommand(name) ||

@@ -77,7 +77,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing |
+| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
 | `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/api/account/landing` (what `/entrar/pronto` passes on), `/api/account/sign-out` (`/sair`); anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
@@ -469,6 +469,19 @@ is on it (the web app passes `/api/auth/*` on to the API).
 6. **Check it** on a preview first, then production: `/entrar` shows the ways set; ask for a
    link, open it from the email, say a name; sign out at `/sair`. The request lines show
    `signIn` and `provider`, never the address.
+
+7. **Assistants (OAuth for agents)** need nothing more than the above: `AUTH_SECRET` and
+   `AUTH_URL`. A person adds a connector in Claude or ChatGPT with the server address
+   `<site>/api/mcp`; the connector finds the rest (`docs/backend.md`, "Agents"), sends them to
+   `<site>/conectar` to allow it, and they can disconnect it at `<site>/entrar`. Optional:
+   `API_PUBLIC_URL` (the API's own address) lets a connector be given the API directly as well.
+   The tokens live in the auth tables; an export carries the grants (clients and consents), never
+   a token, so after an import every connector asks the person again. To cut every agent off at
+   once: `DELETE FROM auth_oauth_access_token; DELETE FROM auth_oauth_refresh_token;` (the
+   consents stay, so a connector asks again and gets through without a new yes; delete
+   `auth_oauth_consent` too to make everyone allow again). Check it: connect a real connector
+   on a preview (never tried before a deploy), call a tool, disconnect it at `/entrar`, and see
+   the next call refused. Request lines show `channel: agent` and the client.
 
 Decisions that are the owner's: the sending domain; whether Google is offered on previews;
 accounts for children under 12 (sign-up asks the birth date and refuses them today, since a

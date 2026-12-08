@@ -4,6 +4,7 @@ import { pageHead } from '@/lib/head'
 import { Claim } from './-passo/claim'
 import { Confirm } from './-passo/confirm'
 import { Profile } from './-passo/profile'
+import { noFraming } from './-shared/no-framing'
 
 /*
  * The steps after `/entrar`: confirming an emailed link (`confirmar`), saying
@@ -24,6 +25,7 @@ export const Route = createFileRoute('/entrar/$passo')({
     if (!['confirmar', 'perfil', 'vincular'].includes(params.passo)) throw notFound()
   },
   head: ({ params }) => pageHead({ title: titleOf(params.passo), hidden: true }),
+  headers: noFraming,
   ssr: false,
   component: Step,
 })

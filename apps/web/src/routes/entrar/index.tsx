@@ -15,7 +15,9 @@ import {
 } from './-shared/account-api'
 import { Frame, Notice } from './-shared/frame'
 import { SignInSearch } from './-shared/search'
+import { Agents } from './-index/agents'
 import { Sessions } from './-index/sessions'
+import { noFraming } from './-shared/no-framing'
 
 /*
  * Signing in (a build with the real API). An email address gets a link;
@@ -30,6 +32,7 @@ export const Route = createFileRoute('/entrar/')({
     if (prototypeEnabled) throw redirect({ to: '/app' })
   },
   head: () => pageHead({ title: 'meta.signIn.title', hidden: true }),
+  headers: noFraming,
   ssr: false,
   component: SignIn,
 })
@@ -94,6 +97,7 @@ function SignedIn() {
         </a>
       </div>
       <Sessions />
+      <Agents />
     </Frame>
   )
 }

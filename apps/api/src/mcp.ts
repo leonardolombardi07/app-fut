@@ -23,11 +23,13 @@ import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { z } from 'zod'
 import { applyCommand, dryRun, runQuery } from './agent'
 import { buildCommit } from './build'
-import { agentCallerOf, clientLabel, type Channel } from './channel'
+import { agentCallerOf, clientLabel, type AgentGrant, type Channel } from './channel'
 import { currentRequest, note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
 import { overLimit } from './limit'
+import { type AgentScope } from './oauth'
+import { agentsSignIn, challenge, challengeScopes } from './oauth-http'
 import { NotConfigured, database } from './sql'
 import { Importing, Outdated } from './store'
 
@@ -49,9 +51,11 @@ import { Importing, Outdated } from './store'
  * A command that concerns money or trust, or takes something away, is
  * applied only with the confirmation its dry run returned (`confirm.ts`).
  *
- * The person is the session cookie's for now; a bearer credential (OAuth,
- * later) goes through `agentCallerOf`. Without a person only the public
- * queries are offered.
+ * The person is an OAuth access token's (`oauth.ts`), with the scopes its
+ * grant allows, or the session cookie's for a page of this app. Without
+ * either, the answer is 401 with a challenge that sends a connector through
+ * sign-in and consent; only where sign-in is not configured are the public
+ * queries offered to nobody, as before.
  */
 
 const serverVersion = buildCommit
@@ -67,6 +71,47 @@ const directCommands = [
   'recordGoal',
   'finishMatch',
 ] as const satisfies readonly CommandName[]
+
+/**
+ * What a tool call needs of a grant: `read` to look, `write` to apply a
+ * command that needs no confirmation, `sensitive` for one flagged money,
+ * trust or destructive (still behind its dry-run confirmation). Judged by the
+ * command and its input, not by the tool: `run_command` reaches them all.
+ */
+function scopesFor(tool: string, args: unknown): AgentScope[] {
+  function field(key: string): unknown {
+    return typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined
+  }
+  const named = field('name')
+  const flagged =
+    typeof named === 'string' && isCommand(named) && needsConfirmation(named, field('input'))
+  if (tool === 'run_command') return flagged ? ['sensitive'] : ['write']
+  if (tool === 'preview_command') return flagged ? ['read', 'sensitive'] : ['read']
+  if (tool === 'create_session' || (directCommands as readonly string[]).includes(camel(tool))) {
+    return ['write']
+  }
+  return ['read']
+}
+
+function camel(name: string): string {
+  return name.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase())
+}
+
+/** What a grant lacks for a tool call: empty when the call is within it, or there is no grant. */
+function missingScopes(grant: AgentGrant | null, tool: string, args: unknown): AgentScope[] {
+  if (grant === null) return []
+  return scopesFor(tool, args).filter((scope) => !grant.scopes.includes(scope))
+}
+
+/** The tool call a JSON-RPC body asks for, if it is one. */
+function toolCallOf(body: unknown): { tool: string; args: unknown } | null {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null
+  if (Reflect.get(body, 'method') !== 'tools/call') return null
+  const params: unknown = Reflect.get(body, 'params')
+  if (typeof params !== 'object' || params === null) return null
+  const tool: unknown = Reflect.get(params, 'name')
+  return typeof tool === 'string' ? { tool, args: Reflect.get(params, 'arguments') } : null
+}
 
 const instructions = `This server runs football groups (peladas: pickup games) and championships for the signed-in person, with exactly that person's permissions.
 Start with who_am_i: its groupId values are what most tools need. Ids of anything new are made by the caller: pass a fresh UUID.
@@ -210,16 +255,33 @@ function guarded<Args>(
   }
 }
 
-/** The server for one request, for `actor` (or nobody). */
-function serverFor(request: Request, actor: string | null): McpServer {
+/** A call outside what the person allowed this connection: refused, and said how to widen it. */
+function outsideGrant(missing: readonly AgentScope[]): CallToolResult {
+  return failed({
+    code: 'forbidden',
+    message: `This connection was not allowed to do this (it needs: ${missing.join(', ')}). The person can allow it by connecting the app again and saying yes to it; do not retry as is.`,
+  })
+}
+
+/** The server for one request, for `actor` (or nobody), within `grant` when a token brought one. */
+function serverFor(request: Request, actor: string | null, grant: AgentGrant | null): McpServer {
   const server = new McpServer(
     { name: 'app-fut', version: serverVersion },
     { instructions, capabilities: { tools: {} } },
   )
   function channel(ctx: ServerContext): Channel {
+    if (grant !== null) {
+      note({ channel: 'agent', client: grant.client })
+      return { kind: 'agent', client: grant.client, scopes: grant.scopes }
+    }
     const client = clientOf(ctx, request)
     note({ channel: 'agent', client })
     return { kind: 'agent', client }
+  }
+  /** The grant's answer for a tool call: a refusal, or `undefined` to go on. */
+  function outside(tool: string, args: unknown): CallToolResult | undefined {
+    const missing = missingScopes(grant, tool, args)
+    return missing.length === 0 ? undefined : outsideGrant(missing)
   }
 
   const offered = (actor === null ? publicQueryNames : queryNames).filter(isAgentQuery)
@@ -235,7 +297,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       guarded(async (input: unknown, ctx: ServerContext) => {
         channel(ctx)
         note({ tool: snake(name), query: name })
-        return fromQuery(await runQuery(name, input, actor))
+        return outside(snake(name), input) ?? fromQuery(await runQuery(name, input, actor))
       }),
     )
   }
@@ -255,6 +317,8 @@ function serverFor(request: Request, actor: string | null): McpServer {
     guarded((input: { text?: string | undefined; limit: number }, ctx: ServerContext) => {
       channel(ctx)
       note({ tool: 'find_commands' })
+      const refused = outside('find_commands', input)
+      if (refused !== undefined) return Promise.resolve(refused)
       const words = (input.text ?? '').toLowerCase().split(/\s+/).filter(Boolean)
       const found = commandNames
         .map((name) => {
@@ -287,6 +351,8 @@ function serverFor(request: Request, actor: string | null): McpServer {
     guarded((input: { name: string }, ctx: ServerContext) => {
       channel(ctx)
       note({ tool: 'describe_command' })
+      const refused = outside('describe_command', input)
+      if (refused !== undefined) return Promise.resolve(refused)
       if (!isCommand(input.name)) return Promise.resolve(unknownCommand(input.name))
       const spec = commands[input.name]
       return Promise.resolve(
@@ -313,8 +379,15 @@ function serverFor(request: Request, actor: string | null): McpServer {
       channel(ctx)
       note({ tool: 'preview_command', command: input.name, dryRun: true })
       if (!isCommand(input.name)) return unknownCommand(input.name)
+      const refused = outside('preview_command', input)
+      if (refused !== undefined) return refused
       const commandId = input.commandId ?? randomUUID()
-      const preview = await dryRun(input.name, { commandId, input: input.input }, actor)
+      const preview = await dryRun(
+        input.name,
+        { commandId, input: input.input },
+        actor,
+        grant?.scopes,
+      )
       if (!preview.accepted) return failed(preview.error)
       return ok({ commandId, ...preview })
     }),
@@ -347,6 +420,8 @@ function serverFor(request: Request, actor: string | null): McpServer {
         const commandId = input.commandId ?? randomUUID()
         note({ tool: 'run_command', command: input.name, commandId, durable: true })
         if (!isCommand(input.name)) return unknownCommand(input.name)
+        const refused = outside('run_command', input)
+        if (refused !== undefined) return refused
         const body = { commandId, input: input.input }
         return fromCommand(
           await applyCommand(input.name, body, actor, null, via, input.confirmation),
@@ -373,6 +448,8 @@ function serverFor(request: Request, actor: string | null): McpServer {
           const via = channel(ctx)
           const commandId = call.commandId ?? randomUUID()
           note({ tool: snake(name), command: name, commandId, durable: true })
+          const refused = outside(snake(name), call)
+          if (refused !== undefined) return refused
           const body = { commandId, input: call.input }
           return fromCommand(await applyCommand(name, body, actor, null, via, undefined), commandId)
         },
@@ -401,6 +478,8 @@ function serverFor(request: Request, actor: string | null): McpServer {
         const via = channel(ctx)
         const commandId = call.commandId ?? randomUUID()
         note({ tool: 'create_session', command: 'createSession', commandId, durable: true })
+        const refused = outside('create_session', call)
+        if (refused !== undefined) return refused
         const body = { commandId, input: { ...call.input, courtCost: 0 } }
         return fromCommand(
           await applyCommand('createSession', body, actor, null, via, undefined),
@@ -433,6 +512,24 @@ function rpcError(status: number, message: string, headers: Record<string, strin
   )
 }
 
+/** Why a bearer token signs nobody in, for a connector and a log line. Fixed text, no detail. */
+const refusalText = {
+  invalid: 'The access token is not valid: sign in again',
+  audience: 'The access token was not issued for this server',
+  noPlayer: 'The account has not finished signing up in the app',
+  minor: 'This account cannot be used by an agent',
+} as const
+
+/** The request's JSON body, read from a copy: the MCP handler reads the request itself after. */
+async function bodyOf(request: Request): Promise<unknown> {
+  if (request.method !== 'POST') return undefined
+  try {
+    return await request.clone().json()
+  } catch {
+    return undefined
+  }
+}
+
 async function answer(request: Request): Promise<Response> {
   if (!originAllowed(request)) {
     note({ outcome: 'forbidden' })
@@ -440,8 +537,36 @@ async function answer(request: Request): Promise<Response> {
   }
   database()
   await ensureNotBehind()
-  const { actor } = await agentCallerOf(request, 'unknown')
+  const caller = await agentCallerOf(request)
+  if (caller.kind === 'refused') {
+    note({
+      caller: 'anonymous',
+      channel: 'agent',
+      outcome: 'unauthenticated',
+      refusal: caller.reason,
+    })
+    if (caller.reason === 'minor' || caller.reason === 'noPlayer') {
+      /* Not mended by signing in again: no challenge, or a connector would loop through consent. */
+      return rpcError(403, refusalText[caller.reason])
+    }
+    return rpcError(
+      401,
+      refusalText[caller.reason],
+      challenge(request, challengeScopes, {
+        code: 'invalid_token',
+        description: refusalText[caller.reason],
+      }),
+    )
+  }
+  const grant = caller.kind === 'grant' ? caller.grant : null
+  const actor = grant?.actor ?? (caller.kind === 'cookie' ? caller.actor : null)
   note({ actor, caller: actor === null ? 'anonymous' : 'member', channel: 'agent' })
+  if (grant !== null) note({ client: grant.client })
+  if (actor === null && agentsSignIn()) {
+    /* What makes a connector send the person through sign-in (MCP authorization). */
+    note({ outcome: 'unauthenticated' })
+    return rpcError(401, 'Sign-in required', challenge(request, challengeScopes))
+  }
   const wait = await overLimit(request, actor)
   if (wait !== null) {
     note({ outcome: 'limited' })
@@ -449,7 +574,28 @@ async function answer(request: Request): Promise<Response> {
       'retry-after': String(wait),
     })
   }
-  const handler = createMcpHandler(() => serverFor(request, actor), {
+  if (grant !== null) {
+    /* Step-up: a call the grant does not cover is answered 403 with the scopes to ask for. */
+    const call = toolCallOf(await bodyOf(request))
+    const missing = call === null ? [] : missingScopes(grant, call.tool, call.args)
+    if (missing.length > 0) {
+      note({ outcome: 'forbidden', refusal: `Outside the grant: ${missing.join(' ')}` })
+      /* All it has and what it lacks: a client asking for exactly these keeps its refresh token. */
+      const wanted = [
+        ...new Set([...grant.scopes, ...missing]),
+        ...(grant.offline ? ['offline_access' as const] : []),
+      ]
+      return rpcError(
+        403,
+        'This connection was not allowed to do this',
+        challenge(request, wanted, {
+          code: 'insufficient_scope',
+          description: `Needs ${missing.join(' ')}`,
+        }),
+      )
+    }
+  }
+  const handler = createMcpHandler(() => serverFor(request, actor, grant), {
     legacy: 'stateless',
     responseMode: 'json',
   })

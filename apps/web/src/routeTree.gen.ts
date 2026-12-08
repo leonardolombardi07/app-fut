@@ -13,9 +13,12 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as SairRouteImport } from './routes/sair'
+import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
+import { Route as ConectarIndexRouteImport } from './routes/conectar/index'
+import { Route as ConectarEntrarRouteImport } from './routes/conectar/entrar'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as EntrarIndexRouteImport } from './routes/entrar/index'
 import { Route as EntrarPassoRouteImport } from './routes/entrar/$passo'
@@ -106,6 +109,11 @@ const SairRoute = SairRouteImport.update({
   path: '/sair',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
+  id: '/.well-known/$',
+  path: '/.well-known/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
@@ -119,6 +127,16 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const CatalogIndexRoute = CatalogIndexRouteImport.update({
   id: '/catalog/',
   path: '/catalog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConectarIndexRoute = ConectarIndexRouteImport.update({
+  id: '/conectar/',
+  path: '/conectar/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConectarEntrarRoute = ConectarEntrarRouteImport.update({
+  id: '/conectar/entrar',
+  path: '/conectar/entrar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevIndexRoute = DevIndexRouteImport.update({
@@ -519,11 +537,14 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
+  '/conectar/entrar': typeof ConectarEntrarRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
+  '/conectar/': typeof ConectarIndexRoute
   '/dev/': typeof DevIndexRoute
   '/entrar/': typeof EntrarIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
@@ -596,11 +617,14 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
+  '/conectar/entrar': typeof ConectarEntrarRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
+  '/conectar': typeof ConectarIndexRoute
   '/dev': typeof DevIndexRoute
   '/entrar': typeof EntrarIndexRoute
   '/app/descobrir': typeof AppDescobrirIndexRoute
@@ -671,11 +695,14 @@ export interface FileRoutesById {
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
+  '/conectar/entrar': typeof ConectarEntrarRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
+  '/conectar/': typeof ConectarIndexRoute
   '/dev/': typeof DevIndexRoute
   '/entrar/': typeof EntrarIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
@@ -751,11 +778,14 @@ export interface FileRouteTypes {
     | '/app'
     | '/manifest.webmanifest'
     | '/sair'
+    | '/.well-known/$'
     | '/api/$'
+    | '/conectar/entrar'
     | '/entrar/$passo'
     | '/entrar/pronto'
     | '/app/'
     | '/catalog/'
+    | '/conectar/'
     | '/dev/'
     | '/entrar/'
     | '/app/campeonatos/$competitionId'
@@ -828,11 +858,14 @@ export interface FileRouteTypes {
     | '/'
     | '/manifest.webmanifest'
     | '/sair'
+    | '/.well-known/$'
     | '/api/$'
+    | '/conectar/entrar'
     | '/entrar/$passo'
     | '/entrar/pronto'
     | '/app'
     | '/catalog'
+    | '/conectar'
     | '/dev'
     | '/entrar'
     | '/app/descobrir'
@@ -902,11 +935,14 @@ export interface FileRouteTypes {
     | '/app'
     | '/manifest.webmanifest'
     | '/sair'
+    | '/.well-known/$'
     | '/api/$'
+    | '/conectar/entrar'
     | '/entrar/$passo'
     | '/entrar/pronto'
     | '/app/'
     | '/catalog/'
+    | '/conectar/'
     | '/dev/'
     | '/entrar/'
     | '/app/campeonatos/$competitionId'
@@ -981,10 +1017,13 @@ export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   SairRoute: typeof SairRoute
+  DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  ConectarEntrarRoute: typeof ConectarEntrarRoute
   EntrarPassoRoute: typeof EntrarPassoRoute
   EntrarProntoRoute: typeof EntrarProntoRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
+  ConectarIndexRoute: typeof ConectarIndexRoute
   DevIndexRoute: typeof DevIndexRoute
   EntrarIndexRoute: typeof EntrarIndexRoute
   CAddressIndexRoute: typeof CAddressIndexRoute
@@ -1023,6 +1062,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SairRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/$': {
+      id: '/.well-known/$'
+      path: '/.well-known/$'
+      fullPath: '/.well-known/$'
+      preLoaderRoute: typeof DotwellKnownSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/$': {
       id: '/api/$'
       path: '/api/$'
@@ -1042,6 +1088,20 @@ declare module '@tanstack/react-router' {
       path: '/catalog'
       fullPath: '/catalog/'
       preLoaderRoute: typeof CatalogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conectar/': {
+      id: '/conectar/'
+      path: '/conectar'
+      fullPath: '/conectar/'
+      preLoaderRoute: typeof ConectarIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/conectar/entrar': {
+      id: '/conectar/entrar'
+      path: '/conectar/entrar'
+      fullPath: '/conectar/entrar'
+      preLoaderRoute: typeof ConectarEntrarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/': {
@@ -1734,10 +1794,13 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   SairRoute: SairRoute,
+  DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiSplatRoute: ApiSplatRoute,
+  ConectarEntrarRoute: ConectarEntrarRoute,
   EntrarPassoRoute: EntrarPassoRoute,
   EntrarProntoRoute: EntrarProntoRoute,
   CatalogIndexRoute: CatalogIndexRoute,
+  ConectarIndexRoute: ConectarIndexRoute,
   DevIndexRoute: DevIndexRoute,
   EntrarIndexRoute: EntrarIndexRoute,
   CAddressIndexRoute: CAddressIndexRoute,
