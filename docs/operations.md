@@ -385,8 +385,13 @@ production):
 5. `node scripts/backend.mjs verify`: `The same.` (both digests, one snapshot).
 6. Use the app; watch the request lines: `engine: typed`, `attempts` mostly 1, `retried`
    rare, `lockWaitScopesMs` near 0 except for writes to one group at the same moment,
-   no `db.slow`. Health: `engine.behind` 0.
+   `db.slow` only where a write waited on a lock another held. Health: `engine.behind` 0.
 7. Run `verify` again after a day of writes: still `The same.` (the mirror kept up).
+
+Scoped reads are separate from the move: leave `READ_SCOPE` unset until the screens listed in
+`docs/backend.md` ("Typed store", "Reading") read another way. Turning it on (`READ_SCOPE=on`
+on the API project, then a redeploy) needs no data change and is undone by unsetting it; the
+request line then says `reader: member:<groups>` instead of `reader: member`.
 
 Going back while on N: `node scripts/backend.mjs move --back` (`Served from store_rows again.`),
 then `verify` shows the typed side as it was; `move` again later copies afresh. An Instant

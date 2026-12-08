@@ -50,22 +50,27 @@ function lookupIn(db: Db) {
   return (resource: ResourceName, key: string): unknown => db.get(resource, key)
 }
 
-/** A row's group, or null when it belongs to no group or its parent is gone. */
-function groupOfRow(db: Db, resource: ResourceName, row: unknown): string | null {
-  let scope: string
+/** A row's scope, or null when its parent is gone. */
+function scopeOf(db: Db, resource: ResourceName, row: unknown): string | null {
   try {
-    scope = scopeOfRow(resource, row, lookupIn(db))
+    return scopeOfRow(resource, row, lookupIn(db))
   } catch {
     /* A parent that is not there: nobody but the operator sees an orphan. */
     return null
   }
-  return scope.startsWith('g:') ? scope.slice(2) : null
 }
 
-/** Whether a row of a group-owned resource is the reader's to see. */
+/**
+ * Whether a row of a group-owned resource is the reader's to see. An open
+ * championship or league (`k:`, `s:`: no group) is public, so every
+ * signed-in person sees it, as a visitor does through `publicRows`.
+ */
 function seesGroupRow(reader: Reader, db: Db, resource: ResourceName, row: unknown): boolean {
-  const group = groupOfRow(db, resource, row)
-  if (group === null) return false
+  const scope = scopeOf(db, resource, row)
+  if (scope === null) return false
+  if (scope.startsWith('k:') || scope.startsWith('s:')) return true
+  if (!scope.startsWith('g:')) return false
+  const group = scope.slice(2)
   if (resource === 'ties') return reader.ties.has(group)
   return reader.groups.has(group)
 }
@@ -96,6 +101,19 @@ function namedIds(reader: Reader, db: Db): Set<string> {
   return named
 }
 
+/**
+ * Whether the reader sees a person: themself or a member of one of their
+ * groups, found from the memberships alone (a page of avatars asks this once
+ * per photo); else anyone a row they see names.
+ */
+function seesPerson(reader: Reader, db: Db, playerId: string, named: () => Set<string>): boolean {
+  if (playerId === reader.actor) return true
+  for (const membership of db.rows('memberships')) {
+    if (membership.playerId === playerId && reader.groups.has(membership.groupId)) return true
+  }
+  return named().has(playerId)
+}
+
 type Rule = (reader: Reader, db: Db, row: unknown, named: () => Set<string>) => boolean
 
 function fieldOf(row: unknown, name: string): unknown {
@@ -108,9 +126,9 @@ function fieldOf(row: unknown, name: string): unknown {
  * groups or photos is asked for, and at most once per request.
  */
 const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
-  players: (_reader, _db, row, named) => named().has(String(fieldOf(row, 'id'))),
+  players: (reader, db, row, named) => seesPerson(reader, db, String(fieldOf(row, 'id')), named),
   groups: (_reader, _db, row, named) => named().has(String(fieldOf(row, 'id'))),
-  photos: (_reader, _db, row, named) => named().has(String(fieldOf(row, 'playerId'))),
+  photos: (reader, db, row, named) => seesPerson(reader, db, String(fieldOf(row, 'playerId')), named),
   availabilities: (reader, _db, row) => reader.calls || fieldOf(row, 'playerId') === reader.actor,
   groupInvitations: (reader, _db, row) =>
     fieldOf(row, 'playerId') === reader.actor || reader.roster.has(String(fieldOf(row, 'groupId'))),

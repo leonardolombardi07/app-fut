@@ -173,9 +173,12 @@ function groupOf(
   resource: 'sessions' | 'competitions' | 'media',
   id: string | undefined,
 ): string {
-  const group = id === undefined ? undefined : field(lookup(resource, id), 'groupId')
-  if (group === undefined) throw new Error(`No group for ${resource} ${String(id)}`)
-  return `g:${group}`
+  const parent = id === undefined ? undefined : lookup(resource, id)
+  const group = field(parent, 'groupId')
+  if (group !== undefined) return `g:${group}`
+  /* A championship run by no group is a scope of its own. */
+  if (resource === 'competitions' && parent !== undefined && id !== undefined) return `k:${id}`
+  throw new Error(`No group for ${resource} ${String(id)}`)
 }
 
 function contextScope(lookup: Lookup, row: unknown): string {
@@ -197,8 +200,13 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup)
   switch (spec.owner) {
     case 'self':
       return `g:${must(field(row, 'id'), 'id')}`
-    case 'group':
-      return `g:${must(field(row, 'groupId'), 'groupId')}`
+    case 'group': {
+      const group = field(row, 'groupId')
+      /* An open championship or league belongs to no group: it is its own scope. */
+      if (group === undefined && resource === 'competitions') return `k:${must(field(row, 'id'), 'id')}`
+      if (group === undefined && resource === 'series') return `s:${must(field(row, 'id'), 'id')}`
+      return `g:${must(group, 'groupId')}`
+    }
     case 'player':
       return `p:${must(resource === 'players' ? field(row, 'id') : field(row, 'playerId'), 'player')}`
     case 'venue':

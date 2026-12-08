@@ -427,7 +427,8 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   query reads it, and a request that meets the other engine is run again by it.
 - **One table per resource** (39, named after the resources in snake_case: `players`,
   `match_events`, ...). Every one has: `key` (the contract's `rowKey`, primary key), `scope`
-  (`g:<group>`, `p:<player>`, `v:<venue>`, `c:<club>`: whose it is, the lock and read key),
+  (`g:<group>`, `p:<player>`, `v:<venue>`, `c:<club>`, and `k:<competition>` or `s:<series>` for
+  a championship or league with no group: whose it is, the lock and read key),
   `group_id`, `version` (raised by every write), `gone`, and `body` (`jsonb`, the contract's row,
   parsed by the contract's schema before every write). The tombstones of section 8 are columns
   of the five things that can be deleted (`deleted_by`, `deleted_at` on `sessions`,
@@ -511,6 +512,16 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   change of its own (named in "for the owner to confirm").
 - **Scoped reads, in one place** (`scope.ts`), applied to every list (`GET /api/v1/{resource}`),
   every file (`GET files|photos|media/{id}`), and the change feed, for both engines:
+  - **Off in release N, behind `READ_SCOPE=on`.** Lists, files and the change feed are scoped
+    only when the API runs with `READ_SCOPE=on`; unset, they answer as before (every row to any
+    signed-in person) and the request line says `reader: member`. The rules are built and proven
+    (Status, stage 4), but nine web screens still read rows outside the caller's groups through
+    the lists and would go blank: the network feed (`descobrir`), goalkeeper offers
+    (`goleiro`), a public championship opened by a signed-in non-member (`/c/$address`: the
+    public header is sent only when signed out), the invite link (`/i/$inviteId`: `invites` are
+    the group's), network cards, finding a person by code (`people.ts`), a venue's agenda and
+    activity, and a career after leaving a group. Each moves to a named query or a read by id;
+    then `READ_SCOPE=on` in every environment, and the switch goes in a later release.
   - a **signed-in person** sees the rows of the groups they are a member of (`ties` only with
     `ties.view` there); `players` and `groups` that a row they see names (teammates, removed
     members of past matches, an opponent, the group of an open call or of an invitation to
@@ -519,6 +530,8 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
     the agenda and the network need other groups' rows; `availabilities` only their own, or all
     if they may manage calls somewhere; `groupInvitations` their own, or their group's if they
     manage its roster; a file only if they see its row;
+  - an **open championship or league** (no group: scope `k:<competition>` or `s:<series>`) is
+    every signed-in person's, as its public page is a visitor's;
   - a **visitor** sees what `publicRows` gives one public championship, as before;
   - the **operator** reads everything, through `/api/admin` only.
   - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
@@ -620,6 +633,17 @@ and the previous build reads only it. Exactly this goes later:
    needs commands to declare what they read.
 4. The field-level read rules listed under "Reading" stay with the screens for now.
 5. The point of no return is N+1's first write; N+1 should not ship before a week on `typed`.
+6. Scoped reads ship off (`READ_SCOPE`), until the nine screens listed under "Reading" read
+   another way; turning them on before that blanks those screens.
+7. A store set up empty (`backend.mjs setup` on a new preview or production database) starts on
+   `typed`, with nothing to move.
+8. The lock guess leaves people (`p:`) out, so one person's writes to two groups do not queue;
+   a write that does change a person is caught by the check after the run and run again with
+   that scope held.
+9. `search` cuts its list before sorting it, so on either engine which matches it returns past
+   its limit depends on load order. The fix is in `@repo/mocks` `queries.ts` (sort, then cut).
+10. The Neon proof used a fresh database on a child branch of `dev` with the seed, not `dev`'s
+    own data: the move of real data is first run on `dev` (`docs/operations.md`).
 
 ## Agents
 
@@ -647,7 +671,7 @@ through the agent channel.
   which opens the public championship. Accepted: everything it returns is inside the whitelist
   that championship's public page shows anyway. The queries' scoping is the design, not yet a
   boundary: the resource lists (`GET /api/v1/{resource}`) still answer every row to any signed-in
-  caller (package 1's known limit, until package 7). REST:
+  caller unless the API runs with `READ_SCOPE=on` (package 7, "Typed store", "Reading"). REST:
   `POST /api/v1/queries/{name}` with `{ input }`, or `GET` with `?input=<json>`; the typed client
   is `createQueryClient` (apart from `createApiClient`, so the app does not load the schemas).
 - **Dry run.** `POST /api/v1/commands/{name}?dryRun=1` runs the command under the same lock and
@@ -781,6 +805,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
 | `ADMIN_TOKEN` | API, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
 | `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
+| `READ_SCOPE` | API | `on` scopes lists, files and the change feed to what the person may see ("Typed store", "Reading"). Unset = every row to any signed-in person, as before package 7. Off until the screens listed there read another way. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `AUTH_SECRET` | API | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
 | `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
@@ -1691,7 +1716,8 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   engines; ten answers that never sorted (`search`, `groupTies`, `groupOverview`'s
   championships, `playerProfile`'s groups) come in another order, as they already could on
   `rows` (it loads with no order). A stranger and another group's member see no row of the
-  group, no overview, no file (404), and hear of none of its writes; a visitor reads nothing
+  group, no overview, no file (404), and the change feed names them only shared resources
+  (`memberships`, `players`, `venues`, `venueChanges`, changed by their own or shared writes); a visitor reads nothing
   without a public championship. A command id sent twice is applied once. An export taken
   on `rows` and one taken on `typed` each import into a fresh store with the same digest.
   Typed writes: 8 of 96 ran twice (a new row's scope cannot be guessed before), p50 6 ms.
@@ -1724,6 +1750,22 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   only for statements that waited on a held lock and for the first migration check. Not
   proven: many instances at once (one server ran), a deploy that overlaps a build on `rows`
   in a real environment (the catch-up from `store_rows` was proven only after an import).
+
+- 2026-12-08: **package 7, stage 4, open championships and the read switch**: a championship or
+  league created without a group (`createCompetition` with no `groupId`) had no scope, so on
+  `typed` it answered 500; it now has its own (`k:<competition>`, `s:<series>`, migration
+  `open_championship_scopes` rewrites the nine scope checks) and every signed-in person sees it.
+  `import --abandon` may now delete `store_commands` while an import is in progress (the
+  append-only trigger refused it). Scoped reads ship off, behind `READ_SCOPE=on` ("Typed store",
+  "Reading", for the nine screens that need another read first). The PGlite proofs were run
+  again on the ten migrations, with `READ_SCOPE=on`: every list and named query the same on
+  both engines (order aside), the refusals as in stage 2, a command id sent twice applied once;
+  a pre-N build writing 93 commands while the store is on `typed`, then N catching up 180 rows
+  and `verify` the same; on a store set up empty: `typed`, the seed, an upload (the organizer
+  reads it, a stranger gets 404), an open championship (seen by its creator and by others,
+  `verify` the same), a dry run storing nothing, an agent's money command refused without its
+  confirmation and applied once with it, and a visitor reading the same on both engines; an
+  import stopped half way, abandoned, and run again to the same digest.
 
 ## Running it locally
 

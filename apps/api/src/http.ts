@@ -28,6 +28,16 @@ import { Importing, Outdated, changesSince, isResource, read, readFile, upload }
 
 const noStore = { 'cache-control': 'no-store' }
 
+/**
+ * Whether lists, files and the change feed are scoped to what the caller may
+ * see (docs/backend.md, "Typed store", "Reading"). Off until the web screens
+ * that list rows outside the caller's groups move to named or by-id reads;
+ * read per request so a deployment turns it on with an environment variable.
+ */
+function readScoped(): boolean {
+  return process.env.READ_SCOPE === 'on'
+}
+
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -144,7 +154,7 @@ async function answer(request: Request): Promise<Response> {
     }
     /* A member hears of writes to their groups and to shared rows; a visitor, of every one, filtered by name below. */
     let groups: string[] | null = null
-    if (actor !== null) {
+    if (actor !== null && readScoped()) {
       const { feedScopes, readerOf } = await import('./scope')
       groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
     }
@@ -208,12 +218,14 @@ async function answer(request: Request): Promise<Response> {
     if (actor === null) return signedOut()
     const id = second
     if (method === 'GET') {
-      const { mayReadFile, readerOf } = await import('./scope')
-      const allowed = (
-        await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id))
-      ).result
-      /* Not told apart from a missing file: whether it exists is not a stranger's to learn. */
-      if (!allowed) return refusal(404, 'notFound', 'File not found')
+      if (readScoped()) {
+        const { mayReadFile, readerOf } = await import('./scope')
+        const allowed = (
+          await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id))
+        ).result
+        /* Not told apart from a missing file: whether it exists is not a stranger's to learn. */
+        if (!allowed) return refusal(404, 'notFound', 'File not found')
+      }
       const file = await readFile(id)
       if (!file) return refusal(404, 'notFound', 'File not found')
       return fileResponse(file, request, first === 'media')
@@ -267,6 +279,11 @@ async function answer(request: Request): Promise<Response> {
 
   if (second === undefined && method === 'GET') {
     const { visibleRows } = await import('@repo/mocks')
+    if (actor !== null && !readScoped()) {
+      note({ reader: 'member' })
+      const { result, seq } = await read((backend) => backend.list(first))
+      return toResponse(result, { [changeSeqHeader]: String(seq) })
+    }
     if (actor !== null) {
       const { readerOf, visibleTo } = await import('./scope')
       const { result, seq } = await read((backend, db): ApiResponse => {

@@ -53,6 +53,11 @@ BEGIN
   IF COALESCE(current_setting('app.rewrite', true), '') <> '' THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   END IF;
+  -- An abandoned import empties the log it loaded: while one is marked, every row came from it.
+  IF TG_TABLE_NAME = 'store_commands' AND TG_OP = 'DELETE'
+     AND EXISTS (SELECT 1 FROM store_meta WHERE id = 1 AND importing IS NOT NULL) THEN
+    RETURN OLD;
+  END IF;
   RAISE EXCEPTION '% is append-only: % refused', TG_TABLE_NAME, TG_OP
     USING ERRCODE = 'P0A01', HINT = 'Add a row instead (a void, a reversal), or set app.rewrite in a row upgrade';
 END

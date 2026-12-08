@@ -57,6 +57,8 @@ function scopeCheck(name: string, scope: string) {
 }
 
 const byGroup = `'g:' || group_id`
+/** A championship run by no group (an open one) is a scope of its own, `k:<competition>`. */
+const byCompetition = `COALESCE('g:' || group_id, 'k:' || competition_id)`
 
 function tombstoneCheck(name: string) {
   return check(`${name}_tombstone_check`, sql.raw('(deleted_by IS NULL) = (deleted_at IS NULL)'))
@@ -120,7 +122,7 @@ export const nextMatches = pgTable('next_matches', frame(tables.nextMatches), ()
   scopeCheck('next_matches', byGroup),
 ])
 export const teamDrafts = pgTable('team_drafts', frame(tables.teamDrafts), () => [
-  scopeCheck('team_drafts', byGroup),
+  scopeCheck('team_drafts', byCompetition),
   tombstoneCheck('team_drafts'),
 ])
 export const tallies = pgTable('tallies', frame(tables.tallies), () => [
@@ -128,11 +130,11 @@ export const tallies = pgTable('tallies', frame(tables.tallies), () => [
 ])
 export const ties = pgTable('ties', frame(tables.ties), () => [scopeCheck('ties', byGroup)])
 export const matches = pgTable('matches', frame(tables.matches), () => [
-  scopeCheck('matches', byGroup),
+  scopeCheck('matches', byCompetition),
   check('matches_one_context', sql`(session_id IS NULL) <> (competition_id IS NULL)`),
 ])
 export const matchEvents = pgTable('match_events', frame(tables.matchEvents), () => [
-  scopeCheck('match_events', byGroup),
+  scopeCheck('match_events', `CASE WHEN group_id IS NULL THEN 'k:' || substr(scope, 3) ELSE 'g:' || group_id END`),
 ])
 export const ledger = pgTable('ledger', frame(tables.ledger), () => [
   scopeCheck('ledger', byGroup),
@@ -154,25 +156,25 @@ export const mediaNotes = pgTable('media_notes', frame(tables.mediaNotes), () =>
 ])
 export const pools = pgTable('pools', frame(tables.pools), () => [scopeCheck('pools', byGroup)])
 export const competitions = pgTable('competitions', frame(tables.competitions), () => [
-  scopeCheck('competitions', byGroup),
+  scopeCheck('competitions', `COALESCE('g:' || group_id, 'k:' || key)`),
   tombstoneCheck('competitions'),
   uniqueIndex('competitions_slug')
     .on(sql`slug`)
     .where(sql`NOT gone AND slug IS NOT NULL`),
 ])
 export const rulings = pgTable('rulings', frame(tables.rulings), () => [
-  scopeCheck('rulings', byGroup),
+  scopeCheck('rulings', byCompetition),
 ])
 export const competitionLog = pgTable('competition_log', frame(tables.competitionLog), () => [
-  scopeCheck('competition_log', byGroup),
+  scopeCheck('competition_log', byCompetition),
 ])
 export const noticesSeen = pgTable('notices_seen', frame(tables.noticesSeen), () => [
-  scopeCheck('notices_seen', byGroup),
+  scopeCheck('notices_seen', byCompetition),
 ])
-export const series = pgTable('series', frame(tables.series), () => [scopeCheck('series', byGroup)])
+export const series = pgTable('series', frame(tables.series), () => [scopeCheck('series', `COALESCE('g:' || group_id, 's:' || key)`)])
 export const polls = pgTable('polls', frame(tables.polls), () => [scopeCheck('polls', byGroup)])
 export const competitionPolls = pgTable('competition_polls', frame(tables.competitionPolls), () => [
-  scopeCheck('competition_polls', byGroup),
+  scopeCheck('competition_polls', byCompetition),
 ])
 export const vouches = pgTable('vouches', frame(tables.vouches), () => [
   scopeCheck('vouches', byGroup),
