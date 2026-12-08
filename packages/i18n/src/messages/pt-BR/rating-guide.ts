@@ -48,7 +48,7 @@ export const ratingGuide = {
     'Dá para notar ao longo de uma partida, mas um não domina o outro. Um 79 ganha mais divididas que um 74, e o 74 ainda segura o jogo.',
   'ratingGuide.scale.gap10.value': '10 pontos',
   'ratingGuide.scale.gap10':
-    'Aparece em quase todo lance. É a distância entre o jogador típico e o melhor do grupo; mais do que isso é raro entre quem joga junto toda semana.',
+    'Aparece em quase todo lance. É a distância entre o jogador típico e o melhor do grupo.',
 
   'ratingGuide.scale.rank.title': 'Primeiro a ordem, depois o número',
   'ratingGuide.scale.rank':

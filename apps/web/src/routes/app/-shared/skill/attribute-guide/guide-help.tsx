@@ -93,7 +93,7 @@ export function GuideHelp({
           onClick={open}
           {...guide.intent}
         >
-          <BookOpen aria-hidden="true" className="size-4" />
+          <CircleHelp aria-hidden="true" className="size-4" />
         </IconButton>
       ) : look === 'link' ? (
         <Button
