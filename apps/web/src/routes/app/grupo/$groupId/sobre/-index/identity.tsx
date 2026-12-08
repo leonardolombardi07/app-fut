@@ -1,4 +1,4 @@
-import { GroupName, GroupShortName, type Group } from '@repo/domain'
+import { GroupName, type Group } from '@repo/domain'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
@@ -6,6 +6,7 @@ import { TextField } from '@/components/ui/field'
 import { setGroupIdentity } from '@/lib/data'
 import { AvatarChoice, type AvatarKind } from '../../../-shared/avatar-choice'
 import { GroupColourPicker, IconPicker } from '../../../-shared/look-pickers'
+import { ShortNameField } from '../../../-shared/short-name-field'
 import { AvatarField } from './avatar-field'
 
 type Identity = Omit<Parameters<typeof setGroupIdentity>[0], 'groupId'>
@@ -41,26 +42,11 @@ export function Identity({ group, editable }: { group: Group; editable: boolean 
           if (named.data !== group.name) change({ name: named.data })
         }}
       />
-      <TextField
-        key={`short-${group.shortName ?? ''}`}
-        label={intl.formatMessage({ id: 'settings.identity.shortName' })}
-        help={intl.formatMessage({ id: 'settings.identity.shortName.hint' })}
-        defaultValue={group.shortName ?? ''}
-        maxLength={10}
+      <ShortNameField
+        value={group.shortName}
         disabled={!editable}
-        data-testid="group-short-name"
-        onBlur={(event) => {
-          /* Emptied: back to the name itself. */
-          if (event.target.value.trim() === '') {
-            if (group.shortName !== undefined) change({ shortName: null })
-            return
-          }
-          const named = GroupShortName.safeParse(event.target.value)
-          if (!named.success) {
-            event.target.value = group.shortName ?? ''
-            return
-          }
-          if (named.data !== group.shortName) change({ shortName: named.data })
+        onCommit={(shortName) => {
+          change({ shortName })
         }}
       />
       {/* Only who may change it sees the picture's field; anyone else sees the picture in the header. */}

@@ -1,6 +1,5 @@
 import {
   ClockTime,
-  SlotMinutes,
   courtPlayedOn,
   courtTeamSize,
   mainSlot,
@@ -12,22 +11,16 @@ import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { Combobox } from '@/components/ui/combobox'
 import { RequiredMark, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
-import { Stepper } from '@/components/ui/stepper'
-import { Switch } from '@/components/ui/switch'
 import { newSlotId, setGroupSlot, useVenues } from '@/lib/data'
-import { useFormat } from '@/lib/format'
 import { weekdays } from '@/lib/weekday'
 import { PlaceSelect, type Place } from '../../../../-shared/place-select'
 import { CourtSummary } from '../../../../-shared/places/court-format'
 import { NewVenueSheet } from '../../../../-shared/places/new-venue-sheet'
+import { SlotDurationField, SlotSizeFields } from '../../../-shared/slot-fields'
 
 type Draft = Omit<UsualSlot, 'id'>
-
-/** Quarter hours from half an hour to five: a day's usual lengths. */
-const lengths: readonly SlotMinutes[] = Array.from({ length: 19 }, (_, index) => 30 + index * 15)
 
 function placeOf(draft: Draft): Place {
   return draft.courtId === undefined
@@ -67,7 +60,6 @@ export function SlotSheet({
   onOpenChange: (open: boolean) => void
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const formId = useId()
   const venues = useVenues()
   const main = mainSlot(group)
@@ -100,10 +92,6 @@ export function SlotSheet({
   function placed(place: Place): Draft {
     return dayOf(value, place, value.playersPerTeam)
   }
-
-  const lengthOptions = [...new Set([...lengths, minutes])]
-    .sort((a, b) => a - b)
-    .map((length) => ({ value: String(length), label: format.duration(length) }))
 
   return (
     <>
@@ -191,15 +179,10 @@ export function SlotSheet({
                   if (next !== value.startTime) change({ ...value, startTime: next })
                 }}
               />
-              <Combobox
-                label={intl.formatMessage({ id: 'group.slot.duration' })}
-                required
-                value={String(minutes)}
-                options={lengthOptions}
-                data-testid="slot-duration"
-                onValueChange={(next) => {
-                  const length = SlotMinutes.safeParse(Number(next))
-                  if (length.success) change({ ...value, durationMinutes: length.data })
+              <SlotDurationField
+                minutes={minutes}
+                onChange={(durationMinutes) => {
+                  change({ ...value, durationMinutes })
                 }}
               />
             </div>
@@ -258,39 +241,17 @@ export function SlotSheet({
             <h3 id={`${formId}-size`} className="text-sm font-semibold text-text-muted">
               <FormattedMessage id="group.slot.section.size" />
             </h3>
-            <Switch
-              label={intl.formatMessage({ id: 'group.slot.size.own' })}
-              help={intl.formatMessage({ id: 'group.slot.size.help' })}
-              checked={value.playersPerTeam !== undefined}
-              onCheckedChange={(own) => {
+            <SlotSizeFields
+              playersPerTeam={value.playersPerTeam}
+              courtSize={courtSize}
+              onChange={(playersPerTeam) => {
                 change(
-                  own
-                    ? { ...value, playersPerTeam: value.playersPerTeam ?? courtSize ?? 7 }
-                    : dayOf(value, placeOf(value), undefined),
+                  playersPerTeam === undefined
+                    ? dayOf(value, placeOf(value), undefined)
+                    : { ...value, playersPerTeam },
                 )
               }}
             />
-            {value.playersPerTeam === undefined ? (
-              courtSize === undefined ? null : (
-                <p className="text-sm text-text-muted" data-testid="slot-size-court">
-                  <FormattedMessage id="group.slot.size.court" values={{ size: courtSize }} />
-                </p>
-              )
-            ) : (
-              <Stepper
-                label={intl.formatMessage({ id: 'group.slot.size' })}
-                required
-                decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-                increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-                min={2}
-                max={11}
-                value={value.playersPerTeam}
-                testId="slot-size"
-                onValueChange={(playersPerTeam) => {
-                  change({ ...value, playersPerTeam })
-                }}
-              />
-            )}
           </section>
         </form>
       </Sheet>
