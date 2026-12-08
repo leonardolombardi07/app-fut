@@ -364,8 +364,9 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 7. **Typed store** (Fable, later). Tables per aggregate, constraints, per-scope locks, scoped
    reads; data moved through the export.
 8. **The API as its own app** (Fable). The server moves out of `apps/web` into `apps/api` (see
-   "The backend as its own app"). After packages 5 and 6 are merged and before package 7, as the
-   only session writing server code while it runs.
+   "The backend as its own app"). Before package 7, as the only session writing server code while
+   it runs. The owner decided on 2026-12-07 that packages 5 and 6 are not merged into `main` until
+   this is done: package 8 is built on a branch that holds both, and the three reach `main` together.
 
 ## Rules for sessions
 
