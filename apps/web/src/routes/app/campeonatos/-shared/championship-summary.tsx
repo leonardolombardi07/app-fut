@@ -4,7 +4,6 @@ import {
   ChevronDown,
   CircleAlert,
   MapPin,
-  Shirt,
   Timer,
   Trophy,
   Users,
@@ -14,6 +13,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { dot } from '@/lib/punctuation'
+import { FormatIcon } from '../../-shared/places/format-icon'
 import { playText, type PlayPick } from './championship-play'
 import { StageChain } from './stage-builder'
 
@@ -249,7 +249,7 @@ export function ChampionshipSummary({
           {where === '' ? <FormattedMessage id="create.championship.venue.none" /> : where}
         </Row>
         <Row
-          icon={<Shirt aria-hidden="true" className={icon} />}
+          icon={<FormatIcon format={play.play.format} className={icon} />}
           label={intl.formatMessage({ id: 'championship.new.play' })}
         >
           {playText(intl, play.play)}
