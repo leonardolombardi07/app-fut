@@ -2,8 +2,11 @@ import { type MatchEventId, type MatchId, type PlayerId, type TeamId } from './i
 import {
   claimsOf,
   creditedGoals,
+  goalLimitOf,
+  inExtraTime,
   participantsOf,
   scoringEvents,
+  scoringSideOf,
   type Match,
   type MatchEvent,
 } from './match'
@@ -45,6 +48,8 @@ export type ReviewItem =
   | { kind: 'pendingClaims'; severity: 'warning'; matches: readonly MatchLines[] }
   | { kind: 'goalsWithoutMinute'; severity: ReviewSeverity; matches: readonly MatchLines[] }
   | { kind: 'matchesWithoutLineups'; severity: ReviewSeverity; matchIds: readonly MatchId[] }
+  /** Played to a number of goals, yet a side has more in normal time: a goal of another match? */
+  | { kind: 'pastGoalLimit'; severity: 'warning'; matchIds: readonly MatchId[] }
   | { kind: 'tallyAboveMatches'; severity: 'warning'; missing: number }
   | { kind: 'tallyUnnamed'; severity: ReviewSeverity; goals: number }
   | { kind: 'logMatches'; severity: 'info' }
@@ -299,6 +304,31 @@ export function loggingReview(input: ReviewInput): LoggingReview {
         matchIds: without.map(({ match }) => match.id),
       })
     }
+  }
+
+  /*
+   * A match played to a number of goals ends when a side reaches it, so more
+   * in normal time is worth a look: a goal logged in the wrong match, or the
+   * number changed after. Only a hint, never a contradiction: nothing stops
+   * play going on.
+   */
+  const past = logs.filter(({ match, log }) => {
+    const target = goalLimitOf(match)
+    if (target === undefined) return false
+    const normal = { home: 0, away: 0 }
+    for (const event of scoringEvents(log)) {
+      if (inExtraTime(event, log)) continue
+      const side = scoringSideOf(match, event)
+      if (side !== undefined) normal[side] += 1
+    }
+    return Math.max(normal.home, normal.away) > target
+  })
+  if (past.length > 0) {
+    items.push({
+      kind: 'pastGoalLimit',
+      severity: 'warning',
+      matchIds: past.map(({ match }) => match.id),
+    })
   }
 
   /* A day total above what the matches hold: matches or goals are missing. */

@@ -1,5 +1,6 @@
 import {
   extraTimeOf,
+  goalTargetOf,
   matchPlaceAt,
   placeOfMatch,
   sessionPlaces,
@@ -101,6 +102,44 @@ function LengthPicker({ day }: { day: SessionDay }) {
   )
 }
 
+/* The numbers offered at a glance; the rule's own is added when it is not among them. */
+const usualGoals = [1, 2, 3, 4]
+
+/**
+ * The number of goals the next match is played to: the rule's (the first
+ * match's own for the day's first), or another for this match alone, sent
+ * with its start. Only where the day's rules have one.
+ */
+function GoalPicker({
+  byRule,
+  value,
+  onChange,
+}: {
+  byRule: number
+  /** `null`: none for this match. */
+  value: number | null
+  onChange: (next: number | null) => void
+}) {
+  const intl = useIntl()
+  const options = [...new Set([...usualGoals, byRule])].sort((a, b) => a - b)
+  return (
+    <Segmented
+      label={intl.formatMessage({ id: 'play.goalLimit.next' })}
+      value={value === null ? 'none' : String(value)}
+      onValueChange={(next) => {
+        onChange(next === 'none' ? null : Number(next))
+      }}
+      options={[
+        ...options.map((goals) => ({
+          value: String(goals),
+          label: intl.formatMessage({ id: 'play.goalLimit.goals' }, { goals }),
+        })),
+        { value: 'none', label: intl.formatMessage({ id: 'play.goalLimit.free' }) },
+      ]}
+    />
+  )
+}
+
 /**
  * Between matches the screen is the next match itself, one tap from the
  * whistle (design/day-teams.md 2). Two cells of the step's grid: the next
@@ -125,6 +164,9 @@ function NextMatchSetup({
   /* The default until said otherwise, which the server stamps: the common case costs nothing. */
   const [place, setPlace] = useState<MatchPlace>()
   const mayEditPlaces = day.can('session.manage')
+  const byRule = goalTargetOf(matchUp.rules, first)
+  /* Another number for this match alone; the rule's until picked. */
+  const [goals, setGoals] = useState<number | null>()
 
   return (
     <>
@@ -165,6 +207,7 @@ function NextMatchSetup({
                   sessionId: session.id,
                   ...matchUp.pair,
                   ...(place === undefined ? {} : { place }),
+                  ...(goals === undefined ? {} : { goalLimit: goals }),
                 }).then((started) => {
                   if (started === undefined) setStarting(false)
                 })
@@ -174,6 +217,13 @@ function NextMatchSetup({
         </div>
         <div className="flex flex-col gap-4 @4xl/play:order-1">
           <LengthPicker day={day} />
+          {byRule === undefined ? null : (
+            <GoalPicker
+              byRule={byRule}
+              value={goals === undefined ? byRule : goals}
+              onChange={setGoals}
+            />
+          )}
         </div>
       </div>
       <div
@@ -219,7 +269,7 @@ function NextMatchSetup({
         matchUp={matchUp}
         squad={squad}
         bonds={bonds}
-        start={{ place }}
+        start={{ place, goalLimit: goals }}
       />
     </>
   )
@@ -297,6 +347,7 @@ function LiveDay({
               row.standing.where === 'playing' ? [] : [row.playerId],
             )}
             deciders={{ ...deciders, note: drawNote() }}
+            goalLimit={{ byRule: matchUp.rules.goalLimit !== undefined }}
             wrap={(team, content, className) => (
               <TeamLink
                 sessionId={session.id}

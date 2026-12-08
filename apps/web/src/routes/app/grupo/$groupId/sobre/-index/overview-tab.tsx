@@ -129,6 +129,14 @@ function Rotation({ group }: { group: Group }) {
       <Row label={intl.formatMessage({ id: 'rotation.enters' })}>
         <FormattedMessage id={`rotation.enters.${rules.enters}`} />
       </Row>
+      {rules.goalLimit === undefined ? null : (
+        <Row label={intl.formatMessage({ id: 'rotation.goalLimit' })}>
+          <FormattedMessage
+            id="rotation.goalLimit.summary"
+            values={{ goals: rules.goalLimit.goals, first: rules.goalLimit.first ?? 'same' }}
+          />
+        </Row>
+      )}
     </SummaryCard>
   )
 }

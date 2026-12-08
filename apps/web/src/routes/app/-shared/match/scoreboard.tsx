@@ -1,4 +1,10 @@
-import { type KnockoutTie, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
+import {
+  goalLimitOf,
+  type KnockoutTie,
+  type Match,
+  type MatchEvent,
+  type TeamSheet,
+} from '@repo/domain'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
@@ -50,6 +56,7 @@ export function Scoreboard({
   const teamName = useTeamName()
   const marks = marksBySide(match, events)
   const result = gameResultOf(match, events, tie)
+  const goalLimit = goalLimitOf(match)
   return (
     <section
       aria-label={intl.formatMessage({ id: 'match.score' })}
@@ -73,6 +80,11 @@ export function Scoreboard({
               className="text-center text-sm"
             />
           ) : null}
+          {goalLimit === undefined ? null : (
+            <span className="text-center text-sm text-text-muted" data-testid="match-goal-limit">
+              <FormattedMessage id="play.goalLimit" values={{ goals: goalLimit }} />
+            </span>
+          )}
           {match.status === 'live' ? (
             <span className="text-sm font-semibold text-positive">
               <FormattedMessage id="matches.live" />

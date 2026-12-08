@@ -54,6 +54,7 @@ import { AskSheet } from './deciders/ask-sheet'
 import { LevelPanel } from './deciders/level-panel'
 import { ShootoutFlow, type ShootoutDefaults } from './deciders/shootout-flow'
 import { useMatchEnd } from './deciders/use-match-end'
+import { GoalLimitChip, useGoalLimit } from './goal-limit'
 import { type MatchLength } from './event-sheet'
 import { LineupSheet } from './lineup-sheet'
 import { LogEvent, type LogDraft } from './log-event'
@@ -121,6 +122,7 @@ export function LiveMatch({
   place,
   onAttach,
   deciders,
+  goalLimit,
 }: {
   match: Match
   events: readonly MatchEvent[]
@@ -154,6 +156,12 @@ export function LiveMatch({
     asksAlways?: boolean | undefined
     note?: ReactNode
   }
+  /**
+   * A pelada's match: the number of goals it is played to shows, and a tap
+   * changes it for this match. `byRule`: the day's rules have one, so a match
+   * without one still offers it. Absent: a championship game, which has none.
+   */
+  goalLimit?: { byRule: boolean } | undefined
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
@@ -181,6 +189,10 @@ export function LiveMatch({
   const extraGoals = scoringEvents(events).filter((event) => inExtraTime(event, events))
   const goldenScored = period?.goldenGoal === true && extraGoals.length > 0
   const shootoutScore = shootout?.score ?? shootout?.state?.scored
+  const limit = useGoalLimit(match, events)
+  /* Whichever comes first, the clock or the goals; extra time and a shoot-out are past both. */
+  const reached = period === undefined && !shootout ? limit.reached : undefined
+  const showsLimit = goalLimit !== undefined && (limit.target !== undefined || goalLimit.byRule)
   const [pending, setPending] = useState<Pending>()
   const [notice, setNotice] = useState('')
   const [carding, setCarding] = useState(false)
@@ -321,6 +333,11 @@ export function LiveMatch({
             <span className="shrink-0 whitespace-nowrap text-volt">
               {clock.paused ? (
                 <FormattedMessage id="play.paused" />
+              ) : reached !== undefined && limit.target !== undefined ? (
+                <FormattedMessage
+                  id="play.goalLimit.reached.short"
+                  values={{ goals: limit.target }}
+                />
               ) : clock.over ? (
                 <FormattedMessage id="play.timeUp" />
               ) : (
@@ -388,6 +405,14 @@ export function LiveMatch({
                 )}
                 <FormattedMessage id={clock.paused ? 'play.clock.resume' : 'play.clock.pause'} />
               </button>
+              {showsLimit ? (
+                <GoalLimitChip
+                  match={match}
+                  target={limit.target}
+                  reached={reached !== undefined}
+                  editable
+                />
+              ) : null}
             </div>
           </div>
         )}
@@ -566,7 +591,16 @@ export function LiveMatch({
           ) : null}
 
           <p role="status" className="min-h-6 text-center font-semibold" data-testid="play-notice">
-            {notice === '' && goldenScored ? (
+            {/* Reaching the number stays said over the scorer's name: the match may end now. */}
+            {reached !== undefined && limit.target !== undefined ? (
+              <FormattedMessage
+                id="play.goalLimit.reached"
+                values={{
+                  team: teamName(reached === 'home' ? home : away),
+                  goals: limit.target,
+                }}
+              />
+            ) : notice === '' && goldenScored ? (
               <FormattedMessage id="decider.golden.scored" />
             ) : (
               notice
@@ -629,7 +663,7 @@ export function LiveMatch({
             size="court"
             fullWidth
             data-testid="play-end"
-            className={cn(goldenScored && 'animate-pulse')}
+            className={cn((goldenScored || reached !== undefined) && 'animate-pulse')}
             onClick={() => {
               buzz([60, 40, 60])
               matchEnd.end()

@@ -9,7 +9,7 @@ import {
   type Side,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Pause, X } from 'lucide-react'
+import { Goal, Pause, X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroup, useSession } from '@/lib/data'
@@ -18,6 +18,7 @@ import { ResultNote } from '@/lib/match-result'
 import { scoreText, space, versus } from '@/lib/punctuation'
 import { NotFound } from '../../../-shared/not-found'
 import { useMatchClock } from '../../../-shared/match/match-clock'
+import { useGoalLimit } from '../../../-shared/match/goal-limit'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
 import { useSessionDay } from '../-shared/use-session-day'
 import { TeamLink, useTeamPages } from '../-shared/team-link'
@@ -156,6 +157,9 @@ function Scoreboard({ session }: { session: Session }) {
   )
   const standing = live ? deciderOf(live, events) : undefined
   const shootout = standing?.kind === 'shootout' ? standing : undefined
+  const limit = useGoalLimit(live, events)
+  /* As on the board: extra time and a shoot-out are past the goal limit. */
+  const reached = period === undefined && !shootout ? limit.reached : undefined
   const result = shown ? matchResultOf(shown, events) : undefined
   const home = shown && sideStart(shown, events, 'home')
   const away = shown && sideStart(shown, events, 'away')
@@ -174,6 +178,8 @@ function Scoreboard({ session }: { session: Session }) {
                 period.goldenGoal === true ? 'decider.phase.goldenGoal' : 'decider.phase.extraTime'
               }
             />
+          ) : live && reached !== undefined && limit.target !== undefined ? (
+            <FormattedMessage id="play.goalLimit.reached.short" values={{ goals: limit.target }} />
           ) : live ? (
             <FormattedMessage id={clock.paused ? 'play.paused' : 'play.live'} />
           ) : (
@@ -220,6 +226,20 @@ function Scoreboard({ session }: { session: Session }) {
                   <FormattedMessage id="play.paused" />
                 </p>
               ) : null}
+              {limit.target === undefined || period !== undefined ? null : (
+                <p
+                  className={cn(
+                    'inline-flex items-center gap-3 rounded-full border-2 px-6 py-2 font-teletext text-4xl tracking-widest uppercase',
+                    reached === undefined
+                      ? 'border-on-stage-muted text-on-stage'
+                      : 'animate-pulse border-volt bg-volt text-on-volt',
+                  )}
+                  data-testid="tv-goal-limit"
+                >
+                  <Goal aria-hidden="true" className="size-8" />
+                  <FormattedMessage id="play.goalLimit" values={{ goals: limit.target }} />
+                </p>
+              )}
             </div>
           ) : null}
           <p className="font-display text-9xl leading-none" data-testid="tv-score">

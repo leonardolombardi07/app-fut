@@ -18,6 +18,7 @@ export function countOf(item: ReviewItem): number {
     case 'goalsWithoutMinute':
       return item.matches.reduce((sum, row) => sum + row.eventIds.length, 0)
     case 'matchesWithoutLineups':
+    case 'pastGoalLimit':
       return item.matchIds.length
     case 'tallyAboveMatches':
       return item.missing

@@ -209,6 +209,7 @@ function Fixes({
     /* Left out of a championship's review (see `useChampionshipReview`), or a pelada's own. */
     case 'pendingClaims':
     case 'matchesWithoutLineups':
+    case 'pastGoalLimit':
     case 'nothingLogged':
     case 'presenceUnchecked':
     case 'confirmedNotPlayed':

@@ -540,7 +540,12 @@ type MatchUp = {
 }
 
 /** A match that starts now. The API also clears the plan for the next match, which this one was. */
-export async function startSessionMatch(input: MatchUp): Promise<MatchId | undefined> {
+export async function startSessionMatch(
+  input: MatchUp & {
+    /** The number of goals this match is played to (`null`: none). Absent: the day's rules. */
+    goalLimit?: number | null
+  },
+): Promise<MatchId | undefined> {
   const matchId = MatchId.parse(newId())
   const started = await send('startSessionMatch', { ...input, matchId, at: now() })
   return started ? matchId : undefined
@@ -611,6 +616,24 @@ export function swapMatchSides(input: { matchId: string }): Promise<boolean> {
   const match = collections().matches.get(matchId)
   if (!match) return Promise.resolve(false)
   return send('swapMatchSides', { matchId, homeTeamId: match.homeTeamId })
+}
+
+/**
+ * The number of goals one session match is played to (`null`: none), for this
+ * match alone. Confirmed first: everyone watching the match must agree on it.
+ */
+export function setMatchGoalLimit(input: {
+  matchId: string
+  goalLimit: number | null
+}): Promise<boolean> {
+  const matchId = MatchId.parse(input.matchId)
+  const match = collections().matches.get(matchId)
+  if (match?.context.kind !== 'session') return Promise.resolve(false)
+  return send('setMatchGoalLimit', {
+    matchId,
+    before: match.context.goalLimit ?? null,
+    after: input.goalLimit,
+  })
 }
 
 /**
