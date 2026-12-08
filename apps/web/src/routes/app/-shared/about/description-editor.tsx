@@ -1,22 +1,29 @@
+import { Markdown as MarkdownSource, maxMarkdownLength, markdownHeadingLevels } from '@repo/domain'
 import { Markdown } from '@tiptap/markdown'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
+import { useBlocker } from '@tanstack/react-router'
 import {
   Bold,
+  Heading2,
+  Heading3,
   Italic,
   Link as LinkIcon,
   List,
   ListOrdered,
+  Maximize2,
   Quote,
+  SeparatorHorizontal,
   Strikethrough,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
-import { useIntl } from 'react-intl'
+import { useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Popover } from '@/components/ui/popover'
+import { lazySheet, Sheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import './description-editor.css'
@@ -29,11 +36,17 @@ import './description-editor.css'
 
 const safeLink = /^(?:https?:\/\/|mailto:)/i
 
+/* Opened from here only, so its code waits for the intent to open it. */
+const fullScreen = lazySheet(() =>
+  import('@/components/ui/markdown-full-screen').then((module) => module.MarkdownFullScreen),
+)
+const FullScreen = fullScreen.Sheet
+
 /*
- * Headings, code blocks and rules have no button, but stay in the schema:
- * write-ups imported or written before have them, and opening one must not
- * lose them (the renderer shows a heading as a bold line, the others as text).
- * Underline has no Markdown, so it is off.
+ * Every heading level and code blocks stay in the schema though only two
+ * levels have a button: write-ups imported or written before have them, and
+ * opening one must not lose them (the renderer shows them as a title, a
+ * subtitle or text). Underline has no Markdown, so it is off.
  */
 function extensionsFor(placeholder: string) {
   return [
@@ -51,12 +64,23 @@ function extensionsFor(placeholder: string) {
   ]
 }
 
-type Tool = {
-  label: string
-  icon: LucideIcon
-  run: (editor: Editor) => void
-  testId: string
-}
+/* What the renderer draws (lib/markdown-render.tsx), drawn the same so writing looks like the page. */
+const contentClass = cn(
+  'description-editor flex flex-col gap-2 px-4 py-3 text-base text-text outline-none',
+  '[&_a]:font-semibold [&_a]:text-action [&_a]:underline',
+  '[&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-text-muted',
+  '[&_code]:rounded-sm [&_code]:bg-surface-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm',
+  '[&_h1]:pt-1 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:pt-1 [&_h2]:text-lg [&_h2]:font-semibold',
+  '[&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold',
+  '[&_hr]:my-1 [&_hr]:border-border [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5',
+  /* The same measure as the page: long lines are hard to read while writing too. */
+  '[&>*]:max-w-prose',
+)
+
+const toolClass = cn(
+  'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-text hover:bg-surface-muted',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
+)
 
 function ToolButton({
   label,
@@ -64,13 +88,15 @@ function ToolButton({
   pressed,
   testId,
   onPress,
+  ...intent
 }: {
   label: string
   icon: LucideIcon
-  pressed: boolean
+  /** Left out for a button that does something rather than mark the text. */
+  pressed?: boolean
   testId: string
   onPress: () => void
-}) {
+} & Partial<typeof fullScreen.intent>) {
   return (
     <Tooltip label={label}>
       <button
@@ -83,11 +109,8 @@ function ToolButton({
           event.preventDefault()
         }}
         onClick={onPress}
-        className={cn(
-          'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-text hover:bg-surface-muted',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
-          pressed && 'bg-surface-muted text-action',
-        )}
+        className={cn(toolClass, pressed === true && 'bg-surface-muted text-action')}
+        {...intent}
       >
         <Icon aria-hidden="true" className="size-4" />
       </button>
@@ -132,11 +155,7 @@ function LinkTool({ editor, pressed }: { editor: Editor; pressed: boolean }) {
           onMouseDown={(event) => {
             event.preventDefault()
           }}
-          className={cn(
-            'inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-text hover:bg-surface-muted',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
-            pressed && 'bg-surface-muted text-action',
-          )}
+          className={cn(toolClass, pressed && 'bg-surface-muted text-action')}
         >
           <LinkIcon aria-hidden="true" className="size-4" />
         </button>
@@ -183,19 +202,25 @@ function LinkTool({ editor, pressed }: { editor: Editor; pressed: boolean }) {
   )
 }
 
-/** `onBlur` is where the caller saves. */
-export function DescriptionEditor({
+/** The toolbar and the text, the same in the card and in full screen. */
+function Writer({
   initial,
   label,
   placeholder,
+  fill = false,
+  onReady,
   onChange,
-  onBlur,
+  onFullScreen,
 }: {
   initial: string
   label: string
   placeholder: string
+  /** Takes all the height it is given. */
+  fill?: boolean
+  /** The text as the editor writes it back, before any change: what "changed" is measured from. */
+  onReady: (markdown: string) => void
   onChange: (markdown: string) => void
-  onBlur: () => void
+  onFullScreen?: () => void
 }) {
   const intl = useIntl()
   const editor = useEditor({
@@ -210,16 +235,15 @@ export function DescriptionEditor({
         'aria-label': label,
         'aria-multiline': 'true',
         role: 'textbox',
-        'data-testid': 'description-input',
-        class:
-          'description-editor flex min-h-40 flex-col gap-2 px-4 py-3 text-base text-text outline-none [&_a]:font-semibold [&_a]:text-action [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-text-muted [&_code]:rounded-sm [&_code]:bg-surface-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5',
+        'data-testid': fill ? 'description-full-input' : 'description-input',
+        class: cn(contentClass, fill ? 'min-h-full md:px-6' : 'min-h-40'),
       },
+    },
+    onCreate: ({ editor: created }) => {
+      onReady(created.getMarkdown())
     },
     onUpdate: ({ editor: changed }) => {
       onChange(changed.getMarkdown())
-    },
-    onBlur: () => {
-      onBlur()
     },
   })
 
@@ -230,6 +254,8 @@ export function DescriptionEditor({
       current === null
         ? undefined
         : {
+            heading2: current.isActive('heading', { level: 2 }),
+            heading3: current.isActive('heading', { level: 3 }),
             bold: current.isActive('bold'),
             italic: current.isActive('italic'),
             strike: current.isActive('strike'),
@@ -240,64 +266,66 @@ export function DescriptionEditor({
           },
   })
 
-  const tools: (Tool & { key: keyof NonNullable<typeof state> })[] = [
+  type Mark = keyof NonNullable<typeof state>
+  const tools: { key: Mark; label: string; icon: LucideIcon; run: (current: Editor) => void }[] = [
+    ...markdownHeadingLevels.map((level) => ({
+      key: level === 2 ? ('heading2' as const) : ('heading3' as const),
+      label: intl.formatMessage({ id: level === 2 ? 'markdown.heading' : 'markdown.subheading' }),
+      icon: level === 2 ? Heading2 : Heading3,
+      run: (current: Editor) => current.chain().focus().toggleHeading({ level }).run(),
+    })),
     {
       key: 'bold',
       label: intl.formatMessage({ id: 'markdown.bold' }),
       icon: Bold,
       run: (current) => current.chain().focus().toggleBold().run(),
-      testId: 'description-tool-bold',
     },
     {
       key: 'italic',
       label: intl.formatMessage({ id: 'markdown.italic' }),
       icon: Italic,
       run: (current) => current.chain().focus().toggleItalic().run(),
-      testId: 'description-tool-italic',
     },
     {
       key: 'strike',
-      label: intl.formatMessage({ id: 'session.about.strike' }),
+      label: intl.formatMessage({ id: 'markdown.strike' }),
       icon: Strikethrough,
       run: (current) => current.chain().focus().toggleStrike().run(),
-      testId: 'description-tool-strike',
     },
     {
       key: 'bulletList',
       label: intl.formatMessage({ id: 'markdown.list' }),
       icon: List,
       run: (current) => current.chain().focus().toggleBulletList().run(),
-      testId: 'description-tool-list',
     },
     {
       key: 'orderedList',
-      label: intl.formatMessage({ id: 'session.about.numbered' }),
+      label: intl.formatMessage({ id: 'markdown.numbered' }),
       icon: ListOrdered,
       run: (current) => current.chain().focus().toggleOrderedList().run(),
-      testId: 'description-tool-numbered',
     },
     {
       key: 'blockquote',
-      label: intl.formatMessage({ id: 'session.about.quote' }),
+      label: intl.formatMessage({ id: 'markdown.quote' }),
       icon: Quote,
       run: (current) => current.chain().focus().toggleBlockquote().run(),
-      testId: 'description-tool-quote',
     },
   ]
 
   return (
-    <div className="rounded-xl border border-border focus-within:border-action">
+    <div className={cn('flex flex-col', fill && 'min-h-0 flex-1')}>
+      {/* One row that scrolls sideways on a phone, padded so focus rings are not cut. */}
       <div
         role="toolbar"
         aria-label={intl.formatMessage({ id: 'markdown.tools' })}
-        className="flex flex-wrap items-center border-b border-border p-1"
+        className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border p-1"
       >
         {tools.map((tool) => (
           <ToolButton
             key={tool.key}
             label={tool.label}
             icon={tool.icon}
-            testId={tool.testId}
+            testId={`description-tool-${tool.key}`}
             pressed={state?.[tool.key] ?? false}
             onPress={() => {
               if (editor) tool.run(editor)
@@ -305,8 +333,212 @@ export function DescriptionEditor({
           />
         ))}
         {editor ? <LinkTool editor={editor} pressed={state?.link ?? false} /> : null}
+        <ToolButton
+          label={intl.formatMessage({ id: 'markdown.divider' })}
+          icon={SeparatorHorizontal}
+          testId="description-tool-divider"
+          onPress={() => {
+            editor?.chain().focus().setHorizontalRule().run()
+          }}
+        />
+        {onFullScreen === undefined ? null : (
+          <span className="ml-auto flex">
+            <ToolButton
+              label={intl.formatMessage({ id: 'markdown.fullScreen' })}
+              icon={Maximize2}
+              testId="description-full-open"
+              onPress={onFullScreen}
+              {...fullScreen.intent}
+            />
+          </span>
+        )}
       </div>
-      <EditorContent editor={editor} />
+      <EditorContent
+        editor={editor}
+        className={cn(fill ? 'min-h-0 flex-1 overflow-y-auto' : 'description-editor-box')}
+      />
     </div>
+  )
+}
+
+/**
+ * Written in as a draft and kept only by "Salvar", after the API has said so:
+ * a deliberate exception to live management edits (architecture.md 19).
+ * "Descartar" and leaving the screen drop the draft, the second after asking.
+ */
+export function DescriptionEditor({
+  initial,
+  label,
+  placeholder,
+  testId,
+  onSave,
+  onDone,
+}: {
+  initial: string
+  label: string
+  placeholder: string
+  testId: string
+  /** `null` takes the text away. Resolves to whether the API kept it. */
+  onSave: (description: MarkdownSource | null) => Promise<boolean>
+  /** Back to reading: after a save, or a discard. */
+  onDone: () => void
+}) {
+  const intl = useIntl()
+  const [draft, setDraft] = useState(initial)
+  /* Measured from the editor's own first writing, which may differ from what is stored. */
+  const [baseline, setBaseline] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const [full, setFull] = useState(false)
+  /* The card's editor starts again from the draft after full screen, where the text went on. */
+  const [round, setRound] = useState(0)
+  const trimmed = draft.trim()
+  const tooLong = trimmed.length > maxMarkdownLength
+  const dirty = baseline !== undefined && trimmed !== baseline.trim()
+
+  const blocker = useBlocker({
+    /* Only leaving the screen: a search or an opened panel stay on it. */
+    shouldBlockFn: ({ current, next }) => dirty && current.pathname !== next.pathname,
+    enableBeforeUnload: dirty,
+    withResolver: true,
+  })
+
+  function ready(markdown: string): void {
+    if (baseline !== undefined) return
+    setBaseline(markdown)
+    setDraft(markdown)
+  }
+
+  async function save(): Promise<void> {
+    if (tooLong || saving) return
+    if (!dirty) {
+      onDone()
+      return
+    }
+    let description: MarkdownSource | null = null
+    if (trimmed !== '') {
+      const parsed = MarkdownSource.safeParse(trimmed)
+      if (!parsed.success) return
+      description = parsed.data
+    }
+    setSaving(true)
+    const kept = await onSave(description)
+    /* Refused: the draft stays, with the failure reported at the top. */
+    if (!kept) {
+      setSaving(false)
+      return
+    }
+    onDone()
+  }
+
+  const left = maxMarkdownLength - trimmed.length
+  const status: ReactNode = tooLong ? (
+    <p className="mr-auto text-sm text-danger" role="alert">
+      <FormattedMessage id="session.about.tooLong" values={{ max: maxMarkdownLength }} />
+    </p>
+  ) : left <= maxMarkdownLength / 10 ? (
+    <p className="mr-auto text-sm text-text-muted tabular-nums" aria-live="polite">
+      <FormattedMessage id="markdown.left" values={{ count: left }} />
+    </p>
+  ) : null
+
+  function actions(where: 'card' | 'full'): ReactNode {
+    return (
+      <>
+        {status}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={saving}
+          data-testid={`${testId}-${where === 'full' ? 'full-' : ''}discard`}
+          onClick={onDone}
+        >
+          <FormattedMessage id="session.about.discard" />
+        </Button>
+        <Button
+          size="sm"
+          disabled={tooLong}
+          pending={saving}
+          data-testid={`${testId}-${where === 'full' ? 'full-' : ''}save`}
+          onClick={() => {
+            void save()
+          }}
+        >
+          <FormattedMessage id="session.about.save" />
+        </Button>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <div className="rounded-xl border border-border focus-within:border-action">
+        <Writer
+          key={round}
+          initial={draft}
+          label={label}
+          placeholder={placeholder}
+          onReady={ready}
+          onChange={setDraft}
+          onFullScreen={() => {
+            setFull(true)
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">{actions('card')}</div>
+      <FullScreen
+        open={full}
+        onOpenChange={(open) => {
+          setFull(open)
+          if (!open) setRound(round + 1)
+        }}
+        title={label}
+        source={draft}
+        testId={`${testId}-full`}
+        write={
+          <Writer
+            initial={draft}
+            label={label}
+            placeholder={placeholder}
+            fill
+            onReady={ready}
+            onChange={setDraft}
+          />
+        }
+        footer={actions('full')}
+      />
+      <Sheet
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.()
+        }}
+        title={intl.formatMessage({ id: 'session.about.leave.title' })}
+        description={intl.formatMessage({ id: 'session.about.leave.description' })}
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+        testId={`${testId}-leave`}
+        footer={
+          /* Stacked on a phone, the way back last, nearest the thumb; side by side from there. */
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              variant="danger"
+              data-testid={`${testId}-leave-confirm`}
+              onClick={() => {
+                blocker.proceed?.()
+              }}
+            >
+              <FormattedMessage id="session.about.leave.confirm" />
+            </Button>
+            <Button
+              variant="secondary"
+              data-testid={`${testId}-leave-stay`}
+              onClick={() => {
+                blocker.reset?.()
+              }}
+            >
+              <FormattedMessage id="session.about.leave.stay" />
+            </Button>
+          </div>
+        }
+      />
+    </>
   )
 }

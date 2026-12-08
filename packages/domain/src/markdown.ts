@@ -6,6 +6,13 @@ import { z } from 'zod'
  * same reduced syntax and no raw HTML (architecture.md, section 23).
  */
 
+/**
+ * The heading levels writers are offered: a title and a subtitle. A deeper
+ * one still renders, as the subtitle; a level-one heading as the title.
+ */
+export const markdownHeadingLevels = [2, 3] as const
+export type MarkdownHeadingLevel = (typeof markdownHeadingLevels)[number]
+
 /** The longest text one description can hold, in characters. */
 export const maxMarkdownLength = 2000
 
@@ -23,6 +30,8 @@ export function plainTextOf(source: Markdown | string): string {
       /* Links and autolinks keep their text. */
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, '$1')
+      /* A divider says nothing; before the list markers, which `- - -` would look like. */
+      .replace(/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/gm, '')
       /* Block markers at the start of a line: quotes, lists, headings. */
       .replace(/^\s{0,3}(?:>\s?|[-*+]\s+|\d+[.)]\s+|#{1,6}\s+)/gm, '')
       /* Emphasis, strike-through and code marks. */

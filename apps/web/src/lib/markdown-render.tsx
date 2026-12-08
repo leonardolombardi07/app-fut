@@ -8,7 +8,7 @@ import remarkGfm from 'remark-gfm'
  * largest library the app has, and most screens never need it.
  */
 
-/** Images, tables and code blocks fall back to their text. */
+/** Images, tables and code blocks fall back to their text; a divider is a rule. */
 const allowedElements = [
   'p',
   'h1',
@@ -27,6 +27,7 @@ const allowedElements = [
   'li',
   'blockquote',
   'code',
+  'hr',
 ]
 
 const safeProtocol = /^(?:https?:|mailto:)/i
@@ -38,22 +39,28 @@ function urlTransform(url: string): string {
 }
 
 /*
- * A heading someone wrote is a bold line, not a heading of the page: the text
- * sits inside a card that has its own title, and the page's outline is the
- * app's, not the writer's.
+ * A heading someone wrote is a larger or a bold line, not a heading of the
+ * page: the text sits inside a card that has its own title, and the page's
+ * outline is the app's, not the writer's. Two sizes, the levels the editors
+ * offer (`markdownHeadingLevels`): a title, and a subtitle for anything deeper.
  */
-function Heading({ children }: { children?: ReactNode }) {
+function Title({ children }: { children?: ReactNode }) {
+  return <p className="pt-1 text-lg font-semibold text-text">{children}</p>
+}
+
+function Subtitle({ children }: { children?: ReactNode }) {
   return <p className="font-semibold text-text">{children}</p>
 }
 
 /* Each element takes only what it needs: the parser's own `node` never reaches the page. */
 const components: Components = {
-  h1: Heading,
-  h2: Heading,
-  h3: Heading,
-  h4: Heading,
-  h5: Heading,
-  h6: Heading,
+  h1: Title,
+  h2: Title,
+  h3: Subtitle,
+  h4: Subtitle,
+  h5: Subtitle,
+  h6: Subtitle,
+  hr: () => <hr className="my-1 border-border" />,
   a: ({ href, children }) =>
     href === undefined || href === '' ? (
       <span>{children}</span>

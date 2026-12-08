@@ -217,9 +217,7 @@ function SessionDetail({ session }: { session: Session }) {
           help: intl.formatMessage({ id: 'session.about.empty' }),
           placeholder: intl.formatMessage({ id: 'session.about.placeholder' }),
         }}
-        onSave={(description) => {
-          void setSessionDescription({ sessionId, description })
-        }}
+        onSave={(description) => setSessionDescription({ sessionId, description })}
       />
     ) : null
 

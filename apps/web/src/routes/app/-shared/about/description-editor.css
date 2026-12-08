@@ -1,9 +1,11 @@
 /*
  * The description editor's text, loaded with the editor only. What the
- * renderer draws (components/ui/markdown.tsx, lib/markdown-render.tsx),
- * drawn the same here so writing looks like the page. Token colours only.
+ * renderer draws is drawn by utility classes in description-editor.tsx; this
+ * holds only what utilities cannot say. Token colours only.
  */
-.description-editor {
+
+/* In the card it scrolls past a screen's worth; in full screen its pane does. */
+.description-editor-box > .description-editor {
   max-height: 60vh;
   overflow-y: auto;
 }
