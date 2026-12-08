@@ -74,7 +74,7 @@ export function StepsNav({
                         'flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors',
                         here ? 'bg-surface-muted' : 'hover:bg-surface-muted',
                       )
-                    : cn(chipClass(here), alert && 'border-danger text-danger')
+                    : cn(chipClass(here), alert && !here && 'border-danger text-danger')
                 }
               >
                 {layout === 'column' ? (

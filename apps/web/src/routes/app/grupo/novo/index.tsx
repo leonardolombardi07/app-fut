@@ -181,8 +181,12 @@ function NewGroupScreen() {
         ref={top}
         className="grid scroll-mt-4 grid-cols-1 gap-6 @4xl/screen:grid-cols-4 @4xl/screen:items-start @4xl/screen:gap-8 @6xl/screen:grid-cols-12"
       >
-        {/* Beside the form where there is room: the steps, and the summary until it has a column of its own. */}
-        <div className="hidden @4xl/screen:sticky @4xl/screen:top-4 @4xl/screen:flex @4xl/screen:flex-col @4xl/screen:gap-6 @6xl/screen:col-span-3">
+        {/*
+         * Beside the form where there is room: the steps, and the summary until it
+         * has a column of its own. Kept in view only then: with the summary under
+         * them it may be taller than the window.
+         */}
+        <div className="hidden @4xl/screen:flex @4xl/screen:flex-col @4xl/screen:gap-6 @6xl/screen:sticky @6xl/screen:top-4 @6xl/screen:col-span-3">
           <StepsNav
             layout="column"
             draft={draft}
