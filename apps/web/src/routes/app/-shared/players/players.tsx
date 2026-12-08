@@ -1,7 +1,7 @@
 import { useDeferredValue, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { type TabItem } from '@/components/ui/tabs'
-import { AffinityScreen } from './affinity/screen'
+import { AffinityScreen, affinityTab } from './affinity/screen'
 import { viewOf } from './numbers'
 import { Roster } from './roster'
 import { type PlayersPlace, type PlayersRouting } from './scope'
@@ -29,12 +29,14 @@ export function Players({
   const asked = tabOf(aba)
   const tab: PlayersTab = asked === 'afinidade' && !seesTies ? 'elenco' : asked
   const drawn = useDeferredValue(tab)
-  const items = tabItems(intl, seesTies)
+  const items = tabItems(intl, seesTies, { afinidade: affinityTab.preload })
   function onTabChange(next: PlayersTab): void {
     /* The numbers' filters stay in the address, for the way back to them; affinity's go with it. */
     routing.onSearch({
       aba: next === 'elenco' ? undefined : next,
       vista: viewOf(aba, vista),
+      /* The column a ranking opened the table on belongs to the rankings. */
+      ...(next === 'rankings' ? {} : { ordem: undefined }),
       ...(next === 'afinidade' ? {} : { nivel: undefined, modo: undefined }),
     })
   }

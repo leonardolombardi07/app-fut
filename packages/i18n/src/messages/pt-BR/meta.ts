@@ -31,6 +31,7 @@ export const meta = {
   'meta.group.competitions.title': 'Campeonatos',
   'meta.group.ledger.title': 'Caixa do grupo',
   'meta.group.roster.title': 'Jogadores',
+  'meta.group.moves.title': 'Quem subiu e quem caiu',
   'meta.group.compare.title': 'Mano a mano',
   'meta.group.abilities.title': 'Baralho de habilidades',
   'meta.group.about.title': 'Sobre o grupo',

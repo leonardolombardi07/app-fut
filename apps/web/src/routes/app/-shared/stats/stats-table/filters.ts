@@ -5,46 +5,14 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { type Standing } from '../../skill/attribute-table/filters'
-import { metricIds, metrics, type MetricId } from '../metrics'
+import { metricIds, metricOrder, metrics, type MetricId } from '../metrics'
+
+export { metricGroupIds, metricGroups, type MetricGroup } from '../metrics'
 
 export type { Standing }
 
-export const metricGroups = {
-  presence: ['days', 'sessions', 'competitions', 'games', 'minutes'],
-  results: ['won', 'drawn', 'lost', 'points', 'pointsRate', 'winRate', 'bestRun', 'currentRun'],
-  attack: [
-    'goals',
-    'goalsPerGame',
-    'assists',
-    'assistsPerGame',
-    'contributions',
-    'minutesPerGoal',
-    'minutesPerAssist',
-    'minutesPerContribution',
-    'hatTricks',
-    'goalsFor',
-  ],
-  defence: ['goalsAgainst', 'goalDifference', 'cleanSheets', 'concededPerGame'],
-  honours: ['crowns', 'bestGoals'],
-  conduct: ['yellow', 'red'],
-} as const satisfies Record<string, readonly MetricId[]>
-export type MetricGroup = keyof typeof metricGroups
-export const metricGroupIds: readonly MetricGroup[] = [
-  'presence',
-  'results',
-  'attack',
-  'defence',
-  'honours',
-  'conduct',
-]
-
-/* Every metric is in a family, or it would get no column: a new one fails here until placed. */
-type Grouped = (typeof metricGroups)[MetricGroup][number]
-export const everyMetricGrouped: [Exclude<MetricId, Grouped>] extends [never] ? true : false = true
-
-export const tableMetrics: readonly MetricId[] = metricGroupIds.flatMap(
-  (group) => metricGroups[group],
-)
+/** The table's columns are the catalogue, in its order and families (`metrics.ts`). */
+export const tableMetrics: readonly MetricId[] = metricOrder
 
 /** The player's name always stays. */
 export type HideableColumnId = MetricId | 'form'

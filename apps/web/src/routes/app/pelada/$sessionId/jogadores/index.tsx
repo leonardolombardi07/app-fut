@@ -144,14 +144,12 @@ function SessionPlayers({
             blank={
               played ? undefined : (
                 <EmptyState
-                  title={intl.formatMessage({ id: 'embedded.stats.session.empty' })}
-                  description={intl.formatMessage({ id: 'embedded.stats.session.emptyHint' })}
+                  title={intl.formatMessage({ id: 'stats.empty.title' })}
+                  description={intl.formatMessage({ id: 'stats.empty.hint' })}
                 />
               )
             }
             teamSize={session.playersPerTeam}
-            /* The group's overall of everyone, once the day is over. */
-            overallHint={session.status === 'finished' ? 'stats.overall.pelada' : undefined}
           />
         )}
       />
