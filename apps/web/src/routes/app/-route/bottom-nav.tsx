@@ -4,6 +4,7 @@ import { Link, useLocation, useRouter, type LinkProps } from '@tanstack/react-ro
 import { ChevronsUpDown, Ellipsis, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { lazy, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { LogoMark } from '@/components/icons/logo-mark'
 import { Avatar } from '@/components/ui/avatar'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -435,20 +436,49 @@ export function BottomNav({
   }
 
   /*
-   * With no group there is no label above to take the free space, so the brand
-   * does. Not a way anywhere: only its mark opens, enlarged, as an avatar does.
+   * The brand heads the rail. Open, the collapse control sits beside it; closed,
+   * the mark alone is the way to open the rail, and shows the open icon on hover
+   * and focus so the press is not a surprise.
    */
-  function renderBrand() {
+  function renderHeader() {
+    const toggleClass =
+      'flex size-11 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted hover:text-text'
+    if (!rail.open) {
+      return (
+        <Tooltip label={toggleLabel} side="right">
+          <button
+            type="button"
+            aria-expanded={false}
+            aria-label={toggleLabel}
+            data-testid="nav-rail-toggle"
+            onClick={rail.toggle}
+            className={cn(toggleClass, 'group/rail mb-2 hidden self-center text-text md:flex')}
+          >
+            <LogoMark className="size-7 shrink-0 group-hover/rail:hidden group-focus-visible/rail:hidden" />
+            <PanelLeftOpen
+              aria-hidden="true"
+              className="hidden size-5 shrink-0 group-hover/rail:block group-focus-visible/rail:block"
+            />
+          </button>
+        </Tooltip>
+      )
+    }
     return (
-      <div
-        data-testid="nav-brand"
-        className={cn(
-          'mt-4 hidden min-h-11 items-center md:flex',
-          rail.open ? 'px-3' : 'justify-center',
-          group === undefined && 'md:mt-auto',
-        )}
-      >
-        <Brand nameHidden={!rail.open} zoomable />
+      <div className="mb-2 hidden min-h-11 items-center gap-2 pl-3 md:flex">
+        <Brand className="min-w-0 flex-1" />
+        {/* Icon only: the tooltip and the accessible name say what it does. */}
+        <Tooltip label={toggleLabel} side="right">
+          <button
+            type="button"
+            aria-expanded={true}
+            aria-label={toggleLabel}
+            data-testid="nav-rail-toggle"
+            onClick={rail.toggle}
+            className={toggleClass}
+          >
+            <PanelLeftClose aria-hidden="true" className="size-5 shrink-0" />
+          </button>
+        </Tooltip>
       </div>
     )
   }
@@ -475,26 +505,7 @@ export function BottomNav({
         rail.open ? 'md:w-56 md:px-3' : 'md:w-18 md:px-2',
       )}
     >
-      {/* Icon only: the tooltip and the accessible name say what it does. */}
-      <Tooltip label={toggleLabel} side="right">
-        <button
-          type="button"
-          aria-expanded={rail.open}
-          aria-label={toggleLabel}
-          data-testid="nav-rail-toggle"
-          onClick={rail.toggle}
-          className={cn(
-            'mb-2 hidden size-11 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted hover:text-text md:flex',
-            rail.open ? 'self-end' : 'self-center',
-          )}
-        >
-          {rail.open ? (
-            <PanelLeftClose aria-hidden="true" className="size-5 shrink-0" />
-          ) : (
-            <PanelLeftOpen aria-hidden="true" className="size-5 shrink-0" />
-          )}
-        </button>
-      </Tooltip>
+      {renderHeader()}
       {group === undefined ? null : (
         <>
           {renderGroupHead(group)}
@@ -520,7 +531,6 @@ export function BottomNav({
       </div>
       {own.slice(1).map((item) => renderItem(item))}
       {group === undefined ? null : renderMore(group)}
-      {renderBrand()}
       <GroupSwitcherSheet
         viewerId={viewerId}
         currentId={group?.id}
