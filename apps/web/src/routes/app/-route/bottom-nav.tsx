@@ -441,42 +441,39 @@ export function BottomNav({
    * and focus so the press is not a surprise.
    */
   function renderHeader() {
-    const toggleClass =
-      'flex size-11 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted hover:text-text'
-    if (!rail.open) {
-      return (
-        <Tooltip label={toggleLabel} side="right">
-          <button
-            type="button"
-            aria-expanded={false}
-            aria-label={toggleLabel}
-            data-testid="nav-rail-toggle"
-            onClick={rail.toggle}
-            className={cn(toggleClass, 'group/rail mb-2 hidden self-center text-text md:flex')}
-          >
-            <LogoMark className="size-7 shrink-0 group-hover/rail:hidden group-focus-visible/rail:hidden" />
-            <PanelLeftOpen
-              aria-hidden="true"
-              className="hidden size-5 shrink-0 group-hover/rail:block group-focus-visible/rail:block"
-            />
-          </button>
-        </Tooltip>
-      )
-    }
+    /* One button in both states, so a keyboard press keeps its focus. */
     return (
-      <div className="mb-2 hidden min-h-11 items-center gap-2 pl-3 md:flex">
-        <Brand className="min-w-0 flex-1" />
+      <div
+        className={cn(
+          'mb-2 hidden min-h-11 items-center gap-1 md:flex',
+          rail.open ? 'pl-2' : 'justify-center',
+        )}
+      >
+        {rail.open ? <Brand className="min-w-0 flex-1" /> : null}
         {/* Icon only: the tooltip and the accessible name say what it does. */}
         <Tooltip label={toggleLabel} side="right">
           <button
             type="button"
-            aria-expanded={true}
+            aria-expanded={rail.open}
             aria-label={toggleLabel}
             data-testid="nav-rail-toggle"
             onClick={rail.toggle}
-            className={toggleClass}
+            className={cn(
+              'group/rail flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-surface-muted hover:text-text',
+              rail.open ? 'text-text-muted' : 'text-text',
+            )}
           >
-            <PanelLeftClose aria-hidden="true" className="size-5 shrink-0" />
+            {rail.open ? (
+              <PanelLeftClose aria-hidden="true" className="size-5 shrink-0" />
+            ) : (
+              <>
+                <LogoMark className="size-7 shrink-0 group-hover/rail:hidden group-focus-visible/rail:hidden" />
+                <PanelLeftOpen
+                  aria-hidden="true"
+                  className="hidden size-5 shrink-0 group-hover/rail:block group-focus-visible/rail:block"
+                />
+              </>
+            )}
           </button>
         </Tooltip>
       </div>
