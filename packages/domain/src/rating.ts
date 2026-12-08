@@ -84,3 +84,37 @@ export function computeRating(input: RatingInput): Rating {
     confidence: peerWeight + resultsWeight,
   }
 }
+
+/**
+ * A rating as it would be with another overall from the organizers, for
+ * showing what an unsaved change does to balance. Peers keep their say, and
+ * results still move the player the same distance around the new overall. A
+ * reading of `rating` alone: nothing about the player is read again.
+ */
+export function ratingWithOverall(rating: Rating, overall: SkillScore | null): Rating {
+  function weightOf(source: RatingSource): number {
+    return rating.parts.find((part) => part.source === source)?.weight ?? 0
+  }
+  function valueOf(source: RatingSource): number | null {
+    return rating.parts.find((part) => part.source === source)?.value ?? null
+  }
+  const before = valueOf('admin') ?? neutralScore
+  const base = overall ?? neutralScore
+  const peerValue = valueOf('peer')
+  const form = valueOf('results')
+  const resultsValue = form === null ? null : skillScore(form - before + base)
+  const value =
+    base * weightOf('admin') +
+    (peerValue ?? 0) * weightOf('peer') +
+    (resultsValue ?? 0) * weightOf('results')
+  return {
+    value: skillScore(value),
+    provisional: overall === null && peerValue === null && resultsValue === null,
+    parts: [
+      { source: 'admin', value: overall, weight: weightOf('admin') },
+      { source: 'peer', value: peerValue, weight: weightOf('peer') },
+      { source: 'results', value: resultsValue, weight: weightOf('results') },
+    ],
+    confidence: rating.confidence,
+  }
+}

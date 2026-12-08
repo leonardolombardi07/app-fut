@@ -4,6 +4,8 @@ export const snapshots = {
   'snapshot.bulk.count':
     '{count, plural, one {# pessoa alterada, ainda não salva} other {# pessoas alteradas, ainda não salvas}}',
   'snapshot.bulk.hint': 'Tudo é salvo junto, com a mesma data.',
+  'snapshot.bulk.conflicts':
+    '{count, plural, one {# já foi alterado} other {# já foram alterados}} por outra pessoa desde que você começou; salvar fica com os seus números.',
   'snapshot.bulk.save': 'Salvar',
   'snapshot.bulk.discard': 'Descartar',
   'snapshot.discard.title': 'Descartar as mudanças?',

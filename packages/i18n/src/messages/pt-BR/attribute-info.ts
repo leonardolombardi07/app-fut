@@ -30,6 +30,10 @@ export const attributeInfo = {
   'attribute.guide.offer.open': 'Ver o guia',
   'attribute.guide.offer.dismiss': 'Agora não',
 
+  /* The way into the scale (ratingScale.*), named where it opens from. */
+  'attribute.scale.open': 'Régua',
+  'attribute.scale.help': 'Régua de notas: dar nota comparando o grupo todo',
+
   /* The quiet aid under a number being rated. */
   'attribute.place':
     '{place, selectordinal, other {#º}} de {total} no grupo{tied, plural, =0 {} one { (empatado com 1)} other { (empatado com #)}}, mediana {median}',
