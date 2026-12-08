@@ -141,12 +141,30 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       { title: 'Group page (overview)', path: `${group}/sobre`, persona: 'player' },
+      { title: 'Group page: days', path: `${group}/sobre?aba=dias`, persona: 'organizer' },
+      { title: 'Group page: rotation', path: `${group}/sobre?aba=rodizio`, persona: 'organizer' },
       {
-        title: 'Group page: days and venues',
-        path: `${group}/sobre?aba=locais`,
+        title: 'Group page: organizers',
+        path: `${group}/sobre?aba=organizadores`,
         persona: 'organizer',
       },
-      { title: 'Group page: settings', path: `${group}/sobre?aba=ajustes`, persona: 'organizer' },
+      { title: 'Group page: fees', path: `${group}/sobre?aba=valores`, persona: 'organizer' },
+      { title: 'Group page: look', path: `${group}/sobre?aba=visual`, persona: 'organizer' },
+      {
+        title: 'Group page: access',
+        path: `${group}/sobre?aba=autorizacoes`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Group page: caixa summary',
+        path: `${group}/sobre?aba=caixa`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Group page: access, as a player',
+        path: `${group}/sobre?aba=autorizacoes`,
+        persona: 'player',
+      },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
       {
         title: 'Jogadores: Numeros, by width (overview on a phone, table on a wide window)',

@@ -68,7 +68,7 @@ function definitions(groupId: GroupId): Record<QuickActionId, QuickAction> {
       label: 'quick.invite',
       icon: Link2,
       kind: 'link',
-      link: { to: '/app/grupo/$groupId/sobre', params, search: { aba: 'ajustes' } },
+      link: { to: '/app/grupo/$groupId/sobre', params, search: { aba: 'autorizacoes' } },
     },
   }
 }

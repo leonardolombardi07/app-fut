@@ -1,13 +1,13 @@
 import { type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock, MapPin, Settings, Users } from 'lucide-react'
+import { CalendarClock, MapPin, Users } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useGroup, useMemberships, useStanding, useVenues, useViewer } from '@/lib/data'
+import { useGroup, useMemberships, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { seesSettings } from '../-shared/group-tabs'
+import { aboutTabById } from '../-shared/about-tabs'
 import { GroupMark } from '../-shared/group-mark'
 import { useRecent } from '../-shared/recent/recent'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
@@ -16,6 +16,7 @@ import { actionClass, actionIconClass, CardActions, openClass } from './card-act
 
 const iconClass = 'mt-0.5 size-4 shrink-0 text-text-muted'
 const rowClass = 'flex items-start gap-2 px-2 py-1.5 text-sm'
+const DaysIcon = aboutTabById.dias.icon
 const linkClass = 'underline decoration-border underline-offset-4 hover:decoration-current'
 
 export function AboutMenu({ groupId }: { groupId: GroupId }) {
@@ -25,8 +26,6 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
   const venues = useVenues()
   const memberships = useMemberships(groupId)
   const recent = useRecent(groupId)
-  const viewer = useViewer()
-  const { can } = useStanding(groupId, viewer.playerId)
   const members = useMemo(
     () => memberships.filter((membership) => membership.role !== 'guest').length,
     [memberships],
@@ -129,33 +128,16 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
           <Link
             to="/app/grupo/$groupId/sobre"
             params={{ groupId }}
-            search={{ aba: 'locais' }}
+            search={{ aba: 'dias' }}
             data-testid="nav-about-places"
             className={actionClass}
           >
-            <MapPin aria-hidden="true" className={actionIconClass} />
+            <DaysIcon aria-hidden="true" className={actionIconClass} />
             <span className="truncate">
-              <FormattedMessage id="group.tab.places" />
+              <FormattedMessage id="about.tab.days" />
             </span>
           </Link>
         </li>
-        {/* As on the page: who may change none of it does not see the tab. */}
-        {seesSettings(can) ? (
-          <li>
-            <Link
-              to="/app/grupo/$groupId/sobre"
-              params={{ groupId }}
-              search={{ aba: 'ajustes' }}
-              data-testid="nav-about-settings"
-              className={actionClass}
-            >
-              <Settings aria-hidden="true" className={actionIconClass} />
-              <span className="truncate">
-                <FormattedMessage id="group.tab.settings" />
-              </span>
-            </Link>
-          </li>
-        ) : null}
       </CardActions>
     </div>
   )
