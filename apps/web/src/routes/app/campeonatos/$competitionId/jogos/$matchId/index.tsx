@@ -315,12 +315,7 @@ function Game({
         : versus
   /* The day under the score of a game ahead; its time is in the dates line below. */
   const when = match.scheduledAt === undefined ? undefined : format.shortDay(match.scheduledAt)
-  const kicker = [
-    stage?.name,
-    gameRoundText(intl, table, match),
-  ]
-    .filter(Boolean)
-    .join(dot)
+  const kicker = [stage?.name, gameRoundText(intl, table, match)].filter(Boolean).join(dot)
   const mediaByLine = media ? mediaOfMatch(media.items, events, match.id).byLine : noMedia
 
   async function ask(side: Side, playerId: PlayerId, scope: ReinforcementScope): Promise<boolean> {

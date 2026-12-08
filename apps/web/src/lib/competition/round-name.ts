@@ -54,7 +54,9 @@ export function roundText(
     case 'lower':
       return intl.formatMessage({ id: 'bracket.lower.round' }, { round: name.round })
     case 'grandFinal':
-      return intl.formatMessage({ id: name.replay ? 'bracket.grandFinal.reset' : 'bracket.grandFinal' })
+      return intl.formatMessage({
+        id: name.replay ? 'bracket.grandFinal.reset' : 'bracket.grandFinal',
+      })
   }
 }
 

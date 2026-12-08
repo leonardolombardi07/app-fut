@@ -1270,7 +1270,10 @@ export function bracketPlanOf(
     if (options.replay === true) {
       finals.push(tie('final', 2, 0, [{ kind: 'winner', of: top }, lowerTop]))
     }
-    parts.push({ part: 'lower', rounds: lower }, { part: 'final', rounds: finals.map((row) => [row]) })
+    parts.push(
+      { part: 'lower', rounds: lower },
+      { part: 'final', rounds: finals.map((row) => [row]) },
+    )
   }
 
   /* Each feed read backwards: where a tie's winner and loser go. */
@@ -1285,7 +1288,8 @@ export function bracketPlanOf(
       const source = byKey.get(tieKey(side.of))
       if (source === undefined) continue
       const ref = { part: planned.part, round: planned.round, index: planned.index }
-      source.next = side.kind === 'winner' ? { ...source.next, winner: ref } : { ...source.next, loser: ref }
+      source.next =
+        side.kind === 'winner' ? { ...source.next, winner: ref } : { ...source.next, loser: ref }
     }
   }
   return { parts }

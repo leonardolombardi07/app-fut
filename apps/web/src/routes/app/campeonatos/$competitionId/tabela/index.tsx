@@ -15,6 +15,7 @@ import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
 import { PhaseNav, shownPhase, usePhases } from '../-shared/phase-nav'
+import { PhaseFlow } from '../-shared/phase-flow'
 import { StageSearch } from '../-shared/stage-search'
 import { TeamMark } from '../-shared/team-mark'
 import { TeamLink } from '../-shared/team-link'
@@ -59,6 +60,7 @@ function Tables({
   return (
     <div className="flex flex-col gap-6">
       <PhaseNav championship={championship} phases={phases} shown={shown} />
+      {shown ? <PhaseFlow phase={shown} stages={competition.stages} /> : null}
       {states.map((state) => (
         <Section
           key={state.stage.id}

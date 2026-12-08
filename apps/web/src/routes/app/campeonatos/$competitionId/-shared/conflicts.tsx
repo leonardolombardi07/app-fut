@@ -305,7 +305,9 @@ function GameConflicts({
   function blocked(game: Match, other: boolean): string | undefined {
     if (!manages) return intl.formatMessage({ id: 'conflicts.fix.organizers' })
     if (!matchEdits(competition, game, championship.played(game)).has('schedule')) {
-      return intl.formatMessage({ id: other ? 'conflicts.fix.otherLocked' : 'conflicts.fix.locked' })
+      return intl.formatMessage({
+        id: other ? 'conflicts.fix.otherLocked' : 'conflicts.fix.locked',
+      })
     }
     return undefined
   }

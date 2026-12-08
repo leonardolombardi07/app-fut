@@ -262,10 +262,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
         />
       ) : (
         [...sections.values()].map((section) => (
-          <section
-            key={`${section.stageId}/${section.key}`}
-            className="flex flex-col gap-2"
-          >
+          <section key={`${section.stageId}/${section.key}`} className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
                 {section.title}

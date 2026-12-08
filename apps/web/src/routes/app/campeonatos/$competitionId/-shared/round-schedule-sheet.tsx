@@ -54,10 +54,7 @@ export function openGamesOf(championship: Championship, round: RoundRef): Match[
 export function RoundScheduleSheet(props: ComponentProps<typeof RoundScheduleSheetContent>) {
   return (
     <WhileOpen open={props.open}>
-      <RoundScheduleSheetContent
-        key={`${props.round.stageId}/${props.round.key}`}
-        {...props}
-      />
+      <RoundScheduleSheetContent key={`${props.round.stageId}/${props.round.key}`} {...props} />
     </WhileOpen>
   )
 }
