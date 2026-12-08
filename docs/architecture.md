@@ -333,7 +333,7 @@ Rejected: rosters only, with no list (someone picked but not placed would be los
 
 ### The championship's overview
 
-The overview follows the pelada's: what waits on someone first, then a grid of cards ordered by where the championship is (before, during, over), then media and the resenha. Every championship gets every block; an empty one says so or offers its first action. "Sobre o campeonato" is `Competition.description` (Markdown, section 23), written by organizers with `setCompetitionDescription`. "Avalie quem jogou" is the pelada's review card with `about: { kind: 'competition' }` (section 26). The caixa card counts entries linked to the championship under the caixa's visibility rules; a championship of no group has no caixa, reviews or media.
+The overview follows the pelada's: what waits on someone first, then a grid of cards ordered by where the championship is (before, during, over), then media and the resenha. Every championship gets every block; an empty one says so or offers its first action. "Sobre o campeonato" is `Competition.description` (Markdown, section 23), written by organizers with `setCompetitionDescription` and kept by "Salvar" (section 19). "Avalie quem jogou" is the pelada's review card with `about: { kind: 'competition' }` (section 26). The caixa card counts entries linked to the championship under the caixa's visibility rules; a championship of no group has no caixa, reviews or media.
 
 ### The best of a championship
 
@@ -698,7 +698,7 @@ Rejected: Borda over the whole roster; the organizer's ranking as decisive or as
 
 ## 19. Live editing: realtime, ways back and toasts
 
-Everything is assumed live: several organizers may manage the same session. **Management edits have no Save button, draft or leave-blocker.** Forms that create something still submit. Two exceptions, asked for by the product owner: a player table's attribute edits are a draft saved together (section 18, "Attribute snapshots"), and a pelada's settings sheet is a form with a Save button (section 18, "One settings sheet for a pelada").
+Everything is assumed live: several organizers may manage the same session. **Management edits have no Save button, draft or leave-blocker.** Forms that create something still submit. Three exceptions, asked for by the product owner: a player table's attribute edits are a draft saved together (section 18, "Attribute snapshots"), a pelada's settings sheet is a form with a Save button (section 18, "One settings sheet for a pelada"), and an about text (a pelada's or a championship's "Sobre", section 23) is a draft that ends with "Salvar" or "Descartar", where leaving the screen with changes asks first: a write-up is composed, not tweaked, and half a paragraph must not reach everyone.
 
 ### Writing and reading together
 
@@ -848,9 +848,10 @@ Rejected: own goal as a flagged `goal`; one event type per moment kind; card col
 ### Markdown
 
 - **What is stored is the Markdown source**, trimmed, at most 2,000 characters (`Markdown`, `maxMarkdownLength` in `markdown.ts`). Never HTML. `plainTextOf` gives a one-line text for previews and notices.
-- **Reduced syntax**: paragraphs, line breaks, bold, italic, strike-through, links, lists, quotes, inline code. Headings render as a bold line; images, tables and code blocks as plain text; raw HTML never.
+- **Reduced syntax**: paragraphs, line breaks, two heading sizes, bold, italic, strike-through, links, bullet and numbered lists, quotes, dividers, inline code. Headings are offered at two levels (`markdownHeadingLevels`: a title and a subtitle) and render as a larger or a bold line, never as headings of the page; a level-one heading renders as the title, a deeper one as the subtitle. Images, tables and code blocks render as plain text; raw HTML never.
 - Written in: a line of play's description, `Session.description` (`setSessionDescription`) and `Competition.description` (`setCompetitionDescription`).
-- **One renderer**: `MarkdownText` (`components/ui/markdown.tsx`) on `react-markdown` with `remark-gfm`, an allow-list of elements, `skipHtml`, links only `http`, `https`, `mailto`. It builds React elements, so nothing is sanitised after the fact. A pelada's description is edited in a Tiptap editor that reads and writes Markdown, loaded only when an organizer opens it.
+- **One renderer**: `MarkdownText` (`components/ui/markdown.tsx`) on `react-markdown` with `remark-gfm`, an allow-list of elements, `skipHtml`, links only `http`, `https`, `mailto`. It builds React elements, so nothing is sanitised after the fact. The parser is `lib/markdown-render.tsx`, loaded beside the screens that show Markdown.
+- **Two editors, one toolbar**: an about text is edited in a Tiptap editor that reads and writes Markdown (`-shared/about/description-editor.tsx`, loaded only when an organizer opens it), as a draft kept by "Salvar" once the API confirms it (section 19); a line of play's or a media item's description in `MarkdownEditor`, a text area that writes the marks. Both offer exactly the syntax above, each tool an icon with a tooltip, in a toolbar that scrolls sideways on a phone, and both open full screen (`components/ui/markdown-full-screen.tsx`, on demand): the text and its live preview side by side where they fit, switched from the header otherwise.
 - **The server validates length only**; rendering is each client's, with the same allow-list (the native app needs its own).
 - **Media are never in the text**: media point at the lines they show (section 24).
 
