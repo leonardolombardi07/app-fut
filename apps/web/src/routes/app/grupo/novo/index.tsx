@@ -1,137 +1,170 @@
-import {
-  ClockTime,
-  GroupName,
-  centavos,
-  parseCentavos,
-  type Centavos,
-  type GroupColour,
-  type GroupIcon,
-  type VenueId,
-} from '@repo/domain'
+import { ClockTime, GroupName, UsualSlots, type CourtId, type VenueId } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { TextField } from '@/components/ui/field'
-import { createGroup, setGroupIdentity, uploadGroupPicture, useVenues } from '@/lib/data'
+import { Card } from '@/components/ui/card'
+import { IconButton } from '@/components/ui/icon-button'
+import { Sheet } from '@/components/ui/sheet'
+import { cn } from '@/lib/cn'
+import { createGroup, useVenues } from '@/lib/data'
 import { pageHead } from '@/lib/head'
-import { Screen, Section } from '../../-shared/screen'
-import { GroupColourPicker, IconPicker } from '../-shared/look-pickers'
 import { NewVenueSheet } from '../../-shared/places/new-venue-sheet'
-import { DaysField } from './-index/days-field'
-import { dayAt, type DayDraft } from './-index/draft'
-import { AvatarChoice, type AvatarKind } from '../-shared/avatar-choice'
-import { PictureField, type PictureDraft } from './-index/picture-field'
-import { PlacesField } from './-index/places-field'
+import { Screen } from '../../-shared/screen'
+import { blankDraft, dayAt, partSet, placed, type DayDraft, type GroupDraft } from './-index/draft'
+import { sendExtras } from './-index/send-extras'
+import {
+  AccessStep,
+  BasicsStep,
+  DaysStep,
+  FeesStep,
+  LookStep,
+  OrganizersStep,
+  RotationStep,
+  stepIds,
+  type StepId,
+  type StepProps,
+} from './-index/steps'
+import { StepsNav } from './-index/steps-nav'
+import { GroupSummary } from './-index/summary'
 
 export const Route = createFileRoute('/app/grupo/novo/')({
   head: () => pageHead({ title: 'meta.group.create.title' }),
   component: NewGroupScreen,
 })
 
-/** A price as typed. Empty is free; anything that is not a price is `undefined`. */
-function priceOf(typed: string): Centavos | undefined {
-  if (typed.trim() === '') return centavos(0)
-  const value = parseCentavos(typed)
-  return value === undefined || value < 0 ? undefined : value
-}
+/** Which day the new-venue sheet is for; none: it starts the first day. */
+type NewVenueFor = { day: DayDraft | undefined }
 
 /**
- * Target: a group with a roster in under ten minutes; a name and one place
- * (which brings its first day) are enough. No format or team size is asked:
- * those are the court's.
+ * A name and where and when the group plays are enough: "Criar grupo" works
+ * from the first step. Every other part of the group (the tabs of its Sobre,
+ * but the caixa, which starts empty) is a step the person may open, skip or
+ * come back to; what is left alone is what any new group gets, and stays to
+ * be set in its Sobre. A form that creates something, so it submits (no live
+ * edits until the group exists).
  */
 function NewGroupScreen() {
   const intl = useIntl()
   const navigate = useNavigate()
   const venues = useVenues()
+  const top = useRef<HTMLDivElement>(null)
 
-  const [name, setName] = useState('')
-  const [picture, setPicture] = useState<PictureDraft>()
-  const [icon, setIcon] = useState<GroupIcon | null>(null)
-  const [avatarKind, setAvatarKind] = useState<AvatarKind>('icon')
-  const [colour, setColour] = useState<GroupColour | null>(null)
-  const [placeIds, setPlaceIds] = useState<readonly VenueId[]>([])
-  const [days, setDays] = useState<readonly DayDraft[]>([])
-  const [dropIn, setDropIn] = useState('30')
-  const [monthly, setMonthly] = useState('')
-  const [addingVenue, setAddingVenue] = useState(false)
+  const [draft, setDraft] = useState<GroupDraft>(blankDraft)
+  const [step, setStep] = useState<StepId>('basico')
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
+  const [newVenueFor, setNewVenueFor] = useState<NewVenueFor>()
+  const [summaryOpen, setSummaryOpen] = useState(false)
 
-  const places = placeIds.flatMap((id) => venues.find((venue) => venue.id === id) ?? [])
-  const [mainDay, ...otherDays] = days
+  const named = GroupName.safeParse(draft.name)
+  const name = named.success ? named.data : undefined
+  const slots = UsualSlots.safeParse(draft.days)
+  const ready = name !== undefined && slots.success
+  const shownName = draft.name.trim() || intl.formatMessage({ id: 'newGroup.namePlaceholder' })
+  const index = stepIds.indexOf(step)
+  const previous = stepIds[index - 1]
+  const next = stepIds[index + 1]
 
-  const named = GroupName.safeParse(name)
-  const dropInFee = priceOf(dropIn)
-  const monthlyFee = priceOf(monthly)
-  const shownName = name.trim() || intl.formatMessage({ id: 'newGroup.namePlaceholder' })
-
-  /* Every place has a day and every day a time: nothing chosen here is dropped on the way. */
-  const complete =
-    named.success &&
-    mainDay !== undefined &&
-    dropInFee !== undefined &&
-    monthlyFee !== undefined &&
-    places.every((place) => days.some((day) => day.venueId === place.id)) &&
-    days.every((day) => ClockTime.safeParse(day.startTime).success)
-
-  /*
-   * By id and from the latest state: a venue put in the app a moment ago calls
-   * this from the render before it, where the list of venues does not have it yet.
-   */
-  function addPlace(venueId: VenueId): void {
-    const venue = venues.find((row) => row.id === venueId)
-    setPlaceIds((current) => (current.includes(venueId) ? current : [...current, venueId]))
-    /* A place is in the group only through a day there, so it comes with one. */
-    setDays((current) =>
-      current.some((day) => day.venueId === venueId)
-        ? current
-        : [...current, dayAt(venueId, venue, current.at(-1))],
-    )
+  function go(target: StepId): void {
+    setStep(target)
+    setSummaryOpen(false)
+    /* A new step starts at its top, not where the last one was scrolled to. */
+    const box = top.current
+    if (box !== null && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' })
   }
 
-  function addDay(venueId: VenueId | undefined): void {
-    /* Where there is still no day; else where the last one is. */
-    const unused = places.find((place) => !days.some((day) => day.venueId === place.id))
-    const last = days.at(-1)
-    const venue =
-      places.find((place) => place.id === venueId) ??
-      unused ??
-      places.find((place) => place.id === last?.venueId) ??
-      places[0]
-    if (venue === undefined) return
-    setDays([...days, dayAt(venue.id, venue, last)])
-  }
-
-  async function submit(): Promise<void> {
-    if (!complete) {
+  async function create(): Promise<void> {
+    if (name === undefined || !slots.success) {
       setShowError(true)
+      /* To the step with the problem: the first unless only a later day's time is off. */
+      const [main] = draft.days
+      const mainOk = main !== undefined && ClockTime.safeParse(main.startTime).success
+      go(name === undefined || !mainOk ? 'basico' : 'dias')
       return
     }
     setSending(true)
+    setSummaryOpen(false)
     const groupId = await createGroup({
-      name: named.data,
-      ...(icon === null ? {} : { icon }),
-      ...(colour === null ? {} : { colour }),
-      dropInFee,
-      monthlyFee,
-      slots: [mainDay, ...otherDays],
+      name,
+      ...(draft.icon === null ? {} : { icon: draft.icon }),
+      ...(draft.colour === null ? {} : { colour: draft.colour }),
+      dropInFee: draft.dropInFee,
+      monthlyFee: draft.monthlyFee,
+      slots: slots.data,
     })
     if (groupId === undefined) {
       setSending(false)
       return
     }
-    /*
-     * The picture is one of the group's files, so it waits for the group. A
-     * failure is reported, and the group stays.
-     */
-    if (picture !== undefined) {
-      const avatar = await uploadGroupPicture(groupId, picture.blob)
-      if (avatar !== undefined) await setGroupIdentity({ groupId, avatar })
+    const [failed] = await sendExtras(groupId, draft)
+    /* What did not go through waits in its tab of the Sobre, already reported. */
+    if (failed === undefined) {
+      void navigate({ to: '/app/grupo/$groupId', params: { groupId } })
+    } else {
+      void navigate({
+        to: '/app/grupo/$groupId/sobre',
+        params: { groupId },
+        search: { aba: failed },
+      })
     }
-    void navigate({ to: '/app/grupo/$groupId/jogadores', params: { groupId } })
   }
+
+  function venueCreated(venueId: VenueId, courtId: CourtId): void {
+    const target = newVenueFor?.day
+    setNewVenueFor(undefined)
+    setDraft((current) => {
+      if (target === undefined) {
+        /* The venue was put in the app a moment ago: its court comes from the sheet. */
+        return {
+          ...current,
+          days: [placed(dayAt(venueId, undefined, current.days.at(-1)), { venueId, courtId })],
+        }
+      }
+      return {
+        ...current,
+        days: current.days.map((day) =>
+          day.id === target.id ? placed(day, { venueId, courtId }) : day,
+        ),
+      }
+    })
+  }
+
+  const stepProps: StepProps = {
+    draft,
+    onChange: setDraft,
+    venues,
+    showError,
+    disabled: sending,
+    onNewVenue: (day) => {
+      setNewVenueFor({ day })
+    },
+    onGo: go,
+  }
+
+  const bodies: Record<StepId, ReactNode> = {
+    basico: <BasicsStep {...stepProps} named={name} />,
+    dias: <DaysStep {...stepProps} />,
+    rodizio: <RotationStep {...stepProps} />,
+    organizadores: <OrganizersStep {...stepProps} />,
+    valores: <FeesStep {...stepProps} />,
+    visual: <LookStep {...stepProps} shownName={shownName} />,
+    autorizacoes: <AccessStep {...stepProps} />,
+  }
+
+  const summary = (
+    <GroupSummary
+      draft={draft}
+      venues={venues}
+      shownName={shownName}
+      named={name !== undefined}
+      onGo={go}
+    />
+  )
+
+  /* Forward from an optional step says whether it was set: "Pular" while it is as it comes. */
+  const touched = step === 'basico' || partSet(draft, step)
 
   return (
     <Screen
@@ -139,173 +172,162 @@ function NewGroupScreen() {
       /* The header shows the group as it will look, as it is being made. */
       group={{
         name: shownName,
-        ...(icon === null ? {} : { icon }),
-        ...(colour === null ? {} : { colour }),
+        ...(draft.icon === null ? {} : { icon: draft.icon }),
+        ...(draft.colour === null ? {} : { colour: draft.colour }),
       }}
       back={{ to: '/app/voce' }}
     >
-      <div className="flex flex-col gap-6 @4xl/screen:grid @4xl/screen:grid-cols-2 @4xl/screen:items-start @4xl/screen:gap-x-10 @7xl/screen:grid-cols-3">
-        <div className="contents @4xl/screen:flex @4xl/screen:flex-col @4xl/screen:gap-6">
-          <div className="order-1">
-            <Section title={intl.formatMessage({ id: 'newGroup.identity' })}>
-              <div className="flex flex-col gap-4">
-                <TextField
-                  label={intl.formatMessage({ id: 'newGroup.name' })}
-                  required
-                  placeholder={intl.formatMessage({ id: 'newGroup.namePlaceholder' })}
-                  value={name}
-                  maxLength={40}
-                  disabled={sending}
-                  onChange={(event) => {
-                    setName(event.target.value)
-                  }}
-                  data-testid="group-name"
-                  {...(showError && !named.success
-                    ? { error: intl.formatMessage({ id: 'newGroup.error' }) }
-                    : {})}
-                />
-              </div>
-            </Section>
-          </div>
-          <div className="order-3">
-            <Section
-              title={intl.formatMessage({ id: 'newGroup.look' })}
-              help={intl.formatMessage({ id: 'newGroup.look.help' })}
-            >
-              <div className="flex flex-col gap-4">
-                <AvatarChoice
-                  kind={avatarKind}
-                  onKindChange={setAvatarKind}
-                  image={
-                    <PictureField
-                      name={shownName}
-                      icon={icon}
-                      colour={colour}
-                      value={picture}
-                      onChange={(next) => {
-                        setPicture(next)
-                        /* A picture replaces the icon: the group is one or the other. */
-                        if (next !== undefined) setIcon(null)
-                      }}
-                      disabled={sending}
-                    />
-                  }
-                  icon={
-                    <IconPicker
-                      name={shownName}
-                      legend="hidden"
-                      value={picture === undefined ? icon : undefined}
-                      onChange={(next) => {
-                        setIcon(next)
-                        setPicture(undefined)
-                      }}
-                      disabled={sending}
-                    />
-                  }
-                />
-                <GroupColourPicker value={colour} onChange={setColour} disabled={sending} />
-              </div>
-            </Section>
-          </div>
+      <div
+        ref={top}
+        className="grid scroll-mt-4 grid-cols-1 gap-6 @4xl/screen:grid-cols-4 @4xl/screen:items-start @4xl/screen:gap-8 @6xl/screen:grid-cols-12"
+      >
+        {/* Beside the form where there is room: the steps, and the summary until it has a column of its own. */}
+        <div className="hidden @4xl/screen:sticky @4xl/screen:top-4 @4xl/screen:flex @4xl/screen:flex-col @4xl/screen:gap-6 @6xl/screen:col-span-3">
+          <StepsNav
+            layout="column"
+            draft={draft}
+            current={step}
+            ready={ready}
+            showError={showError}
+            onGo={go}
+          />
+          <Card className="@6xl/screen:hidden">{summary}</Card>
         </div>
 
-        <div className="order-2 grid grid-cols-1 gap-6 @7xl/screen:col-span-2 @7xl/screen:grid-cols-2 @7xl/screen:items-start @7xl/screen:gap-x-10">
-          <div className="flex flex-col gap-6">
-            <PlacesField
-              venues={venues}
-              places={places}
-              days={days}
-              showError={showError}
-              disabled={sending}
-              onAdd={addPlace}
-              onRemove={(venueId) => {
-                setPlaceIds(placeIds.filter((id) => id !== venueId))
-                setDays(days.filter((day) => day.venueId !== venueId))
-              }}
-              onAddDay={addDay}
-              onNew={() => {
-                setAddingVenue(true)
-              }}
-            />
-            <DaysField
-              places={places}
-              days={days}
-              showError={showError}
-              disabled={sending}
-              onChange={setDays}
-              onAdd={() => {
-                addDay(undefined)
-              }}
-            />
-          </div>
-
-          <Section
-            title={intl.formatMessage({ id: 'newGroup.defaults' })}
-            help={intl.formatMessage({ id: 'newGroup.defaults.help' })}
-          >
-            <div className="@container flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
-              <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
-                <TextField
-                  label={intl.formatMessage({ id: 'newGroup.dropIn' })}
-                  help={intl.formatMessage({ id: 'newGroup.dropIn.help' })}
-                  inputMode="decimal"
-                  value={dropIn}
-                  disabled={sending}
-                  data-testid="group-dropInFee"
-                  onChange={(event) => {
-                    setDropIn(event.target.value)
-                  }}
-                  {...(showError && dropInFee === undefined
-                    ? { error: intl.formatMessage({ id: 'newGroup.money.error' }) }
-                    : {})}
+        <div className="flex min-w-0 flex-col gap-4 @4xl/screen:col-span-3 @6xl/screen:col-span-6">
+          {/* On a phone: where the person is, every step a tap away, and the summary on demand. */}
+          <div className="flex flex-col gap-3 @4xl/screen:hidden">
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-text-muted" data-testid="new-group-progress">
+                <FormattedMessage
+                  id="newGroup.step.of"
+                  values={{ step: index + 1, count: stepIds.length }}
                 />
-                <TextField
-                  label={intl.formatMessage({ id: 'newGroup.monthly' })}
-                  help={intl.formatMessage({ id: 'newGroup.monthly.help' })}
-                  inputMode="decimal"
-                  value={monthly}
-                  disabled={sending}
-                  data-testid="group-monthlyFee"
-                  onChange={(event) => {
-                    setMonthly(event.target.value)
-                  }}
-                  {...(showError && monthlyFee === undefined
-                    ? { error: intl.formatMessage({ id: 'newGroup.money.error' }) }
-                    : {})}
-                />
-              </div>
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                data-testid="new-group-summary-open"
+                onClick={() => {
+                  setSummaryOpen(true)
+                }}
+              >
+                <FormattedMessage id="newGroup.summary.open" />
+              </Button>
             </div>
-          </Section>
+            <div className="flex gap-1" aria-hidden="true">
+              {stepIds.map((id, at) => (
+                <span
+                  key={id}
+                  className={cn('h-1 flex-1 rounded-full', at <= index ? 'bg-action' : 'bg-border')}
+                />
+              ))}
+            </div>
+            <StepsNav
+              layout="row"
+              draft={draft}
+              current={step}
+              ready={ready}
+              showError={showError}
+              onGo={go}
+            />
+          </div>
+
+          {/* All mounted, one shown: a step left keeps what was typed in it, the picture's preview too. */}
+          {stepIds.map((id) => (
+            <div key={id} hidden={id !== step} data-testid={`new-group-panel-${id}`}>
+              {bodies[id]}
+            </div>
+          ))}
+
+          {/* Always within reach: over the phone's bar, and at the foot of the window from there up. */}
+          <div className="bottom-over-nav sticky z-10 flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3">
+            {showError && !ready ? (
+              <p role="alert" className="text-sm text-danger" data-testid="group-incomplete">
+                <FormattedMessage id="newGroup.incomplete" />
+              </p>
+            ) : null}
+            <div className="flex items-center gap-2">
+              {previous === undefined ? null : (
+                <IconButton
+                  label={intl.formatMessage({ id: 'newGroup.back' })}
+                  disabled={sending}
+                  data-testid="new-group-back"
+                  onClick={() => {
+                    go(previous)
+                  }}
+                >
+                  <ArrowLeft aria-hidden="true" className="size-5" />
+                </IconButton>
+              )}
+              {next === undefined ? null : (
+                <Button
+                  variant={touched ? 'secondary' : 'ghost'}
+                  disabled={sending}
+                  data-testid="new-group-next"
+                  onClick={() => {
+                    go(next)
+                  }}
+                >
+                  <FormattedMessage
+                    id={
+                      step === 'basico'
+                        ? 'newGroup.more'
+                        : touched
+                          ? 'newGroup.next'
+                          : 'newGroup.skip'
+                    }
+                  />
+                </Button>
+              )}
+              <Button
+                className="ml-auto"
+                pending={sending}
+                data-testid="group-submit"
+                onClick={() => {
+                  void create()
+                }}
+              >
+                <FormattedMessage id="newGroup.submit" />
+              </Button>
+            </div>
+          </div>
         </div>
+
+        <aside className="hidden @6xl/screen:sticky @6xl/screen:top-4 @6xl/screen:col-span-3 @6xl/screen:block">
+          <Card>{summary}</Card>
+        </aside>
       </div>
 
-      {/* Always within reach: over the phone's bar, and at the foot of the window from there up. */}
-      <div className="bottom-over-nav sticky z-10 flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3 @2xl/screen:flex-row @2xl/screen:items-center @2xl/screen:justify-end">
-        {showError && !complete ? (
-          <p role="alert" className="text-sm text-danger" data-testid="group-incomplete">
-            <FormattedMessage id="newGroup.incomplete" />
-          </p>
-        ) : null}
-        <Button
-          className="w-full @2xl/screen:w-auto"
-          disabled={sending}
-          data-testid="group-submit"
-          onClick={() => {
-            void submit()
-          }}
-        >
-          <FormattedMessage id="newGroup.submit" />
-        </Button>
-      </div>
+      <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+        open={summaryOpen}
+        onOpenChange={setSummaryOpen}
+        title={intl.formatMessage({ id: 'newGroup.summary.title' })}
+        testId="new-group-summary-sheet"
+        footer={
+          <Button
+            fullWidth
+            pending={sending}
+            onClick={() => {
+              void create()
+            }}
+          >
+            <FormattedMessage id="newGroup.submit" />
+          </Button>
+        }
+      >
+        {summary}
+      </Sheet>
 
       <NewVenueSheet
-        open={addingVenue}
-        onOpenChange={setAddingVenue}
-        near={placeIds[0]}
-        onCreated={(venueId) => {
-          setAddingVenue(false)
-          addPlace(venueId)
+        open={newVenueFor !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setNewVenueFor(undefined)
         }}
+        near={newVenueFor?.day?.venueId ?? draft.days[0]?.venueId}
+        onCreated={venueCreated}
       />
     </Screen>
   )
