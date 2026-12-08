@@ -21,6 +21,7 @@ import { Flag } from './country'
 import { useLineupFaces } from './lens/lineup-faces'
 import { type Lens, type LensValue, isAttributeLens } from './lens/lens'
 import { type SquadPlayer } from './use-squad'
+import { PositionAbbreviation } from './position-abbreviation'
 
 const bands: Record<PerformanceBand, string> = {
   high: 'bg-band-high text-on-band',
@@ -61,7 +62,7 @@ function ValuePill({ lens, value }: { lens: Lens; value: LensValue }) {
       }
       break
     case 'position':
-      shown = <FormattedMessage id={`position.short.${value.position}`} />
+      shown = <PositionAbbreviation position={value.position} look="plain" within="control" />
       spoken = intl.formatMessage({ id: `position.${value.position}` })
   }
   return (

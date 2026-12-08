@@ -24,6 +24,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { sectionOf } from '../roster-section'
 import { AttributeHelp } from '../skill/attribute-info'
 import { seriesStyle } from './radar'
+import { PositionAbbreviation } from '../position-abbreviation'
 
 export type Contender = {
   player: Player
@@ -292,10 +293,9 @@ function useFacts(): readonly Fact[] {
         const others = otherPositionsOf(player)
         return others.length === 0
           ? null
-          : intl.formatList(
-              others.map((position) => intl.formatMessage({ id: `position.short.${position}` })),
-              { type: 'unit', style: 'narrow' },
-            )
+          : others.map((position) => (
+              <PositionAbbreviation key={position} position={position} size="sm" className="mr-1" />
+            ))
       },
     },
     {

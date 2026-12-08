@@ -37,6 +37,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { useSettled } from '../use-settled'
 import { nameOf, type Squad } from '../use-squad'
 import { SideColour } from './side-colour'
+import { PositionAbbreviation } from '../position-abbreviation'
 
 /* In hundredths of the half; with Shift, further. */
 const nudge = 4
@@ -310,7 +311,7 @@ function Body({
             selected === undefined ? 'border-pitch-line' : 'border-on-pitch',
           )}
         >
-          <FormattedMessage id={`position.short.${position}`} />
+          <PositionAbbreviation position={position} look="plain" within="control" />
           <span className="sr-only">
             <FormattedMessage id="lineupSheet.place.empty" />
           </span>

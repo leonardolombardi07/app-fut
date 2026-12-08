@@ -44,6 +44,7 @@ import { QuickCompare } from './quick-compare'
 import { TeamShape } from './team-shape'
 import { WaitingDock, WaitingDockItem } from './waiting-dock'
 import { useTeamName } from '@/lib/team-label'
+import { PositionAbbreviation, RoleAbbreviation } from '../position-abbreviation'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
@@ -423,9 +424,9 @@ export function LineupEditor<Team extends TeamSheet>({
     const label = (
       <>
         {editable ? (
-          <FormattedMessage id={`position.short.${position}`} />
+          <PositionAbbreviation position={position} look="plain" within="control" />
         ) : (
-          <FormattedMessage id={`slot.${role}`} />
+          <RoleAbbreviation role={role} look="plain" within="control" />
         )}
         <span className="sr-only">
           {space}

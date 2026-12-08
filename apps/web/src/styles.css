@@ -5,6 +5,8 @@
 /* Celebration register faces; the browser fetches them only where they are used. */
 @import '@fontsource/big-shoulders-stencil/latin-900.css';
 @import '@fontsource/vt323/latin-400.css';
+/* The player shield's face (SIL OFL), one weight: fetched only where a shield is drawn. */
+@import '@fontsource/saira-condensed/latin-700.css';
 
 /* Remove Tailwind's default palette so that only token colours exist. */
 @theme inline {
@@ -89,6 +91,8 @@
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-stencil: 'Big Shoulders Stencil', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-teletext: 'VT323', ui-monospace, monospace;
+  /* Squared, condensed capitals and numerals, as on football rating cards. */
+  --font-shield: 'Saira Condensed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
 
 /* Takes its parent's corners, for a picture that rounds itself instead of being clipped. */

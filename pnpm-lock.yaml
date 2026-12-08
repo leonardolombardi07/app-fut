@@ -269,6 +269,9 @@ importers:
       '@fontsource/big-shoulders-stencil':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/saira-condensed':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/vt323':
         specifier: ^5.3.0
         version: 5.3.0
@@ -773,6 +776,9 @@ packages:
 
   '@fontsource/big-shoulders-stencil@5.3.0':
     resolution: {integrity: sha512-ruy9fT5PFzr1jplPV2OGM7D/RU6uOWTfTPuGdrqlyfXHsPrdErO/CeioPNXvf/wZNiE9fvzJYQ/Ol9ztgXWp1A==}
+
+  '@fontsource/saira-condensed@5.3.1':
+    resolution: {integrity: sha512-wLoIr2uA0RN34A68F3iMm2eH+ut5KmrgI289wHuljowuCCztBa67Vceg91AiyLucbO4ya6+3ih1IAhxUKOJ2eQ==}
 
   '@fontsource/vt323@5.3.0':
     resolution: {integrity: sha512-3w33Rg/0+R1587HQfz4t7Q7e0GGeCqr3wmzIwqdGInUnrGEwMA5eX39GP4Z9wpTQnwfhVOhYuxuRwRUeIcicbw==}
@@ -3880,6 +3886,8 @@ snapshots:
   '@fontsource/barlow-condensed@5.3.0': {}
 
   '@fontsource/big-shoulders-stencil@5.3.0': {}
+
+  '@fontsource/saira-condensed@5.3.1': {}
 
   '@fontsource/vt323@5.3.0': {}
 
