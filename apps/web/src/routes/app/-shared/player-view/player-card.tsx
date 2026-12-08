@@ -62,7 +62,7 @@ export function PlayerCard({
     <figure
       aria-label={intl.formatMessage({ id: 'profile.card' }, { name: displayName(player) })}
       data-testid="player-card"
-      className="relative aspect-418/597 w-60 shrink-0 font-display text-on-award drop-shadow-lg select-none"
+      className="relative aspect-418/597 w-60 shrink-0 font-shield font-bold text-on-award drop-shadow-lg select-none"
     >
       <img
         src={shell}

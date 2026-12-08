@@ -301,9 +301,13 @@ export function PlayerView({
 
   return (
     <div className="@container flex flex-col gap-6" data-testid="player-view">
-      {/* The card is smaller where it stands above the heading, so the numbers come up sooner. */}
-      <header className="flex flex-col items-center gap-3 @xl:flex-row @xl:items-start @xl:gap-6">
-        <div className="zoom-75 -mb-6 @xl:zoom-100 @xl:mb-0">
+      {/*
+       * The card is smaller where it stands above the heading, so the numbers
+       * come up sooner. There it keeps the room the host leaves above it (a
+       * screen's or a panel's 1rem) below it too, so it sits centred.
+       */}
+      <header className="flex flex-col items-center gap-4 @xl:flex-row @xl:items-start @xl:gap-6">
+        <div className="zoom-75 @xl:zoom-100">
           <PlayerCard
             player={player}
             score={shownScore(rating)}
