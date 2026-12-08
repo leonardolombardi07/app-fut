@@ -101,11 +101,13 @@ What the move must not lose (each one is a line of package 8's brief):
 - **No server code in the browser's files**, as now, and none in the web app's server build
   either.
 
-**Open, the owner's: where the API runs.** `docs/architecture.md` section 14 says Docker
-containers on AWS ECS Fargate in sa-east-1 and rejects serverless functions and the simpler
-container platforms; package 3's pipeline was written for one Vercel project. Until it is
-answered, package 8 is written to run anywhere Node runs and the release and preview workflows
-wait.
+**Where the API runs (the owner, 2026-12-07): a second Vercel project, as a named interim.**
+`docs/architecture.md` section 14 says Docker containers on AWS ECS Fargate in sa-east-1 and rejects
+serverless functions; the owner chose Vercel for now ("Alright, lets go with Vercel") because
+previews and the release pipeline carry over and nothing long-running exists yet. The way out: the
+API is a plain Node app with no host's API in its code, so moving is a change of deploy, and it
+moves to containers when the worker (queue, scheduled jobs) is built, which Vercel cannot run.
+Package 8 updates section 14 to say so and rewrites the workflows for two Vercel projects.
 
 ## Seams that stay
 
