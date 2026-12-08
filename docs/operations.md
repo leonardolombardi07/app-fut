@@ -511,6 +511,10 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   previews.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
+- Vercel's Hobby plan takes 5,000 uploaded files a day. On 2026-12-08 three pull requests in one
+  evening used them up and every preview failed ("api-upload-free", "try again in 1 day"); a
+  release that day would have stopped at its deploy, after its migrations. The four deploys now
+  upload one archive (`--archive=tgz`), which counts as one file.
 
 ## Sign-in
 
