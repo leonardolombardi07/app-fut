@@ -156,7 +156,7 @@ jobs:
         # Built above by turbo (apps/api/.vercel/output, Vercel's Build Output API):
         # its runtime variables are the API project's production ones.
         run: |
-          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --prod --skip-domain --cwd apps/api --token="$VERCEL_TOKEN")
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --prod --skip-domain --cwd apps/api --token="$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "API deployed, not yet promoted: $url"
 
@@ -227,7 +227,7 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN")
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --prod --skip-domain --token="$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Web app deployed, not yet promoted: $url"
 
