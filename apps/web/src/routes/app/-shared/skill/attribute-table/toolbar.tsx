@@ -11,6 +11,7 @@ import { scoreLabel } from './filter-sheet'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
 import { StripArrows } from '@/components/ui/strip-arrows'
 import { PositionAbbreviation } from '../../position-abbreviation'
+import { GuideHelp } from '../attribute-guide/guide-help'
 
 /** Short names, so the chips fit on one line beside the search on a wide screen. */
 const standingShort: Record<Standing, MessageKey> = {
@@ -92,6 +93,7 @@ export function Toolbar({
               </span>
             ) : null}
           </IconButton>
+          <GuideHelp look="button" target="scale" />
           {kind === 'list' ? (
             sort
           ) : (

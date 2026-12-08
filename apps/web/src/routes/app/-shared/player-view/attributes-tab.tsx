@@ -8,16 +8,20 @@ import {
   type Membership,
   type Player,
 } from '@repo/domain'
+import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { History } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { useMemberships, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
 import { AttributeEditor } from '../skill/attribute-editor'
+import { GuideHelp } from '../skill/attribute-guide/guide-help'
 import { AttributeHelp } from '../skill/attribute-info'
+import { type RatedPeer } from '../skill/place-in-group'
 import { ScoreBar } from '../skill/score-bar'
 import { ScoreChange } from '../skill/score-change'
 import { ScoreChip } from '../skill/score-chip'
@@ -96,6 +100,26 @@ function AttributeGrid({
   )
 }
 
+/**
+ * Only an organizer's editor reads the rest of the group: each number then
+ * says where it sits among theirs. Once per tab, never per slider.
+ */
+function EditorWithGroup({ membership, player }: { membership: Membership; player: Player }) {
+  const memberships = useMemberships(membership.groupId)
+  const players = usePlayers()
+  const peers = useMemo(() => {
+    const found: RatedPeer[] = []
+    for (const each of memberships) {
+      if (each.id === membership.id) continue
+      found.push({ attributes: each.attributes, position: players.get(each.playerId)?.position })
+    }
+    return found
+  }, [memberships, players, membership.id])
+  return (
+    <AttributeEditor key={membership.id} membership={membership} player={player} peers={peers} />
+  )
+}
+
 /** Organizers also get the editor beside the grid: edits are live, so the grid shows each one as it is made. */
 export function AttributesTab({
   membership,
@@ -120,8 +144,9 @@ export function AttributesTab({
   const grid = (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 text-sm text-text-muted">
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-text-muted">
           <FormattedMessage id="profile.attributes.hint" />
+          <GuideHelp />
         </p>
         {onHistory === undefined ? null : (
           <Button
@@ -151,7 +176,7 @@ export function AttributesTab({
       <div className="min-w-0 @4xl:col-span-2">{grid}</div>
       <Section title={intl.formatMessage({ id: 'profile.attributes.edit' })}>
         <Card>
-          <AttributeEditor key={membership.id} membership={membership} player={player} />
+          <EditorWithGroup membership={membership} player={player} />
         </Card>
       </Section>
     </div>

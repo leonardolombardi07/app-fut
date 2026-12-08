@@ -17,6 +17,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
 import { setPlaystyles } from '@/lib/data'
 import { Section } from '../screen'
+import { GuideHelp } from '../skill/attribute-guide/guide-help'
 import { PlaystylePicker, playstyleIconOf } from '../skill/playstyle-picker'
 
 /* Writing a playstyle of the group's own is rare: its sheet loads when opened. */
@@ -90,8 +91,9 @@ export function PlaystylesTab({
     return (
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="text-sm text-text-muted">
+          <p className="flex items-center gap-1.5 text-sm text-text-muted">
             <FormattedMessage id="playstyles.hint" />
+            <GuideHelp target="playstyles" />
           </p>
           {membership === undefined ? null : (
             <Link

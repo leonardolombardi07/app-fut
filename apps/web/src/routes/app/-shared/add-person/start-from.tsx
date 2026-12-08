@@ -36,7 +36,8 @@ function byRating(a: Ranked, b: Ranked): number {
 
 /**
  * From someone in the group, or (for whoever rates players) from a
- * professional, only to set the scale. Whoever rates sees each group player's
+ * professional, for the shape of the player and never the level: the group's
+ * scale is its own (architecture.md, "Skill and friendship"). Whoever rates sees each group player's
  * overall at the position being added, best first; anyone else sees names and
  * positions only.
  */
