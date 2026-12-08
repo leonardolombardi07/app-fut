@@ -1655,6 +1655,25 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   them yet, so the running build is unchanged. Applied on PGlite; `drizzle-kit check` and the
   shape check pass. Next: the typed engine behind `store.ts`.
 
+- 2026-12-08: **package 7, stage 2**: the typed engine (`typed-store.ts`) behind `store.ts`
+  (`write` and `read` dispatch on `store_meta.engine`), scoped reads (`scope.ts`: lists, files,
+  the change feed), the operator's `store`, `verify`, `move` and `move --back`
+  (`backend.mjs`, `/api/admin/store*`), health's `engine` block, the request line's `engine`,
+  `scopes`, lock and head waits, `attempts`, `retried`, `syncedRows`, `reader`, and a
+  `db.slow` line for any statement over 250 ms; `postgres` `max` 2 to 5. A store set up empty
+  starts typed. Proven on PGlite with a scripted season (scratch, not kept): the seed and 162
+  commands on `rows`, the move (1,605 rows, 0.4 s, digests equal), 94 more on `typed`, back
+  and forth again. Every list and named query of six people (the organizer, two members, a guest,
+  a member of the other group only, a stranger) is the same item for item on both
+  engines; ten answers that never sorted (`search`, `groupTies`, `groupOverview`'s
+  championships, `playerProfile`'s groups) come in another order, as they already could on
+  `rows` (it loads with no order). A stranger and another group's member see no row of the
+  group, no overview, no file (404), and hear of none of its writes; a visitor reads nothing
+  without a public championship. A command id sent twice is applied once. An export taken
+  on `rows` and one taken on `typed` each import into a fresh store with the same digest.
+  Typed writes: 8 of 96 ran twice (a new row's scope cannot be guessed before), p50 6 ms.
+  Not yet: the concurrency proof on Neon, the runbook, removing anything.
+
 ## Running it locally
 
 Two processes: the API on PGlite, then the web app pointed at it. Any long random

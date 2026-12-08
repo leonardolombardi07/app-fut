@@ -149,6 +149,11 @@ async function answer(request: Request): Promise<Response> {
     await database().query(
       'INSERT INTO store_meta (id, seq) VALUES (1, 0) ON CONFLICT (id) DO NOTHING',
     )
+    /* A store that never held anything starts on the typed tables: there is nothing to move. */
+    await database().query(
+      `UPDATE store_meta SET engine = 'typed', typed_seq = 0
+       WHERE id = 1 AND seq = 0 AND engine = 'rows' AND importing IS NULL`,
+    )
     await pruneEvents(true)
     return json(200, { ok: true })
   }
@@ -164,6 +169,38 @@ async function answer(request: Request): Promise<Response> {
       known: upgrades.map((upgrade) => upgrade.name),
       pending: upgrades.map((upgrade) => upgrade.name).filter((name) => !run.has(name)),
     })
+  }
+
+  /* The typed store (docs/operations.md, "Moving to the typed store"). */
+  if (action === 'store' && method === 'GET') {
+    const typed = await import('./typed-store')
+    return json(200, await typed.storeState(database()))
+  }
+
+  if (action === 'store/verify' && method === 'GET') {
+    /* Both digests, read in one snapshot: equal means the typed tables hold what `store_rows` holds. */
+    const typed = await import('./typed-store')
+    const answer = await database().transaction(async (tx) => {
+      await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+      const state = await typed.storeState(tx)
+      const rows = await typed.rowsDigest(tx)
+      const tables = await typed.typedDigest(tx)
+      const differ = Object.keys({ ...rows.counts, ...tables.counts })
+        .filter((name) => rows.counts[name] !== tables.counts[name])
+        .sort()
+      return { ...state, same: rows.digest === tables.digest, rows, typed: tables, differ }
+    })
+    return json(200, answer)
+  }
+
+  if (action === 'store/move' && method === 'POST') {
+    const typed = await import('./typed-store')
+    return json(200, await typed.moveToTyped())
+  }
+
+  if (action === 'store/back' && method === 'POST') {
+    const typed = await import('./typed-store')
+    return json(200, await typed.moveBack())
   }
 
   if (action === 'epoch' && method === 'POST') {

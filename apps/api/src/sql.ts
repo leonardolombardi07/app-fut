@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type * as Pglite from '@electric-sql/pglite'
 import postgres from 'postgres'
-import { noteQuery } from './context'
+import { currentRequest, noteQuery, writeLine } from './context'
 
 /*
  * The one connection to Postgres. Server only: reached through a dynamic
@@ -26,13 +26,27 @@ export type Queryable = {
   query: (text: string, params?: readonly Param[]) => Promise<Row[]>
 }
 
+/** A statement slower than this writes a line of its own: slow queries are visible. */
+const slowMs = 250
+
 /** Run a statement, counting it and its time into the request being answered. */
-async function timed(run: () => Promise<Row[]>): Promise<Row[]> {
+async function timed(statement: string, run: () => Promise<Row[]>): Promise<Row[]> {
   const started = performance.now()
   try {
     return await run()
   } finally {
-    noteQuery(performance.now() - started)
+    const ms = performance.now() - started
+    noteQuery(ms)
+    if (ms > slowMs) {
+      writeLine({
+        level: 'warn',
+        event: 'db.slow',
+        requestId: currentRequest()?.requestId,
+        ms: Math.round(ms),
+        /* The first words only: never a parameter, which can be someone's data. */
+        statement: statement.replace(/\s+/g, ' ').trim().slice(0, 80),
+      })
+    }
   }
 }
 
@@ -55,8 +69,12 @@ function open(url: string): Database {
   const sql = postgres(url, {
     /* A pooled endpoint hands each transaction a different connection: nothing may be prepared. */
     prepare: false,
-    /* A serverless instance answers one request at a time; two leaves room for a read beside a write. */
-    max: 2,
+    /*
+     * Fluid compute answers several requests in one instance, and the typed
+     * store runs writes to different groups at once: each holds a connection
+     * until it commits, and a read takes one more.
+     */
+    max: 5,
     idle_timeout: 20,
     connect_timeout: 10,
     onnotice() {
@@ -65,7 +83,7 @@ function open(url: string): Database {
   })
   return {
     async query(text, params = []) {
-      return await timed(() => sql.unsafe<Row[]>(text, [...params]))
+      return await timed(text, () => sql.unsafe<Row[]>(text, [...params]))
     },
     async transaction(work) {
       /* The driver's own type unwraps arrays of queries; `work` returns a plain value. */
@@ -76,7 +94,7 @@ function open(url: string): Database {
           result = {
             value: await work({
               async query(text, params = []) {
-                return await timed(() => tx.unsafe<Row[]>(text, [...params]))
+                return await timed(text, () => tx.unsafe<Row[]>(text, [...params]))
               },
             }),
           }
@@ -112,7 +130,7 @@ function openLocal(folder: string): Database {
   return {
     async query(text, params = []) {
       const local = await opening
-      return await timed(async () => (await local.query<Row>(text, [...params])).rows)
+      return await timed(text, async () => (await local.query<Row>(text, [...params])).rows)
     },
     async transaction(work) {
       const local = await opening
@@ -121,7 +139,7 @@ function openLocal(folder: string): Database {
         AsyncLocalStorage.bind((tx: Pglite.Transaction) =>
           work({
             async query(text, params = []) {
-              return await timed(async () => (await tx.query<Row>(text, [...params])).rows)
+              return await timed(text, async () => (await tx.query<Row>(text, [...params])).rows)
             },
           }),
         ),

@@ -72,6 +72,8 @@ async function check(forward: Forward): Promise<Response> {
       db.query('SELECT seq, epoch, shape, importing FROM store_meta WHERE id = 1'),
     )
     const run = new Set(await within(reachWithin, upgradesRun(db)))
+    const { storeState } = await import('./typed-store')
+    const engine = await within(reachWithin, storeState(db))
     const stored = head ? whole(head, 'shape') : null
     /* An import that began and has not finished: nothing else writes until it does. */
     const importing = head ? textOrNull(head, 'importing') !== null : false
@@ -93,6 +95,8 @@ async function check(forward: Forward): Promise<Response> {
           writable: stored !== null && stored <= rowShape.reads && !importing,
         },
         importing,
+        /* Which store serves, and whether the typed tables have caught up with the last write. */
+        engine,
         ...build,
       },
       cache,

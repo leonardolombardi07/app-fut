@@ -17,7 +17,7 @@ import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
 import { callerOf } from './channel'
 import { NotConfigured, database } from './sql'
-import { Importing, Outdated, changesSince, read, readFile, upload } from './store'
+import { Importing, Outdated, changesSince, isResource, read, readFile, upload } from './store'
 
 /*
  * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
@@ -142,7 +142,13 @@ async function answer(request: Request): Promise<Response> {
     if (since !== undefined && !Number.isSafeInteger(since)) {
       return refusal(400, 'invalid', 'since is not a number')
     }
-    const changes = await changesSince(since, origin)
+    /* A member hears of writes to their groups and to shared rows; a visitor, of every one, filtered by name below. */
+    let groups: string[] | null = null
+    if (actor !== null) {
+      const { feedScopes, readerOf } = await import('./scope')
+      groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
+    }
+    const changes = await changesSince(since, origin, groups)
     return json(200, {
       seq: changes.seq,
       epoch: changes.epoch,
@@ -202,6 +208,12 @@ async function answer(request: Request): Promise<Response> {
     if (actor === null) return signedOut()
     const id = second
     if (method === 'GET') {
+      const { mayReadFile, readerOf } = await import('./scope')
+      const allowed = (
+        await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id))
+      ).result
+      /* Not told apart from a missing file: whether it exists is not a stranger's to learn. */
+      if (!allowed) return refusal(404, 'notFound', 'File not found')
       const file = await readFile(id)
       if (!file) return refusal(404, 'notFound', 'File not found')
       return fileResponse(file, request, first === 'media')
@@ -254,12 +266,23 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (second === undefined && method === 'GET') {
+    const { visibleRows } = await import('@repo/mocks')
     if (actor !== null) {
-      const { result, seq } = await read((backend) => backend.list(first))
+      const { readerOf, visibleTo } = await import('./scope')
+      const { result, seq } = await read((backend, db): ApiResponse => {
+        const listed = backend.list(first)
+        if (listed.status !== 200 || !isResource(first)) return listed
+        const reader = readerOf(db, actor)
+        note({ reader: `member:${reader.groups.size}` })
+        function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
+          return visibleTo(reader, db, name, visibleRows(db, name))
+        }
+        return { status: 200, body: { rows: rowsOf(first) } }
+      })
       return toResponse(result, { [changeSeqHeader]: String(seq) })
     }
     if (visiting === null) return signedOut()
-    const { visibleRows } = await import('@repo/mocks')
+    note({ reader: 'visitor' })
     const { result, seq } = await read((backend, db): ApiResponse => {
       /* An unknown resource is refused as for anyone else. */
       const listed = backend.list(first)
