@@ -1,6 +1,7 @@
 import { sideStart, type BoardTeam, type Side } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { gameRoundText } from '@/lib/competition/round-name'
 import { settledTies } from '@/lib/competition/tie-of'
 import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { scoreText, versus } from '@/lib/punctuation'
@@ -13,6 +14,7 @@ import { TeamMark } from '@/lib/team-mark'
  * still to play names the team that holds its place now.
  */
 export function TeamGames({ team, championship }: { team: BoardTeam; championship: Championship }) {
+  const intl = useIntl()
   const teamName = useTeamName()
   const settled = settledTies(championship.view)
   const games = championship.matches.flatMap((match) => {
@@ -43,7 +45,10 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
             className="flex min-h-12 items-center gap-2 rounded-lg text-sm hover:bg-surface-muted"
           >
             <span className="w-20 shrink-0 text-text-muted">
-              <FormattedMessage id="competition.round" values={{ round }} />
+              {/* A knockout game is called by its round: 'Final', not a number. */}
+              {gameRoundText(intl, championship.view, match) ?? (
+                <FormattedMessage id="competition.round" values={{ round }} />
+              )}
             </span>
             <TeamMark team={home} name={teamName(home)} size="sm" zoomable={false} />
             <span className="sr-only">{teamName(home)}</span>
