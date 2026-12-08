@@ -782,16 +782,16 @@ One destination for the people and their numbers, in three scopes: the group (`/
 
 ### Usual days
 
-`Group.slots` is a non-empty tuple of `UsualSlot` (weekday, time, venue, maybe a court); the first is the **main** one. Scheduling a session starts from the usual day that comes round first. Commands: `setGroupSlot`, `removeGroupSlot` (refused for the last), `setMainSlot`, all `group.edit`.
+`Group.slots` is a non-empty tuple of `UsualSlot` (weekday, start, length, venue, maybe a court, maybe its own players per team); the first is the **main** one. Scheduling a session starts from the usual day that comes round first and copies its court, its length (as `endsAt`) and its team size; each pelada may differ after. A length is optional in the row only because older rows lack it (`slotMinutes` reads 90 for them). Commands: `setGroupSlot`, `removeGroupSlot` (refused for the last), `setMainSlot`, all `group.edit`.
 
 ### How a group plays: the court says
 
-- **A group has no format and no team size.** Futsal, society or campo and how many a side are facts of a **court** (`Court.format`, `Court.playersPerTeam`), set in the court editor only (prefilled by `formatTeamSize`: 5, 7, 11).
-- **One reader**, `play.ts`: `placePlay`, `groupPlay`, `sessionPlay` return a `Play` (`format`, `playersPerTeam`, the `court`). For each place in turn: the court it names; else a court a later place names at the same venue; else the venue's first court. A pelada's places are its own, then its group's main usual day. **The one fallback**, when no court is found: society, seven a side.
+- **A group has no format.** Futsal, society or campo and how many a side are facts of a **court** (`Court.format`, `Court.playersPerTeam`), set in the court editor only (prefilled by `formatTeamSize`: 5, 7, 11). A usual day may play its court with another number a side (`UsualSlot.playersPerTeam`, read by `slotPlay`), never another format; the UI shows the court's number as a fact and the day's own as a control of its own.
+- **One reader**, `play.ts`: `placePlay`, `slotPlay`, `groupPlay`, `sessionPlay` return a `Play` (`format`, `playersPerTeam`, the `court`). For each place in turn: the court it names; else a court a later place names at the same venue; else the venue's first court. A pelada's places are its own, then its group's main usual day. **The one fallback**, when no court is found: society, seven a side.
 - **What stores its own keeps it**: a session keeps `playersPerTeam` (from its court when scheduled) and reads only its format from the court; a championship keeps the `format` and `playersPerTeam` it was created with, chosen from the courts it uses (`playsInUse`).
 - Creating a group asks where and when it plays, not a format.
 
-Rejected: the group's pair as an override of the court's (two places for one fact); a format on the session (a stale copy).
+Rejected: the group's format as an override of the court's (two places for one fact); a format on the session (a stale copy). The team size alone became a usual day's override (C18.1): the same court is often played short-handed.
 
 ### Venues are shared, so edits are accountable
 

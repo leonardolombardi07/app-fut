@@ -64,9 +64,9 @@ export const stats = {
   'stats.me.pick.of': 'Números de {name}',
   'stats.me.place': '{place}º no ranking',
   'stats.me.fewGames':
-    'Entra no ranking com {count, plural, one {# dia de jogo} other {# dias de jogo}}',
+    'Entra no ranking com {count, plural, one {# dia de pelada} other {# dias de pelada}}',
   'stats.me.noGames': 'Sem jogos registrados',
-  'stats.me.days': 'de {total, plural, one {# dia de jogo} other {# dias de jogo}}',
+  'stats.me.days': 'de {total, plural, one {# dia de pelada} other {# dias de pelada}}',
   'stats.me.run.label': 'Maior sequência',
   'stats.me.run': 'vitórias seguidas',
   'stats.me.shareText': 'Os números de {name}. {group}, {period}.',
@@ -96,7 +96,7 @@ export const stats = {
   'stats.me.target.of.detail': 'Gols dele com passe de {name}',
   'stats.me.bestDay': 'Seu melhor dia',
   'stats.me.bestDay.of': 'Melhor dia de {name}',
-  'stats.me.bestDay.detail': 'Mais gols num dia de jogo',
+  'stats.me.bestDay.detail': 'Mais gols num dia de pelada',
   'stats.me.charm': 'Você como amuleto',
   'stats.me.charm.of': '{name} como amuleto',
   'stats.me.marks': 'Próximas marcas',
@@ -161,7 +161,7 @@ export const stats = {
     'Nenhum grupo assim venceu jogando junto {count, plural, one {# jogo} other {# jogos}} ou mais. Diminua o mínimo de peladas para ver.',
   'stats.highlight.goals': 'Artilheiro',
   'stats.highlight.goals.detail':
-    '{days, plural, one {em # dia de jogo} other {em # dias de jogo}}',
+    '{days, plural, one {em # dia de pelada} other {em # dias de pelada}}',
   'stats.highlight.pointsRate': 'Melhor aproveitamento',
   'stats.highlight.pair': 'Melhor dupla',
   'stats.highlight.trio': 'Melhor trio',
@@ -318,7 +318,7 @@ export const stats = {
   'stats.games.capLabel': 'até {count, plural, one {# pelada} other {# peladas}}',
   'stats.games.noLineups': 'Nenhuma pelada neste período.',
 
-  'stats.tile.days': 'Dias de jogo',
+  'stats.tile.days': 'Dias de pelada',
   'stats.tile.days.detail': '{count} pessoas por dia',
   'stats.days.panel.count': '{count, plural, one {# dia} other {# dias}} no período',
   'stats.days.panel.players': '{count, plural, one {# pessoa} other {# pessoas}}',
@@ -456,7 +456,7 @@ export const stats = {
   'stats.result.count.drawn': '{count, plural, =0 {0 empates} one {# empate} other {# empates}}',
   'stats.result.count.lost': '{count, plural, =0 {0 derrotas} one {# derrota} other {# derrotas}}',
 
-  'stats.metric.days': 'Dias de jogo',
+  'stats.metric.days': 'Dias de pelada',
   'stats.metric.days.short': 'Dias',
   'stats.metric.days.hint':
     'Dias em que esteve, de pelada ou de campeonato: marcado presente, num jogo registrado ou com gol no total do dia.',

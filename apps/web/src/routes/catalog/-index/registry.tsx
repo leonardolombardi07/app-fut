@@ -10,7 +10,12 @@ import { Card, StageCard } from '@/components/ui/card'
 import { CardMark } from '@/components/ui/card-mark'
 import { Chip, chipClass } from '@/components/ui/chip'
 import { ColourPicker } from '@/components/ui/colour-picker'
-import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
+import {
+  Combobox,
+  ComboboxMenu,
+  ComboboxMulti,
+  type ComboboxOption,
+} from '@/components/ui/combobox'
 import { Drawer } from '@/components/ui/drawer'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FieldHelp, TextArea, TextField } from '@/components/ui/field'
@@ -320,6 +325,21 @@ function ComboboxDemo({
   return (
     <div className="w-80">
       <Combobox label="Local" {...props} options={options} value={value} onValueChange={setValue} />
+    </div>
+  )
+}
+
+function ComboboxMultiDemo({ initial }: { initial: string[] }) {
+  const [value, setValue] = useState<string[]>(initial)
+  return (
+    <div className="w-80">
+      <ComboboxMulti
+        label="Campos em uso"
+        emptyText="Todos os campos"
+        options={venues}
+        value={value}
+        onValueChange={setValue}
+      />
     </div>
   )
 }
@@ -1044,6 +1064,11 @@ export const catalog: CatalogEntry[] = [
         ),
       },
       { name: 'grouped', render: () => <ComboboxDemo options={venues} initial="aterro-2" /> },
+      { name: 'several, none chosen', render: () => <ComboboxMultiDemo initial={[]} /> },
+      {
+        name: 'several chosen',
+        render: () => <ComboboxMultiDemo initial={['aterro-1', 'aterro-2']} />,
+      },
       {
         name: 'with avatars',
         render: () => (

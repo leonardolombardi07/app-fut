@@ -8,7 +8,7 @@ import { RequiredMark, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { dot } from '@/lib/punctuation'
 import { weekdays } from '@/lib/weekday'
-import { courtFacts } from '../../../-shared/places/court-facts'
+import { CourtSummary } from '../../../-shared/places/court-format'
 import { PlaceSelect } from '../../../-shared/place-select'
 import { Section } from '../../../-shared/screen'
 import { type DayDraft } from './draft'
@@ -166,8 +166,15 @@ export function DaysField({
                     </div>
                   </div>
                   {court === undefined ? null : (
-                    <p className="text-sm text-text-muted" data-testid="group-day-court">
-                      {[court.name, ...courtFacts(intl, court)].join(dot)}
+                    <p
+                      className="flex flex-wrap items-center gap-x-1 text-sm text-text-muted"
+                      data-testid="group-day-court"
+                    >
+                      <span>
+                        {court.name}
+                        {dot}
+                      </span>
+                      <CourtSummary court={court} />
                     </p>
                   )}
                 </li>

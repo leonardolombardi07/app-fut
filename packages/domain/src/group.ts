@@ -17,6 +17,8 @@ import { LedgerSettings, defaultLedgerSettings } from './ledger'
 import { Centavos } from './money'
 import { RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
+import { maxSessionHours } from './session'
+import { TeamSize } from './team-size'
 import { EntryRule } from './trust'
 
 /**
@@ -64,15 +66,41 @@ export const GroupName = z.string().trim().min(2).max(40)
  */
 export const GroupShortName = z.string().trim().min(2).max(10)
 
-/** One of the group's usual days: a weekday and a time at a venue, on a court if always the same. */
+/** How long a usual day lasts, in minutes: a quarter of an hour up to the longest a day may be. */
+export const SlotMinutes = z
+  .number()
+  .int()
+  .min(15)
+  .max(maxSessionHours * 60)
+export type SlotMinutes = z.infer<typeof SlotMinutes>
+
+/** What a new usual day lasts until someone says otherwise: an hour and a half. */
+export const defaultSlotMinutes: SlotMinutes = 90
+
+/**
+ * One of the group's usual days: a weekday, a start and a length at a venue,
+ * on a court if always the same. Each pelada scheduled from it copies these and
+ * may differ (architecture.md section 21, "Usual days").
+ */
 export const UsualSlot = z.object({
   id: SlotId,
   /** 0 is Sunday. */
   weekday: z.number().int().min(0).max(6),
   /** Local start time at the venue. */
   startTime: ClockTime,
+  /**
+   * How long the day lasts. Optional only because rows written before it was
+   * known have none: read it with `slotMinutes`.
+   */
+  durationMinutes: SlotMinutes.optional(),
   venueId: VenueId,
   courtId: CourtId.optional(),
+  /**
+   * How many a side this group plays that day when it is not what the court
+   * says (a society court played five a side). Absent: the court's own
+   * (`slotPlay` in `play.ts`).
+   */
+  playersPerTeam: TeamSize.optional(),
 })
 export type UsualSlot = z.infer<typeof UsualSlot>
 
@@ -85,8 +113,9 @@ export type UsualSlots = z.infer<typeof UsualSlots>
 
 /**
  * The Group is the root: a set of people who play together. It has no format
- * and no team size of its own: those are facts of the court it plays on, read
- * through `groupPlay` (`play.ts`).
+ * of its own: that is a fact of the court it plays on, read through
+ * `groupPlay` (`play.ts`). A usual day may say how many a side it plays,
+ * over the court's own number.
  */
 export const Group = z.object({
   id: GroupId,
@@ -125,6 +154,11 @@ export type Group = z.infer<typeof Group>
 /** The group's name for a tight spot: its short name, or its name when it has none. */
 export function shortNameOf(group: Pick<Group, 'name' | 'shortName'>): string {
   return group.shortName ?? group.name
+}
+
+/** How long a usual day lasts: its own length, else the default. */
+export function slotMinutes(slot: Pick<UsualSlot, 'durationMinutes'>): SlotMinutes {
+  return slot.durationMinutes ?? defaultSlotMinutes
 }
 
 /** The group's main usual day: the first. */

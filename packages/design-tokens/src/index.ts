@@ -24,6 +24,10 @@ export const semanticNames = [
   'series-1',
   'series-2',
   'series-3',
+  /* A court's format (futsal, society, campo): its icon's colour, in the base register. */
+  'format-futsal',
+  'format-society',
+  'format-campo',
 ] as const
 export type SemanticName = (typeof semanticNames)[number]
 

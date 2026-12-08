@@ -41,7 +41,7 @@ export function DaysPanel({
   onClose,
 }: {
   days: readonly DayStats[]
-  /** What was pressed; "Dias de jogo" by default. */
+  /** What was pressed; "Dias de pelada" by default. */
   title?: string
   periodLabel: string | undefined
   onClose: () => void

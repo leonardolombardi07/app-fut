@@ -29,6 +29,9 @@
   --color-series-1: var(--token-series-1);
   --color-series-2: var(--token-series-2);
   --color-series-3: var(--token-series-3);
+  --color-format-futsal: var(--token-format-futsal);
+  --color-format-society: var(--token-format-society);
+  --color-format-campo: var(--token-format-campo);
   --color-danger: var(--token-danger);
 
   --color-stage: var(--token-stage);

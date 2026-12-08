@@ -67,6 +67,11 @@ export const places = {
   'places.court.new.nameDefault': 'Campo {n}',
   'places.court.new.submit': 'Adicionar campo',
   'places.court.removeNamed': 'Remover {court}',
+  'places.court.option': '{format} · {size} por time',
+  'places.court.section.play': 'Jogo',
+  'places.court.section.space': 'Espaço',
+  'places.court.size.help':
+    'Quantos jogam por time neste campo, goleiro incluído. Um grupo pode jogar com outro número nos seus dias de pelada sem mudar o campo.',
   'places.where': 'Onde fica',
   'places.where.help':
     'Escreva o endereço, o bairro e a cidade: ao sair de um campo, ou ao tocar em Buscar no mapa, o mapa vai até lá e o ponto fica no primeiro endereço achado. Escolha outro na lista, ou toque no mapa e arraste o ponto até a entrada do local. Ao marcar à mão, o endereço que estiver vazio é preenchido.',
