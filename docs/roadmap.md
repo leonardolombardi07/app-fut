@@ -24,7 +24,7 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ### Before inviting the group
 
-- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. Publishing needs a privacy policy page, which does not exist.
+- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. The privacy policy is at `/privacidade` (C20.6), a draft with two placeholders (the controller's name and contact email) for the owner to fill in and sign off; the entry page `/` links it, as Google asks of the home page. Still the owner's: the policy's text, the consent screen's home page and policy addresses, and whether Google accepts a `*.vercel.app` address as the authorized domain (a domain of our own is the safe way).
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
 - [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Not built, and the 54 existing memberships need converting.
 - [ ] A group address that does not exist renders a blank page instead of "not found".
@@ -85,7 +85,7 @@ The open items above and below that an agent can build, each as one pull request
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
-- LGPD erasure as an anonymisation command (not in the contract).
+- LGPD erasure as an anonymisation command (not in the contract). Until then `/privacidade` says erasure is asked for by email and done by hand.
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
 - Semantic spacing and type scales in tokens; final licensed display typefaces.
 

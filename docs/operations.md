@@ -517,8 +517,8 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
 How it works is in `docs/backend.md`, "Sign-in". **Production today** (the owner, 2026-12-08):
 Google only (no Resend variables, so the email form is not drawn; no sending domain bought),
 invite only, on `app-fut-beta.vercel.app`. The Google client is in "Testing", so each person
-must be listed as a test user until the app is published, which needs a privacy policy page
-(there is none yet).
+must be listed as a test user until the app is published, which needs a privacy policy page:
+`<site>/privacidade`, linked from the home page `<site>/` (its two placeholders filled first).
 
 Every secret below goes into **the API's Vercel project** (Environment Variables, marked
 **Sensitive**); none goes into the web project or GitHub. `<site>` is the web app's public
