@@ -23,7 +23,7 @@ import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { PlayerAvatar } from '../../player-avatar'
 import { type Person } from './people'
 
-/** A 36px cell and its padding. */
+/** A 36px cell and its padding; 44px on phones, measured as drawn. */
 const rowHeight = 40
 
 type Spot = { r: number; c: number }
@@ -358,7 +358,7 @@ const Row = memo(function Row({
         <button
           type="button"
           data-testid={`affinity-open-${person.player.id}`}
-          className="flex h-10 w-32 min-w-0 items-center gap-2 px-3 text-left hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action @2xl/views:w-48"
+          className="flex h-10 w-32 min-w-0 max-md:h-12 items-center gap-2 px-3 text-left hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action @2xl/views:w-48"
           onClick={() => {
             onOpenPlayer(person.player.id)
           }}
@@ -371,7 +371,10 @@ const Row = memo(function Row({
         if (codes[c] === 'x') {
           return (
             <td key={other.player.id} className="p-0.5">
-              <span aria-hidden="true" className="block size-9 rounded-md bg-surface-muted" />
+              <span
+                aria-hidden="true"
+                className="block size-9 rounded-md bg-surface-muted max-md:size-11"
+              />
             </td>
           )
         }
@@ -433,7 +436,7 @@ function Cell({
       /* For a pointer: which two a cell is, without a tooltip per cell. */
       title={label}
       className={cn(
-        'flex size-9 scroll-mt-12 scroll-ml-32 items-center justify-center rounded-md border border-transparent @2xl/views:scroll-ml-48',
+        'flex size-9 scroll-mt-12 max-md:size-11 scroll-ml-32 items-center justify-center rounded-md border border-transparent @2xl/views:scroll-ml-48',
         'group-data-paint/matrix:cursor-cell',
         'hover:border-border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action',
         value === 'together' && 'border-positive text-positive',
@@ -520,7 +523,7 @@ function Paint({
         className="flex min-w-0 items-center gap-2"
         data-testid="affinity-paint"
       >
-        <span className="shrink-0 text-sm font-semibold @max-md/views:sr-only">
+        <span className="sr-only shrink-0 text-sm font-semibold @md/views:not-sr-only">
           <FormattedMessage id="affinity.paint" />
         </span>
         {brushes.map(({ value, icon: Icon, label }) => (
