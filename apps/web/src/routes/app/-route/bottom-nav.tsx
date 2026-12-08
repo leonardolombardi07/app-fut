@@ -12,15 +12,8 @@ import { usePlayer } from '@/lib/data'
 import { useIdlePrefetch } from '@/lib/prefetch'
 import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
-import {
-  AboutIcon,
-  CompetitionsIcon,
-  DiscoverIcon,
-  LedgerIcon,
-  OverviewIcon,
-  PlayersIcon,
-  SessionsIcon,
-} from '../-shared/destination-icons'
+import { DiscoverIcon } from '../-shared/destination-icons'
+import { groupAreas, type GroupAreaId } from '../-shared/group-areas'
 import {
   GroupSwitcherSheet,
   GroupsCard,
@@ -34,7 +27,6 @@ import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { NavDebt } from './nav-debt'
 import { NavPreview } from './nav-preview'
 import { OverviewMenu } from './overview-menu'
-import { StatsMenu } from './stats-menu'
 import { useRail } from './use-rail'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { UserSwitcher } from '../-shared/user-switcher'
@@ -48,6 +40,9 @@ const CompetitionsMenu = lazy(() =>
 )
 const LedgerMenu = lazy(() =>
   import('./ledger-menu').then((module) => ({ default: module.LedgerMenu })),
+)
+const StatsMenu = lazy(() =>
+  import('./stats-menu').then((module) => ({ default: module.StatsMenu })),
 )
 const AboutMenu = lazy(() =>
   import('./about-menu').then((module) => ({ default: module.AboutMenu })),
@@ -75,6 +70,8 @@ type Item = {
     path: string
     /** Left out only on `path` itself, not below it: the group's home is above every area. */
     exact?: boolean
+    /** Kept inside `path` too: the card leads to the area's other views. */
+    inside?: boolean
     content: () => ReactNode
     wide?: boolean
     fallback?: ReactNode
@@ -162,12 +159,68 @@ export function BottomNav({
   function areasOf(shown: NonNullable<typeof group>): Item[] {
     const params = { groupId: shown.id }
     const home = `/app/grupo/${shown.id}`
+    /* What only the sidebar adds to each area of the shared list. */
+    const extras: Record<GroupAreaId, Omit<Item, 'id' | 'label' | 'glyph' | 'link'>> = {
+      overview: {
+        place: 'rail',
+        exact: true,
+        preview: { path: home, exact: true, content: () => <OverviewMenu groupId={shown.id} /> },
+      },
+      sessions: {
+        place: 'both',
+        preview: {
+          path: `${home}/peladas`,
+          content: () => <SessionsMenu groupId={shown.id} />,
+          wide: true,
+          fallback: <RecentSkeleton density="menu" />,
+        },
+      },
+      competitions: {
+        place: 'rail',
+        path: `${home}/campeonatos`,
+        preview: {
+          path: `${home}/campeonatos`,
+          content: () => <CompetitionsMenu groupId={shown.id} />,
+          wide: true,
+          fallback: <RecentSkeleton density="menu" />,
+        },
+      },
+      ledger: {
+        place: 'both',
+        preview: {
+          path: `${home}/caixa`,
+          content: () => <LedgerMenu groupId={shown.id} viewerId={viewerId} />,
+        },
+        badge: (place) => (
+          <NavDebt groupId={shown.id} viewerId={viewerId} place={place} railOpen={rail.open} />
+        ),
+      },
+      roster: {
+        place: 'both',
+        preview: {
+          path: `${home}/jogadores`,
+          /* Its tabs are a jump to another view, so the card stays on the screen itself. */
+          inside: true,
+          content: () => <StatsMenu groupId={shown.id} viewerId={viewerId} />,
+        },
+      },
+      about: {
+        place: 'rail',
+        path: `${home}/sobre`,
+        preview: {
+          path: `${home}/sobre`,
+          inside: true,
+          content: () => <AboutMenu groupId={shown.id} />,
+        },
+      },
+    }
     return [
       {
         /* The short name: a fifth of a phone fits ten letters. */
         id: 'nav-group',
         label: shortNameOf(shown),
-        glyph: <GroupMark group={shown} size="sm" className={tileClass} />,
+        /* Inside the bar's link: tapping it is the link, not a zoom. */
+        glyph: <GroupMark group={shown} size="sm" className={tileClass} zoomable={false} />,
         link: { to: '/app/grupo/$groupId', params },
         place: 'bar',
         exact: true,
@@ -179,79 +232,13 @@ export function BottomNav({
           }
         },
       },
-      {
-        id: 'nav-overview',
-        label: text('nav.overview'),
-        glyph: <OverviewIcon aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId', params },
-        place: 'rail',
-        exact: true,
-        preview: { path: home, exact: true, content: () => <OverviewMenu groupId={shown.id} /> },
-      },
-      {
-        id: 'nav-sessions',
-        label: text('nav.sessions'),
-        glyph: <SessionsIcon aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/peladas', params },
-        place: 'both',
-        preview: {
-          path: `${home}/peladas`,
-          content: () => <SessionsMenu groupId={shown.id} />,
-          wide: true,
-          fallback: <RecentSkeleton density="menu" />,
-        },
-      },
-      {
-        id: 'nav-competitions',
-        label: text('nav.competitions'),
-        glyph: <CompetitionsIcon aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/campeonatos', params },
-        place: 'rail',
-        path: `${home}/campeonatos`,
-        preview: {
-          path: `${home}/campeonatos`,
-          content: () => <CompetitionsMenu groupId={shown.id} />,
-          wide: true,
-          fallback: <RecentSkeleton density="menu" />,
-        },
-      },
-      {
-        id: 'nav-ledger',
-        label: text('nav.ledger'),
-        glyph: <LedgerIcon aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/caixa', params },
-        place: 'both',
-        preview: {
-          path: `${home}/caixa`,
-          content: () => <LedgerMenu groupId={shown.id} viewerId={viewerId} />,
-        },
-        badge: (place) => (
-          <NavDebt groupId={shown.id} viewerId={viewerId} place={place} railOpen={rail.open} />
-        ),
-      },
-      {
-        id: 'nav-roster',
-        label: text('nav.roster'),
-        glyph: <PlayersIcon aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/jogadores', params },
-        place: 'both',
-        preview: {
-          path: `${home}/jogadores`,
-          content: () => <StatsMenu groupId={shown.id} />,
-        },
-      },
-      {
-        id: 'nav-about',
-        label: text('nav.about'),
-        glyph: <AboutIcon aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/sobre', params },
-        place: 'rail',
-        path: `${home}/sobre`,
-        preview: {
-          path: `${home}/sobre`,
-          content: () => <AboutMenu groupId={shown.id} />,
-        },
-      },
+      ...groupAreas.map((area) => ({
+        id: `nav-${area.id}`,
+        label: text(area.label),
+        glyph: <area.icon aria-hidden="true" className={iconClass} />,
+        link: { to: area.to, params },
+        ...extras[area.id],
+      })),
     ]
   }
 
@@ -259,6 +246,13 @@ export function BottomNav({
 
   function renderItem(item: Item, className?: string) {
     const inside = item.nested?.some((path) => pathname.startsWith(path)) ?? false
+    const preview =
+      item.preview !== undefined &&
+      (item.preview.inside === true || !isWithin(pathname, item.preview))
+        ? item.preview
+        : undefined
+    /* An open rail has room for the touch-only chevron; a closed one is held instead. */
+    const expand = rail.open && preview !== undefined
     const link = (
       <Link
         key={item.id}
@@ -272,6 +266,7 @@ export function BottomNav({
           'md:min-h-11 md:flex-none md:px-0 md:hover:bg-surface-muted',
           rail.open && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
           placeClass[item.place],
+          expand && 'pointer-coarse:md:pr-11',
           className,
         )}
         {...(item.onClick === undefined ? {} : { onClick: item.onClick })}
@@ -291,8 +286,6 @@ export function BottomNav({
         )}
       </Link>
     )
-    const preview =
-      item.preview !== undefined && !isWithin(pathname, item.preview) ? item.preview : undefined
     /* The card is headed by the item's name, so on a closed rail it stands in for the tooltip. */
     if (preview !== undefined) {
       return (
@@ -302,6 +295,11 @@ export function BottomNav({
           content={preview.content}
           wide={preview.wide ?? false}
           fallback={preview.fallback}
+          expand={
+            expand
+              ? intl.formatMessage({ id: 'nav.preview.open' }, { area: item.label })
+              : undefined
+          }
         >
           {link}
         </NavPreview>
@@ -410,7 +408,8 @@ export function BottomNav({
         {shown.name}
       </span>
     )
-    const mark = <GroupMark group={shown} size="sm" />
+    /* Inside the switcher button: pressing it switches groups. */
+    const mark = <GroupMark group={shown} size="sm" zoomable={false} />
     return (
       <Tooltip label={switchLabel} side="right">
         <button
@@ -433,29 +432,21 @@ export function BottomNav({
     )
   }
 
-  /* With no group there is no label above to take the free space, so the brand does. */
+  /*
+   * With no group there is no label above to take the free space, so the brand
+   * does. Not a way anywhere: only its mark opens, enlarged, as an avatar does.
+   */
   function renderBrand() {
-    const link = (
-      <Link
-        to="/app"
+    return (
+      <div
         data-testid="nav-brand"
         className={cn(
-          'flex min-h-11 items-center rounded-xl hover:bg-surface-muted',
+          'mt-4 hidden min-h-11 items-center md:flex',
           rail.open ? 'px-3' : 'justify-center',
+          group === undefined && 'md:mt-auto',
         )}
       >
-        <Brand nameHidden={!rail.open} />
-      </Link>
-    )
-    return (
-      <div className={cn('mt-4 hidden md:block', group === undefined && 'md:mt-auto')}>
-        {rail.open ? (
-          link
-        ) : (
-          <Tooltip label={text('app.name')} side="right">
-            {link}
-          </Tooltip>
-        )}
+        <Brand nameHidden={!rail.open} zoomable />
       </div>
     )
   }
@@ -482,15 +473,17 @@ export function BottomNav({
         rail.open ? 'md:w-56 md:px-3' : 'md:w-18 md:px-2',
       )}
     >
+      {/* Icon only: the tooltip and the accessible name say what it does. */}
       <Tooltip label={toggleLabel} side="right">
         <button
           type="button"
           aria-expanded={rail.open}
+          aria-label={toggleLabel}
           data-testid="nav-rail-toggle"
           onClick={rail.toggle}
           className={cn(
-            'mb-2 hidden min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted hover:text-text md:flex',
-            !rail.open && 'justify-center px-0',
+            'mb-2 hidden size-11 shrink-0 items-center justify-center rounded-xl text-text-muted hover:bg-surface-muted hover:text-text md:flex',
+            rail.open ? 'self-end' : 'self-center',
           )}
         >
           {rail.open ? (
@@ -498,7 +491,6 @@ export function BottomNav({
           ) : (
             <PanelLeftOpen aria-hidden="true" className="size-5 shrink-0" />
           )}
-          <span className={cn(!rail.open && 'sr-only')}>{toggleLabel}</span>
         </button>
       </Tooltip>
       {group === undefined ? null : (

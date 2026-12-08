@@ -7,16 +7,18 @@ import { useGroup, useMemberships, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { aboutTabById } from '../-shared/about-tabs'
+import { aboutTabs } from '../-shared/about-tabs'
 import { GroupMark } from '../-shared/group-mark'
 import { useRecent } from '../-shared/recent/recent'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
-/* The next pelada comes from the same source as the home's. */
+/*
+ * The next pelada comes from the same source as the home's. Every tab of the
+ * Sobre is one jump away, from the same list as the screen's tabs.
+ */
 
 const iconClass = 'mt-0.5 size-4 shrink-0 text-text-muted'
 const rowClass = 'flex items-start gap-2 px-2 py-1.5 text-sm'
-const DaysIcon = aboutTabById.dias.icon
 const linkClass = 'underline decoration-border underline-offset-4 hover:decoration-current'
 
 export function AboutMenu({ groupId }: { groupId: GroupId }) {
@@ -38,7 +40,8 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
   return (
     <div className="flex flex-col">
       <p className="flex items-center gap-2 px-2 pb-1 font-semibold">
-        <GroupMark group={group} size="sm" className="size-6 rounded-md text-xs" />
+        {/* A zoom opened from a hover card would close with it. */}
+        <GroupMark group={group} size="sm" zoomable={false} className="size-6 rounded-md text-xs" />
         {group.name}
       </p>
       <ul className="flex flex-col">
@@ -124,20 +127,22 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
           </Link>
         }
       >
-        <li>
-          <Link
-            to="/app/grupo/$groupId/sobre"
-            params={{ groupId }}
-            search={{ aba: 'dias' }}
-            data-testid="nav-about-places"
-            className={actionClass}
-          >
-            <DaysIcon aria-hidden="true" className={actionIconClass} />
-            <span className="truncate">
-              <FormattedMessage id="about.tab.days" />
-            </span>
-          </Link>
-        </li>
+        {aboutTabs.map((tab) => (
+          <li key={tab.id}>
+            <Link
+              to="/app/grupo/$groupId/sobre"
+              params={{ groupId }}
+              search={tab.id === 'geral' ? {} : { aba: tab.id }}
+              data-testid={`nav-about-${tab.id}`}
+              className={actionClass}
+            >
+              <tab.icon aria-hidden="true" className={actionIconClass} />
+              <span className="truncate">
+                <FormattedMessage id={tab.label} />
+              </span>
+            </Link>
+          </li>
+        ))}
       </CardActions>
     </div>
   )
