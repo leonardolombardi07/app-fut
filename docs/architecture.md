@@ -477,6 +477,15 @@ The most general view of a session is **many matches, different teams in each**.
 
 Rejected: matches pointing at session teams by id (every re-mix rewrote who played earlier); a team row per mix; team versions.
 
+### People are seated where they play
+
+Building teams automatically ("Montar times automaticamente", `balanceTeams`), a fresh lineup (`arrangeLineup`, `seating.ts`), someone coming into empty places (`substituteInto`) and a player joining a column (`movePlayer`'s `join`) all seat people by one rule (`position-distance.ts`): **their own position, else another they play, else the nearest one**. Each place is the position the pitch shows for it (`pitch-zones.ts`), so a lineup laid out freely is read as it stands.
+
+- **Distance between positions** (`positionDistance`, typed over every pair of `Position`): an outfield position has a depth (back line 1, holding midfield 2, midfield 3, attacking midfield and wings 4, second striker 4.5, striker 5) and a side (left, centre, right); the distance is the steps up the pitch plus the steps across. So a midfielder in another midfield role is 1 away, a defensive midfielder at centre-back 1, a full-back as the winger on the same side 3, a right-back as a left winger 5. The goal is a craft of its own: a goalkeeper is 5 plus the depth from anyone else (6 at centre-back, 10 up front), further than any two outfield places, so nobody is put in goal to save a step elsewhere.
+- **Cost of a place** (`placeCost`): 0 in the player's own position, 1 in another they listed, else 2 plus the distance from the nearest one they play; who said nothing costs the same anywhere outfield and much in goal. People are matched to places together at the least total cost (the Hungarian method, `cheapestPairing`), not one by one, so the first seated never takes the only place that fits the next.
+- **The balancer weighs three aims**, each 0 or more (`BalanceWeights`, 1 is its own judgement): the level (the spread of team averages), affinities (the `prefer` pairs) and positions (a goalkeeper per team when there are enough, and each team's least total cost in the formation it will line up in). Keep-apart and keep-together pairs are rules no weight turns off. The weights are an input of the generate sheet's sliders, never stored through the contract; the last choice is remembered on the device. Affinities weigh nothing for someone who cannot see ties.
+- Measured on the seed (34 setups, 409 starters): players in their own position went from 36% to 55% at the same level spread; with other positions filled in, players in a position they play went from 61% to 81%.
+
 ### Team names
 
 A team may have no name (`TeamSheet.name` optional, on session teams, championship teams and match sides). Nothing stores a stand-in such as "Time 2". Screens resolve a label through `team-label.ts` in `@repo/domain`, worded at the edge (`@/lib/team-label.tsx`): the name, else the team's **place**, from 1. A championship team's place is its registration order; a session team's its column. **A match side keeps the place it had** (`MatchSide.ordinal`, set by `sideOf` only when unnamed), so a past match keeps its label. Screens provide the numbering through `TeamNamesProvider`. Sorting and search use the resolved label.
@@ -612,7 +621,7 @@ Rejected: a reforco row with its own lifetime (a third source of who played); re
 - **One scale, 0 to 100.** Attributes live on the membership (`setAttributes`, optimistic, or `saveAttributes` for a table's bulk save). A group of attributes is one number or its details; the overall by position is derived (`overallOf`). Absent means unknown, never zero. How numbers move together in the editor (`AttributeLink`: `follow` or `keep`) is the editor's choice and never stored.
 - An unknown player balances as `neutralScore` (70) and is shown as having no score.
 - **The rating** ("Nota", `computeRating`) blends attributes, peers (the main score of each reviewer's latest review, section 26) and results. Results move a player around their attributes, up to 15 points each way before weighting; winning half the games moves nothing. It stays beside the overall.
-- **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together (`closenessOf`). The balancer treats "apart" as a constraint and "together" as a preference whose weight the organizer picks.
+- **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together (`closenessOf`). The balancer treats "apart" as a constraint and "together" as a preference whose weight the organizer picks (the affinity slider).
 
 ### Affinity is three levels
 

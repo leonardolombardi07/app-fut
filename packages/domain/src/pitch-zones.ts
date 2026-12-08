@@ -144,6 +144,13 @@ export function positionsOf(lineup: Lineup): Position[] {
   return spotsOf(lineup).map((spot, index) => (index === 0 ? 'goalkeeper' : positionAt(spot)))
 }
 
+/** The position of each place of a formation laid out as it is, in slot order. */
+export function formationPositions(formation: Formation): Position[] {
+  return defaultSpots(formation).map((spot, index) =>
+    index === 0 ? 'goalkeeper' : positionAt(spot),
+  )
+}
+
 /**
  * Move one place of a lineup to a spot; its player goes with it. The formation
  * is read again from the bands and the places put back in order (the goal,
