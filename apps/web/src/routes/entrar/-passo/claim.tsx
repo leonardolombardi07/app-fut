@@ -1,46 +1,16 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { prototypeEnabled } from '@/lib/data/prototype'
 import { returnCookieText } from '@/lib/data/wire'
-import { pageHead } from '@/lib/head'
 import {
   accountState,
   goTo,
   previewClaim,
   takeClaim,
   type ClaimPreview,
-} from './-shared/account-api'
-import { Frame, Notice } from './-shared/frame'
-
-/*
- * A claim link: `/entrar/vincular#{secret}`, made by an organizer for
- * someone they added, or by the operator. Signed out, the person signs in
- * first and comes back here. Signed in, the page shows whose profile it is
- * and the person confirms: their account becomes that player (`account.ts`).
- * The secret is the fragment, so it reaches no server's log, and is sent
- * only in a request's body.
- */
-export const Route = createFileRoute('/entrar/vincular')({
-  beforeLoad: () => {
-    if (prototypeEnabled) throw redirect({ to: '/app' })
-  },
-  head: () => pageHead({ title: 'meta.signIn.claim.title', hidden: true }),
-  ssr: false,
-  component: Claim,
-})
-
-/* The fragment changes only by loading a page, so there is nothing to listen to. */
-function never(): () => void {
-  return function unsubscribe() {
-    /* Nothing was subscribed to. */
-  }
-}
-
-function secretOf(): string {
-  return window.location.hash.slice(1)
-}
+} from '../-shared/account-api'
+import { Frame, Notice } from '../-shared/frame'
+import { useFragment } from './fragment'
 
 type Refusal = 'bad' | 'hasPlayer' | 'taken' | 'minor' | 'failed'
 
@@ -64,8 +34,16 @@ function refusalOf(code: string | undefined): Refusal {
   return 'failed'
 }
 
-function Claim() {
-  const secret = useSyncExternalStore(never, secretOf, () => '')
+/**
+ * A claim link: `/entrar/vincular#{secret}`, made by an organizer for
+ * someone they added, or by the operator. Signed out, the person signs in
+ * first and comes back here. Signed in, the page shows whose profile it is
+ * and the person confirms: their account becomes that player (`account.ts`).
+ * The secret is the fragment, so it reaches no server's log, and is sent
+ * only in a request's body.
+ */
+export function Claim() {
+  const secret = useFragment()
   const [step, setStep] = useState<Step>({ kind: 'loading' })
   const [busy, setBusy] = useState(false)
 

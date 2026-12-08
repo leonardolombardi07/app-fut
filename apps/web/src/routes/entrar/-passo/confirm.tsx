@@ -1,40 +1,16 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
-import { useSyncExternalStore } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { prototypeEnabled } from '@/lib/data/prototype'
-import { pageHead } from '@/lib/head'
-import { Frame, Notice } from './-shared/frame'
+import { Frame, Notice } from '../-shared/frame'
+import { useFragment } from './fragment'
 
-/*
- * Where the link in a sign-in email lands. Its secret is in the address's
- * fragment, which no server sees, and only the button below spends it: a
- * mail scanner that opens every link it finds therefore does not use it up.
- * The button hands it to Better Auth's own check, which signs the browser in
- * and goes on to `/entrar/pronto`.
+/**
+ * Where the link in a sign-in email lands (`/entrar/confirmar#{secret}`).
+ * Only the button below spends the secret: a mail scanner that opens every
+ * link it finds therefore does not use it up. The button hands it to Better
+ * Auth's own check, which signs the browser in and goes on to `/entrar/pronto`.
  */
-export const Route = createFileRoute('/entrar/confirmar')({
-  beforeLoad: () => {
-    if (prototypeEnabled) throw redirect({ to: '/app' })
-  },
-  head: () => pageHead({ title: 'meta.signIn.confirm.title', hidden: true }),
-  ssr: false,
-  component: Confirm,
-})
-
-/* The fragment changes only by loading a page, so there is nothing to listen to. */
-function never(): () => void {
-  return function unsubscribe() {
-    /* Nothing was subscribed to. */
-  }
-}
-
-function secretOf(): string {
-  return window.location.hash.slice(1)
-}
-
-function Confirm() {
-  const secret = useSyncExternalStore(never, secretOf, () => '')
+export function Confirm() {
+  const secret = useFragment()
   if (!/^[A-Za-z0-9]{20,100}$/.test(secret)) {
     return (
       <Frame

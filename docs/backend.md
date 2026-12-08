@@ -36,17 +36,20 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
 - **Contract** (`packages/domain/src/contract.ts`): 153 commands and 39 resources with Zod schemas.
   It is the API for the web client and for agents alike. Final.
 - **Server** (`apps/web/src/lib/server`): reached only by dynamic import from route files
-  (`routes/api/v1/$.ts`, `routes/api/admin/$.ts`, `routes/entrar/$token.ts`), so none of it reaches
-  the browser. The prototype build (`VITE_PROTOTYPE` unset) never calls it.
+  (`routes/api/v1/$.ts`, `routes/api/admin/$.ts`, `routes/api/auth/$.ts`, `routes/api/account/$.ts`,
+  `routes/entrar/pronto.ts`, `routes/sair.ts`), so none of it reaches the browser. The prototype build (`VITE_PROTOTYPE` unset) never calls it.
 - **Store** (`store.ts`): **interim**. Contract rows as JSON text in one table, one lock for all
   writes, each command run by the prototype's handler on a private copy and stored as a diff in one
   transaction, with a command log and a change feed. Correct for a few groups; replaced by typed
   tables, per-scope locks and scoped reads (architecture.md section 8) without changing the
   contract. `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
   `import` the way in (`transfer.ts`).
-- **Sessions** (`session.ts`): **interim**. Operator-made sign-in links, an opaque token in an
-  HTTP-only cookie, only its hash stored. Replaced by Better Auth (phone code, guests that claim,
-  OAuth for agents).
+- **Sign-in** (`auth.ts`, `account.ts`, `session.ts`): Better Auth in the same Postgres, its
+  tables in `auth-schema.ts`. Ways in: a link by email, Google, and any OpenID Connect provider,
+  one declared list (`declaredProviders`); a way without its secrets is neither shown nor
+  accepted. An account meets a player by saying a name (a new player) or by a claim link an
+  organizer or the operator made (an existing one, through `claimProfile`); never by an email.
+  `actorOf(request)` reads the session and answers its player. OAuth for agents is still open.
 - **Realtime**: **interim**. The client polls `GET /api/v1/changes?since=` (resource names, never
   data) and reads the changed lists again. Replaced by synced shapes (Electric) for members.
 - **Public reads** (`public-view.ts`): a visitor without a session reads one championship, named in
@@ -59,7 +62,9 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
-| `actorOf(request)` in `session.ts` | sign-in link cookie | Better Auth session or OAuth token |
+| `actorOf(request)` in `session.ts` | Better Auth session cookie | the same, or an agent's OAuth token |
+| `sendEmail` in `email.ts` | Resend over HTTP; the server's log under `pnpm dev` | same |
+| `declaredProviders()` in `auth.ts` | Google, one OpenID Connect provider from the environment | one entry per provider |
 | `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
 | `wire.ts` | cookie and header names shared by client and server | same |
 | `migrate.mjs` + `apps/web/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
@@ -257,9 +262,10 @@ this). Three things close it:
 | The database provider is gone | The export (rows, the command log, uploads, sessions), loaded into any migrated Postgres with `backend.mjs import`. |
 
 What a replay cannot bring back: anything that is not a command. People added by the operator,
-sign-in links and sessions made after the moment, and uploaded photos are not in
-`store_commands`; they are in the kept branch, and are re-made by hand or copied from its
-export. Package 6 (real sign-in) and the typed store shrink that list.
+accounts, sessions and claim links made after the moment, and uploaded photos are not in
+`store_commands`; they are in the kept branch, and are re-made by hand or copied from it. The
+auth tables are not in the export yet (see package 6 in "Status"). The typed store shrinks that
+list.
 
 Restoring on Neon, as it really goes (seen on the `dev` branch): the kept branch has no compute
 until one is added (`neon branches add-compute`), so it cannot be read before that; and the
@@ -305,8 +311,10 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 5. **Agent access** (Fable). Descriptions on commands; named queries in the contract (server
    projections that also serve public pages); `dryRun` for commands; who-acts-through-what in the
    command log; an MCP endpoint generated from the contract; scopes and confirmation for money.
-6. **Real sign-in** (Fable). Better Auth in the same Postgres: sessions, phone or link sign-in,
-   guests that claim, OAuth for agents; replaces `session.ts` behind `actorOf`.
+6. **Real sign-in** (Fable). Better Auth in the same Postgres: sessions, link sign-in, guests that
+   claim, OAuth for agents; replaces `session.ts` behind `actorOf`. The owner's decision
+   (2026-12-07): "lets use e-mail link and Google (extensible to other providers) as well"; no
+   phone code.
 7. **Typed store** (Fable, later). Tables per aggregate, constraints, per-scope locks, scoped
    reads; data moved through the export.
 
@@ -337,6 +345,12 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
 | `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
 | `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
+| `AUTH_SECRET` | server | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
+| `AUTH_URL` | server | The public origin (`https://...`): emailed links and providers' return addresses are built on it, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Previews may leave it unset: `https://$VERCEL_URL`. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | server | Resend, for sign-in emails; `EMAIL_FROM` on a domain verified there. Either unset = the email way in is hidden and refused (503 `noEmail`), except under `pnpm dev`, which writes the link to the log. |
+| `RESEND_API_URL` | server | Another address for Resend's API, for a rehearsal against a stand-in. Ignored when `VERCEL_ENV=production`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | server | Both set = the Google button. Its return address is `$AUTH_URL/api/auth/callback/google`. |
+| `OIDC_ID`, `OIDC_NAME`, `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | server | All set = one more provider, any OpenID Connect one, named `OIDC_NAME`; return address `$AUTH_URL/api/auth/callback/$OIDC_ID`. A second one is a second entry in `declaredProviders()`. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
 | `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. |
@@ -664,6 +678,119 @@ neither is set by hand.
   shape 1 is the contract with `slug` and `formerSlugs` in it. The next contract field is the
   first to follow rule 2 in two releases. Packages 3 and 4 were proven apart, never together:
   the first run of the merged build on Neon `dev` should set an address and open its link.
+- 2026-12-07: **package 6 (real sign-in), built and proven on branch
+  `claude/backend-signin-da8492`, not merged.**
+  - Built: Better Auth 1.7.29 (pinned exactly with `@better-auth/core` and
+    `@better-auth/drizzle-adapter`) on the `Database` seam through Drizzle's `pg-proxy`, so PGlite
+    and `postgres` both work and neither is bundled for it. Its tables and two of ours
+    (`auth_claims`, `auth_email_sends`) are in `auth-schema.ts`, made by the migration
+    `20261207223410_sign_in` through `migrate.mjs`; Better Auth's CLI is never run.
+    - **Ways in**: an emailed link, Google, and one OpenID Connect provider from the environment
+      (`declaredProviders()`; another is one more entry). A way without its secrets is neither
+      shown nor accepted; with no `AUTH_SECRET` there is no way in; with no email provider in a
+      production build the email way is hidden and answers 503 `noEmail`.
+    - **One person, one account**: a provider joins an existing account only when it vouches for
+      the same email (`email_verified`); no provider is trusted beyond that, an unverified email
+      neither joins nor makes an account, and Better Auth's own linking endpoints are disabled.
+      Provider tokens are not kept (nulled on write): nothing here calls a provider's API.
+    - **Account to player**: never by email. A new account either says its name
+      (`/entrar/perfil`, which puts a claimed adult Player) or opens a claim link
+      (`/entrar/vincular#secret`): made by an organizer with `roster.edit` in one of the player's
+      groups ("Link de vinculo" on a guest's profile) or by the operator; hashed, single use, 7
+      days, refused for a minor (403) and for a player that already has an account (409, unless
+      the operator passes `--rebind`, which also ends the old account's sessions). Taking it runs
+      `claimProfile` as that player. No contract command was added.
+    - **The operator's links** became those claim links: `person`, `link` and `seed` print one;
+      no operator-made session remains.
+    - **Email**: `sendEmail` in `email.ts`; Resend over HTTP (one `fetch` from a Node function,
+      no SDK, no SMTP connection; good deliverability and a free tier that covers this), text from
+      `@repo/i18n` (`signIn.email.*`). The development adapter writes the link to the log only in a
+      dev build. The emailed link opens a page with one button, so a mail scanner does not spend
+      it; its secret is in the fragment.
+    - **Safety**: links last 10 minutes, are stored hashed and are spent atomically. Asking answers
+      the same for any address; one email a minute and five an hour per address (counted by an
+      HMAC of it), five asks a minute per caller, 20 callbacks and 10 provider starts a minute
+      (Better Auth's limiter in the database). Cookies HttpOnly, SameSite=Lax, Secure and
+      `__Secure-` on https. Origin checked on every write to `/api/auth` and `/api/account`;
+      `/sair` refuses a cross-site request. Sessions last 60 days, are listed with their device
+      on `/entrar` and end there one by one or all others. Logs and `store_events` keep
+      `signIn` asked / succeeded / failed with the request id, the provider and the player, and
+      `account` events (claim link made, claimed, rebound, player created, sessions ended):
+      never an address or a secret.
+    - **Return**: `/app` and `/p/...` signed out remember the page in `return-to`; `returnPath`
+      takes any path on this site but `/api`, `/sair` and the sign-in pages (a claim link
+      excepted), at most 512 characters, one leading `/`.
+    - **Screens**: `/entrar` (email field, provider buttons, "check your email" with asking again
+      after 60 s, the failure notices, and signed in: the account's sessions and signing out),
+      `/entrar/confirmar`, `/entrar/perfil`, `/entrar/vincular` (one route, `$passo`), all in
+      `screens.ts`; the prototype build sends each to `/app`.
+  - **Seen** (production build, `VITE_PROTOTYPE=0`, a stand-in for Resend's API and a stand-in
+    OpenID Connect provider on localhost; the server code of the commit that adds this entry): a
+    proof script over HTTP, 47 checks plus 6 for `--rebind` on Neon branch `dev-signin` (made from
+    `production` with the CLI, migrated, used, deleted; `production` and `dev` untouched), and
+    the same with two cookie checks added (48 plus 6) on PGlite with the final build, all
+    passing; on Neon also an expired link (its row aged in the database: back to
+    `/entrar?erro=link`, no session):
+    - a new address asks, gets one email, the page spends nothing, the button signs in and lands
+      on `/entrar/perfil`; a name makes the player; the same link again fails;
+    - a second device goes straight to `/app` as the same player; the owner sees two sessions;
+      `/sair` clears both cookies and the replayed session cookie is refused (401) while the
+      other device stays in; a cross-site `/sair` signs nobody out; ending another device by id
+      takes it out at once;
+    - the seed organizer claimed through the operator's link; an organizer made a link for a
+      guest; a non-organizer got 404; a minor 403; the guest, signed out, signed in and came back
+      to the claim, which made his account that player (`claimProfile` ran); a second link for a
+      claimed player 409; with `--rebind` the player moved and the old account's sessions ended;
+    - a known and an unknown address got the same answer (200 `{"status":true}`); a second ask
+      for one address within a minute sent nothing; the sixth ask in a minute from one caller got
+      429;
+    - `return-to` `/app/voce` returned there; `//evil.test/x`, `/\evil.test`, `https://evil.test`,
+      `/api/admin/export` and `/entrar/pronto` went to `/app`;
+    - signed out, `/api/v1/players` 401 and `/app/voce` went to `/entrar`;
+    - the provider: return address `$AUTH_URL/api/auth/callback/stub`; a verified same email
+      joined the existing account; an unverified one was refused (`/entrar?erro=conta`) and made
+      nothing; a new verified one made an account and asked for a name;
+    - cookies read from the raw `Set-Cookie`: `HttpOnly; SameSite=Lax` on http, and with an https
+      `AUTH_URL` `__Secure-better-auth.session_token=...; HttpOnly; Secure; SameSite=Lax`;
+    - no email provider: `ways.email` false, an ask 503 `noEmail`; no `AUTH_SECRET`: no ways, an
+      ask 503 `noSignIn`; a cross-origin ask 403;
+    - every emailed secret (42) and address (36) searched for in every server log: none found;
+      `store_events` on Neon: `signIn` 21 asked, 9 succeeded, 6 failed, and the `account`
+      events, none holding an address or a token;
+    - Google with dummy secrets: listed; its start goes to `accounts.google.com/o/oauth2/v2/auth`
+      with `redirect_uri=http://localhost:3187/api/auth/callback/google`, `prompt=select_account`
+      and PKCE (S256); without them, absent;
+    - in the browser pane: `/app/voce` signed out to `/entrar` at 360, 768, 1280 and 1920; the
+      email form to "check your email"; the confirm page, the name page, landing on `/app/voce`;
+      the sessions on `/entrar`; a claim link signed out through sign-in to "Este e voce?" and
+      into the group; the organizer's "Link de vinculo" at 360 and 1280; an unknown step shows
+      "not found"; the prototype build sends `/entrar` and `/entrar/vincular` to `/app`;
+    - `.output/public` in both modes holds no `pg_advisory_xact_lock`, `store_rows` or auth
+      server code (only the confirm page's `/api/auth/magic-link/verify` address).
+    - First script (gzip, root preloads), against `eb8eb77`: prototype 229,341 -> 230,483 B
+      (+1,142), real 229,671 -> 230,866 B (+1,195). **Over the budget of a few hundred bytes.**
+      The modules in it are the same but for the `$passo` route record and the `erro` search
+      schema; the rest is code in modules already there: the route tree, `returnPath` and the
+      cookie helpers in `wire.ts`, the `/app` guard, three page titles in `meta.ts`. Folding three
+      step routes into one saved 44 B.
+  - **Not exercised**: real Google (no client yet), real Resend (no account), a Vercel preview,
+    the development email adapter under `pnpm dev`, two browsers racing for one claim link (the
+    claim row is updated before the account is locked, in one transaction), and a person who
+    signs in with Google first and later by email (the same rule as above, through the stand-in
+    only).
+  - **Open**:
+    - OAuth for agents. Better Auth offers `@better-auth/oauth-provider` (an OAuth 2.1
+      authorization server with dynamic client registration and device authorization), the
+      `mcp` plugin on top of it for `/api/mcp`, `bearer` for tokens instead of cookies,
+      `api-key` and `deviceAuthorization`. Package 5 owns `/api/mcp`; this is where they meet.
+    - The auth tables are not in the export (`transfer.ts`), and `store_sessions` is no longer
+      read or written but stays (dropping it is a migration of its own, and the export still
+      carries it).
+    - Minors: nothing asks an age at sign-up, so a teen can say a name and get an adult player;
+      claim links refuse minors. Whether to ask, and what a guardian does, is the owner's call.
+    - Previews: Google accepts no wildcard return addresses, so Google is off on previews unless
+      each one is added; the email way works on previews once Resend is set for them.
+    - The first script grew by about 1.2 KB gzip (above).
 
 ## Running it locally
 
@@ -672,8 +799,13 @@ From `apps/web`, with a free port and any long random `ADMIN_TOKEN` (PowerShell)
 ```
 $env:VITE_PROTOTYPE = '0'; pnpm build; Remove-Item Env:VITE_PROTOTYPE
 $env:PORT = '3187'; $env:DATABASE_URL = 'pglite://./.data/pglite'; $env:ADMIN_TOKEN = '<token>'
+$env:AUTH_SECRET = '<another long random string>'; $env:AUTH_URL = 'http://localhost:3187'
 node .output/server/index.mjs
 ```
+
+A production build has no email without `RESEND_API_KEY` and `EMAIL_FROM`, so locally the ways
+in are a claim link and any provider configured; `pnpm dev` (the real API through
+`VITE_PROTOTYPE=0`) writes emailed links to its log instead.
 
 In a second terminal, with the same `ADMIN_TOKEN`:
 
@@ -681,9 +813,10 @@ In a second terminal, with the same `ADMIN_TOKEN`:
 $env:APP_URL = 'http://localhost:3187'
 node scripts/backend.mjs health               # 503 `behind` until the migrations are applied
 node scripts/backend.mjs setup
-node scripts/backend.mjs person Ana Silva     # prints her sign-in link
+node scripts/backend.mjs person Ana Silva     # prints her claim link
 node scripts/backend.mjs people
-node scripts/backend.mjs link <playerId>      # a new link for someone
+node scripts/backend.mjs link <playerId>      # a new claim link for someone without an account
+node scripts/backend.mjs link <playerId> --rebind   # moves a player to whoever opens it
 node scripts/backend.mjs export --out backup.ndjson
 ```
 
@@ -694,6 +827,7 @@ server (or stop it first), with the same `DATABASE_URL`:
 $env:DATABASE_URL = 'pglite://./.data/pglite'; node scripts/migrate.mjs
 ```
 
-Opening a sign-in link signs that browser in. `.data/` is ignored by git; deleting the folder
+A claim link (`/entrar/vincular#...`, single use, 7 days) asks whoever opens it to sign in, then
+makes their account that player. `.data/` is ignored by git; deleting the folder
 starts over. Stop the server when done. After changing `schema.ts`: `pnpm db:generate` (from the
 root), read the SQL it wrote, `pnpm db:migrate`.

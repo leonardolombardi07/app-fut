@@ -1,30 +1,18 @@
 import { PersonName } from '@repo/domain'
-import { createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { prototypeEnabled } from '@/lib/data/prototype'
-import { pageHead } from '@/lib/head'
-import { accountState, createProfile, goTo } from './-shared/account-api'
-import { Frame, Notice } from './-shared/frame'
+import { accountState, createProfile, goTo } from '../-shared/account-api'
+import { Frame, Notice } from '../-shared/frame'
 
-/*
- * An account with no player yet says its name and gets a player of its own.
- * Someone an organizer already added should not: the page says how to claim
- * that profile instead (a link from the organizer), since merging two
- * players is not built.
+/**
+ * `/entrar/perfil`: an account with no player yet says its name and gets a
+ * player of its own. Someone an organizer already added should not: the page
+ * says how to claim that profile instead (a link from the organizer), since
+ * merging two players is not built.
  */
-export const Route = createFileRoute('/entrar/perfil')({
-  beforeLoad: () => {
-    if (prototypeEnabled) throw redirect({ to: '/app' })
-  },
-  head: () => pageHead({ title: 'meta.signIn.profile.title', hidden: true }),
-  ssr: false,
-  component: Profile,
-})
-
-function Profile() {
+export function Profile() {
   const intl = useIntl()
   const [ready, setReady] = useState(false)
   const [firstName, setFirstName] = useState('')

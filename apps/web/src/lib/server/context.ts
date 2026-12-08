@@ -34,8 +34,6 @@ export type Outcome =
   | 'outdated'
   /** Too many reports from one client. */
   | 'limited'
-  /** A sign-in link that is not one. */
-  | 'unknownLink'
   /** Sign-in is not configured here (`auth.ts`). */
   | 'noSignIn'
 

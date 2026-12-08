@@ -18,10 +18,8 @@ import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as EntrarIndexRouteImport } from './routes/entrar/index'
-import { Route as EntrarConfirmarRouteImport } from './routes/entrar/confirmar'
-import { Route as EntrarPerfilRouteImport } from './routes/entrar/perfil'
+import { Route as EntrarPassoRouteImport } from './routes/entrar/$passo'
 import { Route as EntrarProntoRouteImport } from './routes/entrar/pronto'
-import { Route as EntrarVincularRouteImport } from './routes/entrar/vincular'
 import { Route as ApiAccountSplatRouteImport } from './routes/api/account/$'
 import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -136,24 +134,14 @@ const EntrarIndexRoute = EntrarIndexRouteImport.update({
   path: '/entrar/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EntrarConfirmarRoute = EntrarConfirmarRouteImport.update({
-  id: '/entrar/confirmar',
-  path: '/entrar/confirmar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EntrarPerfilRoute = EntrarPerfilRouteImport.update({
-  id: '/entrar/perfil',
-  path: '/entrar/perfil',
+const EntrarPassoRoute = EntrarPassoRouteImport.update({
+  id: '/entrar/$passo',
+  path: '/entrar/$passo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrarProntoRoute = EntrarProntoRouteImport.update({
   id: '/entrar/pronto',
   path: '/entrar/pronto',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EntrarVincularRoute = EntrarVincularRouteImport.update({
-  id: '/entrar/vincular',
-  path: '/entrar/vincular',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAccountSplatRoute = ApiAccountSplatRouteImport.update({
@@ -549,10 +537,8 @@ export interface FileRoutesByFullPath {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
-  '/entrar/confirmar': typeof EntrarConfirmarRoute
-  '/entrar/perfil': typeof EntrarPerfilRoute
+  '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
-  '/entrar/vincular': typeof EntrarVincularRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
@@ -631,10 +617,8 @@ export interface FileRoutesByTo {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
-  '/entrar/confirmar': typeof EntrarConfirmarRoute
-  '/entrar/perfil': typeof EntrarPerfilRoute
+  '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
-  '/entrar/vincular': typeof EntrarVincularRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/dev': typeof DevIndexRoute
@@ -711,10 +695,8 @@ export interface FileRoutesById {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
-  '/entrar/confirmar': typeof EntrarConfirmarRoute
-  '/entrar/perfil': typeof EntrarPerfilRoute
+  '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
-  '/entrar/vincular': typeof EntrarVincularRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
@@ -796,10 +778,8 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
-    | '/entrar/confirmar'
-    | '/entrar/perfil'
+    | '/entrar/$passo'
     | '/entrar/pronto'
-    | '/entrar/vincular'
     | '/app/'
     | '/catalog/'
     | '/dev/'
@@ -878,10 +858,8 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
-    | '/entrar/confirmar'
-    | '/entrar/perfil'
+    | '/entrar/$passo'
     | '/entrar/pronto'
-    | '/entrar/vincular'
     | '/app'
     | '/catalog'
     | '/dev'
@@ -957,10 +935,8 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
-    | '/entrar/confirmar'
-    | '/entrar/perfil'
+    | '/entrar/$passo'
     | '/entrar/pronto'
-    | '/entrar/vincular'
     | '/app/'
     | '/catalog/'
     | '/dev/'
@@ -1041,10 +1017,8 @@ export interface RootRouteChildren {
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   SairRoute: typeof SairRoute
   ApiHealthRoute: typeof ApiHealthRoute
-  EntrarConfirmarRoute: typeof EntrarConfirmarRoute
-  EntrarPerfilRoute: typeof EntrarPerfilRoute
+  EntrarPassoRoute: typeof EntrarPassoRoute
   EntrarProntoRoute: typeof EntrarProntoRoute
-  EntrarVincularRoute: typeof EntrarVincularRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   DevIndexRoute: typeof DevIndexRoute
   EntrarIndexRoute: typeof EntrarIndexRoute
@@ -1123,18 +1097,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EntrarIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/entrar/confirmar': {
-      id: '/entrar/confirmar'
-      path: '/entrar/confirmar'
-      fullPath: '/entrar/confirmar'
-      preLoaderRoute: typeof EntrarConfirmarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/entrar/perfil': {
-      id: '/entrar/perfil'
-      path: '/entrar/perfil'
-      fullPath: '/entrar/perfil'
-      preLoaderRoute: typeof EntrarPerfilRouteImport
+    '/entrar/$passo': {
+      id: '/entrar/$passo'
+      path: '/entrar/$passo'
+      fullPath: '/entrar/$passo'
+      preLoaderRoute: typeof EntrarPassoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrar/pronto': {
@@ -1142,13 +1109,6 @@ declare module '@tanstack/react-router' {
       path: '/entrar/pronto'
       fullPath: '/entrar/pronto'
       preLoaderRoute: typeof EntrarProntoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/entrar/vincular': {
-      id: '/entrar/vincular'
-      path: '/entrar/vincular'
-      fullPath: '/entrar/vincular'
-      preLoaderRoute: typeof EntrarVincularRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/account/$': {
@@ -1832,10 +1792,8 @@ const rootRouteChildren: RootRouteChildren = {
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   SairRoute: SairRoute,
   ApiHealthRoute: ApiHealthRoute,
-  EntrarConfirmarRoute: EntrarConfirmarRoute,
-  EntrarPerfilRoute: EntrarPerfilRoute,
+  EntrarPassoRoute: EntrarPassoRoute,
   EntrarProntoRoute: EntrarProntoRoute,
-  EntrarVincularRoute: EntrarVincularRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   DevIndexRoute: DevIndexRoute,
   EntrarIndexRoute: EntrarIndexRoute,

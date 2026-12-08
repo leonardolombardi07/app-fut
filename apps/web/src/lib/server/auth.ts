@@ -288,7 +288,7 @@ function build(config: Configured) {
         writeLine({ level, event: 'auth.log', message: message.slice(0, 300) })
       },
     },
-    onAPIError: { errorURL: `${config.url}/entrar` },
+    onAPIError: { errorURL: `${config.url}/entrar?erro=conta` },
     databaseHooks: {
       user: {
         create: {
@@ -340,7 +340,8 @@ function build(config: Configured) {
               return
             }
             if (!(await addressAllows(config.secret, email))) {
-              note({ outcome: 'limited' })
+              /* Kept with the step: the asker is told nothing different. */
+              note({ refusal: 'addressLimited' })
               return
             }
             await sendEmail({ to: email, ...linkEmail(`${config.url}${confirmPath}#${token}`) })

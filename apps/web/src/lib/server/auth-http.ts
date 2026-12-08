@@ -26,7 +26,12 @@ function json(status: number, body: unknown): Response {
 type Step = { signIn: 'asked' | 'succeeded' | 'failed'; provider: string; reason?: string }
 
 /** Which step of a sign-in a request was, read from its path and its answer alone. */
-function stepOf(method: string, path: string, response: Response): Step | null {
+function stepOf(
+  method: string,
+  path: string,
+  response: Response,
+  asked: string | undefined,
+): Step | null {
   const { status } = response
   function failed(provider: string, reason: string): Step {
     return { signIn: 'failed', provider, reason }
@@ -36,9 +41,9 @@ function stepOf(method: string, path: string, response: Response): Step | null {
     return status < 300 ? { signIn: 'asked', provider: 'email' } : failed('email', 'refused')
   }
   if (path === 'sign-in/social' && method === 'POST') {
-    /* Which provider is in the body, which is not read here: the callback names it. */
-    if (status === 429) return failed('provider', 'limited')
-    return status < 300 ? { signIn: 'asked', provider: 'provider' } : failed('provider', 'refused')
+    const provider = asked ?? 'unknown'
+    if (status === 429) return failed(provider, 'limited')
+    return status < 300 ? { signIn: 'asked', provider } : failed(provider, 'refused')
   }
   const callback = /^callback\/([a-z][a-z0-9-]{1,30})$/.exec(path)
   if (path === 'magic-link/verify' || callback) {
@@ -54,6 +59,20 @@ function stepOf(method: string, path: string, response: Response): Step | null {
   return null
 }
 
+/** The provider a social sign-in names, when it is one of the shape ids have. */
+async function providerAsked(copy: Request): Promise<string | undefined> {
+  try {
+    const body: unknown = await copy.json()
+    const provider =
+      typeof body === 'object' && body !== null && 'provider' in body ? body.provider : undefined
+    return typeof provider === 'string' && /^[a-z][a-z0-9-]{1,30}$/.test(provider)
+      ? provider
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function answer(request: Request): Promise<Response> {
   const instance = auth()
   if (instance === null) {
@@ -66,14 +85,23 @@ async function answer(request: Request): Promise<Response> {
     note({ outcome: 'noSignIn', signIn: 'failed', provider: 'email' })
     return json(503, { error: { code: 'noEmail' } })
   }
+  /* A provider's id is no secret: read from a copy, before Better Auth reads the body. */
+  const asked =
+    path === 'sign-in/social' && request.method === 'POST'
+      ? await providerAsked(request.clone())
+      : undefined
   const response = await instance.handler(request)
-  const step = stepOf(request.method, path, response)
+  const step = stepOf(request.method, path, response, asked)
   if (step !== null) {
     const context = currentRequest()
     /* The hook in `auth.ts` has named the player by now, if a session was made. */
     const refusal = context?.facts.refusal
     const signIn = context?.facts.signIn ?? step.signIn
-    note({ signIn, provider: step.provider })
+    note({
+      signIn,
+      provider: step.provider,
+      ...(signIn === 'failed' ? { outcome: 'unauthenticated' as const } : {}),
+    })
     await recordEvent({
       kind: 'signIn',
       requestId: context?.requestId ?? null,

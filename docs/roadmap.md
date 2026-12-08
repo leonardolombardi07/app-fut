@@ -116,7 +116,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 - [ ] The switch-over, by the owner: ten numbered steps in `docs/operations.md` (Neon Launch plan and `preview` branch, Vercel and GitHub secrets, turning off Vercel's own deploy of `main`, a bucket for the export). The workflows and Squawk have never run: watch the first pull request with a migration and the first release
 - [x] Package 4, custom addresses and link previews: an optional address for a championship (`/c/{slug}`) and a pelada (`/p/{slug}`), set in their settings; server-rendered `og:`, Twitter and canonical tags; a generated 1200x630 picture per championship (`docs/backend.md`, "Status")
 - [ ] Package 5, agent access
-- [ ] Package 6, real sign-in
+- [x] Package 6, real sign-in: Better Auth in the same Postgres; a link by email (Resend) and Google, any OpenID Connect provider by configuration; claim links from an organizer or the operator make an account a player; sessions listed and ended by their owner; proven on PGlite and on a Neon branch (`docs/backend.md`, "Status"). The owner sets up the secrets (`docs/operations.md`, "Sign-in"). Open: OAuth for agents, the auth tables in the export, asking an age at sign-up, and the first script grew by about 1.2 KB gzip
 - [ ] Package 7, typed store
 
 It is built from:
