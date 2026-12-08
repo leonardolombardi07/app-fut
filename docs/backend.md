@@ -1387,7 +1387,8 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     4. The web functions' region was only a dashboard setting in `docs/operations.md`. It is
        now `regions: ['gru1']` in the Nitro config (`vite.config.ts`), beside the API's. How the
        web project is set today on Vercel could not be checked from here (no Vercel access in
-       this session); a function's own region wins over the project's, so it no longer matters.
+       this session); a function's own region is expected to win over the project's (to check on
+       the first deployment).
     5. `ask.ts` parses the answer with `safeParse`, and a body that is not JSON is caught too:
        both are `refused` with 502 (never read as "not found") and write `ask.unreadable`.
     6. Telemetry reads the body under a 32,000-byte cap whatever `content-length` says (the
@@ -1429,6 +1430,18 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
       (`forward is refused`), a short one fails (`forward is direct`) with
       `forward.secretRefused` in the web's log. A Vercel-preset web build: its one function,
       `__server.func`, has `regions: ["gru1"]`.
+    - **Checked again after the fixes**: package 8's proof 27 of 27 (upload, `Range`, `/sair`'s
+      several `Set-Cookie`, request ids), the MCP proof 44 of 44 through the web app, package
+      6's proof 65 of 65 on an empty store (Better Auth's per-caller limit through the new
+      `caller.ts`), the echo stand-in 12 of 12 (a forged `x-page-query` does not arrive), on a
+      fresh PGlite store with the real web build. The gate names each state's own cause
+      (`refused`: the secrets differ; `noAddress`: no visitor address; `direct`: the web app
+      sent none). What `vouched` vouches for: `getRequestIP()` with no options reads the
+      socket's address, which Nitro's Vercel entry (`vercel.node.mjs`) defines as the first
+      `x-forwarded-for` entry, the one Vercel's edge sets: the visitor's. Only telemetry cancels
+      a request body; everywhere else an unread body is left for Node to discard after the
+      answer, which keeps the connection, so a refused upload does not poison the pool. The
+      share picture's own 503 carries the request id of its `ask.unreachable` line (seen).
     - **Not exercised**: the workflow change (it has never run; a masked step output passing a
       connection string to the next step is what the earlier version relied on too); the
       region and the gate's `?fresh=` on Vercel's CDN; how the web project is set there today.

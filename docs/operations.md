@@ -167,7 +167,7 @@ same): neither value is ever written.
 
 A forward that cannot reach the API, or gets no headers back within 15 s (2 min with a body to
 send first), answers 503 `unavailable` with the request id and writes `forward.failed`. A page
-that cannot ask the API (`/c`, `/p`, the share picture) writes `ask.unreachable`, and an answer
+that cannot ask the API (`/c`, `/p`, the share picture) writes `ask.unreachable` (the picture's 503 carries the same request id), and an answer
 this build cannot read (a newer API) `ask.unreadable`, then keeps the generic preview. With the web app's `API_URL` unset, or the API not answering, everything
 under `/api` answers 503 with the contract's error code `unavailable`.
 
@@ -504,7 +504,7 @@ Step 8 is the one that changes how production is deployed.
    if agents should see a stable one) is `API_PRODUCTION_URL` below.
 5. **Vercel: the web project** (the one that exists). Its functions run in São Paulo (`gru1`),
    beside the API: every page and every `/api` call crosses from one to the other. The build
-   writes the region into the function (`vite.config.ts`), which wins over the project setting. Production: `VITE_PROTOTYPE` = `0`,
+   writes the region into the function (`vite.config.ts`), which is expected to win over the project setting (check the function's region on the first deployment). Production: `VITE_PROTOTYPE` = `0`,
    `VITE_SITE_URL`, `API_URL` (the API's production address) and `FORWARD_SECRET` (production's,
    **Sensitive**). Preview: `FORWARD_SECRET` (the previews') and `API_BYPASS_SECRET` (the API
    project's bypass secret), both **Sensitive**; `API_URL` is written into each preview's build.

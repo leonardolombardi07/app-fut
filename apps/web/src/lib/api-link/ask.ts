@@ -50,6 +50,14 @@ function renderIdOf(request: Request): string {
   return id
 }
 
+/** What a route answers itself when the API cannot be reached: 503, with the id its line in the log has. */
+export function unreachableResponse(): Response {
+  return new Response(null, {
+    status: 503,
+    headers: { 'cache-control': 'no-store', [requestIdHeader]: renderIdOf(getRequest()) },
+  })
+}
+
 export type Asked<Name extends QueryName> =
   | { kind: 'answered'; result: QueryResult<Name> }
   /**

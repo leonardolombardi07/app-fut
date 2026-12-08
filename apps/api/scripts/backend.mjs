@@ -555,6 +555,16 @@ async function replayAction(file) {
 
 /* ---- Actions ---- */
 
+/** Why a release gate finds the web app's forward not believed, by what `/api/health` says. */
+const forwardProblems = {
+  refused:
+    "the API refuses the web app's FORWARD_SECRET (forward is refused): it differs between the two projects or is not set on the API",
+  noAddress:
+    "the API believes the web app's secret but got no visitor address with it (forward is noAddress): the web app's getRequestIP() found none",
+  direct:
+    'the web app sent no forward secret (forward is direct): FORWARD_SECRET is unset on the web project or under 32 characters (its log says forward.secretRefused)',
+}
+
 if (action === 'health') {
   let response
   try {
@@ -586,7 +596,7 @@ if (action === 'health') {
       /* Without it every visitor shares one rate-limit count (apps/api/src/caller.ts). */
       web === '' || said.forward === 'vouched'
         ? ''
-        : `the API does not believe the web app's forward (forward is ${String(said.forward)}): FORWARD_SECRET differs between the two projects, is unset, or is under 32 characters`,
+        : (forwardProblems[said.forward] ?? `forward is ${String(said.forward)}, not vouched`),
       said.status === expected ? '' : `status is ${String(said.status)}, not ${expected}`,
       /* The server reports twelve characters of the commit. */
       wanted === '' || (Boolean(said.commit) && wanted.startsWith(String(said.commit)))

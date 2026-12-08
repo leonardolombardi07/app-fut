@@ -11,15 +11,15 @@ export const Route = createFileRoute('/og/c/$id/$file')({
   server: {
     handlers: {
       async GET({ params }) {
-        const [{ shareImageResponse }, { ApiUnreachable }] = await Promise.all([
-          import('@/lib/link-preview/preview'),
-          import('@/lib/api-link/ask'),
-        ])
+        const [{ shareImageResponse }, { ApiUnreachable, unreachableResponse }] = await Promise.all(
+          [import('@/lib/link-preview/preview'), import('@/lib/api-link/ask')],
+        )
         try {
           return await shareImageResponse(params.id, params.file)
         } catch (error) {
           if (!(error instanceof ApiUnreachable)) throw error
-          return new Response(null, { status: 503, headers: { 'cache-control': 'no-store' } })
+          /* Written to the log where it was thrown (`ask.unreachable`), with this id. */
+          return unreachableResponse()
         }
       },
     },
