@@ -4,11 +4,12 @@ import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { createAuthMiddleware } from 'better-auth/api'
 import { genericOAuth, magicLink, type GenericOAuthConfig } from 'better-auth/plugins'
 import { confirmPath } from '@repo/domain/wire'
-import { messageText as text } from '@/lib/messages'
 import { authDatabase } from './auth-database'
 import { authAccount, authRateLimit, authSession, authUser, authVerification } from './auth-schema'
+import { callerHeader } from './caller'
 import { describeError, note, writeLine } from './context'
 import { emailWay, sendEmail } from './email'
+import { messageText as text } from './messages'
 import { database, whole } from './sql'
 
 /*
@@ -68,9 +69,6 @@ type Configured = {
   trustedOrigins: string[]
   /** The cookie's domain; `undefined` keeps it to the exact host that set it. */
   cookieDomain: string | undefined
-  /** Where a caller's address is read from, for rate limits, and the proxies that append to it. */
-  ipHeaders: string[]
-  trustedProxies: string[]
   /** Emails sent in all, at most, per hour and per day: cost and the sender's name. */
   emailsPerHour: number
   emailsPerDay: number
@@ -90,36 +88,24 @@ function count(name: string, fallback: number): number {
 
 /**
  * Where sign-in lives and what signs its cookies, or `null` when either is
- * missing: then nobody signs in and nothing here is offered. A preview
- * deployment takes its address from Vercel's own variable. Everything about
- * where this runs and whom it trusts is read here, and only here: nothing
- * assumes the web app's process or origin.
+ * missing: then nobody signs in and nothing here is offered. The address is
+ * always `AUTH_URL`, the web app's: the API's own address (where Vercel's
+ * variables point) is not where people are. Everything about where this runs
+ * and whom it trusts is read here, and only here.
  */
 export function authConfig(): Configured | null {
   const secret = env('AUTH_SECRET')
   if (secret === undefined || secret.length < 32) return null
-  const onPreview = process.env.VERCEL_ENV === 'preview'
-  const preview = onPreview ? env('VERCEL_URL') : undefined
-  const named = env('AUTH_URL')?.replace(/\/+$/, '')
-  const url = named ?? (preview === undefined ? undefined : `https://${preview}`)
-  if (url === undefined) return null
-  /* A preview is also opened by its branch's address, which Vercel names beside its own. */
-  const branch = onPreview ? env('VERCEL_BRANCH_URL') : undefined
+  const url = env('AUTH_URL')?.replace(/\/+$/, '')
+  if (url === undefined || !URL.canParse(url)) return null
   const added = list('AUTH_TRUSTED_ORIGINS').filter((origin) => /^https?:\/\/[^/]+$/.test(origin))
   return {
     url,
     secret,
     /* Where the route that hands requests to `handleAuth` is mounted; it moves with that route. */
     basePath: '/api/auth',
-    trustedOrigins: [
-      new URL(url).origin,
-      ...(branch === undefined ? [] : [`https://${branch}`]),
-      ...added,
-    ],
+    trustedOrigins: [new URL(url).origin, ...added],
     cookieDomain: env('AUTH_COOKIE_DOMAIN'),
-    /* Vercel sets `x-forwarded-for` to the one caller; a proxy that appends needs its hops named. */
-    ipHeaders: list('AUTH_IP_HEADERS').length > 0 ? list('AUTH_IP_HEADERS') : ['x-forwarded-for'],
-    trustedProxies: list('AUTH_TRUSTED_PROXIES'),
     emailsPerHour: count('AUTH_EMAILS_PER_HOUR', 500),
     emailsPerDay: count('AUTH_EMAILS_PER_DAY', 2000),
   }
@@ -388,10 +374,8 @@ function build(config: Configured) {
       ...(config.cookieDomain === undefined
         ? {}
         : { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } }),
-      ipAddress: {
-        ipAddressHeaders: config.ipHeaders,
-        ...(config.trustedProxies.length === 0 ? {} : { trustedProxies: config.trustedProxies }),
-      },
+      /* One address the API vouches for (`caller.ts`); none, and every such caller shares a bucket. */
+      ipAddress: { ipAddressHeaders: [callerHeader] },
     },
     telemetry: { enabled: false },
     logger: {

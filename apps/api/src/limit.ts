@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { callerAddress } from './caller'
 import { database } from './sql'
 
 /*
@@ -12,27 +13,13 @@ import { database } from './sql'
 export const perMinute = { person: 120, anonymous: 30 } as const
 
 /**
- * The caller's address as the host vouches for it. On Vercel, `x-real-ip`
- * is set by the platform and a client cannot forge it; the first entry of
- * `x-forwarded-for` can be forged wherever the host does not overwrite the
- * header, so it is never read. Elsewhere nothing is trusted and every
- * anonymous caller shares one count: a new host must say how it passes the
- * address on (docs/backend.md, "Crossings for package 8").
- */
-export function addressOf(request: Request): string {
-  const vercel = process.env.VERCEL
-  if (vercel === '1') return request.headers.get('x-real-ip') ?? 'unknown'
-  return 'unvouched'
-}
-
-/**
  * Count this request against the caller's minute. Answers the seconds to
  * wait when the caller is over, else null. An address is kept only as a hash.
  */
 export async function overLimit(request: Request, actor: string | null): Promise<number | null> {
   const caller =
     actor ??
-    `ip:${createHash('sha256').update(addressOf(request)).digest('base64url').slice(0, 22)}`
+    `ip:${createHash('sha256').update(callerAddress(request)).digest('base64url').slice(0, 22)}`
   const limit = actor === null ? perMinute.anonymous : perMinute.person
   const [record] = await database().query(
     `INSERT INTO store_limits (caller, window_start, count)

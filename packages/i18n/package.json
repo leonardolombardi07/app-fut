@@ -5,7 +5,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./pt-BR/*": "./src/messages/pt-BR/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

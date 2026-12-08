@@ -1,6 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { commands, queries, requestIdHeader, resources } from '@repo/domain'
-import { buildCommit } from '@/lib/build'
 import { clientHeader } from '@repo/domain/wire'
 import {
   describeError,
@@ -10,6 +9,7 @@ import {
   type Caller,
   type RequestContext,
 } from './context'
+import { buildCommit } from './build'
 import { recordEvent } from './events'
 
 /*
@@ -45,7 +45,16 @@ const adminActions = new Set([
   'seed',
 ])
 const fileKinds = new Set(['files', 'photos', 'media'])
-const accountActions = new Set(['state', 'profile', 'claim-links', 'claim', 'sessions', 'verify'])
+const accountActions = new Set([
+  'state',
+  'profile',
+  'claim-links',
+  'claim',
+  'sessions',
+  'verify',
+  'sign-out',
+  'landing',
+])
 /** Better Auth's paths that are in use here; a provider's id is not a secret, but it is not a route. */
 const authPaths = new Set([
   'sign-in/magic-link',
@@ -100,10 +109,7 @@ export function routePattern(pathname: string): string {
       ? '/api/account/sessions/{id}'
       : '/api/account/:other'
   }
-  if (first === 'entrar' && second === 'pronto' && parts.length === 2) return '/entrar/pronto'
   if (first === 'api' && second === 'mcp' && parts.length === 2) return '/api/mcp'
-  if (first === 'sair' && parts.length === 1) return '/sair'
-  if (first === 'og' && second === 'c' && parts.length === 4) return '/og/c/{id}/{version}'
   return ':other'
 }
 

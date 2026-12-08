@@ -15,7 +15,7 @@ import {
 
 /*
  * The tables of the first real store, declared once. Drizzle Kit reads this
- * file and writes the migrations in `apps/web/migrations` (`pnpm db:generate`);
+ * file and writes the migrations in `apps/api/migrations` (`pnpm db:generate`);
  * nothing at run time imports it: queries stay plain SQL on the `Database`
  * seam of `sql.ts` until the typed store (docs/backend.md, package 7).
  *

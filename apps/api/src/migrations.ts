@@ -1,11 +1,12 @@
+import { buildMigrations } from './build'
 import { database, text, type Queryable } from './sql'
 
 /*
  * Whether the database has the tables this build was made for
  * (docs/backend.md, "Migrations and rollback").
  *
- * The build carries the names of the migrations in `apps/web/migrations` when
- * it was made (`vite.config.ts`); the database records the ones applied to it
+ * The build carries the names of the migrations in `apps/api/migrations` when
+ * it was made (`scripts/build.mjs`); the database records the ones applied to it
  * (`scripts/migrate.mjs`, in Drizzle's table). They are compared as sets, not
  * as "the latest", because two pull requests may land in either order:
  *
@@ -16,12 +17,8 @@ import { database, text, type Queryable } from './sql'
  *   Rollback. Migrations only add (rule 1), so the build serves.
  */
 
-const defined: unknown = import.meta.env.VITE_BUILD_MIGRATIONS
-
 /** The migrations this build expects, oldest first. */
-export const expectedMigrations: readonly string[] = Array.isArray(defined)
-  ? defined.filter((name): name is string => typeof name === 'string')
-  : []
+export const expectedMigrations: readonly string[] = buildMigrations
 
 export type MigrationState = {
   state: 'current' | 'ahead' | 'behind'

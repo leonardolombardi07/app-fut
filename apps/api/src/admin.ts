@@ -35,7 +35,7 @@ import { upgrades } from './upgrades'
  * person, make a claim link, read the command log and what
  * went wrong, run the release's row upgrades, take everything out and load it
  * into an empty database, and after a restore send commands again and start a
- * new epoch (`docs/operations.md`). `apps/web/scripts/backend.mjs` wraps
+ * new epoch (`docs/operations.md`). `apps/api/scripts/backend.mjs` wraps
  * these calls. The tables themselves are made by `scripts/migrate.mjs`, never
  * here. There is no sign-up yet: people exist because an organizer or the
  * operator added them.

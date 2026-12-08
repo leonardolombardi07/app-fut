@@ -27,11 +27,8 @@ export const Route = createFileRoute('/p/$address/')({
      * the app, the page finds the pelada in the person's own data instead.
      */
     if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { title: null }
-    const [{ getRequest }, { sessionLanding }] = await Promise.all([
-      import('@tanstack/react-start/server'),
-      import('@/lib/server/preview'),
-    ])
-    const landing = await sessionLanding(getRequest(), params.address)
+    const { sessionLanding } = await import('@/lib/link-preview/preview')
+    const landing = await sessionLanding(params.address)
     if (landing.kind === 'member') {
       throw redirect({ to: '/app/pelada/$sessionId', params: { sessionId: landing.sessionId } })
     }

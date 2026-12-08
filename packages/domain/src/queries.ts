@@ -378,7 +378,7 @@ export const queries = {
     public: true,
     forPages: true,
     output: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('member'), sessionId: z.string() }),
+      z.object({ kind: z.literal('member'), sessionId: SessionId }),
       /** An address it had: the one it has now. */
       z.object({ kind: z.literal('moved'), address: z.string() }),
       /** `title`: its name, only when asked by its own chosen address. */

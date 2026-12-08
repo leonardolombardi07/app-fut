@@ -17,6 +17,14 @@ export const publicCompetitionHeader = 'x-public-competition'
 /** On every list: how far the store had got when it was read. */
 export const changeSeqHeader = 'x-change-seq'
 
+/**
+ * Sent by the web app's server on what it passes to the API: `FORWARD_SECRET`,
+ * and with it the visitor's address, which the API believes only beside the
+ * secret (`caller.ts` in `apps/api`).
+ */
+export const forwardSecretHeader = 'x-forward-secret'
+export const visitorAddressHeader = 'x-visitor-address'
+
 /** `GET`, with `since`: which resources changed after that point. */
 export const changesPath = '/api/v1/changes'
 

@@ -43,12 +43,13 @@ export const Route = createFileRoute('/c/$address/')({
   ssr: 'data-only',
   loader: async ({ params }) => {
     /*
-     * Only where the page is first served: the browser build drops this branch
-     * and the server code with it. A later visit within the app keeps the
-     * generic head; the page itself names the championship.
+     * Only where the page is first served, asked of the API as the visitor:
+     * the browser build drops this branch and the code with it. A later visit
+     * within the app keeps the generic head; the page itself names the
+     * championship.
      */
     if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { preview: null }
-    const { competitionPage } = await import('@/lib/server/preview')
+    const { competitionPage } = await import('@/lib/link-preview/preview')
     const page = await competitionPage(params.address)
     /* Not permanent: the championship may take its old address back. */
     if (page?.kind === 'moved') {

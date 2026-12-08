@@ -22,6 +22,7 @@ import {
 import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { z } from 'zod'
 import { applyCommand, dryRun, runQuery } from './agent'
+import { buildCommit } from './build'
 import { agentCallerOf, clientLabel, type Channel } from './channel'
 import { currentRequest, note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
@@ -53,9 +54,7 @@ import { Importing, Outdated } from './store'
  * queries are offered.
  */
 
-/* The build's commit, read here rather than from `@/lib/build`: server code imports no web code. */
-const commit: unknown = import.meta.env.VITE_BUILD_COMMIT
-const serverVersion = typeof commit === 'string' && commit !== '' ? commit : 'unknown'
+const serverVersion = buildCommit
 
 /**
  * Commands with a tool of their own: the ones a pelada day is run with, none
@@ -417,9 +416,10 @@ function serverFor(request: Request, actor: string | null): McpServer {
 function originAllowed(request: Request): boolean {
   const origin = request.headers.get('origin')
   if (origin === null) return true
+  /* The web app's pages (`AUTH_URL`, the site's address), or the API's own address. */
   const allowed = new Set([new URL(request.url).origin])
-  const site = process.env.VITE_SITE_URL
-  if (site !== undefined && site !== '') allowed.add(new URL(site).origin)
+  const site = process.env.AUTH_URL
+  if (site !== undefined && URL.canParse(site)) allowed.add(new URL(site).origin)
   return allowed.has(origin)
 }
 

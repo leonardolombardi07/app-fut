@@ -14,11 +14,11 @@
     "lint": "eslint .",
     "check": "pnpm lint && turbo run build typecheck",
     "format": "prettier --write .",
-    "db:generate": "pnpm --filter @repo/web run db:generate",
-    "db:check": "pnpm --filter @repo/web run db:check",
-    "db:migrate": "pnpm --filter @repo/web run db:migrate",
-    "db:status": "pnpm --filter @repo/web run db:status",
-    "db:upgrade": "pnpm --filter @repo/web run db:upgrade"
+    "db:generate": "pnpm --filter @repo/api run db:generate",
+    "db:check": "pnpm --filter @repo/api run db:check",
+    "db:migrate": "pnpm --filter @repo/api run db:migrate",
+    "db:status": "pnpm --filter @repo/api run db:status",
+    "db:upgrade": "pnpm --filter @repo/api run db:upgrade"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

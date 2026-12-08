@@ -4,8 +4,10 @@
  *
  *   node scripts/backend.mjs health                   what /api/health says (no token needed)
  *       [--expect current] [--commit <sha>]           and fail unless it is a finished release:
- *                                                     that status, that build, no row upgrade
- *                                                     pending, rows writable (the release job)
+ *       [--web-commit <sha>]                          that status, that build, no row upgrade
+ *                                                     pending, rows writable (the release job);
+ *                                                     asked through the web app's address,
+ *                                                     also that the web app is that build
  *   node scripts/backend.mjs setup                    make sure of the store's row, clear old events
  *                                                     (the tables are made by scripts/migrate.mjs)
  *   node scripts/backend.mjs person <first> [last]    add a person; prints their claim link: opened
@@ -570,7 +572,13 @@ if (action === 'health') {
       stop('The answer is not the health report: is the deployment behind a login?')
     }
     const wanted = String(options.get('commit') ?? '')
+    /* Asked through the web app's address: the web build that passed it on says its commit. */
+    const web = String(options.get('web-commit') ?? '')
+    const passedBy = response.headers.get('x-web-commit') ?? ''
     const problems = [
+      web === '' || (passedBy !== '' && web.startsWith(passedBy))
+        ? ''
+        : `the web app is build ${passedBy || 'unknown'}, not ${web}`,
       said.status === expected ? '' : `status is ${String(said.status)}, not ${expected}`,
       /* The server reports twelve characters of the commit. */
       wanted === '' || (Boolean(said.commit) && wanted.startsWith(String(said.commit)))

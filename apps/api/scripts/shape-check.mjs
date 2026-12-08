@@ -5,7 +5,7 @@
  *
  *   node scripts/shape-check.mjs [--base <git ref>]
  *
- * `rowShape` in `src/lib/server/store.ts` has `reads` (the newest row shape a
+ * `rowShape` in `src/store.ts` has `reads` (the newest row shape a
  * build understands) and `writes` (the shape its commands produce). The store
  * refuses writes from a build whose `reads` is below the newest shape written.
  * So a release may only write a shape that the release it replaces already
@@ -40,7 +40,7 @@ function shapeOf(source) {
   return found ? { reads: Number(found[1]), writes: Number(found[2]) } : undefined
 }
 
-const now = shapeOf(readFileSync(join(here, '..', 'src', 'lib', 'server', 'store.ts'), 'utf8'))
+const now = shapeOf(readFileSync(join(here, '..', 'src', 'store.ts'), 'utf8'))
 if (now === undefined) {
   line('shape.failed', {
     error: 'rowShape = { reads: N, writes: M } was not found in store.ts: this check reads it',
@@ -68,9 +68,14 @@ try {
   process.exit(1)
 }
 try {
-  before = shapeOf(git(['show', `${base}:./../src/lib/server/store.ts`]))
+  before = shapeOf(git(['show', `${base}:./../src/store.ts`]))
 } catch {
-  before = undefined
+  /* A base from before the API was its own app (package 8) kept it in the web app. */
+  try {
+    before = shapeOf(git(['show', `${base}:./../../web/src/lib/server/store.ts`]))
+  } catch {
+    before = undefined
+  }
 }
 /* A base from before the guard existed: every row was of the first shape. */
 before ??= { reads: 1, writes: 1 }

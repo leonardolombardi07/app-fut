@@ -55,7 +55,7 @@ type Meta =
 type Link = { rel: string; href: string; sizes?: string; type?: string }
 
 /**
- * A preview made on the server from the page's data (`lib/server/preview.ts`):
+ * A preview made on the server from the page's data (`lib/link-preview/preview.ts`):
  * its text is final, so it overrides the page's own title and description.
  */
 export type SharedPreview = {

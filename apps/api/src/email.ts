@@ -1,3 +1,4 @@
+import { developmentBuild } from './build'
 import { writeLine } from './context'
 
 /*
@@ -6,7 +7,7 @@ import { writeLine } from './context'
  * - Resend, by its HTTP API (`RESEND_API_KEY`, `EMAIL_FROM`): one `fetch`
  *   from a Node function, no SDK and no SMTP connection to keep open.
  * - the development one, which writes the message to the server's log. Only
- *   in a build that is not a production build (`pnpm dev`): a production
+ *   in a development build of the API (`build:development`): a production
  *   build never has it, whatever is set.
  *
  * With neither, there is no email: the email way in is hidden and refused
@@ -36,7 +37,7 @@ function resendConfigured(): boolean {
 /** Which adapter sends, if any. */
 export function emailWay(): 'resend' | 'log' | null {
   if (resendConfigured()) return 'resend'
-  return import.meta.env.DEV ? 'log' : null
+  return developmentBuild ? 'log' : null
 }
 
 /**
