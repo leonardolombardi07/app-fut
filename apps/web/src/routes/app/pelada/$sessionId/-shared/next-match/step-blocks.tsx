@@ -56,7 +56,7 @@ function teamOption(teamName: TeamNamer, team: TeamSheet): ComboboxOption<TeamSh
   return {
     value: team.id,
     label: teamName(team),
-    media: <TeamMark team={team} name={teamName(team)} size="sm" />,
+    media: <TeamMark team={team} name={teamName(team)} size="sm" zoomable={false} />,
   }
 }
 

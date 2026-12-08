@@ -30,7 +30,10 @@ function TeamLine({
   won,
   goals,
   kicks,
+  zoomable,
 }: {
+  /** Off when the tie around is one tap target. */
+  zoomable: boolean
   team: CompetitionTeam | undefined
   /** `null`: nobody; `undefined`: not known yet. */
   slot: TeamId | null | undefined
@@ -46,7 +49,7 @@ function TeamLine({
     <div className={cn('flex min-h-10 items-center gap-2', won && 'font-semibold')}>
       {team ? (
         <>
-          <TeamMark team={team} name={teamName(team)} size="sm" />
+          <TeamMark team={team} name={teamName(team)} size="sm" zoomable={zoomable} />
           <span className="min-w-0 flex-1 truncate">{teamName(team)}</span>
         </>
       ) : (
@@ -247,6 +250,8 @@ export function BracketView({
         ? intl.formatMessage({ id: 'bracket.next.loser' }, { tie: flow.tie(planned.next.loser) })
         : undefined,
     ].filter((text) => text !== undefined)
+    /* The tie is a link or a button below whenever it opens its next game. */
+    const pressable = next !== undefined && (onOpenGame !== undefined || gameLink !== undefined)
     const body = (
       <>
         <span className="sr-only">
@@ -260,6 +265,7 @@ export function BracketView({
           won={tie?.winner !== undefined && tie.winner === tie.home}
           goals={tie?.aggregate?.home}
           kicks={tie?.decided?.score?.home}
+          zoomable={!pressable}
         />
         <TeamLine
           team={tie?.away ? teams.get(tie.away) : undefined}
@@ -268,6 +274,7 @@ export function BracketView({
           won={tie?.winner !== undefined && tie.winner === tie.away}
           goals={tie?.aggregate?.away}
           kicks={tie?.decided?.score?.away}
+          zoomable={!pressable}
         />
         {tie ? <LegScores tie={tie} events={events} stage={stage} /> : null}
         {ahead.length === 0 ? null : (

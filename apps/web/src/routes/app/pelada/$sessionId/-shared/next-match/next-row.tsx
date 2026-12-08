@@ -48,9 +48,9 @@ export function NextRow({
           </span>
         ) : (
           <>
-            <NextSide side={shown.home} />
+            <NextSide side={shown.home} zoomable={false} />
             <span className="shrink-0 text-text-muted">{versus}</span>
-            <NextSide side={shown.away} />
+            <NextSide side={shown.away} zoomable={false} />
           </>
         )}
         {missing > 0 ? (

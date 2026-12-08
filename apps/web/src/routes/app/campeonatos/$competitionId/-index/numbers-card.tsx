@@ -145,7 +145,11 @@ function TileBody({ tile, competitionId }: { tile: Tile; competitionId: Competit
       {tile.hint === undefined ? null : (
         <span className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
           {tile.teams?.map((team, index) => (
-            <TeamMark key={index} team={team} />
+            <TeamMark
+              key={index}
+              team={team}
+              zoomable={tile.game === undefined && tile.to === undefined}
+            />
           ))}
           <span className="truncate">{tile.hint}</span>
         </span>

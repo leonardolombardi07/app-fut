@@ -150,7 +150,13 @@ export function FilterPanel({
                   onChange({ ...filter, hiddenTeams: toggled(filter.hiddenTeams, team.id) })
                 }}
               >
-                <TeamMark team={team} name={teamName(team)} size="sm" className="rounded-full" />
+                <TeamMark
+                  team={team}
+                  name={teamName(team)}
+                  size="sm"
+                  zoomable={false}
+                  className="rounded-full"
+                />
                 {teamName(team)}
               </Chip>
             ))}

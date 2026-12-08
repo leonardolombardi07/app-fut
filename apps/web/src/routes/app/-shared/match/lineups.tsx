@@ -389,6 +389,7 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
             team={team}
             name={called(team)}
             size="sm"
+            zoomable={false}
             className="-my-px -ml-px size-7 rounded-full"
           />
           <Palette aria-hidden="true" className="size-3.5" />

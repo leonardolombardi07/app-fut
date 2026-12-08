@@ -77,7 +77,9 @@ function Bar({
       {clashes.length > 0 ? (
         <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-danger" />
       ) : null}
-      {home ? <TeamMark team={home} name={teamName(home)} size="sm" className="size-4" /> : null}
+      {home ? (
+        <TeamMark team={home} name={teamName(home)} size="sm" className="size-4" zoomable={false} />
+      ) : null}
       <span className="truncate">{teamName(home)}</span>
       <span className="text-text-muted">
         {space}

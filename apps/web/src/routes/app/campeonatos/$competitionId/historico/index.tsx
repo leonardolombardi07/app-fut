@@ -76,7 +76,7 @@ function History({ championship }: { championship: Championship }) {
             options={championship.competition.teams.map((team) => ({
               value: team.id,
               label: teamName(team),
-              media: <TeamMark team={team} />,
+              media: <TeamMark team={team} zoomable={false} />,
             }))}
             onValueChange={setTeamId}
           />

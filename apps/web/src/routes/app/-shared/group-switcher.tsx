@@ -66,7 +66,7 @@ export function GroupsCard({
               {...(here ? { 'aria-current': 'page' as const } : {})}
               onClick={onPick}
             >
-              <GroupMark group={group} />
+              <GroupMark group={group} zoomable={false} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{group.name}</span>
                 <span className="block truncate text-sm font-normal text-text-muted">
@@ -141,7 +141,7 @@ export function GroupList({
               {...(current ? { 'aria-current': 'page' as const } : {})}
               {...(onPick === undefined ? {} : { onClick: onPick })}
             >
-              <GroupMark group={group} />
+              <GroupMark group={group} zoomable={false} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{group.name}</span>
                 <span className="block truncate text-sm text-text-muted">

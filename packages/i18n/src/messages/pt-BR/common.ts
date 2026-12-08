@@ -101,6 +101,11 @@ export const common = {
   'roster.view': 'Elenco',
   'nav.stats': 'Estatísticas',
   'nav.discover': 'Descobrir',
+  /** The touch-only chevron beside a sidebar item that opens its card of links. */
+  'nav.preview.open': 'Atalhos de {area}',
+  /** A group's or a team's picture, or the app's mark, opened enlarged. */
+  'picture.zoom.open': 'Ampliar a imagem de {name}',
+  'picture.zoom.title': 'Imagem de {name}',
 
   'landing.kicker': 'Pelada, racha, baba, fut',
   'landing.title': 'Joga bonito.',

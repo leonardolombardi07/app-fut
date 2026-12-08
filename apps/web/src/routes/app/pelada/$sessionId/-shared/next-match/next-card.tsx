@@ -9,7 +9,14 @@ import { ChangeRows } from './change-rows'
 import { StartLabel } from './start-label'
 import { TeamMark } from '@/lib/team-mark'
 
-export function NextSide({ side }: { side: PreviewSide }) {
+export function NextSide({
+  side,
+  zoomable = true,
+}: {
+  side: PreviewSide
+  /** Off inside a button. */
+  zoomable?: boolean
+}) {
   const teamName = useTeamName()
   if (side.kind === 'winner') {
     return (
@@ -21,7 +28,7 @@ export function NextSide({ side }: { side: PreviewSide }) {
   const name = teamName(side.sheet)
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <TeamMark team={side.sheet} name={name} size="sm" />
+      <TeamMark team={side.sheet} name={name} size="sm" zoomable={zoomable} />
       <span className="truncate font-semibold">{name}</span>
     </span>
   )

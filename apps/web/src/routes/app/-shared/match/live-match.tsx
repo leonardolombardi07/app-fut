@@ -100,6 +100,7 @@ function useScrolledAway(): [(element: HTMLElement | null) => () => void, boolea
 const action =
   'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-text px-1 text-sm font-semibold active:bg-surface-muted disabled:opacity-40'
 
+/** The default wrap; any other may be a link, so the badges in it do not zoom. */
 function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNode {
   return <span className={className}>{content}</span>
 }
@@ -247,13 +248,13 @@ export function LiveMatch({
                 </span>
                 <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
                   <span className="min-w-0 truncate text-sm font-semibold">{teamName(home)}</span>
-                  <TeamMark team={home} name={teamName(home)} size="sm" />
+                  <TeamMark team={home} name={teamName(home)} size="sm" zoomable={false} />
                 </span>
                 <span className="shrink-0 font-display text-3xl leading-none">
                   {scoreText(score)}
                 </span>
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <TeamMark team={away} name={teamName(away)} size="sm" />
+                  <TeamMark team={away} name={teamName(away)} size="sm" zoomable={false} />
                   <span className="min-w-0 truncate text-sm font-semibold">{teamName(away)}</span>
                 </span>
                 {/* As wide as the clock, so the score stays in the middle. */}
@@ -397,7 +398,7 @@ export function LiveMatch({
               {wrap(
                 home,
                 <>
-                  <TeamMark team={home} name={teamName(home)} />
+                  <TeamMark team={home} name={teamName(home)} zoomable={wrap === plain} />
                   <span className="truncate font-semibold">{teamName(home)}</span>
                 </>,
                 'flex max-w-full min-w-0 items-center gap-2',
@@ -434,7 +435,7 @@ export function LiveMatch({
                 away,
                 <>
                   <span className="truncate font-semibold">{teamName(away)}</span>
-                  <TeamMark team={away} name={teamName(away)} />
+                  <TeamMark team={away} name={teamName(away)} zoomable={wrap === plain} />
                 </>,
                 'flex max-w-full min-w-0 items-center gap-2',
               )}

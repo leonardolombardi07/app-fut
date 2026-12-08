@@ -155,7 +155,7 @@ function SwissNotes({
               teamId={teamId}
               className="inline-flex min-h-11 items-center gap-2"
             >
-              <TeamMark team={championship.teams.get(teamId)} />
+              <TeamMark team={championship.teams.get(teamId)} zoomable={false} />
               <FormattedMessage
                 id="swiss.bye"
                 values={{

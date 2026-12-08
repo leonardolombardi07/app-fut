@@ -95,7 +95,7 @@ export function ShootoutSetup({
                   onStart({ bestOf, style, first: side })
                 }}
               >
-                <TeamMark team={team} name={name} size="sm" />
+                <TeamMark team={team} name={name} size="sm" zoomable={false} />
                 <span className="min-w-0 truncate">{name}</span>
               </button>
             </TeamPaint>

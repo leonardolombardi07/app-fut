@@ -15,13 +15,14 @@ import { useFormat } from '@/lib/format'
 import { scoreText, space } from '@/lib/punctuation'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { ResultDisc, ResultRecord, countsOf } from '../../../-shared/result-disc'
+import { CompareIcon, StatsHighlightsIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
 import { Faces } from '../../../-shared/stats/faces'
 import { type Period } from '../../../-shared/stats/period'
 import { allSources } from '../../../-shared/stats/scope'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { EmptyBlock } from './empty-block'
-import { HeaderLinks, headerLinkClass } from './header-links'
+import { HeaderLinks, headerIconClass, headerLinkClass } from './header-links'
 import { pulseOf, type Pulse } from './pulse'
 
 /*
@@ -392,6 +393,7 @@ export function PulseSection({
             className={headerLinkClass}
             data-testid="home-compare"
           >
+            <CompareIcon className={headerIconClass} />
             <FormattedMessage id="home.links.compare" />
           </Link>
           <Link
@@ -401,6 +403,7 @@ export function PulseSection({
             className={headerLinkClass}
             data-testid="pulse-open"
           >
+            <StatsHighlightsIcon aria-hidden="true" className={headerIconClass} />
             <FormattedMessage id="home.pulse.open" />
           </Link>
         </HeaderLinks>

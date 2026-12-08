@@ -112,7 +112,13 @@ export function PitchActions({
                       setColumn(team.id)
                     }}
                   >
-                    <TeamMark team={team} name={teamName(team)} size="sm" className="-ml-1" />
+                    <TeamMark
+                      team={team}
+                      name={teamName(team)}
+                      size="sm"
+                      zoomable={false}
+                      className="-ml-1"
+                    />
                     {teamName(team)}
                   </Chip>
                 ))}

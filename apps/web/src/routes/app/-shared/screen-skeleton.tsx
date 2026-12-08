@@ -43,7 +43,7 @@ export function ScreenSkeleton({
             group && '@2xl/screen:gap-3',
           )}
         >
-          {group ? <GroupMark group={group} /> : null}
+          {group ? <GroupMark group={group} zoomable={false} /> : null}
           <div className="min-w-0 flex-1">
             {group ? (
               <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
@@ -89,7 +89,9 @@ export function HubSkeleton({
           >
             <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
               <Bar className="size-11 shrink-0 rounded-full" />
-              {group ? <GroupMark group={group} className="@max-lg/hub:hidden" /> : null}
+              {group ? (
+                <GroupMark group={group} zoomable={false} className="@max-lg/hub:hidden" />
+              ) : null}
               <div className="min-w-0 flex-1">
                 {title === undefined ? (
                   <Bar className="my-1 h-6 w-48 max-w-full" />

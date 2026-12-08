@@ -281,6 +281,7 @@ export function StandingsTable({
                             team={team}
                             name={teamName({ ...team, id: row.teamId })}
                             size="sm"
+                            zoomable={teamLink === undefined}
                           />
                           <span className={cn('truncate', row.withdrawn && 'line-through')}>
                             {teamName({ ...team, id: row.teamId })}

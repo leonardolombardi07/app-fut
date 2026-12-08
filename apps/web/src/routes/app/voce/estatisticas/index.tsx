@@ -203,7 +203,12 @@ function CareerScreen() {
                     go({ grupo: group.id })
                   }}
                 >
-                  <GroupMark group={group} size="sm" className="-ml-2 size-6 rounded-md text-xs" />
+                  <GroupMark
+                    group={group}
+                    size="sm"
+                    zoomable={false}
+                    className="-ml-2 size-6 rounded-md text-xs"
+                  />
                   {group.name}
                 </button>
               ))}

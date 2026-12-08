@@ -1375,6 +1375,27 @@ export const catalog: CatalogEntry[] = [
         ),
       },
       {
+        name: 'a picture that opens enlarged, at every size (only outside another control)',
+        render: () => (
+          <div className="flex items-center gap-4">
+            {(['sm', 'base', 'lg'] as const).map((size) => (
+              <TeamBadge
+                key={size}
+                colours={[wine]}
+                name="Vinho"
+                picture="/seed-photos/photo-macacos-0gavJOKbUVahbkjDPEhZ.webp"
+                size={size}
+                zoom={{
+                  open: 'Ampliar a imagem de Vinho',
+                  title: 'Imagem de Vinho',
+                  close: 'Fechar',
+                }}
+              />
+            ))}
+          </div>
+        ),
+      },
+      {
         name: 'a broken picture falls back to the abbreviation, with no name or colour too',
         render: () => (
           <div className="flex items-center gap-2">

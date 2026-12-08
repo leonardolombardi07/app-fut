@@ -466,7 +466,8 @@ function KickColumn({
   ]
   const head = (
     <>
-      <TeamMark team={team} name={name} size="sm" />
+      {/* Inside the turn button while kicks can still be taken. */}
+      <TeamMark team={team} name={name} size="sm" zoomable={readOnly || decided} />
       <span className="min-w-0 truncate font-semibold uppercase">{name}</span>
     </>
   )

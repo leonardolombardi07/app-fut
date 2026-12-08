@@ -137,7 +137,15 @@ export function PlayerMenu({
             <MenuItem
               key={team.id}
               testId={`menu-move-${team.id}`}
-              icon={<TeamMark team={team} name={teamName(team)} size="sm" className="size-4" />}
+              icon={
+                <TeamMark
+                  team={team}
+                  name={teamName(team)}
+                  size="sm"
+                  zoomable={false}
+                  className="size-4"
+                />
+              }
               onSelect={() => {
                 move(pick, { kind: 'team', teamId: team.id })
               }}
@@ -248,7 +256,7 @@ export function PlayerPanelActions({
                 act({ kind: 'team', teamId: team.id })
               }}
             >
-              <TeamMark team={team} name={teamName(team)} size="sm" />
+              <TeamMark team={team} name={teamName(team)} size="sm" zoomable={false} />
               <FormattedMessage id="board.move.team" values={{ team: teamName(team) }} />
             </Button>
           ))}

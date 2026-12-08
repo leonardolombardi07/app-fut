@@ -40,7 +40,13 @@ export function ShirtName({
             }
       }
     >
-      <TeamMark team={sheet} name={name} size="sm" />
+      {/* Plain text only with no page and nothing to open beside. */}
+      <TeamMark
+        team={sheet}
+        name={name}
+        size="sm"
+        zoomable={!pages(sheet.id) && side === undefined}
+      />
       <span className="min-w-0 truncate font-display text-lg leading-none uppercase">{name}</span>
     </TeamLink>
   )

@@ -11,6 +11,8 @@ export const navCards = {
   'stats.tab.me': 'Você',
   'stats.tab.duel': 'Mano a mano',
   'stats.tab.highlights': 'Destaques',
+  /** The page under Jogadores, as the rail's card names it (the screen's own title is `moves.title`). */
+  'nav.card.roster.moves': 'Quem subiu e quem caiu',
   'about.tab.overview': 'Visão geral',
   'about.tab.days': 'Dias de pelada',
   'about.tab.rotation': 'Rodízio',
@@ -31,7 +33,7 @@ export const navCards = {
   'nav.card.overview.recent': 'Peladas e campeonatos',
   'nav.card.overview.todo': 'Para resolver',
   'nav.card.overview.mine': 'Você',
-  'nav.card.overview.stats': 'Estatísticas',
+  'nav.card.overview.stats': 'Jogadores',
   'nav.card.overview.places': 'No grupo',
   'nav.card.overview.ranking': 'Elenco',
   'nav.card.overview.compare': 'Mano a mano',

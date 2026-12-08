@@ -45,7 +45,8 @@ export function LastMatch({
   const undecided = live && score.home === score.away && result.decider === undefined
 
   function badge(team: TeamSheet) {
-    return <TeamMark team={team} name={teamName(team)} size="sm" />
+    /* Reopening, the line is inside the card's button. */
+    return <TeamMark team={team} name={teamName(team)} size="sm" zoomable={!reopens} />
   }
 
   const line = (

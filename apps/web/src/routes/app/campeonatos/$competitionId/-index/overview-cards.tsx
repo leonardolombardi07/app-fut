@@ -156,7 +156,7 @@ function TeamChip({ championship, teamId }: { championship: Championship; teamId
       teamId={teamId}
       className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 font-semibold"
     >
-      <TeamMark team={championship.teams.get(teamId)} />
+      <TeamMark team={championship.teams.get(teamId)} zoomable={false} />
       <span className="min-w-0 truncate">{teamNameById(teamName, championship.teams, teamId)}</span>
     </TeamLink>
   )

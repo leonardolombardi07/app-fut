@@ -244,7 +244,13 @@ function Scoreboard({ session }: { session: Session }) {
               pages={teamPages}
               className="flex max-w-full min-w-0 items-center gap-3"
             >
-              <TeamMark team={home} name={teamName(home)} size="lg" />
+              {/* Inside the team's link when it has a page. */}
+              <TeamMark
+                team={home}
+                name={teamName(home)}
+                size="lg"
+                zoomable={!teamPages(home.id)}
+              />
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {teamName(home)}
               </span>
@@ -258,7 +264,12 @@ function Scoreboard({ session }: { session: Session }) {
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {teamName(away)}
               </span>
-              <TeamMark team={away} name={teamName(away)} size="lg" />
+              <TeamMark
+                team={away}
+                name={teamName(away)}
+                size="lg"
+                zoomable={!teamPages(away.id)}
+              />
             </TeamLink>
           </div>
           {session.status === 'live' ? <NextLine session={session} /> : null}

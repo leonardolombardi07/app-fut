@@ -17,6 +17,7 @@ type Align = 'end' | 'start'
 /** A link to the side's team page where it has one, else plain text. */
 export type TeamWrap = (team: TeamSheet, content: ReactNode, className: string) => ReactNode
 
+/** The default wrap; any other may be a link, so the badges in it do not zoom. */
 function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNode {
   return <span className={className}>{content}</span>
 }
@@ -117,7 +118,7 @@ function Side({
       {wrap(
         team,
         <>
-          <TeamMark team={team} name={teamName(team)} size="lg" />
+          <TeamMark team={team} name={teamName(team)} size="lg" zoomable={wrap === plain} />
           <span className="max-w-full truncate font-semibold @lg:text-lg">{teamName(team)}</span>
         </>,
         cn(
