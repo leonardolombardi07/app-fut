@@ -1,4 +1,6 @@
 import {
+  goalTargetOf,
+  rotationRulesOf,
   readdressed,
   slugProblem,
   type SlugsInUse,
@@ -923,6 +925,24 @@ function newSessionMatch(
     homeTeamId: home.id,
     awayTeamId: away.id,
   }
+}
+
+/**
+ * The number of goals the session's next match is played to by its rules:
+ * the first match's own when no match of the day was played yet (one thrown
+ * away does not count).
+ */
+function dayGoalTarget(ctx: Context, session: Session): number | undefined {
+  const group = ctx.db.get('groups', session.groupId)
+  const first = !ctx.db
+    .rows('matches')
+    .some(
+      (row) =>
+        row.status !== 'discarded' &&
+        row.context.kind === 'session' &&
+        row.context.sessionId === session.id,
+    )
+  return goalTargetOf(rotationRulesOf(session, group), first)
 }
 
 /** After a mix the session's teams follow the lineups; whoever joined leaves their old team. */
@@ -2720,7 +2740,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           row.context.sessionId === session.id,
       )
     if (running) refuse('conflict', 'A match is already being played')
-    ctx.db.put('matches', { ...match, status: 'live', startedAt: input.at })
+    const goalLimit =
+      input.goalLimit === undefined ? dayGoalTarget(ctx, session) : (input.goalLimit ?? undefined)
+    const context =
+      match.context.kind === 'session' && goalLimit !== undefined
+        ? { ...match.context, goalLimit }
+        : match.context
+    ctx.db.put('matches', { ...match, context, status: 'live', startedAt: input.at })
     if (session.status === 'scheduled') ctx.db.put('sessions', { ...session, status: 'live' })
     if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
     /* The plan described this match: it never applies twice. */
@@ -3009,6 +3035,20 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       awayTeamId: match.homeTeamId,
       context: { ...context, sides: { home: context.sides.away, away: context.sides.home } },
     })
+  },
+
+  setMatchGoalLimit(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.status === 'finished') refuse('conflict', 'This match is over')
+    const { context } = match
+    if (context.kind !== 'session') refuse('invalid', 'A championship game has no goal limit')
+    if ((context.goalLimit ?? null) !== input.before) refuse('conflict', 'Someone changed it')
+    const next = { ...context }
+    if (input.after === null) delete next.goalLimit
+    else next.goalLimit = input.after
+    ctx.db.put('matches', { ...match, context: next })
   },
 
   setMatchPlace(ctx, input) {

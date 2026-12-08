@@ -2,6 +2,8 @@ import { extraTimeOf, type Match, type MatchEvent, type MatchLength } from '@rep
 import { Pause } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
+import { dot } from '@/lib/punctuation'
+import { useGoalLimit } from './goal-limit'
 import { useMatchClock } from './match-clock'
 
 /** As the scoreboard reads it. Silent: the horn is the pitch's. */
@@ -21,6 +23,8 @@ export function StripClock({
     events,
     { silent: true },
   )
+  const limit = useGoalLimit(match, events, { silent: true })
+  const { reached } = limit
   return (
     <span
       className={cn(
@@ -39,6 +43,16 @@ export function StripClock({
         </>
       ) : null}
       {clock.label}
+      {limit.target === undefined || period !== undefined ? null : (
+        <span className={cn(reached !== undefined && 'font-semibold text-text')}>
+          {dot}
+          {reached === undefined ? (
+            <FormattedMessage id="play.goalLimit" values={{ goals: limit.target }} />
+          ) : (
+            <FormattedMessage id="play.goalLimit.reached.short" values={{ goals: limit.target }} />
+          )}
+        </span>
+      )}
     </span>
   )
 }

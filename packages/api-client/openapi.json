@@ -1396,6 +1396,24 @@
                                   "leastPlayed",
                                   "random"
                                 ]
+                              },
+                              "goalLimit": {
+                                "type": "object",
+                                "properties": {
+                                  "goals": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  },
+                                  "first": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  }
+                                },
+                                "required": [
+                                  "goals"
+                                ]
                               }
                             },
                             "required": [
@@ -3864,6 +3882,24 @@
                                   "leastPlayed",
                                   "random"
                                 ]
+                              },
+                              "goalLimit": {
+                                "type": "object",
+                                "properties": {
+                                  "goals": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  },
+                                  "first": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  }
+                                },
+                                "required": [
+                                  "goals"
+                                ]
                               }
                             },
                             "required": [
@@ -5313,6 +5349,11 @@
                                     "required": [
                                       "venueId"
                                     ]
+                                  },
+                                  "goalLimit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
                                   },
                                   "sides": {
                                     "type": "object",
@@ -19780,7 +19821,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Sets the group's usual rotation rules (who stays and who enters after a match), all five at once. Format and team size are the court's, set with setCourt. Organizers only. Changes: groups.",
+        "description": "Sets the group's usual rotation rules (who stays and who enters after a match, and the optional goal limit: a match ends when a team reaches goalLimit.goals, the day's first match at goalLimit.first when set), all at once; leaving goalLimit out removes it. Format and team size are the court's, set with setCourt. Organizers only. Changes: groups.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -19864,6 +19905,24 @@
                               "byHand",
                               "leastPlayed",
                               "random"
+                            ]
+                          },
+                          "goalLimit": {
+                            "type": "object",
+                            "properties": {
+                              "goals": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "first": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              }
+                            },
+                            "required": [
+                              "goals"
                             ]
                           }
                         },
@@ -20380,7 +20439,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Adds a usual day (weekday, start time, venue, optional court) to the group, or changes one in place by its id. Organizers only. The venue must exist and the court be its; at most 14. New ids: slot.id when adding. Changes: groups.",
+        "description": "Adds a usual day (weekday, start time, optional length in minutes, venue, optional court, optional players per team that overrides the court size) to the group, or changes one in place by its id, whole. Organizers only. The venue must exist and the court be its; at most 14. New ids: slot.id when adding. Changes: groups.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -27017,7 +27076,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId. Changes: sessions.",
+        "description": "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, optional end (after the start, within a day), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId. Changes: sessions.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
@@ -29005,6 +29064,24 @@
                                   "byHand",
                                   "leastPlayed",
                                   "random"
+                                ]
+                              },
+                              "goalLimit": {
+                                "type": "object",
+                                "properties": {
+                                  "goals": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  },
+                                  "first": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  }
+                                },
+                                "required": [
+                                  "goals"
                                 ]
                               }
                             },
@@ -35321,7 +35398,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Creates and starts a live match in a session from two team sheets, making the session live and dropping its next-match plan; keepAsTeams makes the teams follow the lineups. Organizers only. Refused if a match is already live or the session is finished or cancelled. New ids: matchId. Changes: matches, teams, sessions, nextMatches.",
+        "description": "Creates and starts a live match in a session from two team sheets, making the session live and dropping its next-match plan; keepAsTeams makes the teams follow the lineups. The number of goals it is played to is stamped from the session rotation rules (the first match of the day takes goalLimit.first) unless goalLimit is sent (null: none). Organizers only. Refused if a match is already live or the session is finished or cancelled. New ids: matchId. Changes: matches, teams, sessions, nextMatches.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -35596,6 +35673,18 @@
                         },
                         "required": [
                           "venueId"
+                        ]
+                      },
+                      "goalLimit": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       }
                     },
@@ -39021,6 +39110,301 @@
                     "required": [
                       "matchId",
                       "homeTeamId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/setMatchGoalLimit": {
+      "post": {
+        "operationId": "setMatchGoalLimit",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets the number of goals one live or scheduled session match is played to (null: none), compare-and-set against before; the session rules stay. Reaching it never ends the match by itself: the screens offer the end. Organizers only. Refused for championship games, finished or discarded matches, or if someone changed it meanwhile. Calling it with before and after swapped puts it back. Changes: matches.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "x-undone-by": "setMatchGoalLimit",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "matchId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "matchId",
+                      "before",
+                      "after"
                     ]
                   }
                 },
@@ -73223,6 +73607,25 @@
                                 }
                               ]
                             },
+                            "goalLimit": {
+                              "type": "object",
+                              "properties": {
+                                "goals": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "first": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "goals"
+                              ],
+                              "additionalProperties": false
+                            },
                             "courtCost": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -73443,6 +73846,11 @@
                               },
                               "at": {
                                 "type": "string"
+                              },
+                              "goalLimit": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -74345,6 +74753,11 @@
                               },
                               "at": {
                                 "type": "string"
+                              },
+                              "goalLimit": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "stageId": {
                                 "type": "string"

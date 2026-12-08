@@ -10,8 +10,8 @@ function format(seconds: number): string {
   return `${mm}:${ss}`
 }
 
-/** Made in the browser, so there is no file to load. */
-function soundHorn(): void {
+/** Made in the browser, so there is no file to load. Also the goal limit's announcement. */
+export function soundHorn(): void {
   try {
     const context = new AudioContext()
     const oscillator = context.createOscillator()

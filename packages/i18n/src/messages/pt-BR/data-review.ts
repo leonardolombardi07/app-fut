@@ -52,6 +52,9 @@ export const dataReview = {
   'dataReview.item.matchesWithoutLineups': 'Partidas sem escalação',
   'dataReview.item.matchesWithoutLineups.hint':
     '{count, plural, one {# partida} other {# partidas}} sem quem jogou. Sem escalação, ninguém soma jogos nem vitórias.',
+  'dataReview.item.pastGoalLimit': 'Partidas que passaram do limite de gols',
+  'dataReview.item.pastGoalLimit.hint':
+    '{count, plural, one {# partida ia} other {# partidas iam}} até um número de gols, e um time tem mais que isso. Algum gol é de outra partida?',
   'dataReview.item.tallyAboveMatches': 'Total do dia maior que as partidas',
   'dataReview.item.tallyAboveMatches.hint':
     'O total do dia tem {count, plural, one {# gol} other {# gols}} a mais que as partidas. Falta alguma partida ou algum gol?',

@@ -221,7 +221,7 @@ export const pelada = {
   'rules.size.help':
     'É o padrão desta pelada. Na hora de montar os times, um time pode jogar com mais ou menos gente.',
   'rules.timed.help':
-    'Ligado, cada partida tem uma duração padrão. Desligado, a partida não tem tempo e termina quando for encerrada.',
+    'Ligado, cada partida tem uma duração padrão. Desligado, a partida não tem tempo e termina quando for encerrada. Para acabar a partida por gols, use "Partida acaba por gols" no Rodízio: com tempo, vale o que vier primeiro.',
   'rules.minutes.help':
     'É a duração padrão das partidas desta pelada. Uma partida pode ter outro tempo, e dá para mudar até durante o jogo.',
   'rules.capacity.limited.help':
@@ -466,6 +466,9 @@ export const pelada = {
 
   'play.assist.title': 'Assistência',
   'play.assist.none': 'Sem assistência',
+  'play.assist.screen': 'Quem deu a assistência?',
+  'play.assist.screen.of': 'Gol de {name} ({team})',
+  'play.assist.back': 'Voltar',
   'play.assist.done': 'Assistência de {name}',
   'play.over': 'Esta pelada já foi encerrada. Ainda dá para corrigir e completar os lances.',
   'wrap.finishBlocked': 'Termine a partida que está rolando antes de encerrar.',

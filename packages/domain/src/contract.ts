@@ -176,7 +176,7 @@ import {
 } from './player'
 import { NextMatchPlan } from './next-match'
 import { TeamDraft, TeamDraftName } from './team-draft'
-import { RotationRules } from './rotation-rules'
+import { GoalTarget, RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
 import {
   Attendance,
@@ -561,7 +561,8 @@ export const commands = {
     touches: ['groups'],
   }),
   /**
-   * How the group usually decides its next match: all five rules at once.
+   * How the group usually decides its next match, and how a match ends at a
+   * number of goals: all its rules at once.
    * The format and the team size are not the group's to set: they are the
    * court's (`setCourt`).
    */
@@ -1059,9 +1060,11 @@ export const commands = {
    * The client sends the resolved sheets, so the server never guesses a
    * lineup. The session's plan for the next match dies with the start. A side
    * sent with `keepAsTeams` may only mark as reforcos who its board team marks.
+   * The number of goals it is played to is stamped from the day's rules unless
+   * `goalLimit` says otherwise for this match (`null`: none).
    */
   startSessionMatch: command({
-    input: z.object(matchUp),
+    input: z.object({ ...matchUp, goalLimit: GoalTarget.nullable().optional() }),
     touches: ['matches', 'teams', 'sessions', 'nextMatches'],
   }),
   /**
@@ -1197,6 +1200,19 @@ export const commands = {
    */
   swapMatchSides: command({
     input: z.object({ matchId: MatchId, homeTeamId: TeamId }),
+    touches: ['matches'],
+  }),
+  /**
+   * The number of goals one session match is played to, for this match alone
+   * (`null`: none); the day's rules stay. Compare-and-set on the number now.
+   * Before it ends: a finished match keeps what it was played to.
+   */
+  setMatchGoalLimit: command({
+    input: z.object({
+      matchId: MatchId,
+      before: GoalTarget.nullable(),
+      after: GoalTarget.nullable(),
+    }),
     touches: ['matches'],
   }),
   startMatch: command({

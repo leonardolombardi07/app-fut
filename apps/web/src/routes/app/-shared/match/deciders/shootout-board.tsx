@@ -21,6 +21,7 @@ import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../player-avatar'
 import { nameOf, type Squad } from '../../use-squad'
 import { buzz } from '../buzz'
+import { PickScreen, usePhone } from '../pick-screen'
 import { KickSheet } from './kick-sheet'
 import { type BoardKick, type ShootoutModel } from './use-shootout'
 import { TeamMark } from '@/lib/team-mark'
@@ -116,6 +117,9 @@ export function ShootoutBoard({
   /* The kick just taken here, whose kicker may be named. */
   const [last, setLast] = useState<number>()
   const [editing, setEditing] = useState<number>()
+  /* On a phone, who kicked is asked on the whole screen after each kick; wider, chips beside. */
+  const phone = usePhone()
+  const [askingTaker, setAskingTaker] = useState(false)
 
   const { state, kicks, style, bestOf } = model
   const names: Record<Side, string> = { home: teamName(teams.home), away: teamName(teams.away) }
@@ -147,6 +151,7 @@ export function ShootoutBoard({
     const order = model.kick(next, outcome, keeperFor(next))
     setLast(order)
     setOutOfTurn(undefined)
+    setAskingTaker(people[next].length > 0)
   }
 
   function roundOf(kick: BoardKick): number {
@@ -342,7 +347,7 @@ export function ShootoutBoard({
                 </div>
               </>
             )}
-            {lastKick ? (
+            {lastKick && !phone ? (
               <TakerChips
                 kick={lastKick}
                 people={takersFor(lastKick.side)}
@@ -383,6 +388,7 @@ export function ShootoutBoard({
                 buzz()
                 model.undo()
                 setLast(undefined)
+                setAskingTaker(false)
               }}
             >
               <Undo2 aria-hidden="true" className="size-4" />
@@ -392,6 +398,69 @@ export function ShootoutBoard({
         )}
       </div>
 
+      {readOnly || !phone ? null : (
+        <PickScreen
+          open={askingTaker && lastKick !== undefined}
+          title={intl.formatMessage({ id: 'shootout.taker' })}
+          description={
+            lastKick === undefined
+              ? undefined
+              : intl.formatMessage(
+                  { id: 'shootout.kick.title' },
+                  { round: roundOf(lastKick), team: names[lastKick.side] },
+                )
+          }
+          people={lastKick === undefined ? [] : takersFor(lastKick.side)}
+          squad={squad}
+          chosen={lastKick?.takerId}
+          testId="taker-screen"
+          onPick={(takerId) => {
+            if (lastKick === undefined) return
+            buzz()
+            model.amend(lastKick.order, {
+              outcome: lastKick.outcome,
+              takerId,
+              keeperId: lastKick.keeperId,
+            })
+            setAskingTaker(false)
+          }}
+          onClose={() => {
+            setAskingTaker(false)
+          }}
+          footer={
+            <div className="grid grid-cols-1 gap-3">
+              {lastKick?.outcome === 'missed' ? (
+                <Button
+                  variant="secondary"
+                  size="court"
+                  className="px-3"
+                  data-testid="taker-screen-saved"
+                  onClick={() => {
+                    model.amend(lastKick.order, {
+                      outcome: 'saved',
+                      takerId: lastKick.takerId,
+                      keeperId: lastKick.keeperId,
+                    })
+                  }}
+                >
+                  <Hand aria-hidden="true" className="size-5" />
+                  <FormattedMessage id="shootout.kick.saved" />
+                </Button>
+              ) : null}
+              <Button
+                size="court"
+                className="px-3"
+                data-testid="taker-screen-skip"
+                onClick={() => {
+                  setAskingTaker(false)
+                }}
+              >
+                <FormattedMessage id="shootout.taker.skip" />
+              </Button>
+            </div>
+          }
+        />
+      )}
       {readOnly ? null : (
         <KickSheet
           kick={editingKick}

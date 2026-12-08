@@ -92,6 +92,17 @@ export function GroupSummary({
           <span className="block truncate">
             <FormattedMessage id={`rotation.rule.${draft.rotation.rule}`} />
           </span>
+          {draft.rotation.goalLimit === undefined ? null : (
+            <span className="block truncate text-text-muted">
+              <FormattedMessage
+                id="rotation.goalLimit.summary"
+                values={{
+                  goals: draft.rotation.goalLimit.goals,
+                  first: draft.rotation.goalLimit.first ?? 'same',
+                }}
+              />
+            </span>
+          )}
         </Row>
         <Row step="organizadores" onGo={onGo} set={partSet(draft, 'organizadores')}>
           <span className="block">{intl.formatList(organizers, { type: 'conjunction' })}</span>

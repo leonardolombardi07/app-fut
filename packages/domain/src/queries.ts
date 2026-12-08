@@ -79,6 +79,8 @@ const matchBrief = z.object({
   score: score.nullable(),
   /** An instant, UTC: when it started, else when it is meant to. */
   at: z.string().optional(),
+  /** A pelada match played to this many goals. Absent: none. */
+  goalLimit: z.number().int().optional(),
 })
 export type MatchBrief = z.infer<typeof matchBrief>
 
@@ -201,6 +203,14 @@ export const queries = {
         playersPerTeam: z.number().int(),
         /** `null`: no time limit. */
         matchMinutes: z.number().int().nullable(),
+        /**
+         * Its next match ends when a team reaches `goals` (the day's first at
+         * `first`), with the clock when there is one, whichever comes first.
+         * Absent: no goal limit. Each match keeps its own: `matches[].goalLimit`.
+         */
+        goalLimit: z
+          .object({ goals: z.number().int(), first: z.number().int().optional() })
+          .optional(),
         /** Centavos. */
         courtCost: z.number().int(),
       }),

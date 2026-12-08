@@ -49,6 +49,27 @@ export type EntersRule = z.infer<typeof EntersRule>
 export const minWinLimit = 2
 export const maxWinLimit = 9
 
+export const minGoalLimit = 1
+export const maxGoalLimit = 20
+
+/** A number of goals a match is played to. */
+export const GoalTarget = z.number().int().min(minGoalLimit).max(maxGoalLimit)
+export type GoalTarget = z.infer<typeof GoalTarget>
+
+/**
+ * A match ends when a team reaches `goals` (architecture.md section 18,
+ * "Rotation rules"): alone when the day has no match length, else with the
+ * clock, whichever comes first. The day's first match may play to its own
+ * number (`first`), often one more while everyone warms up. Nothing ends by
+ * itself: the screens announce it and offer the end, as when time is up.
+ */
+export const GoalLimit = z.object({
+  goals: GoalTarget,
+  /** The day's first match. Absent: the same as the others. */
+  first: GoalTarget.optional(),
+})
+export type GoalLimit = z.infer<typeof GoalLimit>
+
 export const RotationRules = z.object({
   rule: RotationRule,
   /** Read only under `winnerStays`. */
@@ -57,6 +78,8 @@ export const RotationRules = z.object({
   winLimit: z.number().int().min(minWinLimit).max(maxWinLimit).optional(),
   leaves: LeavesRule,
   enters: EntersRule,
+  /** A match ends at a number of goals. Absent: only the clock, or whoever ends it. Under every rule. */
+  goalLimit: GoalLimit.optional(),
 })
 export type RotationRules = z.infer<typeof RotationRules>
 
@@ -97,6 +120,15 @@ export function sameRotationRules(a: RotationRules, b: RotationRules): boolean {
     a.draw === b.draw &&
     a.winLimit === b.winLimit &&
     a.leaves === b.leaves &&
-    a.enters === b.enters
+    a.enters === b.enters &&
+    a.goalLimit?.goals === b.goalLimit?.goals &&
+    a.goalLimit?.first === b.goalLimit?.first
   )
+}
+
+/** The number a match is played to under `rules`: the first match's own when it has one. */
+export function goalTargetOf(rules: RotationRules, first: boolean): GoalTarget | undefined {
+  const limit = rules.goalLimit
+  if (limit === undefined) return undefined
+  return first ? (limit.first ?? limit.goals) : limit.goals
 }

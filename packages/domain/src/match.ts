@@ -14,6 +14,7 @@ import {
 import { Formation, Lineup, Spot, outfieldCount, squadOf, startersOf } from './lineup'
 import { Markdown } from './markdown'
 import { MatchPlace } from './place'
+import { GoalTarget } from './rotation-rules'
 import { TeamSheet, maxReinforcements } from './session'
 
 /** A team as it lined up for one match. Its id is the match's home or away team id. */
@@ -70,6 +71,14 @@ export const MatchContext = z.discriminatedUnion('kind', [
      * session's default (`placeOfMatch`).
      */
     place: MatchPlace.optional(),
+    /**
+     * The number of goals it is played to, stamped from the day's rules when
+     * it starts (the first match's own number for the day's first) and
+     * changed for this match alone by `setMatchGoalLimit`. A later change of
+     * the rules never moves it. Absent: no goal limit, as for every match
+     * recorded afterwards and every match from before the rule existed.
+     */
+    goalLimit: GoalTarget.optional(),
     /** A snapshot: re-mixing the session's teams never changes who played a match. */
     sides: z.object({ home: MatchSide, away: MatchSide }),
   }),
@@ -1054,6 +1063,29 @@ export function scoreOf(
     if (side !== undefined) score[side] += 1
   }
   return score
+}
+
+/** The number a session match is played to. Absent: none, and always for a championship game. */
+export function goalLimitOf(match: Pick<Match, 'context'>): GoalTarget | undefined {
+  return match.context.kind === 'session' ? match.context.goalLimit : undefined
+}
+
+/**
+ * The side that reached the match's number of goals, ahead: the match may
+ * end. Read from the score, so an own goal counts and an undone goal takes it
+ * back. A level score (a target lowered below both) is not reached: the
+ * match ends as any level one does. Nothing ends by itself.
+ */
+export function goalLimitReached(
+  match: Pick<Match, 'context' | 'homeTeamId' | 'awayTeamId'>,
+  events: readonly MatchEvent[],
+): Side | undefined {
+  const target = goalLimitOf(match)
+  if (target === undefined) return undefined
+  const score = scoreOf(match, events)
+  if (score.home >= target && score.home > score.away) return 'home'
+  if (score.away >= target && score.away > score.home) return 'away'
+  return undefined
 }
 
 export type Outcome = 'home' | 'away' | 'draw'

@@ -186,6 +186,7 @@ function Fixes({
     case 'pendingClaims':
       return <MatchLinks matchIds={item.matches.map((row) => row.matchId)} day={day} />
     case 'matchesWithoutLineups':
+    case 'pastGoalLimit':
       return <MatchLinks matchIds={item.matchIds} day={day} />
     case 'absentButPlayed':
       return <PeopleFix playerIds={item.playerIds} day={day} absentToo={false} />

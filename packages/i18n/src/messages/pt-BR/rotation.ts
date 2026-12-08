@@ -33,6 +33,18 @@ export const rotation = {
   'rotation.winLimit.more': 'Uma vitória a mais',
   'rotation.winLimit.help':
     'Depois de tantas vitórias seguidas, o time sai mesmo ganhando, para todo mundo jogar: quem perdeu fica e enfrenta o próximo da fila. Só vale quando há um time esperando.',
+  'rotation.goalLimit': 'Partida acaba por gols',
+  'rotation.goalLimit.help':
+    'A partida acaba quando um time chega a esse número de gols. Se a pelada tem tempo de partida, vale o que vier primeiro: o tempo ou os gols. Nada acaba sozinho: a tela avisa e oferece encerrar, como quando o tempo acaba. Dá para mudar o número de uma partida só durante o jogo.',
+  'rotation.goalLimit.goals': 'Gols para acabar',
+  'rotation.goalLimit.less': 'Um gol a menos',
+  'rotation.goalLimit.more': 'Um gol a mais',
+  'rotation.goalLimit.firstOwn': 'Primeira partida com outro número',
+  'rotation.goalLimit.firstOwn.help':
+    'A primeira partida do dia vai até outro número de gols, por exemplo 3 enquanto as outras vão até 2.',
+  'rotation.goalLimit.first': 'Gols na primeira partida',
+  'rotation.goalLimit.summary':
+    '{first, select, same {Até {goals, plural, one {# gol} other {# gols}}} other {Até {goals, plural, one {# gol} other {# gols}}, a primeira até {first}}}',
   'rotation.onlyWinnerStays': 'Só vale quando a troca de partida é "Quem ganha fica".',
   'rotation.leaves': 'Quem sai',
   'rotation.leaves.byHand': 'Escolho na hora',

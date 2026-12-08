@@ -2,7 +2,9 @@ import {
   DrawRule,
   EntersRule,
   LeavesRule,
+  maxGoalLimit,
   maxWinLimit,
+  minGoalLimit,
   minWinLimit,
   RotationRule,
   type RotationRules,
@@ -14,6 +16,9 @@ import { Switch } from '@/components/ui/switch'
 
 /** The limit a group starts from when it turns one on. */
 const firstWinLimit = 3
+
+/** The usual numbers when a goal limit is turned on: two goals, and three for the first match. */
+const firstGoalLimit = 2
 
 /**
  * Only the controls: the group's page edits them live, a pelada's settings
@@ -108,13 +113,10 @@ export function RotationRulesFields({
             disabled={disabled || !winnerStays}
             checked={value.winLimit !== undefined}
             onCheckedChange={(on) => {
-              const rest = {
-                rule: value.rule,
-                draw: value.draw,
-                leaves: value.leaves,
-                enters: value.enters,
-              }
-              onChange(on ? { ...rest, winLimit: firstWinLimit } : rest)
+              const next = { ...value }
+              if (on) next.winLimit = firstWinLimit
+              else delete next.winLimit
+              onChange(next)
             }}
           />
           {value.winLimit === undefined ? null : (
@@ -134,7 +136,85 @@ export function RotationRulesFields({
             />
           )}
         </div>
+        <GoalLimitFields value={value} onChange={onChange} disabled={disabled} testId={testId} />
       </div>
+    </div>
+  )
+}
+
+/** Under every rule: how a match ends, not who plays the next one. */
+function GoalLimitFields({
+  value,
+  onChange,
+  disabled,
+  testId,
+}: {
+  value: RotationRules
+  onChange: (next: RotationRules) => void
+  disabled: boolean
+  testId: string
+}) {
+  const intl = useIntl()
+  const { goalLimit, ...rest } = value
+  return (
+    <div className="flex flex-col gap-3 @lg:col-span-2" data-testid={`${testId}-goal-limit`}>
+      <Switch
+        label={intl.formatMessage({ id: 'rotation.goalLimit' })}
+        help={intl.formatMessage({ id: 'rotation.goalLimit.help' })}
+        disabled={disabled}
+        checked={goalLimit !== undefined}
+        onCheckedChange={(on) => {
+          onChange(on ? { ...rest, goalLimit: { goals: firstGoalLimit } } : rest)
+        }}
+      />
+      {goalLimit === undefined ? null : (
+        <>
+          <Stepper
+            label={intl.formatMessage({ id: 'rotation.goalLimit.goals' })}
+            required
+            decreaseLabel={intl.formatMessage({ id: 'rotation.goalLimit.less' })}
+            increaseLabel={intl.formatMessage({ id: 'rotation.goalLimit.more' })}
+            min={minGoalLimit}
+            max={maxGoalLimit}
+            disabled={disabled}
+            value={goalLimit.goals}
+            testId={`${testId}-goal-limit-goals`}
+            onValueChange={(goals) => {
+              onChange({ ...rest, goalLimit: { ...goalLimit, goals } })
+            }}
+          />
+          <Switch
+            label={intl.formatMessage({ id: 'rotation.goalLimit.firstOwn' })}
+            help={intl.formatMessage({ id: 'rotation.goalLimit.firstOwn.help' })}
+            disabled={disabled}
+            checked={goalLimit.first !== undefined}
+            onCheckedChange={(on) => {
+              onChange({
+                ...rest,
+                goalLimit: on
+                  ? { goals: goalLimit.goals, first: Math.min(maxGoalLimit, goalLimit.goals + 1) }
+                  : { goals: goalLimit.goals },
+              })
+            }}
+          />
+          {goalLimit.first === undefined ? null : (
+            <Stepper
+              label={intl.formatMessage({ id: 'rotation.goalLimit.first' })}
+              required
+              decreaseLabel={intl.formatMessage({ id: 'rotation.goalLimit.less' })}
+              increaseLabel={intl.formatMessage({ id: 'rotation.goalLimit.more' })}
+              min={minGoalLimit}
+              max={maxGoalLimit}
+              disabled={disabled}
+              value={goalLimit.first}
+              testId={`${testId}-goal-limit-first`}
+              onValueChange={(first) => {
+                onChange({ ...rest, goalLimit: { ...goalLimit, first } })
+              }}
+            />
+          )}
+        </>
+      )}
     </div>
   )
 }

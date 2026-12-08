@@ -48,7 +48,14 @@ export function NextStep({
    * Between matches, the whistle is the footer's action. Absent: "Pronto",
    * which closes the step (a match is being played, or the host has no start).
    */
-  start?: { place?: MatchPlace | undefined; onStarted?: (() => void) | undefined } | undefined
+  start?:
+    | {
+        place?: MatchPlace | undefined
+        /** Another number of goals for this match alone (`null`: none). Absent: the day's rules. */
+        goalLimit?: number | null | undefined
+        onStarted?: (() => void) | undefined
+      }
+    | undefined
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -149,6 +156,7 @@ export function NextStep({
                         sessionId: session.id,
                         ...matchUp.pair,
                         ...(start.place === undefined ? {} : { place: start.place }),
+                        ...(start.goalLimit === undefined ? {} : { goalLimit: start.goalLimit }),
                       }).then((started) => {
                         setStarting(false)
                         if (started === undefined) return

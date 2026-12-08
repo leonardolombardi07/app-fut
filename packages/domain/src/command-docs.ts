@@ -96,7 +96,7 @@ export const commandDocs = {
   },
   setGroupRotation: {
     description:
-      "Sets the group's usual rotation rules (who stays and who enters after a match), all five at once. Format and team size are the court's, set with setCourt. Organizers only.",
+      "Sets the group's usual rotation rules (who stays and who enters after a match, and the optional goal limit: a match ends when a team reaches goalLimit.goals, the day's first match at goalLimit.first when set), all at once; leaving goalLimit out removes it. Format and team size are the court's, set with setCourt. Organizers only.",
   },
   setGroupFees: {
     description:
@@ -322,7 +322,7 @@ export const commandDocs = {
   },
   startSessionMatch: {
     description:
-      'Creates and starts a live match in a session from two team sheets, making the session live and dropping its next-match plan; keepAsTeams makes the teams follow the lineups. Organizers only. Refused if a match is already live or the session is finished or cancelled. New ids: matchId.',
+      'Creates and starts a live match in a session from two team sheets, making the session live and dropping its next-match plan; keepAsTeams makes the teams follow the lineups. The number of goals it is played to is stamped from the session rotation rules (the first match of the day takes goalLimit.first) unless goalLimit is sent (null: none). Organizers only. Refused if a match is already live or the session is finished or cancelled. New ids: matchId.',
   },
   recordMatch: {
     description:
@@ -369,6 +369,11 @@ export const commandDocs = {
   swapMatchSides: {
     description:
       'Swaps home and away of a session match, compare-and-set on who is home now; only how the score reads changes. Organizers only. Refused for championship games and discarded matches. Calling it again swaps back.',
+  },
+  setMatchGoalLimit: {
+    description:
+      'Sets the number of goals one live or scheduled session match is played to (null: none), compare-and-set against before; the session rules stay. Reaching it never ends the match by itself: the screens offer the end. Organizers only. Refused for championship games, finished or discarded matches, or if someone changed it meanwhile. Calling it with before and after swapped puts it back.',
+    undoneBy: 'setMatchGoalLimit',
   },
   startMatch: {
     description:

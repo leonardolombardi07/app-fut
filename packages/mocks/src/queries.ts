@@ -15,6 +15,7 @@ import {
   publicRows,
   queries,
   rosterOf,
+  rotationRulesOf,
   rowAt,
   scoreOf,
   sessionTeamOrdinal,
@@ -28,6 +29,7 @@ import {
   type ApiError,
   type ApiErrorCode,
   type Competition,
+  type GoalLimit,
   type Group,
   type GroupId,
   type Match,
@@ -195,6 +197,13 @@ function sidesOf(match: Match, competition: Competition | undefined) {
   return { home: named('home'), away: named('away') }
 }
 
+/** The day's goal limit by its rules (its own, else its group's), for the agent. */
+function goalLimitOfDay(ctx: Context, session: Session): { goalLimit?: GoalLimit } {
+  const group = ctx.rows('groups').find((row) => row.id === session.groupId)
+  const limit = rotationRulesOf(session, group).goalLimit
+  return limit === undefined ? {} : { goalLimit: limit }
+}
+
 function matchBriefOf(
   match: Match,
   events: readonly MatchEvent[],
@@ -208,6 +217,9 @@ function matchBriefOf(
     /* Never 0-0 for a game not played: an unknown score is `null`. */
     score: match.status === 'live' || match.status === 'finished' ? scoreOf(match, events) : null,
     ...(at === undefined ? {} : { at }),
+    ...(match.context.kind === 'session' && match.context.goalLimit !== undefined
+      ? { goalLimit: match.context.goalLimit }
+      : {}),
   }
 }
 
@@ -448,6 +460,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         groupId: session.groupId,
         playersPerTeam: session.playersPerTeam,
         matchMinutes: session.matchMinutes,
+        ...goalLimitOfDay(ctx, session),
         courtCost: session.courtCost,
       },
       confirmed: roster.confirmed.map((row) => ({
