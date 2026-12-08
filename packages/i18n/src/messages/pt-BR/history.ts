@@ -19,9 +19,9 @@ export const history = {
   'matchHistory.filter.clear': 'Ver todos os jogos',
   'matchHistory.summary':
     '{days, plural, one {# dia de jogo} other {# dias de jogo}} · {games, plural, =0 {nenhum jogo com escalação} one {# jogo} other {# jogos}}',
-  'matchHistory.empty': 'Nenhum jogo neste período',
+  'matchHistory.empty': 'Nenhuma partida finalizada ainda',
   'matchHistory.empty.hint':
-    'Os dias aparecem aqui quando a pelada ou o campeonato termina, com cada jogo que foi registrado.',
+    'As partidas aparecem aqui quando terminam, com o dia em que foram jogadas.',
 
   'matchHistory.day.session': 'Pelada',
   'matchHistory.day.undated': 'Sem data',
@@ -80,5 +80,5 @@ export const history = {
   'you.numbers.hint': 'Desde o primeiro jogo',
   'you.numbers.open': 'Estatísticas',
   'you.numbers.games': 'Jogos',
-  'you.numbers.none': 'Seus números aparecem aqui depois da primeira pelada terminada.',
+  'you.numbers.none': 'Seus números aparecem aqui depois da primeira partida finalizada.',
 } as const

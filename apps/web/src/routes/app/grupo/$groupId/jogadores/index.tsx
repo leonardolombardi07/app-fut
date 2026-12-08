@@ -282,6 +282,7 @@ function GroupNumbers({
         stats.totals.days === 0 ? (
           <EmptyState
             title={intl.formatMessage({ id: emptyTitle })}
+            description={intl.formatMessage({ id: 'stats.period.empty.hint' })}
             action={
               <Button
                 variant="secondary"

@@ -55,10 +55,10 @@ export const stats = {
   'stats.me.all': 'Todos os números',
   'stats.me.empty': 'Você não tem números aqui',
   'stats.me.empty.hint':
-    'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada.',
+    'Seus números aparecem quando há uma partida, um gol ou uma presença sua anotada.',
   'stats.me.empty.of': '{name} não tem números aqui',
   'stats.me.empty.of.hint':
-    'Os números aparecem quando há um jogo, um gol ou uma presença anotada.',
+    'Os números aparecem quando há uma partida, um gol ou uma presença anotada.',
   'stats.me.pick': 'Escolher jogador',
   'stats.me.pick.of': 'Números de {name}',
   'stats.me.place': '{place}º no ranking',
@@ -193,9 +193,9 @@ export const stats = {
   'stats.metric.hatTricks': 'Hat-tricks',
   'stats.metric.hatTricks.short': 'HT',
   'stats.metric.hatTricks.hint': 'Jogos com três gols ou mais.',
-  'stats.empty.title': 'Nenhuma pelada terminada ainda',
+  'stats.empty.title': 'Nenhuma partida finalizada ainda',
   'stats.empty.hint':
-    'Depois da primeira pelada, os números do grupo aparecem aqui: gols, presença, vitórias e recordes.',
+    'Os números aparecem com a primeira partida finalizada: gols, presença, vitórias e recordes.',
 
   'stats.period': 'Período',
   'stats.filters': 'Filtros',
@@ -272,7 +272,8 @@ export const stats = {
   'stats.rule.hatTricks': 'Jogos com três gols ou mais',
   'stats.rule.crowns': 'Vezes eleito o melhor da pelada',
   'stats.rule.always': 'Peladas do período em que esteve',
-  'stats.period.empty': 'Nenhuma pelada neste período',
+  'stats.period.empty': 'Nenhuma partida finalizada neste período',
+  'stats.period.empty.hint': 'Mude o período ou os filtros para ver outras partidas.',
   'stats.period.seeAll': 'Ver tudo',
 
   'stats.games': 'Peladas de cada jogador',
@@ -315,7 +316,7 @@ export const stats = {
   'stats.games.apply': 'Aplicar',
   'stats.games.capNote': 'Só jogadores com até {count, plural, one {# pelada} other {# peladas}}',
   'stats.games.capLabel': 'até {count, plural, one {# pelada} other {# peladas}}',
-  'stats.games.noLineups': 'Nenhuma pelada neste período.',
+  'stats.games.noLineups': 'Nenhuma partida finalizada neste período.',
 
   'stats.tile.days': 'Dias de jogo',
   'stats.tile.days.detail': '{count} pessoas por dia',
@@ -423,8 +424,6 @@ export const stats = {
   'stats.board.pairs.hint':
     'No mesmo time, com pelo menos {count, plural, one {# jogo} other {# jogos}} juntos',
   'stats.board.pair': '{a} e {b}',
-  'stats.board.empty': 'Ninguém pontuou neste período',
-  'stats.board.empty.hint': 'Os rankings aparecem quando há gols ou jogos registrados.',
   'stats.board.onlyTotals':
     'Neste período só há totais do dia. Registre os jogos, mesmo só o placar, para ver vitórias, aproveitamento e saldo.',
 

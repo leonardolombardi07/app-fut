@@ -144,8 +144,8 @@ function SessionPlayers({
             blank={
               played ? undefined : (
                 <EmptyState
-                  title={intl.formatMessage({ id: 'embedded.stats.session.empty' })}
-                  description={intl.formatMessage({ id: 'embedded.stats.session.emptyHint' })}
+                  title={intl.formatMessage({ id: 'stats.empty.title' })}
+                  description={intl.formatMessage({ id: 'stats.empty.hint' })}
                 />
               )
             }

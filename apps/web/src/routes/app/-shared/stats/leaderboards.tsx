@@ -307,8 +307,8 @@ export function Leaderboards({
   if (families.length === 0) {
     return (
       <EmptyState
-        title={intl.formatMessage({ id: 'stats.board.empty' })}
-        description={intl.formatMessage({ id: 'stats.board.empty.hint' })}
+        title={intl.formatMessage({ id: 'stats.empty.title' })}
+        description={intl.formatMessage({ id: 'stats.empty.hint' })}
       />
     )
   }
