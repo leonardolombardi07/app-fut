@@ -1655,6 +1655,22 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
       that both ways to register made public clients.
     - `main` merged in (`afcbff2`: wave 18 and 19, the dev-server fix in
       `apps/web/vite/server-bytes.ts`, the workflow fixes): no conflict.
+    - **Seen.** `pnpm check` passes; `pnpm db:check` is fine and its shape check now passes
+      against `main`; `pnpm db:generate` finds no change (the migration's snapshot matches the
+      schema). The proof script, 66 checks, on a fresh PGlite store with a development build
+      of the API alone (`AUTH_URL` its own address; the two web routes it meets,
+      `/conectar/entrar` and `/sair`, mapped to the API endpoints they forward to): 66 of 66,
+      among them the step-up challenge keeping `offline_access`, the consent page learning
+      what was already granted, and authorize without `resource` answering 400
+      `invalid_target`. No error line, no token in the log. The sweep, with the API stopped,
+      every token aged past expiry and every client two days back, then one token request in
+      a fresh minute: 5 access and 6 refresh tokens and 24 unconsented clients deleted, the 6
+      consented clients and their consents kept.
+    - **Not run.** The web app (so the `frame-ancestors` headers and the step-up notice on
+      `/conectar` have not been seen in a browser; the route `headers` are applied to
+      client-only matches, by the router's code); a real metadata document (private addresses
+      are refused, so the new gate has not been hit); the `oauth.registrations` line (600 an
+      hour); an import whose client's owner comes in a later page; Neon.
 
 ## Running it locally
 
