@@ -125,7 +125,7 @@ export function QuickActions({
           />
         ) : null}
       </div>
-      {settingUp ? <SetupSteps day={day} onAddPlayer={onAddGuest} onOpenList={onOpenList} /> : null}
+      {settingUp ? <SetupSteps day={day} onOpenList={onOpenList} /> : null}
       {manages && open && !settingUp ? (
         <Link
           to="/app/pelada/$sessionId/campo"

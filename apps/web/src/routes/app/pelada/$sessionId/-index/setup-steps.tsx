@@ -1,7 +1,7 @@
 import { squadOf } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { Check, UserPlus, Users } from 'lucide-react'
+import { Check, ListChecks, Users } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -27,11 +27,9 @@ type Status = 'done' | 'now' | 'later'
 /** Opening the day comes last, once there is something to run it with. */
 export function SetupSteps({
   day,
-  onAddPlayer,
   onOpenList,
 }: {
   day: SessionDay
-  onAddPlayer: () => void
   onOpenList: () => void
 }) {
   const intl = useIntl()
@@ -51,21 +49,21 @@ export function SetupSteps({
             ? intl.formatMessage({ id: 'session.setup.players.none' })
             : intl.formatMessage({ id: 'session.setup.players.some' }, { count: players })
         }
+        /*
+          The list, not a new player: most people are already in the group,
+          and adding from here made duplicates. Adding stays inside the list.
+        */
         action={
-          <>
-            <Button
-              size="sm"
-              variant={playersStatus === 'now' ? 'primary' : 'secondary'}
-              data-testid="add-guest"
-              onClick={onAddPlayer}
-            >
-              <UserPlus aria-hidden="true" className="size-4 shrink-0" />
-              <FormattedMessage id="session.manage.addGuest" />
-            </Button>
-            <Button size="sm" variant="ghost" data-testid="setup-list" onClick={onOpenList}>
-              <FormattedMessage id="session.setup.players.list" />
-            </Button>
-          </>
+          <Button
+            size="sm"
+            variant={playersStatus === 'now' ? 'primary' : 'secondary'}
+            aria-haspopup="dialog"
+            data-testid="setup-list"
+            onClick={onOpenList}
+          >
+            <ListChecks aria-hidden="true" className="size-4 shrink-0" />
+            <FormattedMessage id="session.setup.players.list" />
+          </Button>
         }
       />
       <Step
