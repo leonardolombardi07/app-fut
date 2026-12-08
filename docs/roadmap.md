@@ -1,41 +1,69 @@
 # Roadmap
 
-What is done and what is next. Rules and their reasons live in [architecture.md](architecture.md); this file does not repeat them. Update it in the same commit as the work.
+What is open. Rules and their reasons live in [architecture.md](architecture.md); this file does not repeat them. Update it in the same commit as the work.
 
-Build order (architecture.md section 2): whole-product UI on web against mocks (done as a prototype), then the backend (next), then the native app.
+Build order (architecture.md section 2): the whole-product UI on web against mocks (done), the backend (in production since 2026-12-08), then the native app.
 
-The item-by-item backlog of the frontend waves is [backlog.csv](backlog.csv), edited only by the coordinating session. The detailed history of each wave (what was built, seen and fixed) is in git: `git log -p -- docs/roadmap.md`, last full version at commit `c6d6e62`.
+The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coordinating session. History is in git (`git log -p -- docs/roadmap.md`; last full versions at commits `c6d6e62` and `252f6e8`).
 
-## 1. What exists now
+## 1. What exists
 
-A frontend prototype of the whole product on `main`, against a mock backend, deployed from `main` to Vercel. `pnpm dev`, then http://localhost:3000/dev for the screen index.
+- **Production**: `app-fut-beta.vercel.app` on the real API: Google only, invite only, one real group (Fut Macacos); every push to `main` releases. [owner-guide.md](owner-guide.md), [operations.md](operations.md).
+- **Backend**: its own app (`apps/api`), typed store, migrations, previews, observability, sign-in, agent access with OAuth, custom addresses and link previews. [backend.md](backend.md), "Status".
+- **Screens**: groups and people, peladas and the match day, statistics, caixa, championships, discovery and hiring, venues and bookings, media. [architecture.md](architecture.md); `/dev` lists every screen.
+- **Prototype**: the same screens on a mock backend (`pnpm dev`), with an invented group and a real one (`packages/mocks/src/macacos`, real names and photos). No longer public.
+- **Foundation**: monorepo, strict types and lint, design tokens, component catalog at `/catalog`, typed messages. `AGENTS.md`.
 
-- **Foundation**: pnpm and Turborepo monorepo, strict TypeScript, type-aware lint with the bans in `AGENTS.md`, domain purity enforced, design tokens in four themes with contrast checks, a component catalog at `/catalog`, type-checked pt-BR messages loaded by area.
-- **Data path**: the contract in `@repo/domain` (41 resources, 154 commands), Mock Service Worker handlers in `@repo/mocks`, the typed `@repo/api-client` and its OpenAPI document, TanStack DB collections in `@/lib/data` with confirmed and optimistic writes, an ordered write queue, a read barrier, progressive loading and real-time signals between tabs of one browser.
-- **Groups and people**: groups with usual days and venues, members and guests, one person across groups (search by name or code, invitations), entry policies with overrides, invite links, player profiles with photos, attributes with their history, playstyles, ties, reviews.
-- **Peladas**: scheduling, answers and presence, the board (Quadro and Campo, formations, spots, pictures, drafts), the next match as a plan with rotation rules, the live match (clock, lines of every kind, substitutions, extra time and shoot-outs), matches written down afterwards at every level of logging, the logging review, the resenha with the ranked vote.
-- **Statistics**: one projection for a group, a pelada, a championship and a person across groups; rankings, highlights, duels, a player's games, minutes played.
-- **Caixa**: charges, expenses with splits, payments, reversals, rateios, visibility settings, the court price of a pelada.
-- **Championships**: every stage kind, presets and hand-built formats with simulation, rulings, W.O. and abandoned games, discipline, registration, referees, local dates and times, assisted scheduling, phases, the overview, the awards vote, seasons and divisions, a game page that plays like a pelada's match.
-- **Discovery and hiring**: open calls, "free to play" posts, the network card, goalkeeper offers with one counter-offer, public contact.
-- **Venues**: shared venues with an edit log, courts with format and team size, the geocoder and map, clubs and managers, the price list, bookings and the agenda, venue media.
-- **Media**: photos and videos of peladas and championships, linked to matches and lines, with notes.
-- **Deleting**: tombstones everywhere, confirmed before they are made.
-- **Seed**: an invented group with every way of logging a day, a neighbouring group, championships, and a real group imported from an earlier app (`packages/mocks/src/macacos`, real names and photos).
+## 2. Open items, by urgency
 
-## 2. Open items
+### Safety net
 
-### Before a public release
+- [ ] **Neon Launch plan**: Free keeps 6 hours of history ([operations.md](operations.md), "Switch-over and what is set up where").
+- [ ] **A bucket for the nightly export**: none yet, so there is no backup outside the database (same place).
+- Later, not now: an uptime check on `/api/health`; a rollback rehearsal (the release workflow's rollback steps have never run).
 
-- [ ] **Bring the tests back.** Restore the Playwright suite (flows, route walk, accessibility, catalog visual baselines in four themes) from git history up to commit `1ef24ab` plus the local branch `parked/e2e-browser-test-edits`; put the Vitest unit and contract tests (`packages/*/src/*.test.ts`) back into lint, type-check and CI and bring them up to date (they still name removed commands such as `setGroupDefaults`); add Linux visual baselines so CI compares screenshots; run CI.
-- [ ] **The deployed prototype holds real people's names and photos** (the Macacos seed) and has no real authentication (the personas are the only identity). Decide its access before sharing the URL.
-- [ ] Inspect a build with `VITE_PROTOTYPE=0` (never done); the personas stay the only identity until the backend.
-- [ ] Page metadata: titles are per screen, not per entity (a championship's public page has its own, on the real API); signed-in screens get their title only after hydration; `og:image`, `og:url` and canonical links use `VITE_SITE_URL`, or the request's origin without it.
-- [ ] Semantic spacing and type scales in tokens; final licensed display typefaces.
+### Before inviting the group
+
+- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. Publishing needs a privacy policy page, which does not exist.
+- [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
+- [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Not built, and the 54 existing memberships need converting.
+- [ ] A group address that does not exist renders a blank page instead of "not found".
+- [ ] The sign-in page's description still mentions email with only Google offered.
+
+- [ ] To check: Vercel's own preview of each branch builds the prototype with the Macacos seed (real names and photos). Confirm that Deployment Protection covers it.
+
+### Decided on 2026-12-08, not built
+
+- The court split leaves monthly members out.
+- Explanations go behind a "?" in every sheet and section; only warnings (money, trust, what cannot be undone) stay visible. About 88 `description`s to move.
+- A minor becomes an adult at 18 without anyone acting: needs a private "adult from" date, since a minor's birth date is not kept.
+
+### Never tried (later, not now)
+
+- A real Claude or ChatGPT connector on `/api/mcp`.
+- Two devices in real time.
+- Real phones: drag (iOS Safari especially), video preparation on an iPhone, the webcam path.
+- The typed store's releases N+1 (stop writing `store_rows`, after a week on `typed`) and N+2 (drop it).
+- Raising the row shape's `writes` to 2 and then 3 in later backend releases (`apps/api/src/store.ts`).
+- Email sign-in: needs a sending domain.
+- Squawk and the migration rehearsal: no pull request has carried a migration yet; watch the first.
+
+### Backend, no date
+
+- Bot protection on asking for a sign-in link; children's accounts with a parent's consent and guardian links.
+- A person's approval per sensitive agent action (elicitation); the OAuth decisions listed for the owner in [backend.md](backend.md), "Status".
+- Field-level read rules (architecture.md section 10) and loading per scope instead of every row per instance; the decisions under backend.md, "Typed store", "For the owner to confirm" (among them, `search` cuts its list before sorting it).
+- A worker (queue, scheduled jobs, the OAuth sweep), and with it the move from Vercel functions to containers.
+- An address for a group's weekly pelada (today each day needs its own).
+- The first script grew by about 1.2 KB gzip with sign-in.
+
+### Tests (before they are needed again)
+
+- [ ] **Bring the tests back.** Restore the Playwright suite (flows, route walk, accessibility, catalog visual baselines in four themes) from git history up to commit `1ef24ab` plus the local branch `parked/e2e-browser-test-edits`; put the Vitest unit and contract tests (`packages/*/src/*.test.ts`) back into lint, type-check and CI and bring them up to date (they still name removed commands such as `setGroupDefaults`); add Linux visual baselines so CI compares screenshots. The black-box HTTP contract suite is parked and stale too.
 
 ### Not built (product)
 
-- Merging two profiles of one person; a per-group display name (architecture.md section 6, "One person, many groups").
+- Merging two profiles of one person (design open); a per-group display name (architecture.md section 6, "One person, many groups").
 - Closing a pelada's best-of poll (no command), so new days never crown anyone.
 - Two matches at once in one session; reordering matches entered afterwards.
 - Moments feed no statistic (saves per keeper, chances missed).
@@ -45,24 +73,18 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
+- LGPD erasure as an anonymisation command (not in the contract).
+- Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
+- Semantic spacing and type scales in tokens; final licensed display typefaces.
 
 ### Seen and left open (screens)
 
-- A group address that does not exist renders a blank page instead of "not found"; the sign-in page's description still mentions email when only Google is offered.
 - At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch; the pelada header cuts its place on a phone.
 - An undated championship game can be started, as a secondary action.
 - To look at: on a championship, "Fim de jogo" after a decided shoot-out was seen to end the game without asking first, though a championship game cannot be reopened.
 - The icon sweep outside the navigation surfaces (backlog C15.3) was not done.
 - The Descobrir feed is neither windowed nor paged; it needs paging from the API before real volume.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.
-
-### Decided on 2026-12-08, not built
-
-- A player added to a group is a member, never a guest by default; nobody is charged a drop-in price (the app charges nobody by itself today).
-- The court split leaves monthly members out.
-- Explanations go behind a "?" in every sheet and section; only warnings (money, trust, what cannot be undone) stay visible. About 88 `description`s to move.
-- Media may use the celebration register (`AGENTS.md` updated).
-- A minor becomes an adult at 18 without anyone acting: needs a private "adult from" date, since a minor's birth date is not kept.
 
 ### Waiting for a product decision
 
@@ -71,8 +93,6 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 ### Not exercised
 
 - At a real pelada: the rotation proposals and the one-handed board.
-- On real phones: drag (iOS Safari especially), video preparation on an iPhone, the webcam path.
-- Real-time across two devices (needs the backend and a vendor).
 - Most screens of waves 12 to 16 were looked at only at 360 and 1280 wide, and none with a side panel open.
 - Days whose teams change: the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once, who leaves and who comes in with a team waiting.
 - Match deciders: extra time, golden goal, entering a decider afterwards, the settings, a pelada's shoot-out, `/placar`, brackets.
@@ -90,7 +110,15 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - The shadcn CLI has not been run; primitives follow its structure by hand.
 - The seed is created relative to the first load: once its Thursday kick-off passes, the home has no next game (schedule one, or reset the data in `/dev`).
 
-## 3. Performance measurements
+## 3. Architecture decisions still open
+
+- **Offline scope of the session day**: local-first with PowerSync is the intent (architecture.md section 9); the app is online-only with a 20-second lost-connection failure.
+- **Real-time vendor** (the client polls the change feed), **file storage provider**, **Postgres queue library**, **infrastructure-as-code tool** (section 17).
+- **Where projections run**: clients project from raw rows today; whether the API serves projections, and with what caching, is not decided.
+- **Server-side jobs**: which of fixtures due after a championship command, vote closing, booking and court give-back on cancel and notices stay in the command's transaction and which move to the worker.
+- **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), which the API runs: move it into `@repo/domain` beside the contract, or restate it in the API.
+
+## 4. Performance measurements
 
 The `AGENTS.md` "Performance" rules come from these, measured on a production build on one desktop (a phone is several times slower), 2026-12-03.
 
@@ -115,44 +143,6 @@ Second pass, 2026-12-07, from production builds and Node benches over the seed (
 - **Projections**: the whole-history statistics pass skips pairs, trios and rivalries (49-60 ms to 12-15 ms at 10x the seed); a group's bonds are derived once and shared (12 ms per screen to 0.2 ms at 10x).
 - **Re-renders**: no live query per row in championship lists and the affinity list; typing in a search no longer re-renders the shell; the match clock re-renders only its digits and an idle one not at all.
 - **Left, unproven**: the jogadores tabs share one 173 kB chunk; `useView` draws list and table before measuring; `useLiveQuery` without a `queryKey`; Zod (about 98 kB) and the ICU parser in the first script.
-
-## 4. Backend
-
-Started 2026-12-07. The plan, the work packages and the status are in `docs/backend.md`.
-
-- [x] Package 1, core wiring: a build with `VITE_PROTOTYPE=0` runs on the real API (interim generic store in Postgres, operator sign-in links, change feed polled by the client, one public championship for a visitor), proven end to end on a production build with a local PGlite database. The default build is still the prototype.
-- [x] The `postgres` driver against Neon: proven on the branch `dev` (it found one real bug: a JSON parameter must go through `text`)
-- [x] Package 2, observability: one wide JSON line per request, request ids shown as a code on failures, refusals, server failures and browser reports kept 30 days in `store_events`, `/api/health`, `backend.mjs find / commands / events` (`docs/operations.md`)
-- [x] Package 3, migrations, environments, CI and previews: Drizzle Kit migrations behind one locked migrator, the row-shape guard, the restore epoch, row upgrades, health that says `current`, `ahead` or `behind`, a complete export and its import, replay after a restore; proven on PGlite and on Neon (`docs/backend.md`, "Status"). The workflows (checks, Squawk, rehearsal, release, previews on seed data, nightly export) are written and skip until the secrets exist
-- [x] Production on the real API since 2026-12-08: `app-fut-beta.vercel.app`, Google only, invite only, the Fut Macacos group and its photos imported, the store on `typed` from the start (`docs/backend.md`, "Status"). Every push to `main` releases. Open: Neon Launch plan, a bucket for the nightly export, an uptime check, publishing the Google client (needs a privacy policy page), scoped reads before sign-up opens
-- [ ] What is left of the switch-over (`docs/operations.md`): the Neon Launch plan (step 1), a bucket for the nightly export (step 9), an uptime check (step 10). Squawk and the migration rehearsal have never run: watch the first pull request with a migration
-- [x] Package 4, custom addresses and link previews: an optional address for a championship (`/c/{slug}`) and a pelada (`/p/{slug}`), set in their settings; server-rendered `og:`, Twitter and canonical tags; a generated 1200x630 picture per championship (`docs/backend.md`, "Status")
-- [x] Package 5, agent access: every command described for a model with money, trust and destructive flags; eleven named queries scoped to the caller; dry run; a confirmation bound to person, command, input and effect for money, trust and removals; the channel and client in the command log; an MCP endpoint at `/api/mcp` with 21 tools (`docs/backend.md`, "Agents")
-- [x] Package 6, real sign-in: Better Auth in the same Postgres; a link by email (Resend) and Google, any OpenID Connect provider by configuration; claim links from an organizer of the guest's home group or the operator make an account a player; a reviewer's findings answered (one HIGH, three MEDIUM); sessions listed and ended by their owner; proven on PGlite and on a Neon branch (`docs/backend.md`, "Status"). The owner sets up the secrets (`docs/operations.md`, "Sign-in"). sign-up asks the birth date (12 to 17 become minors, under 12 is refused). Open: bot protection on asking for a link, children's accounts with a parent's consent, and the first script grew by about 1.2 KB gzip
-- [x] OAuth for agents: the API is an OAuth 2.1 authorization server for `/api/mcp` (Better Auth's provider, CIMD and dynamic registration, PKCE, opaque hashed tokens bound to the MCP endpoint, refresh rotation, revocation); scopes `read`, `write`, `sensitive` from the commands' flags; consent at `/conectar`, connected assistants listed and disconnected at `/entrar`; no grants for minors (`docs/backend.md`, "Agents"). Spent tokens and unused clients are swept on OAuth traffic. Open: a real Claude or ChatGPT connector has never been tried (needs a deploy); elicitation per sensitive action; the sweep moves to a worker once there is one; the owner confirms the decisions listed in "Status"
-- [x] Package 7, typed store (release N of three; merged into `main` on 2026-12-08 with OAuth for agents): a table per resource with deferred foreign keys, append-only histories enforced by triggers, unique rules and integer money checked by the database; writes lock their group, so different groups write at once; lists, files and the change feed scoped by the person (`apps/api/src/scope.ts`, off until `READ_SCOPE=on`); `backend.mjs move`, `verify` and `move --back`; proven on PGlite (every list and query the same on both engines, refusals for a stranger, another group's member and a visitor, exports round-trip) and on a Neon branch (timings in `docs/backend.md`, "Status"). Open: moving nine screens off the lists (network feed, goalkeeper offers, a public championship for a signed-in non-member, the invite link, network cards, finding by code, a venue's agenda and activity, a career after leaving a group; `docs/backend.md`, "Reading"), then `READ_SCOPE=on`; the move on `dev` then production (`docs/operations.md`, "Moving to the typed store"), release N+1 (stop writing `store_rows`, after a week on `typed`) and N+2 (drop it), the field-level read rules of architecture.md section 10, and loading per scope instead of every row per instance
-- [x] Package 8, the API as its own app: the server is `apps/api` (Hono, a Node and a Vercel entry), the web app keeps only pages and reaches it over HTTP (one forward for `/api/*`, named queries for the public pages); release and preview workflows rewritten for two Vercel projects, API first; the version-skew rule written down; proven on PGlite and a Neon branch through the web origin (`docs/backend.md`, "Status"). Packages 5, 6 and 8 reach `main` together. Open: the first deploy of two projects (the switch-over in `docs/operations.md`), and the move to containers when the worker comes
-
-It is built from:
-
-- the contract, `packages/domain/src/contract.ts` (each command's input, `touches` and anonymity), and the OpenAPI document generated from it;
-- `@repo/domain`, imported unchanged: schemas, permissions, projections and every rule;
-- `docs/architecture.md`, above all sections 4 to 10, and section 10's "What the mock fakes", which is the list of requirements the mock does not meet;
-- `@repo/mocks` (`packages/mocks/src/backend.ts`) as a description of each command's behaviour, never as a reference for storage, auth or transactions.
-
-Decisions the docs leave open, to settle before or while building:
-
-- **The contract tests**: the black-box HTTP suite meant as the handoff artifact is parked and stale. Revive it against the mock first, or build the API without it.
-- **Offline scope of the session day**: local-first with PowerSync is the intent (section 9), but the prototype is online-only with a 20-second lost-connection failure. Decide whether the first backend release includes offline.
-- **Real-time vendor**, **file storage provider**, **Postgres queue library**, **infrastructure-as-code tool** (section 17).
-- **Authentication flow details**: how a link-in guest is bound to a browser session, and when an OTP is asked (section 6) - the mock has no sessions at all.
-- **Read scoping as queries**: section 10 lists the rules; how each maps to scoped query helpers is not designed.
-- **Where projections run**: the domain computes scores, standings, balances and statistics from logs; whether the API serves raw rows and lets clients project (as the prototype does) or serves projections, and with what caching, is not decided.
-- **Server-side jobs**: fixtures due after a championship command, `finishedAt` stamping, stale vote closing, booking and court give-back on cancel, notices: which run in the command's transaction and which in the worker.
-- **Stored-data upgrades**: the mock upgrades old blobs on load (championship `startsOn`/`endsOn`, review `sessionId`); the backend starts from the current schemas and needs none of them.
-- **Deleting**: tombstone columns on every table, and LGPD erasure as an anonymisation command (not in the contract).
-- **Merging profiles** (section 6): design open.
-- **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), not in the contract: move it into `@repo/domain` beside the contract, or restate it in the API.
 
 ## 5. Native app
 

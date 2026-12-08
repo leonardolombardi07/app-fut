@@ -20,7 +20,7 @@ Where to find the rest:
 ## 2. Build order
 
 1. **Whole-product UI on web, against a mocked backend.** Done as a prototype (see the roadmap).
-2. **Backend**, built from the contract, `@repo/domain` and this file. Next.
+2. **Backend**, built from the contract, `@repo/domain` and this file. In production since 2026-12-08 (`docs/backend.md`).
 3. **Native (Expo)**, a screen-by-screen port of the web app. Preceded by a throwaway spike on a low-end Android phone (session-day board, offline logging, push-to-talk).
 
 This order replaces the spec's "Team, build plan and metrics" and its pre-code checklist where they differ.
@@ -425,7 +425,7 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 
 The target, unchanged:
 
-- **Web**: Vercel. The prototype is deployed from `main` (GitHub `origin`) through the Vercel project's own settings; nothing about it is in the repository, including whether deployment protection is on (**Unverified**).
+- **Web**: Vercel.
 - **API and worker**: Docker containers on AWS ECS Fargate in sa-east-1, as infrastructure-as-code (Terraform or SST, not chosen).
 - **Background jobs**: a Postgres-based queue (pg-boss or Graphile Worker, not chosen) behind a small interface, enqueued in the same transaction as the state change.
 - **Observability**: OpenTelemetry traces, metrics and structured logs, with a correlation id on every command from client to outbox; Sentry for errors.
