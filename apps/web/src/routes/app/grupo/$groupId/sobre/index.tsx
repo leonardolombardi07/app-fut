@@ -1,15 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { useIntl } from 'react-intl'
-import { Info, MapPin, Settings } from 'lucide-react'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useStanding, useViewer } from '@/lib/data'
-import { Screen } from '../../../-shared/screen'
+import { Screen, Section } from '../../../-shared/screen'
+import { aboutTabs } from '../../../-shared/about-tabs'
+import { GroupTab } from '../../../-shared/group-tabs'
+import { AccessTab } from './-index/access-tab'
 import { DeleteGroup } from './-index/delete-group'
+import { FeesTab } from './-index/fees-tab'
+import { Identity } from './-index/identity'
+import { LedgerTab } from './-index/ledger-tab'
+import { Organizers } from './-index/organizers'
 import { OverviewTab } from './-index/overview-tab'
 import { PlacesTab } from './-index/places-tab'
-import { SettingsTab } from './-index/settings-tab'
-import { GroupTab, seesSettings } from '../../../-shared/group-tabs'
+import { RotationTab } from './-index/rotation-tab'
 import { pageHead } from '@/lib/head'
 
 const Search = z.object({ aba: GroupTab.optional().catch(undefined) })
@@ -20,7 +25,10 @@ export const Route = createFileRoute('/app/grupo/$groupId/sobre/')({
   component: GroupScreen,
 })
 
-/** One tab per concern, named in the address so a link can open any of them. */
+/**
+ * One tab per part of the group, named in the address so a link can open any
+ * of them. Every role sees every tab; a role only takes away the controls.
+ */
 function GroupScreen() {
   const intl = useIntl()
   const { groupId } = Route.useParams()
@@ -28,36 +36,15 @@ function GroupScreen() {
   const navigate = Route.useNavigate()
   const viewer = useViewer()
   const group = useGroup(groupId)
-  const { can } = useStanding(groupId, viewer.playerId)
+  const { can, standing } = useStanding(groupId, viewer.playerId)
 
   if (!group) return null
-  const settings = seesSettings(can)
-  const items: TabItem<GroupTab>[] = [
-    {
-      value: 'geral',
-      label: intl.formatMessage({ id: 'group.tab.overview' }),
-      icon: <Info />,
-      testId: 'tab-geral',
-    },
-    {
-      value: 'locais',
-      label: intl.formatMessage({ id: 'group.tab.places' }),
-      icon: <MapPin />,
-      testId: 'tab-locais',
-    },
-    ...(settings
-      ? [
-          {
-            value: 'ajustes',
-            label: intl.formatMessage({ id: 'group.tab.settings' }),
-            icon: <Settings />,
-            testId: 'tab-ajustes',
-          } satisfies TabItem<GroupTab>,
-        ]
-      : []),
-  ]
-  /* A member who follows an organizer's link to the settings lands on the overview. */
-  const tab: GroupTab = aba === 'ajustes' && !settings ? 'geral' : (aba ?? 'geral')
+  const items: TabItem<GroupTab>[] = aboutTabs.map(({ id, label, icon: Icon }) => ({
+    value: id,
+    label: intl.formatMessage({ id: label }),
+    icon: <Icon />,
+    testId: `tab-${id}`,
+  }))
 
   return (
     <Screen
@@ -67,23 +54,42 @@ function GroupScreen() {
     >
       <Tabs
         label={intl.formatMessage({ id: 'group.tabs' })}
-        value={tab}
+        value={aba ?? 'geral'}
         onValueChange={(next) => {
           void navigate({ search: { aba: next === 'geral' ? undefined : next }, replace: true })
         }}
         items={items}
       >
         <TabPanel value="geral">
-          <OverviewTab group={group} can={can} />
+          <OverviewTab group={group} can={can} standing={standing} />
         </TabPanel>
-        <TabPanel value="locais">
+        <TabPanel value="dias">
           <PlacesTab group={group} editable={can('group.edit')} />
         </TabPanel>
-        {settings ? (
-          <TabPanel value="ajustes">
-            <SettingsTab group={group} can={can} />
-          </TabPanel>
-        ) : null}
+        <TabPanel value="rodizio">
+          <RotationTab group={group} editable={can('session.manage')} />
+        </TabPanel>
+        <TabPanel value="organizadores">
+          <div className="max-w-2xl">
+            <Organizers group={group} editable={can('roster.edit')} />
+          </div>
+        </TabPanel>
+        <TabPanel value="valores">
+          <FeesTab group={group} editable={can('ledger.edit')} />
+        </TabPanel>
+        <TabPanel value="visual">
+          <div className="max-w-2xl">
+            <Section title={intl.formatMessage({ id: 'settings.identity.title' })}>
+              <Identity group={group} editable={can('group.edit')} />
+            </Section>
+          </div>
+        </TabPanel>
+        <TabPanel value="autorizacoes">
+          <AccessTab group={group} can={can} />
+        </TabPanel>
+        <TabPanel value="caixa">
+          <LedgerTab group={group} standing={standing} editable={can('ledger.edit')} />
+        </TabPanel>
       </Tabs>
     </Screen>
   )
