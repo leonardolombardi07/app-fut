@@ -1283,6 +1283,61 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
       of the client change is in the sign-in step pages, which load on their own route, but
       `wire.ts`, which is in the first script, gained a few bytes).
 
+- 2026-12-08: **package 8 (the API as its own app), built and proven** on branch
+  `claude/magical-wu-1d3d71`, which holds packages 5 and 6 merged (`f9bb473`, `5621306`): the
+  three reach `main` together. Not pushed, not deployed.
+  - **Built**: everything in "The backend as its own app" above. `apps/api` (Hono) with a Node
+    and a Vercel entry; every server file moved with `git mv`; `apps/web` keeps two seams
+    (`lib/api-link/forward.ts`, `ask.ts`) and no server package (lint refuses them, and
+    `apps/web` in `apps/api`, each proven with a probe file); `wire.ts` is `@repo/domain/wire`;
+    `championship` gained `address`, `formerAddress`, `timeZone`, `venueName`, and `sessionAt`
+    is new (public, `forPages`, not offered to agents); workflows for two Vercel projects;
+    `docs/operations.md` rewritten. `caller.ts` reads an IPv4 address written as IPv6
+    (`::ffff:1.2.3.4`, what Node's server gives) as itself, so both forms are one caller.
+  - **Seen** on PGlite, production builds of both apps (API on 3401, web on 3400, stand-ins
+    for Resend and an OIDC provider), every request through the web app's origin, each test
+    client on its own loopback address with a forged `x-forwarded-for`: package 6's proof 65,
+    13 (`age`) and 6 (`rebind`) of the same counts, all passing, the per-caller limit
+    included (the sixth ask 429, the forged header ignored); package 5's MCP proof 44 of 44
+    through the web app and 44 of 44 at the API's own address; package 8's own 27 of 27:
+    `/api/health` through the web app `current` with `x-web-commit`, `/sair` with four
+    `Set-Cookie` and its redirect passed as is and the old session 401 after it, the viewer
+    cookie `Secure` when `x-forwarded-proto` is https and not otherwise, a 300 KB upload stored
+    and read back identical, `Range` 206 with the right bytes and a suffix range, the browser's
+    request id on the API's line, a rendered `/c` page's own request id on its
+    `championship` query's line, `/c/{address}` signed out and in with its `og:` tags, the
+    share image a PNG cached for ever, an old version 302 to the current one, an unknown one
+    404, a moved championship and a moved pelada 307 to their new addresses, `/p/{address}`
+    with the name only for a visitor, nothing of it at `/p/{id}`, a member sent to
+    `/app/pelada/{id}`, `/entrar/pronto` signed out to `/entrar?erro=sessao`. A stand-in in the
+    API's place saw what the forward sends: path and query, a 123 KB body whole, cookie,
+    `Range` and request id as sent, `x-forwarded-host` and `-proto`, the real visitor address
+    and the real secret where the client forged both, no compression asked (`identity`; with
+    `Range` the fetch standard adds a second `identity`), two `Set-Cookie` back as two, a
+    302 passed back unfollowed. API stopped: `/c` and `/p` answer an error page (500) in
+    about 5 ms, the share image, `/api/health` and `/sair` 503 `unavailable`, `/` still 200.
+    The prototype build with no `API_URL` serves `/`, `/app`, `/c/...` and `/p/...` (200) and
+    only `/api/*` answers 503. A Neon branch `dev-api` cut from `production` (deleted after),
+    migrated by `migrate.mjs` (six files), seeded through the web app: package 8's 27 of 27 and
+    the MCP proof 44 of 44, 131 request lines, none an error. In the browser pane at 360:
+    `/entrar`, the emailed link, a name and a birth date, `/app/voce`, a new group created
+    (`createGroup`), the championship's public page; at 1280 the same through the OIDC
+    stand-in, a group created, the public page; no console error.
+  - First script (gzip, root preloads), against `5621306`: prototype 230,541 -> 230,506 B
+    (-35), real 230,922 -> 230,909 B (-13), 23 files each. `apps/web/.output` (server and
+    public) holds no `pg_advisory_xact_lock`, `store_rows`, `better-auth`, `drizzle-orm`,
+    PGlite, the MCP SDK or the `postgres` driver. The API bundle is about 13 MB (`dist`).
+  - `pnpm check` and `pnpm db:check` pass (their own output: exit 0, drizzle-kit
+    "Everything's fine", `shape.ok` against `origin/main`, whose store is still in `apps/web`).
+    `openapi.json` regenerated; the generator's run ends on the stale test (AGENTS.md).
+  - **Not exercised**: anything on Vercel (the Build Output, `gru1`, Fluid compute, the
+    function's `API_URL`, `x-real-ip`, Deployment Protection's bypass, `vercel deploy
+    --prebuilt --env`, the preview alias, promote and rollback): the workflows have never run;
+    an https run (the `Secure` cookies were seen only through `x-forwarded-proto`); Google; a
+    long-lived stream through the forward (MCP is stateless here); the `teen` and `cap` modes
+    of package 6's proof (they need the database edited or the server restarted with other
+    limits; the code they cover did not change); the web pages at 768 and 1920.
+
 ## Running it locally
 
 Two processes: the API on PGlite, then the web app pointed at it. Any long random

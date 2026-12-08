@@ -27,8 +27,11 @@ function same(said: string, secret: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+/** An address, or null; an IPv4 one written as IPv6 (`::ffff:1.2.3.4`) counts as itself. */
 function address(value: string | null): string | null {
   const trimmed = value?.trim() ?? ''
+  const mapped = /^::ffff:(.+)$/i.exec(trimmed)?.[1]
+  if (mapped !== undefined && isIP(mapped) === 4) return mapped
   return isIP(trimmed) === 0 ? null : trimmed
 }
 
