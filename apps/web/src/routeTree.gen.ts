@@ -14,6 +14,7 @@ import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as SairRouteImport } from './routes/sair'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
@@ -112,6 +113,11 @@ const SairRoute = SairRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -537,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
   '/app/': typeof AppIndexRoute
@@ -617,6 +624,7 @@ export interface FileRoutesByTo {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
   '/app': typeof AppIndexRoute
@@ -695,6 +703,7 @@ export interface FileRoutesById {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/entrar/$passo': typeof EntrarPassoRoute
   '/entrar/pronto': typeof EntrarProntoRoute
   '/app/': typeof AppIndexRoute
@@ -778,6 +787,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
+    | '/api/mcp'
     | '/entrar/$passo'
     | '/entrar/pronto'
     | '/app/'
@@ -858,6 +868,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
+    | '/api/mcp'
     | '/entrar/$passo'
     | '/entrar/pronto'
     | '/app'
@@ -935,6 +946,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/sair'
     | '/api/health'
+    | '/api/mcp'
     | '/entrar/$passo'
     | '/entrar/pronto'
     | '/app/'
@@ -1017,6 +1029,7 @@ export interface RootRouteChildren {
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   SairRoute: typeof SairRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   EntrarPassoRoute: typeof EntrarPassoRoute
   EntrarProntoRoute: typeof EntrarProntoRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
@@ -1067,6 +1080,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -1792,6 +1812,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   SairRoute: SairRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiMcpRoute: ApiMcpRoute,
   EntrarPassoRoute: EntrarPassoRoute,
   EntrarProntoRoute: EntrarProntoRoute,
   CatalogIndexRoute: CatalogIndexRoute,

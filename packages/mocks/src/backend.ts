@@ -235,6 +235,8 @@ import {
 import { z } from 'zod'
 import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden, visibleRows } from './deletions'
+import { answerQuery, type QueryResponse } from './queries'
+import { standingIn } from './standing'
 
 /*
  * The mock server's behaviour: reads and commands over the store. Its input
@@ -279,11 +281,7 @@ function signedIn(ctx: Context): PlayerId {
 }
 
 function standingOf(ctx: Context, groupId: GroupId, playerId: PlayerId | undefined): Standing {
-  if (playerId === undefined) return 'outsider'
-  const membership = ctx.db
-    .rows('memberships')
-    .find((row) => row.groupId === groupId && row.playerId === playerId)
-  return membership?.role ?? 'outsider'
+  return standingIn(ctx.db, groupId, playerId)
 }
 
 /** Refuse unless the actor may perform `action` in the group. */
@@ -5518,6 +5516,8 @@ export type MockBackend = {
   list: (resource: string) => ApiResponse
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
+  /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
+  query: (name: string, input: unknown, actorId: string | null) => QueryResponse
   /** `PUT /api/v1/files/{id}` */
   upload: (
     file: {
@@ -5737,6 +5737,11 @@ export function createMockBackend(options: {
       /* Read scoping by actor is NOT simulated: every row in sight is returned. */
       const rows: Row<ResourceName>[] = visibleRows(db, resource)
       return { status: 200, body: { rows } }
+    },
+
+    query(name, input, actorId) {
+      db.sync()
+      return answerQuery(db, options.now(), name, input, actorId)
     },
 
     execute(name, body, actorId) {

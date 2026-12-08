@@ -341,6 +341,93 @@ eaten by the shell: name the branch itself (`production@<time>`).
 - No database holds data worth keeping today (`production` was never set up, local folders are
   disposable), so there is no baseline to take: the first migration starts from nothing.
 
+## Agents
+
+The app may be used through a model (a Claude or ChatGPT connector, a chat of our own) instead of
+its screens. An agent never has rights of its own: it acts as the person it was given a
+credential for, with exactly that person's permissions, and what it does is logged as theirs,
+through the agent channel.
+
+- **Commands describe themselves.** `packages/domain/src/command-docs.ts` gives every command a
+  description for a model (what it does, who may, what refuses it, which ids the caller makes) and
+  its flags: `money`, `trust`, `destructive`, `undoneBy`. It is kept apart from `contract.ts` so the
+  browser never loads it; `satisfies Record<CommandName, CommandDoc>` makes an entry mandatory.
+  OpenAPI carries them as the description and `x-money`, `x-trust`, `x-destructive`,
+  `x-needs-confirmation`, `x-undone-by`.
+- **Named queries** (`packages/domain/src/queries.ts`, answered by `packages/mocks/src/queries.ts`
+  over the stored rows): `whoAmI`, `groupOverview`, `groupPlayers`, `groupSessions`, `sessionDay`,
+  `match`, `championship`, `playerProfile`, `groupMoney`, `groupTies`, `search`. Each answers as
+  the caller: a group they are not in does not exist for them (`notFound`, never `forbidden`, so
+  ids cannot be probed), money as `ledgerAccess` allows, ties only with `ties.view`. Minors: `search`
+  finds them only for organizers of a shared group (or themselves); `groupPlayers`, `sessionDay`,
+  `match` and `playerProfile` name them to any member or guest of their group, as the web app does.
+  `match` and `championship` are public: without a session they read through the same whitelist
+  as the visitor lists (`public-view.ts`, now in the domain). A championship match's id is
+  therefore a capability: `match` answers it without a session and returns its `competitionId`,
+  which opens the public championship. Accepted: everything it returns is inside the whitelist
+  that championship's public page shows anyway. The queries' scoping is the design, not yet a
+  boundary: the resource lists (`GET /api/v1/{resource}`) still answer every row to any signed-in
+  caller (package 1's known limit, until package 7). REST:
+  `POST /api/v1/queries/{name}` with `{ input }`, or `GET` with `?input=<json>`; the typed client
+  is `createQueryClient` (apart from `createApiClient`, so the app does not load the schemas).
+- **Dry run.** `POST /api/v1/commands/{name}?dryRun=1` runs the command under the same lock and
+  rules against the rows as they are and stores nothing: no seq, no change, no log entry, the
+  command id still unused. It answers `CommandPreview`: accepted or the refusal, and the effect
+  (counts per resource, deletions and restores, ledger entries and every position that moves, in
+  centavos, before and after). Money is shown as the caller's `ledgerAccess` allows: everyone's
+  positions, or the pot's and their own, or their own only (the digest a confirmation signs stays
+  over the whole effect). The prototype answers no dry run.
+- **Confirmation** (`apps/web/src/lib/server/confirm.ts`). A command flagged `money`, `trust` or
+  `destructive` is applied through the agent channel only with the confirmation its dry run
+  returned: `base64url([effectDigest, expiresAt])` and an HMAC-SHA256 over the actor, the command
+  name, a SHA-256 of the whole body (keys sorted, so the command id too), the effect digest and the
+  expiry. It is bound to the person (not the client), the command, the exact input and command id,
+  and the effect that was shown, for five minutes. The server keeps nothing for it. Applying checks
+  all of that, then under the write lock refuses an effect whose digest changed since the dry run
+  (409: dry-run again). A command id already applied changes nothing and is answered as applied,
+  like any retry, so a model whose answer was lost is not pushed to run it again under a new id.
+  The digest covers counts and amounts, never ids or instants. The secret is
+  `AGENT_CONFIRM_SECRET`, else derived from an `ADMIN_TOKEN` of 32 characters or more (every
+  confirmation lets its holder test guesses of the key offline); otherwise such commands are
+  refused. Some flags hold for some inputs only (`flaggedWhen` in `command-docs.ts`):
+  `createSession` with a court cost of 0 and `saveTally` that takes nothing back need none.
+  - **What a confirmation is not.** It proves that a dry run of exactly this command, input and
+    effect happened for this person in the last five minutes. It is not the person's approval:
+    the same model receives it and spends it in two consecutive calls, so text the agent reads
+    (a nickname, a description, a note) can lead it to preview and run. The human step is the
+    connector's own approval of a tool marked destructive (`run_command` is), and, with OAuth
+    for agents (package 6), grants per client and elicitation (the server asking the person
+    through the client): open, not built.
+  - **Who it binds.** The session cookie on `/api/v1/commands` is the web channel and needs no
+    confirmation: the app's screens confirm what needs it. On `/api/mcp` the cookie stands in
+    for the person until agents have a credential, and confirmations are required there. Over
+    REST, the agent channel binds only callers that come with a bearer, which means once OAuth
+    for agents exists.
+- **Channel** (`apps/web/src/lib/server/channel.ts`): `web`, `operator` or `agent` with the
+  client's name, kept in `store_commands.channel` and `client`, on the request line (`channel`,
+  `client`, `query`, `tool`, `dryRun`) and in `backend.mjs commands` and `find`. A 2026-07-28 MCP
+  client names itself in every request; a 2025 client only in `initialize`, which a stateless
+  server never keeps, so it is named by its User-Agent.
+- **MCP endpoint** `/api/mcp` (`apps/web/src/lib/server/mcp.ts`): Streamable HTTP, stateless (any
+  instance answers any request), JSON responses, both protocol eras, built per request from the
+  contract. Twenty-one tools, not one per command: a model chooses worse from 150 and pays for every
+  definition on every turn. Each named query is a read-only tool; the commands a pelada day is run
+  with (`create_session`, `answer_session`, `mark_presence`, `start_session_match`, `record_goal`,
+  `finish_match`, none needing a confirmation; `create_session` sets no court cost, which is
+  money) have their own; every other command goes through
+  `find_commands` and `describe_command` (read-only; the latter gives the input's JSON Schema),
+  `preview_command` (the dry run, read-only, returns the confirmation) and `run_command`
+  (destructive hint, idempotent by `commandId`). Without a person only `match` and `championship`
+  are offered. Refusals come back as `isError` with the contract's code, its message and a next
+  step; an error thrown inside a tool is answered with the request's code and logged and kept as
+  a failure. The Origin must be the app's own or absent. Requests are limited per minute in
+  `store_limits` (shared by instances; `limit.ts`), on `/api/mcp` and on named queries and dry
+  runs over REST: 120 for a person, 30 for an address (kept as a hash, taken as the host vouches
+  for it: `x-real-ip` on Vercel; elsewhere every anonymous caller shares one count).
+- **Identity.** The person is the session cookie's for now. `Authorization: Bearer` goes to
+  `agentGrantOf`, which answers nobody until OAuth for agents (package 6) fills it; a bearer
+  request never falls back to the cookie beside it.
+
 ## Work packages
 
 Each is one session on its own short-lived branch, cut from the branch named in its brief, ending
@@ -403,7 +490,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `VITE_PROTOTYPE` | build | `0` = talk to the real API. Unset = prototype in the browser. |
 | `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
-| `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
+| `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
+| `AGENT_CONFIRM_SECRET` | server | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
 | `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `AUTH_SECRET` | server | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
 | `AUTH_URL` | server | The public origin (`https://...`): emailed links and providers' return addresses are built on it, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Previews may leave it unset: `https://$VERCEL_URL`. |
@@ -744,6 +832,127 @@ neither is set by hand.
   shape 1 is the contract with `slug` and `formerSlugs` in it. The next contract field is the
   first to follow rule 2 in two releases. Packages 3 and 4 were proven apart, never together:
   the first run of the merged build on Neon `dev` should set an address and open its link.
+- 2026-12-07: package 5, agent access (branch `claude/backend-agents-6ae01a`, not merged, not
+  pushed). What is built is in "Agents" above; migration `20261207224531_agents` adds
+  `store_commands.channel`, `client` and `store_limits` (expand only; the row shape is unchanged).
+  - **Proven** on a production build (`VITE_PROTOTYPE=0`), first on PGlite, then on a Neon branch
+    `dev-agents` from `production` (created, migrated, seeded, deleted): 41 checks each, all
+    passed, driven with the MCP SDK client (2.4.0) as an organizer (2026-07-28 era), a plain member
+    (2025 era) and nobody. 21 tools, 14 read-only, 2 for nobody; `who_am_i`, `group_overview`; a
+    dry run of `createSession` left seq and the reading cache unchanged, and its command id then
+    applied; four answers, a presence, a match started and a goal (score 1-0); the member refused
+    `createSession` and `group_ties` (`forbidden`); `registerPayment` refused without a
+    confirmation, previewed (the payer and the pot moving 2000), refused with another amount and
+    for the member, applied, and its confirmation then refused (409, changed in the review
+    below); the member got `notFound`
+    for another group, its players, its pelada and a player only in it, and search never showed
+    that player; nobody got `notFound` for a private match and read two public championships; REST
+    queries (POST and GET) and a REST dry run with a confirmation answered; a bearer that stands
+    for nobody got 401 with a valid cookie beside it; `backend.mjs commands` showed
+    `agent:proof-organizer/1.0.0`; nobody's 30 a minute answered 429 with `Retry-After`. First
+    script (gzip, root preloads, real build): 229,671 -> 229,650 B. `.output/public` has no
+    `pg_advisory_xact_lock`, `store_rows`, MCP SDK code or command description. `pnpm check` and
+    `pnpm db:check` green. Then on PGlite only: `backend.mjs find` and the export carry the
+    channel and client; an agent's refused command is kept in `store_events` (a 2025-era answer
+    is a stream the tool is still writing, so `/api/mcp` reads it whole before the request line
+    is written: before that, its outcome was lost); the seed's one minor (in none of the
+    organizer's groups) is found by neither person; prototype first script 229,341 -> 229,340 B.
+    The mock backend's chunk (loaded only by the prototype) grew about 7 KB gzip with the queries.
+  - **Review** (same day). Fixed:
+    - A dry run showed every party's money to anyone allowed to preview: it now shows money as
+      `ledgerAccess` allows (the confirmation still signs the whole effect).
+    - An error thrown inside an MCP tool reached the SDK unrecorded: it is caught, logged as
+      `error` and kept in `store_events`, and answered with a generic message and the request
+      id; a store being imported or newer than the build answers "try again in a minute".
+    - Importing an export dropped `channel` and `client`: kept now.
+    - A retry of a confirmed command (same `commandId`) answered 409: it is answered as applied;
+      409 only for an effect that changed.
+    - Flags added (`command-docs.ts`): money `createSession` (only with a court cost);
+      destructive `changeTeams`, `amendEvent`, `amendKick`, `saveTally` (only with
+      `retracted: true`), `changeCompetitionSettings`, `updateSession`; trust `setVenueStaff`,
+      `updatePlayerDetails`. Left unflagged: `setAttributes`, `saveAttributes`, `setPlaystyles`
+      (organizers' ratings, append-only, undone by another edit, neither membership nor money)
+      and `markPresence` (charges are made by `finishSession`, which is flagged and shows them).
+      The direct tools keep none that needs a confirmation: `create_session` sets no court cost;
+      `answer_session`, `mark_presence`, `start_session_match`, `record_goal`, `finish_match`.
+      `start_session_match` with `keepAsTeams` rewrites the two teams' lineups and takes their
+      players out of the session's other teams (one can end up empty), yet it stays direct: it
+      is how every match of a day starts, it deletes no team or draft (what makes
+      `changeTeams` destructive), and the board shows the result and moves it back by hand.
+    - The rate limit took the address from headers anyone can set: it takes only what the host
+      vouches for (`limit.ts`), and covers REST queries and dry runs too.
+    - The confirmation key was derived from any `ADMIN_TOKEN`: only from one of 32 characters
+      or more.
+    - Docs: what a confirmation is not, who it binds, minors as the queries really show them,
+      a championship match's id as a capability (accepted), the lists still unscoped.
+
+    Seen on PGlite, production build: the 41 checks, adjusted (44: a court cost offers a
+    confirmation; a retry with the same id and confirmation answered applied, seq unchanged,
+    logged once), all passed. New, 11 of 11: with visibility `own` a member's dry run of their
+    own expense shows only their position while the organizer's shows three, and the member
+    applies it with that confirmation; the member's own payment to the pot shows only their
+    position under `own` and theirs and the pot's under `spending` (2 of 2);
+    a person's REST queries answer 429 after 100 more in the minute (120 with what came before), and
+    a REST dry run and `/api/mcp` in that minute answer 429 too. An export of 40 agent commands
+    imported into a fresh migrated PGlite store kept all 40 with their clients. `pnpm check` and
+    `pnpm db:check` green. Not provoked (the paths are written): a tool that throws, a store
+    being imported or newer than the build during an MCP call, and a short `ADMIN_TOKEN`
+    refusing confirmations (the proofs' token is long).
+  - **Not exercised**: a real Claude or ChatGPT connector (only the SDK client); a minor shown to an organizer; concurrent agents
+    on the `postgres` driver; an effect changing between a dry run and its confirmation (the 409
+    path is written, not provoked); minors in a public championship (the whitelist is package
+    1's, unchanged).
+  - **Open**: `pnpm --filter @repo/api-client generate` writes `openapi.json` but exits 1 on the
+    stale path-count test (tests are off; not updated). The visitor's championship page still
+    reads the whitelisted lists, not the `championship` query: both go through one whitelist, and
+    moving the page is a follow-up. A 2025-era client is named by its User-Agent. Who may connect
+    an agent, and to what, comes with OAuth (package 6): it should issue grants per client, and
+    could narrow them (read-only, no money) below the person's role. The person's own approval
+    of a flagged command is not built: today it is the connector's approval of `run_command`
+    (a destructive tool); with OAuth, grants per client and elicitation should add it. Until a
+    bearer credential exists, REST callers are all the web channel and need no confirmation.
+    Before merging: if the deployed `ADMIN_TOKEN` is under 32 characters, set
+    `AGENT_CONFIRM_SECRET`, or every flagged command an agent sends is refused.
+  - **Queries against `preview.ts`**, for when the web app's server calls the API instead of
+    importing it (package 8). They do not cover it yet:
+    - `competitionPage`: `championship` gives the id, name, `startsAt` and `endsAt`. It lacks the
+      current address (`slug`), the "moved" answer for a former address (today it answers the
+      championship itself, through `rowAt`), the time zone (to write the dates and decide
+      whole days) and the venue's name. Adding `address`, `formerAddress`, `timeZone` and
+      `venueName` to its output would cover the page and the share image.
+    - `sessionLanding`: no query answers it. It needs a public `sessionAt(address)` that answers
+      `member` with the id (as the caller), `moved` with the address it has now, or `visitor`
+      with the name only when the address is its own chosen one, and the same answer for an id,
+      an unknown address and one the caller may not open.
+  - **Crossings for package 8** (between `apps/web/src/lib/server` and the rest of the web app):
+    - Server code into web code. `@/lib/data/wire` (allowed: `admin.ts`, `http.ts`, `observe.ts`,
+      `session.ts`); `@/lib/build` in `observe.ts` (package 2; `mcp.ts` reads the build define
+      itself instead); `@/lib/head`, `@/lib/messages`, `@/lib/punctuation` in `preview.ts`;
+      `@/components/icons/logo-geometry` and `@/lib/messages` in `share-image.tsx`. The last two
+      files are the page previews and belong with the web app, fed by queries.
+    - Web code into server code, all dynamic imports from route files: `routes/api/v1/$.ts`
+      (`http`), `routes/api/admin/$.ts` (`admin`), `routes/api/health.ts` (`health`),
+      `routes/api/mcp.ts` (`mcp`, new, a thin mount), `routes/entrar/$token.ts` (`session`,
+      `context`, `observe`), `routes/sair.ts` (`observe`), `routes/c/$address/index.tsx` and
+      `routes/p/$address/index.tsx` (`preview`), `routes/og/c/$id/$file.ts` (`observe`,
+      `preview`). `lib/head.ts` names `preview.ts` in a comment only. No crossing new in package
+      5 but `routes/api/mcp.ts`.
+    - npm packages added to `apps/web/package.json` for the server: `@modelcontextprotocol/server`
+      2.4.0 (dependency) and `@modelcontextprotocol/client` 2.4.0 (devDependency, for proofs only;
+      nothing imports it).
+    - What `/api/mcp` asks of its host: a Web `Request` in, a `Response` out (`createMcpHandler`'s
+      `fetch`), so it mounts as is on Hono. Stateless, no session or memory between requests; the
+      rate limit is in Postgres. Every answer is JSON and read whole before it is returned (a
+      2025-era answer is a stream, buffered so the request line sees the outcome), so nothing
+      needs streaming, SSE or a long-lived connection; GET and DELETE answer 405. The longest
+      call is one write under the store's lock, so the platform's function timeout is enough. The
+      SDK refuses a body over 4 MiB. The rate limit's address comes from `addressOf` in
+      `limit.ts`, which trusts only what the host vouches for (`x-real-ip` on Vercel): on Hono or
+      another host, say there how the caller's address arrives, or every anonymous caller shares
+      one count. The Origin check trusts the request's own origin and
+      `VITE_SITE_URL`: on another host, set the site's origin explicitly (a server variable
+      rather than a `VITE_` one). The build commit comes from `import.meta.env.VITE_BUILD_COMMIT`,
+      which a Hono build must define too.
 - 2026-12-07: **package 6 (real sign-in), built and proven on branch
   `claude/backend-signin-da8492`, not merged.**
   - Built: Better Auth 1.7.29 (pinned exactly with `@better-auth/core` and

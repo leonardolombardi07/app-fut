@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { commands, requestIdHeader, resources } from '@repo/domain'
+import { commands, queries, requestIdHeader, resources } from '@repo/domain'
 import { buildCommit } from '@/lib/build'
 import { clientHeader } from '@/lib/data/wire'
 import {
@@ -76,6 +76,9 @@ export function routePattern(pathname: string): string {
     if (third === 'commands' && parts.length === 4) {
       return `/api/v1/commands/${fourth !== undefined && fourth in commands ? fourth : ':other'}`
     }
+    if (third === 'queries' && parts.length === 4) {
+      return `/api/v1/queries/${fourth !== undefined && fourth in queries ? fourth : ':other'}`
+    }
     if (third !== undefined && fileKinds.has(third) && parts.length === 4) {
       return `/api/v1/${third}/{id}`
     }
@@ -98,6 +101,7 @@ export function routePattern(pathname: string): string {
       : '/api/account/:other'
   }
   if (first === 'entrar' && second === 'pronto' && parts.length === 2) return '/entrar/pronto'
+  if (first === 'api' && second === 'mcp' && parts.length === 2) return '/api/mcp'
   if (first === 'sair' && parts.length === 1) return '/sair'
   if (first === 'og' && second === 'c' && parts.length === 4) return '/og/c/{id}/{version}'
   return ':other'
@@ -140,13 +144,13 @@ function serverTiming(context: RequestContext, total: number): string {
 async function keepIfFailed(context: RequestContext, status: number): Promise<void> {
   const { facts } = context
   /* Not kept while the store is absent or behind: the table to keep it in may not be there. */
-  const failed = status >= 500 && facts.outcome !== 'unavailable' && facts.outcome !== 'behind'
+  const failed =
+    (status >= 500 || facts.outcome === 'error' || facts.outcome === 'outdated') &&
+    facts.outcome !== 'unavailable' &&
+    facts.outcome !== 'behind'
+  /* Below 300 too: an MCP tool's refusal is a 200 carrying `isError`. */
   const refused =
-    status >= 300 &&
-    status < 500 &&
-    facts.durable === true &&
-    facts.outcome !== undefined &&
-    facts.outcome !== 'ok'
+    status < 500 && facts.durable === true && facts.outcome !== undefined && facts.outcome !== 'ok'
   if (!failed && !refused) return
   const error = facts.error === undefined ? undefined : describeError(facts.error)
   await recordEvent({
@@ -202,7 +206,8 @@ export async function observe(
     const { facts } = context
     const total = elapsed(context)
     writeLine({
-      level: levelOf(status),
+      /* A failure answered inside a 200 (an MCP tool's) is still a failure. */
+      level: facts.outcome === 'error' ? 'error' : levelOf(status),
       event: 'http.request',
       requestId: context.requestId,
       traceId: context.traceId,
@@ -213,12 +218,17 @@ export async function observe(
       durationMs: total,
       outcome: facts.outcome ?? (status >= 500 ? 'error' : status < 400 ? 'ok' : undefined),
       caller: facts.caller,
+      channel: facts.channel,
+      client: facts.client,
       actor: facts.actor ?? undefined,
       clientId: context.clientId ?? undefined,
       command: facts.command,
       commandId: facts.commandId,
       signIn: facts.signIn,
       provider: facts.provider,
+      query: facts.query,
+      tool: facts.tool,
+      dryRun: facts.dryRun,
       changeSeq: facts.changeSeq,
       rowsChanged: facts.rowsChanged,
       dbMs: Math.round(context.db.ms),

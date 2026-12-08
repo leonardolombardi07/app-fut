@@ -1,0 +1,125 @@
+import {
+  CommandEnvelope,
+  commandNames,
+  ledgerAccess,
+  needsConfirmation,
+  type ApiErrorCode,
+  type CommandName,
+  type CommandPreview,
+} from '@repo/domain'
+import { type ApiResponse, type QueryResponse } from '@repo/mocks'
+import { type Channel } from './channel'
+import { checkConfirmation, confirmationAdvice, issueConfirmation } from './confirm'
+import { EffectChanged, effectDigest, execute, preview, read, type Effect } from './store'
+
+/*
+ * What the API and the MCP endpoint share for a caller that may be an agent:
+ * named queries, dry runs, and applying a command that needs a confirmation.
+ */
+
+function isCommand(name: string): name is CommandName {
+  return (commandNames as readonly string[]).includes(name)
+}
+
+/** A named query, answered from the rows as stored now, as `actor` (or as nobody). */
+export async function runQuery(
+  name: string,
+  input: unknown,
+  actor: string | null,
+): Promise<QueryResponse> {
+  return (await read((backend) => backend.query(name, input, actor))).result
+}
+
+/**
+ * The money of an effect as `actor` may see it (`ledgerAccess`): everyone's
+ * positions, or the pot's and their own, or their own only. The entries are
+ * the command's own, which the caller wrote. Never the confirmation's
+ * digest, which stays over the whole effect so that applying still notices
+ * a change the caller could not see.
+ */
+async function moneyFor(money: Effect['money'], actor: string | null): Promise<Effect['money']> {
+  if (money.length === 0) return money
+  const { result } = await read((_backend, db) =>
+    money.map((group) => {
+      const settings = db.rows('groups').find((row) => row.id === group.groupId)?.ledger
+      const role = db
+        .rows('memberships')
+        .find((row) => row.groupId === group.groupId && row.playerId === actor)?.role
+      const sees = settings === undefined ? 'none' : ledgerAccess(role ?? 'outsider', settings).sees
+      return {
+        ...group,
+        positions: group.positions.filter(
+          (position) =>
+            sees === 'everything' ||
+            position.party === actor ||
+            (sees === 'spending' && position.party === 'pot'),
+        ),
+      }
+    }),
+  )
+  return result
+}
+
+/** A dry run, and for a command that needs one and was accepted, a confirmation. */
+export async function dryRun(
+  name: string,
+  body: unknown,
+  actor: string | null,
+): Promise<CommandPreview> {
+  const envelope = CommandEnvelope.safeParse(body)
+  const result = await preview(name, body, actor, envelope.success ? envelope.data.commandId : '')
+  if (!result.accepted) return result
+  const issued =
+    actor !== null &&
+    isCommand(name) &&
+    needsConfirmation(name, envelope.success ? envelope.data.input : undefined)
+      ? issueConfirmation(actor, name, body, effectDigest(result.effect), Date.now())
+      : null
+  return {
+    accepted: true,
+    alreadyApplied: result.alreadyApplied,
+    effect: { ...result.effect, money: await moneyFor(result.effect.money, actor) },
+    seq: result.seq,
+    ...(issued === null ? {} : { confirmation: issued }),
+  }
+}
+
+function refused(status: 403 | 409, code: ApiErrorCode, message: string): ApiResponse {
+  return { status, body: { error: { code, message } } }
+}
+
+/**
+ * A command applied for `actor` through `channel`. Through an agent, one
+ * that needs a confirmation is refused without a good one, and refused when
+ * what it would change is no longer what was confirmed.
+ */
+export async function applyCommand(
+  name: string,
+  body: unknown,
+  actor: string,
+  origin: string | null,
+  channel: Channel,
+  confirmation: string | undefined,
+): Promise<ApiResponse> {
+  const envelope = CommandEnvelope.safeParse(body)
+  const commandId = envelope.success ? envelope.data.commandId : ''
+  if (
+    channel.kind !== 'agent' ||
+    !isCommand(name) ||
+    !needsConfirmation(name, envelope.success ? envelope.data.input : undefined)
+  ) {
+    return await execute(name, body, actor, origin, commandId, channel)
+  }
+  const checked = checkConfirmation(confirmation, actor, name, body, Date.now())
+  if (!checked.ok) return refused(403, 'forbidden', confirmationAdvice[checked.reason])
+  try {
+    return await execute(name, body, actor, origin, commandId, channel, { effect: checked.effect })
+  } catch (error) {
+    if (!(error instanceof EffectChanged)) throw error
+    return refused(
+      409,
+      'conflict',
+      `${error.message}: dry-run it again and show the person the new effect.`,
+    )
+  }
+}

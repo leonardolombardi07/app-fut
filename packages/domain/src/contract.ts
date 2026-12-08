@@ -1913,8 +1913,14 @@ export const commands = {
     touches: ['media'],
   }),
   /** Takes a media item down. Kept, so it can be put back. */
-  removeMedia: command({ input: z.object({ mediaId: MediaId }), touches: ['media'] }),
-  restoreMedia: command({ input: z.object({ mediaId: MediaId }), touches: ['media'] }),
+  removeMedia: command({
+    input: z.object({ mediaId: MediaId }),
+    touches: ['media'],
+  }),
+  restoreMedia: command({
+    input: z.object({ mediaId: MediaId }),
+    touches: ['media'],
+  }),
   /** Pins a note on a media item. Anyone who may add media to its group. */
   addMediaNote: command({
     input: z
@@ -1942,8 +1948,14 @@ export const commands = {
     }),
     touches: ['mediaNotes'],
   }),
-  removeMediaNote: command({ input: z.object({ noteId: MediaNoteId }), touches: ['mediaNotes'] }),
-  restoreMediaNote: command({ input: z.object({ noteId: MediaNoteId }), touches: ['mediaNotes'] }),
+  removeMediaNote: command({
+    input: z.object({ noteId: MediaNoteId }),
+    touches: ['mediaNotes'],
+  }),
+  restoreMediaNote: command({
+    input: z.object({ noteId: MediaNoteId }),
+    touches: ['mediaNotes'],
+  }),
   /** The actor has read a competition's notices, up to now. */
   markNoticesSeen: command({
     input: z.object({ competitionId: CompetitionId }),
@@ -2220,6 +2232,7 @@ export const commands = {
 
 export type CommandName = keyof typeof commands
 export const commandNames = Object.keys(commands) as CommandName[]
+
 export type CommandInput<Name extends CommandName> = z.input<(typeof commands)[Name]['input']>
 export type CommandData<Name extends CommandName> = z.output<(typeof commands)[Name]['input']>
 
@@ -2244,6 +2257,11 @@ export const apiPaths = {
   resource: (resource: ResourceName) => `/api/v1/${resource}`,
   command: (command: CommandName) => `/api/v1/commands/${command}`,
   /**
+   * A named query (`queries.ts`): `POST` with `{ input }`, or `GET` with the
+   * input as JSON in the `input` query parameter. Answers `{ result }`.
+   */
+  query: (name: string) => `/api/v1/queries/${encodeURIComponent(name)}`,
+  /**
    * A file's bytes. `PUT` uploads them (body: the bytes; `content-type`; the
    * file name in `x-file-name`, URI-encoded; `groupId` as a query parameter)
    * and creates the `attachments` row; `GET` reads them back. The real API
@@ -2266,6 +2284,21 @@ export const apiPaths = {
    */
   mediaFile: (id: string) => `/api/v1/media/${encodeURIComponent(id)}`,
 } as const
+
+/**
+ * `POST /commands/{name}?dryRun=1` runs a command under the same lock and
+ * rules and stores nothing: no change, no log entry, the command id still
+ * unused. It answers a `CommandPreview`.
+ */
+export const dryRunParam = 'dryRun'
+
+/**
+ * The request header that carries a confirmation from a dry run. An agent's
+ * credential needs it for a command where `needsConfirmation` holds; the
+ * confirmation is bound to the person, the command, the whole body and the
+ * effect shown, and lasts five minutes (docs/backend.md, "Agents").
+ */
+export const confirmationHeader = 'x-confirmation'
 
 /** The request header that carries an uploaded file's name, URI-encoded. */
 export const fileNameHeader = 'x-file-name'

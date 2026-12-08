@@ -7,12 +7,12 @@ import {
   type ResourceName,
   type Row,
   type Session,
+  type Visible,
 } from '@repo/domain'
 import { createHash } from 'node:crypto'
 import { siteHref, type SharedPreview } from '@/lib/head'
 import { messageText as text } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
-import { type Visible } from './public-view'
 import { actorOf } from './session'
 import { NotConfigured } from './sql'
 import { read } from './store'
@@ -21,7 +21,7 @@ import { type ShareCard } from './share-image'
 /*
  * What a link preview says, made on the server for the page's head: a chat
  * app fetches the HTML and runs no script. A championship's preview is built
- * from what its public page shows anyway (`public-view.ts`); a pelada's says
+ * from what its public page shows anyway (`public-view.ts` in `@repo/domain`); a pelada's says
  * its name and nothing else, and only a member of its group learns its id.
  */
 

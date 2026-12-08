@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { accountOfPlayer, createClaim } from './account'
 import { note } from './context'
 import { listCommands, listEvents, pruneEvents, type Search } from './events'
+import { type Channel } from './channel'
 import { observe } from './observe'
 import { Behind, ensureNotBehind } from './migrations'
 import { NotConfigured, database } from './sql'
@@ -71,9 +72,20 @@ const LoggedCommand = z.object({
   /* The export keeps both as the text that was stored. */
   body: z.string(),
   minted: z.string(),
+  /* Through what it first came; absent in logs from before package 5. */
+  channel: z.enum(['web', 'operator', 'agent']).nullish(),
+  client: z.string().nullish(),
   /* The epoch of the store the export was taken from: the timeline that was lost. */
   lostEpoch: z.string().min(1),
 })
+
+function channelOf(
+  kind: 'web' | 'operator' | 'agent' | null | undefined,
+  client: string | null | undefined,
+): { channel?: Channel } {
+  if (kind === 'agent') return { channel: { kind, client: client ?? 'unknown' } }
+  return kind === 'web' || kind === 'operator' ? { channel: { kind } } : {}
+}
 
 function strings(encoded: string): string[] {
   const parsed: unknown = JSON.parse(encoded)
@@ -170,6 +182,7 @@ async function answer(request: Request): Promise<Response> {
       at: new Date(input.data.at),
       body: JSON.parse(input.data.body) as unknown,
       minted,
+      ...channelOf(input.data.channel, input.data.client),
     })
     return json(200, {
       status: response.status,

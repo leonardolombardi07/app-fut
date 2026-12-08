@@ -1,16 +1,15 @@
-import {
-  rowAt,
-  type Competition,
-  type Player,
-  type ResourceName,
-  type Row,
-  type Venue,
-} from '@repo/domain'
+import { rowAt } from './address'
+import { type Competition } from './competition'
+import { type ResourceName, type Row } from './contract'
+import { type Player } from './player'
+import { type Venue } from './venue'
 
 /*
  * What a visitor without a session may read: one championship, named by its
  * id or its address, and only what its public page shows. Everything else
- * reads as empty, so the page's code needs no second path.
+ * reads as empty, so the page's code needs no second path. The one whitelist
+ * for every way in: the visitor's lists and the public named queries
+ * (`queries.ts`) are both made of `publicRows` and nothing else.
  *
  * A championship's id is random and long, so holding the link is the
  * permission, as with a shared document; an address is chosen to be said

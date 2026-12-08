@@ -1,7 +1,10 @@
 import {
   ApiError,
+  CommandPreview,
   actorHeader,
   apiPaths,
+  dryRunParam,
+  queryOutput,
   fileNameHeader,
   photoPixels,
   requestIdHeader,
@@ -19,6 +22,9 @@ import {
   type PlayerId,
   type CommandInput,
   type CommandName,
+  type QueryResult,
+  type QueryInput,
+  type QueryName,
   type ResourceName,
   type Row,
 } from '@repo/domain'
@@ -124,11 +130,9 @@ async function failure(response: Response): Promise<ApiRequestError> {
       )
 }
 
-/** The typed client for the contract in @repo/domain. The only way the UI reaches the API. */
-export function createApiClient(options: ApiClientOptions): ApiClient {
+function sender(options: ApiClientOptions): (path: string, init: RequestInit) => Promise<Response> {
   const baseUrl = options.baseUrl ?? ''
-
-  async function send(path: string, init: RequestInit): Promise<Response> {
+  return async function send(path, init) {
     const doFetch = options.fetch ?? fetch
     try {
       return await doFetch(baseUrl + path, init)
@@ -141,6 +145,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       )
     }
   }
+}
+
+/** The typed client for the contract in @repo/domain. The only way the UI reaches the API. */
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const baseUrl = options.baseUrl ?? ''
+  const send = sender(options)
 
   return {
     async list(resource) {
@@ -224,5 +234,65 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
 
     mediaUrl: (id) => baseUrl + apiPaths.mediaFile(id),
+  }
+}
+
+/**
+ * Named queries and dry runs: what an agent or another program reads and
+ * checks with. Apart from `createApiClient` so the app, which reads through
+ * its live collections, does not load every query's schema.
+ */
+export type QueryClient = {
+  /** Run a command under the same rules and store nothing: whether it would be accepted, and what it would change. */
+  preview: <Name extends CommandName>(
+    name: Name,
+    input: CommandInput<Name>,
+    options?: CommandOptions,
+  ) => Promise<CommandPreview>
+  /** A named query, answered as the actor may see it. */
+  query: <Name extends QueryName>(name: Name, input: QueryInput<Name>) => Promise<QueryResult<Name>>
+}
+
+export function createQueryClient(options: ApiClientOptions): QueryClient {
+  const send = sender(options)
+  return {
+    async preview(name, input, overrides) {
+      const actor = overrides?.actor === undefined ? options.actor() : overrides.actor
+      const response = await send(`${apiPaths.command(name)}?${dryRunParam}=1`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(actor === undefined || actor === null ? {} : { [actorHeader]: actor }),
+        },
+        body: JSON.stringify({
+          commandId: overrides?.commandId ?? options.newCommandId(),
+          input,
+        }),
+      })
+      if (!response.ok) throw await failure(response)
+      const body = CommandPreview.safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `The dry run of ${name} does not match the contract`)
+      }
+      return body.data
+    },
+
+    async query(name, input) {
+      const actor = options.actor()
+      const response = await send(apiPaths.query(name), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        },
+        body: JSON.stringify({ input }),
+      })
+      if (!response.ok) throw await failure(response)
+      const body = z.object({ result: queryOutput(name) }).safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `The answer to ${name} does not match the contract`)
+      }
+      return body.data.result
+    },
   }
 }

@@ -1,20 +1,23 @@
 import {
   ApiError,
+  confirmationHeader,
+  dryRunParam,
   fileNameHeader,
+  isPublicResource,
+  publicRows,
   type ApiErrorCode,
   type ResourceName,
   type Row,
 } from '@repo/domain'
-import { type ApiResponse, type StoredFile } from '@repo/mocks'
+import { type ApiResponse, type QueryResponse, type StoredFile } from '@repo/mocks'
 import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@/lib/data/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
-import { isPublicResource, publicRows } from './public-view'
-import { actorOf } from './session'
+import { callerOf } from './channel'
 import { NotConfigured, database } from './sql'
-import { Importing, Outdated, changesSince, execute, read, readFile, upload } from './store'
+import { Importing, Outdated, changesSince, read, readFile, upload } from './store'
 
 /*
  * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
@@ -37,7 +40,10 @@ function refusal(status: number, code: ApiErrorCode, message: string): Response 
   return json(status, { error: { code, message } })
 }
 
-function toResponse(response: ApiResponse, headers: Record<string, string> = {}): Response {
+function toResponse(
+  response: ApiResponse | QueryResponse,
+  headers: Record<string, string> = {},
+): Response {
   if (response.status === 204) return new Response(null, { status: 204, headers: noStore })
   if (response.status >= 400) {
     const refused = ApiError.safeParse(response.body)
@@ -90,6 +96,19 @@ function fileResponse(file: StoredFile, request: Request, ranged: boolean): Resp
   })
 }
 
+/** Over the caller's minute (`limit.ts`): a 429 to answer, else undefined. */
+async function limited(request: Request, actor: string | null): Promise<Response | undefined> {
+  const { overLimit } = await import('./limit')
+  const seconds = await overLimit(request, actor)
+  if (seconds === null) return undefined
+  note({ outcome: 'limited' })
+  return json(
+    429,
+    { error: { code: 'conflict', message: `Too many requests: retry in ${String(seconds)} s` } },
+    { 'retry-after': String(seconds) },
+  )
+}
+
 const Envelope = z.object({ commandId: z.string() })
 
 async function answer(request: Request): Promise<Response> {
@@ -98,7 +117,7 @@ async function answer(request: Request): Promise<Response> {
     .replace(/^\/api\/v1\//, '')
     .split('/')
     .map(decodeURIComponent)
-  const actor = await actorOf(request)
+  const { actor, channel } = await callerOf(request)
   const origin = request.headers.get(clientHeader)
   /* Only someone without a session is a visitor: a signed-in player reads as themself. */
   const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
@@ -106,6 +125,8 @@ async function answer(request: Request): Promise<Response> {
   note({
     actor,
     caller: actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous',
+    channel: channel.kind,
+    ...(channel.kind === 'agent' ? { client: channel.client } : {}),
   })
 
   if (first === 'telemetry' && second === undefined && method === 'POST') {
@@ -142,11 +163,39 @@ async function answer(request: Request): Promise<Response> {
       body = undefined
     }
     const envelope = Envelope.safeParse(body)
+    const { applyCommand, dryRun } = await import('./agent')
+    if (url.searchParams.get(dryRunParam) === '1') {
+      /* Stores nothing, so not durable. */
+      note({ command: second, dryRun: true })
+      const wait = await limited(request, actor)
+      if (wait !== undefined) return wait
+      return json(200, await dryRun(second, body, actor))
+    }
     note({ command: second, durable: true })
     if (envelope.success) note({ commandId: envelope.data.commandId.slice(0, 100) })
-    return toResponse(
-      await execute(second, body, actor, origin, envelope.success ? envelope.data.commandId : ''),
-    )
+    const confirmation = request.headers.get(confirmationHeader) ?? undefined
+    return toResponse(await applyCommand(second, body, actor, origin, channel, confirmation))
+  }
+
+  if (first === 'queries' && second !== undefined && (method === 'GET' || method === 'POST')) {
+    note({ query: second })
+    const wait = await limited(request, actor)
+    if (wait !== undefined) return wait
+    let input: unknown
+    try {
+      if (method === 'GET') {
+        const given = url.searchParams.get('input')
+        input = given === null ? undefined : JSON.parse(given)
+      } else {
+        const body: unknown = await request.json()
+        input =
+          typeof body === 'object' && body !== null && 'input' in body ? body.input : undefined
+      }
+    } catch {
+      return refusal(400, 'invalid', 'The input is not JSON')
+    }
+    const { runQuery } = await import('./agent')
+    return toResponse(await runQuery(second, input, actor))
   }
 
   if ((first === 'files' || first === 'photos' || first === 'media') && second !== undefined) {

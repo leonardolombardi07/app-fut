@@ -1,5 +1,14 @@
-import { randomUUID } from 'node:crypto'
-import { resourceNames, resources, rowKey, type ResourceName, type Row } from '@repo/domain'
+import { createHash, randomUUID } from 'node:crypto'
+import {
+  LedgerEntry,
+  positions,
+  resourceNames,
+  resources,
+  rowKey,
+  type ApiError,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
 import type * as Mocks from '@repo/mocks'
 import {
   type ApiResponse,
@@ -8,6 +17,7 @@ import {
   type MockBackend,
   type StoredFile,
 } from '@repo/mocks'
+import { type Channel } from './channel'
 import { currentRequest, elapsed, note, noteLockWait } from './context'
 import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
@@ -296,6 +306,135 @@ function changesOf(copy: Tables): Change[] {
   return changes
 }
 
+/** What a command changes in one resource, as counts. */
+export type ResourceEffect = {
+  resource: ResourceName
+  created: number
+  changed: number
+  removed: number
+}
+
+/** What a command does to the caixa: the entries it adds and whose position moves, in centavos. */
+export type MoneyEffect = {
+  groupId: string
+  entries: { id: string; kind: LedgerEntry['kind']; amount: number | null }[]
+  /** Positive owes more, negative is owed more; `pot` is the group's cash. Only who moves. */
+  positions: { party: string; before: number; after: number; change: number }[]
+}
+
+/** What a command changes, or would change: never a row's content. */
+export type Effect = {
+  resources: ResourceEffect[]
+  rows: number
+  /** Things put out of sight (a pelada, a championship, a group, a venue) or brought back. */
+  deleted: number
+  restored: number
+  money: MoneyEffect[]
+  /** Ids the server makes for it. */
+  ids: number
+}
+
+function ledgerOf(table: Map<string, unknown> | undefined, groupId: string): LedgerEntry[] {
+  const entries: LedgerEntry[] = []
+  for (const row of table?.values() ?? []) {
+    const entry = LedgerEntry.safeParse(row)
+    if (entry.success && entry.data.groupId === groupId) entries.push(entry.data)
+  }
+  return entries
+}
+
+/** The caixa before and after, group by group, through the domain's own projection. */
+function moneyOf(changes: readonly Change[], copy: Tables): MoneyEffect[] {
+  const added = new Map<string, MoneyEffect['entries']>()
+  for (const change of changes) {
+    if (change.resource !== 'ledger' || change.data === null) continue
+    const entry = LedgerEntry.safeParse(JSON.parse(change.data))
+    if (!entry.success) continue
+    const { id, kind, groupId } = entry.data
+    const amount = entry.data.kind === 'reversal' ? null : entry.data.amount
+    added.set(groupId, [...(added.get(groupId) ?? []), { id, kind, amount }])
+  }
+  return [...added].map(([groupId, entries]) => {
+    const before = positions(ledgerOf(cache.rows.get('ledger'), groupId))
+    const after = positions(ledgerOf(copy.get('ledger'), groupId))
+    const parties = [...new Set([...before.keys(), ...after.keys()])].sort()
+    return {
+      groupId,
+      entries,
+      positions: parties
+        .map((party) => {
+          const was = before.get(party) ?? 0
+          const is = after.get(party) ?? 0
+          return { party, before: was, after: is, change: is - was }
+        })
+        .filter((position) => position.change !== 0),
+    }
+  })
+}
+
+/** Counts per resource, the tombstones, and the money: what `changes` amount to. */
+function effectOf(changes: readonly Change[], copy: Tables, ids: number): Effect {
+  const byResource = new Map<ResourceName, ResourceEffect>()
+  let deleted = 0
+  let restored = 0
+  let rows = 0
+  for (const change of changes) {
+    const existed = cache.json.get(change.resource)?.has(change.key) === true
+    if (change.resource === deletedTable) {
+      if (change.data === null) restored += 1
+      else if (!existed) deleted += 1
+      continue
+    }
+    if (!isResource(change.resource)) continue
+    rows += 1
+    const counts = byResource.get(change.resource) ?? {
+      resource: change.resource,
+      created: 0,
+      changed: 0,
+      removed: 0,
+    }
+    if (change.data === null) counts.removed += 1
+    else if (existed) counts.changed += 1
+    else counts.created += 1
+    byResource.set(change.resource, counts)
+  }
+  return {
+    resources: [...byResource.values()].sort((a, b) => a.resource.localeCompare(b.resource)),
+    rows,
+    deleted,
+    restored,
+    money: moneyOf(changes, copy),
+    ids,
+  }
+}
+
+/**
+ * What of an effect a confirmation stands for: the counts and the amounts,
+ * never an id or an instant, which differ between the dry run and the write.
+ * Two runs of one command against the same rows give the same digest.
+ */
+export function effectDigest(effect: Effect): string {
+  const said = {
+    resources: effect.resources,
+    deleted: effect.deleted,
+    restored: effect.restored,
+    money: effect.money.map((money) => ({
+      groupId: money.groupId,
+      entries: money.entries.map((entry) => [entry.kind, entry.amount]),
+      changes: money.positions.map((position) => [position.party, position.change]),
+    })),
+  }
+  return createHash('sha256').update(JSON.stringify(said)).digest('base64url')
+}
+
+/** Raised instead of applying a confirmed command whose effect is no longer the one confirmed. */
+export class EffectChanged extends Error {
+  constructor() {
+    super('What this command would change is no longer what was confirmed')
+    this.name = 'EffectChanged'
+  }
+}
+
 function bytesOf(encoded: string): ArrayBuffer {
   const buffer = Buffer.from(encoded, 'base64')
   const bytes = new ArrayBuffer(buffer.byteLength)
@@ -336,7 +475,14 @@ async function rules(): Promise<typeof Mocks> {
 export const writeLock = 734_211
 
 /** A command as it arrived, for the log. */
-export type Arrival = { commandId: string; name: string; actor: string | null; body: string }
+export type Arrival = {
+  commandId: string
+  name: string
+  actor: string | null
+  body: string
+  /** Through what it came: the web app, the operator, or an agent and which (`channel.ts`). */
+  channel: Channel
+}
 
 /** How a write differs from a command arriving now. */
 type WriteOptions = {
@@ -349,10 +495,34 @@ type WriteOptions = {
    * for it then, and the epoch of the store that log was read from.
    */
   replay?: { at: Date; minted: readonly string[]; lostEpoch: string }
+  /**
+   * Run it and store nothing: no row, no `seq`, no change feed entry, no log
+   * line, and the command id stays unused. The answer says what it would do.
+   */
+  dryRun?: true
+  /**
+   * A confirmed command: the digest of the effect that was confirmed. Its
+   * command id applies once, like any other (a repeat is acknowledged and
+   * changes nothing); another effect stores nothing (`EffectChanged`).
+   * Decided here, under the lock.
+   */
+  confirmed?: { effect: string }
 }
 
 /** What a write did. `seq` is 0 when nothing was stored. */
-type Written = { response: ApiResponse; seq: number; rows: number; skipped: boolean; made: number }
+type Written = {
+  response: ApiResponse
+  seq: number
+  rows: number
+  skipped: boolean
+  made: number
+  /** The command id was applied before: nothing ran. */
+  repeated: boolean
+  /** What it changed, or for a dry run would change. Absent for a refusal. */
+  effect: Effect | undefined
+  /** How far the store had got when this ran. */
+  head: number
+}
 
 /**
  * Run `work` as the only writer, on a private copy, and store what it changed.
@@ -367,19 +537,28 @@ async function write(
     publish: (names: readonly ResourceName[]) => void,
   ) => ApiResponse | Promise<ApiResponse>,
 ): Promise<Written> {
-  const { arrival, upgrade, replay } = options
+  const { arrival, upgrade, replay, dryRun, confirmed } = options
   const { createMockBackend } = await rules()
   /* Read once, here: what runs inside the driver's callbacks may not see it. */
   const request = currentRequest()
   /* Waiting counts both the line of this instance's requests and the lock across instances. */
   const asked = performance.now()
   /* What this write stored: told only once it committed, so a rolled-back write reports none. */
-  const stored = { seq: 0, rows: 0, skipped: false, made: 0 }
+  const stored: Omit<Written, 'response'> = {
+    seq: 0,
+    rows: 0,
+    skipped: false,
+    made: 0,
+    repeated: false,
+    effect: undefined,
+    head: 0,
+  }
   const response = await exclusive(() =>
     database().transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
       noteLockWait(performance.now() - asked)
       const head = await catchUp(tx)
+      stored.head = cache.seq
       /* Under the lock: no other build can raise the shape between this check and the write. */
       if (head.shape > rowShape.reads) throw new Outdated(head.shape)
       if (head.importing !== null) throw new Importing()
@@ -407,6 +586,7 @@ async function write(
       const db = dbOver(copy)
       /* A command id applied before asks for no ids and changes nothing: it is not a mismatch. */
       const repeated = arrival !== undefined && db.wasProcessed(arrival.commandId)
+      stored.repeated = repeated
       const changed = new Set<ResourceName>()
       const minted: string[] = []
       const at = replay?.at ?? new Date()
@@ -440,6 +620,21 @@ async function write(
         )
       }
       const changes = changesOf(copy)
+      stored.effect = effectOf(changes, copy, minted.length)
+      /* A dry run ends here: every check ran, the rows are valid, and no statement wrote. */
+      if (dryRun) return response
+      /*
+       * A confirmed command whose id was applied already changes nothing and is
+       * answered as any retry is (applied): a model whose answer was lost must
+       * not be pushed to dry-run again under a new id and pay twice.
+       */
+      if (
+        confirmed !== undefined &&
+        !repeated &&
+        effectDigest(stored.effect) !== confirmed.effect
+      ) {
+        throw new EffectChanged()
+      }
       if (changes.length === 0) {
         if (upgrade !== undefined) {
           await tx.query('INSERT INTO store_upgrades (name) VALUES ($1)', [upgrade])
@@ -476,8 +671,8 @@ async function write(
       if (arrival) {
         await tx.query(
           `INSERT INTO store_commands
-             (seq, command_id, name, actor, at, body, minted, request_id, duration_ms)
-           VALUES ($1::bigint, $2, $3, $4, $5::timestamptz, $6, $7, $8, $9::integer)`,
+             (seq, command_id, name, actor, at, body, minted, request_id, duration_ms, channel, client)
+           VALUES ($1::bigint, $2, $3, $4, $5::timestamptz, $6, $7, $8, $9::integer, $10, $11)`,
           [
             seq,
             arrival.commandId,
@@ -489,6 +684,8 @@ async function write(
             request?.requestId ?? null,
             /* Until it was stored: the commit and the answer come after. */
             request === undefined ? null : elapsed(request),
+            arrival.channel.kind,
+            arrival.channel.kind === 'agent' ? arrival.channel.client.slice(0, 100) : null,
           ],
         )
       }
@@ -505,6 +702,55 @@ async function write(
   return { response, ...stored }
 }
 
+/** What asking for a command without applying it answers. */
+export type Preview =
+  | {
+      accepted: true
+      /** The command id was applied before: sending it again changes nothing. */
+      alreadyApplied: boolean
+      effect: Effect
+      /** How far the store had got: the dry run is of the rows at that point. */
+      seq: number
+    }
+  | { accepted: false; status: number; error: ApiError['error']; seq: number }
+
+/**
+ * A command asked for and not applied: it waits its turn like any write, runs
+ * under the same lock and rules against the rows as they are, and stores
+ * nothing. The command id is not used up: the same one applies it afterwards.
+ */
+export async function preview(
+  name: string,
+  body: unknown,
+  actor: string | null,
+  commandId: string,
+): Promise<Preview> {
+  const written = await write(
+    null,
+    {
+      dryRun: true,
+      arrival: { commandId, name, actor, body: '', channel: { kind: 'web' } },
+    },
+    (backend) => backend.execute(name, body, actor),
+  )
+  const { response } = written
+  if (response.status === 204) {
+    return {
+      accepted: true,
+      alreadyApplied: written.repeated,
+      effect: written.effect ?? effectOf([], new Map(), 0),
+      seq: written.head,
+    }
+  }
+  if (response.status === 200) throw new Error('A command answered with rows')
+  return {
+    accepted: false,
+    status: response.status,
+    error: response.body.error,
+    seq: written.head,
+  }
+}
+
 /** `POST /api/v1/commands/{name}`: the prototype's handler, stored for real. */
 export async function execute(
   name: string,
@@ -512,10 +758,16 @@ export async function execute(
   actor: string | null,
   origin: string | null,
   commandId: string,
+  channel: Channel,
+  /** For a confirmed command: the digest of the effect that was confirmed. */
+  confirmed?: { effect: string },
 ): Promise<ApiResponse> {
   const written = await write(
     origin,
-    { arrival: { commandId, name, actor, body: JSON.stringify(body) } },
+    {
+      arrival: { commandId, name, actor, body: JSON.stringify(body), channel },
+      ...(confirmed === undefined ? {} : { confirmed }),
+    },
     (backend) => backend.execute(name, body, actor),
   )
   return written.response
@@ -578,6 +830,8 @@ export type Logged = {
   at: Date
   body: unknown
   minted: readonly string[]
+  /** Through what it first came, when the log says: an older log does not. */
+  channel?: Channel
 }
 
 /**
@@ -600,6 +854,8 @@ export async function replay(
         name: logged.name,
         actor: logged.actor,
         body: JSON.stringify(logged.body),
+        /* It is the same command, sent again: it keeps the channel it came through. */
+        channel: logged.channel ?? { kind: 'operator' },
       },
       replay: { at: logged.at, minted: logged.minted, lostEpoch: logged.lostEpoch },
     },
