@@ -54,6 +54,7 @@ import {
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { tieSettledBy } from '@/lib/competition/tie-of'
+import { gameRoundText } from '@/lib/competition/round-name'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, versus } from '@/lib/punctuation'
@@ -316,9 +317,7 @@ function Game({
   const when = match.scheduledAt === undefined ? undefined : format.shortDay(match.scheduledAt)
   const kicker = [
     stage?.name,
-    match.context.kind === 'competition'
-      ? intl.formatMessage({ id: 'competition.round' }, { round: match.context.round })
-      : undefined,
+    gameRoundText(intl, table, match),
   ]
     .filter(Boolean)
     .join(dot)

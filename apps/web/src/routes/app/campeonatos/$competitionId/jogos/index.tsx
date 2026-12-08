@@ -44,6 +44,8 @@ import { GameMenu, useGameSheets } from '../-shared/game-menu'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { TeamMark } from '../-shared/team-mark'
+import { gameRoundName, roundKey, roundText } from '@/lib/competition/round-name'
+import { dot } from '@/lib/punctuation'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
   head: () => pageHead({ title: 'meta.competition.games.title' }),
@@ -113,20 +115,23 @@ function Games({ championship, manages }: { championship: Championship; manages:
   /* Stage, then group, then round. */
   const sections = new Map<
     string,
-    { title: string; stageId: StageId; round: number; games: Match[] }
+    { title: string; stageId: StageId; round: number; key: string; games: Match[] }
   >()
   for (const match of filtered) {
     if (match.context.kind !== 'competition') continue
     const { stageId: stage, round } = match.context
     const name = competition.stages.find((row) => row.id === stage)?.name ?? ''
-    const key = `${stage}/${String(round)}`
+    /* A knockout round is called by its name ("Mata-mata · Final"), a table's by its number. */
+    const roundName = gameRoundName(view, match)
+    const part = roundKey(roundName, round)
+    const key = `${stage}/${part}`
     const title = [
       competition.stages.length > 1 ? name : undefined,
-      intl.formatMessage({ id: 'competition.round' }, { round }),
+      roundName === undefined ? undefined : roundText(intl, roundName),
     ]
       .filter(Boolean)
-      .join(' · ')
-    const section = sections.get(key) ?? { title, stageId: stage, round, games: [] }
+      .join(dot)
+    const section = sections.get(key) ?? { title, stageId: stage, round, key: part, games: [] }
     section.games.push(match)
     sections.set(key, section)
   }
@@ -228,7 +233,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
       ) : (
         [...sections.values()].map((section) => (
           <section
-            key={`${section.stageId}/${String(section.round)}`}
+            key={`${section.stageId}/${section.key}`}
             className="flex flex-col gap-2"
           >
             <div className="flex items-center gap-2">
@@ -358,7 +363,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
                 round={rescheduling.round}
               />
               <AutoScheduleSheet
-                key={`${rescheduling.round.stageId}/${String(rescheduling.round.round)}`}
+                key={`${rescheduling.round.stageId}/${rescheduling.round.key}`}
                 open={rescheduling.open && rescheduling.how === 'auto'}
                 onOpenChange={(open) => {
                   setRescheduling({ ...rescheduling, open })

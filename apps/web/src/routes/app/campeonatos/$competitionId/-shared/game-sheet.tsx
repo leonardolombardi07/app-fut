@@ -21,6 +21,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { discardMatch, planGames, recordWalkover, restoreGame } from '@/lib/data'
 import { tieSettledBy } from '@/lib/competition/tie-of'
+import { gameRoundText } from '@/lib/competition/round-name'
 import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { type Championship } from '@/lib/competition/use-championship'
 import { usePlayers } from '@/lib/data'
@@ -123,7 +124,7 @@ function GameBody({ championship, match }: { championship: Championship; match: 
         {match.context.kind === 'competition' ? (
           <span>
             {dot}
-            <FormattedMessage id="competition.round" values={{ round: match.context.round }} />
+            {gameRoundText(intl, championship.view, match)}
           </span>
         ) : null}
         <span className="ml-auto flex gap-1">

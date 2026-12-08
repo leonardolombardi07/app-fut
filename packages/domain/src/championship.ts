@@ -3,6 +3,7 @@ import {
   isManualStage,
   standingRulings,
   withdrawalsOf,
+  type BracketStage,
   type Competition,
   type DoubleEliminationStage,
   type Entry,
@@ -540,10 +541,10 @@ function shuffled<T>(items: readonly T[], next: () => number): T[] {
 }
 
 /** Teams in the order a stage places them: as they entered, or drawn within pots of `pot`. */
-export function seeded(teamIds: readonly TeamId[], seeding: Seeding, pot: number): TeamId[] {
+export function seeded<T>(teamIds: readonly T[], seeding: Seeding, pot: number): T[] {
   if (seeding.kind === 'order') return [...teamIds]
   const next = random(seeding.seed)
-  const result: TeamId[] = []
+  const result: T[] = []
   for (let start = 0; start < teamIds.length; start += pot) {
     result.push(...shuffled(teamIds.slice(start, start + pot), next))
   }
@@ -961,6 +962,349 @@ export function doubleEliminationOf(
     champion = second.winner
   }
   return { upper, lower, final, champion }
+}
+
+/* ------------------------------- Round names ------------------------------ */
+
+/** A knockout round, named by how many teams are left in it. */
+export type KnockoutRoundKey = 'final' | 'semifinal' | 'quarterfinal' | 'roundOf16' | 'roundOf32'
+
+/**
+ * What a round of games is called. A table stage counts its rounds; a bracket
+ * calls each round what it is ("Final", "Quartas de final"), so nobody reads
+ * "Rodada 1" for a semifinal.
+ */
+export type RoundName =
+  | { kind: 'round'; round: number }
+  | { kind: 'knockout'; key: KnockoutRoundKey }
+  /** The game between the two losing semifinalists. */
+  | { kind: 'third' }
+  /** A play-off cut short of its final, into a later stage: its rounds are counted. */
+  | { kind: 'playoff'; round: number; rounds: number }
+  /** A double elimination's upper bracket; `key` is missing past 32 teams. */
+  | { kind: 'upper'; key: KnockoutRoundKey | undefined; round: number }
+  | { kind: 'lower'; round: number }
+  | { kind: 'grandFinal'; replay: boolean }
+
+const byTeamsLeft: ReadonlyMap<number, KnockoutRoundKey> = new Map([
+  [2, 'final'],
+  [4, 'semifinal'],
+  [8, 'quarterfinal'],
+  [16, 'roundOf16'],
+  [32, 'roundOf32'],
+])
+
+/**
+ * The name of a round of a stage, from how many teams the stage has (its
+ * entrants, or the places that will feed it) and where the game sits: its
+ * round, its tie (the third-place game shares the final's round, at tie 1) and
+ * its part of a double elimination. The one place a round is named.
+ */
+export function roundNameOf(
+  stage: Stage,
+  teams: number,
+  place: { round: number; tie?: number | undefined; bracket?: Bracket | undefined },
+): RoundName {
+  const { round } = place
+  switch (stage.kind) {
+    case 'league':
+    case 'groups':
+    case 'swiss':
+      return { kind: 'round', round }
+    case 'knockout': {
+      const size = bracketSize(teams)
+      const total = Math.log2(size)
+      const playing = Math.min(stage.rounds ?? total, total)
+      if (playing < total) return { kind: 'playoff', round, rounds: playing }
+      if (round === total && place.tie === 1 && stage.thirdPlace && total >= 2) {
+        return { kind: 'third' }
+      }
+      const key = byTeamsLeft.get(size / 2 ** (round - 1))
+      return key === undefined ? { kind: 'round', round } : { kind: 'knockout', key }
+    }
+    case 'doubleElimination':
+      switch (place.bracket) {
+        case 'lower':
+          return { kind: 'lower', round }
+        case 'final':
+          return { kind: 'grandFinal', replay: round > 1 }
+        case 'upper':
+        case undefined:
+          return {
+            kind: 'upper',
+            key: byTeamsLeft.get(bracketSize(teams) / 2 ** (round - 1)),
+            round,
+          }
+      }
+  }
+}
+
+/* ------------------------------ Bracket flow ------------------------------ */
+
+/** Where one of a stage's teams comes from, before anyone knows who it is. */
+export type EntrySlot =
+  | { kind: 'registered'; teamId: TeamId }
+  /** A place of a single table. */
+  | { kind: 'place'; stageId: StageId; place: number }
+  /** A place of one group, 0-based. */
+  | { kind: 'groupPlace'; stageId: StageId; group: number; place: number }
+  /** The `rank`-th best of the teams that finished at `place` in their group. */
+  | { kind: 'bestOfPlace'; stageId: StageId; place: number; rank: number }
+  /** The winner of a tie of a knockout stage's last round played. */
+  | { kind: 'winner'; stageId: StageId; tie: number }
+
+/** How many ties a knockout's last round played has, for `count` teams. */
+function lastRoundTies(stage: Stage, count: number): number {
+  if (stage.kind !== 'knockout' && stage.kind !== 'doubleElimination') return 0
+  if (count < 2) return 0
+  const size = bracketSize(count)
+  const total = Math.log2(size)
+  const playing = stage.kind === 'knockout' ? Math.min(stage.rounds ?? total, total) : total
+  return size / 2 ** playing
+}
+
+/**
+ * The places that feed a stage, in the order its entries name them: what a
+ * bracket can show before the stages before it are over ("1o do Grupo A").
+ * Withdrawals are not foreseen: once the teams are known, they are shown.
+ */
+export function entrySlotsOf(competition: Competition, stage: Stage, depth = 0): EntrySlot[] {
+  const slots: EntrySlot[] = []
+  for (const entry of stage.entries) {
+    if (entry.kind === 'registered') {
+      slots.push(
+        ...competition.teams.map((team): EntrySlot => ({ kind: 'registered', teamId: team.id })),
+      )
+      continue
+    }
+    const source = competition.stages.find((row) => row.id === entry.stageId)
+    if (source === undefined) continue
+    switch (entry.kind) {
+      case 'table':
+        for (let place = entry.from; place <= entry.to; place++) {
+          slots.push({ kind: 'place', stageId: entry.stageId, place })
+        }
+        break
+      case 'groupPlaces': {
+        const groups = source.kind === 'groups' ? source.groupCount : 1
+        for (const place of [...entry.places].sort((a, b) => a - b)) {
+          for (let group = 0; group < groups; group++) {
+            slots.push(
+              groups === 1
+                ? { kind: 'place', stageId: entry.stageId, place }
+                : { kind: 'groupPlace', stageId: entry.stageId, group, place },
+            )
+          }
+        }
+        break
+      }
+      case 'bestOfPlace':
+        for (let rank = 1; rank <= entry.count; rank++) {
+          slots.push({ kind: 'bestOfPlace', stageId: entry.stageId, place: entry.place, rank })
+        }
+        break
+      case 'winners': {
+        /* Stages only take from earlier ones; the depth guards a malformed format. */
+        const fed = depth > 8 ? 0 : entrySlotsOf(competition, source, depth + 1).length
+        for (let tie = 0; tie < lastRoundTies(source, fed); tie++) {
+          slots.push({ kind: 'winner', stageId: entry.stageId, tie })
+        }
+        break
+      }
+    }
+  }
+  return slots
+}
+
+/** The part of a bracket a tie is in: a knockout's, or one of a double elimination's three. */
+export type TiePart = 'knockout' | Bracket
+
+export type TieRef = { part: TiePart; round: number; index: number }
+
+/** Who fills one side of a tie. */
+export type SideSource =
+  | { kind: 'entry'; slot: EntrySlot }
+  | { kind: 'winner'; of: TieRef }
+  | { kind: 'loser'; of: TieRef }
+  /** Nobody: the other side goes through. */
+  | { kind: 'bye' }
+
+/** A tie as the format draws it, whoever ends up in it. */
+export type PlannedTie = TieRef & {
+  third: boolean
+  sides: readonly [SideSource, SideSource]
+  /** Where its winner and its loser play next in this stage. */
+  next: { winner?: TieRef; loser?: TieRef }
+}
+
+export type BracketPlan = {
+  /** The parts in order; a knockout has one. Each part's rounds, in order. */
+  parts: { part: TiePart; rounds: PlannedTie[][] }[]
+}
+
+function tieKey(ref: TieRef): string {
+  return `${ref.part}/${String(ref.round)}/${String(ref.index)}`
+}
+
+/**
+ * The shape of a bracket for `slots` teams, the same way `bracketOf` and
+ * `doubleEliminationOf` build it: which place meets which in the first round,
+ * and which tie each winner and loser goes on to. A tie that plays a grand
+ * final again is in it when `replay` says it is due.
+ */
+export function bracketPlanOf(
+  stage: BracketStage,
+  slots: readonly EntrySlot[],
+  options: { replay?: boolean } = {},
+): BracketPlan {
+  if (slots.length < 2) return { parts: [] }
+  const size = bracketSize(slots.length)
+  const total = Math.log2(size)
+  const order = seedOrder(size)
+  const seeds = seeded(slots, stage.seeding, size)
+  const upperPart: TiePart = stage.kind === 'knockout' ? 'knockout' : 'upper'
+  const playing = stage.kind === 'knockout' ? Math.min(stage.rounds ?? total, total) : total
+
+  function entry(position: number | undefined): SideSource {
+    const slot = position === undefined ? undefined : seeds[position]
+    return slot === undefined ? { kind: 'bye' } : { kind: 'entry', slot }
+  }
+  function tie(
+    part: TiePart,
+    round: number,
+    index: number,
+    sides: readonly [SideSource, SideSource],
+    third = false,
+  ): PlannedTie {
+    return { part, round, index, third, sides, next: {} }
+  }
+
+  const upper: PlannedTie[][] = []
+  for (let round = 1; round <= playing; round++) {
+    const count = size / 2 ** round
+    const current: PlannedTie[] = []
+    for (let index = 0; index < count; index++) {
+      current.push(
+        tie(
+          upperPart,
+          round,
+          index,
+          round === 1
+            ? [entry(order[index * 2]), entry(order[index * 2 + 1])]
+            : [
+                { kind: 'winner', of: { part: upperPart, round: round - 1, index: index * 2 } },
+                { kind: 'winner', of: { part: upperPart, round: round - 1, index: index * 2 + 1 } },
+              ],
+        ),
+      )
+    }
+    const isFinal = round === total && playing === total
+    if (stage.kind === 'knockout' && isFinal && stage.thirdPlace && total >= 2) {
+      current.push(
+        tie(
+          upperPart,
+          round,
+          1,
+          [
+            { kind: 'loser', of: { part: upperPart, round: round - 1, index: 0 } },
+            { kind: 'loser', of: { part: upperPart, round: round - 1, index: 1 } },
+          ],
+          true,
+        ),
+      )
+    }
+    upper.push(current)
+  }
+  const parts: BracketPlan['parts'] = [{ part: upperPart, rounds: upper }]
+
+  if (stage.kind === 'doubleElimination') {
+    const lower: PlannedTie[][] = []
+    const levels = upper.length
+    if (levels >= 2) {
+      let round = 1
+      let current = Array.from({ length: (upper[0]?.length ?? 0) / 2 }, (_, index) =>
+        tie('lower', round, index, [
+          { kind: 'loser', of: { part: 'upper', round: 1, index: index * 2 } },
+          { kind: 'loser', of: { part: 'upper', round: 1, index: index * 2 + 1 } },
+        ]),
+      )
+      lower.push(current)
+      for (let level = 1; level < levels; level++) {
+        round += 1
+        const dropping = upper[level]?.length ?? 0
+        const from = current
+        const thisRound = round
+        current = from.map((_, index) =>
+          tie('lower', thisRound, index, [
+            { kind: 'winner', of: { part: 'lower', round: thisRound - 1, index } },
+            {
+              kind: 'loser',
+              of: {
+                part: 'upper',
+                round: level + 1,
+                index: level % 2 === 1 ? dropping - 1 - index : index,
+              },
+            },
+          ]),
+        )
+        lower.push(current)
+        if (level < levels - 1) {
+          round += 1
+          const pairRound = round
+          current = Array.from({ length: Math.ceil(current.length / 2) }, (_, index) =>
+            tie('lower', pairRound, index, [
+              { kind: 'winner', of: { part: 'lower', round: pairRound - 1, index: index * 2 } },
+              { kind: 'winner', of: { part: 'lower', round: pairRound - 1, index: index * 2 + 1 } },
+            ]),
+          )
+          lower.push(current)
+        }
+      }
+    }
+    const top: TieRef = { part: 'upper', round: levels, index: 0 }
+    const lowerTop: SideSource =
+      levels >= 2
+        ? { kind: 'winner', of: { part: 'lower', round: lower.length, index: 0 } }
+        : { kind: 'loser', of: top }
+    const finals = [tie('final', 1, 0, [{ kind: 'winner', of: top }, lowerTop])]
+    if (options.replay === true) {
+      finals.push(tie('final', 2, 0, [{ kind: 'winner', of: top }, lowerTop]))
+    }
+    parts.push({ part: 'lower', rounds: lower }, { part: 'final', rounds: finals.map((row) => [row]) })
+  }
+
+  /* Each feed read backwards: where a tie's winner and loser go. */
+  const byKey = new Map(
+    parts.flatMap(({ rounds }) => rounds.flat()).map((row) => [tieKey(row), row] as const),
+  )
+  for (const planned of byKey.values()) {
+    /* The replay is fed by the same two as the first grand final: the first one is "next". */
+    if (planned.part === 'final' && planned.round > 1) continue
+    for (const side of planned.sides) {
+      if (side.kind !== 'winner' && side.kind !== 'loser') continue
+      const source = byKey.get(tieKey(side.of))
+      if (source === undefined) continue
+      const ref = { part: planned.part, round: planned.round, index: planned.index }
+      source.next = side.kind === 'winner' ? { ...source.next, winner: ref } : { ...source.next, loser: ref }
+    }
+  }
+  return { parts }
+}
+
+/**
+ * Who a stage sends on, as the later stages' entries name it: each later stage
+ * fed by this one, with the entries that read from it.
+ */
+export function stageDestinations(
+  stages: readonly Stage[],
+  stageId: StageId,
+): { stage: Stage; entries: Entry[] }[] {
+  return stages.flatMap((stage) => {
+    const entries = stage.entries.filter(
+      (entry) => entry.kind !== 'registered' && entry.stageId === stageId,
+    )
+    return entries.length === 0 ? [] : [{ stage, entries }]
+  })
 }
 
 /* ---------------------------------- Stages -------------------------------- */

@@ -32,6 +32,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { ClashText } from '@/lib/competition/clash-text'
+import { gameRoundText } from '@/lib/competition/round-name'
 import { type Championship } from '@/lib/competition/use-championship'
 import { changeSettings, planGames, useGroups, useNow } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -361,12 +362,7 @@ function AutoScheduleSheetContent({
                             </span>
                             <span className="truncate text-xs text-text-muted">
                               {[
-                                match.context.kind === 'competition'
-                                  ? intl.formatMessage(
-                                      { id: 'competition.round' },
-                                      { round: match.context.round },
-                                    )
-                                  : undefined,
+                                gameRoundText(intl, championship.view, match),
                                 courtName(placement.courtId),
                                 moved
                                   ? intl.formatMessage({ id: 'schedule.auto.moved' })
