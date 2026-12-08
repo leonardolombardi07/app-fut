@@ -466,6 +466,9 @@ export const pelada = {
 
   'play.assist.title': 'Assistência',
   'play.assist.none': 'Sem assistência',
+  'play.assist.screen': 'Quem deu a assistência?',
+  'play.assist.screen.of': 'Gol de {name} ({team})',
+  'play.assist.back': 'Voltar',
   'play.assist.done': 'Assistência de {name}',
   'play.over': 'Esta pelada já foi encerrada. Ainda dá para corrigir e completar os lances.',
   'wrap.finishBlocked': 'Termine a partida que está rolando antes de encerrar.',

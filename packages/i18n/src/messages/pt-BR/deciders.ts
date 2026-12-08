@@ -49,6 +49,7 @@ export const deciders = {
   'shootout.kick.saved': 'Defendeu o goleiro',
   'shootout.outcome': '{outcome, select, scored {Gol} saved {Defendido} other {Perdeu}}',
   'shootout.taker': 'Quem bateu?',
+  'shootout.taker.skip': 'Pular',
   'shootout.keeper': 'Goleiro: {name}',
   'shootout.keeper.none': 'Goleiro: não informado',
   'shootout.keeper.pick': 'Quem está no gol?',

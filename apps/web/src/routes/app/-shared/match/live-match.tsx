@@ -16,6 +16,7 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import {
+  ArrowLeft,
   ArrowLeftRight,
   ChevronDown,
   Pause,
@@ -61,10 +62,15 @@ import { LogEvent, type LogDraft } from './log-event'
 import { useMatchClock } from './match-clock'
 import { type TeamWrap } from './scoreboard'
 import { ScorerPicker } from './scorer-picker'
+import { PickScreen, usePhone } from './pick-screen'
 import { TeamMark } from '@/lib/team-mark'
 
+/**
+ * The goal just tapped, while its scorer and assist are asked. `eventId` is
+ * the goal as tapped: an amended goal is followed forward to its line today.
+ */
 type Pending = { eventId: MatchEventId; team: TeamSheet } & (
-  { step: 'scorer' } | { step: 'assist'; scorerId: TeamSheet['lineup']['bench'][number] }
+  { step: 'scorer'; scorerId?: PlayerId | undefined } | { step: 'assist'; scorerId: PlayerId }
 )
 
 /* The bar that follows the scroll is about this tall: the scoreboard counts as gone once it is that far up. */
@@ -194,6 +200,8 @@ export function LiveMatch({
   const reached = period === undefined && !shootout ? limit.reached : undefined
   const showsLimit = goalLimit !== undefined && (limit.target !== undefined || goalLimit.byRule)
   const [pending, setPending] = useState<Pending>()
+  /* On a phone the scorer and the assist are each the whole screen; wider, chips under the goals. */
+  const phone = usePhone()
   const [notice, setNotice] = useState('')
   const [carding, setCarding] = useState(false)
   const [lineupOf, setLineupOf] = useState<Side>()
@@ -209,6 +217,21 @@ export function LiveMatch({
     const members = squadOf(team.lineup)
     /* Score only, no lineup: anyone who may have played. */
     return members.length > 0 ? members : anyone
+  }
+
+  /* The assist is asked at once: the goal is followed forward, so nothing waits for the write. */
+  function pickScorer(goal: Pending, scorerId: PlayerId) {
+    buzz()
+    setNotice(intl.formatMessage({ id: 'play.scorer.done' }, { name: nameOf(squad, scorerId) }))
+    if (goal.scorerId !== scorerId) void amendGoal({ eventId: goal.eventId, scorerId })
+    setPending({ step: 'assist', eventId: goal.eventId, team: goal.team, scorerId })
+  }
+
+  function pickAssist(goal: Pending, assistId: PlayerId) {
+    buzz()
+    setNotice(intl.formatMessage({ id: 'play.assist.done' }, { name: nameOf(squad, assistId) }))
+    setPending(undefined)
+    void amendGoal({ eventId: goal.eventId, assistId })
   }
 
   function goal(team: TeamSheet) {
@@ -548,7 +571,7 @@ export function LiveMatch({
             ))}
           </div>
 
-          {pending?.step === 'scorer' ? (
+          {pending?.step === 'scorer' && !phone ? (
             <ScorerPicker
               step="scorer"
               squad={squad}
@@ -557,21 +580,11 @@ export function LiveMatch({
                 setPending(undefined)
               }}
               onPick={(scorerId) => {
-                buzz()
-                setNotice(
-                  intl.formatMessage({ id: 'play.scorer.done' }, { name: nameOf(squad, scorerId) }),
-                )
-                setPending(undefined)
-                const { team } = pending
-                void amendGoal({ eventId: pending.eventId, scorerId }).then((eventId) => {
-                  if (eventId === undefined) return
-                  /* Unless another goal was tapped meanwhile. */
-                  setPending((current) => current ?? { step: 'assist', eventId, team, scorerId })
-                })
+                pickScorer(pending, scorerId)
               }}
             />
           ) : null}
-          {pending?.step === 'assist' ? (
+          {pending?.step === 'assist' && !phone ? (
             <ScorerPicker
               step="assist"
               squad={squad}
@@ -580,13 +593,89 @@ export function LiveMatch({
                 setPending(undefined)
               }}
               onPick={(assistId) => {
-                buzz()
-                setNotice(
-                  intl.formatMessage({ id: 'play.assist.done' }, { name: nameOf(squad, assistId) }),
-                )
-                setPending(undefined)
-                void amendGoal({ eventId: pending.eventId, assistId })
+                pickAssist(pending, assistId)
               }}
+            />
+          ) : null}
+          {phone ? (
+            <PickScreen
+              open={pending !== undefined}
+              title={intl.formatMessage({
+                id: pending?.step === 'assist' ? 'play.assist.screen' : 'play.scorer.screen',
+              })}
+              description={
+                pending === undefined
+                  ? undefined
+                  : pending.step === 'assist'
+                    ? intl.formatMessage(
+                        { id: 'play.assist.screen.of' },
+                        { team: teamName(pending.team), name: nameOf(squad, pending.scorerId) },
+                      )
+                    : teamName(pending.team)
+              }
+              people={
+                pending === undefined
+                  ? []
+                  : pending.step === 'assist'
+                    ? peopleOf(pending.team).filter((id) => id !== pending.scorerId)
+                    : peopleOf(pending.team)
+              }
+              squad={squad}
+              chosen={pending?.step === 'scorer' ? pending.scorerId : undefined}
+              testId={pending?.step === 'assist' ? 'assist-screen' : 'scorer-screen'}
+              onPick={(playerId) => {
+                if (pending === undefined) return
+                if (pending.step === 'scorer') pickScorer(pending, playerId)
+                else pickAssist(pending, playerId)
+              }}
+              onClose={() => {
+                setPending(undefined)
+              }}
+              footer={
+                pending?.step === 'assist' ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button
+                      variant="secondary"
+                      size="court"
+                      className="px-3"
+                      data-testid="assist-back"
+                      onClick={() => {
+                        setPending({
+                          step: 'scorer',
+                          eventId: pending.eventId,
+                          team: pending.team,
+                          scorerId: pending.scorerId,
+                        })
+                      }}
+                    >
+                      <ArrowLeft aria-hidden="true" className="size-5" />
+                      <FormattedMessage id="play.assist.back" />
+                    </Button>
+                    <Button
+                      size="court"
+                      className="px-3"
+                      data-testid="assist-none"
+                      onClick={() => {
+                        setPending(undefined)
+                      }}
+                    >
+                      <FormattedMessage id="play.assist.none" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="court"
+                    fullWidth
+                    data-testid="scorer-skip"
+                    onClick={() => {
+                      setPending(undefined)
+                    }}
+                  >
+                    <FormattedMessage id="play.scorer.skip" />
+                  </Button>
+                )
+              }
             />
           ) : null}
 

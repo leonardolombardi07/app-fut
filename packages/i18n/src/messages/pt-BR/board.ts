@@ -108,6 +108,7 @@ export const board = {
   'play.undo': 'Desfazer o último lance',
   'play.undone': 'Lance desfeito',
   'play.scorer.title': 'Quem fez?',
+  'play.scorer.screen': 'Quem fez o gol?',
   'play.scorer.hint': 'Opcional. Sem tocar, vale só o placar.',
   'play.scorer.skip': 'Só o placar',
   'play.scorer.done': 'Gol de {name}',
