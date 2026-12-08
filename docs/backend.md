@@ -424,7 +424,7 @@ writes inside one group, except `addPlayers` and `updateMember` (the group and a
   `runUpgrades`, `replay`, `changeEpoch`, `changesSince`): `rows`, today's code, untouched; and
   `typed`, new (`typed-store.ts`). `store_meta.engine` says which one serves; each engine's head
   query reads it, and a request that meets the other engine is run again by it.
-- **One table per resource** (41, named after the resources in snake_case: `players`,
+- **One table per resource** (39, named after the resources in snake_case: `players`,
   `match_events`, ...). Every one has: `key` (the contract's `rowKey`, primary key), `scope`
   (`g:<group>`, `p:<player>`, `v:<venue>`, `c:<club>`: whose it is, the lock and read key),
   `group_id`, `version` (raised by every write), `gone`, and `body` (`jsonb`, the contract's row,
@@ -1645,6 +1645,15 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   Vercel projects, the GitHub workflows, Google sign-in, Resend, a real agent connector, and
   the merged build on Neon `dev`. Next: the owner's switch-over steps, then OAuth for agents
   and package 7.
+
+- 2026-12-08: **package 7, stage 1** (branch `claude/backend-typed-store-cc6ebd`, not merged):
+  the design ("Typed store") and its tables. Migrations `typed_store` (39 resource tables,
+  `removed_memberships`, `processed_commands`; `store_meta.engine`, `typed_seq`,
+  `rows_current`; `store_changes.keys`, `scopes`), `typed_store_keys` (18 deferred foreign
+  keys, the append-only triggers on seven histories and `store_commands`) and
+  `command_id_unique` (no transaction, `CONCURRENTLY`). All only add; nothing reads or writes
+  them yet, so the running build is unchanged. Applied on PGlite; `drizzle-kit check` and the
+  shape check pass. Next: the typed engine behind `store.ts`.
 
 ## Running it locally
 
