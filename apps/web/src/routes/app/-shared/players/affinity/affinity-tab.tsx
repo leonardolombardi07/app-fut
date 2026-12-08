@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FieldHelp } from '@/components/ui/field'
+import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { useSplitView } from '@/components/ui/side-panel'
 import { cn } from '@/lib/cn'
@@ -14,11 +15,23 @@ import { TiesSheet } from '../../affinity/lazy-ties-sheet'
 import { SearchBox } from '../../data-table/search-box'
 import { type AffinityView, type Level } from '../search'
 import { Matrix } from './matrix'
-import { inLevel, matches, pairsOf, peopleOf, talliesOf, type Person } from './people'
+import {
+  inLevel,
+  kindOf,
+  kinds,
+  matchesSome,
+  ofKinds,
+  pairsOf,
+  peopleOf,
+  talliesOf,
+  type Kind,
+  type Person,
+} from './people'
 import { PickSheet } from './pick-sheet'
 import { TieList } from './tie-list'
 
-const levels = [undefined, 'juntos', 'separados', 'sem'] as const satisfies readonly (
+/* Apart before together, as in every affinity control. */
+const levels = [undefined, 'separados', 'juntos', 'sem'] as const satisfies readonly (
   Level | undefined
 )[]
 
@@ -52,6 +65,8 @@ export function AffinityTab({
   const players = usePlayers()
   const split = useSplitView()
   const [query, setQuery] = useState('')
+  /* Local like the search: a narrowing for this visit, not a place to link to. */
+  const [chosenKinds, setChosenKinds] = useState<ReadonlySet<Kind>>(() => new Set())
   const [tiesOf, setTiesOf] = useState<PlayerId>()
   const [picking, setPicking] = useState(false)
   /* Bumped as a sheet closes: what it added joins the list and the matrix. */
@@ -86,26 +101,42 @@ export function AffinityTab({
       ),
     })
   }
+  /* The matrix's people on both axes: some word of the search names them. */
+  const shown = useMemo(
+    () => people.filter((person) => ofKinds(chosenKinds, person) && matchesSome(query, person)),
+    [people, chosenKinds, query],
+  )
   const rows = useMemo(
     () =>
       /* Kept while open; who newly belongs (a new member) joins at the end, so no row moves. */
       [
-        ...people.filter((person: Person) => frozen.ids.has(person.player.id)),
-        ...people.filter(
+        ...shown.filter((person: Person) => frozen.ids.has(person.player.id)),
+        ...shown.filter(
           (person: Person) =>
             !frozen.ids.has(person.player.id) && inLevel(nivel, person.player.id, tallies),
         ),
-      ].filter((person) => matches(query, person)),
-    [people, frozen, query, nivel, tallies],
+      ],
+    [shown, frozen, nivel, tallies],
   )
+  const kindCounts = useMemo(() => {
+    const counts: Record<Kind, number> = { members: 0, guests: 0, organizers: 0 }
+    for (const person of people) counts[kindOf(person)] += 1
+    return counts
+  }, [people])
 
-  const view: AffinityView = split && modo !== 'lista' ? 'matriz' : 'lista'
+  /* Asked for in the address it is drawn at any width; left out, where it fits. */
+  const view: AffinityView = modo ?? (split ? 'matriz' : 'lista')
   const counts: Record<Level | 'all', number> = {
     all: pairs.length,
     juntos: tallies.together,
     separados: tallies.apart,
     sem: tallies.unset,
   }
+  const kindLabels = {
+    members: 'affinity.kind.members',
+    guests: 'affinity.kind.guests',
+    organizers: 'affinity.kind.organizers',
+  } as const
   const chipLabels = {
     all: 'affinity.filter.all',
     juntos: 'affinity.filter.together',
@@ -126,6 +157,15 @@ export function AffinityTab({
       row.scrollLeft += place.left - room.left - 16
     }
   }, [nivel])
+
+  function toggleKind(kind: Kind): void {
+    setChosenKinds((previous) => {
+      const next = new Set(previous)
+      if (next.has(kind)) next.delete(kind)
+      else next.add(kind)
+      return next
+    })
+  }
 
   function settle(): void {
     setVersion((previous) => previous + 1)
@@ -186,32 +226,74 @@ export function AffinityTab({
                   },
                 ]}
               />
-            ) : null}
+            ) : (
+              /* A phone's switch is one button that shows the other view. */
+              <IconButton
+                label={intl.formatMessage({
+                  id: view === 'matriz' ? 'affinity.view.list' : 'affinity.view.matrix',
+                })}
+                data-testid="affinity-view-switch"
+                onClick={() => {
+                  onSearch({ modo: view === 'matriz' ? undefined : 'matriz' })
+                }}
+              >
+                {view === 'matriz' ? (
+                  <List aria-hidden="true" className="size-5" />
+                ) : (
+                  <Grid3x3 aria-hidden="true" className="size-5" />
+                )}
+              </IconButton>
+            )}
             {pick('max-md:hidden')}
           </div>
         </div>
         <div
           ref={strip}
-          role="group"
-          aria-label={intl.formatMessage({ id: 'affinity.filter' })}
           className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 @2xl/views:mx-0 @2xl/views:flex-wrap @2xl/views:px-0"
         >
-          {levels.map((level) => (
-            <Chip
-              key={level ?? 'all'}
-              active={nivel === level}
-              data-testid={`affinity-level-${level ?? 'all'}`}
-              className="shrink-0"
-              onClick={() => {
-                onSearch({ nivel: level })
-              }}
-            >
-              {intl.formatMessage(
-                { id: chipLabels[level ?? 'all'] },
-                { count: counts[level ?? 'all'] },
-              )}
-            </Chip>
-          ))}
+          <div
+            role="group"
+            aria-label={intl.formatMessage({ id: 'affinity.filter' })}
+            className="flex shrink-0 gap-2 @2xl/views:shrink @2xl/views:flex-wrap"
+          >
+            {levels.map((level) => (
+              <Chip
+                key={level ?? 'all'}
+                active={nivel === level}
+                data-testid={`affinity-level-${level ?? 'all'}`}
+                className="shrink-0"
+                onClick={() => {
+                  onSearch({ nivel: level })
+                }}
+              >
+                {intl.formatMessage(
+                  { id: chipLabels[level ?? 'all'] },
+                  { count: counts[level ?? 'all'] },
+                )}
+              </Chip>
+            ))}
+          </div>
+          <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-border" />
+          {/* Toggles: none pressed is everyone. */}
+          <div
+            role="group"
+            aria-label={intl.formatMessage({ id: 'affinity.kind' })}
+            className="flex shrink-0 gap-2 @2xl/views:shrink @2xl/views:flex-wrap"
+          >
+            {kinds.map((kind) => (
+              <Chip
+                key={kind}
+                active={chosenKinds.has(kind)}
+                data-testid={`affinity-kind-${kind}`}
+                className="shrink-0"
+                onClick={() => {
+                  toggleKind(kind)
+                }}
+              >
+                {intl.formatMessage({ id: kindLabels[kind] }, { count: kindCounts[kind] })}
+              </Chip>
+            ))}
+          </div>
         </div>
       </div>
       {people.length < 2 ? (
@@ -220,7 +302,7 @@ export function AffinityTab({
         <Matrix
           groupId={groupId}
           rows={rows}
-          columns={people}
+          columns={shown}
           bonds={bonds}
           editable={editable}
           onOpenPlayer={setTiesOf}
@@ -234,6 +316,7 @@ export function AffinityTab({
           bonds={bonds}
           level={nivel}
           query={query}
+          kinds={chosenKinds}
           editable={editable}
           version={version}
           onOpenPlayer={setTiesOf}
