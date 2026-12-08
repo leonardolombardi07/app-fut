@@ -206,6 +206,7 @@ import {
   type VenueChangeId,
   type VenueChangeKind,
   UsualSlots,
+  sessionTimesProblem,
   mayEditVenue,
   managesVenue,
   maxRates,
@@ -2268,6 +2269,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     refuseIdThatIsAnAddress(ctx, input.sessionId)
     const { sessionId, courtId, places: asked, ...session } = input
     checkPlace(ctx, input.venueId, courtId)
+    if (
+      input.endsAt !== undefined &&
+      sessionTimesProblem({
+        startsAt: input.startsAt,
+        endsAt: input.endsAt,
+        startedAt: null,
+        endedAt: null,
+      }) !== undefined
+    ) {
+      refuse('invalid', 'A pelada ends after it starts, within a day')
+    }
     /* Checked as `setSessionPlaces` checks them, and stored the same way. */
     const main = matchPlaceAt(input.venueId, courtId)
     const places = { main, uses: asked ?? [] }

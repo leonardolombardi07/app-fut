@@ -581,7 +581,10 @@ export const commands = {
     }),
     touches: ['groups'],
   }),
-  /** Add a usual day, or change one in place. Its venue must exist; its court must be the venue's. */
+  /**
+   * Add a usual day, or change one in place, whole. Its venue must exist; its court must be the
+   * venue's. Its length and team size are what a pelada scheduled from it starts with.
+   */
   setGroupSlot: command({
     input: z.object({ groupId: GroupId, slot: UsualSlot }),
     touches: ['groups'],
@@ -798,6 +801,12 @@ export const commands = {
       playersPerTeam: TeamSize,
       matchMinutes: MatchLength,
       startsAt: Instant,
+      /**
+       * When it is meant to end, as `setSessionTimes` sets it: after `startsAt`, within
+       * `maxSessionHours`. A day scheduled from a usual day ends after that day's length. Absent:
+       * not said.
+       */
+      endsAt: Instant.optional(),
       /** Absent: no limit on places. */
       capacity: z.number().int().min(2).optional(),
       courtCost: Centavos,

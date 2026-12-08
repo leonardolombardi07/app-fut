@@ -376,6 +376,8 @@ export async function createSession(input: {
   /** More places than the default (architecture.md section 18, "Places"). */
   places?: VenueUse[]
   startsAt: string
+  /** When it is meant to end, after `startsAt`. Absent: not said. */
+  endsAt?: string
   playersPerTeam: number
   matchMinutes: MatchLength
   /** Absent: no limit on places. */
