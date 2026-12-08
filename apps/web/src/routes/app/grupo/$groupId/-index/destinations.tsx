@@ -1,29 +1,19 @@
 import { type GroupId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { type ReactNode } from 'react'
+import { type ComponentType, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import {
-  AboutIcon,
-  AbilitiesIcon,
-  CompareIcon,
-  CompetitionsIcon,
-  LedgerIcon,
-  OverallIcon,
-  PlayersIcon,
-  SessionsIcon,
-  StatsHighlightsIcon,
-  StatsMeIcon,
-  StatsOverviewIcon,
-  StatsRankingsIcon,
-  StatsTableIcon,
-} from '../../../-shared/destination-icons'
+import { AbilitiesIcon } from '../../../-shared/destination-icons'
+import { groupAreas } from '../../../-shared/group-areas'
 import { homeSections } from '../../../-shared/home-sections'
+import { playersTabs } from '../../../-shared/players/tab-items'
 import { Section } from '../../../-shared/screen'
 
 /*
  * On a phone the rail is gone, so these tiles are how the group's places are
- * found. The grid counts columns by the room its section gets, not the window's.
+ * found. Both lists come from where the rail and the Jogadores tabs take
+ * theirs, so the order and the names agree everywhere. The grid counts
+ * columns by the room its section gets, not the window's.
  */
 
 const iconClass = 'size-5 shrink-0 text-text-muted'
@@ -34,7 +24,7 @@ const tileClass =
 type Tile = {
   id: string
   label: MessageKey
-  icon: ReactNode
+  icon: ComponentType<{ className?: string }>
   /** The tile's own link, typed by its route: its look and content come from `Tiles`. */
   link: (groupId: GroupId, className: string, content: ReactNode) => ReactNode
 }
@@ -49,7 +39,7 @@ function Tiles({ groupId, tiles }: { groupId: GroupId; tiles: readonly Tile[] })
               groupId,
               tileClass,
               <>
-                {tile.icon}
+                <tile.icon aria-hidden="true" className={iconClass} />
                 <span className="min-w-0 flex-1">
                   <FormattedMessage id={tile.label} />
                 </span>
@@ -62,106 +52,27 @@ function Tiles({ groupId, tiles }: { groupId: GroupId; tiles: readonly Tile[] })
   )
 }
 
-const statsTiles: readonly Tile[] = [
-  {
-    id: 'overview',
-    label: 'home.stats.overview',
-    icon: <StatsOverviewIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link
-        to="/app/grupo/$groupId/jogadores"
-        params={{ groupId }}
-        search={{ aba: 'geral' }}
-        className={className}
-      >
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'me',
-    label: 'home.stats.me',
-    icon: <StatsMeIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link
-        to="/app/grupo/$groupId/jogadores"
-        params={{ groupId }}
-        search={{ aba: 'voce' }}
-        className={className}
-      >
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'rankings',
-    label: 'home.stats.rankings',
-    icon: <StatsRankingsIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link
-        to="/app/grupo/$groupId/jogadores"
-        params={{ groupId }}
-        search={{ aba: 'rankings' }}
-        className={className}
-      >
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'overall',
-    label: 'home.stats.overall',
-    icon: <OverallIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link to="/app/grupo/$groupId/ranking" params={{ groupId }} className={className}>
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'highlights',
-    label: 'home.stats.highlights',
-    icon: <StatsHighlightsIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link
-        to="/app/grupo/$groupId/jogadores"
-        params={{ groupId }}
-        search={{ aba: 'destaques' }}
-        className={className}
-      >
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'table',
-    label: 'home.stats.table',
-    icon: <StatsTableIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link
-        to="/app/grupo/$groupId/jogadores"
-        params={{ groupId }}
-        search={{ aba: 'tabela' }}
-        className={className}
-      >
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'compare',
-    label: 'home.stats.compare',
-    icon: <CompareIcon className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link to="/app/grupo/$groupId/comparar" params={{ groupId }} className={className}>
-        {content}
-      </Link>
-    ),
-  },
-]
+/** One tile per Jogadores tab, in the tabs' order; Afinidades only for who sees the ties. */
+const playersTiles: readonly (Tile & { ties?: true })[] = playersTabs.map((tab) => ({
+  id: tab.value,
+  label: tab.label,
+  icon: tab.icon,
+  ...(tab.ties === true ? { ties: true as const } : {}),
+  link: (groupId, className, content) => (
+    <Link
+      to="/app/grupo/$groupId/jogadores"
+      params={{ groupId }}
+      search={tab.value === 'elenco' ? {} : { aba: tab.value }}
+      data-testid={`home-players-${tab.value}`}
+      className={className}
+    >
+      {content}
+    </Link>
+  ),
+}))
 
 /** What a phone otherwise finds only through the Jogadores tab. */
-export function StatsSection({ groupId }: { groupId: GroupId }) {
+export function PlayersSection({ groupId, seesTies }: { groupId: GroupId; seesTies: boolean }) {
   const intl = useIntl()
   return (
     <Section
@@ -169,84 +80,46 @@ export function StatsSection({ groupId }: { groupId: GroupId }) {
       title={intl.formatMessage({ id: 'home.stats.title' })}
       help={intl.formatMessage({ id: 'home.stats.help' })}
     >
-      <Tiles groupId={groupId} tiles={statsTiles} />
+      <Tiles
+        groupId={groupId}
+        tiles={playersTiles.filter((tile) => seesTies || tile.ties !== true)}
+      />
     </Section>
   )
 }
 
-const ledgerTile: Tile = {
-  id: 'ledger',
-  label: 'home.places.ledger',
-  icon: <LedgerIcon aria-hidden="true" className={iconClass} />,
-  link: (groupId, className, content) => (
-    <Link to="/app/grupo/$groupId/caixa" params={{ groupId }} className={className}>
-      {content}
-    </Link>
-  ),
-}
-
+/** The sidebar's areas but the home itself, then the deck, which the sidebar has no room for. */
 const placeTiles: readonly Tile[] = [
-  {
-    id: 'players',
-    label: 'home.places.players',
-    icon: <PlayersIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link to="/app/grupo/$groupId/jogadores" params={{ groupId }} className={className}>
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'sessions',
-    label: 'home.places.sessions',
-    icon: <SessionsIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link to="/app/grupo/$groupId/peladas" params={{ groupId }} className={className}>
-        {content}
-      </Link>
-    ),
-  },
-  {
-    id: 'competitions',
-    label: 'home.places.competitions',
-    icon: <CompetitionsIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link to="/app/grupo/$groupId/campeonatos" params={{ groupId }} className={className}>
-        {content}
-      </Link>
-    ),
-  },
+  ...groupAreas
+    .filter((area) => area.id !== 'overview')
+    .map((area): Tile => ({
+      id: area.id,
+      label: area.label,
+      icon: area.icon,
+      link: (groupId, className, content) => (
+        <Link to={area.to} params={{ groupId }} className={className}>
+          {content}
+        </Link>
+      ),
+    })),
   {
     id: 'deck',
     label: 'home.places.deck',
-    icon: <AbilitiesIcon aria-hidden="true" className={iconClass} />,
+    icon: AbilitiesIcon,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/habilidades" params={{ groupId }} className={className}>
         {content}
       </Link>
     ),
   },
-  {
-    id: 'about',
-    label: 'home.places.about',
-    icon: <AboutIcon aria-hidden="true" className={iconClass} />,
-    link: (groupId, className, content) => (
-      <Link to="/app/grupo/$groupId/sobre" params={{ groupId }} className={className}>
-        {content}
-      </Link>
-    ),
-  },
 ]
 
-/** The rest of the group's places; the Caixa only for whoever sees some of it. */
-export function PlacesSection({ groupId, ledger }: { groupId: GroupId; ledger: boolean }) {
+/** Every role sees every place, as in the sidebar; a role only takes actions away inside. */
+export function PlacesSection({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
-  const tiles = ledger
-    ? [...placeTiles.slice(0, 3), ledgerTile, ...placeTiles.slice(3)]
-    : placeTiles
   return (
     <Section id={homeSections.places} title={intl.formatMessage({ id: 'home.places.title' })}>
-      <Tiles groupId={groupId} tiles={tiles} />
+      <Tiles groupId={groupId} tiles={placeTiles} />
     </Section>
   )
 }

@@ -5,6 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useGroupSeries, usePlayers, useVenues, type GroupInsights } from '@/lib/data'
+import { AboutIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
 import { CompetitionCard } from '../-shared/competition-card'
@@ -12,7 +13,7 @@ import { SessionCard } from '../-shared/session-card'
 import { useCompetitionFacts } from '../-shared/use-competition-facts'
 import { useSessionFacts } from '../-shared/use-session-facts'
 import { EmptyBlock } from './empty-block'
-import { HeaderLinks, headerLinkClass } from './header-links'
+import { HeaderLinks, headerIconClass, headerLinkClass } from './header-links'
 
 /*
  * A strip to swipe on a phone. Swiping is the device's gesture, so the
@@ -75,6 +76,7 @@ export function Sessions({
             className={headerLinkClass}
             data-testid="home-about"
           >
+            <AboutIcon aria-hidden="true" className={headerIconClass} />
             <FormattedMessage id="home.links.about" />
           </Link>
           <Link

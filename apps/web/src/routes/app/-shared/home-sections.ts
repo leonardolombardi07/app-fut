@@ -9,7 +9,7 @@ export const homeSections = {
   recent: 'peladas-e-campeonatos',
   todo: 'para-resolver',
   mine: 'seus-numeros',
-  stats: 'estatisticas',
+  stats: 'jogadores',
   places: 'no-grupo',
 } as const
 

@@ -57,7 +57,7 @@ import { Todos, useTodos } from './todo'
 import { Block } from '../../../-shared/screen-skeleton'
 import { deckOf } from '../-shared/abilities/deck'
 import { AffinitySection } from './affinity-section'
-import { PlacesSection, StatsSection } from './destinations'
+import { PlacesSection, PlayersSection } from './destinations'
 import { pairFirst, type PairFirst } from './pair-order'
 
 /* The group's stories need its pairs and rivalries, the costly part of the statistics: their own chunk. */
@@ -388,7 +388,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               <Todos todos={todos} groupId={groupId} seesLedger={access.sees !== 'none'} />
             </div>
             <div className="order-5 @3xl/screen:order-none">
-              <StatsSection groupId={groupId} />
+              <PlayersSection groupId={groupId} seesTies={can('ties.view')} />
             </div>
             {/* A group with no finished day has no stories yet: the section says so. */}
             <div className="order-7 @3xl/screen:order-none">
@@ -415,7 +415,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               )}
             </div>
             <div className="order-4 @3xl/screen:order-none">
-              <PlacesSection groupId={groupId} ledger={access.sees !== 'none'} />
+              <PlacesSection groupId={groupId} />
             </div>
           </div>
           <div className="contents @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
