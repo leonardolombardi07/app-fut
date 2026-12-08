@@ -271,7 +271,7 @@ export const squad = {
   'attribute.link.follow': 'Geral acompanha',
   'attribute.link.keep': 'Geral fica',
   'attribute.link.help':
-    'Geral acompanha: subir um atributo sobe o geral. Geral fica: o geral não muda, e os outros atributos já avaliados vão para o outro lado para compensar; num detalhe, os outros do mesmo grupo compensam e o grupo fica. Mexer no próprio geral sempre move todos juntos.',
+    'Vale para os detalhes de um grupo. Geral acompanha: subir um detalhe sobe o grupo e o geral. Geral fica: os outros detalhes do mesmo grupo compensam, e o grupo e o geral não mudam. Mexer num grupo nunca muda outro grupo, só o geral. Mexer no próprio geral move todos os grupos juntos.',
   'attribute.details.show': 'Detalhar {group}',
   'attribute.details.hide': 'Recolher {group}',
   'attribute.details.drop': 'Voltar a um número só',

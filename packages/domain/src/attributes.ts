@@ -300,20 +300,15 @@ export function setOverall(
 }
 
 /**
- * What moving one number does to the numbers around it, while editing.
- * `follow`: the overall follows the groups, and a group follows its details.
- * `keep`: the number above stays where it is: moving a group moves the other
- * rated groups the other way, and moving a detail moves its siblings, so the
- * overall (and the group) do not change. Moving the overall itself always
- * moves the groups together. An editing choice, never stored with the player.
+ * What moving a detail does to the numbers above it, while editing.
+ * `follow`: its group, and so the overall, follow the detail. `keep`: its
+ * siblings in the same group move the other way, so the group (and the
+ * overall) stay. Groups never move one another: a group is only ever changed
+ * by its own slider, its own details or the overall's. An editing choice,
+ * never stored with the player.
  */
 export const AttributeLink = z.enum(['follow', 'keep'])
 export type AttributeLink = z.infer<typeof AttributeLink>
-
-/** `keep` needs another rated group to move: a goalkeeper's overall is one group. */
-export function canKeepOverall(position: Position | undefined): boolean {
-  return groupsFor(position).length > 1
-}
 
 /**
  * Nudge `movable` one point at a time, all together, until `measure` reads
@@ -349,48 +344,9 @@ function nudgeUntil<Key>(
 }
 
 /**
- * Set a group as the link says. With `keep`, the other rated groups of the
- * position move the other way until the overall is back where it was; groups
- * nobody rated stay unrated, and rating one for the first time moves nothing
- * else. When they cannot (all at an end), the overall moves by what is left.
- */
-export function editGroup(
-  attributes: Attributes,
-  position: Position | undefined,
-  group: AttributeGroup,
-  target: SkillScore,
-  link: AttributeLink,
-): Attributes {
-  const moved = setGroup(attributes, group, target)
-  const before = overallOf(attributes, position)
-  /*
-   * Rating a group nobody rated yet is adding to the overall, not moving
-   * within it: the others stay put, or a first rating would drag them.
-   */
-  if (
-    link === 'follow' ||
-    before === null ||
-    groupValue(attributes, group) === null ||
-    !canKeepOverall(position)
-  ) {
-    return moved
-  }
-  const others = groupsFor(position).filter(
-    (other) => other !== group && groupValue(attributes, other) !== null,
-  )
-  return nudgeUntil(
-    moved,
-    others,
-    groupValue,
-    (from, other, value) => setGroup(from, other, value),
-    (from) => overallOf(from, position),
-    before,
-  )
-}
-
-/**
  * Set one detail as the link says. With `keep`, its siblings move the other
- * way until the group is back where it was, and so the overall too.
+ * way until the group is back where it was, and so the overall too. Nothing
+ * outside the group moves either way.
  */
 export function editDetail(
   attributes: Attributes,
@@ -413,6 +369,27 @@ export function editDetail(
     (from) => groupValue(from, group),
     before,
   )
+}
+
+/**
+ * Someone's attributes, to start another player from. Everything they have
+ * comes over as it is; a group the new player's position counts but they were
+ * never rated in starts at their overall (at their own position), the way
+ * `setOverall` starts an unrated group, so the copy leaves no blank where the
+ * new player is read. Nobody rated: nothing to copy.
+ */
+export function copiedAttributes(
+  source: Attributes,
+  sourcePosition: Position | undefined,
+  targetPosition: Position | undefined,
+): Attributes {
+  const overall = overallOf(source, sourcePosition)
+  if (overall === null) return source
+  let next = source
+  for (const group of groupsFor(targetPosition)) {
+    if (groupValue(next, group) === null) next = setGroup(next, group, overall)
+  }
+  return next
 }
 
 /** One attribute someone can ask about: a whole group, or one of its details. */
