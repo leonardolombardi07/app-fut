@@ -88,7 +88,6 @@ async function body(request: Request): Promise<unknown> {
   }
 }
 
-/** A sign-in link's path. The caller knows the origin it reached the server by. */
 /** At most this many entries per answer; the newest ones. */
 const maxLimit = 500
 

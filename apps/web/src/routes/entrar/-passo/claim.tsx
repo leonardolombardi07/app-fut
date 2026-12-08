@@ -39,8 +39,10 @@ function refusalOf(code: string | undefined): Refusal {
  * someone they added, or by the operator. Signed out, the person signs in
  * first and comes back here. Signed in, the page shows whose profile it is
  * and the person confirms: their account becomes that player (`account.ts`).
- * The secret is the fragment, so it reaches no server's log, and is sent
- * only in a request's body.
+ * The secret is the fragment, so it reaches no server's log. It is sent in a
+ * request's body, and, while the person signs in first, kept in this
+ * browser's `return-to` cookie (a quarter of an hour) so the claim waits
+ * for them; `/entrar/pronto` reads that cookie and never logs it.
  */
 export function Claim() {
   const secret = useFragment()

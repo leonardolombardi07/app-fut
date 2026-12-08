@@ -50,9 +50,9 @@ client reports (last request id)  x-request-id + server-timing back
 
 | What | Where | Kept |
 | --- | --- | --- |
-| Every request to `/api/*`, `/entrar/{token}`, `/sair`: one line | stdout, so Vercel's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
+| Every request to `/api/*`, `/entrar/pronto`, `/sair`: one line | stdout, so Vercel's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
-| Every refused command or upload (4xx), every server failure (5xx), every sign-in link that was not one | `store_events` | 30 days |
+| Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors and each page's web vitals | `store_events` (`client.error`, `client.vitals`) | 30 days |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
@@ -269,7 +269,8 @@ goes on showing the lost timeline, and its next command is judged against the re
 (refused if it names something that no longer exists). Hence "at once".
 
 What the replay does not bring back, because it is not a command: people added by the
-operator, sign-in links and sessions made after the moment (make new links), and photos
+operator, accounts, sessions and claim links made after the moment (make new claim links),
+and photos
 uploaded after it (they are in `before.ndjson`; ask for a session's help to copy them).
 
 The kept branch becomes the parent of `production` and cannot be deleted while `production`

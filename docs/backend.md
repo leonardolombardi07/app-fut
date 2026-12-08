@@ -743,7 +743,8 @@ neither is set by hand.
       claimed player 409; with `--rebind` the player moved and the old account's sessions ended;
     - a known and an unknown address got the same answer (200 `{"status":true}`); a second ask
       for one address within a minute sent nothing; the sixth ask in a minute from one caller got
-      429;
+      429; 23 provider callbacks in a minute from one caller: 20 answered, then 429, while another
+      caller still got through;
     - `return-to` `/app/voce` returned there; `//evil.test/x`, `/\evil.test`, `https://evil.test`,
       `/api/admin/export` and `/entrar/pronto` went to `/app`;
     - signed out, `/api/v1/players` 401 and `/app/voce` went to `/entrar`;
@@ -764,25 +765,30 @@ neither is set by hand.
       email form to "check your email"; the confirm page, the name page, landing on `/app/voce`;
       the sessions on `/entrar`; a claim link signed out through sign-in to "Este e voce?" and
       into the group; the organizer's "Link de vinculo" at 360 and 1280; an unknown step shows
-      "not found"; the prototype build sends `/entrar` and `/entrar/vincular` to `/app`;
+      "not found"; the prototype build sends `/entrar`, `/entrar/confirmar`, `/entrar/perfil` and
+      `/entrar/vincular` to `/app`, and holds no claim-link code (its request is not in the
+      bundle);
     - `.output/public` in both modes holds no `pg_advisory_xact_lock`, `store_rows` or auth
       server code (only the confirm page's `/api/auth/magic-link/verify` address).
-    - First script (gzip, root preloads), against `eb8eb77`: prototype 229,341 -> 230,483 B
-      (+1,142), real 229,671 -> 230,866 B (+1,195). **Over the budget of a few hundred bytes.**
+    - First script (gzip, root preloads), against `eb8eb77`: prototype 229,341 -> 230,501 B
+      (+1,160), real 229,671 -> 230,885 B (+1,214). **Over the budget of a few hundred bytes.**
       The modules in it are the same but for the `$passo` route record and the `erro` search
       schema; the rest is code in modules already there: the route tree, `returnPath` and the
       cookie helpers in `wire.ts`, the `/app` guard, three page titles in `meta.ts`. Folding three
       step routes into one saved 44 B.
-  - **Not exercised**: real Google (no client yet), real Resend (no account), a Vercel preview,
+  - **Not exercised**: the four widths for every view (only signed-out `/entrar` was seen at
+    360, 768, 1280 and 1920; "check your email", confirm, name, claim and the sessions list at
+    one or two widths each), a side panel open beside them (they are full pages),
+    real Google (no client yet), real Resend (no account), a Vercel preview,
     the development email adapter under `pnpm dev`, two browsers racing for one claim link (the
     claim row is updated before the account is locked, in one transaction), and a person who
     signs in with Google first and later by email (the same rule as above, through the stand-in
     only).
   - **Open**:
     - OAuth for agents. Better Auth offers `@better-auth/oauth-provider` (an OAuth 2.1
-      authorization server with dynamic client registration and device authorization), the
-      `mcp` plugin on top of it for `/api/mcp`, `bearer` for tokens instead of cookies,
-      `api-key` and `deviceAuthorization`. Package 5 owns `/api/mcp`; this is where they meet.
+      authorization server, with device authorization), `@better-auth/mcp` on top of it for an
+      MCP endpoint, the `bearer` plugin for tokens instead of cookies, `@better-auth/api-key`,
+      and the `deviceAuthorization` plugin. Package 5 owns `/api/mcp`; this is where they meet.
     - The auth tables are not in the export (`transfer.ts`), and `store_sessions` is no longer
       read or written but stays (dropping it is a migration of its own, and the export still
       carries it).
