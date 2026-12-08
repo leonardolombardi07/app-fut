@@ -795,6 +795,10 @@ neither is set by hand.
       and `markPresence` (charges are made by `finishSession`, which is flagged and shows them).
       The direct tools keep none that needs a confirmation: `create_session` sets no court cost;
       `answer_session`, `mark_presence`, `start_session_match`, `record_goal`, `finish_match`.
+      `start_session_match` with `keepAsTeams` rewrites the two teams' lineups and takes their
+      players out of the session's other teams (one can end up empty), yet it stays direct: it
+      is how every match of a day starts, it deletes no team or draft (what makes
+      `changeTeams` destructive), and the board shows the result and moves it back by hand.
     - The rate limit took the address from headers anyone can set: it takes only what the host
       vouches for (`limit.ts`), and covers REST queries and dry runs too.
     - The confirmation key was derived from any `ADMIN_TOKEN`: only from one of 32 characters
@@ -806,11 +810,14 @@ neither is set by hand.
     confirmation; a retry with the same id and confirmation answered applied, seq unchanged,
     logged once), all passed. New, 11 of 11: with visibility `own` a member's dry run of their
     own expense shows only their position while the organizer's shows three, and the member
-    applies it with that confirmation; with `spending` the organizer sees the payer and the pot;
+    applies it with that confirmation; the member's own payment to the pot shows only their
+    position under `own` and theirs and the pot's under `spending` (2 of 2);
     a person's REST queries answer 429 after 100 more in the minute (120 with what came before), and
     a REST dry run and `/api/mcp` in that minute answer 429 too. An export of 40 agent commands
     imported into a fresh migrated PGlite store kept all 40 with their clients. `pnpm check` and
-    `pnpm db:check` green. A tool that throws was not provoked (the path is written).
+    `pnpm db:check` green. Not provoked (the paths are written): a tool that throws, a store
+    being imported or newer than the build during an MCP call, and a short `ADMIN_TOKEN`
+    refusing confirmations (the proofs' token is long).
   - **Not exercised**: a real Claude or ChatGPT connector (only the SDK client); a minor shown to an organizer; concurrent agents
     on the `postgres` driver; an effect changing between a dry run and its confirmation (the 409
     path is written, not provoked); minors in a public championship (the whitelist is package
@@ -820,7 +827,12 @@ neither is set by hand.
     reads the whitelisted lists, not the `championship` query: both go through one whitelist, and
     moving the page is a follow-up. A 2025-era client is named by its User-Agent. Who may connect
     an agent, and to what, comes with OAuth (package 6): it should issue grants per client, and
-    could narrow them (read-only, no money) below the person's role.
+    could narrow them (read-only, no money) below the person's role. The person's own approval
+    of a flagged command is not built: today it is the connector's approval of `run_command`
+    (a destructive tool); with OAuth, grants per client and elicitation should add it. Until a
+    bearer credential exists, REST callers are all the web channel and need no confirmation.
+    Before merging: if the deployed `ADMIN_TOKEN` is under 32 characters, set
+    `AGENT_CONFIRM_SECRET`, or every flagged command an agent sends is refused.
   - **Queries against `preview.ts`**, for when the web app's server calls the API instead of
     importing it (package 8). They do not cover it yet:
     - `competitionPage`: `championship` gives the id, name, `startsAt` and `endsAt`. It lacks the
