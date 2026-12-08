@@ -26,7 +26,7 @@ import {
   type PreparedMedia,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { clockOf, type MediaScope } from './scope'
+import { clockOf, taggable, type MediaScope } from './scope'
 import { LinePicker, MinuteField, PeoplePicker } from './pickers'
 
 type Item = {
@@ -212,8 +212,7 @@ export function UploadSheet({
     if (added.length > 0) onPublished?.(added)
   }
 
-  const pool =
-    chosen === undefined ? scope.people : chosen.players.filter((id) => scope.people.includes(id))
+  const pool = taggable(scope, chosen, people)
 
   return (
     <Sheet
@@ -321,7 +320,13 @@ export function UploadSheet({
                 setLines([])
               }}
               options={[
-                { value: noMatch, label: intl.formatMessage({ id: 'media.field.match.none' }) },
+                {
+                  value: noMatch,
+                  label: intl.formatMessage(
+                    { id: 'media.field.match.none' },
+                    { context: scope.context.kind },
+                  ),
+                },
                 ...scope.matches.map((row) => ({
                   value: row.id,
                   label: row.name,

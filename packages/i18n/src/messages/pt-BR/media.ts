@@ -4,7 +4,8 @@ export const media = {
   'media.add': 'Adicionar',
   'media.open': 'Abrir {kind, select, video {o vídeo} other {a foto}}',
   'media.untitled': '{kind, select, video {Vídeo} other {Foto}}',
-  'media.addedBy': 'Enviado por {name}',
+  'media.card.people': 'Com {names}',
+  'media.card.more': '+{count}',
   'media.match.summary': '{home} {homeGoals} × {awayGoals} {away}',
   'media.match.versus': '{home} × {away}',
   'media.drop': 'Solte para adicionar fotos e vídeos',
@@ -21,13 +22,15 @@ export const media = {
   'media.filter.match': 'Partida',
   'media.filter.allMatches': 'Todas as partidas',
   'media.filter.empty': 'Nada com esses filtros.',
-  'media.group.loose': 'Do dia',
+  'media.group.loose': '{context, select, session {Do dia} other {Sem partida}}',
+  'media.filter.person': 'Quem aparece',
+  'media.filter.everyone': 'Todos',
 
   'media.rail.label': 'Fotos e vídeos',
   'media.rail.previous': 'Ver anteriores',
   'media.rail.next': 'Ver mais',
   'media.rail.all': 'Ver tudo',
-  'media.rail.title': 'Melhores momentos',
+  'media.rail.title': 'Mídia',
 
   'media.upload.title': 'Adicionar fotos e vídeos',
   'media.upload.description': 'Escolha, arraste ou cole. Vídeos de até 10 minutos.',
@@ -46,7 +49,8 @@ export const media = {
 
   'media.field.match': 'Partida',
   'media.field.match.hint': 'De qual partida é. Fica ligado aos lances dela.',
-  'media.field.match.none': 'Nenhuma: do dia todo',
+  'media.field.match.none':
+    '{context, select, session {Nenhuma: do dia todo} other {Nenhuma: do campeonato todo}}',
   'media.field.lines': 'Lances que aparecem',
   'media.field.lines.hint': 'O vídeo também aparece nesses lances, na partida.',
   'media.field.people': 'Quem aparece',
@@ -69,6 +73,7 @@ export const media = {
 
   'media.details.match': 'Partida',
   'media.details.noMatch': 'Não está ligada a nenhuma partida.',
+  'media.details.seeMatch': 'Ver a partida',
   'media.details.minute': 'Aos {minute} minutos da partida.',
   'media.details.lineHere': 'Marcar este lance em {at} do vídeo',
   'media.details.nobody': 'Ninguém marcado.',
@@ -115,7 +120,7 @@ export const media = {
   'media.note.pin': 'Nota {number}: {text}',
   'media.note.pin.movable': 'Nota {number}: {text}. Arraste ou use as setas para mover.',
 
-  'media.match.title': 'Fotos e vídeos',
+  'media.match.title': 'Mídia',
   'media.match.add': 'Adicionar desta partida',
   'media.line.open': '{count, plural, one {Ver a mídia} other {Ver # mídias}}',
 } as const

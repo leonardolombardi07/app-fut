@@ -1,10 +1,11 @@
-import { type Media, type MediaId } from '@repo/domain'
+import { type Media, type MediaId, type Player, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Image as ImageIcon, MessageSquare, Play } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { mediaUrl, thumbnailOf } from '@/lib/data'
+import { mediaUrl, thumbnailOf, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { dot } from '@/lib/punctuation'
+import { dot, minuteText } from '@/lib/punctuation'
+import { Faces } from '../stats/faces'
 import { clockOf, type MediaScope } from './scope'
 import { openSearch } from './viewer-search'
 
@@ -22,30 +23,21 @@ export function useMediaTitle(scope: Pick<MediaScope, 'matches'>) {
   }
 }
 
-export function useMediaSubtitle(scope: Pick<MediaScope, 'matches' | 'nameOf'>) {
-  const intl = useIntl()
-  return function subtitleOf(media: Media): string {
-    const match = scope.matches.find((row) => row.id === media.match?.matchId)
-    if (match) return `${match.name}${dot}${match.summary}`
-    return intl.formatMessage({ id: 'media.addedBy' }, { name: scope.nameOf(media.addedBy) })
-  }
-}
-
 /** The whole card is the link, and it opens over this page. */
 export function MediaCard({
   media,
-  title,
-  subtitle,
+  content,
   notes,
   className,
 }: {
   media: Media
-  title: string
-  subtitle: string
+  content: CardContent
   notes: number
   className?: string
 }) {
   const intl = useIntl()
+  const { title, subtitle, faces, people } = content
+  const extra = faces.ids.length - facesShown
   const video = media.source.kind === 'video'
   return (
     <Link
@@ -90,14 +82,33 @@ export function MediaCard({
         <ImageIcon aria-hidden="true" className="absolute top-2 left-2 size-4 opacity-80" />
       )}
       <span className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 p-3">
-        {media.source.kind === 'video' ? (
-          <span className="mb-1 rounded-md bg-stage/85 px-1.5 py-0.5 text-xs font-semibold tabular-nums">
-            {clockOf(media.source.durationMs)}
-          </span>
-        ) : null}
+        <span className="mb-1 flex w-full items-center gap-2">
+          {faces.ids.length === 0 ? null : (
+            <span className="flex items-center gap-1" data-testid="media-card-faces">
+              <Faces ids={faces.ids.slice(0, facesShown)} players={faces.players} />
+              {extra > 0 ? (
+                <span aria-hidden="true" className="text-xs font-semibold tabular-nums">
+                  {intl.formatMessage({ id: 'media.card.more' }, { count: extra })}
+                </span>
+              ) : null}
+            </span>
+          )}
+          {media.source.kind === 'video' ? (
+            <span className="ml-auto rounded-md bg-stage/85 px-1.5 py-0.5 text-xs font-semibold tabular-nums">
+              {clockOf(media.source.durationMs)}
+            </span>
+          ) : null}
+        </span>
         <span className="w-full truncate font-semibold">{title}</span>
         <span className="w-full truncate text-sm text-on-stage-muted">{subtitle}</span>
         <span className="sr-only">
+          {people === undefined ? null : (
+            <>
+              {dot}
+              {people}
+            </>
+          )}
+          {dot}
           {intl.formatMessage({ id: 'media.open' }, { kind: media.source.kind })}
         </span>
       </span>
@@ -105,12 +116,50 @@ export function MediaCard({
   )
 }
 
-export function useCardText(scope: Pick<MediaScope, 'matches' | 'nameOf'>) {
+/** Most faces on a card; the rest are a count. */
+const facesShown = 4
+
+/** Read once per list: what each card shows of what is in it. */
+export function useCardText(scope: Pick<MediaScope, 'matches' | 'nameOf' | 'context'>) {
+  const intl = useIntl()
   const titleOf = useMediaTitle(scope)
-  const subtitleOf = useMediaSubtitle(scope)
-  return function textOf(media: Media): { title: string; subtitle: string } {
-    return { title: titleOf(media), subtitle: subtitleOf(media) }
+  const players = usePlayers()
+  return function textOf(media: Media): CardContent {
+    const title = titleOf(media)
+    const match = scope.matches.find((row) => row.id === media.match?.matchId)
+    const firstLine = media.match?.lines[0]
+    const line = match?.lines.find((row) => row.id === firstLine?.eventId)
+    const minute = media.match?.minute === undefined ? line?.minute : minuteText(media.match.minute)
+    /* The match by name, unless the title already is it: then its score. */
+    const subtitle =
+      match === undefined
+        ? intl.formatMessage({ id: 'media.group.loose' }, { context: scope.context.kind })
+        : [title === match.name ? match.summary : match.name, minute]
+            .filter((part) => part !== undefined)
+            .join(dot)
+    const tagged = media.players.filter((id) => players.has(id))
+    return {
+      title,
+      subtitle,
+      faces: { ids: tagged, players },
+      people:
+        tagged.length === 0
+          ? undefined
+          : intl.formatMessage(
+              { id: 'media.card.people' },
+              { names: intl.formatList(tagged.map(scope.nameOf)) },
+            ),
+    }
   }
+}
+
+export type CardContent = {
+  title: string
+  subtitle: string
+  /** Who is in it. */
+  faces: { ids: readonly PlayerId[]; players: ReadonlyMap<PlayerId, Player> }
+  /** Their names, for a screen reader. */
+  people: string | undefined
 }
 
 export type CardText = ReturnType<typeof useCardText>

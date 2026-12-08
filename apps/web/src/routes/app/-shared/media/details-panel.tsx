@@ -8,7 +8,7 @@ import {
   type MediaMatch,
   type PlayerId,
 } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { Link, type LinkProps } from '@tanstack/react-router'
 import { ChevronRight, Crosshair, Download, Play, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -23,7 +23,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { useSettled } from '../use-settled'
 import { LinePicker, MinuteField, PeoplePicker } from './pickers'
-import { clockOf, type MatchChoice, type MediaScope } from './scope'
+import { clockOf, taggable, type MatchChoice, type MediaScope } from './scope'
 
 const noMatch = 'none'
 
@@ -72,7 +72,6 @@ export function DetailsPanel({
         >
           <FormattedMessage id="media.details.match" />
         </h3>
-        {match === undefined ? null : <MatchCard match={match} />}
         {editable ? (
           <Combobox
             label={intl.formatMessage({ id: 'media.field.match' })}
@@ -82,7 +81,13 @@ export function DetailsPanel({
               setMatch(next === undefined ? null : { matchId: next.id, lines: [] })
             }}
             options={[
-              { value: noMatch, label: intl.formatMessage({ id: 'media.field.match.none' }) },
+              {
+                value: noMatch,
+                label: intl.formatMessage(
+                  { id: 'media.field.match.none' },
+                  { context: scope.context.kind },
+                ),
+              },
               ...scope.matches.map((row) => ({
                 value: row.id,
                 label: row.name,
@@ -95,7 +100,13 @@ export function DetailsPanel({
           <p className="text-sm text-text-muted">
             <FormattedMessage id="media.details.noMatch" />
           </p>
-        ) : null}
+        ) : (
+          <p className="flex flex-col">
+            <span className="font-semibold">{match.name}</span>
+            <span className="text-sm text-text-muted">{match.summary}</span>
+          </p>
+        )}
+        {match?.link === undefined ? null : <MatchLink link={match.link} />}
 
         {editable && media.match !== undefined ? (
           <MinuteField
@@ -134,16 +145,7 @@ export function DetailsPanel({
         </h3>
         {editable ? (
           <PeoplePicker
-            people={
-              match === undefined
-                ? scope.people
-                : [
-                    ...new Set([
-                      ...match.players.filter((id) => scope.people.includes(id)),
-                      ...media.players,
-                    ]),
-                  ]
-            }
+            people={taggable(scope, match, media.players)}
             nameOf={scope.nameOf}
             chosen={media.players}
             onChange={(players: PlayerId[]) => {
@@ -268,28 +270,16 @@ function EditableText({ media }: { media: Media }) {
   )
 }
 
-function MatchCard({ match }: { match: MatchChoice }) {
-  const body = (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-semibold">{match.name}</span>
-        <span className="truncate text-sm text-text-muted">{match.summary}</span>
-      </span>
-      {match.link === undefined ? null : (
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-      )}
-    </>
-  )
-  const className = 'flex min-h-14 items-center gap-3 rounded-2xl border border-border px-4 py-2'
-  return match.link === undefined ? (
-    <div className={className}>{body}</div>
-  ) : (
+/** Quiet, under the choice: the match is a place to go, not a second control. */
+function MatchLink({ link }: { link: LinkProps }) {
+  return (
     <Link
-      {...match.link}
-      className={`${className} hover:bg-surface-muted`}
+      {...link}
+      className="-mt-1 inline-flex min-h-11 items-center gap-1 self-start rounded-md text-sm font-semibold text-text-muted underline-offset-4 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-action md:min-h-8"
       data-testid="media-match-link"
     >
-      {body}
+      <FormattedMessage id="media.details.seeMatch" />
+      <ChevronRight aria-hidden="true" className="size-4" />
     </Link>
   )
 }

@@ -8,10 +8,12 @@ import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionSquad } from '../-shared/use-session-day'
 import { useSessionPlay } from '../-shared/use-session-play'
+import { GallerySearch } from '../../../-shared/media/gallery-search'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/midia/')({
   head: () => pageHead({ title: 'meta.session.media.title' }),
+  validateSearch: GallerySearch,
   component: MediaScreen,
 })
 
