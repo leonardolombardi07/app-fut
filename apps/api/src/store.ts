@@ -83,8 +83,13 @@ const cache = {
 /*
  * Shape 2 (reads): a usual day's `durationMinutes` and `playersPerTeam`
  * (`UsualSlot`). `writes` rises to 2 in the next release.
+ *
+ * Shape 3 (reads): a match may end at a number of goals (wave 19, C19.1):
+ * `RotationRules.goalLimit` on a group's and a session's rules, and a session
+ * match's `context.goalLimit`. `writes` rises to 3 one release after it
+ * reaches 2.
  */
-export const rowShape = { reads: 2, writes: 1 } as const
+export const rowShape = { reads: 3, writes: 1 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
