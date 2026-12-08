@@ -124,13 +124,13 @@ function serverTiming(context: RequestContext, total: number): string {
 async function keepIfFailed(context: RequestContext, status: number): Promise<void> {
   const { facts } = context
   /* Not kept while the store is absent or behind: the table to keep it in may not be there. */
-  const failed = status >= 500 && facts.outcome !== 'unavailable' && facts.outcome !== 'behind'
+  const failed =
+    (status >= 500 || facts.outcome === 'error' || facts.outcome === 'outdated') &&
+    facts.outcome !== 'unavailable' &&
+    facts.outcome !== 'behind'
   /* Below 300 too: an MCP tool's refusal is a 200 carrying `isError`. */
   const refused =
-    status < 500 &&
-    facts.durable === true &&
-    facts.outcome !== undefined &&
-    facts.outcome !== 'ok'
+    status < 500 && facts.durable === true && facts.outcome !== undefined && facts.outcome !== 'ok'
   if (!failed && !refused) return
   const error = facts.error === undefined ? undefined : describeError(facts.error)
   await recordEvent({
@@ -189,7 +189,8 @@ export async function observe(
     const { facts } = context
     const total = elapsed(context)
     writeLine({
-      level: levelOf(status),
+      /* A failure answered inside a 200 (an MCP tool's) is still a failure. */
+      level: facts.outcome === 'error' ? 'error' : levelOf(status),
       event: 'http.request',
       requestId: context.requestId,
       traceId: context.traceId,

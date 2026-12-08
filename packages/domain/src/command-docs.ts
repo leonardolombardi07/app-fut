@@ -66,6 +66,7 @@ export const commandDocs = {
   updatePlayerDetails: {
     description:
       "Edits a player's profile: name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor.",
+    trust: true,
   },
   setEntryPolicy: {
     description:
@@ -138,6 +139,7 @@ export const commandDocs = {
   setVenueStaff: {
     description:
       'Adds a person who works at the venue (name, role, phone) to its listing, or changes one in place. A contact listing only; grants no permissions (use addClubManager for that). Whoever may edit the venue. At most 40. New ids: changeId, staff.id when adding.',
+    trust: true,
   },
   removeVenueStaff: {
     description:
@@ -221,11 +223,13 @@ export const commandDocs = {
   createSession: {
     description:
       "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
+    money: true,
     undoneBy: 'deleteSession',
   },
   updateSession: {
     description:
       "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTimes for end and real times, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled.",
+    destructive: true,
   },
   setSessionTimes: {
     description:
@@ -254,6 +258,7 @@ export const commandDocs = {
   saveTally: {
     description:
       "Appends a new version of a session's tally (total goals and scorers, for a day logged without matches); retracted: true takes the tally back. Organizers only. Refused on a cancelled session or if a scorer is not of the session. New ids: tallyId.",
+    destructive: true,
   },
   cancelSession: {
     description:
@@ -280,6 +285,7 @@ export const commandDocs = {
   changeTeams: {
     description:
       "Adds, edits or removes (after null) a session's current teams, compare-and-set per team; all apply or none. Organizers only. Refused on a cancelled session, if a team changed meanwhile, or past the team limit. Use this, not drafts, for the real teams. New ids: id of each team added.",
+    destructive: true,
   },
   planNextMatch: {
     description:
@@ -406,6 +412,7 @@ export const commandDocs = {
   amendEvent: {
     description:
       'Replaces a line of play (goal, own goal, card or moment), maybe of another kind, by voiding it and appending the new version. Organizers of its session or championship. Refused for substitutions, a line already changed, or a claimed goal made non-goal. New ids: eventId, replacementId.',
+    destructive: true,
   },
   recordDecider: {
     description:
@@ -625,6 +632,7 @@ export const commandDocs = {
   changeCompetitionSettings: {
     description:
       "Replaces a championship's settings (timing, time zone, discipline, registration, availability, referees) at once, compare-and-set against before. Organizers only. Referees and teams named must belong to it, courts to its venues; a referee taken off loses their unplayed games.",
+    destructive: true,
   },
   setCompetitionDates: {
     description:
@@ -810,6 +818,7 @@ export const commandDocs = {
   amendKick: {
     description:
       'Edits a recorded shoot-out kick by voiding it and appending its new version, which keeps its shoot-out and order. Organizers (whoever may operate the match). Refused if the target is not an official kick of this match or was already changed. New ids: eventId, replacementId.',
+    destructive: true,
   },
 } as const satisfies Record<CommandName, CommandDoc>
 
@@ -817,13 +826,29 @@ export function commandDoc(name: CommandName): CommandDoc {
   return commandDocs[name]
 }
 
+function fieldOf(input: unknown, key: string): unknown {
+  return typeof input === 'object' && input !== null ? Reflect.get(input, key) : undefined
+}
+
+/**
+ * Commands whose flag holds for some inputs only: a pelada with no court
+ * cost charges nobody, and a tally that is not taken back removes nothing.
+ */
+const flaggedWhen: Partial<Record<CommandName, (input: unknown) => boolean>> = {
+  createSession: (input) => fieldOf(input, 'courtCost') !== 0,
+  saveTally: (input) => fieldOf(input, 'retracted') === true,
+}
+
 /**
  * Whether a command is one an agent may not apply in a single unreviewed
  * step: it concerns money or trust, or it takes something away. Such a
  * command is asked for as a dry run first and applied with its confirmation
- * (docs/backend.md, "Agents").
+ * (docs/backend.md, "Agents"). With its input, a command flagged only for
+ * some inputs (`flaggedWhen`) is asked for one only then; without, it is.
  */
-export function needsConfirmation(name: CommandName): boolean {
+export function needsConfirmation(name: CommandName, input?: unknown): boolean {
   const doc = commandDoc(name)
-  return doc.money === true || doc.trust === true || doc.destructive === true
+  const flagged = doc.money === true || doc.trust === true || doc.destructive === true
+  if (!flagged || input === undefined) return flagged
+  return flaggedWhen[name]?.(input) ?? true
 }

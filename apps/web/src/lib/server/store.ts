@@ -501,10 +501,10 @@ type WriteOptions = {
    */
   dryRun?: true
   /**
-   * A confirmed command: the digest of the effect that was confirmed, and it
-   * applies once. A command id already applied is refused instead of
-   * acknowledged, and another effect stores nothing (`EffectChanged`). Both
-   * are decided here, under the lock.
+   * A confirmed command: the digest of the effect that was confirmed. Its
+   * command id applies once, like any other (a repeat is acknowledged and
+   * changes nothing); another effect stores nothing (`EffectChanged`).
+   * Decided here, under the lock.
    */
   confirmed?: { effect: string }
 }
@@ -587,18 +587,6 @@ async function write(
       /* A command id applied before asks for no ids and changes nothing: it is not a mismatch. */
       const repeated = arrival !== undefined && db.wasProcessed(arrival.commandId)
       stored.repeated = repeated
-      /* A confirmation applies once: its command id used again is said, not passed over. */
-      if (repeated && confirmed !== undefined) {
-        return {
-          status: 409,
-          body: {
-            error: {
-              code: 'conflict',
-              message: 'This confirmation was already used: the command was applied once',
-            },
-          },
-        } satisfies ApiResponse
-      }
       const changed = new Set<ResourceName>()
       const minted: string[] = []
       const at = replay?.at ?? new Date()
@@ -635,7 +623,16 @@ async function write(
       stored.effect = effectOf(changes, copy, minted.length)
       /* A dry run ends here: every check ran, the rows are valid, and no statement wrote. */
       if (dryRun) return response
-      if (confirmed !== undefined && effectDigest(stored.effect) !== confirmed.effect) {
+      /*
+       * A confirmed command whose id was applied already changes nothing and is
+       * answered as any retry is (applied): a model whose answer was lost must
+       * not be pushed to dry-run again under a new id and pay twice.
+       */
+      if (
+        confirmed !== undefined &&
+        !repeated &&
+        effectDigest(stored.effect) !== confirmed.effect
+      ) {
         throw new EffectChanged()
       }
       if (changes.length === 0) {

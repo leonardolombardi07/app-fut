@@ -12,20 +12,29 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
  * - the digest of the effect the dry run found (`effectDigest` in store.ts),
  * - when it stops being good: five minutes after the dry run.
  *
- * Applying checks all five. The command id in the input makes it single-use:
- * a second apply with it is refused under the write lock (`write` in
- * store.ts), and the effect digest refuses it when the rows moved in between
- * so that the command would no longer do what was shown.
+ * Applying checks all five. The command id in the input makes it apply once:
+ * a second apply with it changes nothing and is answered as applied, like
+ * any retry (`write` in store.ts), and the effect digest refuses it when the
+ * rows moved in between so that the command would no longer do what was
+ * shown.
+ *
+ * It proves a dry run of exactly this happened for this person in the last
+ * five minutes. It is not the person's approval: the same model receives it
+ * and spends it (docs/backend.md, "Agents").
  */
 
 export const confirmationTtlMs = 5 * 60_000
 
-/** The secret: its own, else derived from the operator's. Neither set: confirmations are refused. */
+/** The secret: its own, else derived from an operator token of 32 characters or more; else none, and confirmations are refused. */
 function secret(): string | null {
   const own = process.env.AGENT_CONFIRM_SECRET
   if (own !== undefined && own !== '') return own
   const admin = process.env.ADMIN_TOKEN
-  if (admin !== undefined && admin !== '') {
+  /*
+   * Every confirmation lets its holder test guesses of the key offline: a
+   * short operator token is not derived from.
+   */
+  if (admin !== undefined && admin.length >= 32) {
     return createHash('sha256').update(`agent-confirm:${admin}`).digest('base64url')
   }
   return null
@@ -130,5 +139,5 @@ export const confirmationAdvice: Record<Exclude<Checked, { ok: true }>['reason']
   mismatch:
     'The confirmation is for another command, input or person: dry-run exactly this command with exactly this input (the same commandId) and use the confirmation it returns.',
   unconfigured:
-    'This server cannot confirm commands (AGENT_CONFIRM_SECRET and ADMIN_TOKEN are unset): ask the operator.',
+    'This server cannot confirm commands (AGENT_CONFIRM_SECRET is unset and ADMIN_TOKEN is unset or shorter than 32 characters): ask the operator.',
 }

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import {
   CLIENT_INFO_META_KEY,
   McpServer,
@@ -23,10 +23,12 @@ import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { z } from 'zod'
 import { applyCommand, dryRun, runQuery } from './agent'
 import { agentCallerOf, clientLabel, type Channel } from './channel'
-import { note } from './context'
+import { currentRequest, note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
+import { overLimit } from './limit'
 import { NotConfigured, database } from './sql'
+import { Importing, Outdated } from './store'
 
 /*
  * `/api/mcp`: the contract as an MCP server, for a model acting for a person
@@ -55,12 +57,11 @@ import { NotConfigured, database } from './sql'
 const commit: unknown = import.meta.env.VITE_BUILD_COMMIT
 const serverVersion = typeof commit === 'string' && commit !== '' ? commit : 'unknown'
 
-/** Requests per minute, by caller: a signed-in person, else an address. */
-const perMinute = { person: 120, anonymous: 30 } as const
-
-/** Commands with a tool of their own: the ones a pelada day is run with, none needing a confirmation. */
+/**
+ * Commands with a tool of their own: the ones a pelada day is run with, none
+ * needing a confirmation. `create_session` is apart: it sets no court cost.
+ */
 const directCommands = [
-  'createSession',
   'answerSession',
   'markPresence',
   'startSessionMatch',
@@ -72,7 +73,7 @@ const instructions = `This server runs football groups (peladas: pickup games) a
 Start with who_am_i: its groupId values are what most tools need. Ids of anything new are made by the caller: pass a fresh UUID.
 Money is integer centavos (BRL). An unknown score is null, never 0.
 Writes: the tools named after commands, or find_commands, then describe_command for the input schema, then run_command. Pass a fresh UUID as commandId and reuse it on a retry: the same commandId never applies twice.
-A command flagged money, trust or destructive needs preview_command first: show the person its effect, then call run_command with the same input, the same commandId and the confirmation the preview returned (good for 5 minutes, once).`
+A command flagged money, trust or destructive needs preview_command first: show the person its effect, then call run_command with the same input, the same commandId and the confirmation the preview returned (good for 5 minutes; a retry with the same commandId is answered as applied and changes nothing).`
 
 function snake(name: string): string {
   return name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
@@ -169,6 +170,47 @@ function unknownCommand(name: string): CallToolResult {
   })
 }
 
+/**
+ * A tool's body, kept from throwing into the SDK: it would answer the raw
+ * message to the model as a success. What is thrown is noted as this
+ * request's failure (logged and kept) and answered with the request's code.
+ */
+function guarded<Args>(
+  work: (args: Args, ctx: ServerContext) => Promise<CallToolResult>,
+): (args: Args, ctx: ServerContext) => Promise<CallToolResult> {
+  return async (args, ctx) => {
+    try {
+      return await work(args, ctx)
+    } catch (error) {
+      const later = error instanceof Importing || error instanceof Outdated
+      /* As `/api/v1` notes them: an import under way, or a build older than the rows. */
+      note({
+        outcome:
+          error instanceof Importing
+            ? 'unavailable'
+            : error instanceof Outdated
+              ? 'outdated'
+              : 'error',
+        error,
+      })
+      const code = currentRequest()?.requestId.slice(0, 8) ?? 'unknown'
+      const said = {
+        error: {
+          code: later ? 'unavailable' : 'failed',
+          message: later
+            ? 'The server is being updated: try again in a minute.'
+            : `The server failed (request ${code}). Nothing was applied unless a query shows it; retry once with the same commandId.`,
+        },
+      }
+      return {
+        isError: true,
+        content: [{ type: 'text', text: JSON.stringify(said) }],
+        structuredContent: said,
+      }
+    }
+  }
+}
+
 /** The server for one request, for `actor` (or nobody). */
 function serverFor(request: Request, actor: string | null): McpServer {
   const server = new McpServer(
@@ -191,11 +233,11 @@ function serverFor(request: Request, actor: string | null): McpServer {
         inputSchema: spec.input,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async (input: unknown, ctx: ServerContext) => {
+      guarded(async (input: unknown, ctx: ServerContext) => {
         channel(ctx)
         note({ tool: snake(name), query: name })
         return fromQuery(await runQuery(name, input, actor))
-      },
+      }),
     )
   }
   if (actor === null) return server
@@ -211,7 +253,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input: { text?: string | undefined; limit: number }, ctx: ServerContext) => {
+    guarded((input: { text?: string | undefined; limit: number }, ctx: ServerContext) => {
       channel(ctx)
       note({ tool: 'find_commands' })
       const words = (input.text ?? '').toLowerCase().split(/\s+/).filter(Boolean)
@@ -232,7 +274,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
           })),
         }),
       )
-    },
+    }),
   )
 
   server.registerTool(
@@ -243,7 +285,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       inputSchema: z.object({ name: z.string() }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (input: { name: string }, ctx: ServerContext) => {
+    guarded((input: { name: string }, ctx: ServerContext) => {
       channel(ctx)
       note({ tool: 'describe_command' })
       if (!isCommand(input.name)) return Promise.resolve(unknownCommand(input.name))
@@ -257,7 +299,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
           inputSchema: z.toJSONSchema(spec.input, { io: 'input', unrepresentable: 'any' }),
         }),
       )
-    },
+    }),
   )
 
   server.registerTool(
@@ -268,7 +310,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       inputSchema: CommandCall,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (input: z.infer<typeof CommandCall>, ctx: ServerContext) => {
+    guarded(async (input: z.infer<typeof CommandCall>, ctx: ServerContext) => {
       channel(ctx)
       note({ tool: 'preview_command', command: input.name, dryRun: true })
       if (!isCommand(input.name)) return unknownCommand(input.name)
@@ -276,7 +318,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
       const preview = await dryRun(input.name, { commandId, input: input.input }, actor)
       if (!preview.accepted) return failed(preview.error)
       return ok({ commandId, ...preview })
-    },
+    }),
   )
 
   server.registerTool(
@@ -297,20 +339,22 @@ function serverFor(request: Request, actor: string | null): McpServer {
         openWorldHint: false,
       },
     },
-    async (
-      input: z.infer<typeof CommandCall> & { confirmation?: string | undefined },
-      ctx: ServerContext,
-    ) => {
-      const via = channel(ctx)
-      const commandId = input.commandId ?? randomUUID()
-      note({ tool: 'run_command', command: input.name, commandId, durable: true })
-      if (!isCommand(input.name)) return unknownCommand(input.name)
-      const body = { commandId, input: input.input }
-      return fromCommand(
-        await applyCommand(input.name, body, actor, null, via, input.confirmation),
-        commandId,
-      )
-    },
+    guarded(
+      async (
+        input: z.infer<typeof CommandCall> & { confirmation?: string | undefined },
+        ctx: ServerContext,
+      ) => {
+        const via = channel(ctx)
+        const commandId = input.commandId ?? randomUUID()
+        note({ tool: 'run_command', command: input.name, commandId, durable: true })
+        if (!isCommand(input.name)) return unknownCommand(input.name)
+        const body = { commandId, input: input.input }
+        return fromCommand(
+          await applyCommand(input.name, body, actor, null, via, input.confirmation),
+          commandId,
+        )
+      },
+    ),
   )
 
   for (const name of directCommands) {
@@ -325,15 +369,47 @@ function serverFor(request: Request, actor: string | null): McpServer {
         }),
         annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
       },
-      async (call: { input: unknown; commandId?: string | undefined }, ctx: ServerContext) => {
-        const via = channel(ctx)
-        const commandId = call.commandId ?? randomUUID()
-        note({ tool: snake(name), command: name, commandId, durable: true })
-        const body = { commandId, input: call.input }
-        return fromCommand(await applyCommand(name, body, actor, null, via, undefined), commandId)
-      },
+      guarded(
+        async (call: { input: unknown; commandId?: string | undefined }, ctx: ServerContext) => {
+          const via = channel(ctx)
+          const commandId = call.commandId ?? randomUUID()
+          note({ tool: snake(name), command: name, commandId, durable: true })
+          const body = { commandId, input: call.input }
+          return fromCommand(await applyCommand(name, body, actor, null, via, undefined), commandId)
+        },
+      ),
     )
   }
+
+  /*
+   * A court cost is money: this tool schedules the pelada at no cost, which
+   * needs no confirmation, and the cost is set with setSessionCourtCost
+   * through preview_command and run_command.
+   */
+  const NewSession = commands.createSession.input.omit({ courtCost: true })
+  server.registerTool(
+    'create_session',
+    {
+      description: `${commandDocs.createSession.description} This tool sets no court cost: set it after with setSessionCourtCost (money: preview_command, then run_command).`,
+      inputSchema: z.object({ input: NewSession, commandId: CommandCall.shape.commandId }),
+      annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    guarded(
+      async (
+        call: { input: z.input<typeof NewSession>; commandId?: string | undefined },
+        ctx: ServerContext,
+      ) => {
+        const via = channel(ctx)
+        const commandId = call.commandId ?? randomUUID()
+        note({ tool: 'create_session', command: 'createSession', commandId, durable: true })
+        const body = { commandId, input: { ...call.input, courtCost: 0 } }
+        return fromCommand(
+          await applyCommand('createSession', body, actor, null, via, undefined),
+          commandId,
+        )
+      },
+    ),
+  )
   return server
 }
 
@@ -345,36 +421,6 @@ function originAllowed(request: Request): boolean {
   const site = process.env.VITE_SITE_URL
   if (site !== undefined && site !== '') allowed.add(new URL(site).origin)
   return allowed.has(origin)
-}
-
-function addressOf(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return forwarded ?? request.headers.get('x-real-ip') ?? 'unknown'
-}
-
-/**
- * Count this request against the caller's minute, in the database so every
- * instance shares it. An address is kept only as a hash.
- */
-async function overLimit(request: Request, actor: string | null): Promise<number | null> {
-  const caller =
-    actor ??
-    `ip:${createHash('sha256').update(addressOf(request)).digest('base64url').slice(0, 22)}`
-  const limit = actor === null ? perMinute.anonymous : perMinute.person
-  const [record] = await database().query(
-    `INSERT INTO store_limits (caller, window_start, count)
-     VALUES ($1, date_trunc('minute', now()), 1)
-     ON CONFLICT (caller, window_start) DO UPDATE SET count = store_limits.count + 1
-     RETURNING count, 60 - extract(second FROM now())::integer AS left_seconds`,
-    [caller],
-  )
-  const count = Number(record?.count ?? 0)
-  if (count === 1 && Math.random() < 0.05) {
-    await database().query(
-      `DELETE FROM store_limits WHERE window_start < now() - interval '10 minutes'`,
-    )
-  }
-  return count > limit ? Math.max(1, Number(record?.left_seconds ?? 60)) : null
 }
 
 function rpcError(status: number, message: string, headers: Record<string, string> = {}): Response {

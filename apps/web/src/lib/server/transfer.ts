@@ -203,6 +203,9 @@ const Command = z.object({
   minted: z.string(),
   requestId: z.string().nullable(),
   durationMs: z.number().int().nullable(),
+  /* Absent in an export from before package 5: stored empty. */
+  channel: z.enum(['web', 'operator', 'agent']).nullable().default(null),
+  client: z.string().max(100).nullable().default(null),
 })
 const Session = z.object({
   tokenHash: z.string().min(1),

@@ -97,6 +97,19 @@ function fileResponse(file: StoredFile, request: Request, ranged: boolean): Resp
   })
 }
 
+/** Over the caller's minute (`limit.ts`): a 429 to answer, else undefined. */
+async function limited(request: Request, actor: string | null): Promise<Response | undefined> {
+  const { overLimit } = await import('./limit')
+  const seconds = await overLimit(request, actor)
+  if (seconds === null) return undefined
+  note({ outcome: 'limited' })
+  return json(
+    429,
+    { error: { code: 'conflict', message: `Too many requests: retry in ${String(seconds)} s` } },
+    { 'retry-after': String(seconds) },
+  )
+}
+
 const Envelope = z.object({ commandId: z.string() })
 
 async function answer(request: Request): Promise<Response> {
@@ -155,6 +168,8 @@ async function answer(request: Request): Promise<Response> {
     if (url.searchParams.get(dryRunParam) === '1') {
       /* Stores nothing, so not durable. */
       note({ command: second, dryRun: true })
+      const wait = await limited(request, actor)
+      if (wait !== undefined) return wait
       return json(200, await dryRun(second, body, actor))
     }
     note({ command: second, durable: true })
@@ -165,6 +180,8 @@ async function answer(request: Request): Promise<Response> {
 
   if (first === 'queries' && second !== undefined && (method === 'GET' || method === 'POST')) {
     note({ query: second })
+    const wait = await limited(request, actor)
+    if (wait !== undefined) return wait
     let input: unknown
     try {
       if (method === 'GET') {
