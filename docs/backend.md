@@ -2170,6 +2170,36 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   is its own step ("Typed store"), first on Neon `dev`, on the owner's word. Still never run:
   the three together on a deployment, a real agent connector, the release to production.
 
+- 2026-12-08: **production is live on the real API** (`1530924`, the owner's word at each
+  step). `https://app-fut-beta.vercel.app` (web) and `https://app-fut-api.vercel.app` (API),
+  Neon `production` on the Free plan, Google only, invite only (`SIGN_UP=invite`,
+  `FOUNDERS`: pull request 4, `apps/api/src/invite.ts`).
+  - **The first release** (`release.yml`, run 48103710766, second attempt: the first started
+    before the values were set and skipped, as designed): pre-release branch, six migrations,
+    API deployed and promoted, web built, deployed and promoted, every health step passed.
+    Afterwards both addresses answered `current` for the commit and the web address
+    `forward: vouched`. The rollback steps did not run and have still never run.
+  - **The data**: the real group only (Fut Macacos, from `createMacacosSeed`: 478 rows, 54
+    people, 7 days, 14 matches) and its 33 photos as files. Made by seeding a throwaway local
+    store, exporting, cutting the file down to that group (no row kept names anything left
+    out; the invented organizer's membership dropped) and adding the photo files; rehearsed
+    into an empty local store first; loaded with `import`. `SEED_ALLOWED` was never set.
+  - **The store started on `typed`**, as a store set up empty does ("Moving to the typed
+    store"): there was no move to make. `verify` after the import: `The same.`;
+    `store_rows` is kept current. `READ_SCOPE` is unset.
+  - **Rehearsed locally before** (the pull request's build, PGlite, the owner signing in):
+    the sign-in page drew Google alone; Google accepted the client; an account with no player
+    got the invite page and `401` on every read; an operator's claim link showed the profile
+    and confirming it opened the app as that person.
+  - **Found**: a group address that does not exist renders a blank page instead of "not
+    found"; the sign-in page's description still mentions email with the email way off; Google
+    is in "Testing", so each person invited must first be listed as a test user there, until
+    the app has a privacy policy page and is published.
+  - **Not run**: the owner's first sign-in on production (the claim link is made); the photos
+    seen in a browser on the real API; `FOUNDERS` (its value is Sensitive and unreadable
+    back: the first `createGroup` in production tells); a real agent connector; a rollback;
+    the nightly export (no bucket yet).
+
 ## Running it locally
 
 Two processes: the API on PGlite, then the web app pointed at it. Any long random

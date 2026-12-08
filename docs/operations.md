@@ -531,7 +531,10 @@ is on it (the web app passes `/api/auth/*` on to the API).
    Preview (the API's project): `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
    `RESEND_API_URL` anywhere but a rehearsal. Without these two, the email way in is hidden.
 4. **Google: an OAuth client** (console.cloud.google.com, a project of the owner's).
-   **Not used for now** (the owner, 2026-12-08): the email link is the only way in. The code
+   **In use since the go-live of 2026-12-08** (Google only; the client is in "Testing", so
+   each person must be a listed test user until the app is published, which needs a privacy
+   policy page). What follows was written earlier that day, when the email link was the only
+   way in: the code
    stays ready; nothing is switched off, the button simply does not appear while
    `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are unset. Skip this step until Google is wanted.
    - OAuth consent screen: External; app name, support email, the domain under "Authorized
@@ -592,9 +595,11 @@ previews; accounts for children under 12; and when to add another provider.
 
 ## Switch-over: what the owner does, once
 
-Nothing below is done yet, and nothing in the repository forces it: until these steps, pushes to
-`main` deploy the prototype through Vercel's own Git deploy, and every workflow that needs a
-secret skips with a notice. Do them in this order, on a day with time to watch the first release.
+**Done on 2026-12-08 except steps 1, 9 and 10** (Neon stays on Free by the owner's choice; no
+export bucket and no uptime check yet): production is released by `release.yml` on every push
+to `main`. What follows is kept as the record of what was set and why. Before these steps,
+pushes to `main` deployed the prototype through Vercel's own Git deploy, and every workflow
+that needs a secret skipped with a notice. Do them in this order, on a day with time to watch the first release.
 Step 8 is the one that changes how production is deployed.
 
 **Done on 2026-12-08 (the preview side only; names, never values):**
