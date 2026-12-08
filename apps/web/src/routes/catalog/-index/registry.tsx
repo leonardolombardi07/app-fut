@@ -2,6 +2,7 @@ import { cardNames, kitColour, namedColour } from '@repo/design-tokens'
 import { teamPalette } from '@repo/domain'
 import { BarChart3, ExternalLink, List, Share2, Undo2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { AbbreviationChip } from '@/components/ui/abbreviation-chip'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -1013,6 +1014,45 @@ export const catalog: CatalogEntry[] = [
               unavailable: 'Nenhuma câmera encontrada.',
             }}
           />
+        ),
+      },
+    ],
+  },
+  {
+    id: 'abbreviation-chip',
+    title: 'AbbreviationChip',
+    states: [
+      {
+        name: 'its own control (hover, focus or tap)',
+        render: () => <AbbreviationChip short="MC" name="Meio-campista" />,
+      },
+      {
+        name: 'small',
+        render: () => <AbbreviationChip short="ZAG" name="Zagueiro" size="sm" />,
+      },
+      {
+        name: 'plain, in the type around it',
+        render: () => (
+          <span className="font-display text-2xl uppercase">
+            <AbbreviationChip short="CA" name="Centroavante" look="plain" />
+          </span>
+        ),
+      },
+      {
+        name: 'inside a control (hover only)',
+        render: () => (
+          <Button variant="secondary">
+            <AbbreviationChip short="VOL" name="Volante" look="plain" within="control" />
+          </Button>
+        ),
+      },
+      {
+        name: 'explained beside',
+        render: () => (
+          <span className="flex items-center gap-2">
+            <AbbreviationChip short="GOL" name="Goleiro" within="explained" />
+            Goleiro
+          </span>
         ),
       },
     ],

@@ -5,12 +5,12 @@ import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
-import { space } from '@/lib/punctuation'
 import { ActiveFilter, ChipDivider, SmallChip } from '../../data-table/chips'
 import { ExpandingSearch } from '../../data-table/expanding-search'
 import { scoreLabel } from './filter-sheet'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
 import { StripArrows } from '@/components/ui/strip-arrows'
+import { PositionAbbreviation } from '../../position-abbreviation'
 
 /** Short names, so the chips fit on one line beside the search on a wide screen. */
 const standingShort: Record<Standing, MessageKey> = {
@@ -158,11 +158,7 @@ export function Toolbar({
                   onFiltersChange({ ...filters, position: toggled(filters.position, position) })
                 }}
               >
-                <FormattedMessage id={`position.short.${position}`} />
-                <span className="sr-only">
-                  {space}
-                  <FormattedMessage id={`position.${position}`} />
-                </span>
+                <PositionAbbreviation position={position} look="plain" within="control" />
               </SmallChip>
             ))}
           <StripArrows />

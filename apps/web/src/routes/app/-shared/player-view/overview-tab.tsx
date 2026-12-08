@@ -36,6 +36,7 @@ import { Section } from '../screen'
 import { shownScore } from '../skill/score-chip'
 import { QuickReviewCard } from '../reviews/quick-review-card'
 import { MemberEditor } from './member-editor'
+import { PositionAbbreviation } from '../position-abbreviation'
 
 const sourceLabel: Record<RatingSource, MessageKey> = {
   admin: 'profile.rating.source.admin',
@@ -88,9 +89,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
           </Fact>
         )}
         <Fact label={intl.formatMessage({ id: 'profile.fact.position' })}>
-          <span className="rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position">
-            <FormattedMessage id={`position.short.${player.position ?? 'none'}`} />
-          </span>
+          <PositionAbbreviation position={player.position} within="explained" />
           <FormattedMessage id={`position.${player.position ?? 'none'}`} />
         </Fact>
         <Fact label={intl.formatMessage({ id: 'profile.fact.country' })}>
@@ -153,17 +152,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
           {others.length === 0
             ? unknownValue
             : others.map((position) => (
-                <span
-                  key={position}
-                  className="rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position"
-                >
-                  <span aria-hidden="true">
-                    <FormattedMessage id={`position.short.${position}`} />
-                  </span>
-                  <span className="sr-only">
-                    <FormattedMessage id={`position.${position}`} />
-                  </span>
-                </span>
+                <PositionAbbreviation key={position} position={position} />
               ))}
         </Fact>
         {membership ? (

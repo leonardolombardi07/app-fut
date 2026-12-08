@@ -18,6 +18,7 @@ import { Section } from '../screen'
 import { PlayerLink } from '../player-peek'
 import { ScoreChip, shownScore } from '../skill/score-chip'
 import { PlayerAvatar } from '../player-avatar'
+import { PositionAbbreviation } from '../position-abbreviation'
 
 const shown = 5
 
@@ -63,9 +64,7 @@ function SimilarList({
                       <span className="truncate font-semibold">{displayName(player)}</span>
                       <span className="flex items-center gap-1.5">
                         <ScoreChip size="sm" value={shownScore(insights.ratings.get(player.id))} />
-                        <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
-                          <FormattedMessage id={`position.short.${player.position ?? 'none'}`} />
-                        </span>
+                        <PositionAbbreviation position={player.position} size="sm" within="control" />
                       </span>
                     </span>
                     <span className="font-display text-2xl">

@@ -15,6 +15,7 @@ import { space } from '@/lib/punctuation'
 import { Flag } from '../country'
 import { PlayerAvatar } from '../player-avatar'
 import shell from './card-shell.webp'
+import { PositionAbbreviation } from '../position-abbreviation'
 
 type Face = { key: string; short: MessageKey; name: MessageKey; value: SkillScore | null }
 
@@ -90,7 +91,7 @@ export function PlayerCard({
           <span aria-hidden={score === null || undefined}>{format.score(score)}</span>
         </span>
         <span className="text-lg leading-none uppercase">
-          <FormattedMessage id={`position.short.${player.position ?? 'none'}`} />
+          <PositionAbbreviation position={player.position} look="plain" />
         </span>
       </div>
       <dl className="absolute inset-x-0 top-62 flex justify-center">

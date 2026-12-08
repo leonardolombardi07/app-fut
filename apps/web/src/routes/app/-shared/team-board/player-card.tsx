@@ -16,6 +16,7 @@ import { type CardMark } from './board-status'
 import { cardSize, useCardDisplay } from './card-display'
 import { RelationMark } from './relation-mark'
 import { PlayerAvatar } from '../player-avatar'
+import { PositionAbbreviation, RoleAbbreviation } from '../position-abbreviation'
 
 export type CardFacts = {
   person: SquadPlayer
@@ -77,9 +78,9 @@ export function CardFace({ person, role, benched, shared, relation, mark }: Card
           {display.position === 'none' ? null : (
             <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
               {role === undefined || display.position === 'main' ? (
-                <FormattedMessage id={`position.short.${person.position ?? 'none'}`} />
+                <PositionAbbreviation position={person.position} look="plain" within="control" />
               ) : (
-                <FormattedMessage id={`slot.${role}`} />
+                <RoleAbbreviation role={role} look="plain" within="control" />
               )}
             </span>
           )}

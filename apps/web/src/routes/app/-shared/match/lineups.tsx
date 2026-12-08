@@ -36,6 +36,7 @@ import { PlayerLink } from '../player-peek'
 import { type Squad } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
+import { RoleAbbreviation } from '../position-abbreviation'
 
 type Moment = 'start' | 'end'
 
@@ -227,7 +228,7 @@ export function Lineups({
         renderPlace={({ playerId, role }) =>
           playerId === null ? (
             <span className="flex size-11 items-center justify-center rounded-full border-2 border-dashed border-pitch-line text-xs font-bold">
-              <FormattedMessage id={`slot.${role}`} />
+              <RoleAbbreviation role={role} look="plain" />
             </span>
           ) : (
             marker(team, playerId)

@@ -11,8 +11,8 @@ import {
   type Spot,
 } from '@repo/domain'
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
-import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
+import { PositionAbbreviation } from './position-abbreviation'
 
 export type PitchPlace = {
   index: number
@@ -163,7 +163,7 @@ function ZoneLabel({ spot, position }: { spot: Spot; position: Position }) {
   const ref = useSpot<HTMLSpanElement>(spot)
   return (
     <span ref={ref} className="spot-at text-xs font-bold opacity-60">
-      <FormattedMessage id={`position.short.${position}`} />
+      <PositionAbbreviation position={position} look="plain" within="control" />
     </span>
   )
 }

@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { dot, space } from '@/lib/punctuation'
+import { PositionAbbreviation } from '../../position-abbreviation'
 
 function Pill({
   position,
@@ -11,7 +12,6 @@ function Pill({
   position: Position
   tone: 'preferred' | 'alternative' | 'active'
 }) {
-  const intl = useIntl()
   return (
     <span
       className={cn(
@@ -21,7 +21,7 @@ function Pill({
         tone === 'alternative' && 'border-border text-text-muted',
       )}
     >
-      {intl.formatMessage({ id: `position.short.${position}` })}
+      <PositionAbbreviation position={position} look="plain" within="explained" />
     </span>
   )
 }

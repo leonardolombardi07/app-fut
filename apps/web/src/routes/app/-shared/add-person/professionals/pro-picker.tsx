@@ -10,6 +10,7 @@ import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
 /* Written by `apps/web/scripts/professionals.ts`; this module loads only when the choice opens. */
 import rows from './professionals.json'
+import { PositionAbbreviation } from '../../position-abbreviation'
 
 /**
  * One professional of the sample. Only a name, positions and attributes come
@@ -98,12 +99,7 @@ export function ProPicker({ onPick }: { onPick: (pro: Professional) => void }) {
               setPosition(position === each ? undefined : each)
             }}
           >
-            <span aria-hidden="true">
-              <FormattedMessage id={`position.short.${each}`} />
-            </span>
-            <span className="sr-only">
-              <FormattedMessage id={`position.${each}`} />
-            </span>
+            <PositionAbbreviation position={each} look="plain" within="control" />
           </Chip>
         ))}
       </div>
