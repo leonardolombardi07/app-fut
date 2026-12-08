@@ -69,9 +69,9 @@ export function AboutBlock({
         help: intl.formatMessage({ id: 'championship.about.help' }),
         placeholder: intl.formatMessage({ id: 'championship.about.placeholder' }),
       }}
-      onSave={(description) => {
-        void setCompetitionDescription({ competitionId: competition.id, description })
-      }}
+      onSave={(description) =>
+        setCompetitionDescription({ competitionId: competition.id, description })
+      }
     >
       {competition.description === undefined && !manages ? (
         <p className="text-sm text-text-muted">

@@ -1,4 +1,4 @@
-import { Markdown, maxMarkdownLength, plainTextOf } from '@repo/domain'
+import { plainTextOf, type Markdown } from '@repo/domain'
 import { ChevronDown, Pencil } from 'lucide-react'
 import { Suspense, useId, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -11,11 +11,13 @@ import { cn } from '@/lib/cn'
 import { onDemand } from '@/lib/on-demand'
 
 /*
- * In full a long write-up is as tall as a screen or more, and its grid row
- * would leave a gap under the cards beside it. Counted on the text, so no
- * measuring is needed.
+ * In full a long write-up is as tall as a screen or more, and the cards under
+ * it in its column would drop out of sight. Counted on the text, so no
+ * measuring is needed: its characters, or its lines for a list of short ones.
  */
 const foldedFrom = 480
+const foldedFromLines = 16
+const lineBreak = '\n'
 
 /** Fetched when an organizer is about to open it and never before. */
 const editorCode = onDemand(() =>
@@ -31,10 +33,12 @@ export type AboutWords = {
 }
 
 /**
- * Saved as Markdown when the text loses focus and when they are done, live
- * like every setting, never per keystroke. What is always known (a
+ * Written as a draft and kept by "Salvar" once the API has it, or dropped by
+ * "Descartar" (architecture.md 19, the about text). What is always known (a
  * championship's format, places and dates) goes under the text as
- * `children`, the same for everyone.
+ * `children`, the same for everyone. The text keeps a reading measure (about
+ * 65 characters a line) whatever its column, so a short one never stretches;
+ * a long one folds under "Ver mais".
  */
 export function AboutCard({
   description,
@@ -46,8 +50,8 @@ export function AboutCard({
 }: {
   description: Markdown | undefined
   editable: boolean
-  /** `null` takes the text away. */
-  onSave: (description: Markdown | null) => void
+  /** `null` takes the text away. Resolves to whether the API kept it: confirmed first. */
+  onSave: (description: Markdown | null) => Promise<boolean>
   words: AboutWords
   /** Also the start of its controls'. */
   testId?: string
@@ -57,26 +61,8 @@ export function AboutCard({
   const bodyId = useId()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
-  /* What was last sent, so a blur and "done" right after it do not send it twice. */
-  const [sent, setSent] = useState<string>()
-  const trimmed = draft.trim()
-  const tooLong = trimmed.length > maxMarkdownLength
-
-  function save(): void {
-    if (tooLong || trimmed === (sent ?? description ?? '')) return
-    setSent(trimmed)
-    if (trimmed === '') {
-      onSave(null)
-      return
-    }
-    const parsed = Markdown.safeParse(trimmed)
-    if (parsed.success) onSave(parsed.data)
-  }
 
   function startEditing(): void {
-    setDraft(description ?? '')
-    setSent(undefined)
     setEditing(true)
   }
 
@@ -104,42 +90,21 @@ export function AboutCard({
   )
 
   if (editing) {
-    const left = maxMarkdownLength - trimmed.length
     return (
-      /* Wider while written in, where the grid has the room. */
-      <Card className="flex flex-col gap-3 @3xl/hub:col-span-2" data-testid={testId}>
+      <Card className="flex flex-col gap-3" data-testid={testId}>
         {header}
         <Suspense fallback={<div className="min-h-52 rounded-xl border border-border" />}>
           <DescriptionEditor
             initial={description ?? ''}
             label={words.title}
             placeholder={words.placeholder}
-            onChange={setDraft}
-            onBlur={save}
-          />
-        </Suspense>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {tooLong ? (
-            <p className="mr-auto text-sm text-danger" role="alert">
-              <FormattedMessage id="session.about.tooLong" values={{ max: maxMarkdownLength }} />
-            </p>
-          ) : left <= maxMarkdownLength / 10 ? (
-            <p className="mr-auto text-sm text-text-muted tabular-nums" aria-live="polite">
-              <FormattedMessage id="markdown.left" values={{ count: left }} />
-            </p>
-          ) : null}
-          <Button
-            size="sm"
-            disabled={tooLong}
-            data-testid={`${testId}-done`}
-            onClick={() => {
-              save()
+            testId={testId}
+            onSave={onSave}
+            onDone={() => {
               setEditing(false)
             }}
-          >
-            <FormattedMessage id="session.about.done" />
-          </Button>
-        </div>
+          />
+        </Suspense>
         {children}
       </Card>
     )
@@ -170,7 +135,9 @@ export function AboutCard({
     )
   }
 
-  const foldable = plainTextOf(description).length > foldedFrom
+  const foldable =
+    plainTextOf(description).length > foldedFrom ||
+    description.split(lineBreak).filter((line) => line.trim() !== '').length > foldedFromLines
   const folded = foldable && !open
   return (
     <Card className="flex flex-col gap-3" data-testid={testId}>

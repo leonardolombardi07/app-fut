@@ -42,7 +42,7 @@ import { NumberField } from '@/components/ui/number-field'
 import { Popover } from '@/components/ui/popover'
 import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet, SheetFooter } from '@/components/ui/sheet'
+import { lazySheet, Sheet, SheetFooter } from '@/components/ui/sheet'
 import { SidePanel } from '@/components/ui/side-panel'
 import { Slider } from '@/components/ui/slider'
 import { NumberInput } from '@/components/ui/number-input'
@@ -369,6 +369,80 @@ const sampleMarkdown = [
   '> Golaço da noite',
   'Vídeo em [instagram.com](https://instagram.com).',
 ].join(lineBreak + lineBreak)
+
+/* Everything the editors' toolbars write, for the renderer and the editors. */
+const everyFormat = [
+  '## Regras da casa',
+  '### Antes do jogo',
+  'Chegue **15 minutos** antes, _sem atraso_. ~~Chuteira de trava~~ só society.',
+  ['1. Aquecimento', '2. Sorteio dos times', '3. Bola rolando'].join(lineBreak),
+  ['- Colete por conta do grupo', '- Água por conta de cada um'].join(lineBreak),
+  '> Quem chega primeiro escolhe o lado.',
+  '---',
+  'Dúvidas no [grupo](https://example.com).',
+].join(lineBreak + lineBreak)
+
+/* Loaded on demand here too: a static import would undo the editors' split. */
+const fullScreenDemo = lazySheet(() =>
+  import('@/components/ui/markdown-full-screen').then((module) => module.MarkdownFullScreen),
+)
+
+function MarkdownFullScreenDemo({ initial }: { initial: string }) {
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState(initial)
+  return (
+    <>
+      <Button
+        variant="secondary"
+        {...fullScreenDemo.intent}
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        Abrir em tela cheia
+      </Button>
+      <fullScreenDemo.Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Sobre a pelada"
+        source={value}
+        write={
+          <div className="p-4">
+            <TextArea
+              label="Texto"
+              value={value}
+              onChange={(event) => {
+                setValue(event.target.value)
+              }}
+              className="min-h-60"
+            />
+          </div>
+        }
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setOpen(false)
+              }}
+            >
+              Descartar
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setOpen(false)
+              }}
+            >
+              Salvar
+            </Button>
+          </>
+        }
+      />
+    </>
+  )
+}
 
 export type CatalogEntry = {
   /** The component's file name in `src/components/ui`, without extension. */
@@ -1301,6 +1375,10 @@ export const catalog: CatalogEntry[] = [
     states: [
       { name: 'base', render: () => <MarkdownText source={sampleMarkdown} className="w-96" /> },
       {
+        name: 'every format: title, subtitle, strike, numbered list, quote, divider',
+        render: () => <MarkdownText source={everyFormat} className="max-w-prose" />,
+      },
+      {
         name: 'small muted',
         render: () => (
           <MarkdownText source={sampleMarkdown} size="sm" tone="muted" className="w-96" />
@@ -1326,11 +1404,31 @@ export const catalog: CatalogEntry[] = [
       { name: 'empty', render: () => <MarkdownEditorDemo initial="" /> },
       { name: 'filled', render: () => <MarkdownEditorDemo initial={sampleMarkdown} /> },
       {
+        name: 'every format, full screen from the last tool',
+        render: () => <MarkdownEditorDemo initial={everyFormat} />,
+      },
+      {
+        name: 'narrow: the toolbar scrolls sideways',
+        render: () => (
+          <div className="w-72">
+            <MarkdownEditorDemo initial={sampleMarkdown} />
+          </div>
+        ),
+      },
+      {
         name: 'error',
         render: () => (
           <MarkdownEditorDemo initial="" error="Diga quem foi ou escreva o que aconteceu." />
         ),
       },
+    ],
+  },
+  {
+    id: 'markdown-full-screen',
+    title: 'Markdown full screen',
+    states: [
+      { name: 'empty', render: () => <MarkdownFullScreenDemo initial="" /> },
+      { name: 'every format', render: () => <MarkdownFullScreenDemo initial={everyFormat} /> },
     ],
   },
   {
