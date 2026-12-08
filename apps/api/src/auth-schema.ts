@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -153,3 +154,203 @@ export const authEmailSends = pgTable(
     index('auth_email_sends_at').on(table.at),
   ],
 )
+
+/*
+ * OAuth for agents (docs/backend.md, "Agents"): Better Auth's OAuth provider
+ * (`@better-auth/oauth-provider`, with `@better-auth/cimd`), declared from
+ * what the installed version asks for (`getAuthTables`), as above. An MCP
+ * client (Claude, ChatGPT) is an OAuth client here; a person's consent to it
+ * is a grant; what it holds are tokens, of which only a hash is kept.
+ *
+ * A list of strings is `jsonb`: the adapter hands Postgres a JavaScript
+ * array, and the `Database` seam passes one on as JSON text.
+ */
+
+/** A client: registered by itself (RFC 7591), or known by its metadata document's address. */
+export const authOauthClient = pgTable(
+  'auth_oauth_client',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id').notNull().unique('auth_oauth_client_client_id_key'),
+    /* Only a hash, and only for a confidential client; connectors are public. */
+    clientSecret: text('client_secret'),
+    clientDiscoveryId: text('client_discovery_id'),
+    disabled: boolean(),
+    skipConsent: boolean('skip_consent'),
+    enableEndSession: boolean('enable_end_session'),
+    subjectType: text('subject_type'),
+    scopes: jsonb(),
+    clientCredentialsScopes: jsonb('client_credentials_scopes'),
+    userId: text('user_id').references(() => authUser.id, { onDelete: 'cascade' }),
+    createdAt: time('created_at'),
+    updatedAt: time('updated_at'),
+    /* As the client names itself: shown on the consent page as its claim, never vouched for. */
+    name: text(),
+    uri: text(),
+    icon: text(),
+    contacts: jsonb(),
+    tos: text(),
+    policy: text(),
+    softwareId: text('software_id'),
+    softwareVersion: text('software_version'),
+    softwareStatement: text('software_statement'),
+    redirectUris: jsonb('redirect_uris').notNull(),
+    postLogoutRedirectUris: jsonb('post_logout_redirect_uris'),
+    backchannelLogoutUri: text('backchannel_logout_uri'),
+    backchannelLogoutSessionRequired: boolean('backchannel_logout_session_required'),
+    tokenEndpointAuthMethod: text('token_endpoint_auth_method'),
+    applicationType: text('application_type'),
+    jwks: text(),
+    jwksUri: text('jwks_uri'),
+    grantTypes: jsonb('grant_types'),
+    responseTypes: jsonb('response_types'),
+    requirePKCE: boolean('require_pkce'),
+    dpopBoundAccessTokens: boolean('dpop_bound_access_tokens'),
+    referenceId: text('reference_id'),
+    /* What registered it: a keyed hash of the address, for the per-address cap. Never the address. */
+    metadata: jsonb(),
+  },
+  (table) => [
+    index('auth_oauth_client_user').on(table.userId),
+    /* Unused clients expire, oldest first (`agents.ts`). */
+    index('auth_oauth_client_created').on(table.createdAt),
+  ],
+)
+
+/** What tokens may be for (RFC 8707): this API's MCP endpoint, at each address it answers on. */
+export const authOauthResource = pgTable('auth_oauth_resource', {
+  id: text().primaryKey(),
+  identifier: text().notNull().unique('auth_oauth_resource_identifier_key'),
+  name: text().notNull(),
+  accessTokenTtl: integer('access_token_ttl'),
+  refreshTokenTtl: integer('refresh_token_ttl'),
+  signingAlgorithm: text('signing_algorithm'),
+  signingKeyId: text('signing_key_id'),
+  allowedScopes: jsonb('allowed_scopes'),
+  customClaims: jsonb('custom_claims'),
+  dpopBoundAccessTokensRequired: boolean('dpop_bound_access_tokens_required'),
+  disabled: boolean(),
+  createdAt: time('created_at'),
+  updatedAt: time('updated_at'),
+  policyVersion: integer('policy_version'),
+  metadata: jsonb(),
+})
+
+/** Which client may ask for which resource; unused while every client may ask for all. */
+export const authOauthClientResource = pgTable(
+  'auth_oauth_client_resource',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => authOauthClient.clientId, { onDelete: 'cascade' }),
+    resourceId: text('resource_id')
+      .notNull()
+      .references(() => authOauthResource.identifier, { onDelete: 'cascade' }),
+    metadata: jsonb(),
+    createdAt: time('created_at'),
+  },
+  (table) => [
+    uniqueIndex('auth_oauth_client_resource_pair').on(table.clientId, table.resourceId),
+    index('auth_oauth_client_resource_resource').on(table.resourceId),
+  ],
+)
+
+/** A refresh token, by its hash. Rotated on every use; a replay of a rotated one ends the family. */
+export const authOauthRefreshToken = pgTable(
+  'auth_oauth_refresh_token',
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique('auth_oauth_refresh_token_token_key'),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => authOauthClient.clientId, { onDelete: 'cascade' }),
+    sessionId: text('session_id').references(() => authSession.id, { onDelete: 'set null' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => authUser.id, { onDelete: 'cascade' }),
+    referenceId: text('reference_id'),
+    authorizationCodeId: text('authorization_code_id'),
+    resources: jsonb(),
+    requestedUserInfoClaims: jsonb('requested_user_info_claims'),
+    expiresAt: time('expires_at'),
+    createdAt: time('created_at'),
+    revoked: time('revoked'),
+    rotatedAt: time('rotated_at'),
+    /* What a replay inside the reuse interval gets again; the interval is 0, so never kept. */
+    rotationReplayResponse: text('rotation_replay_response'),
+    rotationReplayExpiresAt: time('rotation_replay_expires_at'),
+    authTime: time('auth_time'),
+    confirmation: jsonb(),
+    scopes: jsonb().notNull(),
+  },
+  (table) => [
+    index('auth_oauth_refresh_token_client').on(table.clientId),
+    index('auth_oauth_refresh_token_session').on(table.sessionId),
+    index('auth_oauth_refresh_token_user').on(table.userId),
+    index('auth_oauth_refresh_token_code').on(table.authorizationCodeId),
+  ],
+)
+
+/** An access token, by its hash: opaque, so a revoked one stops at once. */
+export const authOauthAccessToken = pgTable(
+  'auth_oauth_access_token',
+  {
+    id: text().primaryKey(),
+    token: text().unique('auth_oauth_access_token_token_key'),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => authOauthClient.clientId, { onDelete: 'cascade' }),
+    sessionId: text('session_id').references(() => authSession.id, { onDelete: 'set null' }),
+    userId: text('user_id').references(() => authUser.id, { onDelete: 'cascade' }),
+    referenceId: text('reference_id'),
+    authorizationCodeId: text('authorization_code_id'),
+    resources: jsonb(),
+    requestedUserInfoClaims: jsonb('requested_user_info_claims'),
+    refreshId: text('refresh_id').references(() => authOauthRefreshToken.id, {
+      onDelete: 'cascade',
+    }),
+    expiresAt: time('expires_at'),
+    createdAt: time('created_at'),
+    revoked: time('revoked'),
+    confirmation: jsonb(),
+    scopes: jsonb().notNull(),
+  },
+  (table) => [
+    index('auth_oauth_access_token_client').on(table.clientId),
+    index('auth_oauth_access_token_session').on(table.sessionId),
+    index('auth_oauth_access_token_user').on(table.userId),
+    index('auth_oauth_access_token_code').on(table.authorizationCodeId),
+    index('auth_oauth_access_token_refresh').on(table.refreshId),
+    /* Spent tokens are cleared by age (`agents.ts`). */
+    index('auth_oauth_access_token_expires').on(table.expiresAt),
+  ],
+)
+
+/** A person's grant to a client: the scopes they allowed. Taken back from `/entrar`. */
+export const authOauthConsent = pgTable(
+  'auth_oauth_consent',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => authOauthClient.clientId, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => authUser.id, { onDelete: 'cascade' }),
+    referenceId: text('reference_id'),
+    resources: jsonb(),
+    requestedUserInfoClaims: jsonb('requested_user_info_claims'),
+    scopes: jsonb().notNull(),
+    createdAt: time('created_at'),
+    updatedAt: time('updated_at'),
+  },
+  (table) => [
+    index('auth_oauth_consent_client').on(table.clientId),
+    index('auth_oauth_consent_user').on(table.userId),
+  ],
+)
+
+/** A client assertion's id, spent once (`private_key_jwt`); none of today's connectors uses one. */
+export const authOauthClientAssertion = pgTable('auth_oauth_client_assertion', {
+  id: text().primaryKey(),
+  expiresAt: time('expires_at').notNull(),
+})

@@ -16,6 +16,7 @@ import {
   landingPath,
   returnCookie,
   returnCookieGone,
+  returnCookieText,
   returnPath,
   signInPath,
 } from '@repo/domain/wire'
@@ -25,6 +26,7 @@ import { currentRequest, note } from './context'
 import { recordEvent } from './events'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
+import { consentRefusalOf } from './oauth-http'
 import {
   accountOf,
   isSecure,
@@ -450,6 +452,139 @@ async function listSessions(account: Account): Promise<Response> {
   })
 }
 
+/** The host a client is known by, when its id is a metadata document's address: vouched for by that host. */
+function verifiedHostOf(clientId: string): string | null {
+  return /^https:\/\//.test(clientId) && URL.canParse(clientId) ? new URL(clientId).host : null
+}
+
+/** The host of the first address a client sends people back to: what the consent page names. */
+function returnHostOf(redirects: unknown): string | null {
+  const list: unknown = typeof redirects === 'string' ? JSON.parse(redirects) : redirects
+  const first: unknown = Array.isArray(list) ? list[0] : undefined
+  return typeof first === 'string' && URL.canParse(first) ? new URL(first).host : null
+}
+
+function scopesOf(value: unknown): string[] {
+  const list: unknown = typeof value === 'string' ? JSON.parse(value) : value
+  return Array.isArray(list) ? list.filter((scope): scope is string => typeof scope === 'string') : []
+}
+
+function isoOf(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  return (value instanceof Date ? value : new Date(String(value))).toISOString()
+}
+
+/**
+ * The agents this account allowed (`oauth.ts`): each grant with the client
+ * it went to, what it may do, and when it last got a token. By the grant's
+ * id, never a token.
+ */
+async function listAgents(account: Account): Promise<Response> {
+  const records = await database().query(
+    `SELECT g.id, g.client_id, g.scopes, g.created_at, c.name, c.redirect_uris,
+            (SELECT max(a.created_at) FROM auth_oauth_access_token a
+             WHERE a.client_id = g.client_id AND a.user_id = g.user_id) AS last_token_at
+     FROM auth_oauth_consent g JOIN auth_oauth_client c ON c.client_id = g.client_id
+     WHERE g.user_id = $1 ORDER BY g.created_at DESC LIMIT 50`,
+    [account.userId],
+  )
+  return json(200, {
+    agents: records.map((record) => {
+      const clientId = text(record, 'client_id')
+      return {
+        id: text(record, 'id'),
+        name: (textOrNull(record, 'name') ?? '').slice(0, 80),
+        verifiedHost: verifiedHostOf(clientId),
+        returnHost: returnHostOf(record.redirect_uris),
+        scopes: scopesOf(record.scopes),
+        since: isoOf(record.created_at),
+        lastTokenAt: isoOf(record.last_token_at),
+      }
+    }),
+  })
+}
+
+/**
+ * Take a grant back: the consent goes, and every token the client holds for
+ * this account with it, so the next call is refused and the client has to
+ * ask again, through the consent page.
+ */
+async function revokeAgent(account: Account, id: string): Promise<Response> {
+  const removed = await database().transaction(async (tx) => {
+    const [grant] = await tx.query(
+      'DELETE FROM auth_oauth_consent WHERE id = $1 AND user_id = $2 RETURNING client_id',
+      [id, account.userId],
+    )
+    if (grant === undefined) return null
+    const clientId = text(grant, 'client_id')
+    await tx.query('DELETE FROM auth_oauth_access_token WHERE user_id = $1 AND client_id = $2', [
+      account.userId,
+      clientId,
+    ])
+    await tx.query('DELETE FROM auth_oauth_refresh_token WHERE user_id = $1 AND client_id = $2', [
+      account.userId,
+      clientId,
+    ])
+    return clientId
+  })
+  if (removed === null) throw new Refused('notFound')
+  await keep('agentRevoked', account.playerId, { client: verifiedHostOf(removed) ?? removed.slice(0, 8) })
+  return json(200, { revoked: true })
+}
+
+const AgentRequest = z.object({
+  client_id: z.string().min(1).max(500),
+  redirect_uri: z.string().min(1).max(2000),
+})
+
+/**
+ * What the consent page shows before the person decides: who is asking (the
+ * name the client gives itself, the host that vouches for it when its id is
+ * a metadata document's address, and the host it will send them back to,
+ * only if that address is one the client registered), and whether this
+ * account may grant anything at all. The provider checks all of it again
+ * when they say yes.
+ */
+async function agentRequest(request: Request, url: URL): Promise<Response> {
+  const input = AgentRequest.safeParse(Object.fromEntries(url.searchParams))
+  if (!input.success) throw new Refused('invalid')
+  const [client] = await database().query(
+    `SELECT name, redirect_uris, disabled FROM auth_oauth_client WHERE client_id = $1`,
+    [input.data.client_id],
+  )
+  if (client === undefined || client.disabled === true) throw new Refused('notFound')
+  const registered = scopesOf(client.redirect_uris)
+  const asked = input.data.redirect_uri
+  const returnHost =
+    registered.includes(asked) || registered.some((uri) => sameLoopback(uri, asked))
+      ? URL.canParse(asked)
+        ? new URL(asked).host
+        : null
+      : null
+  if (returnHost === null) throw new Refused('notFound')
+  return json(200, {
+    name: (textOrNull(client, 'name') ?? '').slice(0, 80),
+    verifiedHost: verifiedHostOf(input.data.client_id),
+    returnHost,
+    refusal: await consentRefusalOf(request),
+  })
+}
+
+/** A loopback address registered for a native client matches on any port (RFC 8252). */
+function sameLoopback(registered: string, asked: string): boolean {
+  if (!URL.canParse(registered) || !URL.canParse(asked)) return false
+  const a = new URL(registered)
+  const b = new URL(asked)
+  const loopback = ['localhost', '127.0.0.1', '[::1]']
+  return (
+    a.protocol === 'http:' &&
+    b.protocol === 'http:' &&
+    loopback.includes(a.hostname) &&
+    a.hostname === b.hostname &&
+    a.pathname === b.pathname
+  )
+}
+
 const ClaimLink = z.object({ playerId: z.string().min(1).max(100) })
 const ClaimSecret = z.object({ token: z.string().min(20).max(200) })
 
@@ -521,6 +656,10 @@ async function answer(request: Request): Promise<Response> {
     })
   }
 
+  if (action === 'agent-request' && method === 'GET') {
+    return await agentRequest(request, url)
+  }
+
   if (method !== 'GET' && !sameOrigin(request)) throw new Refused('forbidden')
 
   if (action === 'verify' && method === 'POST') {
@@ -569,6 +708,15 @@ async function answer(request: Request): Promise<Response> {
           )
     await keep('sessionsEnded', signedIn.playerId, { count: ended.length })
     return json(200, { ended: ended.length })
+  }
+
+  if (action === 'agents' && id === undefined && method === 'GET') {
+    return await listAgents(signedIn)
+  }
+
+  if (action === 'agents' && id !== undefined && method === 'DELETE') {
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Refused('invalid')
+    return await revokeAgent(signedIn, id)
   }
 
   throw new Refused('notFound')
@@ -666,6 +814,60 @@ export function handleSignOut(request: Request): Promise<Response> {
         await keep('signOutFailed', null)
       }
     }
+    return new Response(null, { status: 302, headers })
+  })
+}
+
+/** Holds an agent's authorization request while the person signs in: `/conectar` only, a quarter of an hour. */
+const agentReturnCookie = 'agent-return'
+const agentReturnSeconds = 900
+
+/** What the provider adds to a request it sends to the sign-in page: dropped before it is asked again. */
+const signedOnly = new Set(['sig', 'exp', 'ba_iat', 'ba_pl', 'ba_names'])
+
+/**
+ * The provider's sign-in page for an agent's request (`/conectar/entrar`,
+ * `oauth.ts`): a person who is signed in goes back to authorize, which then
+ * asks for their consent; anyone else signs in first, and comes back here
+ * (`return-to`), which sends them on. The request itself waits in a cookie
+ * of its own: it is longer than `return-to` takes, and the provider checks
+ * every part of it again when it is asked again.
+ *
+ * `prompt=login` and `max_age` are dropped when it is asked again: the
+ * person has just signed in, or is signed in and sees which account on the
+ * consent page, with a way to switch.
+ */
+export function handleAgentSignIn(request: Request): Promise<Response> {
+  return observe(request, async () => {
+    const headers = new Headers({ ...noStore })
+    const url = new URL(request.url)
+    const secure = isSecure(request)
+    const kept = cookieValue(request.headers.get('cookie') ?? '', agentReturnCookie)
+    const query = new URLSearchParams(url.search === '' ? (kept ?? '') : url.search)
+    for (const name of [...query.keys()]) {
+      if (signedOnly.has(name) || name.startsWith('ba_')) query.delete(name)
+    }
+    query.delete('max_age')
+    const prompts = (query.get('prompt') ?? '').split(' ').filter((p) => p !== '' && p !== 'login')
+    if (prompts.length === 0) query.delete('prompt')
+    else query.set('prompt', prompts.join(' '))
+    if (!query.has('client_id') || !query.has('redirect_uri')) {
+      note({ caller: 'anonymous', outcome: 'invalid' })
+      headers.set('location', '/entrar')
+      return new Response(null, { status: 302, headers })
+    }
+    const account = authConfig() === null ? null : await accountOf(request)
+    note({ caller: account === null ? 'anonymous' : 'member', actor: account?.playerId ?? null })
+    const cookie = (value: string, seconds: number) =>
+      `${agentReturnCookie}=${value}; Path=/conectar; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`
+    if (account === null || account.playerId === null) {
+      headers.append('set-cookie', cookie(encodeURIComponent(query.toString()), agentReturnSeconds))
+      headers.append('set-cookie', returnCookieText('/conectar/entrar', secure))
+      headers.set('location', account === null ? signInPath : '/entrar/perfil')
+      return new Response(null, { status: 302, headers })
+    }
+    headers.append('set-cookie', cookie('', 0))
+    headers.set('location', `/api/auth/oauth2/authorize?${query.toString()}`)
     return new Response(null, { status: 302, headers })
   })
 }

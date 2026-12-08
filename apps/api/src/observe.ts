@@ -54,6 +54,9 @@ const accountActions = new Set([
   'verify',
   'sign-out',
   'landing',
+  'agents',
+  'agent-request',
+  'agent-sign-in',
 ])
 /** Better Auth's paths that are in use here; a provider's id is not a secret, but it is not a route. */
 const authPaths = new Set([
@@ -63,6 +66,12 @@ const authPaths = new Set([
   'get-session',
   'sign-out',
   'error',
+  'oauth2/authorize',
+  'oauth2/token',
+  'oauth2/register',
+  'oauth2/revoke',
+  'oauth2/consent',
+  '.well-known/oauth-authorization-server',
 ])
 
 function authPattern(rest: readonly string[]): string {
@@ -105,11 +114,15 @@ export function routePattern(pathname: string): string {
   if (first === 'api' && second === 'account') {
     const known = parts.length === 3 && third !== undefined && accountActions.has(third)
     if (known) return `/api/account/${third}`
-    return third === 'sessions' && parts.length === 4
-      ? '/api/account/sessions/{id}'
+    if (third === 'sessions' && parts.length === 4) return '/api/account/sessions/{id}'
+    return third === 'agents' && parts.length === 4
+      ? '/api/account/agents/{id}'
       : '/api/account/:other'
   }
   if (first === 'api' && second === 'mcp' && parts.length === 2) return '/api/mcp'
+  if (first === '.well-known' && (second === 'oauth-protected-resource' || second === 'oauth-authorization-server')) {
+    return `/.well-known/${second}`
+  }
   return ':other'
 }
 

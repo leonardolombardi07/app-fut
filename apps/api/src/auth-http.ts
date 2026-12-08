@@ -4,6 +4,7 @@ import { emailWay } from './email'
 import { recordEvent } from './events'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
+import { guardOauth } from './oauth-http'
 import { NotConfigured, database } from './sql'
 
 /*
@@ -135,6 +136,9 @@ async function answer(request: Request): Promise<Response> {
     note({ outcome: 'invalid' })
     return json(400, { error: { code: 'invalid' } })
   }
+  /* OAuth for agents: limits, and who may consent, before the provider sees it (`oauth-http.ts`). */
+  const guarded = await guardOauth(request, path)
+  if (guarded !== undefined) return guarded
   const response = await instance.handler(request)
   const step = stepOf(request.method, path, response, social?.provider)
   if (step !== null) await recordStep(step, response.status)

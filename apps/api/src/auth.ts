@@ -5,11 +5,25 @@ import { createAuthMiddleware } from 'better-auth/api'
 import { genericOAuth, magicLink, type GenericOAuthConfig } from 'better-auth/plugins'
 import { confirmPath } from '@repo/domain/wire'
 import { authDatabase } from './auth-database'
-import { authAccount, authRateLimit, authSession, authUser, authVerification } from './auth-schema'
+import {
+  authAccount,
+  authOauthAccessToken,
+  authOauthClient,
+  authOauthClientAssertion,
+  authOauthClientResource,
+  authOauthConsent,
+  authOauthRefreshToken,
+  authOauthResource,
+  authRateLimit,
+  authSession,
+  authUser,
+  authVerification,
+} from './auth-schema'
 import { callerHeader } from './caller'
 import { describeError, note, writeLine } from './context'
 import { emailWay, sendEmail } from './email'
 import { messageText as text } from './messages'
+import { agentPlugins, providerOptions, resourceOf, unusedOauthPaths } from './oauth'
 import { database, whole } from './sql'
 
 /*
@@ -72,6 +86,12 @@ type Configured = {
   /** Emails sent in all, at most, per hour and per day: cost and the sender's name. */
   emailsPerHour: number
   emailsPerDay: number
+  /**
+   * What an agent's token may be for (RFC 8707): the MCP endpoint through
+   * the web app (`url`), and at the API's own public address when there is
+   * one (`API_PUBLIC_URL`). The issuer is always `url` plus `basePath`.
+   */
+  agentResources: string[]
 }
 
 function list(name: string): string[] {
@@ -99,6 +119,12 @@ export function authConfig(): Configured | null {
   const url = env('AUTH_URL')?.replace(/\/+$/, '')
   if (url === undefined || !URL.canParse(url)) return null
   const added = list('AUTH_TRUSTED_ORIGINS').filter((origin) => /^https?:\/\/[^/]+$/.test(origin))
+  /* The API's own address, for a connector given it instead of the web app's: optional. */
+  const own = env('API_PUBLIC_URL')?.replace(/\/+$/, '')
+  const resources = [resourceOf(url)]
+  if (own !== undefined && URL.canParse(own) && !resources.includes(resourceOf(own))) {
+    resources.push(resourceOf(own))
+  }
   return {
     url,
     secret,
@@ -108,6 +134,7 @@ export function authConfig(): Configured | null {
     cookieDomain: env('AUTH_COOKIE_DOMAIN'),
     emailsPerHour: count('AUTH_EMAILS_PER_HOUR', 500),
     emailsPerDay: count('AUTH_EMAILS_PER_DAY', 2000),
+    agentResources: resources,
   }
 }
 
@@ -296,6 +323,13 @@ function build(config: Configured) {
         account: authAccount,
         verification: authVerification,
         rateLimit: authRateLimit,
+        oauthClient: authOauthClient,
+        oauthResource: authOauthResource,
+        oauthClientResource: authOauthClientResource,
+        oauthRefreshToken: authOauthRefreshToken,
+        oauthAccessToken: authOauthAccessToken,
+        oauthConsent: authOauthConsent,
+        oauthClientAssertion: authOauthClientAssertion,
       },
     }),
     user: {
@@ -356,6 +390,8 @@ function build(config: Configured) {
       '/get-session',
       /* Spent only through `account.ts`, by a `POST` of our own pages (see above). */
       '/magic-link/verify',
+      /* OAuth for agents uses authorize, token, register, revoke and consent only (`oauth.ts`). */
+      ...unusedOauthPaths,
     ],
     rateLimit: {
       /* On in every build, and in the database: a serverless instance remembers nothing. */
@@ -454,6 +490,7 @@ function build(config: Configured) {
         },
       }),
       ...(oidc.length === 0 ? [] : [genericOAuth({ config: oidc })]),
+      ...agentPlugins(providerOptions({ url: config.url, resources: config.agentResources })),
     ],
   })
 }

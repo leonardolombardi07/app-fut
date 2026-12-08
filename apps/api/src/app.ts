@@ -52,6 +52,11 @@ app.get(
   '/api/account/landing',
   serve(async () => (await import('./account')).handleLanding),
 )
+/* What `/conectar/entrar` passes on to: an agent's sign-in, resumed (`account.ts`). */
+app.get(
+  '/api/account/agent-sign-in',
+  serve(async () => (await import('./account')).handleAgentSignIn),
+)
 app.on(
   ['GET', 'POST', 'PUT', 'DELETE'],
   '/api/account/*',
@@ -61,4 +66,9 @@ app.on(
   ['GET', 'POST', 'DELETE'],
   '/api/mcp',
   serve(async () => (await import('./mcp')).handleMcp),
+)
+/* OAuth for agents: the metadata a connector discovers, at the origin's root (`oauth-http.ts`). */
+app.get(
+  '/.well-known/*',
+  serve(async () => (await import('./oauth-http')).handleWellKnown),
 )
