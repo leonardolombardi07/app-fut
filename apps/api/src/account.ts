@@ -24,6 +24,7 @@ import { auth, authConfig, signInWays } from './auth'
 import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'
 import { recordEvent } from './events'
+import { signUpWay } from './invite'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
 import { consentRefusalOf } from './oauth-http'
@@ -88,6 +89,8 @@ type Refusal =
   | 'minor'
   /** Too young to sign up alone (`youngestSignUpAge`). */
   | 'child'
+  /** Sign-up is by invitation here (`invite.ts`): a claim link is the way in. */
+  | 'inviteOnly'
 
 const statusOf: Record<Refusal, number> = {
   signedOut: 401,
@@ -99,6 +102,7 @@ const statusOf: Record<Refusal, number> = {
   taken: 409,
   minor: 403,
   child: 403,
+  inviteOnly: 403,
 }
 
 class Refused extends Error {
@@ -369,6 +373,7 @@ const NewProfile = z.object({
  */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
   if (account.playerId !== null) throw new Refused('hasPlayer')
+  if (signUpWay() === 'invite') throw new Refused('inviteOnly')
   const input = NewProfile.safeParse(body)
   if (!input.success) throw new Refused('invalid')
   const { birthDate, ...name } = input.data
@@ -667,6 +672,8 @@ async function answer(request: Request): Promise<Response> {
     /* What `/entrar` draws, and where this browser stands: one read for the page. */
     return json(200, {
       ways: signInWays(),
+      /* Whether saying a name makes a player here, or only a claim link does. */
+      signUp: signUpWay(),
       account:
         signedIn === null
           ? null

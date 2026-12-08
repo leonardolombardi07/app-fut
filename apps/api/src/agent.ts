@@ -9,6 +9,7 @@ import {
 } from '@repo/domain'
 import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { type Channel } from './channel'
+import { mayFoundGroup } from './invite'
 import { type AgentScope } from './oauth'
 import { checkConfirmation, confirmationAdvice, issueConfirmation } from './confirm'
 import { EffectChanged, effectDigest, execute, preview, read, type Effect } from './store'
@@ -110,6 +111,9 @@ export async function applyCommand(
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
+  if (name === 'createGroup' && !mayFoundGroup(actor)) {
+    return refused(403, 'forbidden', 'New groups are by invitation for now')
+  }
   if (channel.kind === 'agent' && channel.scopes !== undefined && isCommand(name)) {
     /* Within the grant the person allowed (`oauth.ts`), before anything else is looked at. */
     const needed = needsConfirmation(name, envelope.success ? envelope.data.input : undefined)

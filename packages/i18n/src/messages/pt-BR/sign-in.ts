@@ -61,6 +61,9 @@ export const signIn = {
   'signIn.child.title': 'Ainda não dá',
   'signIn.child.body':
     'Quem tem menos de 12 anos não pode criar uma conta sozinho: é preciso um responsável, e isso ainda não existe no app.',
+  'signIn.invite.title': 'Por enquanto, só com convite',
+  'signIn.invite.body':
+    'Sua conta foi criada, mas para entrar no app você precisa do link de vínculo que o organizador do seu grupo manda. Abra o link neste aparelho, com esta conta, e você entra no seu perfil.',
   'signIn.profile.save': 'Continuar',
   'signIn.profile.saving': 'Salvando...',
   'signIn.profile.added':
