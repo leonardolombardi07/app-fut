@@ -35,7 +35,7 @@ import {
   viewerCookieText,
   type Account,
 } from './session'
-import { NotConfigured, database, text, textOrNull, type Row } from './sql'
+import { NotConfigured, database, text, textOrNull, type Queryable, type Row } from './sql'
 import { execute, operate, read } from './store'
 
 /*
@@ -307,7 +307,10 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
         [used.playerId],
       )
       for (const record of before) {
-        await tx.query('DELETE FROM auth_session WHERE user_id = $1', [text(record, 'id')])
+        const userId = text(record, 'id')
+        await tx.query('DELETE FROM auth_session WHERE user_id = $1', [userId])
+        /* Its assistants were allowed for that player: they go with it (`oauth.ts`). */
+        await endAgentGrants(tx, userId)
       }
     } else {
       const taken = await tx.query('SELECT 1 FROM auth_user WHERE player_id = $1', [used.playerId])
@@ -702,16 +705,18 @@ async function answer(request: Request): Promise<Response> {
   if (action === 'sessions' && id !== undefined && method === 'DELETE') {
     /* `others`: every session but this one. Else one, by id, and only the account's own. */
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Refused('invalid')
-    const ended =
-      id === 'others'
-        ? await database().query(
-            'DELETE FROM auth_session WHERE user_id = $1 AND id <> $2 RETURNING id',
-            [signedIn.userId, signedIn.sessionId],
-          )
-        : await database().query(
-            'DELETE FROM auth_session WHERE user_id = $1 AND id = $2 RETURNING id',
-            [signedIn.userId, id],
-          )
+    const ended = await database().transaction(async (tx) => {
+      const [where, params] =
+        id === 'others'
+          ? ['user_id = $1 AND id <> $2', [signedIn.userId, signedIn.sessionId]]
+          : ['user_id = $1 AND id = $2', [signedIn.userId, id]]
+      const ids = await tx.query(`SELECT id FROM auth_session WHERE ${where}`, params)
+      await endAgentTokens(
+        tx,
+        ids.map((record) => text(record, 'id')),
+      )
+      return await tx.query(`DELETE FROM auth_session WHERE ${where} RETURNING id`, params)
+    })
     await keep('sessionsEnded', signedIn.playerId, { count: ended.length })
     return json(200, { ended: ended.length })
   }
@@ -822,6 +827,31 @@ export function handleSignOut(request: Request): Promise<Response> {
     }
     return new Response(null, { status: 302, headers })
   })
+}
+
+/**
+ * What ending a session does to an assistant's tokens, as Better Auth's
+ * provider does when it ends one itself (sign-out): the access tokens given
+ * while it stood end with it, and the refresh tokens too unless the person
+ * allowed `offline_access`. A session deleted here directly skips that
+ * cleanup, and the delete clears `session_id`, so this runs first.
+ */
+async function endAgentTokens(db: Queryable, sessionIds: readonly string[]): Promise<void> {
+  if (sessionIds.length === 0) return
+  const ids = JSON.stringify(sessionIds)
+  const within = 'session_id IN (SELECT jsonb_array_elements_text(($1::text)::jsonb))'
+  await db.query(`DELETE FROM auth_oauth_access_token WHERE ${within}`, [ids])
+  await db.query(
+    `DELETE FROM auth_oauth_refresh_token WHERE ${within} AND NOT (scopes ? 'offline_access')`,
+    [ids],
+  )
+}
+
+/** Every grant an account gave to assistants, and their tokens: when its player leaves it. */
+async function endAgentGrants(db: Queryable, userId: string): Promise<void> {
+  await db.query('DELETE FROM auth_oauth_access_token WHERE user_id = $1', [userId])
+  await db.query('DELETE FROM auth_oauth_refresh_token WHERE user_id = $1', [userId])
+  await db.query('DELETE FROM auth_oauth_consent WHERE user_id = $1', [userId])
 }
 
 /** Holds an agent's authorization request while the person signs in: `/conectar` only, a quarter of an hour. */

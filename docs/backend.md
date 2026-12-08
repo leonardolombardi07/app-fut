@@ -526,9 +526,14 @@ through the agent channel.
     prefixed `ag_at_` and `ag_rt_` for secret scanners; access for an hour; checked on every call
     by hash, so revoking is immediate. A token must name this API's MCP endpoint as its audience
     (RFC 8707 `resource`); one with none is refused. Refresh tokens rotate; a rotated one used
-    again revokes the family. Only `offline_access` gets a refresh token: without it the grant
-    is tied to the browser session it was given from, and ends when the person signs out there.
-    With it, the grant lasts until revoked or 30 days without use.
+    again revokes the family. Only `offline_access` gets a refresh token. A token is tied to
+    the browser session it was given from: when that session ends (signing out at `/sair`, or
+    "Encerrar" in the device list, which deletes the session itself and so ends the tokens
+    first: `endAgentTokens` in `account.ts`), its access tokens end with it. Without
+    `offline_access` that is the end of the grant's use until the person is back. With it, the
+    refresh token outlives the session and the client keeps working until the person
+    disconnects it, or 30 days without use. A player moving to another account (`--rebind`)
+    takes every grant of the account it left with it.
   - **Scopes**, from `command-docs.ts`'s flags: `read` (named queries, `find_commands`,
     `describe_command`, `preview_command` of a plain command), `write` (commands that need no
     confirmation, and the pelada-day tools), `sensitive` (commands flagged money, trust or
@@ -537,7 +542,7 @@ through the agent channel.
     a refresh token. Enforced twice: by the tool before it runs (403 `insufficient_scope`, or a
     tool error naming the missing scope) and inside `applyCommand` by the command's flags. A
     connector first asks for `read write`; `sensitive` comes by step-up when a call needs it,
-    and the person sees it as its own switch, with a warning, and may turn it off.
+    and the person sees it as its own switch, with a warning, off until they turn it on.
   - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
     a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
     grant made before an account became a minor's stops too. Guests may grant; the agent then
@@ -552,6 +557,9 @@ through the agent channel.
   - **Taking it back.** `/entrar` lists the connected assistants; "Desconectar" deletes the
     consent and every token the client holds for that account. The client can also revoke its
     own tokens (RFC 7009).
+  - **The web app passes on** `/.well-known/oauth-protected-resource*` and
+    `/.well-known/oauth-authorization-server*` only, and only when it has an API; anything else
+    there is a 404, as before (the prototype included).
   - **Shut.** The provider's OpenID Connect parts (`openid`, `userinfo`, `id_token`,
     end-session), introspection, and its client and consent management endpoints are disabled
     (`unusedOauthPaths`); nothing here needs them.
@@ -1541,10 +1549,12 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     second time (a JSON string in the column, so registration failed on Neon while PGlite
     passed): the columns are a `jsonb` type written as `($1::text)::jsonb`.
   - **Seen.** A script (a stand-in MCP client: the SDK's own discovery, DCR, PKCE and
-    `finishAuth`, plus raw HTTP for the refusals), 54 checks, on production builds of both
-    apps (`build:development` for the API, which logs emailed links): through the web origin
-    and directly at the API, each on PGlite and on a Neon child of `dev` (cut, migrated,
-    seeded, deleted), 54 of 54 every time. It covers discovery (401 and its challenge, both
+    `finishAuth`, plus raw HTTP for the refusals), 65 checks, on production builds of both
+    apps (`build:development` for the API, which logs emailed links), on the code of this
+    commit: through the web origin and directly at the API on PGlite, and through the web
+    origin on a Neon child of `dev` (cut, migrated, seeded, deleted), 65 of 65 each. An
+    earlier version of the script (54 checks, before the step-up and sign-out cases) also
+    passed directly on Neon. It covers discovery (401 and its challenge, both
     metadata documents, no OpenID discovery); registration; a signed-out person sent through
     `/entrar` and brought back; consent learning who asks, refusing an unregistered return
     address, a foreign or missing Origin, no session, a tampered query; the code for a token
@@ -1555,18 +1565,25 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     grant refusing a write; the person listing and disconnecting, the next call 401
     `invalid_token`, its refresh refused; RFC 7009 revocation by the client; a token without
     `resource` refused; a foreign `resource`, a wrong or foreign redirect URI and a missing
-    PKCE refused; a loopback redirect on another port accepted; a minor refused; registration
-    capped. Export, import into an empty store, export again: the same grants. No token,
+    PKCE refused; a loopback redirect on another port accepted; step-up (asking again with
+    `sensitive` shows consent again; the preview then gives a confirmation; `run_command` is
+    refused without it and applied with it; still one grant row; disconnecting ends every
+    token and the next request needs a new yes); signing out at `/sair` without
+    `offline_access` ending the token, with it ending the access token while the refresh
+    token still works, and the same for "Encerrar" in the device list (which first left the
+    access token alive: found by this case, fixed); a minor refused; registration capped. Export, import into an empty store, export again: the same grants. No token,
     code or verifier in any log line. In the browser pane: a connection request signed out,
-    the email link, a name, back on `/conectar` (360, 768, 1280, 1920), the list on `/entrar`
-    at 1280 and 360, disconnecting emptying it.
+    the email link, a name, back on `/conectar` (360, 768 and 1920; 1280 again on the final
+    build, `sensitive` off by default), the list on `/entrar` at 1280 and 360, disconnecting
+    emptying it.
   - **Never run.** A real Claude or ChatGPT connector (needs a deploy); a Client ID Metadata
     Document (the provider refuses private addresses, so only a public `https` client can
     try it); `API_PUBLIC_URL` on Vercel; the Allow button's last step (it sends the browser to
     the client's address; the script proved the request it makes).
   - **For the owner to confirm.** No agent grants for a minor's account (refused at consent
     and on every call); guests may grant, with their role's permissions; `sensitive` is a
-    scope of its own, asked for by step-up, and still needs each action's confirmation;
+    scope of its own, asked for by step-up, off on the consent page until the person turns it
+    on, and still needs each action's confirmation;
     anonymous `/api/mcp` now answers 401 when sign-in is configured (the two public tools are
     no longer offered without a person); `offline_access` lets a grant outlive the browser
     session (30 days unused); an unverified client's name is shown as it gave it, beside the
@@ -1574,6 +1591,8 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
   - `pnpm db:check`: Drizzle "Everything's fine"; the shape check passes against this
     branch's base and fails against today's `main`, whose `rowShape.reads` moved to 2 after
     this branch was cut (wave 18): it passes once this branch takes `main` in.
+    `git merge-tree` with `main`: no conflict; `main` added no migration and did not touch
+    `transfer.ts`, so `exportFormat` 3 is free.
 
 ## Running it locally
 

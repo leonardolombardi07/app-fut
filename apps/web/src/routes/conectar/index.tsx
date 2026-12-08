@@ -134,7 +134,10 @@ function Ready({
   /* A request with no scope of ours gets the provider's default: say so honestly by listing reading. */
   const shown: Grantable[] = scopes.length === 0 ? ['read'] : scopes
   const offline = asked.includes('offline_access')
-  const [granted, setGranted] = useState<ReadonlySet<Grantable>>(() => new Set(shown))
+  const [granted, setGranted] = useState<ReadonlySet<Grantable>>(
+    /* Money, trust and deleting start off: the person turns them on (the conservative choice). */
+    () => new Set(shown.filter((scope) => scope !== 'sensitive')),
+  )
   const [busy, setBusy] = useState<'allow' | 'refuse' | undefined>(undefined)
   const [failed, setFailed] = useState(false)
 
