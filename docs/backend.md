@@ -28,38 +28,54 @@ piece of it.
 ## Shape
 
 ```
-browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth)
-        |  /api/v1/{resource}   /api/v1/commands/{name}   /api/v1/changes   |  /api/mcp
-        v                                                                   v
-   apps/web server routes  ->  apps/web/src/lib/server  (http, session, store, public-view, admin)
+browser (TanStack DB collections, optimistic commands)                agents (MCP; bearer token later)
+        |  same origin: /api/*, /sair, /entrar/pronto                    |  /api/mcp
+        v                                                                |  (the API's own address,
+   apps/web (pages; its server forwards, routes/api/$.ts)                |   or through the web app)
+        |  API_URL + FORWARD_SECRET + the visitor's address               |
+        |  and, for /c, /p and /og: named queries (lib/api-link/ask.ts)  |
+        v                                                                v
+   apps/api (Hono; app.ts)  ->  http, session, store, public-view, admin, auth, mcp
         |                          |- rules: the handlers of @repo/mocks, run per command
-        v                          '- contract: @repo/domain (commands, resources, permissions)
+        v                          '- contract: @repo/domain (commands, queries, wire)
    Postgres (Neon, Sao Paulo; a branch per preview; PGlite file in local development)
 ```
 
 - **Contract** (`packages/domain/src/contract.ts`): 153 commands and 39 resources with Zod schemas.
   It is the API for the web client and for agents alike. Final.
-- **Server** (`apps/web/src/lib/server`): reached only by dynamic import from route files
-  (`routes/api/v1/$.ts`, `routes/api/admin/$.ts`, `routes/entrar/$token.ts`), so none of it reaches
-  the browser. The prototype build (`VITE_PROTOTYPE` unset) never calls it.
+- **API** (`apps/api`, the `@repo/api` package): a Hono app (`src/app.ts`) that serves every
+  path under `/api` itself and loads each handler on demand. Two thin entries: `src/node.ts`
+  (`@hono/node-server`, `PORT` or 3001) and `src/vercel.ts` (a Node function on Fluid compute,
+  region `gru1`, written as Vercel's Build Output by `scripts/build.mjs`). No host's API in any
+  other module. It holds the migrations and their scripts, and imports nothing from `apps/web`
+  (lint refuses it).
+- **Web app** (`apps/web`): pages only. Its server has no database driver, no Drizzle, no Better
+  Auth server and no MCP server (lint refuses them). It reaches the API in two ways, both in
+  `src/lib/api-link`: `forward.ts` passes `/api/*` (`routes/api/$.ts`), `/sair` and
+  `/entrar/pronto` on as they came, and `ask.ts` asks named queries for the pages it renders
+  on its server (`/c/{address}`, `/p/{address}`, `/og/c/{id}/{version}.png`, in
+  `src/lib/link-preview`). The prototype build (`VITE_PROTOTYPE` unset) never calls the API.
 - **Store** (`store.ts`): **interim**. Contract rows as JSON text in one table, one lock for all
   writes, each command run by the prototype's handler on a private copy and stored as a diff in one
   transaction, with a command log and a change feed. Correct for a few groups; replaced by typed
   tables, per-scope locks and scoped reads (architecture.md section 8) without changing the
   contract. `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
   `import` the way in (`transfer.ts`).
-- **Sessions** (`session.ts`): **interim**. Operator-made sign-in links, an opaque token in an
-  HTTP-only cookie, only its hash stored. Replaced by Better Auth (phone code, guests that claim,
-  OAuth for agents).
+- **Sign-in** (`auth.ts`, `account.ts`, `session.ts`): Better Auth in the same Postgres, its
+  tables in `auth-schema.ts`. Ways in: a link by email, Google, and any OpenID Connect provider,
+  one declared list (`declaredProviders`); a way without its secrets is neither shown nor
+  accepted. An account meets a player by saying a name (a new player) or by a claim link an
+  organizer or the operator made (an existing one, through `claimProfile`); never by an email.
+  `actorOf(request)` reads the session and answers its player. OAuth for agents is still open.
 - **Realtime**: **interim**. The client polls `GET /api/v1/changes?since=` (resource names, never
   data) and reads the changed lists again. Replaced by synced shapes (Electric) for members.
 - **Public reads** (`public-view.ts`): a visitor without a session reads one championship, named in
   `x-public-competition`, and only what its public page shows. This is the first server projection;
   the named queries below generalize it.
 
-## The backend as its own app (decided 2026-12-07, not built yet)
+## The backend as its own app (decided 2026-12-07, built by package 8 the same night)
 
-"Shape" above is what exists, and it is not where the backend stays. Packages 1 to 6 put the
+"Shape" above is what exists since package 8. Packages 1 to 6 put the
 server inside `apps/web` (`src/lib/server`, reached from route files). That departed from
 `docs/architecture.md` sections 3 and 4, which name `apps/api` (Hono) as a standalone service
 and list "an API inside the web app" as rejected. The owner asked on 2026-12-07 for the backend to
@@ -67,7 +83,7 @@ be decoupled from the web app, in the monorepo but separate. Package 8 returns t
 
 What the move makes true:
 
-- **`apps/api`** holds everything that is in `apps/web/src/lib/server` today, as a Hono app with
+- **`apps/api`** holds everything that was in `apps/web/src/lib/server`, as a Hono app with
   a plain Node entry and no host's own API in its code: the contract's paths, admin, health, auth,
   the agent endpoint, the store, the migrations and their scripts (`migrate.mjs`, `backend.mjs`,
   `shape-check.mjs`, `drizzle.config.ts`), with its own build, type-check and lint. It imports
@@ -82,8 +98,9 @@ What the move makes true:
 - **The paths stay** (`/api/v1`, `/api/admin`, `/api/health`, `/api/auth`, `/api/mcp`). A
   browser keeps calling the web app's origin, which passes `/api/*` on to the API: cookies stay
   first-party, there is no CORS, and a preview's web talks to that preview's API. A client that
-  is not a browser on that origin (a native app, an agent) calls the API's own address with a
-  bearer token.
+  is not a browser on that origin (a native app, an agent) calls the API's own address. Its
+  own credential, a bearer token, is a seam today (`agentGrantOf` in `apps/api/src/channel.ts`
+  answers nobody): it signs someone in once OAuth for agents is built ("Agents").
 - **The prototype needs no API process**: `pnpm dev` and `pnpm check` with `VITE_PROTOTYPE`
   unset work with `apps/web` alone, as today.
 
@@ -109,16 +126,69 @@ API is a plain Node app with no host's API in its code, so moving is a change of
 moves to containers when the worker (queue, scheduled jobs) is built, which Vercel cannot run.
 Package 8 updates section 14 to say so and rewrites the workflows for two Vercel projects.
 
+What package 8 decided on the way:
+
+- **One forward, the same everywhere.** The web app's own server route (`routes/api/$.ts`,
+  `lib/api-link/forward.ts`) passes `/api/*` on with `fetch`: in `pnpm dev`, in a local
+  production build and on Vercel alike. No Vite proxy and no CDN rewrite: Vercel's docs do not
+  say what an external rewrite does with several `Set-Cookie`, request bodies or `Range`, and a
+  forward of our own does what we test. It keeps every header but the hop's own, sends
+  `x-forwarded-host` and `x-forwarded-proto` (so the API sees the address people used), asks
+  for no compression (Node's `fetch` would unpack it and keep the header), never follows a
+  redirect, streams both bodies, and adds `x-web-commit` to the answer. With `API_URL` unset, or
+  the API not answering, it answers 503 `unavailable`. Its cost is one function call more per
+  request (the web app's, in the same region).
+- **The caller's address, decided in one place: `apps/api/src/caller.ts`.** The web app's
+  server sends the visitor's address (`getRequestIP()`, which on Vercel is the first
+  `x-forwarded-for` entry, set by Vercel's edge) as `x-visitor-address`, with `x-forward-secret`
+  = `FORWARD_SECRET`. The API believes it only with that secret (compared in constant time);
+  without it, on Vercel (`VERCEL=1`), the address Vercel's edge gives the API (`x-real-ip`), for
+  a caller of the API's own address (an agent); otherwise none. `withCaller` takes those headers
+  off every request before any handler sees it and sets `x-caller-address`, the one header
+  Better Auth (`ipAddressHeaders`) and `limit.ts` read. No caller can choose its address.
+  It also records how the request came (`vouched`, `refused`, `noAddress`, `direct`), which
+  `/api/health` reports as `forward` and the release gate requires to be `vouched`: a secret
+  the two sides do not share fails nothing else, it only puts every visitor in one count. The
+  web app's own page queries (`ask.ts`) are marked `x-page-query`, believed only when vouched,
+  and counted apart (`page:`, 300 a minute) so crawlers rendering link previews keep theirs.
+  `AUTH_IP_HEADERS` and `AUTH_TRUSTED_PROXIES` are gone.
+- **`AUTH_URL` is required, and is the web app's address.** The API has no other way to know
+  it, and the `VERCEL_URL` fallback would have been the API's own. A preview's API is given its
+  web preview's alias by `preview.yml`.
+- **Public pages ask by HTTP.** `championship` gained `address`, `formerAddress`, `timeZone` and
+  `venueName`, and a new public query `sessionAt(address)` answers `member` (with the session's
+  id), `moved` (the address it has now) or `visitor` (its name only when the address is its own
+  chosen one), with `sessionLanding`'s old privacy rules. Both are marked `forPages` and are not
+  offered to agents. The web app's server sends the visitor's cookie, one request id per render,
+  and stops waiting after 8 s: with the API down a public page shows its error instead of hanging.
+- **`wire.ts` is `@repo/domain/wire`**, still importable by the first script (no Node API in it;
+  `returnCookieText` takes `secure` from its caller).
+- **What a build fixes is one value, `__BUILD__`, in `apps/api/src/build.ts`**: the commit, the
+  migrations the build expects, and whether it is a development build (`build:development`, which
+  writes sign-in links to the log instead of emailing them). `scripts/build.mjs` writes it.
+  Messages come from `@repo/i18n/pt-BR/*` directly (`src/messages.ts`), not through Vite.
+- **The web app has no health of its own.** `/api/health` asked through it proves both apps, and
+  its `x-web-commit` says which web build answered (`backend.mjs health --web-commit`).
+- **The version-skew rule**: the API of release N serves the web app of release N-1. The API
+  only adds (paths, queries, commands, response fields, cookies, headers); a new input is
+  optional; what the web app stopped using goes one release later. The API is promoted first and
+  rolled back last (`docs/operations.md`, "Deploying").
+
 ## Seams that stay
 
 | Seam | Today | Later |
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
-| `actorOf(request)` in `session.ts` | sign-in link cookie | Better Auth session or OAuth token |
+| `actorOf(request)` in `session.ts` | Better Auth session cookie (an agent's bearer token is read and signs nobody in) | the same, or an agent's OAuth token |
+| `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
+| `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
+| `caller.ts` | the caller's address, believed from the web app with `FORWARD_SECRET` | same, with the container's proxy |
+| `sendEmail` in `email.ts` | Resend over HTTP; the log in a development build | same |
+| `declaredProviders()` in `auth.ts` | Google, one OpenID Connect provider from the environment | one entry per provider |
 | `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
-| `wire.ts` | cookie and header names shared by client and server | same |
-| `migrate.mjs` + `apps/web/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
+| `@repo/domain/wire` | cookie and header names shared by the browser, the web app's server and the API | same |
+| `migrate.mjs` + `apps/api/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
 | `upgrades.ts` | the only way stored rows are reshaped | same |
 | the export format (`transfer.ts`, `exportFormat`) | NDJSON: meta, rows, commands, sessions, files | the way data moves into the typed store |
 
@@ -141,9 +211,9 @@ run** where that matters.
 
 ### Tools
 
-- **Drizzle Kit** owns table shape. The tables are declared once in TypeScript (the schema file in
-  `apps/web/src/lib/server`); `drizzle-kit generate` writes one folder per migration (SQL plus a
-  snapshot) into `apps/web/migrations`, `generate --custom` an empty one for SQL written by hand,
+- **Drizzle Kit** owns table shape. The tables are declared once in TypeScript (`schema.ts` in
+  `apps/api/src`); `drizzle-kit generate` writes one folder per migration (SQL plus a
+  snapshot) into `apps/api/migrations`, `generate --custom` an empty one for SQL written by hand,
   `drizzle-kit check` refuses two branches whose migrations do not commute. The v1 line is used,
   pinned to an exact version (its folder format has no shared journal file, so two pull requests
   do not conflict). Queries stay on the `Database` seam; Drizzle's query builder arrives with the
@@ -151,7 +221,7 @@ run** where that matters.
   only, never by the server. The first migration is exactly what `createTables` made (compared
   on PGlite, catalog entry by entry); Kit's files are kept with LF line ends (`.gitattributes`),
   because a file's hash is part of its record.
-- **One migrator**, `apps/web/scripts/migrate.mjs`, for every environment. It reads the files
+- **One migrator**, `apps/api/scripts/migrate.mjs`, for every environment. It reads the files
   with Drizzle's reader and records them in Drizzle's table (`drizzle.__drizzle_migrations`), so
   Kit and the migrator agree; the applying is its own, because Drizzle's migrator runs every
   pending file in one transaction, takes no lock and sets no timeouts. It connects through
@@ -313,9 +383,10 @@ this). Three things close it:
 | The database provider is gone | The export (rows, the command log, uploads, sessions), loaded into any migrated Postgres with `backend.mjs import`. |
 
 What a replay cannot bring back: anything that is not a command. People added by the operator,
-sign-in links and sessions made after the moment, and uploaded photos are not in
-`store_commands`; they are in the kept branch, and are re-made by hand or copied from its
-export. Package 6 (real sign-in) and the typed store shrink that list.
+accounts, sessions and claim links made after the moment, and uploaded photos are not in
+`store_commands`; they are in the kept branch, and are re-made by hand or copied from it. The
+auth tables are not in the export yet (see package 6 in "Status"). The typed store shrinks that
+list.
 
 Restoring on Neon, as it really goes (seen on the `dev` branch): the kept branch has no compute
 until one is added (`neon branches add-compute`), so it cannot be read before that; and the
@@ -334,6 +405,93 @@ eaten by the shell: name the branch itself (`production@<time>`).
   Until then it skips, and the only copy outside Neon is one made by hand.
 - No database holds data worth keeping today (`production` was never set up, local folders are
   disposable), so there is no baseline to take: the first migration starts from nothing.
+
+## Agents
+
+The app may be used through a model (a Claude or ChatGPT connector, a chat of our own) instead of
+its screens. An agent never has rights of its own: it acts as the person it was given a
+credential for, with exactly that person's permissions, and what it does is logged as theirs,
+through the agent channel.
+
+- **Commands describe themselves.** `packages/domain/src/command-docs.ts` gives every command a
+  description for a model (what it does, who may, what refuses it, which ids the caller makes) and
+  its flags: `money`, `trust`, `destructive`, `undoneBy`. It is kept apart from `contract.ts` so the
+  browser never loads it; `satisfies Record<CommandName, CommandDoc>` makes an entry mandatory.
+  OpenAPI carries them as the description and `x-money`, `x-trust`, `x-destructive`,
+  `x-needs-confirmation`, `x-undone-by`.
+- **Named queries** (`packages/domain/src/queries.ts`, answered by `packages/mocks/src/queries.ts`
+  over the stored rows): `whoAmI`, `groupOverview`, `groupPlayers`, `groupSessions`, `sessionDay`,
+  `match`, `championship`, `playerProfile`, `groupMoney`, `groupTies`, `search`. Each answers as
+  the caller: a group they are not in does not exist for them (`notFound`, never `forbidden`, so
+  ids cannot be probed), money as `ledgerAccess` allows, ties only with `ties.view`. Minors: `search`
+  finds them only for organizers of a shared group (or themselves); `groupPlayers`, `sessionDay`,
+  `match` and `playerProfile` name them to any member or guest of their group, as the web app does.
+  `match` and `championship` are public: without a session they read through the same whitelist
+  as the visitor lists (`public-view.ts`, now in the domain). A championship match's id is
+  therefore a capability: `match` answers it without a session and returns its `competitionId`,
+  which opens the public championship. Accepted: everything it returns is inside the whitelist
+  that championship's public page shows anyway. The queries' scoping is the design, not yet a
+  boundary: the resource lists (`GET /api/v1/{resource}`) still answer every row to any signed-in
+  caller (package 1's known limit, until package 7). REST:
+  `POST /api/v1/queries/{name}` with `{ input }`, or `GET` with `?input=<json>`; the typed client
+  is `createQueryClient` (apart from `createApiClient`, so the app does not load the schemas).
+- **Dry run.** `POST /api/v1/commands/{name}?dryRun=1` runs the command under the same lock and
+  rules against the rows as they are and stores nothing: no seq, no change, no log entry, the
+  command id still unused. It answers `CommandPreview`: accepted or the refusal, and the effect
+  (counts per resource, deletions and restores, ledger entries and every position that moves, in
+  centavos, before and after). Money is shown as the caller's `ledgerAccess` allows: everyone's
+  positions, or the pot's and their own, or their own only (the digest a confirmation signs stays
+  over the whole effect). The prototype answers no dry run.
+- **Confirmation** (`apps/api/src/confirm.ts`). A command flagged `money`, `trust` or
+  `destructive` is applied through the agent channel only with the confirmation its dry run
+  returned: `base64url([effectDigest, expiresAt])` and an HMAC-SHA256 over the actor, the command
+  name, a SHA-256 of the whole body (keys sorted, so the command id too), the effect digest and the
+  expiry. It is bound to the person (not the client), the command, the exact input and command id,
+  and the effect that was shown, for five minutes. The server keeps nothing for it. Applying checks
+  all of that, then under the write lock refuses an effect whose digest changed since the dry run
+  (409: dry-run again). A command id already applied changes nothing and is answered as applied,
+  like any retry, so a model whose answer was lost is not pushed to run it again under a new id.
+  The digest covers counts and amounts, never ids or instants. The secret is
+  `AGENT_CONFIRM_SECRET`, else derived from an `ADMIN_TOKEN` of 32 characters or more (every
+  confirmation lets its holder test guesses of the key offline); otherwise such commands are
+  refused. Some flags hold for some inputs only (`flaggedWhen` in `command-docs.ts`):
+  `createSession` with a court cost of 0 and `saveTally` that takes nothing back need none.
+  - **What a confirmation is not.** It proves that a dry run of exactly this command, input and
+    effect happened for this person in the last five minutes. It is not the person's approval:
+    the same model receives it and spends it in two consecutive calls, so text the agent reads
+    (a nickname, a description, a note) can lead it to preview and run. The human step is the
+    connector's own approval of a tool marked destructive (`run_command` is), and, with OAuth
+    for agents (package 6), grants per client and elicitation (the server asking the person
+    through the client): open, not built.
+  - **Who it binds.** The session cookie on `/api/v1/commands` is the web channel and needs no
+    confirmation: the app's screens confirm what needs it. On `/api/mcp` the cookie stands in
+    for the person until agents have a credential, and confirmations are required there. Over
+    REST, the agent channel binds only callers that come with a bearer, which means once OAuth
+    for agents exists.
+- **Channel** (`apps/api/src/channel.ts`): `web`, `operator` or `agent` with the
+  client's name, kept in `store_commands.channel` and `client`, on the request line (`channel`,
+  `client`, `query`, `tool`, `dryRun`) and in `backend.mjs commands` and `find`. A 2026-07-28 MCP
+  client names itself in every request; a 2025 client only in `initialize`, which a stateless
+  server never keeps, so it is named by its User-Agent.
+- **MCP endpoint** `/api/mcp` (`apps/api/src/mcp.ts`): Streamable HTTP, stateless (any
+  instance answers any request), JSON responses, both protocol eras, built per request from the
+  contract. Twenty-one tools, not one per command: a model chooses worse from 150 and pays for every
+  definition on every turn. Each named query is a read-only tool; the commands a pelada day is run
+  with (`create_session`, `answer_session`, `mark_presence`, `start_session_match`, `record_goal`,
+  `finish_match`, none needing a confirmation; `create_session` sets no court cost, which is
+  money) have their own; every other command goes through
+  `find_commands` and `describe_command` (read-only; the latter gives the input's JSON Schema),
+  `preview_command` (the dry run, read-only, returns the confirmation) and `run_command`
+  (destructive hint, idempotent by `commandId`). Without a person only `match` and `championship`
+  are offered. Refusals come back as `isError` with the contract's code, its message and a next
+  step; an error thrown inside a tool is answered with the request's code and logged and kept as
+  a failure. The Origin must be the app's own or absent. Requests are limited per minute in
+  `store_limits` (shared by instances; `limit.ts`), on `/api/mcp` and on named queries and dry
+  runs over REST: 120 for a person, 30 for an address (kept as a hash, taken as the host vouches
+  for it: `x-real-ip` on Vercel; elsewhere every anonymous caller shares one count).
+- **Identity.** The person is the session cookie's for now. `Authorization: Bearer` goes to
+  `agentGrantOf`, which answers nobody until OAuth for agents (package 6) fills it; a bearer
+  request never falls back to the cookie beside it.
 
 ## Work packages
 
@@ -361,8 +519,10 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 5. **Agent access** (Fable). Descriptions on commands; named queries in the contract (server
    projections that also serve public pages); `dryRun` for commands; who-acts-through-what in the
    command log; an MCP endpoint generated from the contract; scopes and confirmation for money.
-6. **Real sign-in** (Fable). Better Auth in the same Postgres: sessions, phone or link sign-in,
-   guests that claim, OAuth for agents; replaces `session.ts` behind `actorOf`.
+6. **Real sign-in** (Fable). Better Auth in the same Postgres: sessions, link sign-in, guests that
+   claim, OAuth for agents; replaces `session.ts` behind `actorOf`. The owner's decision
+   (2026-12-07): "lets use e-mail link and Google (extensible to other providers) as well"; no
+   phone code.
 7. **Typed store** (Fable, later). Tables per aggregate, constraints, per-scope locks, scoped
    reads; data moved through the export.
 8. **The API as its own app** (Fable). The server moves out of `apps/web` into `apps/api` (see
@@ -375,8 +535,13 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 - Read `AGENTS.md` first; it binds. No tests are run or written. Finish with `pnpm check`.
 - One heavy job at a time: never run two builds, never leave `pnpm dev` or a server running, no
   Docker. Check memory before a production build (`vite build` takes about 2 GB).
-- Server code lives in `apps/web/src/lib/server` and is imported only dynamically from route files.
-  After a build, `apps/web/.output/public` must not contain `pg_advisory_xact_lock` or `store_rows`.
+- Server code lives in `apps/api` and nowhere else; `apps/web` reaches it only over HTTP
+  (`lib/api-link`). After a build, nothing in `apps/web/.output` may contain
+  `pg_advisory_xact_lock`, `store_rows` or Better Auth's server. A new path the web app passes
+  on needs nothing (`/api/*` is all forwarded); a new page path that must reach the API is one
+  more route file calling `forward`.
+- The API only adds between releases (the version-skew rule, "The backend as its own app").
+- The prototype (`pnpm dev`, `pnpm check`, `VITE_PROTOTYPE` unset) needs no API process; keep it so.
 - Secrets never enter the repository or the chat: they live in `.env.local` at the root of the
   main checkout (ignored; where Neon's CLI writes them) and in the deployment's settings. A
   session in a worktree reads that file by path and never prints it. `.env.example` names every
@@ -392,22 +557,39 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 
 | Variable | Where | Meaning |
 | --- | --- | --- |
-| `VITE_PROTOTYPE` | build | `0` = talk to the real API. Unset = prototype in the browser. |
-| `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
+| `VITE_PROTOTYPE` | web build | `0` = talk to the real API. Unset = prototype in the browser. |
+| `API_URL` | web server | The API's address (`http://localhost:3001` locally). Unset = `/api/*`, `/sair`, `/entrar/pronto` and the public pages' data answer 503. A preview's build writes it into its function (`vite.config.ts`). |
+| `FORWARD_SECRET` | web server and API, the same value | Proves the web app's server to the API, which then believes the visitor's address it sends. At least 32 random characters, one per environment. Unset on either side = every caller through the web app shares one per-address limit. |
+| `API_BYPASS_SECRET` | web server, previews | The API project's "Protection Bypass for Automation", so a web preview reaches its API preview. |
+| `PORT` | API (Node entry) | The port of `node dist/node.mjs`. Unset = 3001. |
+| `DATABASE_URL` | API | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
-| `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
-| `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
+| `ADMIN_TOKEN` | API, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
+| `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
+| `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
+| `AUTH_SECRET` | API | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
+| `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
+| `AUTH_TRUSTED_ORIGINS` | API | More origins, comma-separated, whose pages may write to `/api/auth` and `/api/account`. `AUTH_URL`'s origin is always trusted. |
+| `AUTH_EMAILS_PER_HOUR`, `AUTH_EMAILS_PER_DAY` | API | The most sign-in emails the deployment sends in an hour and in a day, to every address together: `500` and `2000` unless set. Past it every ask gets the same answer as before and nothing is sent; a `warn` line `auth.emailCap` says so. Each address alone: 1 a minute, 5 an hour, 10 a day. |
+| `AUTH_COOKIE_DOMAIN` | API | A domain to share the session cookie across subdomains. Unset = the cookie stays on the host that set it. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | API | Resend, for sign-in emails; `EMAIL_FROM` on a domain verified there. Either unset = the email way in is hidden and refused (503 `noEmail`), except in a development build of the API (`build:development`), which writes the link to its log. |
+| `RESEND_API_URL` | API | Another address for Resend's API, for a rehearsal against a stand-in. Ignored when `VERCEL_ENV=production`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | Both set = the Google button. Its return address is `$AUTH_URL/api/auth/callback/google`. |
+| `OIDC_ID`, `OIDC_NAME`, `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | API | All set = one more provider, any OpenID Connect one, named `OIDC_NAME`; return address `$AUTH_URL/api/auth/callback/$OIDC_ID`. A second one is a second entry in `declaredProviders()`. |
+| `OIDC_LINK_DOMAINS` | API | Email domains, comma-separated (`example.com`), for which the OpenID Connect provider may join an account that already exists with the same verified address. Unset = it only makes new accounts: an address that already has one is refused (`/entrar?erro=conta`). Google always joins. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
 | `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. |
-| `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to. |
+| `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
-| `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
-| `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` | build and server, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`). Off Vercel the commit comes from `git`. |
+| `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
+| `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV`, `VERCEL` | builds and the API, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`); `VERCEL=1` lets `caller.ts` believe Vercel's `x-real-ip`. Off Vercel the commit comes from `git`. |
 
 `.env.example` at the root names every one, with the secrets and variables GitHub Actions needs.
-The build also compiles in `VITE_BUILD_COMMIT` and `VITE_BUILD_MIGRATIONS` (`vite.config.ts`);
-neither is set by hand.
+Neither is set by hand: the web build compiles in `VITE_BUILD_COMMIT` (`vite.config.ts`), and
+the API's build compiles in `__BUILD__` (commit, expected migrations, development or not;
+`apps/api/scripts/build.mjs`, read only in `apps/api/src/build.ts`). The web project holds no
+database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
 
 ## Status
 
@@ -724,36 +906,594 @@ neither is set by hand.
   shape 1 is the contract with `slug` and `formerSlugs` in it. The next contract field is the
   first to follow rule 2 in two releases. Packages 3 and 4 were proven apart, never together:
   the first run of the merged build on Neon `dev` should set an address and open its link.
+- 2026-12-07: package 5, agent access (branch `claude/backend-agents-6ae01a`, not merged, not
+  pushed). What is built is in "Agents" above; migration `20261207224531_agents` adds
+  `store_commands.channel`, `client` and `store_limits` (expand only; the row shape is unchanged).
+  - **Proven** on a production build (`VITE_PROTOTYPE=0`), first on PGlite, then on a Neon branch
+    `dev-agents` from `production` (created, migrated, seeded, deleted): 41 checks each, all
+    passed, driven with the MCP SDK client (2.4.0) as an organizer (2026-07-28 era), a plain member
+    (2025 era) and nobody. 21 tools, 14 read-only, 2 for nobody; `who_am_i`, `group_overview`; a
+    dry run of `createSession` left seq and the reading cache unchanged, and its command id then
+    applied; four answers, a presence, a match started and a goal (score 1-0); the member refused
+    `createSession` and `group_ties` (`forbidden`); `registerPayment` refused without a
+    confirmation, previewed (the payer and the pot moving 2000), refused with another amount and
+    for the member, applied, and its confirmation then refused (409, changed in the review
+    below); the member got `notFound`
+    for another group, its players, its pelada and a player only in it, and search never showed
+    that player; nobody got `notFound` for a private match and read two public championships; REST
+    queries (POST and GET) and a REST dry run with a confirmation answered; a bearer that stands
+    for nobody got 401 with a valid cookie beside it; `backend.mjs commands` showed
+    `agent:proof-organizer/1.0.0`; nobody's 30 a minute answered 429 with `Retry-After`. First
+    script (gzip, root preloads, real build): 229,671 -> 229,650 B. `.output/public` has no
+    `pg_advisory_xact_lock`, `store_rows`, MCP SDK code or command description. `pnpm check` and
+    `pnpm db:check` green. Then on PGlite only: `backend.mjs find` and the export carry the
+    channel and client; an agent's refused command is kept in `store_events` (a 2025-era answer
+    is a stream the tool is still writing, so `/api/mcp` reads it whole before the request line
+    is written: before that, its outcome was lost); the seed's one minor (in none of the
+    organizer's groups) is found by neither person; prototype first script 229,341 -> 229,340 B.
+    The mock backend's chunk (loaded only by the prototype) grew about 7 KB gzip with the queries.
+  - **Review** (same day). Fixed:
+    - A dry run showed every party's money to anyone allowed to preview: it now shows money as
+      `ledgerAccess` allows (the confirmation still signs the whole effect).
+    - An error thrown inside an MCP tool reached the SDK unrecorded: it is caught, logged as
+      `error` and kept in `store_events`, and answered with a generic message and the request
+      id; a store being imported or newer than the build answers "try again in a minute".
+    - Importing an export dropped `channel` and `client`: kept now.
+    - A retry of a confirmed command (same `commandId`) answered 409: it is answered as applied;
+      409 only for an effect that changed.
+    - Flags added (`command-docs.ts`): money `createSession` (only with a court cost);
+      destructive `changeTeams`, `amendEvent`, `amendKick`, `saveTally` (only with
+      `retracted: true`), `changeCompetitionSettings`, `updateSession`; trust `setVenueStaff`,
+      `updatePlayerDetails`. Left unflagged: `setAttributes`, `saveAttributes`, `setPlaystyles`
+      (organizers' ratings, append-only, undone by another edit, neither membership nor money)
+      and `markPresence` (charges are made by `finishSession`, which is flagged and shows them).
+      The direct tools keep none that needs a confirmation: `create_session` sets no court cost;
+      `answer_session`, `mark_presence`, `start_session_match`, `record_goal`, `finish_match`.
+      `start_session_match` with `keepAsTeams` rewrites the two teams' lineups and takes their
+      players out of the session's other teams (one can end up empty), yet it stays direct: it
+      is how every match of a day starts, it deletes no team or draft (what makes
+      `changeTeams` destructive), and the board shows the result and moves it back by hand.
+    - The rate limit took the address from headers anyone can set: it takes only what the host
+      vouches for (`limit.ts`), and covers REST queries and dry runs too.
+    - The confirmation key was derived from any `ADMIN_TOKEN`: only from one of 32 characters
+      or more.
+    - Docs: what a confirmation is not, who it binds, minors as the queries really show them,
+      a championship match's id as a capability (accepted), the lists still unscoped.
+
+    Seen on PGlite, production build: the 41 checks, adjusted (44: a court cost offers a
+    confirmation; a retry with the same id and confirmation answered applied, seq unchanged,
+    logged once), all passed. New, 11 of 11: with visibility `own` a member's dry run of their
+    own expense shows only their position while the organizer's shows three, and the member
+    applies it with that confirmation; the member's own payment to the pot shows only their
+    position under `own` and theirs and the pot's under `spending` (2 of 2);
+    a person's REST queries answer 429 after 100 more in the minute (120 with what came before), and
+    a REST dry run and `/api/mcp` in that minute answer 429 too. An export of 40 agent commands
+    imported into a fresh migrated PGlite store kept all 40 with their clients. `pnpm check` and
+    `pnpm db:check` green. Not provoked (the paths are written): a tool that throws, a store
+    being imported or newer than the build during an MCP call, and a short `ADMIN_TOKEN`
+    refusing confirmations (the proofs' token is long).
+  - **Not exercised**: a real Claude or ChatGPT connector (only the SDK client); a minor shown to an organizer; concurrent agents
+    on the `postgres` driver; an effect changing between a dry run and its confirmation (the 409
+    path is written, not provoked); minors in a public championship (the whitelist is package
+    1's, unchanged).
+  - **Open**: `pnpm --filter @repo/api-client generate` writes `openapi.json` but exits 1 on the
+    stale path-count test (tests are off; not updated). The visitor's championship page still
+    reads the whitelisted lists, not the `championship` query: both go through one whitelist, and
+    moving the page is a follow-up. A 2025-era client is named by its User-Agent. Who may connect
+    an agent, and to what, comes with OAuth (package 6): it should issue grants per client, and
+    could narrow them (read-only, no money) below the person's role. The person's own approval
+    of a flagged command is not built: today it is the connector's approval of `run_command`
+    (a destructive tool); with OAuth, grants per client and elicitation should add it. Until a
+    bearer credential exists, REST callers are all the web channel and need no confirmation.
+    Before merging: if the deployed `ADMIN_TOKEN` is under 32 characters, set
+    `AGENT_CONFIRM_SECRET`, or every flagged command an agent sends is refused.
+  - **Queries against `preview.ts`**, for when the web app's server calls the API instead of
+    importing it (package 8). They do not cover it yet:
+    - `competitionPage`: `championship` gives the id, name, `startsAt` and `endsAt`. It lacks the
+      current address (`slug`), the "moved" answer for a former address (today it answers the
+      championship itself, through `rowAt`), the time zone (to write the dates and decide
+      whole days) and the venue's name. Adding `address`, `formerAddress`, `timeZone` and
+      `venueName` to its output would cover the page and the share image.
+    - `sessionLanding`: no query answers it. It needs a public `sessionAt(address)` that answers
+      `member` with the id (as the caller), `moved` with the address it has now, or `visitor`
+      with the name only when the address is its own chosen one, and the same answer for an id,
+      an unknown address and one the caller may not open.
+  - **Crossings for package 8** (between `apps/web/src/lib/server` and the rest of the web app):
+    - Server code into web code. `@/lib/data/wire` (allowed: `admin.ts`, `http.ts`, `observe.ts`,
+      `session.ts`); `@/lib/build` in `observe.ts` (package 2; `mcp.ts` reads the build define
+      itself instead); `@/lib/head`, `@/lib/messages`, `@/lib/punctuation` in `preview.ts`;
+      `@/components/icons/logo-geometry` and `@/lib/messages` in `share-image.tsx`. The last two
+      files are the page previews and belong with the web app, fed by queries.
+    - Web code into server code, all dynamic imports from route files: `routes/api/v1/$.ts`
+      (`http`), `routes/api/admin/$.ts` (`admin`), `routes/api/health.ts` (`health`),
+      `routes/api/mcp.ts` (`mcp`, new, a thin mount), `routes/entrar/$token.ts` (`session`,
+      `context`, `observe`), `routes/sair.ts` (`observe`), `routes/c/$address/index.tsx` and
+      `routes/p/$address/index.tsx` (`preview`), `routes/og/c/$id/$file.ts` (`observe`,
+      `preview`). `lib/head.ts` names `preview.ts` in a comment only. No crossing new in package
+      5 but `routes/api/mcp.ts`.
+    - npm packages added to `apps/web/package.json` for the server: `@modelcontextprotocol/server`
+      2.4.0 (dependency) and `@modelcontextprotocol/client` 2.4.0 (devDependency, for proofs only;
+      nothing imports it).
+    - What `/api/mcp` asks of its host: a Web `Request` in, a `Response` out (`createMcpHandler`'s
+      `fetch`), so it mounts as is on Hono. Stateless, no session or memory between requests; the
+      rate limit is in Postgres. Every answer is JSON and read whole before it is returned (a
+      2025-era answer is a stream, buffered so the request line sees the outcome), so nothing
+      needs streaming, SSE or a long-lived connection; GET and DELETE answer 405. The longest
+      call is one write under the store's lock, so the platform's function timeout is enough. The
+      SDK refuses a body over 4 MiB. The rate limit's address comes from `addressOf` in
+      `limit.ts`, which trusts only what the host vouches for (`x-real-ip` on Vercel): on Hono or
+      another host, say there how the caller's address arrives, or every anonymous caller shares
+      one count. The Origin check trusts the request's own origin and
+      `VITE_SITE_URL`: on another host, set the site's origin explicitly (a server variable
+      rather than a `VITE_` one). The build commit comes from `import.meta.env.VITE_BUILD_COMMIT`,
+      which a Hono build must define too.
+- 2026-12-07: **package 6 (real sign-in), built and proven on branch
+  `claude/backend-signin-da8492`, not merged.**
+  - Built: Better Auth 1.7.29 (pinned exactly with `@better-auth/core` and
+    `@better-auth/drizzle-adapter`) on the `Database` seam through Drizzle's `pg-proxy`, so PGlite
+    and `postgres` both work and neither is bundled for it. Its tables and two of ours
+    (`auth_claims`, `auth_email_sends`) are in `auth-schema.ts`, made by the migration
+    `20261207223410_sign_in` through `migrate.mjs`; Better Auth's CLI is never run.
+    - **Ways in**: an emailed link, Google, and one OpenID Connect provider from the environment
+      (`declaredProviders()`; another is one more entry). A way without its secrets is neither
+      shown nor accepted; with no `AUTH_SECRET` there is no way in; with no email provider in a
+      production build the email way is hidden and answers 503 `noEmail`.
+    - **One person, one account**: Google joins an existing account only when it vouches for
+      the same email (`email_verified`); the OpenID Connect provider joins only for the domains in
+      `OIDC_LINK_DOMAINS` and otherwise only makes new accounts; an unverified email neither joins
+      nor makes an account, and Better Auth's own linking endpoints, `get-session` and sign-in
+      with an ID token are refused.
+      Provider tokens are not kept (nulled on write): nothing here calls a provider's API.
+    - **Account to player**: never by email. A new account either says its name
+      (`/entrar/perfil`, which puts a claimed Player, an adult or a minor as its birth date
+      says: below) or opens a claim link
+      (`/entrar/vincular#secret`). **Who may make one**: an organizer (`roster.edit`) of the
+      guest's *home group*, the group of its earliest membership (`joinedAt`): the one that added
+      it, or where it has been longest; a group someone made later and added the guest to does
+      not qualify while an earlier membership stands. If the home group's organizers remove the
+      guest, the next earliest group becomes home (restoring the membership brings back its old
+      `joinedAt`, and with it the home); an outsider cannot cause that. Or the operator. Hashed, single use, 7 days, refused for a minor (403) and for a
+      player that already has an account (409, unless the operator passes `--rebind`, which also
+      ends the old account's sessions). When it is used, the age band and (for an organizer's
+      link) the account kind are checked again before the link is spent. The operator's links
+      refuse minors too, when made and when used. Taking it runs `claimProfile` as that player.
+      No contract command was added.
+    - **The operator's links** became those claim links: `person`, `link` and `seed` print one;
+      no operator-made session remains.
+    - **Email**: `sendEmail` in `email.ts`; Resend over HTTP (one `fetch` from a Node function,
+      no SDK, no SMTP connection; good deliverability and a free tier that covers this), text from
+      `@repo/i18n` (`signIn.email.*`). The development adapter writes the link to the log only in a
+      dev build. The emailed link opens a page with one button, so a mail scanner does not spend
+      it; its secret is in the fragment. Only that page spends it, with a POST to
+      `/api/account/verify` whose Origin is checked; Better Auth's GET verify route is shut, so no
+      other site can sign a visitor in to an account of its choosing. The name page and the claim
+      page show the signed-in address with "Usar outra conta" (`/sair?para=entrar`).
+    - **Safety**: links last 10 minutes, are stored hashed and are spent atomically. Asking answers
+      the same for any address; one email a minute, five an hour and ten a day per address
+      (counted by an HMAC of it), and a total for the deployment (`AUTH_EMAILS_PER_HOUR`,
+      `AUTH_EMAILS_PER_DAY`, 500 and 2000) counted under one lock, a refusal kept as a `signIn`
+      event (`totalLimited`) and a `warn` line; five asks a minute per caller (by
+      `AUTH_IP_HEADERS` and `AUTH_TRUSTED_PROXIES`), 20 callbacks and 10 provider starts a minute
+      (Better Auth's limiter in the database). `/api/account/verify` calls Better Auth directly,
+      so its limiter does not count it: a link's secret is 32 random letters and digits (about
+      190 bits), so guessing is not a way in. Cookies HttpOnly, SameSite=Lax, Secure and
+      `__Secure-` on https. Origin checked on every write to `/api/auth` and `/api/account`;
+      `/sair` refuses a cross-site request, and clears the session cookies itself (and keeps
+      `signOutFailed`) when Better Auth's sign-out fails. Sessions last 60 days from sign-in and
+      are never extended by use (`disableSessionRefresh`: the seam that reads them cannot set a
+      cookie); they are listed with their device
+      on `/entrar` and end there one by one or all others. Logs and `store_events` keep
+      `signIn` asked / succeeded / failed with the request id, the provider and the player, and
+      `account` events (claim link made, claimed, rebound, player created, sessions ended):
+      never an address or a secret.
+    - **Return**: `/app` and `/p/...` signed out remember the page in `return-to` (`Secure` on
+      https); `returnPath` takes any path on this site but `/api`, `/sair` and the sign-in pages (a
+      claim link excepted), at most 512 characters, one leading `/`. A claim link's secret never
+      goes in it: while its person signs in it waits in the browser's `localStorage` for the same
+      quarter of an hour, and is forgotten once used.
+    - **Export**: `backend.mjs export` and `import` carry the accounts (export format 2): each
+      user with its player and the ids of its provider accounts, never a token. Better Auth's
+      sessions, pending links and claim links are left out: everyone signs in again.
+    - **Screens**: `/entrar` (email field, provider buttons, "check your email" with asking again
+      after 60 s, the failure notices, and signed in: the account's sessions and signing out),
+      `/entrar/confirmar`, `/entrar/perfil`, `/entrar/vincular` (one route, `$passo`), all in
+      `screens.ts`; the prototype build sends each to `/app`.
+  - **Seen** (production build, `VITE_PROTOTYPE=0`, a stand-in for Resend's API and a stand-in
+    OpenID Connect provider on localhost; the server code of the commit that adds this entry): a
+    proof script over HTTP, 47 checks plus 6 for `--rebind` on Neon branch `dev-signin` (made from
+    `production` with the CLI, migrated, used, deleted; `production` and `dev` untouched), and
+    the same with two cookie checks added (48 plus 6) on PGlite with the final build, all
+    passing; on Neon also an expired link (its row aged in the database: back to
+    `/entrar?erro=link`, no session):
+    - a new address asks, gets one email, the page spends nothing, the button signs in and lands
+      on `/entrar/perfil`; a name makes the player; the same link again fails;
+    - a second device goes straight to `/app` as the same player; the owner sees two sessions;
+      `/sair` clears both cookies and the replayed session cookie is refused (401) while the
+      other device stays in; a cross-site `/sair` signs nobody out; ending another device by id
+      takes it out at once;
+    - the seed organizer claimed through the operator's link; an organizer made a link for a
+      guest; a non-organizer got 404; a minor 403; the guest, signed out, signed in and came back
+      to the claim, which made his account that player (`claimProfile` ran); a second link for a
+      claimed player 409; with `--rebind` the player moved and the old account's sessions ended;
+    - a known and an unknown address got the same answer (200 `{"status":true}`); a second ask
+      for one address within a minute sent nothing; the sixth ask in a minute from one caller got
+      429; 23 provider callbacks in a minute from one caller: 20 answered, then 429, while another
+      caller still got through;
+    - `return-to` `/app/voce` returned there; `//evil.test/x`, `/\evil.test`, `https://evil.test`,
+      `/api/admin/export` and `/entrar/pronto` went to `/app`;
+    - signed out, `/api/v1/players` 401 and `/app/voce` went to `/entrar`;
+    - the provider: return address `$AUTH_URL/api/auth/callback/stub`; a verified same email
+      joined the existing account; an unverified one was refused (`/entrar?erro=conta`) and made
+      nothing; a new verified one made an account and asked for a name;
+    - cookies read from the raw `Set-Cookie`: `HttpOnly; SameSite=Lax` on http, and with an https
+      `AUTH_URL` `__Secure-better-auth.session_token=...; HttpOnly; Secure; SameSite=Lax`;
+    - no email provider: `ways.email` false, an ask 503 `noEmail`; no `AUTH_SECRET`: no ways, an
+      ask 503 `noSignIn`; a cross-origin ask 403;
+    - every emailed secret (42) and address (36) searched for in every server log: none found;
+      `store_events` on Neon: `signIn` 21 asked, 9 succeeded, 6 failed, and the `account`
+      events, none holding an address or a token;
+    - Google with dummy secrets: listed; its start goes to `accounts.google.com/o/oauth2/v2/auth`
+      with `redirect_uri=http://localhost:3187/api/auth/callback/google`, `prompt=select_account`
+      and PKCE (S256); without them, absent;
+    - in the browser pane: `/app/voce` signed out to `/entrar` at 360, 768, 1280 and 1920; the
+      email form to "check your email"; the confirm page, the name page, landing on `/app/voce`;
+      the sessions on `/entrar`; a claim link signed out through sign-in to "Este e voce?" and
+      into the group; the organizer's "Link de vinculo" at 360 and 1280; an unknown step shows
+      "not found"; the prototype build sends `/entrar`, `/entrar/confirmar`, `/entrar/perfil` and
+      `/entrar/vincular` to `/app`, and holds no claim-link code (its request is not in the
+      bundle);
+    - `.output/public` in both modes holds no `pg_advisory_xact_lock`, `store_rows` or auth
+      server code (only the confirm page's `/api/auth/magic-link/verify` address).
+    - First script (gzip, root preloads), against `eb8eb77`: prototype 229,341 -> 230,501 B
+      (+1,160), real 229,671 -> 230,885 B (+1,214). **Over the budget of a few hundred bytes.**
+      The modules in it are the same but for the `$passo` route record and the `erro` search
+      schema; the rest is code in modules already there: the route tree, `returnPath` and the
+      cookie helpers in `wire.ts`, the `/app` guard, three page titles in `meta.ts`. Folding three
+      step routes into one saved 44 B.
+  - **Not exercised**: the four widths for every view (only signed-out `/entrar` was seen at
+    360, 768, 1280 and 1920; "check your email", confirm, name, claim and the sessions list at
+    one or two widths each), a side panel open beside them (they are full pages),
+    real Google (no client yet), real Resend (no account), a Vercel preview,
+    the development email adapter under `pnpm dev`, two browsers racing for one claim link (the
+    claim row is updated before the account is locked, in one transaction), and a person who
+    signs in with Google first and later by email (the same rule as above, through the stand-in
+    only).
+  - **Open**:
+    - OAuth for agents. Better Auth offers `@better-auth/oauth-provider` (an OAuth 2.1
+      authorization server, with device authorization), `@better-auth/mcp` on top of it for an
+      MCP endpoint, the `bearer` plugin for tokens instead of cookies, `@better-auth/api-key`,
+      and the `deviceAuthorization` plugin. Package 5 owns `/api/mcp`; this is where they meet.
+    - `store_sessions` is no longer read or written but stays (dropping it is a migration of its
+      own, and the export still carries it).
+    - Bot protection on asking for a link (`POST /api/auth/sign-in/magic-link`): today only the
+      per-caller, per-address and total limits stand between a script and the sending quota. A
+      challenge (Vercel BotID, Turnstile) is the owner's choice of vendor.
+    - Children under 12: sign-up stops them (below); an account for a child, made with a
+      parent's consent, and guardian links are the owner's next decision. Also open: a minor
+      whose 18th birthday passes stays `teen` (the band is set at sign-up and nothing moves it
+      yet), and nothing checks a date someone types about themself.
+    - Previews: Google accepts no wildcard return addresses, so Google is off on previews unless
+      each one is added; the email way works on previews once Resend is set for them.
+    - The first script grew by about 1.2 KB gzip (above).
+  - **Sign-up asks the age** (the owner's decision of 2026-12-08: "Tell users to tell their age on
+    the sign up process"). The name step (`/entrar/perfil`) asks the whole birth date (a native
+    date field; required; why it is asked behind a "?"). `signUpAgeOf` in `@repo/domain`
+    (`player.ts`) reads it on the day: 18 or more (`adultAge`, the age `shownAge` already used)
+    an adult, whose date is kept in `Player.birthDate`; 12 to 17 a minor, `ageBand: 'teen'`,
+    whose date is not kept (a minor's age is never shown); under 12 (`youngestSignUpAge`)
+    refused, 403 `child`, on a page that says a child needs a parent's consent (LGPD, art. 14),
+    which the app cannot take yet, with a way out; a date ahead of today, over 110 years back,
+    impossible, or less than a whole day, 400. No contract field was added: `birthDate` and
+    `ageBand` are the Player's own. A minor made this way is the domain's minor, so every rule
+    keyed on `ageBand` applies (never found, no photo, contact or shown age, reviewed only by
+    organizers, never in third-party analytics, no claim link).
+    - **Seen** (PGlite, real build, merged branch): a date 18 years ago today made an adult with
+      that date; one day short of 18, a minor with no date; 12 today, a minor; one day short of
+      12, 403 `child` and no player; missing, `2001-02-30`, `1990`, tomorrow, 111 years back and
+      `12/05/1990` each 400 with no player; the minor's operator link 403 and its `setContact`
+      403 "Not asked of a minor". The 65 + 6 proofs again with a date in every profile, all
+      passing. In the browser pane at 375: the field, its "?", the "missing" error, and a child's
+      date reaching the stop page.
+  - **Ready for the move to `apps/api`** (package 8): everything about where sign-in runs and
+    whom it trusts is read once, in `authConfig()` in `auth.ts`: the public address
+    (`AUTH_URL`, where emailed links and providers' returns land: the web app's address even when
+    the API runs elsewhere behind it), the trusted origins (`AUTH_TRUSTED_ORIGINS` beside it),
+    the cookie's domain (`AUTH_COOKIE_DOMAIN`; unset keeps it host-only, as a browser calling the
+    web app's origin needs), and the mount path (`/api/auth`, a constant there that moves with
+    its route). `actorOf(request)` asks Better Auth with the request's headers, so a bearer token
+    (its `bearer` plugin, or an OAuth access token for agents) can be read there beside the
+    cookie without a change to its callers. Seen after this change, on PGlite with the real
+    build: the 48 + 6 proofs again, all passing; with `AUTH_TRUSTED_ORIGINS` set, a write from
+    that origin went through and one from another origin got 403 on `/api/auth` and
+    `/api/account`. `AUTH_COOKIE_DOMAIN` was not exercised.
+  - **Web routes that do server work today**, each a thin mount with a dynamic import; after the
+    move they become calls to the API (or plain forwards of `/api/*`):
+    - `/sair` (`routes/sair.ts` -> `handleSignOut`): ends the session and clears the session and
+      `viewer` cookies; `?para=entrar` goes back to `/entrar` (switching accounts);
+    - `/entrar/pronto` (`routes/entrar/pronto.ts` -> `handleLanding`): reads `return-to`, sets
+      `viewer`, clears `return-to`, redirects;
+    - `/api/auth/*` and `/api/account/*`: wholly the server's already.
+    The screens under `/entrar` and the claim-link button reach the server by HTTP only
+    (`-shared/account-api.ts`, `claim-link.tsx`).
+  - **Crossings for package 8**:
+    - From web code into `lib/server`: only the dynamic imports in route files:
+      `routes/api/{v1,admin,auth,account}/$.ts`, `routes/api/health.ts`, `routes/sair.ts`,
+      `routes/entrar/pronto.ts`, `routes/c/$address/index.tsx` and `routes/p/$address/index.tsx`
+      (`preview`), `routes/og/c/$id/$file.ts` (`observe`, `preview`). Package 6 added the auth,
+      account, `/sair` and `/entrar/pronto` ones.
+    - From `lib/server` into `@/...` other than `@/lib/data/wire`: `auth.ts` -> `@/lib/messages`
+      (the sign-in email's text, which also relies on the web build's `messages-by-area` plugin
+      to load the `signIn` area; package 6); from before: `observe.ts` -> `@/lib/build`,
+      `preview.ts` -> `@/lib/head`, `@/lib/messages`, `@/lib/punctuation`, `share-image.tsx` ->
+      `@/components/icons/logo-geometry`, `@/lib/messages`. The API will need its own way to read
+      `@repo/i18n` messages.
+    - Vite-only reads in server code: `import.meta.env.DEV` in `email.ts` (the development email
+      adapter; package 6), `import.meta.env.VITE_BUILD_MIGRATIONS` in `migrations.ts` (before).
+    - npm dependencies in `apps/web/package.json` that belong to the server, added by package 6:
+      `better-auth`, `@better-auth/core`, `@better-auth/drizzle-adapter` (1.7.29, exact).
+    - Who the caller is, for the per-caller limits: `AUTH_IP_HEADERS` and `AUTH_TRUSTED_PROXIES`,
+      read in `authConfig()` only. Today Vercel's edge sets `x-forwarded-for` to the one caller's
+      address in front of the web app. Behind the web app's forward, the API sees a chain (caller,
+      then the web app) or the web app's address alone: `AUTH_TRUSTED_PROXIES` must name the web
+      app's egress, or every caller shares one limit.
+    - The preview's branch alias (`VERCEL_BRANCH_URL`) is a trusted origin in `authConfig()`:
+      the API on a preview must be told the web app's aliases the same way.
+  - **Review answered** (an independent reader's findings, 1 HIGH, 3 MEDIUM, 9 LOW; commit
+    `15aebca`, then `main` merged in `cfd772c`). A new migration, `20261208004846_email_sends_at`
+    (an index on `auth_email_sends.at`), must run before this deploys, or the API answers
+    `behind`. What changed is in the bullets above; in short:
+    1. claim links only from an organizer of the guest's home group or the operator;
+    2. links spent only by our POST (Origin checked), the signed-in address shown with a switch;
+    3. the OIDC provider joins only for `OIDC_LINK_DOMAINS`;
+    4. a deployment-wide email total per hour and day, 10 a day per address, refusals kept;
+    5. IP headers and trusted proxies from config (Crossings);
+    6. the claim secret out of every cookie, `return-to` `Secure` on https;
+    7. age band and account kind checked again at use; the operator's `claimFor` refuses minors;
+    8. `get-session` and ID-token sign-in refused;
+    9. the claim corrected: sessions are not extended by use;
+    10. `erro=sessao`; 11. `/sair` clears cookies on failure and keeps `signOutFailed`, a
+    malformed session id is 400; 12. the preview's branch alias trusted; 13. accounts in the
+    export. Outside the diff, `addPlayers` refuses a taken player or membership id (409).
+    - **Seen** on PGlite with the real build, stand-ins for Resend and an OIDC provider; every
+      run below was made both before the merge and again on the merged build (`cfd772c`), all
+      passing: the proof script, 65 checks plus 6 for `--rebind`. New
+      ones: a guest member of a group made his own group and added another guest of it
+      (`createGroup`, `addExistingPlayer` both accepted), then was refused a claim link for that
+      guest (404) while the guest's organizer got one; `GET /api/auth/magic-link/verify` 404, the
+      POST from another origin 403, a wrong token 200 to `/entrar?erro=link` with no session;
+      the OIDC stand-in with a verified equal address outside the listed domains refused
+      (`/entrar?erro=conta`, no session) and inside them joined (same player); `get-session` 404,
+      an ID token 400, `DELETE /api/account/sessions/%` and `%25` 400, signed-out
+      `/entrar/pronto` to `/entrar?erro=sessao`; `addPlayers` with a taken id 409 and the
+      player unchanged. A link made for an adult guest, the profile then turned teen in the
+      database (server stopped): its preview and its use 403 `minor`, the operator's link 403,
+      and the link's row still unused. An export with 8 accounts (2 provider accounts, no token
+      field) loaded into an empty store: an imported person signed in by email and one by the
+      provider, each the same player as before. With `AUTH_EMAILS_PER_HOUR=4` and one email
+      already sent, five asks from five callers sent three, all five answered the same 200, two
+      `signIn` events `totalLimited` and two `auth.emailCap` warn lines. No emailed secret (36)
+      or address (29) in any server log. In the browser pane: the confirm button signs in and
+      the name page names the address; at 375 the claim page names it, "Usar outra conta" signs
+      out to `/entrar` with the secret in storage and `return-to` holding only the path, a
+      second address signs in and comes back to the claim, confirming it lands on `/app/voce`
+      and forgets the secret; the name and claim pages at 768, 1280 and 1920 too (merged
+      build). A returning person's sign-in through `/api/account/verify` keeps a `signIn`
+      `succeeded` event with the player as actor (2 of 2; the other 9 were new accounts).
+    - **Not exercised**: `/sair` when Better Auth's sign-out fails (no way to make it fail from
+      outside), `AUTH_TRUSTED_PROXIES` and `AUTH_IP_HEADERS` set to other values (with neither,
+      a one-address header was limited per address: five asks then 429, and a two-address
+      header fell into the one shared bucket, as Better Auth's source says), the daily
+      totals (only the hourly one was lowered), the preview's branch alias (no preview), `Secure`
+      on `return-to` (no https run; every caller writes it from the page, where the default reads
+      the page's protocol), and the first script after these changes (not measured again: most
+      of the client change is in the sign-in step pages, which load on their own route, but
+      `wire.ts`, which is in the first script, gained a few bytes).
+
+- 2026-12-08: **package 8 (the API as its own app), built and proven** on branch
+  `claude/magical-wu-1d3d71`, which holds packages 5 and 6 merged (`f9bb473`, `5621306`): the
+  three reach `main` together. Not pushed, not deployed.
+  - **Built**: everything in "The backend as its own app" above. `apps/api` (Hono) with a Node
+    and a Vercel entry; every server file moved with `git mv`; `apps/web` keeps two seams
+    (`lib/api-link/forward.ts`, `ask.ts`) and no server package (lint refuses them, and
+    `apps/web` in `apps/api`, each proven with a probe file); `wire.ts` is `@repo/domain/wire`;
+    `championship` gained `address`, `formerAddress`, `timeZone`, `venueName`, and `sessionAt`
+    is new (public, `forPages`, not offered to agents); workflows for two Vercel projects;
+    `docs/operations.md` rewritten. `caller.ts` reads an IPv4 address written as IPv6
+    (`::ffff:1.2.3.4`, what Node's server gives) as itself, so both forms are one caller.
+  - **Seen** on PGlite, production builds of both apps (API on 3401, web on 3400, stand-ins
+    for Resend and an OIDC provider), every request through the web app's origin, each test
+    client on its own loopback address with a forged `x-forwarded-for`: package 6's proof 65,
+    13 (`age`) and 6 (`rebind`) of the same counts, all passing, the per-caller limit
+    included (the sixth ask 429, the forged header ignored); package 5's MCP proof 44 of 44
+    through the web app and 44 of 44 at the API's own address; package 8's own 27 of 27:
+    `/api/health` through the web app `current` with `x-web-commit`, `/sair` with four
+    `Set-Cookie` and its redirect passed as is and the old session 401 after it, the viewer
+    cookie `Secure` when `x-forwarded-proto` is https and not otherwise, a 300 KB upload stored
+    and read back identical, `Range` 206 with the right bytes and a suffix range, the browser's
+    request id on the API's line, a rendered `/c` page's own request id on its
+    `championship` query's line, `/c/{address}` signed out and in with its `og:` tags, the
+    share image a PNG cached for ever, an old version 302 to the current one, an unknown one
+    404, a moved championship and a moved pelada 307 to their new addresses, `/p/{address}`
+    with the name only for a visitor, nothing of it at `/p/{id}`, a member sent to
+    `/app/pelada/{id}`, `/entrar/pronto` signed out to `/entrar?erro=sessao`. A stand-in in the
+    API's place saw what the forward sends: path and query, a 123 KB body whole, cookie,
+    `Range` and request id as sent, `x-forwarded-host` and `-proto`, the real visitor address
+    and the real secret where the client forged both, no compression asked (`identity`; with
+    `Range` the fetch standard adds a second `identity`), two `Set-Cookie` back as two, a
+    302 passed back unfollowed. API stopped: `/c` and `/p` answer an error page (500) in
+    about 5 ms, the share image, `/api/health` and `/sair` 503 `unavailable`, `/` still 200.
+    The prototype build with no `API_URL` serves `/`, `/app`, `/c/...` and `/p/...` (200) and
+    only `/api/*` answers 503. A Neon branch `dev-api` cut from `production` (deleted after),
+    migrated by `migrate.mjs` (six files), seeded through the web app: package 8's 27 of 27 and
+    the MCP proof 44 of 44, 131 request lines, none an error. In the browser pane at 360:
+    `/entrar`, the emailed link, a name and a birth date, `/app/voce`, a new group created
+    (`createGroup`), the championship's public page; at 1280 the same through the OIDC
+    stand-in, a group created, the public page; no console error. Package 5's review proof
+    (dry-run money as each caller may see it, one limit per person across REST and MCP)
+    11 of 11 at the API's own address. An export through the API (1,354 rows, 6 commands, 2
+    accounts) imported into another, empty one: `current` at the same `seq`. The Vercel
+    function copied out of the repository (`.vercel/output/functions/index.func` alone) loads
+    and serves: `unconfigured` without a database, `unreachable` with a `postgres://` one that
+    does not answer, no missing module (PGlite is left out of the bundle on purpose: it is for
+    local folders only). A web build with Nitro's Vercel preset and `API_URL` set writes it into
+    `__server.func/.vc-config.json` `environment`, and that output has no server code either.
+    `pnpm install --frozen-lockfile` at the end: up to date.
+  - First script (gzip, root preloads), against `5621306`: prototype 230,541 -> 230,506 B
+    (-35), real 230,922 -> 230,909 B (-13), 23 files each. `apps/web/.output` (server and
+    public) holds no `pg_advisory_xact_lock`, `store_rows`, `better-auth`, `drizzle-orm`,
+    PGlite, the MCP SDK or the `postgres` driver. The API bundle is about 13 MB (`dist`).
+  - `pnpm check` and `pnpm db:check` pass (their own output: exit 0, drizzle-kit
+    "Everything's fine", `shape.ok` against `origin/main`, whose store is still in `apps/web`).
+    `openapi.json` regenerated; the generator's run ends on the stale test (AGENTS.md).
+  - **Not exercised**: anything on Vercel (the Build Output, `gru1`, Fluid compute, the
+    function's `API_URL`, `x-real-ip`, Deployment Protection's bypass, `vercel deploy
+    --prebuilt --env`, the preview alias, promote and rollback): the workflows have never run;
+    an https run (the `Secure` cookies were seen only through `x-forwarded-proto`); Google; a
+    long-lived stream through the forward (MCP is stateless here); the `teen` and `cap` modes
+    of package 6's proof (`teen` needs the database edited with the server stopped; `cap`
+    needs a restart with other limits, and `limit.ts` did change: it now takes the address from
+    `caller.ts`, which the per-caller 429 above exercised, but the deployment-wide cap was not);
+    the 8 s timeout of `ask.ts` (a stopped API refuses at once, so only the fast failure was
+    seen, and the API-down page only over HTTP, a 500 with the app's shell, not looked at in a
+    browser); the web pages at 768 and 1920.
+  - **Review of package 8** (2026-12-08, an independent read of `2477861..49e3de3`: four
+    important findings, six minor, one question). Each was checked against the code first; all
+    held, and all are fixed:
+    1. A `FORWARD_SECRET` the API does not believe put every visitor in one count, silently.
+       `caller.ts` now decides how the request came (`direct`, `vouched` only with the right
+       secret **and** a valid address, `refused`, `noAddress`), `/api/health` says it as
+       `forward` (never cached when asked through the web app), and `backend.mjs health
+       --web-commit` (the release and preview gate) asks with a query of its own (`?fresh=`,
+       so no answer the CDN kept for a direct caller stands in) and fails unless it is
+       `vouched`. A wrong secret writes `caller.forwardRefused` (at most once a minute per
+       instance: the API's address is public), a web secret under 32 characters is not sent
+       and writes `forward.secretRefused`; neither line holds a value.
+    2. Link previews spent the visitor's anonymous 30 a minute. The web app's own page queries
+       (`ask.ts`) carry `x-page-query` (`pageQueryHeader` in `wire.ts`), believed only beside a
+       vouched forward, and count apart: `page:` per caller, 300 a minute. The forward strips the
+       header from what a browser sends, so a browser cannot claim the page budget. The share
+       picture now looks in its cache first: its key is the address (`{id}/{version}.png`), which
+       names one drawing for ever, so a kept picture is right for it; whether the championship
+       is still shown is the API's to say, so a kept picture is served without asking for one
+       minute after the API last confirmed it (a crawler fetching it again costs one query a
+       minute; a championship taken down stops within that minute).
+    3. The forward passes the visitor's `request.signal` (the visitor leaving ends the call to
+       the API, and is not logged) and gives the API 15 s to start answering (2 min with a body
+       to send first); after the headers nothing is cut, so streams and exports run on. A
+       failed forward writes `forward.failed` and answers 503 with the request id in the header
+       and the body (one is made when the browser sent none, and passed to the API too). `ask.ts`
+       writes `ask.unreachable` for `/c`, `/p` and the picture alike (logged where it is
+       thrown, so once).
+    4. The web functions' region was only a dashboard setting in `docs/operations.md`. It is
+       now `regions: ['gru1']` in the Nitro config (`vite.config.ts`), beside the API's. How the
+       web project is set today on Vercel could not be checked from here (no Vercel access in
+       this session); a function's own region is expected to win over the project's (to check on
+       the first deployment).
+    5. `ask.ts` parses the answer with `safeParse`, and a body that is not JSON is caught too:
+       both are `refused` with 502 (never read as "not found") and write `ask.unreadable`.
+    6. Telemetry reads the body under a 32,000-byte cap whatever `content-length` says (the
+       forward drops it). Found while proving it: a 413 that leaves the body unread made the
+       API close that connection, and the web app's pool sent its next request on it ("other
+       side closed", a 503 for an unrelated command). The 413 now says `connection: close`.
+    7. A preview opened at its deployment address cannot sign in. Documented ("open the
+       alias", `docs/operations.md`, Previews) rather than trusted: the deployment address is
+       known only after the API preview is deployed, and sign-in links lead to the alias anyway.
+    8. `ask.ts` sends only `cookie`, `traceparent` and `user-agent` of the page's request (the
+       API reads nothing else on a query); the forward still passes everything on.
+    9. `preview.yml` runs the pull request's own `migrate.mjs` in a step of its own that holds
+       the branch's address and not `NEON_API_KEY`. The database address given with `vercel
+       deploy --env` stays plain text in the preview deployment's settings: written down as a
+       known limit (`docs/operations.md`), not fixed.
+    10. "a native app or an agent calls the API with a bearer token" now says the token is a
+        seam that signs nobody in until OAuth for agents; the seams table and the diagram too.
+    - **`addPlayers` and removed members**: the "id is taken" check did not see a removed
+      membership (kept apart, in the archive `restoreMember` reads), so a caller could take its
+      id and `restoreMember` would then put the old one back over the new. Fixed with
+      `refuseTakenIds`, and the same check added where it was missing: `createGroup` (also the
+      group id), `joinByInvite` (which could overwrite **any player's row**, one with an
+      account included, by naming its id: a signed-in person with an invite link),
+      `addExistingPlayer`, `inviteToGroup` and its answer, and a championship's guest
+      (`ensureGuest`). A separate commit.
+    - **Seen** on PGlite with production builds (the real web build, `VITE_PROTOTYPE=0`):
+      the review's proof 16 of 16 (health `vouched` and `no-store` through the web app,
+      `direct` and cached at the API, `refused` and the warning line for a forged secret,
+      `noAddress`; 40 renders of `/c` from one address all with the championship's preview;
+      a browser sending `x-page-query` itself limited at 30 of 35; the picture asking the API
+      once and then not at all for five more fetches; a 200 KB streamed telemetry body 413;
+      a removed member's id refused, the member still restorable; `joinByInvite` naming
+      `player-leo` refused and the player unchanged). A stand-in in the API's place, 12 of 12:
+      no answer, 503 after 15.2 s with the request id in header and body; an answer streaming
+      for 20 s whole; a visitor leaving after 2 s, nothing logged and the stand-in's connection
+      closed; `/c` given an unreadable answer, 200 with the generic preview and
+      `ask.unreadable`; the picture with no answer, 503 after 8.2 s and `ask.unreachable`. The
+      gate through three web apps on one API: the right secret passes, a different one fails
+      (`forward is refused`), a short one fails (`forward is direct`) with
+      `forward.secretRefused` in the web's log. A Vercel-preset web build: its one function,
+      `__server.func`, has `regions: ["gru1"]`.
+    - **Checked again after the fixes**: package 8's proof 27 of 27 (upload, `Range`, `/sair`'s
+      several `Set-Cookie`, request ids), the MCP proof 44 of 44 through the web app, package
+      6's proof 65 of 65 on an empty store (Better Auth's per-caller limit through the new
+      `caller.ts`), the echo stand-in 12 of 12 (a forged `x-page-query` does not arrive), on a
+      fresh PGlite store with the real web build. The gate names each state's own cause
+      (`refused`: the secrets differ; `noAddress`: no visitor address; `direct`: the web app
+      sent none). What `vouched` vouches for: `getRequestIP()` with no options reads the
+      socket's address, which Nitro's Vercel entry (`vercel.node.mjs`) defines as the first
+      `x-forwarded-for` entry, the one Vercel's edge sets: the visitor's. Only telemetry cancels
+      a request body; everywhere else an unread body is left for Node to discard after the
+      answer, which keeps the connection, so a refused upload does not poison the pool. The
+      share picture's own 503 carries the request id of its `ask.unreachable` line (seen).
+    - **Not exercised**: the workflow change (it has never run; a masked step output passing a
+      connection string to the next step is what the earlier version relied on too); the
+      region and the gate's `?fresh=` on Vercel's CDN; how the web project is set there today.
 
 ## Running it locally
 
-From `apps/web`, with a free port and any long random `ADMIN_TOKEN` (PowerShell):
+Two processes: the API on PGlite, then the web app pointed at it. Any long random
+`ADMIN_TOKEN`, `AUTH_SECRET` and `FORWARD_SECRET`; ports 3001 and 3000 here (PowerShell).
+
+1. **The API**, from `apps/api`. PGlite is one process, so migrate **before** starting it (or
+   stop it first), with the same `DATABASE_URL`:
+
+   ```
+   pnpm build:development        # or `pnpm build`: a development build logs emailed links
+   $env:DATABASE_URL = 'pglite://./.data/pglite'; node scripts/migrate.mjs
+   $env:PORT = '3001'; $env:ADMIN_TOKEN = '<token>'; $env:AUTH_SECRET = '<long random>'
+   $env:AUTH_URL = 'http://localhost:3000'; $env:FORWARD_SECRET = '<long random>'
+   node dist/node.mjs
+   ```
+
+   `AUTH_URL` is the web app's address: links and return addresses point there.
+
+2. **The web app**, from `apps/web`, in a second terminal:
+
+   ```
+   $env:API_URL = 'http://localhost:3001'; $env:FORWARD_SECRET = '<the same>'
+   $env:VITE_PROTOTYPE = '0'; pnpm dev
+   ```
+
+   or a production build: `pnpm build`, then `$env:PORT = '3000'; node .output/server/index.mjs`
+   with the same `API_URL` and `FORWARD_SECRET` (and `VITE_PROTOTYPE` only at build time).
+
+The prototype needs neither: `pnpm dev` with `VITE_PROTOTYPE` unset runs `apps/web` alone.
+
+A production build of the API has no email without `RESEND_API_KEY` and `EMAIL_FROM`, so
+locally the ways in are a claim link and any provider configured; a development build writes
+emailed links to its log instead.
+
+In a third terminal, from `apps/api`, with the same `ADMIN_TOKEN`:
 
 ```
-$env:VITE_PROTOTYPE = '0'; pnpm build; Remove-Item Env:VITE_PROTOTYPE
-$env:PORT = '3187'; $env:DATABASE_URL = 'pglite://./.data/pglite'; $env:ADMIN_TOKEN = '<token>'
-node .output/server/index.mjs
-```
-
-In a second terminal, with the same `ADMIN_TOKEN`:
-
-```
-$env:APP_URL = 'http://localhost:3187'
+$env:APP_URL = 'http://localhost:3001'     # or the web app's, which passes /api on
 node scripts/backend.mjs health               # 503 `behind` until the migrations are applied
 node scripts/backend.mjs setup
-node scripts/backend.mjs person Ana Silva     # prints her sign-in link
+node scripts/backend.mjs person Ana Silva     # prints her claim link
 node scripts/backend.mjs people
-node scripts/backend.mjs link <playerId>      # a new link for someone
+node scripts/backend.mjs link <playerId>      # a new claim link for someone without an account
+node scripts/backend.mjs link <playerId> --rebind   # moves a player to whoever opens it
 node scripts/backend.mjs export --out backup.ndjson
 ```
 
-The tables come from the migrations. PGlite is one process, so migrate **before** starting the
-server (or stop it first), with the same `DATABASE_URL`:
-
-```
-$env:DATABASE_URL = 'pglite://./.data/pglite'; node scripts/migrate.mjs
-```
-
-Opening a sign-in link signs that browser in. `.data/` is ignored by git; deleting the folder
-starts over. Stop the server when done. After changing `schema.ts`: `pnpm db:generate` (from the
+A claim link (`/entrar/vincular#...`, single use, 7 days) asks whoever opens it to sign in, then
+makes their account that player. `.data/` (in `apps/api`) is ignored by git; deleting the
+folder starts over. Stop both servers when done. After changing `schema.ts`: `pnpm db:generate` (from the
 root), read the SQL it wrote, `pnpm db:migrate`.

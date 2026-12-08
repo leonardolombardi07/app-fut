@@ -31,9 +31,28 @@ export const screenGroups: ScreenGroup[] = [
     slice: '1. Group, invite links, import, confirmations, entry policies',
     screens: [
       { title: 'Entry page', path: '/', persona: 'organizer', public: true },
+      /* Real API only: the prototype sends these to /app. */
       {
-        title: 'How to sign in (real API only: the access link)',
+        title: 'Sign in: email link and providers (real API only)',
         path: '/entrar',
+        persona: 'guest',
+        public: true,
+      },
+      {
+        title: 'Sign in: confirm the emailed link (real API only)',
+        path: '/entrar/confirmar',
+        persona: 'guest',
+        public: true,
+      },
+      {
+        title: 'Sign in: say your name, a new account (real API only)',
+        path: '/entrar/perfil',
+        persona: 'guest',
+        public: true,
+      },
+      {
+        title: 'Sign in: claim a profile an organizer added (real API only)',
+        path: '/entrar/vincular',
         persona: 'guest',
         public: true,
       },

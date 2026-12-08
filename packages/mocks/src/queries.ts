@@ -1,0 +1,908 @@
+import {
+  balances,
+  can,
+  championshipOf,
+  competitionTeamOrdinal,
+  currentTallies,
+  displayName,
+  effectiveEntries,
+  groupStats,
+  isPublicResource,
+  ledgerAccess,
+  paidCharges,
+  placeOf,
+  protagonistOf,
+  publicRows,
+  queries,
+  rosterOf,
+  rowAt,
+  scoreOf,
+  sessionTeamOrdinal,
+  sideLabel,
+  sideStart,
+  squadOf,
+  summarize,
+  teamRoster,
+  timelineOf,
+  topScorers,
+  type ApiError,
+  type ApiErrorCode,
+  type Competition,
+  type Group,
+  type GroupId,
+  type Match,
+  type MatchBrief,
+  type MatchEvent,
+  type MatchId,
+  type Player,
+  type PlayerId,
+  type QueryData,
+  type QueryName,
+  type QueryResult,
+  type ResourceName,
+  type Row,
+  type Ruling,
+  type Session,
+  type SessionBrief,
+  type Standing,
+  type TeamId,
+  type Venue,
+} from '@repo/domain'
+import { type Db } from './db'
+import { visibleRows } from './deletions'
+import { standingIn } from './standing'
+
+/*
+ * The named queries of the contract (`queries.ts` in `@repo/domain`), answered
+ * from the rows. One implementation for the real API (run by its store on the
+ * rows it read) and for the prototype.
+ *
+ * Every answer is scoped here, on the server side of the line: who the caller
+ * is in a group is the same `standingIn` the command handlers decide by, a
+ * group the caller is not in is "not found" (never "forbidden", which would
+ * say it exists), and a caller with no session gets only what `publicRows`
+ * lets a visitor read. Scores, tables, rosters, balances and statistics come
+ * from the projections of `@repo/domain`, never from a second copy here.
+ *
+ * Nothing here writes: a query never changes a row it was handed.
+ */
+
+class Refused extends Error {
+  constructor(
+    readonly code: ApiErrorCode,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+function refuse(code: ApiErrorCode, message: string): never {
+  throw new Refused(code, message)
+}
+
+type Context = {
+  db: Db
+  /** Reads a resource without what was deleted, once per query. */
+  rows: <Name extends ResourceName>(name: Name) => Row<Name>[]
+  actor: PlayerId | undefined
+  now: string
+}
+
+type Resolver<Name extends QueryName> = (ctx: Context, input: QueryData<Name>) => QueryResult<Name>
+
+type Person = { playerId: string; name: string }
+
+function signedIn(ctx: Context): PlayerId {
+  return ctx.actor ?? refuse('unauthenticated', 'This query needs a signed-in player')
+}
+
+/** Lower case, without accents: "joao" finds "João". */
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+function playersById(ctx: Context): Map<string, Player> {
+  return new Map(ctx.rows('players').map((player) => [player.id, player]))
+}
+
+function personOf(players: ReadonlyMap<string, Player>, playerId: string): Person {
+  const player = players.get(playerId)
+  /* Someone a row names and the rows no longer hold: named plainly, never dropped. */
+  return { playerId, name: player ? displayName(player) : 'Unknown player' }
+}
+
+/**
+ * The group, for someone in it. One answer for "does not exist" and "not
+ * yours": a query never confirms a group to someone outside it.
+ */
+function groupFor(ctx: Context, groupId: string): { group: Group; standing: Standing } {
+  const actor = signedIn(ctx)
+  const group = ctx.rows('groups').find((row) => row.id === groupId)
+  const standing = group ? standingIn(ctx.db, group.id, actor) : 'outsider'
+  if (!group || standing === 'outsider') {
+    return refuse('notFound', 'No such group among the groups you are in')
+  }
+  return { group, standing }
+}
+
+function myGroupIds(ctx: Context): Set<GroupId> {
+  const actor = signedIn(ctx)
+  const visible = new Set(ctx.rows('groups').map((group) => group.id))
+  return new Set(
+    ctx
+      .rows('memberships')
+      .filter((row) => row.playerId === actor && visible.has(row.groupId))
+      .map((row) => row.groupId),
+  )
+}
+
+function venueName(ctx: Context, venueId: string): string {
+  return ctx.rows('venues').find((venue) => venue.id === venueId)?.name ?? 'Unknown venue'
+}
+
+function briefOf(ctx: Context, session: Session): SessionBrief {
+  const roster = rosterOf(
+    session.capacity,
+    ctx.rows('attendances').filter((row) => row.sessionId === session.id),
+  )
+  const mine = ctx.actor === undefined ? undefined : placeOf(roster, ctx.actor)
+  return {
+    sessionId: session.id,
+    ...(session.name === undefined ? {} : { name: session.name }),
+    status: session.status,
+    startsAt: session.startsAt,
+    venue: { venueId: session.venueId, name: venueName(ctx, session.venueId) },
+    confirmed: roster.confirmed.length,
+    waitlisted: roster.waitlist.length,
+    capacity: session.capacity ?? null,
+    myAnswer: mine?.status ?? 'unanswered',
+  }
+}
+
+/** What a side is called for a model: its name, else its place, in plain words. */
+function teamName(label: { name?: string | undefined; ordinal?: number | undefined }): string {
+  const shown = sideLabel(label)
+  if (shown.kind === 'name') return shown.name
+  return shown.kind === 'ordinal' ? `Team ${String(shown.ordinal)}` : 'Team'
+}
+
+function eventsOf(ctx: Context, matchIds: ReadonlySet<string>): Map<MatchId, MatchEvent[]> {
+  const byMatch = new Map<MatchId, MatchEvent[]>()
+  for (const event of ctx.rows('matchEvents')) {
+    if (!matchIds.has(event.matchId)) continue
+    const list = byMatch.get(event.matchId)
+    if (list) list.push(event)
+    else byMatch.set(event.matchId, [event])
+  }
+  return byMatch
+}
+
+/** The names of a match's two sides: as it remembers them, else as its championship has them. */
+function sidesOf(match: Match, competition: Competition | undefined) {
+  function named(side: 'home' | 'away'): { teamId: string; name: string } {
+    const teamId = side === 'home' ? match.homeTeamId : match.awayTeamId
+    const snapshot = match.context.sides?.[side]
+    if (snapshot) return { teamId, name: teamName(snapshot) }
+    const team = competition?.teams.find((row) => row.id === teamId)
+    return {
+      teamId,
+      name: teamName({
+        name: team?.name,
+        ordinal: competition ? competitionTeamOrdinal(competition, teamId) : undefined,
+      }),
+    }
+  }
+  return { home: named('home'), away: named('away') }
+}
+
+function matchBriefOf(
+  match: Match,
+  events: readonly MatchEvent[],
+  competition: Competition | undefined,
+): MatchBrief {
+  const at = match.startedAt ?? match.scheduledAt
+  return {
+    matchId: match.id,
+    status: match.status,
+    ...sidesOf(match, competition),
+    /* Never 0-0 for a game not played: an unknown score is `null`. */
+    score: match.status === 'live' || match.status === 'finished' ? scoreOf(match, events) : null,
+    ...(at === undefined ? {} : { at }),
+  }
+}
+
+/** A championship's rows, as its group's people read them or as a visitor does. */
+type ChampionshipRows = {
+  competition: Competition
+  matches: Match[]
+  events: MatchEvent[]
+  rulings: Ruling[]
+  /** The venues it may name. */
+  venues: Venue[]
+  /** Who may be named: everyone to the group, adults only to a visitor. */
+  players: ReadonlyMap<string, Player>
+  /** Whether a person the rows name but `players` does not hold is shown at all. */
+  nameUnknown: boolean
+}
+
+/**
+ * The rows of a championship for this caller. Someone of its group reads it
+ * whole; anyone else, signed in or not, reads exactly what `publicRows` gives
+ * a visitor: holding the id or the address is the permission, as for its page.
+ */
+function championshipRows(ctx: Context, address: string): ChampionshipRows {
+  const found = rowAt(ctx.rows('competitions'), address)?.row
+  if (!found) return refuse('notFound', 'No such championship')
+  const inGroup =
+    ctx.actor !== undefined &&
+    found.groupId !== undefined &&
+    standingIn(ctx.db, found.groupId, ctx.actor) !== 'outsider'
+  if (inGroup) {
+    const matches = ctx
+      .rows('matches')
+      .filter((row) => row.context.kind === 'competition' && row.context.competitionId === found.id)
+    const ids = new Set<string>(matches.map((row) => row.id))
+    return {
+      competition: found,
+      matches,
+      events: ctx.rows('matchEvents').filter((row) => ids.has(row.matchId)),
+      rulings: ctx.rows('rulings').filter((row) => row.competitionId === found.id),
+      venues: ctx.rows('venues'),
+      players: playersById(ctx),
+      nameUnknown: true,
+    }
+  }
+  function visitor<Name extends ResourceName>(name: Name): Row<Name>[] {
+    /* The whitelist decides, resource by resource: what it does not list is empty. */
+    return isPublicResource(name) ? (publicRows(ctx.rows, address, name) as Row<Name>[]) : []
+  }
+  const [competition] = visitor('competitions')
+  if (!competition) return refuse('notFound', 'No such championship')
+  return {
+    competition,
+    matches: visitor('matches'),
+    events: visitor('matchEvents'),
+    rulings: visitor('rulings'),
+    venues: visitor('venues'),
+    players: new Map(visitor('players').map((player) => [player.id, player])),
+    nameUnknown: false,
+  }
+}
+
+function namedIn(source: ChampionshipRows, playerId: string | undefined): Person | undefined {
+  if (playerId === undefined) return undefined
+  const player = source.players.get(playerId)
+  if (player) return { playerId, name: displayName(player) }
+  return source.nameUnknown ? { playerId, name: 'Unknown player' } : undefined
+}
+
+function byMatchOf(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
+  const byMatch = new Map<MatchId, MatchEvent[]>()
+  for (const event of events) {
+    const list = byMatch.get(event.matchId)
+    if (list) list.push(event)
+    else byMatch.set(event.matchId, [event])
+  }
+  return byMatch
+}
+
+const resolvers: { [Name in QueryName]: Resolver<Name> } = {
+  whoAmI(ctx) {
+    const actor = signedIn(ctx)
+    const me = ctx.rows('players').find((player) => player.id === actor)
+    if (!me) return refuse('unauthenticated', 'Unknown player')
+    const memberships = ctx.rows('memberships')
+    const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+    return {
+      playerId: me.id,
+      name: displayName(me),
+      groups: memberships
+        .filter((row) => row.playerId === actor)
+        .flatMap((row) => {
+          const group = groups.get(row.groupId)
+          if (!group) return []
+          return [
+            {
+              groupId: group.id,
+              name: group.name,
+              role: row.role,
+              membershipId: row.id,
+              players: memberships.filter((other) => other.groupId === group.id).length,
+            },
+          ]
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }
+  },
+
+  groupOverview(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const actor = signedIn(ctx)
+    const members = ctx.rows('memberships').filter((row) => row.groupId === group.id)
+    const sessions = ctx.rows('sessions').filter((row) => row.groupId === group.id)
+    const ahead = sessions
+      .filter((row) => row.status === 'scheduled' && row.startsAt >= ctx.now)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .at(0)
+    const last = sessions
+      .filter((row) => row.status === 'finished')
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+      .at(0)
+    const live = sessions.find((row) => row.status === 'live')
+    const access = ledgerAccess(standing, group.ledger)
+    const entries = ctx.rows('ledger').filter((row) => row.groupId === group.id)
+    const summary = summarize(entries)
+    return {
+      groupId: group.id,
+      name: group.name,
+      myRole: standing === 'outsider' ? 'guest' : standing,
+      fees: { monthly: group.monthlyFee, dropIn: group.dropInFee },
+      players: {
+        total: members.length,
+        admins: members.filter((row) => row.role === 'admin').length,
+        members: members.filter((row) => row.role === 'member').length,
+        guests: members.filter((row) => row.role === 'guest').length,
+      },
+      liveSession: live ? briefOf(ctx, live) : null,
+      nextSession: ahead ? briefOf(ctx, ahead) : null,
+      lastSession: last ? briefOf(ctx, last) : null,
+      championships: ctx
+        .rows('competitions')
+        .filter((row) => row.groupId === group.id)
+        .map((row) => ({ competitionId: row.id, name: row.name, status: row.status })),
+      money: {
+        sees: access.sees,
+        myBalance: balances(entries).get(actor) ?? 0,
+        ...(access.sees === 'everything'
+          ? { outstanding: summary.outstanding, debtors: summary.debtors }
+          : {}),
+        ...(access.sees === 'everything' || access.sees === 'spending'
+          ? { potCash: summary.cash }
+          : {}),
+      },
+    }
+  },
+
+  groupPlayers(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const players = playersById(ctx)
+    const wanted = input.search === undefined ? undefined : plain(input.search)
+    const seesBilling = can(standing, 'roster.edit')
+    const all = ctx
+      .rows('memberships')
+      .filter((row) => row.groupId === group.id)
+      .flatMap((row) => {
+        const player = players.get(row.playerId)
+        if (!player) return []
+        const name = displayName(player)
+        const full = plain(`${name} ${player.firstName} ${player.lastName ?? ''}`)
+        if (wanted !== undefined && !full.includes(wanted)) return []
+        return [
+          {
+            playerId: player.id,
+            name,
+            membershipId: row.id,
+            role: row.role,
+            ...(player.position === undefined ? {} : { position: player.position }),
+            hasAccount: player.account.kind !== 'guest',
+            ...(seesBilling ? { billing: row.billing } : {}),
+          },
+        ]
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
+    return { total: all.length, players: all.slice(0, input.limit) }
+  },
+
+  groupSessions(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const upcoming = input.when === 'upcoming'
+    const sessions = ctx
+      .rows('sessions')
+      .filter(
+        (row) =>
+          row.groupId === group.id &&
+          (row.status === 'scheduled' || row.status === 'live') === upcoming,
+      )
+      .sort((a, b) =>
+        upcoming ? a.startsAt.localeCompare(b.startsAt) : b.startsAt.localeCompare(a.startsAt),
+      )
+    return {
+      total: sessions.length,
+      sessions: sessions.slice(0, input.limit).map((row) => briefOf(ctx, row)),
+    }
+  },
+
+  sessionDay(ctx, input) {
+    const session = ctx.rows('sessions').find((row) => row.id === input.sessionId)
+    /* The same answer for a pelada that does not exist and one of a group not the caller's. */
+    if (!session) return refuse('notFound', 'No such session among your groups')
+    try {
+      groupFor(ctx, session.groupId)
+    } catch (error) {
+      if (error instanceof Refused && error.code === 'notFound') {
+        return refuse('notFound', 'No such session among your groups')
+      }
+      throw error
+    }
+    const players = playersById(ctx)
+    const attendances = ctx.rows('attendances').filter((row) => row.sessionId === session.id)
+    const roster = rosterOf(session.capacity, attendances)
+    const answered = new Set<string>(attendances.map((row) => row.playerId))
+    const members = ctx.rows('memberships').filter((row) => row.groupId === session.groupId)
+    const teams = ctx
+      .rows('teams')
+      .filter((row) => row.sessionId === session.id)
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    const matches = ctx
+      .rows('matches')
+      .filter((row) => row.context.kind === 'session' && row.context.sessionId === session.id)
+      .sort(
+        (a, b) =>
+          (a.startedAt ?? a.scheduledAt ?? '').localeCompare(b.startedAt ?? b.scheduledAt ?? '') ||
+          a.id.localeCompare(b.id),
+      )
+    const events = eventsOf(ctx, new Set<string>(matches.map((row) => row.id)))
+    return {
+      session: {
+        ...briefOf(ctx, session),
+        groupId: session.groupId,
+        playersPerTeam: session.playersPerTeam,
+        matchMinutes: session.matchMinutes,
+        courtCost: session.courtCost,
+      },
+      confirmed: roster.confirmed.map((row) => ({
+        ...personOf(players, row.playerId),
+        attendanceId: row.id,
+        present: row.present,
+      })),
+      waitlist: roster.waitlist.map((row) => ({
+        ...personOf(players, row.playerId),
+        attendanceId: row.id,
+      })),
+      out: roster.out.map((row) => ({ ...personOf(players, row.playerId), attendanceId: row.id })),
+      unanswered: members.filter((row) => !answered.has(row.playerId)).length,
+      teams: teams.map((team) => ({
+        teamId: team.id,
+        name: teamName({ name: team.name, ordinal: sessionTeamOrdinal(teams, team.id) }),
+        players: squadOf(team.lineup).map((playerId) => personOf(players, playerId)),
+      })),
+      matches: matches.map((row) => matchBriefOf(row, events.get(row.id) ?? [], undefined)),
+      tallied: currentTallies(ctx.rows('tallies')).has(session.id),
+    }
+  },
+
+  match(ctx, input) {
+    const match: Match =
+      ctx.rows('matches').find((row) => row.id === input.matchId) ??
+      refuse('notFound', 'No such match')
+    let competition: Competition | undefined
+    let events: MatchEvent[]
+    let name: (playerId: string | undefined) => Person | undefined
+    if (match.context.kind === 'session') {
+      const { sessionId } = match.context
+      const session = ctx.rows('sessions').find((row) => row.id === sessionId)
+      const standing =
+        session && ctx.actor !== undefined
+          ? standingIn(ctx.db, session.groupId, ctx.actor)
+          : 'outsider'
+      /* A pelada's match is its group's: to anyone else it does not exist. */
+      if (standing === 'outsider') return refuse('notFound', 'No such match')
+      const players = playersById(ctx)
+      events = ctx.rows('matchEvents').filter((row) => row.matchId === match.id)
+      name = (playerId) => (playerId === undefined ? undefined : personOf(players, playerId))
+    } else {
+      const source = championshipRows(ctx, match.context.competitionId)
+      /* A visitor reads the game as the whitelist gives it, or not at all. */
+      if (!source.matches.some((row) => row.id === match.id)) {
+        return refuse('notFound', 'No such match')
+      }
+      competition = source.competition
+      events = source.events.filter((row) => row.matchId === match.id)
+      name = (playerId) => namedIn(source, playerId)
+    }
+    const names = sidesOf(match, competition)
+    function squad(side: 'home' | 'away'): Person[] {
+      const start = sideStart(match, events, side)
+      const team = competition?.teams.find((row) => row.id === names[side].teamId)
+      const ids = start ? squadOf(start.lineup) : team ? teamRoster(team) : []
+      return ids.flatMap((playerId) => name(playerId) ?? [])
+    }
+    const played = match.status === 'live' || match.status === 'finished'
+    return {
+      matchId: match.id,
+      status: match.status,
+      ...(match.context.kind === 'session'
+        ? { sessionId: match.context.sessionId }
+        : { competitionId: match.context.competitionId }),
+      home: { ...names.home, players: squad('home') },
+      away: { ...names.away, players: squad('away') },
+      score: played ? scoreOf(match, events) : null,
+      ...(match.startedAt === undefined ? {} : { startedAt: match.startedAt }),
+      ...(match.endedAt === undefined ? {} : { endedAt: match.endedAt }),
+      events: timelineOf(events).map((event) => {
+        const player = name(protagonistOf(event))
+        const assist = event.type === 'goal' ? name(event.assistId) : undefined
+        return {
+          eventId: event.id,
+          type: event.type,
+          ...(event.teamId === undefined ? {} : { teamId: event.teamId }),
+          ...(event.minute === undefined ? {} : { minute: event.minute }),
+          ...(player === undefined ? {} : { player }),
+          ...(assist === undefined ? {} : { assist }),
+          ...(event.type === 'card' ? { detail: event.card } : {}),
+        }
+      }),
+      nextSeq: events.reduce((highest, event) => Math.max(highest, event.seq + 1), 0),
+    }
+  },
+
+  championship(ctx, input) {
+    const source = championshipRows(ctx, input.competition)
+    const { competition } = source
+    const events = byMatchOf(source.events)
+    const view = championshipOf(competition, source.matches, events, source.rulings)
+    function team(teamId: TeamId): { teamId: string; name: string } {
+      const row = competition.teams.find((candidate) => candidate.id === teamId)
+      return {
+        teamId,
+        name: teamName({ name: row?.name, ordinal: competitionTeamOrdinal(competition, teamId) }),
+      }
+    }
+    const games = source.matches
+      .filter(
+        (row) =>
+          row.status !== 'discarded' &&
+          !(row.context.kind === 'competition' && row.context.shelved === true),
+      )
+      .sort(
+        (a, b) =>
+          (a.startedAt ?? a.scheduledAt ?? '￿').localeCompare(
+            b.startedAt ?? b.scheduledAt ?? '￿',
+          ) || a.id.localeCompare(b.id),
+      )
+    return {
+      competitionId: competition.id,
+      name: competition.name,
+      status: competition.status,
+      startsAt: competition.startsAt,
+      endsAt: competition.endsAt,
+      timeZone: competition.timeZone,
+      address: competition.slug ?? null,
+      formerAddress: rowAt(ctx.rows('competitions'), input.competition)?.by === 'former',
+      venueName:
+        competition.venueId === undefined
+          ? null
+          : (source.venues.find((row) => row.id === competition.venueId)?.name ?? null),
+      teams: competition.teams.map((row) => team(row.id)),
+      stages: view.stages.map((state) => ({
+        stageId: state.stage.id,
+        name: state.stage.name,
+        kind: state.stage.kind,
+        complete: state.complete,
+        tables: state.tables.map((table) =>
+          table.rows.map((row) => ({
+            rank: row.rank,
+            team: team(row.teamId),
+            played: row.played,
+            won: row.won,
+            drawn: row.drawn,
+            lost: row.lost,
+            goalsFor: row.goalsFor,
+            goalsAgainst: row.goalsAgainst,
+            points: row.points,
+          })),
+        ),
+      })),
+      games: games.map((row) => ({
+        ...matchBriefOf(row, events.get(row.id) ?? [], competition),
+        stageId: row.context.kind === 'competition' ? row.context.stageId : '',
+        round: row.context.kind === 'competition' ? row.context.round : 1,
+      })),
+      scorers: topScorers(
+        games.filter((row) => row.status === 'finished').flatMap((row) => events.get(row.id) ?? []),
+      )
+        .flatMap((row) => {
+          const named = namedIn(source, row.playerId)
+          return named ? [{ ...named, goals: row.goals, assists: row.assists }] : []
+        })
+        .slice(0, 20),
+      champion: view.champion === undefined ? null : team(view.champion),
+    }
+  },
+
+  playerProfile(ctx, input) {
+    const actor = signedIn(ctx)
+    const playerId = input.playerId ?? actor
+    const mine = myGroupIds(ctx)
+    const player = ctx.rows('players').find((row) => row.id === playerId)
+    const shared = ctx
+      .rows('memberships')
+      .filter((row) => row.playerId === playerId && mine.has(row.groupId))
+    /* Someone the caller shares no group with is nobody to them: one answer for both. */
+    if (!player || (playerId !== actor && shared.length === 0)) {
+      return refuse('notFound', 'No such player among the people of your groups')
+    }
+    const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+    const sessions = ctx.rows('sessions')
+    const competitions = ctx.rows('competitions')
+    const matches = ctx.rows('matches')
+    const tallies = currentTallies(ctx.rows('tallies'))
+    return {
+      playerId: player.id,
+      name: displayName(player),
+      ...(player.position === undefined ? {} : { position: player.position }),
+      ...(player.foot === undefined ? {} : { foot: player.foot }),
+      hasAccount: player.account.kind !== 'guest',
+      groups: shared.flatMap((membership) => {
+        const group = groups.get(membership.groupId)
+        if (!group) return []
+        /* One group's logs at a time: the projection never sees another group's rows. */
+        const ownSessions = sessions.filter(
+          (row) => row.groupId === group.id && row.status === 'finished',
+        )
+        const ownCompetitions = competitions.filter((row) => row.groupId === group.id)
+        const sessionIds = new Set<string>(ownSessions.map((row) => row.id))
+        const competitionIds = new Set<string>(ownCompetitions.map((row) => row.id))
+        const ownMatches = matches.filter((row) =>
+          row.context.kind === 'session'
+            ? sessionIds.has(row.context.sessionId)
+            : competitionIds.has(row.context.competitionId),
+        )
+        const stats = groupStats({
+          sessions: ownSessions,
+          competitions: ownCompetitions,
+          matches: ownMatches,
+          eventsByMatch: eventsOf(ctx, new Set<string>(ownMatches.map((row) => row.id))),
+          tallies,
+          attendances: ctx.rows('attendances').filter((row) => sessionIds.has(row.sessionId)),
+          polls: ctx.rows('polls').filter((row) => sessionIds.has(row.sessionId)),
+          detail: 'players',
+        }).players.get(player.id)
+        return [
+          {
+            groupId: group.id,
+            name: group.name,
+            role: membership.role,
+            membershipId: membership.id,
+            stats: {
+              games: stats?.games ?? 0,
+              won: stats?.won ?? 0,
+              drawn: stats?.drawn ?? 0,
+              lost: stats?.lost ?? 0,
+              goals: stats?.goals ?? 0,
+              assists: stats?.assists ?? 0,
+              days: stats?.days ?? 0,
+            },
+          },
+        ]
+      }),
+    }
+  },
+
+  groupMoney(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const actor = signedIn(ctx)
+    const access = ledgerAccess(standing, group.ledger)
+    const entries = ctx.rows('ledger').filter((row) => row.groupId === group.id)
+    const players = playersById(ctx)
+    const everything = access.sees === 'everything'
+    const owed = balances(entries)
+    const summary = summarize(entries)
+    const paid = paidCharges(entries)
+    const unpaid = effectiveEntries(entries).flatMap((entry) =>
+      entry.kind === 'charge' && !paid.has(entry.id) && (everything || entry.playerId === actor)
+        ? [
+            {
+              ...personOf(players, entry.playerId),
+              entryId: entry.id,
+              amount: entry.amount,
+              reason: entry.reason,
+              ...(entry.period === undefined ? {} : { period: entry.period }),
+              ...(entry.sessionId === undefined ? {} : { sessionId: entry.sessionId }),
+            },
+          ]
+        : [],
+    )
+    return {
+      groupId: group.id,
+      sees: access.sees,
+      myBalance: owed.get(actor) ?? 0,
+      ...(everything || access.sees === 'spending'
+        ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }
+        : {}),
+      ...(everything
+        ? {
+            outstanding: summary.outstanding,
+            debtors: summary.debtors,
+            balances: [...owed]
+              .map(([playerId, balance]) => ({ ...personOf(players, playerId), balance }))
+              .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)),
+          }
+        : {}),
+      unpaidCharges: unpaid,
+    }
+  },
+
+  groupTies(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'ties.view')) refuse('forbidden', 'Not allowed: ties.view')
+    const players = playersById(ctx)
+    return {
+      ties: ctx
+        .rows('ties')
+        .filter((row) => row.groupId === group.id)
+        .map((row) => ({
+          a: personOf(players, row.a),
+          b: personOf(players, row.b),
+          kind: row.kind,
+        })),
+    }
+  },
+
+  sessionAt(ctx, input) {
+    const at = rowAt(ctx.rows('sessions'), input.address)
+    if (at === undefined) return { kind: 'visitor', title: null }
+    const session = at.row
+    const member =
+      ctx.actor !== undefined &&
+      ctx
+        .rows('memberships')
+        .some((row) => row.groupId === session.groupId && row.playerId === ctx.actor)
+    if (member) return { kind: 'member', sessionId: session.id }
+    /* A stranger learns neither the id nor, from an id, the name: an address it had leads on only to the one it has now. */
+    if (at.by === 'former' && session.slug !== undefined) {
+      return { kind: 'moved', address: session.slug }
+    }
+    return { kind: 'visitor', title: at.by === 'slug' ? (session.name ?? null) : null }
+  },
+
+  search(ctx, input) {
+    const actor = signedIn(ctx)
+    const mine = myGroupIds(ctx)
+    const wanted = plain(input.text)
+    const kinds = new Set(input.kinds ?? ['player', 'group', 'session', 'competition', 'venue'])
+    const groups = new Map(
+      ctx
+        .rows('groups')
+        .filter((group) => mine.has(group.id))
+        .map((group) => [group.id, group]),
+    )
+    type Result = QueryResult<'search'>['results'][number]
+    const results: Result[] = []
+    function inGroup(groupId: GroupId | undefined): { groupId: string; groupName: string } | null {
+      const group = groupId === undefined ? undefined : groups.get(groupId)
+      return group ? { groupId: group.id, groupName: group.name } : null
+    }
+    if (kinds.has('group')) {
+      for (const group of groups.values()) {
+        if (plain(group.name).includes(wanted)) {
+          results.push({ kind: 'group', id: group.id, name: group.name })
+        }
+      }
+    }
+    if (kinds.has('player')) {
+      const players = playersById(ctx)
+      const seen = new Set<string>()
+      for (const membership of ctx.rows('memberships')) {
+        const where = inGroup(membership.groupId)
+        const player = players.get(membership.playerId)
+        if (!where || !player || seen.has(player.id)) continue
+        /* A minor is found only by the organizers of a group they are in. */
+        if (
+          player.ageBand !== 'adult' &&
+          player.id !== actor &&
+          !can(standingIn(ctx.db, membership.groupId, actor), 'roster.edit')
+        ) {
+          continue
+        }
+        const name = displayName(player)
+        if (!plain(`${name} ${player.firstName} ${player.lastName ?? ''}`).includes(wanted)) {
+          continue
+        }
+        seen.add(player.id)
+        results.push({ kind: 'player', id: player.id, name, ...where })
+      }
+    }
+    if (kinds.has('session')) {
+      for (const session of ctx.rows('sessions')) {
+        const where = inGroup(session.groupId)
+        if (where && session.name !== undefined && plain(session.name).includes(wanted)) {
+          results.push({ kind: 'session', id: session.id, name: session.name, ...where })
+        }
+      }
+    }
+    if (kinds.has('competition')) {
+      for (const competition of ctx.rows('competitions')) {
+        const where = inGroup(competition.groupId)
+        if (where && plain(competition.name).includes(wanted)) {
+          results.push({
+            kind: 'competition',
+            id: competition.id,
+            name: competition.name,
+            ...where,
+          })
+        }
+      }
+    }
+    if (kinds.has('venue')) {
+      /* Venues are shared by every group that plays there: a name and a place, never who runs them. */
+      for (const venue of ctx.rows('venues')) {
+        if (plain(venue.name).includes(wanted)) {
+          results.push({ kind: 'venue', id: venue.id, name: venue.name })
+        }
+      }
+    }
+    return { results: results.slice(0, input.limit) }
+  },
+}
+
+export type QueryResponse =
+  | { status: 200; body: { result: unknown } }
+  | { status: 400 | 401 | 403 | 404 | 409; body: ApiError }
+
+const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409> = {
+  invalid: 400,
+  unauthenticated: 401,
+  forbidden: 403,
+  notFound: 404,
+  conflict: 409,
+}
+
+function refusal(code: ApiErrorCode, message: string): QueryResponse {
+  return { status: statusOf[code], body: { error: { code, message } } }
+}
+
+function isQuery(name: string): name is QueryName {
+  return name in queries
+}
+
+/**
+ * Answer one named query for `actorId` (`null`: nobody signed in), at `now`.
+ * The answer is parsed by the query's output schema before it leaves, so a
+ * field the contract does not name never does.
+ */
+export function answerQuery(
+  db: Db,
+  now: Date,
+  name: string,
+  input: unknown,
+  actorId: string | null,
+): QueryResponse {
+  if (!isQuery(name)) return refusal('notFound', `Unknown query: ${name}`)
+  const spec = queries[name]
+  const parsed = spec.input.safeParse(input ?? {})
+  if (!parsed.success) {
+    return refusal(
+      'invalid',
+      parsed.error.issues
+        .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
+        .join('; '),
+    )
+  }
+  const actor = actorId === null ? undefined : db.get('players', actorId)?.id
+  if (actorId !== null && actor === undefined) return refusal('unauthenticated', 'Unknown actor')
+  if (actor === undefined && !('public' in spec)) {
+    return refusal('unauthenticated', 'This query needs a signed-in player')
+  }
+  const read = new Map<ResourceName, unknown[]>()
+  const ctx: Context = {
+    db,
+    rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
+      let rows = read.get(resource)
+      if (!rows) {
+        rows = visibleRows(db, resource)
+        read.set(resource, rows)
+      }
+      return rows as Row<Resource>[]
+    },
+    actor,
+    now: now.toISOString(),
+  }
+  try {
+    const resolver = resolvers[name] as (ctx: Context, input: unknown) => unknown
+    return { status: 200, body: { result: spec.output.parse(resolver(ctx, parsed.data)) } }
+  } catch (error) {
+    if (error instanceof Refused) return refusal(error.code, error.message)
+    throw error
+  }
+}

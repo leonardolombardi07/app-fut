@@ -1,0 +1,1 @@
+CREATE INDEX "auth_email_sends_at" ON "auth_email_sends" ("at");

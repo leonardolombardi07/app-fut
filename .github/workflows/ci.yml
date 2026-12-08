@@ -61,8 +61,21 @@ jobs:
         id: new
         run: |
           base="${{ github.event.pull_request.base.sha }}"
-          files=$(git diff --name-only --diff-filter=A "$base" HEAD -- 'apps/web/migrations/*/migration.sql' | tr '\n' ' ')
-          changed=$(git diff --name-only --diff-filter=MDR "$base" HEAD -- 'apps/web/migrations/' | tr '\n' ' ')
+          # By name and content, not by path: the folder moved once (apps/web/migrations
+          # to apps/api/migrations, package 8), and a move is not a change.
+          here=apps/api/migrations
+          files=""
+          changed=""
+          for path in $(git ls-tree -r --name-only "$base" -- apps/web/migrations apps/api/migrations | grep -E '/[^/]+/(migration\.sql|snapshot\.json)$'); do
+            name=$(basename "$(dirname "$path")")/$(basename "$path")
+            if ! git show "$base:$path" | cmp -s - "$here/$name"; then changed="$changed $name"; fi
+          done
+          for file in "$here"/*/migration.sql; do
+            name=$(basename "$(dirname "$file")")
+            if ! git ls-tree -r --name-only "$base" -- apps/web/migrations apps/api/migrations | grep -q "/$name/migration.sql$"; then
+              files="$files $file"
+            fi
+          done
           echo "files=$files" >> "$GITHUB_OUTPUT"
           if [ -n "$changed" ]; then
             echo "::error::A migration never changes once written (rule 4); a mistake is a new file. Changed: $changed"
@@ -120,10 +133,10 @@ jobs:
           # Real data, real sizes, real timings: the same migrator production gets.
           # Its lines go to a file and only a summary of them is shown or posted.
           set +e
-          DATABASE_URL_UNPOOLED="$url" node apps/web/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
+          DATABASE_URL_UNPOOLED="$url" node apps/api/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
           code=$?
           set -e
-          node apps/web/scripts/migrate-summary.mjs rehearsal.ndjson "$code" > summary.md
+          node apps/api/scripts/migrate-summary.mjs rehearsal.ndjson "$code" > summary.md
           cat summary.md
           {
             echo '### Migration rehearsal on a copy of `production`'

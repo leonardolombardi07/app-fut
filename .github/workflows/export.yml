@@ -23,7 +23,8 @@ jobs:
     timeout-minutes: 30
     env:
       # None of these is secret. The secrets go to the two steps that use them.
-      APP_URL: ${{ vars.PRODUCTION_URL }}
+      # The API's own address: a long download need not pass through the web app.
+      APP_URL: ${{ vars.API_PRODUCTION_URL }}
       # Any S3-compatible bucket (S3, R2, Backblaze): private, versioned or with a lifecycle rule.
       EXPORT_BUCKET: ${{ vars.EXPORT_BUCKET }}
       EXPORT_ENDPOINT: ${{ vars.EXPORT_ENDPOINT }}
@@ -61,7 +62,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EXPORT_SECRET_ACCESS_KEY }}
         run: |
           # The script needs no package: it only talks to the API.
-          node apps/web/scripts/backend.mjs export --out export.ndjson
+          node apps/api/scripts/backend.mjs export --out export.ndjson
           gzip -9 export.ndjson
           name="store-$(date -u +%Y-%m-%dT%H%MZ).ndjson.gz"
           if [ -n "$EXPORT_ENDPOINT" ]; then

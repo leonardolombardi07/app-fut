@@ -1,4 +1,4 @@
-import { PhotoWidth, actorHeader, fileNameHeader, photoPixels } from '@repo/domain'
+import { PhotoWidth, actorHeader, dryRunParam, fileNameHeader, photoPixels } from '@repo/domain'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
 import { type ApiResponse, type MockBackend, type StoredFile } from './backend'
 
@@ -30,6 +30,13 @@ export function createHttpHandlers(
     http.post('*/api/v1/commands/:name', async ({ params, request }) => {
       const wait = options.latency?.() ?? 0
       if (wait > 0) await delay(wait)
+      /* Never applied by mistake: the prototype has no dry run, only the real store does. */
+      if (new URL(request.url).searchParams.get(dryRunParam) === '1') {
+        return HttpResponse.json(
+          { error: { code: 'notFound', message: 'The prototype answers no dry run' } },
+          { status: 404 },
+        )
+      }
       let body: unknown
       try {
         body = await request.json()
@@ -39,6 +46,18 @@ export function createHttpHandlers(
       return toResponse(
         backend.execute(String(params.name), body, request.headers.get(actorHeader)),
       )
+    }),
+    http.post('*/api/v1/queries/:name', async ({ params, request }) => {
+      let body: unknown
+      try {
+        body = await request.json()
+      } catch {
+        body = undefined
+      }
+      const input =
+        typeof body === 'object' && body !== null && 'input' in body ? body.input : undefined
+      const answered = backend.query(String(params.name), input, request.headers.get(actorHeader))
+      return HttpResponse.json(answered.body, { status: answered.status })
     }),
     http.put('*/api/v1/files/:id', async ({ params, request }) => {
       const name = request.headers.get(fileNameHeader)

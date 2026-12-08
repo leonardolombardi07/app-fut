@@ -4,7 +4,7 @@ import { useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { DataGate, useMembershipsOf, useSessionAt, useViewer } from '@/lib/data'
-import { cookieValue, returnCookie, returnPath, returnSeconds, viewerCookie } from '@/lib/data/wire'
+import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 import { pageHead } from '@/lib/head'
 import { messageText } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
@@ -27,11 +27,8 @@ export const Route = createFileRoute('/p/$address/')({
      * the app, the page finds the pelada in the person's own data instead.
      */
     if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { title: null }
-    const [{ getRequest }, { sessionLanding }] = await Promise.all([
-      import('@tanstack/react-start/server'),
-      import('@/lib/server/preview'),
-    ])
-    const landing = await sessionLanding(getRequest(), params.address)
+    const { sessionLanding } = await import('@/lib/link-preview/preview')
+    const landing = await sessionLanding(params.address)
     if (landing.kind === 'member') {
       throw redirect({ to: '/app/pelada/$sessionId', params: { sessionId: landing.sessionId } })
     }
@@ -89,7 +86,7 @@ function SignInFirst() {
   useEffect(() => {
     const path = returnPath(`/p/${address}`)
     if (path === undefined) return
-    document.cookie = `${returnCookie}=${encodeURIComponent(path)}; Path=/; Max-Age=${String(returnSeconds)}; SameSite=Lax`
+    document.cookie = returnCookieText(path, window.location.protocol === 'https:')
   }, [address])
   return <Navigate to="/entrar" replace />
 }

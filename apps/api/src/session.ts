@@ -1,0 +1,92 @@
+import { viewerCookie } from '@repo/domain/wire'
+import { auth } from './auth'
+
+/*
+ * Who a request is made by. The session is Better Auth's (`auth.ts`): an
+ * HTTP-only cookie whose token is looked up in `auth_session` on every
+ * request, so a session that was ended (`/sair`, or from another device)
+ * stops working at once, on every instance. Nothing is remembered between
+ * requests for that reason.
+ *
+ * `actorOf` is the one seam the rest of the server asks: a player id, or
+ * `null` for nobody. An account that has not yet named or claimed a player
+ * (`account.ts`) is nobody to the API.
+ */
+
+/** A signed-in account, as the server sees it. Never leaves the server whole. */
+export type Account = {
+  userId: string
+  sessionId: string
+  /** The player this account acts as, once it has one. */
+  playerId: string | null
+  /** What the provider called the person, if it said. Only ever offered back to them. */
+  name: string
+  /** The address the account proves. Shown to its owner alone, never logged. */
+  email: string
+}
+
+/**
+ * The account a request is signed in to. Better Auth reads it from the
+ * request's headers: today the session cookie of a browser on the web app's
+ * origin; a native app or an agent will send a bearer token instead (Better
+ * Auth's `bearer` plugin, or an OAuth access token), read here too, so the
+ * cookie is never the only way the caller is known.
+ */
+export async function accountOf(request: Request): Promise<Account | null> {
+  const instance = auth()
+  if (instance === null) return null
+  /* Not refreshed here: the cookie that would have to follow cannot be set from this seam. */
+  const found = await instance.api.getSession({
+    headers: request.headers,
+    query: { disableRefresh: true },
+  })
+  if (found === null) return null
+  const playerId: unknown = found.user.playerId
+  return {
+    userId: found.user.id,
+    sessionId: found.session.id,
+    playerId: typeof playerId === 'string' && playerId !== '' ? playerId : null,
+    name: found.user.name,
+    email: found.user.email,
+  }
+}
+
+/** The signed-in player of a request, from its headers (`accountOf`). */
+export async function actorOf(request: Request): Promise<string | null> {
+  return (await accountOf(request))?.playerId ?? null
+}
+
+const oneYear = 60 * 60 * 24 * 365
+
+/**
+ * The cookie the page reads to know who is looking: a player id, which says
+ * nothing to the server. Outlives the session on purpose: the first refused
+ * request clears it (`real-api.ts`).
+ */
+export function viewerCookieText(playerId: string, secure: boolean): string {
+  return `${viewerCookie}=${encodeURIComponent(playerId)}; Path=/; Max-Age=${String(oneYear)}; SameSite=Lax${secure ? '; Secure' : ''}`
+}
+
+/** The same cookie, taken away. */
+export const viewerCookieGone = `${viewerCookie}=; Path=/; Max-Age=0; SameSite=Lax`
+
+/**
+ * Better Auth's session cookies, taken away by hand: for when it cannot be
+ * asked to (its sign-out failed). Both names, with and without the prefix
+ * `https` adds.
+ */
+export function sessionCookiesGone(request: Request): string[] {
+  const secure = isSecure(request)
+  return ['session_token', 'session_data'].flatMap((name) => [
+    `better-auth.${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`,
+    ...(secure
+      ? [`__Secure-better-auth.${name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`]
+      : []),
+  ])
+}
+
+/** Whether the request reached the server over HTTPS, behind a proxy or not. */
+export function isSecure(request: Request): boolean {
+  const forwarded = request.headers.get('x-forwarded-proto')
+  return forwarded === null ? new URL(request.url).protocol === 'https:' : forwarded === 'https'
+}

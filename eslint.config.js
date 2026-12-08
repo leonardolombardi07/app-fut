@@ -29,6 +29,34 @@ const impureForDomain = {
   message: '@repo/domain is pure: no framework, database, network or Node imports.',
 }
 
+/** The web app is a frontend: the server is `apps/api`, reached over HTTP (`@/lib/api-link`). */
+const serverForWeb = {
+  group: [
+    '@repo/api',
+    '@repo/api/**',
+    '**/apps/api/**',
+    '**/api/src/**',
+    'hono',
+    'hono/**',
+    '@hono/**',
+    'better-auth',
+    'better-auth/**',
+    '@better-auth/**',
+    'drizzle-orm',
+    'drizzle-orm/**',
+    'postgres',
+    '@electric-sql/pglite',
+    '@modelcontextprotocol/**',
+  ],
+  message: 'The web app is a frontend: server code lives in apps/api and is reached over HTTP.',
+}
+
+/** The API is an app of its own: it imports packages, never the web app. */
+const webForApi = {
+  group: ['@repo/web', '**/apps/web/**', '**/web/src/**', '@/**'],
+  message: 'apps/api imports nothing from apps/web: share through a package.',
+}
+
 const collectionInternals = {
   group: ['@/lib/data/collections', '**/lib/data/collections'],
   message: 'Read with the hooks and write with the commands exported from @/lib/data.',
@@ -43,8 +71,8 @@ const defaultExport = {
 const rawColour = String.raw`#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(`
 const arbitraryValue = String.raw`[a-z]-\[[^\]]+\]`
 const paletteClass = String.raw`\b(bg|text|border|outline|ring|fill|stroke|from|via|to|decoration|divide|accent|caret|shadow|placeholder)-(black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)(-[0-9]{2,3})?\b`
-/** Drawn by Satori on the server (`lib/server/share-image.tsx`). */
-const shareImage = 'apps/web/src/lib/server/share-image.tsx'
+/** Drawn by Satori on the web app's server (`lib/link-preview/share-image.tsx`). */
+const shareImage = 'apps/web/src/lib/link-preview/share-image.tsx'
 
 const tokenBans = [
   {
@@ -162,7 +190,27 @@ export default tseslint.config(
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/lib/data/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [collectionInternals] }],
+      'no-restricted-imports': ['error', { patterns: [collectionInternals, serverForWeb] }],
+    },
+  },
+  {
+    files: ['apps/web/src/lib/data/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [serverForWeb] }],
+    },
+  },
+  {
+    files: ['apps/api/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [webForApi] }],
+    },
+  },
+  {
+    // Vercel's Node launcher calls the module's default export.
+    files: ['apps/api/**/*.{ts,tsx}'],
+    ignores: ['apps/api/src/vercel.ts', ...configFiles],
+    rules: {
+      'no-restricted-syntax': ['error', defaultExport],
     },
   },
   {

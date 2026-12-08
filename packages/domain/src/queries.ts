@@ -1,0 +1,437 @@
+import { z } from 'zod'
+import { CompetitionId, GroupId, MatchId, PlayerId, SessionId } from './ids'
+
+/*
+ * Named queries: what can be asked for without downloading whole lists.
+ *
+ * A query is a name, an input, an output and a description, like a command.
+ * It is answered on the server from the same rows the lists come from,
+ * through the projections of this package (rosters, scores, tables, balances,
+ * statistics), and only with what its caller may see: nothing of a group the
+ * caller is not in, the caixa by the group's own visibility setting, ties to
+ * organizers alone, and to a caller with no session only what a public
+ * championship page shows. A result is small and names everything by id and
+ * by name, so the next call can use it.
+ *
+ * Written for a model first: an agent reads these descriptions to choose a
+ * query, so each says what it answers and when to use it. The web app may
+ * use one too; the prototype's mock answers them with the same code.
+ *
+ * Outputs never hold a contact, a person code, an invite code, a birth date
+ * or a token. Money is integer centavos.
+ */
+
+type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
+  /** For a model: what it answers and when to use it. */
+  description: string
+  input: Input
+  output: Output
+  /** Answered without a session too, with what a public page shows and nothing more. */
+  public?: true
+  /** Asked by the web app's own pages: not offered to agents as a tool. */
+  forPages?: true
+}
+
+function query<Input extends z.ZodType, Output extends z.ZodType>(
+  spec: QuerySpec<Input, Output>,
+): QuerySpec<Input, Output> {
+  return spec
+}
+
+/** A person as a result names them: the id to use in a command, and what to call them. */
+const person = z.object({ playerId: z.string(), name: z.string() })
+
+const role = z.enum(['admin', 'member', 'guest'])
+
+/** How many rows a list query returns unless asked otherwise, and at most. */
+const defaultLimit = 20
+const maxLimit = 100
+const limit = z.number().int().min(1).max(maxLimit).default(defaultLimit)
+
+/** A session (pelada) in a list: enough to choose one and to read it with `sessionDay`. */
+const sessionBrief = z.object({
+  sessionId: z.string(),
+  /** Absent: the day has no name and is known by its date. */
+  name: z.string().optional(),
+  status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+  /** An instant, UTC. */
+  startsAt: z.string(),
+  venue: z.object({ venueId: z.string(), name: z.string() }),
+  confirmed: z.number().int(),
+  waitlisted: z.number().int(),
+  /** `null`: no limit on places. */
+  capacity: z.number().int().nullable(),
+  /** The caller's own answer. */
+  myAnswer: z.enum(['confirmed', 'waitlisted', 'out', 'unanswered']),
+})
+export type SessionBrief = z.infer<typeof sessionBrief>
+
+const score = z.object({ home: z.number().int(), away: z.number().int() })
+
+const matchTeam = z.object({ teamId: z.string(), name: z.string() })
+
+const matchBrief = z.object({
+  matchId: z.string(),
+  status: z.enum(['scheduled', 'live', 'finished', 'discarded']),
+  home: matchTeam,
+  away: matchTeam,
+  /** `null`: not played yet, or its score is not known. */
+  score: score.nullable(),
+  /** An instant, UTC: when it started, else when it is meant to. */
+  at: z.string().optional(),
+})
+export type MatchBrief = z.infer<typeof matchBrief>
+
+/** What the caller sees of a group's caixa: `none` is someone outside the group. */
+const moneyVisibility = z.enum(['everything', 'spending', 'own', 'none'])
+
+const playStats = z.object({
+  games: z.number().int(),
+  won: z.number().int(),
+  drawn: z.number().int(),
+  lost: z.number().int(),
+  goals: z.number().int(),
+  assists: z.number().int(),
+  /** Days played: sessions and championship days. */
+  days: z.number().int(),
+})
+
+export const queries = {
+  whoAmI: query({
+    description:
+      'Who the caller is and every group they belong to, with their role in each. Call this first: its groupId values are what most other queries and commands need.',
+    input: z.object({}),
+    output: z.object({
+      playerId: z.string(),
+      name: z.string(),
+      groups: z.array(
+        z.object({
+          groupId: z.string(),
+          name: z.string(),
+          role,
+          /** The caller's own membership in it. */
+          membershipId: z.string(),
+          players: z.number().int(),
+        }),
+      ),
+    }),
+  }),
+
+  groupOverview: query({
+    description:
+      "One group at a glance: the caller's role, its fees, how many players, the next and the latest session (pelada), a live one if any, its championships, and the money still open as far as the caller may see it. Use it to answer 'what is happening in my group' before reading details.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: z.string(),
+      name: z.string(),
+      myRole: role,
+      /** In centavos: what the group charges, not a debt. */
+      fees: z.object({ monthly: z.number().int(), dropIn: z.number().int() }),
+      players: z.object({
+        total: z.number().int(),
+        admins: z.number().int(),
+        members: z.number().int(),
+        guests: z.number().int(),
+      }),
+      /** The session being played now. */
+      liveSession: sessionBrief.nullable(),
+      /** The nearest scheduled session still ahead. */
+      nextSession: sessionBrief.nullable(),
+      /** The latest finished session. */
+      lastSession: sessionBrief.nullable(),
+      championships: z.array(
+        z.object({
+          competitionId: z.string(),
+          name: z.string(),
+          status: z.enum(['running', 'finished']),
+        }),
+      ),
+      money: z.object({
+        sees: moneyVisibility,
+        /** Centavos the caller owes (positive) or is owed (negative). */
+        myBalance: z.number().int(),
+        /** Everything players still owe the group. Only to who sees everyone's balances. */
+        outstanding: z.number().int().optional(),
+        debtors: z.number().int().optional(),
+        /** What the pot should be holding. Only to who sees the pot's spending. */
+        potCash: z.number().int().optional(),
+      }),
+    }),
+  }),
+
+  groupPlayers: query({
+    description:
+      "The people of a group with their playerId and membershipId, role and position, optionally only those whose name contains 'search'. Use it to turn a name into the ids a command needs (answerSession, addCharge, updateMember).",
+    input: z.object({
+      groupId: GroupId,
+      search: z.string().trim().min(1).max(60).optional(),
+      limit,
+    }),
+    output: z.object({
+      total: z.number().int(),
+      players: z.array(
+        person.extend({
+          membershipId: z.string(),
+          role,
+          /** One of the thirteen positions (GOL, ZAG, ...). Absent: not said. */
+          position: z.string().optional(),
+          /** A profile nobody claimed: the person has no account. */
+          hasAccount: z.boolean(),
+          /** How they pay. Only to organizers. */
+          billing: z.string().optional(),
+        }),
+      ),
+    }),
+  }),
+
+  groupSessions: query({
+    description:
+      "A group's sessions (peladas): 'upcoming' lists scheduled and live ones, nearest first; 'past' lists finished and cancelled ones, latest first. Use it to find a sessionId by date.",
+    input: z.object({ groupId: GroupId, when: z.enum(['upcoming', 'past']), limit }),
+    output: z.object({ total: z.number().int(), sessions: z.array(sessionBrief) }),
+  }),
+
+  sessionDay: query({
+    description:
+      'One session (pelada) in full: when and where, who answered in (confirmed or waiting), who is out, who was marked present, the teams as they are now, and every match with its score. Use it before marking presence, starting a match or recording a result: it gives the attendanceId, teamId and matchId values those commands need.',
+    input: z.object({ sessionId: SessionId }),
+    output: z.object({
+      session: sessionBrief.extend({
+        groupId: z.string(),
+        playersPerTeam: z.number().int(),
+        /** `null`: no time limit. */
+        matchMinutes: z.number().int().nullable(),
+        /** Centavos. */
+        courtCost: z.number().int(),
+      }),
+      confirmed: z.array(
+        person.extend({
+          attendanceId: z.string(),
+          /** `null`: not checked yet. */
+          present: z.boolean().nullable(),
+        }),
+      ),
+      waitlist: z.array(person.extend({ attendanceId: z.string() })),
+      out: z.array(person.extend({ attendanceId: z.string() })),
+      /** How many of the group have not answered. */
+      unanswered: z.number().int(),
+      /** The teams of the day as they are now. A match keeps its own lineups: read `match`. */
+      teams: z.array(matchTeam.extend({ players: z.array(person) })),
+      matches: z.array(matchBrief),
+      /** The day's goals were written down without matches. */
+      tallied: z.boolean(),
+    }),
+  }),
+
+  match: query({
+    description:
+      'One match: its two sides with who played, the score, and its log line by line (goals, own goals, cards, substitutions) with each eventId. It also gives nextSeq, the seq to send with the next event command (recordGoal, recordCard). Answered without a session for a game of a public championship.',
+    input: z.object({ matchId: MatchId }),
+    public: true,
+    output: z.object({
+      matchId: z.string(),
+      status: z.enum(['scheduled', 'live', 'finished', 'discarded']),
+      /** What it belongs to: exactly one of the two. */
+      sessionId: z.string().optional(),
+      competitionId: z.string().optional(),
+      home: matchTeam.extend({ players: z.array(person) }),
+      away: matchTeam.extend({ players: z.array(person) }),
+      score: score.nullable(),
+      startedAt: z.string().optional(),
+      endedAt: z.string().optional(),
+      /** The lines that stand, in order. A voided line is left out. */
+      events: z.array(
+        z.object({
+          eventId: z.string(),
+          type: z.string(),
+          teamId: z.string().optional(),
+          minute: z.number().int().optional(),
+          /** Who the line is about: the scorer, the carded player. */
+          player: person.optional(),
+          assist: person.optional(),
+          /** A card's colour, or what a line says beyond its type. */
+          detail: z.string().optional(),
+        }),
+      ),
+      /** The `seq` for the next event written to this match. */
+      nextSeq: z.number().int(),
+    }),
+  }),
+
+  championship: query({
+    description:
+      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, with what the championship's public page shows: adults' names only, no contact and no money.",
+    input: z.object({ competition: z.union([CompetitionId, z.string().min(1).max(80)]) }),
+    public: true,
+    output: z.object({
+      competitionId: z.string(),
+      name: z.string(),
+      status: z.enum(['running', 'finished']),
+      /** Local date and time, as the organizers typed them. */
+      startsAt: z.string(),
+      endsAt: z.string(),
+      /** The clock `startsAt` and `endsAt` are on (IANA). */
+      timeZone: z.string(),
+      /** Its own chosen address (`/c/{address}`), if it has one. */
+      address: z.string().nullable(),
+      /** Asked for by an address it had: its page is now at `address`, or at its id. */
+      formerAddress: z.boolean(),
+      /** Where it is played, when it names one venue. */
+      venueName: z.string().nullable(),
+      teams: z.array(matchTeam),
+      stages: z.array(
+        z.object({
+          stageId: z.string(),
+          name: z.string(),
+          kind: z.string(),
+          complete: z.boolean(),
+          /** One table for a league, one per group in a group stage; empty for a knockout. */
+          tables: z.array(
+            z.array(
+              z.object({
+                rank: z.number().int(),
+                team: matchTeam,
+                played: z.number().int(),
+                won: z.number().int(),
+                drawn: z.number().int(),
+                lost: z.number().int(),
+                goalsFor: z.number().int(),
+                goalsAgainst: z.number().int(),
+                points: z.number().int(),
+              }),
+            ),
+          ),
+        }),
+      ),
+      games: z.array(matchBrief.extend({ stageId: z.string(), round: z.number().int() })),
+      scorers: z.array(person.extend({ goals: z.number().int(), assists: z.number().int() })),
+      champion: matchTeam.nullable(),
+    }),
+  }),
+
+  playerProfile: query({
+    description:
+      "One person as the caller may know them: name, position, foot, and for each group both are in, their role and their numbers there (games, wins, goals, assists). Without playerId it is the caller's own profile. Nothing from a group the caller is not in.",
+    input: z.object({ playerId: PlayerId.optional() }),
+    output: z.object({
+      playerId: z.string(),
+      name: z.string(),
+      position: z.string().optional(),
+      foot: z.string().optional(),
+      hasAccount: z.boolean(),
+      groups: z.array(
+        z.object({
+          groupId: z.string(),
+          name: z.string(),
+          role,
+          membershipId: z.string(),
+          stats: playStats,
+        }),
+      ),
+    }),
+  }),
+
+  groupMoney: query({
+    description:
+      "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: z.string(),
+      sees: moneyVisibility,
+      myBalance: z.number().int(),
+      /** The group's cash: what was paid in, what it spent, what it should hold. */
+      pot: z
+        .object({ cash: z.number().int(), received: z.number().int(), spent: z.number().int() })
+        .optional(),
+      /** Everything players still owe, and how many owe. Only to who sees everyone's balances. */
+      outstanding: z.number().int().optional(),
+      debtors: z.number().int().optional(),
+      /** Who owes (positive) or is owed (negative), largest debt first. */
+      balances: z.array(person.extend({ balance: z.number().int() })).optional(),
+      /** Charges not marked paid: the caller's own, or everyone's for who sees everything. */
+      unpaidCharges: z.array(
+        person.extend({
+          entryId: z.string(),
+          amount: z.number().int(),
+          reason: z.string(),
+          /** The month a monthly fee is for, as YYYY-MM. */
+          period: z.string().optional(),
+          sessionId: z.string().optional(),
+        }),
+      ),
+    }),
+  }),
+
+  groupTies: query({
+    description:
+      "The organizers' notes on which two players to keep together or apart when teams are made. Organizers only: anyone else is refused.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      ties: z.array(z.object({ a: person, b: person, kind: z.enum(['together', 'apart']) })),
+    }),
+  }),
+
+  sessionAt: query({
+    description:
+      "Where a pelada's address leads the caller: a member of its group to the pelada itself, anyone else to its name alone when the address is its own chosen one, and to nothing of it otherwise. An id, an unknown address and one the caller may not open answer alike.",
+    input: z.object({ address: z.string().min(1).max(80) }),
+    public: true,
+    forPages: true,
+    output: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('member'), sessionId: SessionId }),
+      /** An address it had: the one it has now. */
+      z.object({ kind: z.literal('moved'), address: z.string() }),
+      /** `title`: its name, only when asked by its own chosen address. */
+      z.object({ kind: z.literal('visitor'), title: z.string().nullable() }),
+    ]),
+  }),
+
+  search: query({
+    description:
+      "Find things by name among what the caller may see: people of their groups, their groups, sessions (peladas) by name, championships and venues. Use it when the person names something and you need its id; narrow with 'kinds'.",
+    input: z.object({
+      text: z.string().trim().min(2).max(60),
+      kinds: z
+        .array(z.enum(['player', 'group', 'session', 'competition', 'venue']))
+        .min(1)
+        .optional(),
+      limit,
+    }),
+    output: z.object({
+      results: z.array(
+        z.object({
+          kind: z.enum(['player', 'group', 'session', 'competition', 'venue']),
+          id: z.string(),
+          name: z.string(),
+          /** The group it was found in, for a player, a session or a championship. */
+          groupId: z.string().optional(),
+          groupName: z.string().optional(),
+        }),
+      ),
+    }),
+  }),
+} as const
+
+export type QueryName = keyof typeof queries
+export const queryNames = Object.keys(queries) as QueryName[]
+export type QueryInput<Name extends QueryName> = z.input<(typeof queries)[Name]['input']>
+export type QueryData<Name extends QueryName> = z.output<(typeof queries)[Name]['input']>
+export type QueryResult<Name extends QueryName> = z.output<(typeof queries)[Name]['output']>
+
+/**
+ * A query's answer schema, typed for that query. Indexing `queries` by a
+ * generic name widens to every query's schema, which TypeScript cannot
+ * narrow back: this is the one place that says they agree.
+ */
+export function queryOutput<Name extends QueryName>(name: Name): z.ZodType<QueryResult<Name>> {
+  const output: z.ZodType = queries[name].output
+  return output as z.ZodType<QueryResult<Name>>
+}
+
+/** The queries a caller with no session may ask. */
+export const publicQueryNames = queryNames.filter((name) => 'public' in queries[name])
+
+/** The queries an agent is offered as tools: all but those the web app's pages ask. */
+export function isAgentQuery(name: QueryName): boolean {
+  return !('forPages' in queries[name])
+}

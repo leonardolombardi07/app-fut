@@ -263,7 +263,35 @@ export function shownAge(
 ): number | null {
   if (player.birthDate === undefined || player.ageBand === 'teen') return null
   const age = ageOn(player.birthDate, at)
-  return age >= 18 ? age : null
+  return age >= adultAge ? age : null
+}
+
+/** From this age someone is an adult; younger, a minor (`ageBand` `teen`). */
+export const adultAge = 18
+
+/**
+ * The youngest age at which someone signs up alone. A child's data needs a
+ * parent's consent (LGPD, art. 14), which signing up cannot give, and the
+ * domain has no band for a child.
+ */
+export const youngestSignUpAge = 12
+
+/**
+ * What a birth date someone gives for themself at sign-up makes of them: an
+ * adult, a minor (`teen`), too young to sign up alone (`child`), or a date
+ * that cannot be anyone's (`implausible`: ahead of `at`, or over 110 years
+ * back). The whole date is asked: a year alone cannot tell 17 from 18.
+ */
+export function signUpAgeOf(
+  birthDate: BirthDate,
+  at: Instant,
+): 'adult' | 'teen' | 'child' | 'implausible' {
+  if (birthDateParts(birthDate).day === undefined) return 'implausible'
+  if (birthDate > at.slice(0, 10)) return 'implausible'
+  const age = ageOn(birthDate, at)
+  if (age > 110) return 'implausible'
+  if (age >= adultAge) return 'adult'
+  return age >= youngestSignUpAge ? 'teen' : 'child'
 }
 
 type Named = Pick<Player, 'firstName' | 'lastName'>

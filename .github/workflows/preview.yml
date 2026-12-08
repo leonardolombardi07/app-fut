@@ -1,14 +1,19 @@
 name: Preview
 
 # A deployment of its own, with a database of its own, for every pull request
-# (docs/backend.md, "Pipeline"; docs/operations.md, "Previews").
+# (docs/backend.md, "Pipeline"; docs/operations.md, "Previews"): a Neon branch,
+# an API preview on it, and a web preview pointed at that API preview.
 #
 # The database is a Neon branch cut from `preview`, which holds sample data
 # only: previews are opened by more people than production data should reach.
 # It is deleted when the pull request closes.
 #
+# The web preview's address is fixed in advance, an alias named after the pull
+# request, so the API preview is told it (AUTH_URL: the links in emails, the
+# providers' return addresses) before the web preview exists.
+#
 # Skipped, with a notice, until the secrets exist; Vercel's own preview of the
-# branch (the prototype, with no database) goes on as today.
+# branch (the prototype, with no API) goes on as today.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -22,18 +27,20 @@ permissions:
   pull-requests: write
 
 # Secrets are given to the steps that use them and to no other: installing
-# packages runs code from the registry, and never sees one.
+# packages and building run code from the registry, and never see one.
 env:
-  # Neither is secret.
+  # None is secret.
   NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
   BRANCH: preview/pr-${{ github.event.pull_request.number }}
+  # The web preview's address: https://{prefix}{number}.vercel.app, a name of the team's own.
+  WEB_ALIAS: ${{ vars.PREVIEW_ALIAS_PREFIX }}${{ github.event.pull_request.number }}.vercel.app
 
 jobs:
   preview:
     # A pull request from a fork gets no secrets, and no preview.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Are previews switched on
         id: gate
@@ -43,10 +50,13 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
           PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+          API_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
+          PREVIEW_ALIAS_PREFIX: ${{ vars.PREVIEW_ALIAS_PREFIX }}
         run: |
           missing=""
-          for name in NEON_API_KEY NEON_PROJECT_ID VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PREVIEW_ADMIN_TOKEN; do
+          for name in NEON_API_KEY NEON_PROJECT_ID VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_API_PROJECT_ID PREVIEW_ADMIN_TOKEN API_BYPASS_SECRET PREVIEW_ALIAS_PREFIX; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -64,6 +74,9 @@ jobs:
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        with:
+          # The branch as pushed, not GitHub's merge commit: both builds then report its commit.
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: pnpm/action-setup@v4
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
       - uses: actions/setup-node@v4
@@ -74,7 +87,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
 
-      - name: A database for this pull request, migrated
+      - name: A database for this pull request
         id: database
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
@@ -89,10 +102,55 @@ jobs:
           pooled=$(npx --yes neonctl@9.15.0 connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID" --pooled)
           echo "::add-mask::$direct"
           echo "::add-mask::$pooled"
-          DATABASE_URL_UNPOOLED="$direct" node apps/web/scripts/migrate.mjs
+          echo "direct=$direct" >> "$GITHUB_OUTPUT"
           echo "pooled=$pooled" >> "$GITHUB_OUTPUT"
 
-      - name: The project's settings from Vercel
+      # The pull request's own migrate.mjs runs here, so this step holds the branch's
+      # address and not NEON_API_KEY, which reaches every branch of the project.
+      - name: Migrate it
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ steps.database.outputs.direct }}
+        run: node apps/api/scripts/migrate.mjs
+
+      # --- The API preview -----------------------------------------------------
+
+      - name: Build the API
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        # No secret: this runs the packages' code.
+        run: pnpm --filter @repo/api build
+
+      - name: Deploy the API preview
+        id: api
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+          # A token for previews only: never production's.
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+          POOLED: ${{ steps.database.outputs.pooled }}
+        # AUTH_SECRET and FORWARD_SECRET are the API project's own Preview variables.
+        # Known limit: --env keeps DATABASE_URL in the deployment's settings as plain text,
+        # readable by anyone on the Vercel team (docs/operations.md, "Limits worth knowing").
+        run: |
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --cwd apps/api --token="$VERCEL_TOKEN" \
+            --env DATABASE_URL="$POOLED" \
+            --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN" \
+            --env SEED_ALLOWED=1 \
+            --env AUTH_URL="https://$WEB_ALIAS")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: The API preview must be current
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          APP_URL: ${{ steps.api.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
+        run: node apps/api/scripts/backend.mjs health --expect current --commit "${{ github.event.pull_request.head.sha }}"
+
+      # --- The web preview, pointed at it ----------------------------------------
+
+      - name: The web project's settings from Vercel
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -100,26 +158,37 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: npx --yes vercel@68.7.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
 
-      - name: Build
+      - name: Build the web app
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
           # The real API, not the prototype in the browser. No secret: this runs the packages' code.
           VITE_PROTOTYPE: '0'
+          # Written into the web function's environment (vite.config.ts): this preview's own API.
+          API_URL: ${{ steps.api.outputs.url }}
+        # FORWARD_SECRET (the same value as the API project's) and API_BYPASS_SECRET are the
+        # web project's own Preview variables, read when it runs.
         run: npx --yes vercel@68.7.0 build
 
-      - name: Deploy the preview
-        id: deploy
+      - name: Deploy the web preview, at its address
+        id: web
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          # A token for previews only: never production's.
-          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
-          POOLED: ${{ steps.database.outputs.pooled }}
         run: |
-          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --token="$VERCEL_TOKEN"             --env DATABASE_URL="$POOLED"             --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN"             --env SEED_ALLOWED=1)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --token="$VERCEL_TOKEN")
+          npx --yes vercel@68.7.0 alias set "$url" "$WEB_ALIAS" --token="$VERCEL_TOKEN"
+          echo "url=https://$WEB_ALIAS" >> "$GITHUB_OUTPUT"
+
+      - name: The web preview must reach its API
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          APP_URL: ${{ steps.web.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          sha="${{ github.event.pull_request.head.sha }}"
+          node apps/api/scripts/backend.mjs health --expect current --commit "$sha" --web-commit "$sha"
 
       - name: Say where it is
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
@@ -129,8 +198,8 @@ jobs:
           {
             echo "### Preview with its own database"
             echo
-            echo "${{ steps.deploy.outputs.url }} on the Neon branch \`$BRANCH\` (sample data, deleted when this closes)."
+            echo "${{ steps.web.outputs.url }} (its API: ${{ steps.api.outputs.url }}) on the Neon branch \`$BRANCH\` (sample data, deleted when this closes)."
             echo
-            echo "Sign in as the sample organizer: \`APP_URL=${{ steps.deploy.outputs.url }} node apps/web/scripts/backend.mjs link player-leo\` with the preview admin token."
+            echo "Sign in as the sample organizer: \`APP_URL=${{ steps.web.outputs.url }} node apps/api/scripts/backend.mjs link player-leo\` with the preview admin token."
           } > comment.md
           gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md

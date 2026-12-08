@@ -4,8 +4,10 @@ import {
   clientHeader,
   cookieValue,
   publicCompetitionHeader,
+  returnCookieText,
+  returnPath,
   viewerCookie,
-} from './wire'
+} from '@repo/domain/wire'
 
 /* The real API only (`VITE_PROTOTYPE=0`): the prototype uses none of it. */
 
@@ -66,7 +68,11 @@ function sessionLost(): void {
     if (had) window.location.reload()
     return
   }
-  if (pathname !== '/entrar') window.location.replace('/entrar')
+  if (pathname === '/entrar') return
+  /* Back here once signed in again (`/entrar/pronto` reads it). */
+  const back = returnPath(`${pathname}${window.location.search}`)
+  if (back !== undefined) document.cookie = returnCookieText(back, window.location.protocol === 'https:')
+  window.location.replace('/entrar')
 }
 
 /** The page's client id, for its error reports: a beacon carries no headers. */

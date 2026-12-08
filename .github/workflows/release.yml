@@ -1,9 +1,14 @@
 name: Release
 
 # The only thing that migrates and deploys production (docs/backend.md,
-# "Migrations and rollback"; docs/operations.md, "Deploying").
+# "Migrations and rollback"; docs/operations.md, "Deploying"). Two Vercel
+# projects: the API (apps/api) and the web app (apps/web), released in that
+# order. Between the two promotions the API of this release serves the web
+# app of the one before: the API only ever adds paths, fields and headers in a
+# release, and removes one only in a later release, once no promoted web app
+# uses it (docs/backend.md, "The backend as its own app", version skew).
 #
-# Until the secrets below exist it only checks `main`, as CI did before, and
+# Until the secrets below exist it only checks `main`, as CI does, and
 # Vercel's own deploy of `main` goes on as today. The switch-over is a list of
 # steps in docs/operations.md.
 #
@@ -26,15 +31,17 @@ permissions:
   contents: read
 
 env:
-  # Neither is secret.
+  # None is secret.
   NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-  # The public address: what is replaced, and the last look after promoting.
+  # The web app's public address: what people open, and the last look after promoting.
   PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+  # The API's public address: what the web app's API_URL names, and agents call.
+  API_PRODUCTION_URL: ${{ vars.API_PRODUCTION_URL }}
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,12 +58,12 @@ jobs:
       - name: What production runs now
         id: base
         run: |
-          # The commit the public address reports. Unknown (no address yet, the
-          # prototype, a commit that is not in this history after a force push)
-          # is answered by the careful choice in every step that asks.
+          # The commit the API's public address reports: the database follows the API.
+          # Unknown (no address yet, a commit that is not in this history after a
+          # force push) is answered by the careful choice in every step that asks.
           commit=""
-          if [ -n "$PRODUCTION_URL" ]; then
-            commit=$(curl --silent --max-time 20 "$PRODUCTION_URL/api/health" \
+          if [ -n "$API_PRODUCTION_URL" ]; then
+            commit=$(curl --silent --max-time 20 "$API_PRODUCTION_URL/api/health" \
               | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const c=JSON.parse(s).commit;console.log(typeof c==='string'&&/^[0-9a-f]{7,40}$/.test(c)?c:'')}catch{console.log('')}})" || true)
           fi
           if [ -n "$commit" ] && git cat-file -e "$commit^{commit}" 2> /dev/null; then
@@ -85,9 +92,10 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
         run: |
           missing=""
-          for name in NEON_API_KEY NEON_PROJECT_ID DATABASE_URL_UNPOOLED ADMIN_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PRODUCTION_URL; do
+          for name in NEON_API_KEY NEON_PROJECT_ID DATABASE_URL_UNPOOLED ADMIN_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_API_PROJECT_ID PRODUCTION_URL API_PRODUCTION_URL; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -104,14 +112,15 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
           BASE: ${{ steps.base.outputs.commit }}
         run: |
-          status=$(node apps/web/scripts/migrate.mjs status)
+          status=$(node apps/api/scripts/migrate.mjs status)
           echo "$status"
           pending=$(echo "$status" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=s.trim().split('\n').map(x=>JSON.parse(x)).find(x=>x.event==='migrate.status');console.log(l?l.pending.length:0)})")
           if [ -z "$BASE" ]; then
             # Unknown: the state before is kept, rather than found missing later.
             upgrades=1
           else
-            upgrades=$(git diff --name-only "$BASE" HEAD -- apps/web/src/lib/server/upgrades.ts | wc -l)
+            # Either place: before package 8 the API lived in the web app.
+            upgrades=$(git diff --name-only "$BASE" HEAD -- apps/api/src/upgrades.ts apps/web/src/lib/server/upgrades.ts | wc -l)
           fi
           if [ "$pending" -gt 0 ] || [ "$upgrades" -gt 0 ]; then echo "database=true" >> "$GITHUB_OUTPUT"; else echo "database=false" >> "$GITHUB_OUTPUT"; fi
 
@@ -130,9 +139,64 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
-        run: node apps/web/scripts/migrate.mjs
+        run: node apps/api/scripts/migrate.mjs
 
-      - name: The project's settings from Vercel
+      # --- The API -------------------------------------------------------------
+
+      - name: Deploy the API, without its address yet
+        id: api
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        # Built above by turbo (apps/api/.vercel/output, Vercel's Build Output API):
+        # its runtime variables are the API project's production ones.
+        run: |
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --prod --skip-domain --cwd apps/api --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "API deployed, not yet promoted: $url"
+
+      - name: Row upgrades, by the new API
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ steps.api.outputs.url }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
+        run: node apps/api/scripts/migrate.mjs upgrade
+
+      - name: The new API must say it is current
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ steps.api.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
+        # Anything else and the job fails here: nothing was given an address.
+        run: node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"
+
+      - name: Promote the API
+        id: api-promoted
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: |
+          npx --yes vercel@68.7.0 promote "${{ steps.api.outputs.url }}" --yes --token="$VERCEL_TOKEN"
+          echo "done=true" >> "$GITHUB_OUTPUT"
+
+      - name: The API's address must say the same
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::The API's address does not report this release as current."
+          exit 1
+
+      # --- The web app, pointed at the API's address (its API_URL) -------------
+
+      - name: The web project's settings from Vercel
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -140,16 +204,16 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
-      - name: Build
+      - name: Build the web app
         if: steps.gate.outputs.ready == 'true'
-        # No secret of this workflow: this runs the packages' code. It does read what
-        # `vercel pull` wrote, the project's production variables that Vercel lets be
-        # read back: keep DATABASE_URL and ADMIN_TOKEN "Sensitive" there
-        # (docs/operations.md, switch-over step 4), which the build has no use for.
+        # No secret of this workflow: this runs the packages' code. It reads what
+        # `vercel pull` wrote, the web project's production variables: VITE_PROTOTYPE=0,
+        # API_URL, FORWARD_SECRET (keep that one "Sensitive"). The web project holds no
+        # database URL, ADMIN_TOKEN or AUTH_SECRET (docs/operations.md, switch-over).
         run: npx --yes vercel@68.7.0 build --prod
 
-      - name: Deploy, without the address yet
-        id: deploy
+      - name: Deploy the web app, without its address yet
+        id: web
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -158,43 +222,62 @@ jobs:
         run: |
           url=$(npx --yes vercel@68.7.0 deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Deployed, not yet promoted: $url"
+          echo "Web app deployed, not yet promoted: $url"
 
-      - name: Row upgrades, by the new build
+      - name: The new web app must reach the API and be this build
         if: steps.gate.outputs.ready == 'true'
         env:
-          APP_URL: ${{ steps.deploy.outputs.url }}
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          APP_URL: ${{ steps.web.outputs.url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: node apps/web/scripts/migrate.mjs upgrade
+        # The API's health, through the web app's forward: the API is this release,
+        # and the web build that passed it on says it is too.
+        run: node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" --web-commit "$GITHUB_SHA"
 
-      - name: The new build must say it is current
-        if: steps.gate.outputs.ready == 'true'
-        env:
-          APP_URL: ${{ steps.deploy.outputs.url }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        # Anything else and the job fails here: the release was never given the address.
-        run: node apps/web/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"
-
-      - name: Promote
-        if: steps.gate.outputs.ready == 'true'
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx --yes vercel@68.7.0 promote "${{ steps.deploy.outputs.url }}" --yes --token="$VERCEL_TOKEN"
-
-      - name: The address must say the same, or the release is rolled back
+      - name: Promote the web app
+        id: web-promoted
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
+          npx --yes vercel@68.7.0 promote "${{ steps.web.outputs.url }}" --yes --token="$VERCEL_TOKEN"
+          echo "done=true" >> "$GITHUB_OUTPUT"
+
+      - name: Both public addresses must say the same
+        if: steps.gate.outputs.ready == 'true'
+        run: |
           for attempt in 1 2 3 4 5 6; do
-            if APP_URL="$PRODUCTION_URL" node apps/web/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"; then exit 0; fi
+            if APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" \
+              && APP_URL="$PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" --web-commit "$GITHUB_SHA"; then
+              exit 0
+            fi
             sleep 10
           done
-          echo "::error::Production does not report this release as current: rolling back to the deployment before it."
-          npx --yes vercel@68.7.0 rollback --yes --token="$VERCEL_TOKEN"
+          echo "::error::The public addresses do not report this release as current."
           exit 1
+
+      # --- On failure: back to what was promoted before, web first --------------
+
+      - name: Roll back the web app
+        if: failure() && steps.web-promoted.outputs.done == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          echo "::error::Rolling the web app back to the deployment before this release."
+          npx --yes vercel@68.7.0 rollback --yes --token="$VERCEL_TOKEN"
+
+      - name: Roll back the API
+        # After the web app: the web app of the release before is served by either API,
+        # this release's web app only by this API.
+        if: failure() && steps.api-promoted.outputs.done == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        # The database stays migrated: ahead of the API before is normal (rule 1).
+        run: |
+          echo "::error::Rolling the API back to the deployment before this release."
+          npx --yes vercel@68.7.0 rollback --yes --cwd apps/api --token="$VERCEL_TOKEN"

@@ -235,6 +235,8 @@ import {
 import { z } from 'zod'
 import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden, visibleRows } from './deletions'
+import { answerQuery, type QueryResponse } from './queries'
+import { standingIn } from './standing'
 
 /*
  * The mock server's behaviour: reads and commands over the store. Its input
@@ -279,11 +281,7 @@ function signedIn(ctx: Context): PlayerId {
 }
 
 function standingOf(ctx: Context, groupId: GroupId, playerId: PlayerId | undefined): Standing {
-  if (playerId === undefined) return 'outsider'
-  const membership = ctx.db
-    .rows('memberships')
-    .find((row) => row.groupId === groupId && row.playerId === playerId)
-  return membership?.role ?? 'outsider'
+  return standingIn(ctx.db, groupId, playerId)
 }
 
 /** Refuse unless the actor may perform `action` in the group. */
@@ -1250,6 +1248,24 @@ function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
   return evaluateEntry(rule, outsiderProfile(card, { vouched: false, hasDebt: false }))
 }
 
+/**
+ * Ids the caller made for a new person or a new place in a group: one in use
+ * would overwrite someone (a profile with an account, another group's
+ * member), and so would a removed membership's, which `restoreMember` puts
+ * back as it was over whatever took its id.
+ */
+function refuseTakenIds(
+  ctx: Context,
+  ids: { playerId?: PlayerId; membershipId?: MembershipId },
+): void {
+  const player = ids.playerId !== undefined && ctx.db.get('players', ids.playerId) !== undefined
+  const membership =
+    ids.membershipId !== undefined &&
+    (ctx.db.get('memberships', ids.membershipId) !== undefined ||
+      ctx.db.archivedMembership(ids.membershipId) !== undefined)
+  if (player || membership) refuse('conflict', 'This id is taken')
+}
+
 /** Someone who joins a championship plays for the group: as its guest, unless already in it. */
 function ensureGuest(
   ctx: Context,
@@ -1262,6 +1278,7 @@ function ensureGuest(
     .rows('memberships')
     .some((row) => row.groupId === groupId && row.playerId === playerId)
   if (member) return
+  refuseTakenIds(ctx, { membershipId })
   ctx.db.put('memberships', {
     id: membershipId,
     groupId,
@@ -1600,6 +1617,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   createGroup(ctx, input) {
     const actor = signedIn(ctx)
     const { membershipId, groupId, icon, colour, ...group } = input
+    if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
+    refuseTakenIds(ctx, { membershipId })
     ctx.db.put('groups', {
       ...group,
       ...(icon === undefined ? {} : { icon }),
@@ -1631,6 +1650,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     for (const person of input.players) {
       const { playerId, membershipId, attributes, playstyles, role, ...details } = person
+      refuseTakenIds(ctx, { playerId, membershipId })
       /* No position is a position nobody said: none is assumed. */
       const position = details.position
       if (position !== undefined && details.otherPositions?.includes(position)) {
@@ -2206,6 +2226,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (invite.requires !== 'nothing' && !input.phoneConfirmed) {
       refuse('forbidden', 'This invite asks for a confirmed phone')
     }
+    refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
     ctx.db.put('players', {
       id: input.playerId,
       firstName: input.firstName,
@@ -4654,6 +4675,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const player = reachedPerson(ctx, actor, input)
     if (joinWayOf(player) !== 'now') refuse('forbidden', 'Someone with an account is invited')
     /* Fresh, whatever the group knew of them before: putting back a removal is `restoreMember`. */
+    refuseTakenIds(ctx, { membershipId: input.membershipId })
     ctx.db.put('memberships', {
       id: input.membershipId,
       groupId: input.groupId,
@@ -4673,6 +4695,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (ctx.db.get('groupInvitations', input.invitationId)) {
       refuse('conflict', 'This invitation id is taken')
     }
+    refuseTakenIds(ctx, { membershipId: input.membershipId })
     const block = invitationBlock(
       ctx.db.rows('groupInvitations'),
       { groupId: input.groupId, playerId: player.id },
@@ -4704,6 +4727,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
     /* They may have come in another way meanwhile, by a link for one. */
     if (!input.accept || standingOf(ctx, invitation.groupId, actor) !== 'outsider') return
+    /* Checked again: the id was free when they were asked, and a caller may have taken it since. */
+    refuseTakenIds(ctx, { membershipId: invitation.membershipId })
     ctx.db.put('memberships', {
       id: invitation.membershipId,
       groupId: invitation.groupId,
@@ -5511,6 +5536,8 @@ export type MockBackend = {
   list: (resource: string) => ApiResponse
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
+  /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
+  query: (name: string, input: unknown, actorId: string | null) => QueryResponse
   /** `PUT /api/v1/files/{id}` */
   upload: (
     file: {
@@ -5730,6 +5757,11 @@ export function createMockBackend(options: {
       /* Read scoping by actor is NOT simulated: every row in sight is returned. */
       const rows: Row<ResourceName>[] = visibleRows(db, resource)
       return { status: 200, body: { rows } }
+    },
+
+    query(name, input, actorId) {
+      db.sync()
+      return answerQuery(db, options.now(), name, input, actorId)
     },
 
     execute(name, body, actorId) {

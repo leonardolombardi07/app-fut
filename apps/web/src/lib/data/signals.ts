@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { refresh } from './collections'
 import { prototypeEnabled } from './prototype'
 import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
-import { changesPath } from './wire'
+import { changesPath } from '@repo/domain/wire'
 
 /*
  * Realtime (architecture.md 9): a signal names the resources that changed and

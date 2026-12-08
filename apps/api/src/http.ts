@@ -1,0 +1,319 @@
+import {
+  ApiError,
+  confirmationHeader,
+  dryRunParam,
+  fileNameHeader,
+  isPublicResource,
+  publicRows,
+  type ApiErrorCode,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
+import { type ApiResponse, type QueryResponse, type StoredFile } from '@repo/mocks'
+import { z } from 'zod'
+import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
+import { note } from './context'
+import { Behind, ensureNotBehind } from './migrations'
+import { observe } from './observe'
+import { callerOf } from './channel'
+import { NotConfigured, database } from './sql'
+import { Importing, Outdated, changesSince, read, readFile, upload } from './store'
+
+/*
+ * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
+ * `http.ts`, except that the actor comes from the session cookie only, a
+ * visitor without a session reads one public championship, and nobody writes
+ * without a session.
+ */
+
+const noStore = { 'cache-control': 'no-store' }
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...noStore, ...headers },
+  })
+}
+
+function refusal(status: number, code: ApiErrorCode, message: string): Response {
+  note({ outcome: code, refusal: message })
+  return json(status, { error: { code, message } })
+}
+
+function toResponse(
+  response: ApiResponse | QueryResponse,
+  headers: Record<string, string> = {},
+): Response {
+  if (response.status === 204) return new Response(null, { status: 204, headers: noStore })
+  if (response.status >= 400) {
+    const refused = ApiError.safeParse(response.body)
+    if (refused.success) {
+      note({ outcome: refused.data.error.code, refusal: refused.data.error.message })
+    }
+  }
+  return json(response.status, response.body, headers)
+}
+
+function signedOut(): Response {
+  return refusal(401, 'unauthenticated', 'This needs a signed-in player')
+}
+
+/** A file never changes under its id. */
+function fileResponse(file: StoredFile, request: Request, ranged: boolean): Response {
+  const headers = {
+    'content-type': file.contentType,
+    'cache-control': 'private, max-age=31536000, immutable',
+  }
+  const total = file.bytes.byteLength
+  const range = ranged ? /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '') : null
+  if (!range) {
+    return new Response(file.bytes, {
+      headers: {
+        ...headers,
+        'content-length': String(total),
+        ...(ranged ? { 'accept-ranges': 'bytes' } : {}),
+      },
+    })
+  }
+  /* A video element asks for parts, and cannot seek without them. */
+  const [, first = '', last = ''] = range
+  const start = first === '' ? Math.max(0, total - Number(last)) : Number(first)
+  const end = first !== '' && last !== '' ? Math.min(total - 1, Number(last)) : total - 1
+  if (start >= total || start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'content-range': `bytes */${String(total)}` },
+    })
+  }
+  return new Response(file.bytes.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      ...headers,
+      'accept-ranges': 'bytes',
+      'content-range': `bytes ${String(start)}-${String(end)}/${String(total)}`,
+      'content-length': String(end - start + 1),
+    },
+  })
+}
+
+/** Over the caller's minute (`limit.ts`): a 429 to answer, else undefined. */
+async function limited(request: Request, actor: string | null): Promise<Response | undefined> {
+  const { overLimit } = await import('./limit')
+  const seconds = await overLimit(request, actor)
+  if (seconds === null) return undefined
+  note({ outcome: 'limited' })
+  return json(
+    429,
+    { error: { code: 'conflict', message: `Too many requests: retry in ${String(seconds)} s` } },
+    { 'retry-after': String(seconds) },
+  )
+}
+
+const Envelope = z.object({ commandId: z.string() })
+
+async function answer(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  const [first = '', second] = url.pathname
+    .replace(/^\/api\/v1\//, '')
+    .split('/')
+    .map(decodeURIComponent)
+  const { actor, channel } = await callerOf(request)
+  const origin = request.headers.get(clientHeader)
+  /* Only someone without a session is a visitor: a signed-in player reads as themself. */
+  const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
+  const { method } = request
+  note({
+    actor,
+    caller: actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous',
+    channel: channel.kind,
+    ...(channel.kind === 'agent' ? { client: channel.client } : {}),
+  })
+
+  if (first === 'telemetry' && second === undefined && method === 'POST') {
+    /* Open to visitors: a public page's errors matter as much. */
+    const { receiveReports } = await import('./telemetry')
+    return await receiveReports(request, actor)
+  }
+
+  if (first === 'changes' && second === undefined && method === 'GET') {
+    if (actor === null && visiting === null) return signedOut()
+    const asked = url.searchParams.get('since')
+    const since = asked === null ? undefined : Number(asked)
+    if (since !== undefined && !Number.isSafeInteger(since)) {
+      return refusal(400, 'invalid', 'since is not a number')
+    }
+    const changes = await changesSince(since, origin)
+    return json(200, {
+      seq: changes.seq,
+      epoch: changes.epoch,
+      changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+    })
+  }
+
+  if (first === 'commands' && second !== undefined && method === 'POST') {
+    /* No session, no write: invites and guests wait for real sign-in. */
+    if (actor === null) {
+      note({ command: second, durable: true })
+      return signedOut()
+    }
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      body = undefined
+    }
+    const envelope = Envelope.safeParse(body)
+    const { applyCommand, dryRun } = await import('./agent')
+    if (url.searchParams.get(dryRunParam) === '1') {
+      /* Stores nothing, so not durable. */
+      note({ command: second, dryRun: true })
+      const wait = await limited(request, actor)
+      if (wait !== undefined) return wait
+      return json(200, await dryRun(second, body, actor))
+    }
+    note({ command: second, durable: true })
+    if (envelope.success) note({ commandId: envelope.data.commandId.slice(0, 100) })
+    const confirmation = request.headers.get(confirmationHeader) ?? undefined
+    return toResponse(await applyCommand(second, body, actor, origin, channel, confirmation))
+  }
+
+  if (first === 'queries' && second !== undefined && (method === 'GET' || method === 'POST')) {
+    note({ query: second })
+    const wait = await limited(request, actor)
+    if (wait !== undefined) return wait
+    let input: unknown
+    try {
+      if (method === 'GET') {
+        const given = url.searchParams.get('input')
+        input = given === null ? undefined : JSON.parse(given)
+      } else {
+        const body: unknown = await request.json()
+        input =
+          typeof body === 'object' && body !== null && 'input' in body ? body.input : undefined
+      }
+    } catch {
+      return refusal(400, 'invalid', 'The input is not JSON')
+    }
+    const { runQuery } = await import('./agent')
+    return toResponse(await runQuery(second, input, actor))
+  }
+
+  if ((first === 'files' || first === 'photos' || first === 'media') && second !== undefined) {
+    if (actor === null) return signedOut()
+    const id = second
+    if (method === 'GET') {
+      const file = await readFile(id)
+      if (!file) return refusal(404, 'notFound', 'File not found')
+      return fileResponse(file, request, first === 'media')
+    }
+    if (method === 'PUT') {
+      /* An upload is a write: a refused one is kept, as a refused command is. */
+      note({ durable: true })
+      const contentType = request.headers.get('content-type')
+      const bytes = await request.arrayBuffer()
+      const query = url.searchParams
+      if (first === 'files') {
+        const name = request.headers.get(fileNameHeader)
+        return toResponse(
+          await upload(origin, (backend) =>
+            backend.upload(
+              {
+                id,
+                groupId: query.get('groupId'),
+                name: name === null ? null : decodeURIComponent(name),
+                contentType,
+                bytes,
+              },
+              actor,
+            ),
+          ),
+        )
+      }
+      if (first === 'photos') {
+        return toResponse(
+          await upload(origin, (backend) =>
+            backend.uploadPhoto({ id, playerId: query.get('playerId'), contentType, bytes }, actor),
+          ),
+        )
+      }
+      return toResponse(
+        await upload(origin, (backend) =>
+          backend.uploadMedia(
+            {
+              id,
+              groupId: query.get('groupId'),
+              venueId: query.get('venueId'),
+              contentType,
+              bytes,
+            },
+            actor,
+          ),
+        ),
+      )
+    }
+  }
+
+  if (second === undefined && method === 'GET') {
+    if (actor !== null) {
+      const { result, seq } = await read((backend) => backend.list(first))
+      return toResponse(result, { [changeSeqHeader]: String(seq) })
+    }
+    if (visiting === null) return signedOut()
+    const { visibleRows } = await import('@repo/mocks')
+    const { result, seq } = await read((backend, db): ApiResponse => {
+      /* An unknown resource is refused as for anyone else. */
+      const listed = backend.list(first)
+      if (listed.status !== 200 || !isPublicResource(first)) {
+        return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
+      }
+      function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+        return visibleRows(db, name)
+      }
+      return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
+    })
+    return toResponse(result, { [changeSeqHeader]: String(seq) })
+  }
+
+  return refusal(404, 'notFound', 'No such path')
+}
+
+async function answerSafely(request: Request): Promise<Response> {
+  try {
+    /* Before anything else: without a store nothing here can be answered, not even a refusal. */
+    database()
+    /* Nor on tables that are not there: one query for an instance's first request, none after. */
+    await ensureNotBehind()
+    return await answer(request)
+  } catch (error) {
+    if (error instanceof Behind) {
+      note({ outcome: 'behind' })
+      return json(503, { error: { code: 'behind', message: error.message } })
+    }
+    if (error instanceof Importing) {
+      note({ outcome: 'unavailable', error })
+      return json(503, { error: { code: 'importing', message: error.message } })
+    }
+    if (error instanceof Outdated) {
+      /* Loud instead of lossy: this build would strip fields a newer one wrote. */
+      note({ outcome: 'outdated', error })
+      return json(503, { error: { code: 'outdated', message: error.message } })
+    }
+    if (error instanceof NotConfigured) {
+      const response = refusal(
+        503,
+        'notFound',
+        'The API has no store: this build runs on the prototype',
+      )
+      note({ outcome: 'unavailable' })
+      return response
+    }
+    note({ error })
+    /* Not one of the contract's refusals: the client treats it as a lost answer and may retry. */
+    return json(500, { failed: true })
+  }
+}
+
+/** Never throws: what goes wrong is answered as a failure. */
+export function handleApi(request: Request): Promise<Response> {
+  return observe(request, () => answerSafely(request))
+}

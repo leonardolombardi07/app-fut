@@ -3,7 +3,7 @@ import { personas, type Persona } from '@repo/mocks/ids'
 import { useSyncExternalStore } from 'react'
 import { prototypeEnabled } from './prototype'
 import { dismissToast } from './toast-store'
-import { cookieValue, viewerCookie } from './wire'
+import { cookieValue, viewerCookie } from '@repo/domain/wire'
 
 /*
  * In the prototype the dev screen picks a seeded person: a named persona or

@@ -45,11 +45,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         if: steps.gate.outputs.ready == 'true'
-      - name: Build the real API
+      - name: Build the API
         if: steps.gate.outputs.ready == 'true'
-        env:
-          VITE_PROTOTYPE: '0'
-        run: pnpm exec turbo run build --filter=@repo/web
+        run: pnpm --filter @repo/api build
       - name: Empty, migrate and seed `preview`
         if: steps.gate.outputs.ready == 'true'
         env:
@@ -62,9 +60,11 @@ jobs:
           echo "::add-mask::$direct"
           echo "::add-mask::$pooled"
           psql "$direct" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA IF EXISTS drizzle CASCADE' -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
-          DATABASE_URL_UNPOOLED="$direct" node apps/web/scripts/migrate.mjs
-          cd apps/web
-          PORT=3210 DATABASE_URL="$pooled" SEED_ALLOWED=1 node .output/server/index.mjs > server.log 2>&1 &
+          DATABASE_URL_UNPOOLED="$direct" node apps/api/scripts/migrate.mjs
+          cd apps/api
+          # The API alone, on this runner: the seed writes through its admin endpoint.
+          PORT=3210 DATABASE_URL="$pooled" SEED_ALLOWED=1 AUTH_URL=http://localhost:3210 \
+            node dist/node.mjs > server.log 2>&1 &
           server=$!
           trap 'kill $server' EXIT
           export APP_URL=http://localhost:3210
