@@ -487,9 +487,9 @@ function isoOf(value: unknown): string | null {
  * id, never a token.
  */
 async function listAgents(account: Account): Promise<Response> {
+  /* The last token from either table: spent access tokens are swept a day after they expire (`oauth-http.ts`). */
   const records = await database().query(
     `SELECT g.id, g.client_id, g.scopes, g.created_at, c.name, c.redirect_uris,
-            /* Refresh tokens too: spent access tokens are swept a day after they expire (`oauth-http.ts`). */
             GREATEST(
               (SELECT max(a.created_at) FROM auth_oauth_access_token a
                WHERE a.client_id = g.client_id AND a.user_id = g.user_id),

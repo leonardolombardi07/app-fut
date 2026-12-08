@@ -138,8 +138,9 @@ function Ready({
   const offline = asked.includes('offline_access')
   /*
    * A step-up: the person already let this assistant in, and it now asks for
-   * more because a call needed it. Everything asked starts on, so Allow
-   * grants what was asked and the call can go through.
+   * more (usually because a call needed it; the page cannot know). Everything
+   * asked starts on, so Allow grants what was asked and the call is not
+   * challenged again; the page says so, and each switch can be turned off.
    */
   const stepUp =
     request.granted.length > 0 && shown.some((scope) => !request.granted.includes(scope))

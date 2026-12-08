@@ -525,10 +525,11 @@ through the agent channel.
     A metadata document's client is public; a registered one is public only when it asks for
     `token_endpoint_auth_method: none`, else the provider issues it a secret and it
     authenticates with `client_secret_basic` (the default of RFC 7591), PKCE still required.
-    New clients are counted per address in `store_limits`: 30 registrations an hour, and 20
-    clients from new metadata documents an hour per address of the browser that brings them,
-    50 a day per host serving the documents (fetching again for a known client is not
-    counted). Nothing counts everyone together as a limit (anyone could spend it and shut every
+    New clients are bounded: 30 registrations an hour per address (`store_limits`); 20 unknown
+    metadata documents an hour per address of the browser that brings them (a request with no
+    address is not counted), and 50 clients made in a day from one host's documents (counted
+    from the client rows, which only a valid document on that host creates, so nobody else
+    can spend a real connector's budget). Fetching again for a known client is not counted. Nothing counts everyone together as a limit (anyone could spend it and shut every
     connector out): the hour's total of registrations is logged instead, one `warn` line
     `oauth.registrations` each time it passes a multiple of 600 (docs/operations.md).
   - **Sweep.** A client of either kind that nobody consented to and that holds no token is
@@ -563,9 +564,11 @@ through the agent channel.
     connector first asks for `read write`; `sensitive` comes by step-up when a call needs it,
     and the person sees it as its own switch, with a warning. Asked for in a first request it
     starts off; asked for in a step-up (the account already allowed this client, and the
-    client now asks for more) everything asked starts on, with a line saying the assistant
-    tried something that needs it, so Allow grants what was asked and the call is not
-    challenged again. The person can still turn it off.
+    client now asks for more; the page cannot know why, though a step-up challenge is the
+    usual cause) everything asked starts on, with a line saying the assistant already
+    connected now asks for more and that what it asked is on, so Allow grants what was asked
+    and the call is not challenged again. The person can still turn each off. The owner's to
+    confirm (Status).
   - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
     a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
     grant made before an account became a minor's stops too. Guests may grant; the agent then
@@ -1608,8 +1611,9 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
     the client's address; the script proved the request it makes).
   - **For the owner to confirm.** No agent grants for a minor's account (refused at consent
     and on every call); guests may grant, with their role's permissions; `sensitive` is a
-    scope of its own, asked for by step-up, off on the consent page until the person turns it
-    on, and still needs each action's confirmation;
+    scope of its own, asked for by step-up, off on a first request's consent page until the
+    person turns it on but on (with a line saying so) when an already connected client asks
+    for more (review fixes, below), and still needs each action's confirmation;
     anonymous `/api/mcp` now answers 401 when sign-in is configured (the two public tools are
     no longer offered without a person); `offline_access` lets a grant outlive the browser
     session (30 days unused); an unverified client's name is shown as it gave it, beside the
@@ -1628,17 +1632,21 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
       clients made from metadata documents (an anonymous authorize can make one) were outside
       every cap. Now: a sweep at most once a minute on OAuth traffic (the worker's job once
       there is one), an index on `auth_oauth_refresh_token.expires_at` (added to this branch's
-      one migration, still unmerged), and new metadata-document clients counted per address and
-      per host. The connected list's "last used" also reads refresh tokens, since spent access
+      one migration, still unmerged: the migrator records a migration by its file's hash, so a
+      database that applied the old bytes, none kept, must be made again), and new
+      metadata-document clients bounded per address and by the clients made per host. The connected list's "last used" also reads refresh tokens, since spent access
       tokens now go.
     - Step-up lost `offline_access` (the grant's scopes were filtered to the three agent
       scopes) and could loop (`sensitive` started off on the consent page). The challenge keeps
       `offline_access` when the grant had it; the agent-request answer gains `granted` (what
       this account already allowed the client), and on a step-up the page starts what was asked
-      on and says why.
+      on and says so (the page cannot know a call needed it: any connected client may ask
+      again for more). This changes a default near money and trust: the owner's to confirm.
     - An authorize request without `resource` got a token naming nothing, then a 401 challenge
       at `/api/mcp`, so the client looped through sign-in. Refused at authorize now (400
-      `invalid_target`).
+      `invalid_target`). That closes it for every token: the code exchange falls back to the
+      authorize request's `resource` and a refresh to its token's (the provider's
+      `checkVerificationValue` and refresh grant).
     - Import inserted a client with its `user_id`, which may name an account in a later page:
       the foreign key would abort the import. Imported without it (null; no way this app
       registers sets it).

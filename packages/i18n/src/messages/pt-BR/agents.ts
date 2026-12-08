@@ -29,7 +29,7 @@ export const agents = {
   'agents.consent.invalid':
     'Este pedido de conexão não é válido ou já expirou. Volte ao assistente e tente conectar de novo.',
   'agents.consent.stepUp':
-    'Este assistente já está conectado e agora pede mais, porque tentou algo que precisa disso. Desligue o que não quiser permitir.',
+    'Este assistente já está conectado e agora pede mais. O que ele pediu está ligado: desligue o que não quiser permitir.',
   'agents.consent.minor': 'Contas de menores de idade não podem conectar assistentes.',
   'agents.consent.failed': 'Não deu para responder agora. Tente de novo.',
   'agents.consent.back': 'Ir para o app',

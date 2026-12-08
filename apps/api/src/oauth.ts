@@ -135,17 +135,19 @@ export function providerOptions(config: AgentConfig): OAuthOptions<Scope[]> {
   }
 }
 
-/** New clients from metadata documents: per address of the browser that brings them, and per host that serves them. */
-const metadataClientsPerAddressHour = 20
+/** Clients from metadata documents: new documents tried per address, clients made per host. */
+const metadataTriesPerAddressHour = 20
 const metadataClientsPerHostDay = 50
 
 /**
  * Whether to fetch a metadata document. A client made from one is created
- * by an anonymous `GET` of authorize, so new ones are bounded like
- * registrations: per address, and per host serving the documents (a host
- * spending its own budget shuts out nobody else; a real connector has one
- * document). Fetching again for a client already known is never counted.
- * Unused ones are swept with the rest (`oauth-http.ts`).
+ * by an anonymous `GET` of authorize, so new ones are bounded. Per address,
+ * the unknown documents it brings (a request with no address is not counted
+ * rather than sharing one budget). Per host, the clients made from its
+ * documents in the last day: rows only a valid document on that host can
+ * create, so nobody else can use up a real connector's budget. Fetching
+ * again for a client already known is never counted. Unused ones are swept
+ * with the rest (`oauth-http.ts`).
  */
 async function metadataClientAllowed(
   clientIdUrl: string,
@@ -155,16 +157,23 @@ async function metadataClientAllowed(
     clientIdUrl,
   ])
   if (known !== undefined) return true
-  const who = context.request === undefined ? 'unknown' : addressKey(context.request)
-  return (
-    (await overCount('metadata-client', who, metadataClientsPerAddressHour, 'hour')) === null &&
+  if (
+    context.request !== undefined &&
     (await overCount(
-      'metadata-client-host',
-      new URL(clientIdUrl).host,
-      metadataClientsPerHostDay,
-      'day',
-    )) === null
+      'metadata-client',
+      addressKey(context.request),
+      metadataTriesPerAddressHour,
+      'hour',
+    )) !== null
+  ) {
+    return false
+  }
+  const [made] = await database().query(
+    `SELECT count(*)::integer AS made FROM auth_oauth_client
+     WHERE starts_with(client_id, $1) AND created_at > now() - interval '1 day'`,
+    [`${new URL(clientIdUrl).origin}/`],
   )
+  return Number(made?.made ?? 0) < metadataClientsPerHostDay
 }
 
 /** The provider and its companions, for `auth.ts`. */
