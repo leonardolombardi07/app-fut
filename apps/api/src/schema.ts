@@ -40,8 +40,25 @@ export const storeMeta = pgTable(
     shape: integer().notNull().default(1),
     /* Set while an import loads this store, to that import's name: nothing else writes meanwhile. */
     importing: text(),
+    /*
+     * Which store serves (docs/backend.md, "Typed store"): `rows` (this file's
+     * generic rows) or `typed` (`typed-schema.ts`), set only by the move.
+     */
+    engine: text().notNull().default('rows'),
+    /* How far the typed tables have taken in `store_rows`: behind `seq` after the previous build wrote. */
+    typedSeq: bigint('typed_seq', { mode: 'number' }).notNull().default(0),
+    /* False from the first write that leaves `store_rows` behind (a later release): no going back then. */
+    rowsCurrent: boolean('rows_current').notNull().default(true),
+    /*
+     * Raised whenever the typed tables change outside a keyed write (a sync,
+     * the move, going back): every instance holding another drops what it read.
+     */
+    typedGeneration: integer('typed_generation').notNull().default(0),
   },
-  (table) => [check('store_meta_id_check', sql`${table.id} = 1`)],
+  (table) => [
+    check('store_meta_id_check', sql`${table.id} = 1`),
+    check('store_meta_engine_check', sql`${table.engine} IN ('rows', 'typed')`),
+  ],
 )
 
 /** A row that was removed stays, marked `gone`, so every instance learns of it. */
@@ -66,6 +83,10 @@ export const storeChanges = pgTable('store_changes', {
   origin: text(),
   resources: text().notNull(),
   at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /* The rows it changed, as JSON `[resource, key]` pairs: how the typed store catches up. Empty from the rows engine. */
+  keys: text(),
+  /* Whose rows it changed (`g:<group>`, `p:<player>`, ...): who is told. Empty from the rows engine: everyone is. */
+  scopes: text().array(),
 })
 
 /** Every command that was applied, as it arrived: who, when, and the ids the server made for it. */

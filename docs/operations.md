@@ -89,9 +89,19 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | `changeSeq`, `rowsChanged` | For a write that changed something: where the store moved to, and how many rows |
 | `dbMs`, `dbQueries` | Time spent in Postgres and the number of statements |
 | `lockWaitMs` | For a write: time waiting to be the only writer (this instance's queue and the database lock together) |
+| `engine` | Which store served: `rows` (`store_rows`) or `typed` (a table per resource). "Moving to the typed store" |
+| `scopes` | For a typed write: the scopes it held (`g:<group>`, `p:<player>`, `v:<venue>`; up to eight, spaces between) |
+| `lockWaitGlobalMs`, `lockWaitScopesMs`, `headWaitMs` | For a typed write: the wait for the shared lock (long only behind an operator change), for its scopes (behind other writes to the same group), and for the head (`store_meta`, the one point every write passes) |
+| `attempts`, `retried` | For a typed write: how many times it ran, and why it ran again: `scope` (it wrote outside what it held), `version` (a row changed meanwhile), `unique`, `deadlock`, `behind` |
+| `syncedRows` | Rows the typed tables took in from `store_rows` before answering (after an import, or writes by a build on `rows`) |
+| `reader` | For a list: `member:<groups>` (how many groups the person reads, with `READ_SCOPE=on`), `member` (unscoped, `READ_SCOPE` unset), `visitor` |
 | `vercelId` | Vercel's own request id (`x-vercel-id`), to find the same request in Vercel's request logs |
 | `commit`, `deployment`, `region`, `environment` | From `VERCEL_GIT_COMMIT_SHA` (else the build's commit), `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` (else `local`) |
 | `error` | For a 5xx or a store that failed: `name`, `message`, `stack`. Never the error object itself |
+
+A statement slower than 250 ms writes a line of its own: `event: db.slow`, `level: warn`, the
+request id, `ms` and the statement's first 80 characters (never its parameters). Waits for a lock
+show there too.
 
 Never in a line: request or response bodies, cookies, tokens, query strings, connection strings,
 IP addresses, names or anything a person typed (a refusal's message is kept in `store_events`
@@ -150,7 +160,10 @@ A prototype build (the default) reports nothing: there is no API.
 
 `GET /api/health` answers `{ status, store: { reachable, ms }, seq, epoch, migrations: { applied,
 expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writes, writable }, importing,
-forward, commit, deployment, region, environment }`. No secret is in it. Point an uptime check at its
+engine: { engine, seq, typedSeq, behind, rowsCurrent, sync? }, forward, commit, deployment, region, environment }`. No secret is in it.
+`engine` is `null` on a database migrated and not yet set up. When the typed tables are behind,
+health catches them up as any request would and says how it went (`engine.sync`: `{ ok, rows }`
+or `{ ok: false, error }`); `rows.writable` is false while they stay behind. Point an uptime check at its
 status code, through the web app's address: that one request proves both apps.
 
 The web app has no health of its own (it has no state). Every answer it passes on carries
@@ -262,6 +275,7 @@ into: ship the release that reads a new field first.
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |
 | After a rollback, writes answer 503 `outdated` | The release rolled back from had started writing a row shape the one before does not read. Roll forward (promote the newer deployment again), or fix forward | The guard refuses instead of stripping fields |
+| The typed store misbehaves (release N) | `backend.mjs move --back`: served from `store_rows` again at once; a rollback of the build works too | N keeps `store_rows` current on both engines ("Moving to the typed store") |
 | A row upgrade was wrong | A new upgrade forward; if rows were damaged, restore | Upgrades are commands in all but name: logged, in the feed |
 
 A rollback never touches the database. Vercel stops auto-assigning the production address
@@ -350,6 +364,77 @@ stops half way** (a lost connection, a crash), the store stays marked. Either ru
 command with the same file again: it picks up, since every piece is safe to send twice; or
 give it up with `node scripts/backend.mjs import --abandon`, which removes what was loaded
 and lets the store take writes again. A different file is refused until one of the two is done.
+
+## Moving to the typed store
+
+Release N (package 7, docs/backend.md "Typed store") serves from either of two stores, named in
+`store_meta.engine` and shown by health (`engine`) and every request line: `rows`, the one table
+`store_rows`, and `typed`, a table per resource. N keeps `store_rows` current on both, so going
+back loses nothing. A store set up empty (a preview, a local folder) starts on `typed`; an
+existing one stays on `rows` until moved. The move is one transaction under the write lock:
+nothing is written meanwhile (about half a second for 1,500 rows on PGlite, 2.8 s with the
+round trips from a laptop to Neon); writes wait, none is refused.
+
+With `APP_URL` and `ADMIN_TOKEN` set for the environment (`dev` first, a week before
+production):
+
+1. `node scripts/backend.mjs health --expect current --commit <N's commit>`: N is deployed,
+   migrated (`typed_store`, `typed_store_keys`, `command_id_unique`,
+   `open_championship_scopes`, `typed_generation`, `validate_typed_checks`) and writable.
+2. `node scripts/backend.mjs export --out before-move.ndjson`: the copy outside the database.
+3. `node scripts/backend.mjs store`: `engine rows`.
+4. `node scripts/backend.mjs move`. It answers `Moved at seq <n>: <rows> rows, digest <d>.`
+   A mismatch (`The copy did not match; nothing changed.`, with the resources whose counts
+   differ, exit 1) stores nothing: the store is still on `rows`; keep the output and stop. So
+   does a copy the database refuses (`The database refused the copy; nothing changed.`, with
+   the error code and the constraint, exit 1).
+5. `node scripts/backend.mjs verify`: `The same.` (both digests, one snapshot, and no row stored
+   under another scope than its body gives; any such are listed under `scopes`).
+6. Use the app; watch the request lines: `engine: typed`, `attempts` mostly 1, `retried`
+   rare, `lockWaitScopesMs` near 0 except for writes to one group at the same moment,
+   `db.slow` only where a write waited on a lock another held, never a `store.guardTimeout`
+   line (an instance's cache held past 15 s, `STORE_GUARD_TIMEOUT_MS`, by something other than
+   a load, a sync or a move: a bug, report it). Health: `engine.behind` 0.
+7. Run `verify` again after a day of writes: still `The same.` (the mirror kept up).
+
+Scoped reads are separate from the move: leave `READ_SCOPE` unset until the screens listed in
+`docs/backend.md` ("Typed store", "Reading") read another way. Turning it on (`READ_SCOPE=on`
+on the API project, then a redeploy) needs no data change and is undone by unsetting it; the
+request line then says `reader: member:<groups>` instead of `reader: member`.
+
+Going back while on N: `node scripts/backend.mjs move --back` (`Served from store_rows again.`),
+then `verify` shows the typed side as it was; `move` again later copies afresh. An Instant
+Rollback to the build before N needs nothing first: that build reads and writes `store_rows`
+only, and when N serves again its typed tables catch up by themselves (`syncedRows` on the first
+request, `engine.behind` back to 0); every other N instance then reads everything again (the
+sync raised `typed_generation`), so none serves what it read before.
+
+After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
+imported `seq`) until the first request, which takes the rows in; `verify` then says
+`The same.`.
+
+**When the typed tables cannot catch up.** Health shows `engine.sync` with `ok: false` and a
+message, `writable: false`; requests answer 503 `unavailable` ("The typed tables cannot catch
+up: ..."); the log has `store.syncFailed` with the same message, at most every 30 s per
+instance. It means a row in `store_rows` (written by the previous build, or imported) that the
+typed tables refuse; the message names the resource and the row's key. `store_rows` is current,
+so nothing is lost:
+
+1. `node scripts/backend.mjs move --back`: `Served from store_rows again.` The app works again
+   at once (every instance reads `engine` on its next request).
+2. Find the row named in the message (`backend.mjs export` and search for its key, or ask
+   whoever wrote it). Usually its parent is gone or a field breaks a check; fix it through the
+   app or a corrective row upgrade, never by editing the typed tables.
+3. `node scripts/backend.mjs move`. If the copy still fails it answers
+   `The database refused the copy; nothing changed.` with the code and the row (`app` when the
+   copy itself refused it); repeat step 2. Then `verify`: `The same.`
+
+A first request after a deploy loads every table (about 3 s for 60,000 rows from a laptop to
+Neon); requests that arrive meanwhile wait for it and are not refused.
+
+The point of no return is release N+1's first write: it stops writing `store_rows` and
+`move --back` answers that there is no going back. Do not ship N+1 before a week on `typed` in
+production with `verify` the same every day. After it, the way back is a restore.
 
 ## Previews
 

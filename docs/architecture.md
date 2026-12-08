@@ -159,7 +159,7 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; an online
 
 ## 10. The mock phase
 
-**What is true now (2026-12-07, docs/backend.md):** the mock is the default build. A build with `VITE_PROTOTYPE=0` starts no mock server: the app's own server answers the contract from Postgres, running the handlers of `@repo/mocks` one command at a time on a private copy and storing the difference (the interim store). Sign-in there is an operator-made link; there are no personas.
+**What is true now (2026-12-07, docs/backend.md):** the mock is the default build. A build with `VITE_PROTOTYPE=0` starts no mock server: the app's own server answers the contract from Postgres, running the handlers of `@repo/mocks` one command at a time on a private copy and storing the difference (the interim store). Sign-in there is an operator-made link; there are no personas. Since package 7 (2026-12-08, docs/backend.md "Typed store") that store is a table per resource with foreign keys, append-only histories and per-group locks (writes to different groups run at once), and lists, files and the change feed can be scoped by the actor (`apps/api/src/scope.ts`, built and proven, off until `READ_SCOPE=on` once nine screens read another way: docs/backend.md "Typed store", "Reading"); the generic `store_rows` is kept current beside it until release N+1.
 
 - **The UI only calls `@repo/api-client`.** Mock Service Worker handlers in `@repo/mocks` answer, including delays, errors and permission denials. The handlers validate input, enforce permissions and entry policies, and are idempotent on the command id.
 - **Fidelity is split on purpose:**
@@ -186,7 +186,7 @@ The backend is built from the contract, `@repo/domain` and this file; the fronte
 This list is a backend requirement list. Everything here is crude or missing in the mock and must be real in the API.
 
 - **Transactions and concurrency.** A command that fails half-way can leave partial writes; two admins editing one roster are not serialised beyond compare-and-set.
-- **Read scoping.** Every list returns every row to anyone; scoping is done by the screens. The API must scope every read by the actor. The sensitive cases, each a rule the API must apply:
+- **Read scoping.** Every list returns every row to anyone; scoping is done by the screens. The API must scope every read by the actor. **What is true now (2026-12-08):** the API can scope rows (`apps/api/src/scope.ts`), with `READ_SCOPE=on`; it ships off until the screens that list other groups' rows read another way (docs/backend.md "Typed store", "Reading"): a person lists their groups' rows, `ties` only with `ties.view`, the people and groups those rows name, the venue directory, bookings and open calls, their own availabilities (all of them with `call.manage` somewhere), invitations to them or to a roster they manage, and a file only when they see its row. The field-level rules below are still the screens' (a visible row is visible whole). The sensitive cases, each a rule the API must apply:
   - **Ties** between players: only to whoever has `ties.view`.
   - **The caixa**: ledger rows and attachments by `LedgerSettings.visibility` (own, the pot's spending, everything).
   - **Reviews**: a review's `reviewerId` (and its row, with `about`) only to its author and to `reviews.view` in its group; to the rest of the group only the projections (`reviewSummary`, `reviewTrend` without points of fewer than three reviewers); nothing outside the group; nothing about a minor to anyone but organizers.
@@ -645,7 +645,7 @@ Rejected: one `name` split on spaces; a club as a link to a team in the app.
 - The API serves fixed smaller squares (`photoWidths`: 64, 128, 256, 512) at `GET /api/v1/photos/{id}?w=`; any other `w` is refused, so the cache stays small. The real API derives them on upload or at its edge.
 - **A photo belongs to the player** (`Photo`, resource `photos`), uploaded at `PUT /api/v1/photos/{id}?playerId=` by someone allowed to edit the player; `addPlayers` checks a photo was uploaded for that very id. Set with `photo` on `addPlayers` or `updatePlayerDetails` (`null` removes). Photos are immutable, so URLs are cacheable forever.
 - **Never a minor's**: `mayHavePhoto` gates the editor and the API; `shownPhoto` gates display.
-- Read scoping is open: the API decides who may read a photo (likely anyone who may see the player), re-encodes uploads, and drops photos never set.
+- Read scoping: with `READ_SCOPE=on` the API serves a photo to whoever sees the player (`scope.ts`, 2026-12-08; off until the screens in docs/backend.md "Reading" move). Still open: re-encoding uploads and dropping photos never set.
 
 Rejected: photos as group attachments; any `w` the client likes; a thumbnail uploaded by the client.
 

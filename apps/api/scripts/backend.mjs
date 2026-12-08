@@ -38,6 +38,14 @@
  *   node scripts/backend.mjs epoch                    start a new timeline: straight after a restore,
  *                                                     before anything is sent again, and once more
  *                                                     when the replay is done
+ *   node scripts/backend.mjs store                    which store serves (rows or typed) and how far
+ *                                                     the typed tables have got
+ *   node scripts/backend.mjs verify                   compare what store_rows and the typed tables
+ *                                                     hold, by digest, in one snapshot
+ *   node scripts/backend.mjs move                     serve from the typed tables (copy, verify, switch:
+ *                                                     one transaction; a mismatch changes nothing)
+ *   node scripts/backend.mjs move --back              serve from store_rows again (only while it is
+ *                                                     kept current: this release)
  *
  * Finding out what happened (docs/operations.md):
  *
@@ -66,7 +74,7 @@ import { URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry', 'abandon', 'rebind'])
+const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -96,7 +104,7 @@ function stop(message) {
 
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | setup | person <first> [last] | people | link <playerId> | seed
-  export [--out <file>] | import <file> | upgrades | epoch
+  export [--out <file>] | import <file> | upgrades | epoch | store | verify | move [--back]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   find <code> | commands [filters] | events [filters]
 Filters: --around <time> [--window <min>] | --since <time> --until <time>, --person <name|id>,
@@ -625,6 +633,73 @@ if (action === 'health') {
 } else if (action === 'epoch') {
   const changed = await call('POST', 'epoch')
   console.log(`New epoch ${changed.epoch} at seq ${String(changed.seq)}.`)
+} else if (action === 'store') {
+  const state = await call('GET', 'store')
+  if (asJson) console.log(JSON.stringify(state, null, 2))
+  else {
+    console.log(`engine      ${state.engine}`)
+    console.log(`seq         ${String(state.seq)}`)
+    console.log(
+      `typed seq   ${String(state.typedSeq)}${state.behind > 0 ? ` (${String(state.behind)} behind)` : ''}`,
+    )
+    console.log(
+      `store_rows  ${state.rowsCurrent ? 'kept current (move --back is possible)' : 'no longer kept'}`,
+    )
+  }
+} else if (action === 'verify') {
+  const answer = await call('GET', 'store/verify')
+  if (asJson) console.log(JSON.stringify(answer, null, 2))
+  else {
+    console.log(
+      `engine ${answer.engine} at seq ${String(answer.seq)}, typed seq ${String(answer.typedSeq)}`,
+    )
+    console.log(`store_rows   ${answer.rows.digest}`)
+    console.log(`typed tables ${answer.typed.digest}`)
+    for (const name of answer.differ) {
+      console.log(
+        `differs  ${name}: ${String(answer.rows.counts[name] ?? 0)} in store_rows, ${String(answer.typed.counts[name] ?? 0)} typed`,
+      )
+    }
+    if (answer.scopes.count > 0) {
+      console.log(`scopes   ${String(answer.scopes.count)} rows stored under another scope than their body gives:`)
+      for (const line of answer.scopes.first) console.log(`  ${line}`)
+    }
+    console.log(answer.same ? 'The same.' : 'NOT the same.')
+  }
+  if (!answer.same) process.exitCode = 1
+} else if (action === 'move') {
+  if (options.get('back') === true) {
+    const answer = await call('POST', 'store/back')
+    if (answer.moved) console.log('Served from store_rows again.')
+    else if (answer.reason === 'already') console.log('Already served from store_rows.')
+    else stop('store_rows is no longer kept current: there is no going back in this release.')
+  } else {
+    const answer = await call('POST', 'store/move')
+    if (answer.moved) {
+      console.log(
+        `Moved at seq ${String(answer.seq)}: ${String(answer.rows)} rows, digest ${answer.digest}.`,
+      )
+    } else if (answer.reason === 'already') {
+      console.log('Already served from the typed tables.')
+    } else if (answer.reason === 'mismatch') {
+      console.error(
+        `The copy did not match; nothing changed.\nstore_rows   ${answer.rows.digest}\ntyped tables ${answer.typed.digest}`,
+      )
+      for (const name of Object.keys({ ...answer.rows.counts, ...answer.typed.counts }).sort()) {
+        if (answer.rows.counts[name] !== answer.typed.counts[name]) {
+          console.error(
+            `differs  ${name}: ${String(answer.rows.counts[name] ?? 0)} / ${String(answer.typed.counts[name] ?? 0)}`,
+          )
+        }
+      }
+      process.exitCode = 1
+    } else if (answer.reason === 'failed') {
+      console.error(
+        `The database refused the copy; nothing changed.\n${answer.failure.code}  ${answer.failure.message}`,
+      )
+      process.exitCode = 1
+    } else stop(`Not moved: ${answer.reason} (an import is loading, or the store is not set up).`)
+  }
 } else if (action === 'import') {
   await importAction(rest[0])
 } else if (action === 'replay') {

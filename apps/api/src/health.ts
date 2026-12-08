@@ -26,7 +26,11 @@ import { upgrades } from './upgrades'
  * Beside it: `upgrades.pending` (row upgrades of this build not yet run:
  * the build serves, the release is not finished) and `rows.writable` (false
  * when the store's rows are newer than this build reads, or while an import
- * is loading the store: it refuses writes), and `forward` (`caller.ts`):
+ * is loading the store: it refuses writes, or while the typed tables are
+ * behind and catching up fails), `engine` (`null` on a database migrated
+ * but not set up; else which store serves, how far behind the typed tables
+ * are, and, when they were behind, whether catching up worked), and
+ * `forward` (`caller.ts`):
  * `vouched` when the web app passed the request on with the right
  * `FORWARD_SECRET` and the visitor's address, `direct` when it did not come
  * through the web app; `refused` or `noAddress` mean every visitor shares
@@ -35,6 +39,9 @@ import { upgrades } from './upgrades'
 
 /** Longer than this and the store counts as unreachable. */
 const reachWithin = 3000
+
+/** How long health waits for the typed tables to catch up, as any request would. */
+const syncWithin = 10_000
 
 function json(status: number, body: unknown, cache: string): Response {
   return new Response(JSON.stringify(body), {
@@ -72,6 +79,20 @@ async function check(forward: Forward): Promise<Response> {
       db.query('SELECT seq, epoch, shape, importing FROM store_meta WHERE id = 1'),
     )
     const run = new Set(await within(reachWithin, upgradesRun(db)))
+    const { storeState, syncTyped } = await import('./typed-store')
+    /* A database migrated and not yet set up has no `store_meta` row: nothing serves yet, and health says so. */
+    let engine = head ? await within(reachWithin, storeState(db)) : null
+    /* Behind: catch up as any request would (a failing sync is tried at most every 30 s), and say how it went. */
+    let sync: { ok: true; rows: number } | { ok: false; error: string } | undefined
+    if (engine !== null && engine.engine === 'typed' && engine.behind > 0) {
+      try {
+        sync = { ok: true, rows: (await within(syncWithin, syncTyped())).rows }
+      } catch (error) {
+        sync = { ok: false, error: error instanceof Error ? error.message.slice(0, 200) : 'failed' }
+      }
+      engine = await within(reachWithin, storeState(db))
+    }
+    const caughtUp = engine === null || engine.behind === 0
     const stored = head ? whole(head, 'shape') : null
     /* An import that began and has not finished: nothing else writes until it does. */
     const importing = head ? textOrNull(head, 'importing') !== null : false
@@ -90,9 +111,11 @@ async function check(forward: Forward): Promise<Response> {
           stored,
           reads: rowShape.reads,
           writes: rowShape.writes,
-          writable: stored !== null && stored <= rowShape.reads && !importing,
+          writable: stored !== null && stored <= rowShape.reads && !importing && caughtUp,
         },
         importing,
+        /* Which store serves, and whether the typed tables have caught up with the last write. */
+        engine: engine === null ? null : { ...engine, ...(sync === undefined ? {} : { sync }) },
         ...build,
       },
       cache,

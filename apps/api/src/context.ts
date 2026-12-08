@@ -58,6 +58,21 @@ export type Facts = {
   /** A step of signing in, and the way in it went by (`email`, `google`, ...): never an address. */
   signIn?: 'asked' | 'succeeded' | 'failed'
   provider?: string
+  /** Which store served (docs/backend.md, "Typed store"). */
+  engine?: 'rows' | 'typed'
+  /** The scopes a write held (`*`: every write), or a reader saw. */
+  scopes?: readonly string[]
+  lockWaitGlobalMs?: number
+  lockWaitScopesMs?: number
+  /** Waiting for the head (`store_meta.seq`), the one point every typed write passes. */
+  headWaitMs?: number
+  /** How many times a write ran, and why it ran again (`version`, `scope`, `unique`, `deadlock`, `behind`). */
+  attempts?: number
+  retried?: string
+  /** Rows the typed tables took in from `store_rows` before answering. */
+  syncedRows?: number
+  /** Who read: `member` with how many groups, `visitor`, `operator`. */
+  reader?: string
 }
 
 export type RequestContext = {

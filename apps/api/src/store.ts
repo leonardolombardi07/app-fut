@@ -22,6 +22,7 @@ import { currentRequest, elapsed, note, noteLockWait } from './context'
 import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 import { type Upgrade } from './upgrades'
+import type * as TypedStoreModule from './typed-store'
 
 /*
  * The first real store: the contract's rows in Postgres, and the rules of
@@ -39,9 +40,9 @@ import { type Upgrade } from './upgrades'
 type Tables = Map<string, Map<string, unknown>>
 
 /** What the prototype kept beside its tables, stored here as rows of their own. */
-const processedTable = '_processed'
-const removedTable = '_removed'
-const deletedTable = '_deleted'
+export const processedTable = '_processed'
+export const removedTable = '_removed'
+export const deletedTable = '_deleted'
 
 /**
  * What this instance has read so far. It moves forward only through `catchUp`,
@@ -85,6 +86,17 @@ const cache = {
  */
 export const rowShape = { reads: 2, writes: 1 } as const
 
+/** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
+export class StoreUnavailable extends Error {
+  constructor(
+    readonly reason: 'guardTimeout' | 'syncFailing',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'StoreUnavailable'
+  }
+}
+
 /** Raised instead of writing while an import is loading this store (`transfer.ts`). */
 export class Importing extends Error {
   constructor() {
@@ -123,7 +135,7 @@ function tableOf<Value>(tables: Map<string, Map<string, Value>>, name: string): 
   return table
 }
 
-function isResource(name: string): name is ResourceName {
+export function isResource(name: string): name is ResourceName {
   return name in resources
 }
 
@@ -170,7 +182,7 @@ function dropCache(): void {
  */
 async function catchUp(db: Queryable): Promise<Head> {
   const records = await db.query(
-    `SELECT m.seq AS head, m.epoch, m.shape, m.importing,
+    `SELECT m.seq AS head, m.epoch, m.shape, m.importing, m.engine,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = $1::bigint) AS anchor,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c
              WHERE c.seq = (SELECT max(s.seq) FROM store_rows s)) AS top_anchor,
@@ -182,6 +194,8 @@ async function catchUp(db: Queryable): Promise<Head> {
   )
   const [first] = records
   if (!first) throw new Error('The store was not set up')
+  /* The typed engine serves (docs/backend.md, "Typed store"): this request is run there. */
+  if (text(first, 'engine') !== 'rows') throw new UseTyped()
   const head: Head = {
     seq: whole(first, 'head'),
     epoch: text(first, 'epoch'),
@@ -280,7 +294,7 @@ type Change = { resource: string; key: string; data: string | null }
  * A row as it is stored: parsed by its contract schema, so defaults are in and
  * what the contract does not know is out, exactly as a client will read it.
  */
-function stored(resource: string, row: unknown): string {
+export function stored(resource: string, row: unknown): string {
   if (!isResource(resource)) return JSON.stringify(row)
   const parsed = resources[resource].safeParse(row)
   if (!parsed.success) {
@@ -456,7 +470,7 @@ async function fileFrom(db: Queryable, id: string): Promise<StoredFile | undefin
 }
 
 /** Uploaded bytes, written in the same transaction as the row that names them. */
-function filesIn(db: Queryable): FileStore {
+export function filesIn(db: Queryable): FileStore {
   return {
     async put(id, file) {
       await db.query(
@@ -471,7 +485,7 @@ function filesIn(db: Queryable): FileStore {
 }
 
 /** Loaded on demand, like everywhere else the prototype's rules are used by value. */
-async function rules(): Promise<typeof Mocks> {
+export async function rules(): Promise<typeof Mocks> {
   return await import('@repo/mocks')
 }
 
@@ -489,7 +503,7 @@ export type Arrival = {
 }
 
 /** How a write differs from a command arriving now. */
-type WriteOptions = {
+export type WriteOptions = {
   /** The command, for the log. Uploads and the operator's changes have none. */
   arrival?: Arrival
   /** A row upgrade: skipped when recorded, recorded with its rows otherwise. */
@@ -514,7 +528,7 @@ type WriteOptions = {
 }
 
 /** What a write did. `seq` is 0 when nothing was stored. */
-type Written = {
+export type Written = {
   response: ApiResponse
   seq: number
   rows: number
@@ -532,7 +546,7 @@ type Written = {
  * Run `work` as the only writer, on a private copy, and store what it changed.
  * Anything but a 204 stores nothing.
  */
-async function write(
+async function rowsWrite(
   origin: string | null,
   options: WriteOptions,
   work: (
@@ -704,6 +718,51 @@ async function write(
   )
   if (stored.rows > 0) note({ changeSeq: stored.seq, rowsChanged: stored.rows })
   return { response, ...stored }
+}
+
+/** The rows engine met a store the typed engine serves. */
+class UseTyped extends Error {
+  constructor() {
+    super('The store is served by the typed engine')
+    this.name = 'UseTyped'
+  }
+}
+
+type TypedStore = typeof TypedStoreModule
+
+/** Which engine this instance last found serving: asked again whenever one meets the other. */
+let engine: 'rows' | 'typed' = 'rows'
+
+async function typedEngine(): Promise<TypedStore> {
+  return await import('./typed-store')
+}
+
+/**
+ * Run a write on the engine that serves (`store_meta.engine`): each engine
+ * reads it with the head and hands over when it meets the other, so a move
+ * or a move back is followed at once, by every instance.
+ */
+async function write(
+  origin: string | null,
+  options: WriteOptions,
+  work: (
+    backend: MockBackend,
+    db: Db,
+    publish: (names: readonly ResourceName[]) => void,
+  ) => ApiResponse | Promise<ApiResponse>,
+): Promise<Written> {
+  const typed = await typedEngine()
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      if (engine === 'typed') return await typed.typedWrite(origin, options, work)
+      return await rowsWrite(origin, options, work)
+    } catch (error) {
+      if (error instanceof UseTyped) engine = 'typed'
+      else if (error instanceof typed.EngineSwitched) engine = error.engine
+      else throw error
+    }
+  }
+  throw new Error('The store kept changing engines')
 }
 
 /** What asking for a command without applying it answers. */
@@ -887,8 +946,25 @@ export async function changeEpoch(): Promise<{ epoch: string; seq: number }> {
   )
 }
 
-/** Reads what is stored now. `seq` is how far this answer goes, for the change feed. */
+/** Reads what is stored now, from the engine that serves. `seq` is how far this answer goes. */
 export async function read<Result>(
+  work: (backend: MockBackend, db: Db) => Result,
+): Promise<{ result: Result; seq: number }> {
+  const typed = await typedEngine()
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      if (engine === 'typed') return await typed.typedRead(work)
+      return await rowsRead(work)
+    } catch (error) {
+      if (error instanceof UseTyped) engine = 'typed'
+      else if (error instanceof typed.EngineSwitched) engine = error.engine
+      else throw error
+    }
+  }
+  throw new Error('The store kept changing engines')
+}
+
+async function rowsRead<Result>(
   work: (backend: MockBackend, db: Db) => Result,
 ): Promise<{ result: Result; seq: number }> {
   const { createMockBackend } = await rules()
@@ -923,14 +999,29 @@ function names(encoded: string): ResourceName[] {
 export async function changesSince(
   since: number | undefined,
   origin: string | null,
+  /**
+   * The scopes the caller reads (`scope.ts`): a write only to other groups, or
+   * meant for other people (`to:`), is not told. A write of shared rows
+   * (people, venues), or one by the rows engine, which records no scopes, is
+   * told to everyone. `null`: everything.
+   */
+  groups: readonly string[] | null = null,
 ): Promise<{ seq: number; epoch: string; changed: ResourceName[] }> {
   const records = await database().query(
     `SELECT m.seq AS head, m.epoch, c.resources
      FROM store_meta m
      LEFT JOIN store_changes c
        ON c.seq > $1::bigint AND ($2::text IS NULL OR c.origin IS DISTINCT FROM $2::text)
+      AND ($3::text[] IS NULL OR c.scopes IS NULL
+           OR EXISTS (SELECT 1 FROM unnest(c.scopes) AS s(scope)
+                      WHERE (s.scope NOT LIKE 'g:%' AND s.scope NOT LIKE 'to:%')
+                         OR s.scope = ANY($3::text[])))
      WHERE m.id = 1`,
-    [since ?? Number.MAX_SAFE_INTEGER, origin],
+    [
+      since ?? Number.MAX_SAFE_INTEGER,
+      origin,
+      groups === null ? null : `{${groups.map((scope) => JSON.stringify(scope)).join(',')}}`,
+    ],
   )
   const [first] = records
   if (!first) throw new Error('The store was not set up')

@@ -59,7 +59,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   writes, each command run by the prototype's handler on a private copy and stored as a diff in one
   transaction, with a command log and a change feed. Correct for a few groups; replaced by typed
   tables, per-scope locks and scoped reads (architecture.md section 8) without changing the
-  contract. `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
+  contract: package 7, "Typed store" (scoped reads behind `READ_SCOPE=on`). `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
   `import` the way in (`transfer.ts`).
 - **Sign-in** (`auth.ts`, `account.ts`, `session.ts`): Better Auth in the same Postgres, its
   tables in `auth-schema.ts`. Ways in: a link by email, Google, and any OpenID Connect provider,
@@ -180,7 +180,8 @@ What package 8 decided on the way:
 | Seam | Today | Later |
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
-| `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
+| `execute` / `read` / `changesSince` in `store.ts` | two engines behind them (`store_meta.engine`): `rows` (`store_rows`) and `typed` (`typed-store.ts`, a table per resource), both running the prototype's handlers | `typed` only (release N+2); handlers per aggregate |
+| `scope.ts` (`readerOf`, `visibleTo`, `mayReadFile`, `feedScopes`) | who reads which rows, files and changes, with `READ_SCOPE=on` (off in release N) | the field-level rules of architecture.md section 10 |
 | `actorOf(request)` in `session.ts` | Better Auth session cookie; on `/api/mcp`, an agent's OAuth access token through `agentGrantOf` (`channel.ts`) | the same |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
@@ -287,7 +288,9 @@ run** where that matters.
    warm instances and open browsers learn of it, and recorded in `store_upgrades` in the same
    transaction, so it runs once. It is still written to be run twice without harm. Health
    lists the ones not yet run, and the release job does not promote while any is pending.
-4. **A migration file never changes once on `main`.** A mistake is a new file.
+4. **A migration file never changes once on `main`**, nor once any shared database (a preview,
+   `dev`, production) has applied it. A mistake is a new file. Before that, a file may be
+   rewritten only while every database that applied it is a throwaway that gets deleted.
 5. **Every pull request with a migration says how it is undone** (which later migration, or
    "restore") and passes the rehearsal below before review.
 6. **What cannot run in a transaction** (`CREATE INDEX CONCURRENTLY`) is a migration file of its
@@ -407,6 +410,297 @@ eaten by the shell: name the branch itself (`production@<time>`).
 - No database holds data worth keeping today (`production` was never set up, local folders are
   disposable), so there is no baseline to take: the first migration starts from nothing.
 
+## Typed store (package 7)
+
+Designed on 2026-12-08 before any code, from a measured run: the seed plus a month of two groups'
+peladas, money, ratings, a championship game, a venue and a booking (33 commands, 300 applied)
+through the handlers, every write logged with its owner. What it showed, and what the design rests
+on: no handler changes a row it was handed; append-only resources only ever get new rows; a command
+writes inside one group, except `addPlayers` and `updateMember` (the group and a person),
+`setContact` and `setPlayerCode` (a person) and `createVenue` and `requestBooking` (a venue).
+
+### What stays and what changes
+
+- **The handlers stay**, over the same `Db` seam, unchanged: `@repo/domain` stays pure and
+  `@repo/mocks` keeps serving the prototype. The API runs them on a copy-on-write view of what it
+  read (only the rows a handler puts or removes are copied) and stores the difference.
+- **Two engines behind `store.ts`'s exports** (`execute`, `read`, `preview`, `upload`, `operate`,
+  `runUpgrades`, `replay`, `changeEpoch`, `changesSince`): `rows`, today's code, untouched; and
+  `typed`, new (`typed-store.ts`). `store_meta.engine` says which one serves; each engine's head
+  query reads it, and a request that meets the other engine is run again by it.
+- **One table per resource** (39, named after the resources in snake_case: `players`,
+  `match_events`, ...). Every one has: `key` (the contract's `rowKey`, primary key), `scope`
+  (`g:<group>`, `p:<player>`, `v:<venue>`, `c:<club>`, and `k:<competition>` or `s:<series>` for
+  a championship or league with no group: whose it is, the lock and read key),
+  `group_id`, `version` (raised by every write), `gone`, and `body` (`jsonb`, the contract's row,
+  parsed by the contract's schema before every write). The tombstones of section 8 are columns
+  of the five things that can be deleted (`deleted_by`, `deleted_at` on `sessions`,
+  `competitions`, `groups`, `venues`, `team_drafts`), as architecture.md section 8 asks; removed
+  memberships are kept in `removed_memberships`; applied command ids in `processed_commands`.
+- **Columns where the database enforces something**, and only there, each a stored generated
+  column of `body` so it cannot drift from it: `group_id` (where the row says it), `session_id`,
+  `competition_id`, `match_id`, `player_id`, `venue_id`, `membership_id`, `media_id` where the
+  row has them; on `ledger` also `kind` and `amount` (`bigint` centavos). Rows that reach their
+  group through a parent (an event through its match) get `group_id` and `scope` from the store,
+  written by one function (`scopeOfRow`) and checked by `verify`.
+- **Constraints**: foreign keys from child to parent (`memberships` to `groups` and `players`,
+  `sessions` and `competitions` to `groups`, `attendances`, `teams`, `tallies` and session
+  `matches` to `sessions`, championship `matches`, `rulings` and `competition_log` to
+  `competitions`, `match_events` to `matches`, `ledger` and `attribute_changes` to `groups`,
+  `media_notes` to `media`, `venue_changes` and `bookings` to `venues`), all
+  `DEFERRABLE INITIALLY DEFERRED`, since a handler may put a child before its parent. Rows are
+  never deleted (a removal sets `gone`), so a foreign key never blocks a removal on `typed`;
+  but the move and an import copy only rows not removed, so **no key may point at a row that
+  can be removed**. Four resources are ever removed (`memberships`, kept apart in
+  `removed_memberships`; `nextMatches`, `teams`, `ties`), and only `attribute_changes` pointed
+  at one (its membership): it keys to its group instead (`typed_generation` migration).
+  Unique, among rows not `gone`: a person once per group (`memberships`), a person's answer
+  once per pelada (`attendances`), `players.code`, `sessions.slug`, `competitions.slug`. The
+  address rule is wider than those indexes (case aside, across peladas and championships,
+  former addresses included): it is kept by a lock, below. Checks: `ledger.amount`
+  above zero, and absent exactly on a reversal. Each one is checked against the data by the move
+  below; one the data breaks is dropped from the release and named in Status, never loosened in
+  the code.
+- **Append-only in the database**: a trigger refuses `UPDATE` and `DELETE` on `match_events`,
+  `tallies`, `ledger`, `attribute_changes`, `rulings`, `competition_log`, `overrides` and
+  `store_commands`. The one way through is `SET LOCAL app.rewrite = '<why>'` in the same
+  transaction, used only by row upgrades (rule 3), the move and corrective migrations, and
+  written into the log line of the write.
+- **What stays JSON, and why**: everything else in a row (lineups, settings, stages, splits).
+  The contract changes every week, and its rows already have their own discipline (row shapes,
+  rule 2, upgrades, rule 3); a column for every field would turn each contract change into DDL
+  that rewrites tables. The cost, named: a field promoted to a column later is a migration that
+  adds a stored generated column, which rewrites its table under a lock; on a large table it is
+  instead a plain column, a backfill in batches, and a `NOT VALID` check validated apart. This
+  departs from the brief's "columns, JSON as the exception" and from architecture.md section 8
+  ("not from the mock store's layout") in degree: the owner confirms it below.
+- **Money** stays integer centavos everywhere: the contract's `Centavos` is parsed on every write,
+  and the ledger's `amount` is a `bigint` column the database checks.
+
+### Locks: per scope, and versions as the guarantee
+
+- Every typed write takes the old global lock (`writeLock`) **shared**, then the advisory lock of
+  each scope it writes, **exclusive**, sorted, in the two-integer form (`1`, a 32-bit hash of the
+  scope), so a scope never collides with the global lock. The `rows` engine, the move, row upgrades,
+  the epoch and imports take the global lock exclusive, so they exclude every typed write and each
+  other, and a mixed deploy (the previous build still writing) stays serial.
+- **The scopes are guessed, then checked.** The guess is the group or venue of every row the
+  input names by id (a membership, a pelada, a match: whatever its ids are); people it names are
+  left out, since a payer or a scorer is only named, and locking them would make one organizer's
+  writes to two groups wait on each other (a command that does write a person runs again with
+  them, as below); after the handler ran, every row it
+  writes has its scope, and if one is not held the transaction rolls back and runs again holding
+  both. Locks are never upgraded in place. A third attempt takes the global lock exclusive.
+- **Deadlocks** cannot come from the advisory locks (one order: global, then scopes sorted) and
+  row locks are taken in one order too (rows written sorted by table and key). Postgres's own
+  detection (`40P01`) is still answered by running the command again.
+- **Versions are the guarantee, locks the fairness.** A row is written only if its `version` is
+  the one the handler read (`UPDATE ... WHERE key = $ AND version = $`; an insert only if the key
+  is free). A row someone else changed meanwhile rolls the command back and runs it again from the
+  new rows. So a wrong guess or a row read outside the held scopes cannot lose a write; what spans
+  groups is a unique constraint (a code, a person once per group, a command id) or, for an
+  address, one lock every address write holds (`a:addresses`): a write that adds a pelada or a
+  championship or changes an address takes it (guessed from a `slug` in the input, else found
+  after the run and run again), so two such writes never overlap and the second's check sees
+  the first. The per-table unique indexes on `slug` stay as a backstop.
+- **The head is taken last.** `store_meta.seq` (the change feed's cursor) is raised by one
+  `UPDATE` as the last statements before commit, so two groups wait on each other only for that
+  tail (the row lock on `store_meta` until commit), never for a handler. Commits therefore happen
+  in `seq` order, which `seq > cursor` needs. A sequence was rejected: it hands out numbers in
+  start order, not commit order, and a reader would skip a slower write.
+- **Idempotency in the database**: `processed_commands` has the command id as its key, and a
+  unique index on `store_commands.command_id` (built `CONCURRENTLY`, rule 6). Two instances that
+  both think a command id is new: one stores, the other's insert fails, runs again, sees it
+  applied and answers 204 without a second effect.
+- Within one instance, the cache is guarded only while it catches up and while a handler runs
+  (synchronous), not while waiting for locks or writing, so one instance runs writes to two
+  groups at once. Catching up applies a row only if its `version` is newer than the one held.
+- **One order: a connection, then the guard.** Every path (writes, reads, the sync, the move)
+  opens its transaction first and only then waits for the cache's guard; none asks for a
+  connection while holding the guard. The other order hung an instance for good once every
+  connection was held by a write waiting for the guard (one on PGlite, five with the pool at
+  five). A wait for the guard over 15 s (`STORE_GUARD_TIMEOUT_MS`) fails the request with 503
+  `unavailable` and `store.guardTimeout` logged, instead of hanging every later request.
+- **Long work does not count against that wait.** Loading every table (a cold instance), the
+  sync and the move mark themselves as long work: on the same instance, a request that arrives
+  once it has started waits for it *before* taking a connection, and a guard wait that began
+  earlier (requests that arrived together with the first, each already holding a connection)
+  keeps waiting instead of timing out. So a first request after a deploy waits for the load
+  (about 3 s from a laptop to Neon, mostly round trips; Status stage 6) and is never refused
+  for it, with the guard at 1 s too; only a holder that is not long work (a handler, a
+  catch-up of a few rows) stuck past the limit answers 503. Other instances do not know of
+  another's long work: during a move their writes wait for the global lock holding a
+  connection each, for as long as the move takes (2.2 s on Neon for the seed).
+- **Changes outside a keyed write raise a generation.** The sync, the move and `move --back`
+  rewrite the typed tables without a change row naming the keys, and the move numbers every row
+  from version 1 again. Each raises `store_meta.typed_generation`; an instance whose cache was
+  filled under another generation drops it and reads everything again, and so does one that
+  meets a change row with no keys (the previous build's). Numbering from 1 again is safe only
+  because every build that serves typed tables also reads the generation: no build without it
+  ever served a shared database (the typed migrations were applied only by throwaways, Status
+  stage 6), so no instance anywhere holds a cache from before one. Without it, a warm instance served
+  rows from before a sync and refused writes to them (500), and after move, back and move
+  again its stale version 1 passed the version check and overwrote a newer row (proven, Status
+  stage 5).
+
+### Reading
+
+- **Each instance still holds every row**, caught up per request. The typed engine catches up
+  through the change feed: `store_changes.keys` lists the rows each write changed, and only those
+  are read again; a cold instance loads every table without reading the feed. Holding everything is this release's ceiling (memory grows with the data); the
+  way past it is to load per scope, which needs each command to say what it reads, a contract
+  change of its own (named in "for the owner to confirm").
+- **Scoped reads, in one place** (`scope.ts`), applied to every list (`GET /api/v1/{resource}`),
+  every file (`GET files|photos|media/{id}`), and the change feed, for both engines:
+  - **Off in release N, behind `READ_SCOPE=on`.** Lists, files and the change feed are scoped
+    only when the API runs with `READ_SCOPE=on`; unset, they answer as before (every row to any
+    signed-in person) and the request line says `reader: member`. The rules are built and proven
+    (Status, stage 4), but nine web screens still read rows outside the caller's groups through
+    the lists and would go blank: the network feed (`descobrir`), goalkeeper offers
+    (`goleiro`), a public championship opened by a signed-in non-member (`/c/$address`: the
+    public header is sent only when signed out), the invite link (`/i/$inviteId`: `invites` are
+    the group's), network cards, finding a person by code (`people.ts`), a venue's agenda and
+    activity, and a career after leaving a group. Each moves to a named query or a read by id;
+    then `READ_SCOPE=on` in every environment, and the switch goes in a later release.
+  - a **signed-in person** sees the rows of the groups they are a member of (`ties` only with
+    `ties.view` there); `players` and `groups` that a row they see names (teammates, removed
+    members of past matches, an opponent, the group of an open call or of an invitation to
+    them), themselves, and the photos of the players they see; the venue directory (`venues`,
+    `venueChanges`, `clubs`, `venueMedia`), `bookings` and `openCalls`, as before, because
+    the agenda and the network need other groups' rows; `availabilities` only their own, or all
+    if they may manage calls somewhere; `groupInvitations` their own, or their group's if they
+    manage its roster; a file only if they see its row;
+  - an **open championship or league** (no group: scope `k:<competition>` or `s:<series>`) is
+    every signed-in person's, as its public page is a visitor's;
+  - a **visitor** sees what `publicRows` gives one public championship, as before;
+  - the **operator** reads everything, through `/api/admin` only.
+  - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
+  - The change feed tells a person only of writes to their groups or to rows others read
+    (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
+    people outside the group read, and `to:<player>` for a `groupInvitations` or `memberships`
+    row, told to that person only, so the invitee and the member hear of it). A removal is told to the same audience as
+    the row had before it went: deleting a group tells everyone (`*`, its former members included; names of resources only), removing
+    a member tells that person, though they are no longer in the group. Every scope
+    but a group's and a `to:` is told to everyone, by resource name only. A write by the previous build has
+    none and is told to everyone.
+  - Left for later (field-level rules of architecture.md section 10, today enforced by screens
+    only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
+    to its owner only, ballots, the caixa's `visibility`, booking prices and notes, call
+    applications. Each is a rule on a row already visible, added in `scope.ts`.
+
+### Moving the data, and going back
+
+The data model's source of truth through this release stays `store_rows`, so that the previous
+build keeps working at every step:
+
+1. **Release N** (this package) migrates only by adding: the typed tables, `store_meta.engine`
+   (`rows`), `typed_seq` and `rows_current`, `store_changes.keys` and `scopes`, and the
+   unique index. The previous build ignores all of it. N serves on `rows` exactly as before.
+2. **The move** (`backend.mjs move`, `POST /api/admin/store/move`): under the global lock,
+   empties the typed tables, copies every row of `store_rows` into them through the same
+   function the catch-up loads with (`ingest` in `typed-store.ts`), compares a digest of both
+   sides (the contract's row with sorted keys, over every resource, the processed ids, removed
+   memberships and tombstones), and only if they match sets `engine = typed` and
+   `typed_seq = seq`, in one transaction. A mismatch stores nothing and answers both digests
+   with the counts per resource; a copy that fails for any other reason stores nothing and
+   answers `reason: failed` with what failed and which row: the SQLSTATE and constraint when
+   the database refused it (a key, a check), `code: app` when the copy did (a row whose parent
+   is not there: `attendances orphan: No group for sessions session-nowhere`). The export taken just before is the copy outside the database. In-database
+   rather than through an export file, because a copy in one transaction cannot be half done
+   and needs no second database or address change; the file is the fallback.
+3. **While on `typed`**, every write also writes `store_rows` exactly as the `rows` engine
+   would (rows, the processed ids, removed memberships and tombstones, `store_changes.resources`
+   in its old form), in the same transaction. So `move --back` (`engine = rows`) is always
+   safe in N, and so is an Instant Rollback to the previous build, which reads and writes
+   `store_rows` only.
+4. **Writes the typed tables missed** (the previous build serving during a deploy or after a
+   rollback raises `seq` without raising `typed_seq`) are found by the typed engine at its next
+   catch-up: it takes the global lock exclusive and applies the rows of `store_rows` written
+   after `typed_seq` (removals included), with no operator step. Health shows the gap. A sync
+   that fails (a row the typed tables refuse) is not tried again by every request: for 30 s
+   at the same `seq` an instance answers 503 `unavailable` without asking for the lock, logs
+   `store.syncFailed` once per try with the row that failed, and health shows `engine.sync`
+   with `ok: false` and the message. The runbook says what the operator does
+   (operations.md, "Moving to the typed store").
+5. **Release N+1** stops writing `store_rows` (the typed tables become the truth), sets
+   `rows_current = false` at its first write (N refuses `move --back` from then on), and takes
+   the row shape up (`writes: 2`, with N's `reads: 2`) so the build before N refuses writes
+   instead of writing to a store it no longer sees. Its previous build is N, which works on
+   `typed`. **The point of no return is N+1's first write**: before it, `move --back` and a
+   rollback to the previous build lose nothing; after it, the way back is a restore.
+6. **Release N+2** drops `store_rows`, the `rows` engine, the mirror and `typed_seq`, and makes
+   the import load the typed tables directly.
+
+The export keeps format 2 and, in N, keeps reading `store_rows`, which N keeps current on
+either engine; the import keeps loading `store_rows`, and the typed tables take the imported
+rows in at the next request (step 4). So old exports import, and a restore into an empty store
+set up on `typed` gives the same digest (proven, see Status). N+2 moves both onto the typed
+tables. `backend.mjs verify` compares both sides in one snapshot and checks that every row's
+`scope` is the one its body gives now (`group_id` follows `scope` by the tables' checks);
+`backend.mjs store` shows the engine and the gap.
+
+### What later releases remove (written down by package 7)
+
+Nothing of the generic store is removed in N: `store_rows` is the truth until N+1's first write,
+and the previous build reads only it. Exactly this goes later:
+
+- **N+1** (after at least a week on `typed` everywhere): the mirror in `typedWrite` (the
+  `INSERT INTO store_rows` and the `_processed`, `_removed`, `_deleted` rows it writes), and
+  with it `move --back` (`moveBack`, `POST /api/admin/store/back`); its first write sets
+  `rows_current = false`; `rowShape.writes` rises above what the build before N reads (main
+  has since taken `reads: 2` for usual days, so N+1 writes at least 2 and reads what N writes); the export's `rows`
+  part and the import read and write the typed tables (`ingest`), and `verify` compares the
+  export instead of `store_rows`.
+- **N+2**: the `rows` engine in `store.ts` (`rowsWrite`, `rowsRead`, its `catchUp`, `dbOver`,
+  the `UseTyped` switch and the dispatch), `syncTyped` and the behind detection,
+  `rowsDigest`, `moveToTyped`, `store_meta.engine`, `typed_seq` and `rows_current`, and, by a
+  contracting migration, the tables `store_rows` and the column `store_changes.resources`
+  (replaced by `keys`).
+
+### Seen from outside
+
+- **Paths, contract and wire format** do not change; the row shape stays 1.
+- **Health** adds `engine`: the engine, `seq`, `typedSeq`, the gap (`behind`), and whether
+  `store_rows` is still current (`rowsCurrent`); `current`, pending upgrades and writability mean what they meant.
+- **Every command's line** adds the scopes it held, the lock wait (global and scopes), the wait
+  for the head, the attempts and why one was run again (`version`, `scope`, `unique`,
+  `deadlock`); a query's line adds the reader's kind and how many groups it saw; a statement
+  over 250 ms writes a `warn` line with its first words and duration.
+- **Previews and local folders** set up empty start on `typed`.
+
+### Considered and rejected
+
+- **Rewriting the handlers per aggregate on SQL**: 5,800 lines of rules to write twice, and the
+  prototype would no longer run the API's rules. Later, per command, behind the same seam.
+- **A column for every field**: see "What stays JSON".
+- **Loading only a scope's rows per command now**: handlers scan whole tables; which rows each
+  reads is not declared, and a missing row is a wrong answer, not an error.
+- **`SERIALIZABLE` isolation**: the handlers read from memory, not from the transaction, so
+  Postgres could not see the reads it would have to check.
+- **A sequence for `seq`**, **a lock per championship** (a championship belongs to a group and
+  is written with it), **row-level security** (architecture.md section 8 rejects it for clients;
+  the API is the one door), **pgroll** and **Atlas** (as before).
+
+### For the owner to confirm
+
+1. Body-first tables: columns only where the database enforces something; the rest JSON.
+2. The move in the database, with the export as the copy outside, instead of through a file.
+3. Each instance still holds every row this release; per-scope loading is a later package that
+   needs commands to declare what they read.
+4. The field-level read rules listed under "Reading" stay with the screens for now.
+5. The point of no return is N+1's first write; N+1 should not ship before a week on `typed`.
+6. Scoped reads ship off (`READ_SCOPE`), until the nine screens listed under "Reading" read
+   another way; turning them on before that blanks those screens.
+7. A store set up empty (`backend.mjs setup` on a new preview or production database) starts on
+   `typed`, with nothing to move.
+8. The lock guess leaves people (`p:`) out, so one person's writes to two groups do not queue;
+   a write that does change a person is caught by the check after the run and run again with
+   that scope held.
+9. `search` cuts its list before sorting it, so on either engine which matches it returns past
+   its limit depends on load order. The fix is in `@repo/mocks` `queries.ts` (sort, then cut).
+10. The Neon proof used a fresh database on a child branch of `dev` with the seed, not `dev`'s
+    own data: the move of real data is first run on `dev` (`docs/operations.md`).
+
 ## Agents
 
 The app may be used through a model (a Claude or ChatGPT connector, a chat of our own) instead of
@@ -433,7 +727,7 @@ through the agent channel.
   which opens the public championship. Accepted: everything it returns is inside the whitelist
   that championship's public page shows anyway. The queries' scoping is the design, not yet a
   boundary: the resource lists (`GET /api/v1/{resource}`) still answer every row to any signed-in
-  caller (package 1's known limit, until package 7). REST:
+  caller unless the API runs with `READ_SCOPE=on` (package 7, "Typed store", "Reading"). REST:
   `POST /api/v1/queries/{name}` with `{ input }`, or `GET` with `?input=<json>`; the typed client
   is `createQueryClient` (apart from `createApiClient`, so the app does not load the schemas).
 - **Dry run.** `POST /api/v1/commands/{name}?dryRun=1` runs the command under the same lock and
@@ -668,6 +962,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
 | `ADMIN_TOKEN` | API, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
 | `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
+| `READ_SCOPE` | API | `on` scopes lists, files and the change feed to what the person may see ("Typed store", "Reading"). Unset = every row to any signed-in person, as before package 7. Off until the screens listed there read another way. |
+| `STORE_GUARD_TIMEOUT_MS` | API | How long a request waits for an instance's cache before answering 503 `unavailable` (`store.guardTimeout`). Unset = 15000. Time spent waiting for long work (a cold load, a sync, a move) does not count. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `AUTH_SECRET` | API | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
 | `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, it is the OAuth issuer for agents (`AUTH_URL/api/auth`), its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
@@ -1671,6 +1967,196 @@ database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
       client-only matches, by the router's code); a real metadata document (private addresses
       are refused, so the new gate has not been hit); the `oauth.registrations` line (600 an
       hour); an import whose client's owner comes in a later page; Neon.
+
+- 2026-12-08: **package 7, stage 1** (branch `claude/backend-typed-store-cc6ebd`, not merged):
+  the design ("Typed store") and its tables. Migrations `typed_store` (39 resource tables,
+  `removed_memberships`, `processed_commands`; `store_meta.engine`, `typed_seq`,
+  `rows_current`; `store_changes.keys`, `scopes`), `typed_store_keys` (18 deferred foreign
+  keys, the append-only triggers on seven histories and `store_commands`) and
+  `command_id_unique` (no transaction, `CONCURRENTLY`). All only add; nothing reads or writes
+  them yet, so the running build is unchanged. Applied on PGlite; `drizzle-kit check` and the
+  shape check pass. Next: the typed engine behind `store.ts`.
+
+- 2026-12-08: **package 7, stage 2**: the typed engine (`typed-store.ts`) behind `store.ts`
+  (`write` and `read` dispatch on `store_meta.engine`), scoped reads (`scope.ts`: lists, files,
+  the change feed), the operator's `store`, `verify`, `move` and `move --back`
+  (`backend.mjs`, `/api/admin/store*`), health's `engine` block, the request line's `engine`,
+  `scopes`, lock and head waits, `attempts`, `retried`, `syncedRows`, `reader`, and a
+  `db.slow` line for any statement over 250 ms; `postgres` `max` 2 to 5. A store set up empty
+  starts typed. Proven on PGlite with a scripted season (scratch, not kept): the seed and 162
+  commands on `rows`, the move (1,605 rows, 0.4 s, digests equal), 94 more on `typed`, back
+  and forth again. Every list and named query of six people (the organizer, two members, a guest,
+  a member of the other group only, a stranger) is the same item for item on both
+  engines; ten answers that never sorted (`search`, `groupTies`, `groupOverview`'s
+  championships, `playerProfile`'s groups) come in another order, as they already could on
+  `rows` (it loads with no order). A stranger and another group's member see no row of the
+  group, no overview, no file (404), and the change feed names them only shared resources
+  (`memberships`, `players`, `venues`, `venueChanges`, changed by their own or shared writes); a visitor reads nothing
+  without a public championship. A command id sent twice is applied once. An export taken
+  on `rows` and one taken on `typed` each import into a fresh store with the same digest.
+  Typed writes: 8 of 96 ran twice (a new row's scope cannot be guessed before), p50 6 ms.
+  Not yet: the concurrency proof on Neon, the runbook, removing anything.
+
+- 2026-12-08: **package 7, stage 3, proven on Neon**: a child branch of `dev`
+  (`p7-typed-store-proof`, a role and a database of its own on it, deleted afterwards; `dev`
+  and `production` untouched), the nine migrations applied by `migrate.mjs`, the seed, the
+  proof server on a laptop in Rio (so every statement pays a round trip to `sa-east-1`;
+  `gru1` sits next to Neon). Payments (`registerPayment`), `rows` then `typed` after `move`
+  (1,453 rows, 2.8 s from the laptop, `verify` the same before and after):
+
+  | | `rows` | `typed` |
+  | --- | --- | --- |
+  | one write alone, p50 / p95 | 166 / 193 ms (6 statements) | 243 / 287 ms (10 statements) |
+  | 20 at once, 10 per group: wall time | 2,756 ms | 2,079 ms |
+  | 20 at once, one group: wall time | 3,101 ms | 4,075 ms |
+  | a group's lock held 3 s: a write to the other group / to it | - | 248 ms / 3,145 ms |
+  | one command id sent 8 times at once | 1 applied, 8 answered 204 | 1 applied, 8 answered 204 |
+
+  Different groups no longer wait on each other; one group stays serial, and on `typed` each
+  write costs four more round trips (the locks, the keyed catch-up, the mirror kept for going
+  back), which next to Neon is about 4 ms. A first measurement locked every person an input
+  named (`p:<player>`), so one organizer's writes to two groups would have queued: the guess now
+  leaves people out (stage 2's PGlite proof was run again after it, the same). Plans of the
+  hot reads (`EXPLAIN ANALYZE`, 164 changes, 250 events, 238 ledger rows): the catch-up's head
+  and feed use `store_changes_pkey` (0.14 ms), rows named by the feed `ledger_pkey`
+  (0.07 ms), a member's change feed the same index with the scope filter (0.08 ms), a cold
+  instance a sequential scan per table (0.28 ms for `match_events`). `db.slow` lines appeared
+  only for statements that waited on a held lock and for the first migration check. Not
+  proven: many instances at once (one server ran), a deploy that overlaps a build on `rows`
+  in a real environment (the catch-up from `store_rows` was proven only after an import).
+
+- 2026-12-08: **package 7, stage 4, open championships and the read switch**: a championship or
+  league created without a group (`createCompetition` with no `groupId`) had no scope, so on
+  `typed` it answered 500; it now has its own (`k:<competition>`, `s:<series>`, migration
+  `open_championship_scopes` rewrites the nine scope checks) and every signed-in person sees it.
+  `import --abandon` may now delete `store_commands` while an import is in progress (the
+  append-only trigger refused it). Scoped reads ship off, behind `READ_SCOPE=on` ("Typed store",
+  "Reading", for the nine screens that need another read first). The PGlite proofs were run
+  again on the ten migrations, with `READ_SCOPE=on`: every list and named query the same on
+  both engines (order aside), the refusals as in stage 2, a command id sent twice applied once;
+  a pre-N build writing 93 commands while the store is on `typed`, then N catching up 180 rows
+  and `verify` the same; on a store set up empty: `typed`, the seed, an upload (the organizer
+  reads it, a stranger gets 404), an open championship (seen by its creator and by others,
+  `verify` the same), a dry run storing nothing, an agent's money command refused without its
+  confirmation and applied once with it, and a visitor reading the same on both engines; an
+  import stopped half way, abandoned, and run again to the same digest. An open championship's
+  log row is written under `k:` and read by others; its games cannot be operated at all (the
+  handlers refuse with 403, "This competition has no organizer"), so no game, event or ruling
+  under `k:` has been written. With `READ_SCOPE` unset, the same season reads every row for
+  every person, as before, and both engines still agree. Not rerun on Neon: the tenth migration
+  and the trigger change ran on PGlite only. `typed_store_keys` was edited in place after stage
+  1, safe only because no kept database applied it.
+
+- 2026-12-08: **package 7, stage 5, after review**: an outside review (by reading) of stages 1-4
+  found three critical faults; each was reproduced first, then fixed and run again. The
+  reproduction loads the API twice into one process over one PGlite (two instances with their
+  own caches; scratch, not kept):
+  - *Stale caches after a sync or a move.* The previous build's write, then instance A's sync:
+    instance B still served the old player and its write to that player answered 500. Move,
+    back, a write on `rows`, move again: B's write passed the version check on its stale
+    version 1 and the write between was lost. Fixed by `store_meta.typed_generation` (raised by
+    the sync, the move and `move --back`; an instance under another generation, or meeting a
+    change row with no keys, reads everything again). Run again: B sees the sync and its write
+    lands; nothing is lost; `verify` the same.
+  - *A removed member with attribute changes.* The move failed at commit on
+    `attribute_changes_membership_id_fk` with an opaque 500, and after an import onto empty
+    typed tables every request answered 500. Of the four resources ever removed, only
+    memberships had a key pointing at them; `attribute_changes` now keys to its group. A move
+    the database refuses answers `reason: failed` with the code and constraint (stage 6: any
+    failure, with the row; shown here with a
+    session whose group is not there: `23503 sessions_group_id_fk`, still on `rows`). Run
+    again: the move succeeds and reads after the import answer 200.
+  - *A self-deadlock.* One write and one read at once hung on the second try (PGlite, one
+    connection). Every path now takes a connection, then the cache's guard; a guard held past
+    15 s fails with `store.guardTimeout`. Run again: ten pairs, none hung.
+  - Also fixed: the change feed tells readers outside a row's group of writes (`*` for
+    `groups` and `openCalls`, `p:<invitee>` for an invitation: proven, the invitee is told;
+    removals were still told to the row's own group only, fixed in stage 6); a cold
+    instance no longer joins the whole feed; who is in the reader's groups is worked out once
+    per request; addresses are kept by the `a:addresses` lock (both groups' address writes held
+    it; a taken address is refused 409 across instances); `verify` checks every row's scope;
+    the nine rewritten scope checks and the engine check are added `NOT VALID` and validated
+    in `validate_typed_checks`; health catches the typed tables up when behind and says
+    whether that worked (proven: `sync: { ok: true, rows: 2 }`, writable), and is false on
+    `writable` while they stay behind.
+  - Judged otherwise: health on a database migrated but not set up did not answer 503 (the
+    first migration inserts the `store_meta` row; `engine: null` is now handled anyway);
+    `namedIds` was already worked out at most once per request (a per-instance index kept
+    across requests is left for when lists are scoped by default); a second move still numbers
+    rows from 1, which is harmless now that every cache filled before it is dropped before use
+    (a write catches up only after the global lock, which the move holds alone) and because no
+    build without the generation ever served a shared database (stage 6).
+  - The stage 4 PGlite proofs ran again on these twelve migrations, all as before. **Never
+    run with more than one instance on real Postgres**: the two instances shared one PGlite
+    connection, so their transactions never overlapped; the pool-of-five deadlock, a real
+    address race, the guard timeout and two Node processes on one database are unproven, and
+    the Neon numbers are still stage 3's.
+
+- 2026-12-08: **package 7, stage 6, second review** (of `52b83fe`): six findings, each checked
+  first; all six held and are fixed. Then the first run with **two API processes on one real
+  Postgres** (a Neon child branch of `dev`, deleted afterwards; the processes on a laptop, so
+  every statement pays a round trip to São Paulo).
+  1. *Removals told to the wrong readers.* A tombstone took only the row's own scopes, so a
+     removed member and outsiders who read a deleted group never heard. Tombstones now take
+     the same audience as puts (`audienceOf`: `*` for `groups` and `openCalls`, `to:<player>`
+     for `groupInvitations` and `memberships`). A person was named `p:` in stage 5, but `p:` is
+     a row's scope and told to everyone, so every membership write anywhere reached every
+     reader; `to:` is told only to that person (`feedScopes`). Proven (twins on PGlite): the
+     removed member is told `memberships` and an outsider of that group nothing; the invitee
+     is told; after a group is deleted, a former member and an outsider are told.
+  2. *The guard timeout against long work.* A cold load or a move longer than 15 s would have
+     failed every request queued behind it, each holding a connection. Long work (the load, the
+     sync, the move) now makes later requests wait before taking a connection, and a guard wait
+     re-arms while long work runs. Cold load measured on Neon with the seed's bulkiest tables
+     copied 60 times (about 60,000 typed rows, 37 MB): six first requests at once on a fresh
+     process all answered (200 200 200 204 200 200) in 2.8-3.8 s; one first read on the other
+     process 2.7-3.0 s; the next read 150-160 ms. With the guard at 1 s, the same: no 503. The
+     split, from the request line: 44 statements, 2.1 s of database time of 2.7 s, with a round
+     trip near 45 ms (health's 4 statements took 183 ms); so most of it is round trips, which
+     the seed's size would pay too (no 1x run was timed), and about 0.6 s is taking the rows
+     in. A first request after a deploy on a store that size waits about 3 s from a laptop
+     (from Vercel, next to the database, expected less, not measured), and is never refused for
+     it. The requests that arrived together each held a connection while they waited (they
+     came before the load was marked); only later ones wait without one.
+  3. *Failures without a SQLSTATE.* The move now answers `reason: failed` for any error, with
+     `code: app` and the message, and `ingest` names the resource and row in every error
+     (proven: `attendances orphan: No group for sessions session-nowhere`).
+  4. *A failing sync after an import.* Every request took the exclusive lock to try again, and
+     so did every health probe. Now a failed sync is tried at most every 30 s per instance at
+     the same `seq`; meanwhile requests answer 503 `unavailable` at once without the lock
+     (7, 2, 2 ms) and health reports `engine.sync: { ok: false, message }` and
+     `writable: false`. `move --back` serves again from `store_rows` (proven: reads 200). The
+     runbook says what the operator does (operations.md, "Moving to the typed store").
+  5. *Foreign keys left `NOT VALID`.* `validate_typed_checks` now validates all 18 (the 17 of
+     `typed_store_keys` and `attribute_changes_group_id_fk`) besides the 10 checks: 28
+     statements, each under `SHARE UPDATE EXCLUSIVE`, so writes go on. Applied on the Neon
+     branch with the other eleven migrations.
+  6. *Migration files rewritten after they were written* (`typed_store`, about 466 lines, and
+     nine lines of `open_championship_scopes`; and in this stage `validate_typed_checks`, item
+     5): no shared database applied them. None of the
+     six typed migrations is on any pushed branch (checked against every remote branch on
+     2026-12-08; this branch was never pushed), so no preview, `dev` or production ran them;
+     the only databases that did are PGlite folders and two Neon child branches (stage 3's and
+     this stage's), both deleted. **From the merge on, all of them are frozen** (rule 4 of
+     "Migrations and rollback" now says so for any file a shared database has applied).
+  - Two processes, one database (P1 and P2, pool of five each, `READ_SCOPE=on`):
+    - (a) Both warm; a write by the previous build (engine set to `rows`), then P1 reads and
+      syncs: P2 serves the synced row; P2 writes the same row (204, 350 ms), P1 sees it. Back,
+      a write on `rows`, move again (2.2 s): P2's write to the same row lands (204), both see
+      both writes; `verify` the same. Nothing stale, nothing lost.
+    - (b) Five writes to five groups and two reads at once on P1, ten rounds: all 204/200,
+      550-650 ms a round. No hang.
+    - (c) The same new address claimed by P1 and P2 at the same moment, six tries: each time
+      one 204 and one 409, and one row holds it.
+    - (d) Another session holding `store_changes` exclusively for 9 s, P2's guard at 3 s: the
+      read behind the stuck write answered 503 `unavailable` at 3.1 s (`store.guardTimeout`
+      logged), the write 204 once the lock went, the next read 200 in 90 ms.
+  - Docs corrected: the feed text (removals), "a refused move answers failed" (now any
+    failure, with the row), and why a second move numbering from 1 is harmless.
+  - **Still never run**: the API on Vercel next to the database (all timings above include a
+    laptop's round trips); more than two instances; a store of production's real size (the 60×
+    copy repeats the seed's shape); the move and the sync on that larger store; an Instant
+    Rollback for real; the stage 4 proofs on Neon (PGlite only since stage 3).
 
 ## Running it locally
 

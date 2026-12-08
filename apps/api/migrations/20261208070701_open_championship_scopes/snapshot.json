@@ -1,0 +1,264 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c34c56b1-c53a-4a58-a070-e2f6cd18aad9",
+  "prevIds": [
+    "9a6b01d7-5117-4229-8009-82e8fff64783"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "competition_log"
+      ],
+      "writes": [
+        "s|ck|public.competition_log.competition_log_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.competition_log",
+        "n|sch|public",
+        "n|col|public.competition_log.scope",
+        "n|col|public.competition_log.group_id",
+        "n|col|public.competition_log.competition_id",
+        "e|col|public.competition_log.scope",
+        "e|col|public.competition_log.group_id"
+      ],
+      "sqlHash": "0a79ee245112fa20"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "competition_polls"
+      ],
+      "writes": [
+        "s|ck|public.competition_polls.competition_polls_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.competition_polls",
+        "n|sch|public",
+        "n|col|public.competition_polls.scope",
+        "n|col|public.competition_polls.group_id",
+        "n|col|public.competition_polls.competition_id",
+        "e|col|public.competition_polls.scope",
+        "e|col|public.competition_polls.group_id"
+      ],
+      "sqlHash": "e1daf43e20e76ac5"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "competitions"
+      ],
+      "writes": [
+        "s|ck|public.competitions.competitions_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.competitions",
+        "n|sch|public",
+        "n|col|public.competitions.scope",
+        "n|col|public.competitions.group_id",
+        "n|col|public.competitions.key",
+        "e|col|public.competitions.scope",
+        "e|col|public.competitions.group_id"
+      ],
+      "sqlHash": "c55b036ed6c2382a"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "match_events"
+      ],
+      "writes": [
+        "s|ck|public.match_events.match_events_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.match_events",
+        "n|sch|public",
+        "n|col|public.match_events.scope",
+        "n|col|public.match_events.group_id",
+        "e|col|public.match_events.scope",
+        "e|col|public.match_events.group_id"
+      ],
+      "sqlHash": "2235696a6b7919b8"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "matches"
+      ],
+      "writes": [
+        "s|ck|public.matches.matches_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.matches",
+        "n|sch|public",
+        "n|col|public.matches.scope",
+        "n|col|public.matches.group_id",
+        "n|col|public.matches.competition_id",
+        "e|col|public.matches.scope",
+        "e|col|public.matches.group_id"
+      ],
+      "sqlHash": "54cf2d424964f2cf"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "notices_seen"
+      ],
+      "writes": [
+        "s|ck|public.notices_seen.notices_seen_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.notices_seen",
+        "n|sch|public",
+        "n|col|public.notices_seen.scope",
+        "n|col|public.notices_seen.group_id",
+        "n|col|public.notices_seen.competition_id",
+        "e|col|public.notices_seen.scope",
+        "e|col|public.notices_seen.group_id"
+      ],
+      "sqlHash": "3ae39ce1dc2a1780"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "rulings"
+      ],
+      "writes": [
+        "s|ck|public.rulings.rulings_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.rulings",
+        "n|sch|public",
+        "n|col|public.rulings.scope",
+        "n|col|public.rulings.group_id",
+        "n|col|public.rulings.competition_id",
+        "e|col|public.rulings.scope",
+        "e|col|public.rulings.group_id"
+      ],
+      "sqlHash": "268c8e3072a7d4ed"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "series"
+      ],
+      "writes": [
+        "s|ck|public.series.series_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.series",
+        "n|sch|public",
+        "n|col|public.series.scope",
+        "n|col|public.series.group_id",
+        "n|col|public.series.key",
+        "e|col|public.series.scope",
+        "e|col|public.series.group_id"
+      ],
+      "sqlHash": "21102676bb2d96d6"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "team_drafts"
+      ],
+      "writes": [
+        "s|ck|public.team_drafts.team_drafts_scope_check"
+      ],
+      "reads": [
+        "n|tbl|public.team_drafts",
+        "n|sch|public",
+        "n|col|public.team_drafts.scope",
+        "n|col|public.team_drafts.group_id",
+        "n|col|public.team_drafts.competition_id",
+        "e|col|public.team_drafts.scope",
+        "e|col|public.team_drafts.group_id"
+      ],
+      "sqlHash": "31468ee35633aba6"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"competition_log\",\"competition_log_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || competition_id))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"competition_polls\",\"competition_polls_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || competition_id))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"competitions\",\"competitions_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || key))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"match_events\",\"match_events_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (CASE WHEN group_id IS NULL THEN 'k:' || substr(scope, 3) ELSE 'g:' || group_id END)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"matches\",\"matches_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || competition_id))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"notices_seen\",\"notices_seen_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || competition_id))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"rulings\",\"rulings_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || competition_id))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"series\",\"series_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 's:' || key))"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"team_drafts\",\"team_drafts_scope_check\"]",
+      "set": {
+        "value": "scope IS NOT DISTINCT FROM (COALESCE('g:' || group_id, 'k:' || competition_id))"
+      }
+    }
+  ]
+}

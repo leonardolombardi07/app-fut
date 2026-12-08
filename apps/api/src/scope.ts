@@ -1,0 +1,219 @@
+import { can, type ResourceName, type Row } from '@repo/domain'
+import { visibleRows, type Db } from '@repo/mocks'
+import { scopeOfRow } from './typed-store'
+
+/*
+ * Who reads what (docs/backend.md, "Typed store", "Reading"), in one place,
+ * for both engines: every list (`GET /api/v1/{resource}`), every file and the
+ * change feed pass through here. The named queries scope themselves in
+ * `@repo/mocks` `queries.ts`; a visitor's reads are `publicRows`.
+ *
+ * Field-level rules (architecture.md section 10) are not here yet: a row that
+ * is visible is visible whole, as it was before this module.
+ */
+
+/** What a signed-in person may read, worked out once per request. */
+export type Reader = {
+  /** The signed-in person (a player id). */
+  actor: string
+  /** The groups they are a member of (any role). */
+  groups: ReadonlySet<string>
+  /** Groups where they may see `ties`. */
+  ties: ReadonlySet<string>
+  /** Groups whose roster they manage: they see that group's invitations to others. */
+  roster: ReadonlySet<string>
+  /** They manage calls somewhere: they see every availability, to answer an open call. */
+  calls: boolean
+  /** Everyone in one of their groups, themselves included. */
+  teammates: ReadonlySet<string>
+}
+
+export function readerOf(db: Db, actor: string): Reader {
+  const groups = new Set<string>()
+  const ties = new Set<string>()
+  const roster = new Set<string>()
+  let calls = false
+  for (const membership of visibleRows(db, 'memberships')) {
+    if (membership.playerId !== actor) continue
+    groups.add(membership.groupId)
+    if (can(membership.role, 'ties.view')) ties.add(membership.groupId)
+    if (can(membership.role, 'roster.edit')) roster.add(membership.groupId)
+    if (can(membership.role, 'call.manage')) calls = true
+  }
+  const teammates = new Set<string>([actor])
+  for (const membership of db.rows('memberships')) {
+    if (groups.has(membership.groupId)) teammates.add(membership.playerId)
+  }
+  return { actor, groups, ties, roster, calls, teammates }
+}
+
+/**
+ * The scopes a reader hears of in the change feed: their groups' and
+ * `to:<themself>` (an invitation or a membership of theirs). Every other scope
+ * (a person's row, a venue, an open championship, `*` for groups and open
+ * calls) is told to everyone, names of resources only.
+ */
+export function feedScopes(reader: Reader): string[] {
+  return [...[...reader.groups].map((group) => `g:${group}`), `to:${reader.actor}`].sort()
+}
+
+function lookupIn(db: Db) {
+  return (resource: ResourceName, key: string): unknown => db.get(resource, key)
+}
+
+/** A row's scope, or null when its parent is gone. */
+function scopeOf(db: Db, resource: ResourceName, row: unknown): string | null {
+  try {
+    return scopeOfRow(resource, row, lookupIn(db))
+  } catch {
+    /* A parent that is not there: nobody but the operator sees an orphan. */
+    return null
+  }
+}
+
+/**
+ * Whether a row of a group-owned resource is the reader's to see. An open
+ * championship or league (`k:`, `s:`: no group) is public, so every
+ * signed-in person sees it, as a visitor does through `publicRows`.
+ */
+function seesGroupRow(reader: Reader, db: Db, resource: ResourceName, row: unknown): boolean {
+  const scope = scopeOf(db, resource, row)
+  if (scope === null) return false
+  if (scope.startsWith('k:') || scope.startsWith('s:')) return true
+  if (!scope.startsWith('g:')) return false
+  const group = scope.slice(2)
+  if (resource === 'ties') return reader.ties.has(group)
+  return reader.groups.has(group)
+}
+
+/** Every string a row holds, at any depth: the ids it names. */
+function idsIn(value: unknown, into: Set<string>): void {
+  if (typeof value === 'string') into.add(value)
+  else if (Array.isArray(value)) for (const inner of value) idsIn(inner, into)
+  else if (typeof value === 'object' && value !== null) {
+    for (const inner of Object.values(value)) idsIn(inner, into)
+  }
+}
+
+/**
+ * The ids named by the rows a reader sees outside `players`, `groups` and
+ * `photos`: teammates, removed members of past matches, an opponent, the
+ * group of an open call or of an invitation. A person or group named nowhere
+ * the reader looks is not theirs to list.
+ */
+function namedIds(reader: Reader, db: Db): Set<string> {
+  const named = new Set<string>([reader.actor, ...reader.groups])
+  for (const resource of Object.keys(ownerRules) as ResourceName[]) {
+    if (resource === 'players' || resource === 'groups' || resource === 'photos') continue
+    for (const row of visibleTo(reader, db, resource, visibleRows(db, resource))) {
+      idsIn(row, named)
+    }
+  }
+  return named
+}
+
+/**
+ * Whether the reader sees a person: themself or a member of one of their
+ * groups (`teammates`, worked out once per request: a page of avatars asks
+ * this once per photo); else anyone a row they see names.
+ */
+function seesPerson(reader: Reader, playerId: string, named: () => Set<string>): boolean {
+  return reader.teammates.has(playerId) || named().has(playerId)
+}
+
+type Rule = (reader: Reader, db: Db, row: unknown, named: () => Set<string>) => boolean
+
+function fieldOf(row: unknown, name: string): unknown {
+  return typeof row === 'object' && row !== null ? Reflect.get(row, name) : undefined
+}
+
+/**
+ * One rule per resource: `shared` rows (the venue directory, the agenda and
+ * the network) are every signed-in person's; `group` rows their group's. `named` is computed only when a list of people,
+ * groups or photos is asked for, and at most once per request.
+ */
+const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
+  players: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'id')), named),
+  groups: (_reader, _db, row, named) => named().has(String(fieldOf(row, 'id'))),
+  photos: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'playerId')), named),
+  availabilities: (reader, _db, row) => reader.calls || fieldOf(row, 'playerId') === reader.actor,
+  groupInvitations: (reader, _db, row) =>
+    fieldOf(row, 'playerId') === reader.actor || reader.roster.has(String(fieldOf(row, 'groupId'))),
+  mediaFiles: (reader, db, row) => {
+    const owner = fieldOf(row, 'owner')
+    /* A venue's pictures are the directory's. */
+    if (fieldOf(owner, 'groupId') === undefined) return true
+    return seesGroupRow(reader, db, 'mediaFiles', row)
+  },
+  venues: 'shared',
+  venueChanges: 'shared',
+  clubs: 'shared',
+  venueMedia: 'shared',
+  bookings: 'shared',
+  openCalls: 'shared',
+  memberships: 'group',
+  attributeChanges: 'group',
+  invites: 'group',
+  sessions: 'group',
+  attendances: 'group',
+  teams: 'group',
+  nextMatches: 'group',
+  teamDrafts: 'group',
+  tallies: 'group',
+  ties: 'group',
+  matches: 'group',
+  matchEvents: 'group',
+  ledger: 'group',
+  attachments: 'group',
+  media: 'group',
+  mediaNotes: 'group',
+  pools: 'group',
+  competitions: 'group',
+  rulings: 'group',
+  competitionLog: 'group',
+  noticesSeen: 'group',
+  series: 'group',
+  polls: 'group',
+  competitionPolls: 'group',
+  vouches: 'group',
+  reviews: 'group',
+  overrides: 'group',
+}
+
+/** The rows of `resource` the reader may see, of those given (already without deleted ones). */
+export function visibleTo<Name extends ResourceName>(
+  reader: Reader,
+  db: Db,
+  resource: Name,
+  rows: readonly Row<Name>[],
+): Row<Name>[] {
+  const rule = ownerRules[resource]
+  if (rule === 'shared') return [...rows]
+  if (rule === 'group') return rows.filter((row) => seesGroupRow(reader, db, resource, row))
+  let memo: Set<string> | undefined
+  function named(): Set<string> {
+    memo ??= namedIds(reader, db)
+    return memo
+  }
+  return rows.filter((row) => rule(reader, db, row, named))
+}
+
+/** The resource whose row describes a stored file, by the path it is read under. */
+const fileRows = {
+  files: 'attachments',
+  photos: 'photos',
+  media: 'mediaFiles',
+} as const satisfies Record<string, ResourceName>
+
+/** Whether the reader may download a file: only when they see the row that describes it. */
+export function mayReadFile(
+  reader: Reader,
+  db: Db,
+  kind: keyof typeof fileRows,
+  id: string,
+): boolean {
+  const resource = fileRows[kind]
+  const row = db.get(resource, id)
+  if (row === undefined) return false
+  return visibleTo(reader, db, resource, [row]).length === 1
+}
