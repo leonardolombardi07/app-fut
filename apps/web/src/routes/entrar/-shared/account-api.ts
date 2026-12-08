@@ -15,6 +15,8 @@ export type Ways = z.infer<typeof Ways>
 
 const AccountState = z.object({
   ways: Ways,
+  /* An API from before this field has open sign-up. */
+  signUp: z.enum(['open', 'invite']).default('open'),
   account: z
     .object({ playerId: z.string().nullable(), name: z.string(), email: z.string() })
     .nullable(),

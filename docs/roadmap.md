@@ -55,13 +55,17 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - The Descobrir feed is neither windowed nor paged; it needs paging from the API before real volume.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.
 
+### Decided on 2026-12-08, not built
+
+- A player added to a group is a member, never a guest by default; nobody is charged a drop-in price (the app charges nobody by itself today).
+- The court split leaves monthly members out.
+- Explanations go behind a "?" in every sheet and section; only warnings (money, trust, what cannot be undone) stay visible. About 88 `description`s to move.
+- Media may use the celebration register (`AGENTS.md` updated).
+- A minor becomes an adult at 18 without anyone acting: needs a private "adult from" date, since a minor's birth date is not kept.
+
 ### Waiting for a product decision
 
-- A player added to a group defaults to the role "Convidado" (guest), so they are charged as drop-ins; "member" may be the better default.
-- About 88 sheet and section `description`s are always visible, against the "explanations go behind a ?" rule; some are warnings that must stay visible. One rule for sheets is needed.
-- Media use the celebration register (dark stage, volt pins); `AGENTS.md` reserves it for scoreboard, recaps, achievements, rankings and polls.
 - A minor can appear untagged in a group photo; only naming them is refused.
-- The court split charges monthly members too.
 
 ### Not exercised
 

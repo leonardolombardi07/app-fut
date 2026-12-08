@@ -568,10 +568,27 @@ is on it (the web app passes `/api/auth/*` on to the API).
    on a preview (never tried before a deploy), call a tool, disconnect it at `/entrar`, and see
    the next call refused. Request lines show `channel: agent` and the client.
 
-Decisions that are the owner's: the sending domain; whether Google is offered on previews;
-accounts for children under 12 (sign-up asks the birth date and refuses them today, since a
-parent's consent cannot be given yet; 12 to 17 sign up as minors); and when to add another
-provider.
+8. **Invite only** (`apps/api/src/invite.ts`; the API project's variables, read per request).
+   `SIGN_UP=invite`: an account becomes a player only through a claim link, an organizer's or
+   the operator's (`backend.mjs link`, `person`); the page that asks a name says a link is
+   needed instead. `FOUNDERS`: the player ids, separated by commas, that may create a group
+   meanwhile (unset: nobody). Production runs with both while lists are not scoped to the
+   reader (`READ_SCOPE`): until then any player reads every list, so who gets a player is who
+   sees the data. The web app still shows "create a group" to everyone; the API refuses it.
+   Unset `SIGN_UP` to open sign-up, only after `READ_SCOPE=on`.
+
+Decided by the owner on 2026-12-08: production starts on `app-fut-beta.vercel.app` with
+**Google only** (no Resend variables in Production, so the email form is not drawn; no sending
+domain bought), **invite only** (step 8), Neon on the **Free** plan for now (6 hours of
+history: the pre-release branch and the nightly export are what a bad day falls back on), and
+the Macacos sample group as its first data, loaded by `import` from an export of a seeded
+throwaway store (never `SEED_ALLOWED` in production). Minors: under 12 stays refused, 12 to 17
+sign up as minors and cannot connect an assistant, and a minor is to become an adult at 18
+without anyone acting. That last one is **not built**: a minor's birth date is not kept, so
+nothing knows when they turn 18.
+
+Still the owner's: a sending domain, when email sign-in is wanted; whether Google is offered on
+previews; accounts for children under 12; and when to add another provider.
 
 ## Switch-over: what the owner does, once
 
@@ -647,7 +664,7 @@ Step 8 is the one that changes how production is deployed.
    Then run "Seed the preview database" (Actions tab), open a pull request and check that
    "Preview" posts an address that works. If a pull request adds a migration, check the Squawk
    step and the rehearsal comment: neither has ever run.
-8. **Vercel: turn off the web project's own deploy of `main`**, so that no release goes out
+8. **Vercel: turn off the web project's own deploy of `main`** (done in the repository on 2026-12-08: `apps/web/vercel.json`, `git.deploymentEnabled.main` is `false`, so from that commit a push to `main` reaches production only through `release.yml`), so that no release goes out
    ahead of its API: project settings, Git, Ignored Build Step, "Don't build anything" for
    Production (or `git.deploymentEnabled.main = false` in `vercel.json`). From here only
    `release.yml` deploys production. Then push to `main` and watch "Release" through: the first

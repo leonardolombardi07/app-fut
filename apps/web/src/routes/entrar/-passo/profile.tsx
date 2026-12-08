@@ -24,6 +24,8 @@ function ageOf(value: string): ReturnType<typeof signUpAgeOf> | 'missing' {
  * account needs a parent, which is not built. Someone an organizer already
  * added should not make a player: the page says how to claim that profile
  * instead (a link from the organizer), since merging two players is not built.
+ * Where sign-up is by invitation, that link is the only way in, and the page
+ * says so instead of asking a name.
  */
 export function Profile() {
   const intl = useIntl()
@@ -32,6 +34,7 @@ export function Profile() {
   const [lastName, setLastName] = useState('')
   const [birthDate, setBirthDate] = useState('')
   const [child, setChild] = useState(false)
+  const [inviteOnly, setInviteOnly] = useState(false)
   const [problem, setProblem] = useState<Problem | undefined>(undefined)
   const [busy, setBusy] = useState(false)
 
@@ -50,6 +53,7 @@ export function Profile() {
       setFirstName(given.slice(0, 40))
       setLastName(rest.join(' ').slice(0, 40))
       setEmail(answer.body.account.email)
+      setInviteOnly(answer.body.signUp === 'invite')
     })
   }, [])
 
@@ -84,6 +88,7 @@ export function Profile() {
     setBusy(false)
     if (answer.code === 'hasPlayer') goTo('/app')
     else if (answer.code === 'child') setChild(true)
+    else if (answer.code === 'inviteOnly') setInviteOnly(true)
     else setProblem(answer.status === 400 ? 'invalid' : 'failed')
   }
 
@@ -97,6 +102,24 @@ export function Profile() {
           href="/sair"
           className={buttonClass({ variant: 'secondary', fullWidth: true })}
           data-testid="sign-in-child-leave"
+        >
+          <FormattedMessage id="signIn.leave" />
+        </a>
+      </Frame>
+    )
+  }
+
+  if (inviteOnly) {
+    return (
+      <Frame title={<FormattedMessage id="signIn.invite.title" />} testId="sign-in-invite">
+        <p className="text-lg text-text-muted">
+          <FormattedMessage id="signIn.invite.body" />
+        </p>
+        {email === undefined ? null : <SignedInAs email={email} />}
+        <a
+          href="/sair"
+          className={buttonClass({ variant: 'secondary', fullWidth: true })}
+          data-testid="sign-in-invite-leave"
         >
           <FormattedMessage id="signIn.leave" />
         </a>
