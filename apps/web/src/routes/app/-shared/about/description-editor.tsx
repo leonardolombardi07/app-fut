@@ -22,6 +22,7 @@ import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
+import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { lazySheet, Sheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -147,18 +148,17 @@ function LinkTool({ editor, pressed }: { editor: Editor; pressed: boolean }) {
       title={label}
       className="w-80"
       trigger={
-        <button
-          type="button"
-          aria-label={label}
+        <IconButton
+          label={label}
           aria-pressed={pressed}
           data-testid="description-tool-link"
           onMouseDown={(event) => {
             event.preventDefault()
           }}
-          className={cn(toolClass, pressed && 'bg-surface-muted text-action')}
+          className={cn(toolClass, 'active:scale-100', pressed && 'bg-surface-muted text-action')}
         >
           <LinkIcon aria-hidden="true" className="size-4" />
-        </button>
+        </IconButton>
       }
     >
       <form
@@ -314,35 +314,40 @@ function Writer({
 
   return (
     <div className={cn('flex flex-col', fill && 'min-h-0 flex-1')}>
-      {/* One row that scrolls sideways on a phone, padded so focus rings are not cut. */}
+      {/*
+        The marks scroll sideways on a phone, padded so focus rings are not cut;
+        full screen stays pinned at the end, always in reach.
+      */}
       <div
         role="toolbar"
         aria-label={intl.formatMessage({ id: 'markdown.tools' })}
-        className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border p-1"
+        className="flex shrink-0 items-center border-b border-border"
       >
-        {tools.map((tool) => (
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto p-1">
+          {tools.map((tool) => (
+            <ToolButton
+              key={tool.key}
+              label={tool.label}
+              icon={tool.icon}
+              testId={`description-tool-${tool.key}`}
+              pressed={state?.[tool.key] ?? false}
+              onPress={() => {
+                if (editor) tool.run(editor)
+              }}
+            />
+          ))}
+          {editor ? <LinkTool editor={editor} pressed={state?.link ?? false} /> : null}
           <ToolButton
-            key={tool.key}
-            label={tool.label}
-            icon={tool.icon}
-            testId={`description-tool-${tool.key}`}
-            pressed={state?.[tool.key] ?? false}
+            label={intl.formatMessage({ id: 'markdown.divider' })}
+            icon={SeparatorHorizontal}
+            testId="description-tool-divider"
             onPress={() => {
-              if (editor) tool.run(editor)
+              editor?.chain().focus().setHorizontalRule().run()
             }}
           />
-        ))}
-        {editor ? <LinkTool editor={editor} pressed={state?.link ?? false} /> : null}
-        <ToolButton
-          label={intl.formatMessage({ id: 'markdown.divider' })}
-          icon={SeparatorHorizontal}
-          testId="description-tool-divider"
-          onPress={() => {
-            editor?.chain().focus().setHorizontalRule().run()
-          }}
-        />
+        </div>
         {onFullScreen === undefined ? null : (
-          <span className="ml-auto flex">
+          <span className="flex shrink-0 border-l border-border p-1">
             <ToolButton
               label={intl.formatMessage({ id: 'markdown.fullScreen' })}
               icon={Maximize2}
@@ -389,6 +394,8 @@ export function DescriptionEditor({
   const [baseline, setBaseline] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [full, setFull] = useState(false)
+  /* Discarding a changed text asks first, like leaving the screen with it. */
+  const [asking, setAsking] = useState(false)
   /* The card's editor starts again from the draft after full screen, where the text went on. */
   const [round, setRound] = useState(0)
   const trimmed = draft.trim()
@@ -441,6 +448,63 @@ export function DescriptionEditor({
     </p>
   ) : null
 
+  /*
+   * Inside whichever surface is in front (the card or full screen), so it
+   * opens as that dialog's child and Escape closes it first.
+   */
+  const confirm = (
+    <Sheet
+      open={asking || blocker.status === 'blocked'}
+      onOpenChange={(open) => {
+        if (open) return
+        setAsking(false)
+        blocker.reset?.()
+      }}
+      title={intl.formatMessage({
+        id: asking ? 'session.about.discard.title' : 'session.about.leave.title',
+      })}
+      description={intl.formatMessage({
+        id: asking ? 'session.about.discard.description' : 'session.about.leave.description',
+      })}
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+      testId={`${testId}-leave`}
+      footer={
+        /* Stacked on a phone, the way back last, nearest the thumb; side by side from there. */
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            variant="danger"
+            data-testid={`${testId}-leave-confirm`}
+            onClick={() => {
+              if (asking) {
+                setAsking(false)
+                setFull(false)
+                onDone()
+                return
+              }
+              blocker.proceed?.()
+            }}
+          >
+            {asking ? (
+              <FormattedMessage id="session.about.discard.confirm" />
+            ) : (
+              <FormattedMessage id="session.about.leave.confirm" />
+            )}
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid={`${testId}-leave-stay`}
+            onClick={() => {
+              setAsking(false)
+              blocker.reset?.()
+            }}
+          >
+            <FormattedMessage id="session.about.leave.stay" />
+          </Button>
+        </div>
+      }
+    />
+  )
+
   function actions(where: 'card' | 'full'): ReactNode {
     return (
       <>
@@ -450,7 +514,10 @@ export function DescriptionEditor({
           size="sm"
           disabled={saving}
           data-testid={`${testId}-${where === 'full' ? 'full-' : ''}discard`}
-          onClick={onDone}
+          onClick={() => {
+            if (dirty) setAsking(true)
+            else onDone()
+          }}
         >
           <FormattedMessage id="session.about.discard" />
         </Button>
@@ -465,6 +532,7 @@ export function DescriptionEditor({
         >
           <FormattedMessage id="session.about.save" />
         </Button>
+        {(where === 'full') === full ? confirm : null}
       </>
     )
   }
@@ -505,39 +573,6 @@ export function DescriptionEditor({
           />
         }
         footer={actions('full')}
-      />
-      <Sheet
-        open={blocker.status === 'blocked'}
-        onOpenChange={(open) => {
-          if (!open) blocker.reset?.()
-        }}
-        title={intl.formatMessage({ id: 'session.about.leave.title' })}
-        description={intl.formatMessage({ id: 'session.about.leave.description' })}
-        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-        testId={`${testId}-leave`}
-        footer={
-          /* Stacked on a phone, the way back last, nearest the thumb; side by side from there. */
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="danger"
-              data-testid={`${testId}-leave-confirm`}
-              onClick={() => {
-                blocker.proceed?.()
-              }}
-            >
-              <FormattedMessage id="session.about.leave.confirm" />
-            </Button>
-            <Button
-              variant="secondary"
-              data-testid={`${testId}-leave-stay`}
-              onClick={() => {
-                blocker.reset?.()
-              }}
-            >
-              <FormattedMessage id="session.about.leave.stay" />
-            </Button>
-          </div>
-        }
       />
     </>
   )

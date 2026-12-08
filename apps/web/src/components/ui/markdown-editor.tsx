@@ -365,40 +365,47 @@ function Writer({
 
   return (
     <div className={cn('flex flex-col', fill && 'min-h-0 flex-1')}>
-      {/* One row that scrolls sideways on a phone, padded so focus rings are not cut. */}
+      {/*
+        The marks scroll sideways on a phone, padded so focus rings are not cut;
+        full screen stays pinned at the end, always in reach.
+      */}
       <div
         role="toolbar"
         aria-label={intl.formatMessage({ id: 'markdown.tools' })}
         aria-controls={id}
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border p-1"
+        className="flex shrink-0 items-center border-b border-border"
       >
-        {tools.map((tool) => (
-          <IconButton
-            key={tool.key}
-            label={tool.label}
-            className="size-10 rounded-lg"
-            data-testid={testId === undefined ? undefined : `${testId}-tool-${tool.key}`}
-            /* Keeps the text's selection: a toolbar press must not take the focus away. */
-            onMouseDown={(event) => {
-              event.preventDefault()
-            }}
-            onClick={() => {
-              apply(tool.format)
-            }}
-          >
-            <tool.icon aria-hidden="true" className="size-4" />
-          </IconButton>
-        ))}
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1">
+          {tools.map((tool) => (
+            <IconButton
+              key={tool.key}
+              label={tool.label}
+              className="size-10 rounded-lg"
+              data-testid={testId === undefined ? undefined : `${testId}-tool-${tool.key}`}
+              /* Keeps the text's selection: a toolbar press must not take the focus away. */
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
+              onClick={() => {
+                apply(tool.format)
+              }}
+            >
+              <tool.icon aria-hidden="true" className="size-4" />
+            </IconButton>
+          ))}
+        </div>
         {onFullScreen === undefined ? null : (
-          <IconButton
-            label={intl.formatMessage({ id: 'markdown.fullScreen' })}
-            className="ml-auto size-10 rounded-lg"
-            data-testid={testId === undefined ? undefined : `${testId}-full-open`}
-            {...onFullScreen.intent}
-            onClick={onFullScreen.open}
-          >
-            <Maximize2 aria-hidden="true" className="size-4" />
-          </IconButton>
+          <span className="flex shrink-0 border-l border-border p-1">
+            <IconButton
+              label={intl.formatMessage({ id: 'markdown.fullScreen' })}
+              className="size-10 rounded-lg"
+              data-testid={testId === undefined ? undefined : `${testId}-full-open`}
+              {...onFullScreen.intent}
+              onClick={onFullScreen.open}
+            >
+              <Maximize2 aria-hidden="true" className="size-4" />
+            </IconButton>
+          </span>
         )}
       </div>
       <textarea

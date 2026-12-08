@@ -173,6 +173,10 @@ export const pelada = {
   'session.about.placeholder': 'O que saber antes da pelada, ou como ela foi…',
   'session.about.save': 'Salvar',
   'session.about.discard': 'Descartar',
+  'session.about.discard.title': 'Descartar as mudanças?',
+  'session.about.discard.description':
+    'O texto mudou e ainda não foi salvo. Descartando, as mudanças se perdem.',
+  'session.about.discard.confirm': 'Descartar',
   'session.about.leave.title': 'Sair sem salvar?',
   'session.about.leave.description':
     'O texto mudou e ainda não foi salvo. Saindo agora, as mudanças se perdem.',

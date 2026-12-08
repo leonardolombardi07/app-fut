@@ -16,7 +16,7 @@ import { onDemand } from '@/lib/on-demand'
  * measuring is needed: its characters, or its lines for a list of short ones.
  */
 const foldedFrom = 480
-const foldedFromLines = 12
+const foldedFromLines = 16
 const lineBreak = '\n'
 
 /** Fetched when an organizer is about to open it and never before. */
@@ -137,7 +137,7 @@ export function AboutCard({
 
   const foldable =
     plainTextOf(description).length > foldedFrom ||
-    description.split(lineBreak).length > foldedFromLines
+    description.split(lineBreak).filter((line) => line.trim() !== '').length > foldedFromLines
   const folded = foldable && !open
   return (
     <Card className="flex flex-col gap-3" data-testid={testId}>
