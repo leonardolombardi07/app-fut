@@ -150,8 +150,6 @@ function SessionPlayers({
               )
             }
             teamSize={session.playersPerTeam}
-            /* The group's overall of everyone, once the day is over. */
-            overallHint={session.status === 'finished' ? 'stats.overall.pelada' : undefined}
           />
         )}
       />

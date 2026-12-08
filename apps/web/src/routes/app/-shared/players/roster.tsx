@@ -25,7 +25,7 @@ import {
   type PlayersPlace,
   type PlayersRouting,
 } from './scope'
-import { type PlayersTab } from './search'
+import { listViewOf, type ListView, type PlayersTab } from './search'
 import { PhoneViewButton, rosterViews, useView, ViewSwitch } from './views'
 
 /* A drawer with photo and country pickers: loaded as its button is neared. */
@@ -128,12 +128,12 @@ function MemberRoster({
   )
   const split = useSplitView()
   const closeSide = useCloseSide()
-  const view = useView(routing.search.vista, container)
+  const view = useView(listViewOf(routing.search.vista), container)
   /* A pelada and a championship add from their own boards. */
   const adds = place.scope === 'group' && can('roster.edit')
   const inline = inlineActions(place)
 
-  function onViewChange(next: 'lista' | 'tabela'): void {
+  function onViewChange(next: ListView): void {
     routing.onSearch({ vista: next })
   }
   function openFromPage(playerId: PlayerId): void {
@@ -151,9 +151,9 @@ function MemberRoster({
       testId="roster-view-phone"
     />
   )
+  /* On a phone the switch sits at the left of the list's own header, not in the screen's. */
   const actions = adds ? (
     <>
-      {switchToOther}
       <HeaderAction
         icon={<UserPlus />}
         label={intl.formatMessage({ id: 'roster.add.title' })}
@@ -173,9 +173,7 @@ function MemberRoster({
         }}
       />
     </>
-  ) : (
-    switchToOther
-  )
+  ) : undefined
 
   const side = (
     <>
@@ -212,7 +210,7 @@ function MemberRoster({
       <PlayersFrame
         place={place}
         containerRef={container}
-        {...(inline ? {} : { actions })}
+        {...(inline || actions === undefined ? {} : { actions })}
         side={side}
       >
         {tabs(
@@ -261,7 +259,7 @@ function MemberRoster({
                       onValueChange={onViewChange}
                       testId="roster-view"
                     />
-                    {inline ? switchToOther : null}
+                    {switchToOther}
                   </>
                 }
               />

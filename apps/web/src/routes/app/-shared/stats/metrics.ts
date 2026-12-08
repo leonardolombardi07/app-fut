@@ -157,6 +157,49 @@ export const metrics: Record<MetricId, Metric> = {
   red: metric('red', 'count', (row) => row.red, { lowerIsBetter: true }),
 }
 
+/**
+ * The one catalogue of statistics: every view that shows a player's numbers
+ * (the rankings' leaders, list and table, Voce, Mano a mano, the player's
+ * page) lists them in this order and these families, and leaves one out only
+ * for a reason written in `leftOut`.
+ */
+export const metricGroups = {
+  presence: ['days', 'sessions', 'competitions', 'games', 'minutes'],
+  results: ['won', 'drawn', 'lost', 'points', 'pointsRate', 'winRate', 'bestRun', 'currentRun'],
+  attack: [
+    'goals',
+    'goalsPerGame',
+    'assists',
+    'assistsPerGame',
+    'contributions',
+    'minutesPerGoal',
+    'minutesPerAssist',
+    'minutesPerContribution',
+    'hatTricks',
+    'goalsFor',
+  ],
+  defence: ['goalsAgainst', 'goalDifference', 'cleanSheets', 'concededPerGame'],
+  honours: ['crowns', 'bestGoals'],
+  conduct: ['yellow', 'red'],
+} as const satisfies Record<string, readonly MetricId[]>
+export type MetricGroup = keyof typeof metricGroups
+export const metricGroupIds: readonly MetricGroup[] = [
+  'presence',
+  'results',
+  'attack',
+  'defence',
+  'honours',
+  'conduct',
+]
+
+/* Every metric is in a family, or no view would show it: a new one fails here until placed. */
+type Grouped = (typeof metricGroups)[MetricGroup][number]
+export const everyMetricGrouped: [Exclude<MetricId, Grouped>] extends [never] ? true : false = true
+
+export const metricOrder: readonly MetricId[] = metricGroupIds.flatMap(
+  (group) => metricGroups[group],
+)
+
 /** A keeper's games for what keepers let in, the timed games for a rate per minute. */
 export function gamesFor(metric: Metric, row: PlayerStats): number {
   if (metric.id === 'concededPerGame') return row.keeperGames

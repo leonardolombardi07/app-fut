@@ -297,7 +297,6 @@ function GroupNumbers({
       }
       overviewLead={<SourcesSplit stats={stats} options={options} />}
       teamSize={teamSize}
-      overallHint="stats.overall.hint"
     />
   )
 }

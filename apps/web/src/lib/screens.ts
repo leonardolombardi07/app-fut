@@ -82,7 +82,7 @@ export const screenGroups: ScreenGroup[] = [
         path: realGroup,
         persona: 'macacos',
       },
-      ...['peladas', 'jogadores?vista=lista', 'jogadores?vista=tabela', 'jogadores?aba=geral'].map(
+      ...['peladas', 'jogadores?vista=lista', 'jogadores?vista=tabela', 'jogadores?aba=geral', 'jogadores?aba=rankings'].map(
         (area) => ({
           title: `Real group: ${area}`,
           path: `${realGroup}/${area}`,
@@ -121,22 +121,22 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Session detail', path: nextSession, persona: 'organizer' },
       { title: 'Session detail (player)', path: nextSession, persona: 'player' },
       {
-        title: 'Jogadores: Elenco, by width (list on a phone, table on a wide window)',
+        title: 'Jogadores: Atributos, by width (list on a phone, table on a wide window)',
         path: `${group}/jogadores`,
         persona: 'organizer',
       },
       {
-        title: 'Jogadores: Elenco as the list (was Ranking geral)',
+        title: 'Jogadores: Atributos as the list (was Ranking geral)',
         path: `${group}/jogadores?vista=lista`,
         persona: 'organizer',
       },
       {
-        title: 'Jogadores: Elenco as the list (member)',
+        title: 'Jogadores: Atributos as the list (member)',
         path: `${group}/jogadores?vista=lista`,
         persona: 'player',
       },
       {
-        title: 'Jogadores: Elenco as the attribute table',
+        title: 'Jogadores: Atributos as the attribute table',
         path: `${group}/jogadores?vista=tabela`,
         persona: 'organizer',
       },
@@ -149,17 +149,32 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Group page: settings', path: `${group}/sobre?aba=ajustes`, persona: 'organizer' },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
       {
-        title: 'Jogadores: Numeros, by width (overview on a phone, table on a wide window)',
+        title: 'Jogadores: Coletivo (the overview of everyone)',
         path: `${group}/jogadores?aba=geral`,
         persona: 'organizer',
       },
       {
-        title: 'Jogadores: Numeros as the table',
-        path: `${group}/jogadores?aba=geral&vista=tabela`,
+        title: 'Jogadores: Rankings, by width (list on a phone, table on a wide window)',
+        path: `${group}/jogadores?aba=rankings`,
         persona: 'organizer',
       },
       {
-        title: 'Old Ranking geral address (redirects to the Elenco list)',
+        title: 'Jogadores: Rankings as the leaders' boards',
+        path: `${group}/jogadores?aba=rankings&vista=lideres`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Jogadores: Rankings as the list of one statistic',
+        path: `${group}/jogadores?aba=rankings&vista=lista&ordem=assists`,
+        persona: 'player',
+      },
+      {
+        title: 'Old table address (opens Rankings on its table)',
+        path: `${group}/jogadores?aba=tabela`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Old Ranking geral address (redirects to the Atributos list)',
         path: `${group}/ranking`,
         persona: 'organizer',
       },
@@ -363,13 +378,14 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'player',
       },
       {
-        title: 'Jogadores of one pelada: roster and numbers (organizer)',
+        title: 'Jogadores of one pelada: Atributos (organizer)',
         path: `/app/pelada/${seedIds.lastSession}/jogadores`,
         persona: 'organizer',
       },
       ...(
         [
-          ['Numeros as the table', 'aba=geral&vista=tabela'],
+          ['Rankings as the table', 'aba=rankings&vista=tabela'],
+          ['Rankings as the leaders' boards', 'aba=rankings&vista=lideres'],
           ['Voce', 'aba=voce'],
           ['Mano a mano', 'aba=duelo'],
           ['Destaques', 'aba=destaques'],
@@ -382,12 +398,12 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer' as const,
       })),
       {
-        title: 'Jogadores of a day logged as a tally only: Numeros',
+        title: 'Jogadores of a day logged as a tally only: Coletivo',
         path: `/app/pelada/${seedIds.tallySession}/jogadores?aba=geral`,
         persona: 'organizer',
       },
       {
-        title: 'Statistics of one pelada (old address, redirects to Jogadores Numeros)',
+        title: 'Statistics of one pelada (old address, redirects to Jogadores Coletivo)',
         path: `/app/pelada/${seedIds.lastSession}/estatisticas`,
         persona: 'player',
       },
@@ -437,9 +453,9 @@ export const screenGroups: ScreenGroup[] = [
           ['Games', 'jogos'],
           ['Schedule (Gantt)', 'agenda'],
           ['Teams board', 'times'],
-          ['Jogadores: Elenco (the attribute table of who plays it)', 'jogadores'],
-          ['Jogadores: Numeros', 'jogadores?aba=geral'],
-          ['Jogadores: Numeros as the table', 'jogadores?aba=geral&vista=tabela'],
+          ['Jogadores: Atributos (the attribute table of who plays it)', 'jogadores'],
+          ['Jogadores: Coletivo', 'jogadores?aba=geral'],
+          ['Jogadores: Rankings as the table', 'jogadores?aba=rankings&vista=tabela'],
           ['Jogadores: Voce', 'jogadores?aba=voce'],
           ['Jogadores: Mano a mano', 'jogadores?aba=duelo'],
           ['Jogadores: Destaques', 'jogadores?aba=destaques'],
@@ -447,7 +463,7 @@ export const screenGroups: ScreenGroup[] = [
           ['Jogadores: Afinidade of who plays it', 'jogadores?aba=afinidade'],
           ['Scorers (old address, redirects to Jogadores Rankings)', 'artilharia'],
           ['Discipline (old address, redirects to Jogadores Rankings)', 'disciplina'],
-          ['Statistics (old address, redirects to Jogadores Numeros)', 'estatisticas'],
+          ['Statistics (old address, redirects to Jogadores Coletivo)', 'estatisticas'],
           ['Caixa of the championship', 'caixa'],
           ['Media of the championship', 'midia'],
           ['History', 'historico'],

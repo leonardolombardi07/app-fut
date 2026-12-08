@@ -3,6 +3,8 @@ export const navCards = {
   /* Named by the shell's own navigation: kept here so it does not load their areas. */
   'groups.switch.label': 'Trocar de grupo',
   'nav.sessions': 'Peladas',
+  'stats.tab.attributes': 'Atributos',
+  'stats.tab.collective': 'Coletivo',
   'stats.tab.overview': 'Visão geral',
   'stats.tab.rankings': 'Rankings',
   'stats.tab.table': 'Tabela',

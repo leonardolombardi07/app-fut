@@ -195,7 +195,6 @@ function Scoped({
             )
           }
           teamSize={competition.playersPerTeam}
-          overallHint="stats.overall.pelada"
           extras={{
             rankingsLead: <Scorers championship={championship} />,
             rankingsTail: <Discipline championship={championship} manages={manages} />,

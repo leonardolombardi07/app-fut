@@ -13,7 +13,6 @@ import {
   type PlayerId,
   type TeamSize,
 } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
 import {
   Fragment,
   Suspense,
@@ -29,7 +28,6 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { usePlayers, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { cn } from '@/lib/cn'
 import { Held } from '@/lib/held'
 import { onDemand } from '@/lib/on-demand'
 import { dot, space, unknownValue, versus } from '@/lib/punctuation'
@@ -53,7 +51,6 @@ import { Highlights } from '../stats/highlights'
 import { Historic } from '../stats/historic'
 import { Leaderboards } from '../stats/leaderboards'
 import { type MetricId } from '../stats/metric-ids'
-import { OverallLink } from '../stats/overall-link'
 import { Overview, type DayRange } from '../stats/overview'
 import { Personal } from '../stats/personal'
 import { RankingPanel, type OpenRanking } from '../stats/ranking-panel'
@@ -64,19 +61,22 @@ import { useBoards, useMetricBoard } from '../stats/use-boards'
 import { You } from '../stats/you'
 import { YouPicker, youSubject, youSubjectParam } from '../stats/you-picker'
 import { type YouView, youViewParam } from '../stats/you-view'
-import { inlineActions, PlayersFrame } from './frame'
+import { PlayersFrame } from './frame'
 import { type PlayersExtras, type PlayersPlace, type PlayersRouting } from './scope'
-import { type PlayersAddress, type PlayersTab, type View } from './search'
+import { listViewOf, type PlayersAddress, type PlayersTab, type View } from './search'
 import { TabHeader, useScrolledPast } from './tab-header'
 import { tabOf } from './tab-items'
-import { PhoneViewButton, statsViews, useView, ViewSwitch } from './views'
+import { RankingsSwitch, useView } from './views'
 
 const duel = onDemand(() => import('./duel-tab').then((module) => module.DuelTab))
 const preloadDuel = duel.preload
 
 const DuelTab = duel.Component
 
-/** Voce and the duel are about chosen players: they read the default minimum of games. */
+/**
+ * Voce and the duel are about chosen players, and Coletivo about everyone:
+ * they read the default minimum of games.
+ */
 const ranks: ReadonlySet<PlayersTab> = new Set(['destaques', 'rankings'])
 
 export function viewOf(aba: PlayersTab | undefined, vista: View | undefined): View | undefined {
@@ -123,7 +123,6 @@ export function Numbers({
   empty,
   overviewLead,
   teamSize,
-  overallHint,
   extras = {},
 }: {
   place: PlayersPlace
@@ -143,7 +142,6 @@ export function Numbers({
   overviewLead?: ReactNode
   /** Without it the best team's card is left out. */
   teamSize: TeamSize | undefined
-  overallHint?: MessageKey | undefined
   extras?: PlayersExtras
 }) {
   const intl = useIntl()
@@ -156,7 +154,9 @@ export function Numbers({
   const member = place.member
   const container = useRef<HTMLDivElement>(null)
   const askedView = viewOf(aba, search.vista)
-  const view = useView(askedView, container)
+  /* The leaders' boards only when asked for; else the width picks the list or the table. */
+  const listView = useView(listViewOf(askedView), container)
+  const view: View | undefined = askedView === 'lideres' ? 'lideres' : listView
   const viewer = useViewer()
   const players = usePlayers()
   const format = useFormat()
@@ -224,13 +224,10 @@ export function Numbers({
     [jogadores, formacao, teamSize],
   )
 
-  /* The numbers' table ranks; its overview does not read who played enough. */
-  const ranking = ranks.has(tab) || (tab === 'geral' && view === 'tabela')
+  const ranking = ranks.has(tab)
   const gamesFilter = useMemo(() => (ranking ? gamesOf(jogos) : automaticGames), [ranking, jogos])
   const drawnTab = tabOf(drawn.aba)
-  const drawnRanking =
-    ranks.has(drawnTab) ||
-    (drawnTab === 'geral' && (viewOf(drawn.aba, drawn.vista) ?? view) === 'tabela')
+  const drawnRanking = ranks.has(drawnTab)
   const drawnGames = useMemo(
     () => (drawnRanking ? gamesOf(drawn.jogos) : automaticGames),
     [drawnRanking, drawn.jogos],
@@ -288,8 +285,8 @@ export function Numbers({
   }): void {
     const nextTab = next.aba ?? tab
     const nextView = next.vista ?? askedView
-    /* A player opened from the table belongs to it. */
-    if (nextTab !== 'geral' || (nextView ?? view) === 'lista') {
+    /* A player opened from the rankings' list or table belongs to it. */
+    if (nextTab !== 'rankings' || (nextView ?? view) === 'lideres') {
       setTableFull(false)
       if (side?.kind === 'player') setSide(undefined)
     }
@@ -309,7 +306,7 @@ export function Numbers({
           ? youSubjectParam(next.jogador ?? jogador ?? viewer.playerId, viewer.playerId)
           : undefined,
       jogos: next.games === undefined ? jogos : gamesParamOf(next.games),
-      ordem: next.ordem ?? (nextTab === 'geral' ? ordem : undefined),
+      ordem: next.ordem ?? (nextTab === 'rankings' ? ordem : undefined),
       a: nextTab === 'duelo' ? sides.a : undefined,
       b: nextTab === 'duelo' ? sides.b : undefined,
       foco: nextTab === 'duelo' ? focusParam(next.focus ?? foco ?? defaultFocus) : undefined,
@@ -495,17 +492,6 @@ export function Numbers({
     ...(b === undefined ? {} : { b }),
     ...(foco === undefined ? {} : { foco }),
   })
-  const inline = inlineActions(place)
-  const phoneView = (
-    <PhoneViewButton
-      names={statsViews}
-      value={view}
-      onValueChange={(next) => {
-        go({ vista: next })
-      }}
-      testId="stats-view-phone"
-    />
-  )
   const bar = filtersBar(true)
 
   const sidePanels = (
@@ -543,7 +529,7 @@ export function Numbers({
                 onOpenTable: () => {
                   const id = opened.id
                   setOpened(undefined)
-                  go({ aba: 'geral', vista: 'tabela', ordem: id })
+                  go({ aba: 'rankings', vista: 'tabela', ordem: id })
                 },
               }
             : {})}
@@ -559,6 +545,15 @@ export function Numbers({
     </>
   )
 
+  const switcher = (
+    <RankingsSwitch
+      value={view}
+      onValueChange={(next) => {
+        go({ vista: next })
+      }}
+    />
+  )
+
   const overview = (
     <Overview
       stats={stats}
@@ -570,57 +565,16 @@ export function Numbers({
         setOpened({ kind: 'metric', id })
       }}
       onOpenTable={() => {
-        go({ vista: 'tabela' })
+        go({ aba: 'rankings', vista: 'tabela' })
       }}
     />
   )
 
   const panels = (
     <>
-      <TabPanel value="geral" className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2">
-          <ViewSwitch
-            names={statsViews}
-            value={view}
-            onValueChange={(next) => {
-              go({ vista: next })
-            }}
-            testId="stats-view"
-          />
-          {inline ? <div className="ml-auto">{phoneView}</div> : null}
-        </div>
-        {/* Before the screen measured itself both are drawn, and its width shows one. */}
-        {view === 'tabela' ? null : (
-          <div className={cn('flex flex-col gap-6', view === undefined && '@3xl/views:hidden')}>
-            {overviewLead}
-            {overview}
-          </div>
-        )}
-        {view === 'lista' ? null : (
-          <div
-            className={cn('flex flex-col gap-4', view === undefined && 'hidden @3xl/views:flex')}
-          >
-            {nobodyInDay ? (
-              <DayEmpty />
-            ) : (
-              <StatsTable
-                key={ordem ?? 'goals'}
-                stats={listed.players}
-                players={players}
-                memberships={place.memberships}
-                minGames={minGames}
-                {...(sample === undefined ? {} : { sample })}
-                initialSort={ordem ?? 'goals'}
-                onOpenPlayer={(playerId) => {
-                  peek(playerId, { tab: 'estatisticas' })
-                }}
-                openId={openPlayer?.playerId}
-                fullscreen={tableFull}
-                onFullscreenChange={setTableFull}
-              />
-            )}
-          </div>
-        )}
+      <TabPanel value="geral" className="flex flex-col gap-6">
+        {overviewLead}
+        {overview}
       </TabPanel>
       <TabPanel value="voce" className="@container flex flex-col gap-4">
         <You
@@ -710,20 +664,41 @@ export function Numbers({
         <Historic stats={stats} players={players} origin={originOf('destaques')} />
       </TabPanel>
       <TabPanel value="rankings" className="@container flex flex-col gap-4">
-        {member === undefined || overallHint === undefined ? null : (
-          <OverallLink groupId={member.groupId} hintId={overallHint} />
-        )}
+        {/* A championship's scorers and rule of cards are its own, whatever the view. */}
         {extras.rankingsLead}
-        {nobodyInDay ? (
-          <DayEmpty />
+        {nobodyInDay || view === 'lideres' ? (
+          <>
+            {switcher}
+            {nobodyInDay ? (
+              <DayEmpty />
+            ) : (
+              <Leaderboards
+                stats={listed}
+                players={players}
+                viewerId={viewer.playerId}
+                minGames={minGames}
+                {...(sample === undefined ? {} : { sample })}
+                onOpenRanking={setOpened}
+              />
+            )}
+          </>
         ) : (
-          <Leaderboards
-            stats={listed}
+          <StatsTable
+            key={ordem ?? 'goals'}
+            stats={listed.players}
             players={players}
-            viewerId={viewer.playerId}
+            memberships={place.memberships}
             minGames={minGames}
             {...(sample === undefined ? {} : { sample })}
-            onOpenRanking={setOpened}
+            initialSort={ordem ?? 'goals'}
+            onOpenPlayer={(playerId) => {
+              peek(playerId, { tab: 'estatisticas' })
+            }}
+            openId={openPlayer?.playerId}
+            fullscreen={tableFull}
+            onFullscreenChange={setTableFull}
+            view={view ?? 'auto'}
+            lead={switcher}
           />
         )}
         {extras.rankingsTail}
@@ -735,7 +710,6 @@ export function Numbers({
     <PlayersFrame
       place={place}
       containerRef={container}
-      {...(inline || tab !== 'geral' ? {} : { actions: phoneView })}
       condensed={condensed}
       side={sidePanels}
     >

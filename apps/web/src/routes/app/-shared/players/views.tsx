@@ -1,15 +1,15 @@
 import { type MessageKey } from '@repo/i18n'
-import { LayoutDashboard, List, Table2, type LucideIcon } from 'lucide-react'
+import { List, Table2, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { Segmented } from '@/components/ui/segmented'
 import { HeaderAction } from '../screen'
-import { type View } from './search'
+import { type ListView, type View } from './search'
 
-/** `to` is what the phone's header button says, as it shows the view that is not on screen. */
+/** `to` is what the phone's button says, as it shows the view that is not on screen. */
 type ViewNames = {
   about: MessageKey
-  views: Record<View, { label: MessageKey; to: MessageKey; icon: LucideIcon }>
+  views: Record<ListView, { label: MessageKey; to: MessageKey; icon: LucideIcon }>
 }
 
 export const rosterViews: ViewNames = {
@@ -17,14 +17,6 @@ export const rosterViews: ViewNames = {
   views: {
     lista: { label: 'roster.view.list', to: 'roster.view.toList', icon: List },
     tabela: { label: 'roster.view.table', to: 'roster.view.toTable', icon: Table2 },
-  },
-}
-
-export const statsViews: ViewNames = {
-  about: 'stats.views',
-  views: {
-    lista: { label: 'stats.tab.overview', to: 'stats.view.toOverview', icon: LayoutDashboard },
-    tabela: { label: 'stats.tab.table', to: 'stats.view.toTable', icon: Table2 },
   },
 }
 
@@ -37,10 +29,10 @@ const wideRem = 48
  * and the browser agree.
  */
 export function useView(
-  asked: View | undefined,
+  asked: ListView | undefined,
   container: RefObject<HTMLElement | null>,
-): View | undefined {
-  const [measured, setMeasured] = useState<View>()
+): ListView | undefined {
+  const [measured, setMeasured] = useState<ListView>()
   useLayoutEffect(() => {
     const element = container.current
     if (asked !== undefined || element === null) return
@@ -57,6 +49,7 @@ export function useView(
   return asked ?? measured
 }
 
+/** From tablet width; a phone has `PhoneViewButton` in its place. */
 export function ViewSwitch({
   names,
   value,
@@ -65,8 +58,8 @@ export function ViewSwitch({
 }: {
   names: ViewNames
   /** `undefined` before the screen measured: nothing checked yet. */
-  value: View | undefined
-  onValueChange: (view: View) => void
+  value: ListView | undefined
+  onValueChange: (view: ListView) => void
   testId: string
 }) {
   const intl = useIntl()
@@ -93,12 +86,12 @@ export function PhoneViewButton({
   testId,
 }: {
   names: ViewNames
-  value: View | undefined
-  onValueChange: (view: View) => void
+  value: ListView | undefined
+  onValueChange: (view: ListView) => void
   testId: string
 }) {
   const intl = useIntl()
-  const other: View = (value ?? 'lista') === 'lista' ? 'tabela' : 'lista'
+  const other: ListView = (value ?? 'lista') === 'lista' ? 'tabela' : 'lista'
   const target = names.views[other]
   return (
     <div className="md:hidden">
@@ -111,6 +104,49 @@ export function PhoneViewButton({
           onValueChange(other)
         }}
       />
+    </div>
+  )
+}
+
+/** Three short words, so one switch fits a phone too. */
+export function RankingsSwitch({
+  value,
+  onValueChange,
+}: {
+  /** `undefined` before the screen measured: nothing checked yet. */
+  value: View | undefined
+  onValueChange: (view: View) => void
+}) {
+  const intl = useIntl()
+  const options: readonly { value: View; label: MessageKey }[] = [
+    { value: 'lideres', label: 'stats.rankings.view.leaders' },
+    { value: 'lista', label: 'stats.rankings.view.list' },
+    { value: 'tabela', label: 'stats.rankings.view.table' },
+  ]
+  function switchOn(checked: View) {
+    return (
+      <Segmented
+        label={intl.formatMessage({ id: 'stats.rankings.views' })}
+        value={checked}
+        onValueChange={onValueChange}
+        options={options.map((option) => ({
+          value: option.value,
+          label: intl.formatMessage({ id: option.label }),
+        }))}
+      />
+    )
+  }
+  /* Before the screen measured, each width checks the view its CSS shows. */
+  return (
+    <div className="shrink-0" data-testid="rankings-view">
+      {value === undefined ? (
+        <>
+          <div className="@3xl/views:hidden">{switchOn('lista')}</div>
+          <div className="hidden @3xl/views:block">{switchOn('tabela')}</div>
+        </>
+      ) : (
+        switchOn(value)
+      )}
     </div>
   )
 }
