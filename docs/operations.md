@@ -467,6 +467,19 @@ is on it (the web app passes `/api/auth/*` on to the API).
    link, open it from the email, say a name; sign out at `/sair`. The request lines show
    `signIn` and `provider`, never the address.
 
+7. **Assistants (OAuth for agents)** need nothing more than the above: `AUTH_SECRET` and
+   `AUTH_URL`. A person adds a connector in Claude or ChatGPT with the server address
+   `<site>/api/mcp`; the connector finds the rest (`docs/backend.md`, "Agents"), sends them to
+   `<site>/conectar` to allow it, and they can disconnect it at `<site>/entrar`. Optional:
+   `API_PUBLIC_URL` (the API's own address) lets a connector be given the API directly as well.
+   The tokens live in the auth tables; an export carries the grants (clients and consents), never
+   a token, so after an import every connector asks the person again. To cut every agent off at
+   once: `DELETE FROM auth_oauth_access_token; DELETE FROM auth_oauth_refresh_token;` (the
+   consents stay, so a connector asks again and gets through without a new yes; delete
+   `auth_oauth_consent` too to make everyone allow again). Check it: connect a real connector
+   on a preview (never tried before a deploy), call a tool, disconnect it at `/entrar`, and see
+   the next call refused. Request lines show `channel: agent` and the client.
+
 Decisions that are the owner's: the sending domain; whether Google is offered on previews;
 accounts for children under 12 (sign-up asks the birth date and refuses them today, since a
 parent's consent cannot be given yet; 12 to 17 sign up as minors); and when to add another

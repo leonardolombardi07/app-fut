@@ -49,9 +49,14 @@ function publicOrigin(request: Request): string {
  * it came to, else the web app's. Only ever one of the configured ones, so
  * a forged host header chooses nothing that was not already allowed.
  */
-function resourceFor(request: Request, resources: readonly string[]): string {
+function resourceAt(request: Request, resources: readonly string[]): string {
   const origin = publicOrigin(request)
   return resources.find((resource) => new URL(resource).origin === origin) ?? resources[0] ?? ''
+}
+
+/** The resource identifier a request to `/api/mcp` is for: what its token's audience must name. */
+export function resourceFor(request: Request): string {
+  return resourceAt(request, authConfig()?.agentResources ?? [])
 }
 
 function metadataUrl(resource: string): string {
@@ -77,7 +82,7 @@ export function challenge(
   const config = authConfig()
   if (config === null) return {}
   const parts = [
-    `resource_metadata="${metadataUrl(resourceFor(request, config.agentResources))}"`,
+    `resource_metadata="${metadataUrl(resourceAt(request, config.agentResources))}"`,
     `scope="${scopes.join(' ')}"`,
   ]
   if (error !== undefined) {
@@ -98,7 +103,7 @@ function protectedResource(request: Request): Response {
   return json(
     200,
     {
-      resource: resourceFor(request, config.agentResources),
+      resource: resourceAt(request, config.agentResources),
       authorization_servers: [`${config.url}${config.basePath}`],
       /* The minimal set, without `offline_access` (MCP authorization: scope selection). */
       scopes_supported: ['read', 'write', 'sensitive'],
@@ -109,13 +114,22 @@ function protectedResource(request: Request): Response {
   )
 }
 
+/** What the provider's document names that is shut here (`unusedOauthPaths`): left out of it. */
+const shutFields = /^(introspection_|userinfo_|end_session_)/
+
 /** RFC 8414, as the provider writes it: the same at every address it is asked on. */
 async function authorizationServer(request: Request): Promise<Response> {
   const instance = auth()
   if (instance === null) return json(404, { error: 'not_found' })
-  return await oauthProviderAuthServerMetadata(instance, {
-    headers: { 'cache-control': 'public, max-age=300' },
-  })(request)
+  const written = await oauthProviderAuthServerMetadata(instance)(request)
+  if (!written.ok) return written
+  const document: unknown = await written.json()
+  if (typeof document !== 'object' || document === null) return json(500, { error: 'server_error' })
+  return json(
+    200,
+    Object.fromEntries(Object.entries(document).filter(([key]) => !shutFields.test(key))),
+    { 'cache-control': 'public, max-age=300' },
+  )
 }
 
 /**
@@ -236,7 +250,12 @@ export async function guardOauth(request: Request, path: string): Promise<Respon
     return undefined
   }
   if (path === 'oauth2/authorize' && method === 'GET') {
-    const wait = await overCount('authorize', addressKey(request), authorizesPerAddressMinute, 'minute')
+    const wait = await overCount(
+      'authorize',
+      addressKey(request),
+      authorizesPerAddressMinute,
+      'minute',
+    )
     return wait === null ? undefined : slowDown(wait)
   }
   if (path === 'oauth2/token' && method === 'POST') {
@@ -261,3 +280,19 @@ export async function guardOauth(request: Request, path: string): Promise<Respon
 
 /** The scopes a connector is asked for when it arrives with no token. */
 export const challengeScopes: readonly AgentScope[] = firstScopes
+
+/**
+ * The request the provider is given. Its authorize endpoint answers JSON
+ * instead of a redirect to anything that says `sec-fetch-mode: cors`, and
+ * the web app's forward is a server-side `fetch`, which always says so: a
+ * person's browser arriving through the web app would get a page of JSON. A
+ * `GET` of authorize is a navigation by design (a connector opens it in a
+ * browser), so the header is dropped there; a page asking for JSON says so
+ * with `accept`, which is kept.
+ */
+export function handedOn(request: Request, path: string): Request {
+  if (path !== 'oauth2/authorize' || request.method !== 'GET') return request
+  const headers = new Headers(request.headers)
+  headers.delete('sec-fetch-mode')
+  return new Request(request.url, { method: 'GET', headers, signal: request.signal })
+}

@@ -120,7 +120,10 @@ export function routePattern(pathname: string): string {
       : '/api/account/:other'
   }
   if (first === 'api' && second === 'mcp' && parts.length === 2) return '/api/mcp'
-  if (first === '.well-known' && (second === 'oauth-protected-resource' || second === 'oauth-authorization-server')) {
+  if (
+    first === '.well-known' &&
+    (second === 'oauth-protected-resource' || second === 'oauth-authorization-server')
+  ) {
     return `/.well-known/${second}`
   }
   return ':other'

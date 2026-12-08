@@ -158,3 +158,60 @@ export function endSessions(id: string): Promise<Answer<{ ended: number }>> {
 export function goTo(path: string): void {
   window.location.assign(path.startsWith('/') && !path.startsWith('//') ? path : '/app')
 }
+
+const ConnectedAgent = z.object({
+  id: z.string(),
+  name: z.string(),
+  verifiedHost: z.string().nullable(),
+  returnHost: z.string().nullable(),
+  scopes: z.array(z.string()),
+  since: z.string().nullable(),
+  lastTokenAt: z.string().nullable(),
+})
+export type ConnectedAgent = z.infer<typeof ConnectedAgent>
+
+/** The assistants this account allowed to act for it (OAuth grants). */
+export function listAgents(): Promise<Answer<{ agents: ConnectedAgent[] }>> {
+  return ask('/api/account/agents', z.object({ agents: z.array(ConnectedAgent) }))
+}
+
+/** Take a grant back: the assistant's tokens stop working at once. */
+export function revokeAgent(id: string): Promise<Answer<{ revoked: boolean }>> {
+  return ask(`/api/account/agents/${encodeURIComponent(id)}`, z.object({ revoked: z.boolean() }), {
+    method: 'DELETE',
+  })
+}
+
+const AgentRequest = z.object({
+  name: z.string(),
+  verifiedHost: z.string().nullable(),
+  returnHost: z.string(),
+  refusal: z.enum(['signedOut', 'noPlayer', 'minor']).nullable(),
+})
+export type AgentRequest = z.infer<typeof AgentRequest>
+
+/** Who an assistant's connection request comes from, for the consent page (`/conectar`). */
+export function agentRequest(clientId: string, redirectUri: string): Promise<Answer<AgentRequest>> {
+  const query = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri })
+  return ask(`/api/account/agent-request?${query.toString()}`, AgentRequest)
+}
+
+/**
+ * The person's answer to a connection request: the provider checks the
+ * signed request (`query`, as it came to the page) and says where to send
+ * the browser, back to the assistant.
+ */
+export function answerAgent(input: {
+  accept: boolean
+  scope: string | undefined
+  query: string
+}): Promise<Answer<{ url: string }>> {
+  return ask('/api/auth/oauth2/consent', z.object({ url: z.string() }), {
+    method: 'POST',
+    body: JSON.stringify({
+      accept: input.accept,
+      ...(input.scope === undefined ? {} : { scope: input.scope }),
+      oauth_query: input.query,
+    }),
+  })
+}

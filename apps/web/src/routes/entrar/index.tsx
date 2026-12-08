@@ -15,6 +15,7 @@ import {
 } from './-shared/account-api'
 import { Frame, Notice } from './-shared/frame'
 import { SignInSearch } from './-shared/search'
+import { Agents } from './-index/agents'
 import { Sessions } from './-index/sessions'
 
 /*
@@ -94,6 +95,7 @@ function SignedIn() {
         </a>
       </div>
       <Sessions />
+      <Agents />
     </Frame>
   )
 }

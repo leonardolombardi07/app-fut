@@ -79,8 +79,9 @@ const directCommands = [
  * command and its input, not by the tool: `run_command` reaches them all.
  */
 function scopesFor(tool: string, args: unknown): AgentScope[] {
-  const field = (key: string): unknown =>
-    typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined
+  function field(key: string): unknown {
+    return typeof args === 'object' && args !== null ? Reflect.get(args, key) : undefined
+  }
   const named = field('name')
   const flagged =
     typeof named === 'string' && isCommand(named) && needsConfirmation(named, field('input'))
@@ -538,7 +539,12 @@ async function answer(request: Request): Promise<Response> {
   await ensureNotBehind()
   const caller = await agentCallerOf(request)
   if (caller.kind === 'refused') {
-    note({ caller: 'anonymous', channel: 'agent', outcome: 'unauthenticated', refusal: caller.reason })
+    note({
+      caller: 'anonymous',
+      channel: 'agent',
+      outcome: 'unauthenticated',
+      refusal: caller.reason,
+    })
     if (caller.reason === 'minor' || caller.reason === 'noPlayer') {
       /* Not mended by signing in again: no challenge, or a connector would loop through consent. */
       return rpcError(403, refusalText[caller.reason])

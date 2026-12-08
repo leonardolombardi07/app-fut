@@ -12,6 +12,7 @@ export const meta = {
   'meta.signIn.confirm.title': 'Confirmar entrada',
   'meta.signIn.profile.title': 'Seu nome',
   'meta.signIn.claim.title': 'Vincular perfil',
+  'meta.agents.consent.title': 'Conectar assistente',
   'meta.app.title': 'Início',
   'meta.you.title': 'Você',
   'meta.you.stats.title': 'Suas estatísticas',

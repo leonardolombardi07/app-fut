@@ -1,5 +1,6 @@
 import { auth, authConfig } from './auth'
 import { agentScopes, type AgentScope } from './oauth'
+import { resourceFor } from './oauth-http'
 import { actorOf } from './session'
 import { database, textOrNull } from './sql'
 import { read } from './store'
@@ -73,18 +74,21 @@ function grantClient(name: string | null, clientId: string): string {
  * OAuth access token this API issued (`oauth.ts`). The provider checks the
  * token (its hash is known, it has not expired or been revoked, its client
  * is not disabled); here, that it was issued for this API's MCP endpoint
- * (its audience), and who it stands for: the account's player, never a
- * minor's. The scopes are what the person allowed on the consent page.
+ * at the address it is used on (its audience: `resource`, the MCP endpoint
+ * through the web app or at the API's own address), and who it stands for:
+ * the account's player, never a minor's. The scopes are what the person
+ * allowed on the consent page.
  */
 export async function agentGrantOf(
   token: string,
+  resource: string,
 ): Promise<{ ok: true; grant: AgentGrant } | { ok: false; reason: GrantRefusal }> {
   const config = authConfig()
   const instance = auth()
   if (config === null || instance === null) return { ok: false, reason: 'invalid' }
   const checked = await instance.api.checkAgentToken({ body: { token } })
   if (!checked.active) return { ok: false, reason: 'invalid' }
-  if (!checked.audience.some((audience) => config.agentResources.includes(audience))) {
+  if (!config.agentResources.includes(resource) || !checked.audience.includes(resource)) {
     return { ok: false, reason: 'audience' }
   }
   const [found] = await database().query(
@@ -148,7 +152,7 @@ export type AgentCaller =
 export async function agentCallerOf(request: Request): Promise<AgentCaller> {
   const token = bearerOf(request)
   if (token !== undefined) {
-    const answer = await agentGrantOf(token)
+    const answer = await agentGrantOf(token, resourceFor(request))
     return answer.ok
       ? { kind: 'grant', grant: answer.grant }
       : { kind: 'refused', reason: answer.reason }

@@ -454,7 +454,7 @@ async function listSessions(account: Account): Promise<Response> {
 
 /** The host a client is known by, when its id is a metadata document's address: vouched for by that host. */
 function verifiedHostOf(clientId: string): string | null {
-  return /^https:\/\//.test(clientId) && URL.canParse(clientId) ? new URL(clientId).host : null
+  return clientId.startsWith('https://') && URL.canParse(clientId) ? new URL(clientId).host : null
 }
 
 /** The host of the first address a client sends people back to: what the consent page names. */
@@ -466,12 +466,16 @@ function returnHostOf(redirects: unknown): string | null {
 
 function scopesOf(value: unknown): string[] {
   const list: unknown = typeof value === 'string' ? JSON.parse(value) : value
-  return Array.isArray(list) ? list.filter((scope): scope is string => typeof scope === 'string') : []
+  return Array.isArray(list)
+    ? list.filter((scope): scope is string => typeof scope === 'string')
+    : []
 }
 
 function isoOf(value: unknown): string | null {
-  if (value === null || value === undefined) return null
-  return (value instanceof Date ? value : new Date(String(value))).toISOString()
+  if (value instanceof Date) return value.toISOString()
+  return typeof value === 'string' || typeof value === 'number'
+    ? new Date(value).toISOString()
+    : null
 }
 
 /**
@@ -528,7 +532,9 @@ async function revokeAgent(account: Account, id: string): Promise<Response> {
     return clientId
   })
   if (removed === null) throw new Refused('notFound')
-  await keep('agentRevoked', account.playerId, { client: verifiedHostOf(removed) ?? removed.slice(0, 8) })
+  await keep('agentRevoked', account.playerId, {
+    client: verifiedHostOf(removed) ?? removed.slice(0, 8),
+  })
   return json(200, { revoked: true })
 }
 
@@ -858,9 +864,10 @@ export function handleAgentSignIn(request: Request): Promise<Response> {
     }
     const account = authConfig() === null ? null : await accountOf(request)
     note({ caller: account === null ? 'anonymous' : 'member', actor: account?.playerId ?? null })
-    const cookie = (value: string, seconds: number) =>
-      `${agentReturnCookie}=${value}; Path=/conectar; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`
-    if (account === null || account.playerId === null) {
+    function cookie(value: string, seconds: number): string {
+      return `${agentReturnCookie}=${value}; Path=/conectar; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`
+    }
+    if ((account?.playerId ?? null) === null) {
       headers.append('set-cookie', cookie(encodeURIComponent(query.toString()), agentReturnSeconds))
       headers.append('set-cookie', returnCookieText('/conectar/entrar', secure))
       headers.set('location', account === null ? signInPath : '/entrar/perfil')

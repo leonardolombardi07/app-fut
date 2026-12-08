@@ -1,9 +1,10 @@
+import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
+  customType,
   index,
   integer,
-  jsonb,
   pgTable,
   text,
   timestamp,
@@ -162,9 +163,25 @@ export const authEmailSends = pgTable(
  * client (Claude, ChatGPT) is an OAuth client here; a person's consent to it
  * is a grant; what it holds are tokens, of which only a hash is kept.
  *
- * A list of strings is `jsonb`: the adapter hands Postgres a JavaScript
- * array, and the `Database` seam passes one on as JSON text.
+ * A list of strings or an object is `jsonb` (`json` below): the adapter
+ * hands over a JavaScript value and expects one back.
  */
+
+/**
+ * `jsonb`, written as `($1::text)::jsonb`, as `transfer.ts` writes JSON. A
+ * plain `jsonb` column would pass JSON text as a parameter Postgres types
+ * `jsonb`, which the `postgres` driver serializes again: a JSON string in
+ * the column, not the list (seen on Neon; PGlite parses it instead). Read
+ * back, both drivers give the parsed value.
+ */
+const json = customType<{ data: unknown; driverData: unknown }>({
+  dataType() {
+    return 'jsonb'
+  },
+  toDriver(value) {
+    return sql`(${JSON.stringify(value)}::text)::jsonb`
+  },
+})
 
 /** A client: registered by itself (RFC 7591), or known by its metadata document's address. */
 export const authOauthClient = pgTable(
@@ -179,8 +196,8 @@ export const authOauthClient = pgTable(
     skipConsent: boolean('skip_consent'),
     enableEndSession: boolean('enable_end_session'),
     subjectType: text('subject_type'),
-    scopes: jsonb(),
-    clientCredentialsScopes: jsonb('client_credentials_scopes'),
+    scopes: json(),
+    clientCredentialsScopes: json('client_credentials_scopes'),
     userId: text('user_id').references(() => authUser.id, { onDelete: 'cascade' }),
     createdAt: time('created_at'),
     updatedAt: time('updated_at'),
@@ -188,27 +205,27 @@ export const authOauthClient = pgTable(
     name: text(),
     uri: text(),
     icon: text(),
-    contacts: jsonb(),
+    contacts: json(),
     tos: text(),
     policy: text(),
     softwareId: text('software_id'),
     softwareVersion: text('software_version'),
     softwareStatement: text('software_statement'),
-    redirectUris: jsonb('redirect_uris').notNull(),
-    postLogoutRedirectUris: jsonb('post_logout_redirect_uris'),
+    redirectUris: json('redirect_uris').notNull(),
+    postLogoutRedirectUris: json('post_logout_redirect_uris'),
     backchannelLogoutUri: text('backchannel_logout_uri'),
     backchannelLogoutSessionRequired: boolean('backchannel_logout_session_required'),
     tokenEndpointAuthMethod: text('token_endpoint_auth_method'),
     applicationType: text('application_type'),
     jwks: text(),
     jwksUri: text('jwks_uri'),
-    grantTypes: jsonb('grant_types'),
-    responseTypes: jsonb('response_types'),
+    grantTypes: json('grant_types'),
+    responseTypes: json('response_types'),
     requirePKCE: boolean('require_pkce'),
     dpopBoundAccessTokens: boolean('dpop_bound_access_tokens'),
     referenceId: text('reference_id'),
     /* What registered it: a keyed hash of the address, for the per-address cap. Never the address. */
-    metadata: jsonb(),
+    metadata: json(),
   },
   (table) => [
     index('auth_oauth_client_user').on(table.userId),
@@ -226,14 +243,14 @@ export const authOauthResource = pgTable('auth_oauth_resource', {
   refreshTokenTtl: integer('refresh_token_ttl'),
   signingAlgorithm: text('signing_algorithm'),
   signingKeyId: text('signing_key_id'),
-  allowedScopes: jsonb('allowed_scopes'),
-  customClaims: jsonb('custom_claims'),
+  allowedScopes: json('allowed_scopes'),
+  customClaims: json('custom_claims'),
   dpopBoundAccessTokensRequired: boolean('dpop_bound_access_tokens_required'),
   disabled: boolean(),
   createdAt: time('created_at'),
   updatedAt: time('updated_at'),
   policyVersion: integer('policy_version'),
-  metadata: jsonb(),
+  metadata: json(),
 })
 
 /** Which client may ask for which resource; unused while every client may ask for all. */
@@ -247,7 +264,7 @@ export const authOauthClientResource = pgTable(
     resourceId: text('resource_id')
       .notNull()
       .references(() => authOauthResource.identifier, { onDelete: 'cascade' }),
-    metadata: jsonb(),
+    metadata: json(),
     createdAt: time('created_at'),
   },
   (table) => [
@@ -271,8 +288,8 @@ export const authOauthRefreshToken = pgTable(
       .references(() => authUser.id, { onDelete: 'cascade' }),
     referenceId: text('reference_id'),
     authorizationCodeId: text('authorization_code_id'),
-    resources: jsonb(),
-    requestedUserInfoClaims: jsonb('requested_user_info_claims'),
+    resources: json(),
+    requestedUserInfoClaims: json('requested_user_info_claims'),
     expiresAt: time('expires_at'),
     createdAt: time('created_at'),
     revoked: time('revoked'),
@@ -281,8 +298,8 @@ export const authOauthRefreshToken = pgTable(
     rotationReplayResponse: text('rotation_replay_response'),
     rotationReplayExpiresAt: time('rotation_replay_expires_at'),
     authTime: time('auth_time'),
-    confirmation: jsonb(),
-    scopes: jsonb().notNull(),
+    confirmation: json(),
+    scopes: json().notNull(),
   },
   (table) => [
     index('auth_oauth_refresh_token_client').on(table.clientId),
@@ -305,16 +322,16 @@ export const authOauthAccessToken = pgTable(
     userId: text('user_id').references(() => authUser.id, { onDelete: 'cascade' }),
     referenceId: text('reference_id'),
     authorizationCodeId: text('authorization_code_id'),
-    resources: jsonb(),
-    requestedUserInfoClaims: jsonb('requested_user_info_claims'),
+    resources: json(),
+    requestedUserInfoClaims: json('requested_user_info_claims'),
     refreshId: text('refresh_id').references(() => authOauthRefreshToken.id, {
       onDelete: 'cascade',
     }),
     expiresAt: time('expires_at'),
     createdAt: time('created_at'),
     revoked: time('revoked'),
-    confirmation: jsonb(),
-    scopes: jsonb().notNull(),
+    confirmation: json(),
+    scopes: json().notNull(),
   },
   (table) => [
     index('auth_oauth_access_token_client').on(table.clientId),
@@ -337,9 +354,9 @@ export const authOauthConsent = pgTable(
       .references(() => authOauthClient.clientId, { onDelete: 'cascade' }),
     userId: text('user_id').references(() => authUser.id, { onDelete: 'cascade' }),
     referenceId: text('reference_id'),
-    resources: jsonb(),
-    requestedUserInfoClaims: jsonb('requested_user_info_claims'),
-    scopes: jsonb().notNull(),
+    resources: json(),
+    requestedUserInfoClaims: json('requested_user_info_claims'),
+    scopes: json().notNull(),
     createdAt: time('created_at'),
     updatedAt: time('updated_at'),
   },
