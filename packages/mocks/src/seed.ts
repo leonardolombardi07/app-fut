@@ -530,10 +530,18 @@ const details: Record<string, [AttributeGroup, AttributeName, number][]> = {
   ],
 }
 
+/**
+ * The 1 to 5 of the squad list on the 0 to 100 scale, in the band ratings
+ * are kept in (architecture.md, "Skill and friendship"): 3 is the typical
+ * 74, 5 the group's best at 85, 2 a 68.
+ */
+function levelOf(person: Person): number {
+  return 74 + (person.rating - 3) * 5.5
+}
+
 function attributesOf(person: Person): Attributes {
   if (person.role === 'guest') return {}
-  /* The 1 to 5 of the squad list on the 0 to 100 scale. */
-  const overall = skillScore(70 + (person.rating - 3) * 12)
+  const overall = skillScore(levelOf(person))
   let attributes: Attributes = {}
   for (const group of groupsFor(person.position)) {
     attributes = setGroup(
@@ -941,6 +949,7 @@ export function createSeed(now: Date): Seed {
       ...shuffled.filter((person) => !(person.key === 'nando' && week >= 5)),
     ].map((person) => ({
       id: PlayerId.parse(pid(person.key)),
+      /* The old, wider scale on purpose: the order is the same, and the seeded history stays as it was. */
       rating: 70 + (person.rating - 3) * 12,
       position: person.position,
     }))
@@ -2305,8 +2314,7 @@ export function createSeed(now: Date): Seed {
         .filter((reviewer) => reviewer !== person.key)
         .filter((_, index) => person.key !== 'diego' || index < 2)
         .flatMap((reviewer, index) => {
-          /* The seed's 1 to 5 rating on the 0 to 100 scale: 3 is 70, a step 12. */
-          const base = 70 + (person.rating - 3) * 12
+          const base = levelOf(person)
           const detailed = index % 2 === 0
           /* A first round some two months ago and a second in the last weeks, spread by reviewer. */
           return [8 - (index % 3), 1 + (index % 3)].map((weeks, round) => {
