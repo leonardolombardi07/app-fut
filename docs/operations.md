@@ -1,10 +1,16 @@
 # Operations
 
-Two halves, for the real API (a build with `VITE_PROTOTYPE=0`): **finding out what happened**
-(written 2026-12-07 with work package 2 of `docs/backend.md`), and **changing production and
-coming back from a mistake** (package 3, the same day): deploy, roll back, restore, export, the
-previews, and the owner's switch-over steps at the end. Why it is built this way is in
-`docs/backend.md`, "Migrations and rollback".
+Two halves, for the real API (a web build with `VITE_PROTOTYPE=0`, and the API beside it):
+**finding out what happened** (written 2026-12-07 with work package 2 of `docs/backend.md`), and
+**changing production and coming back from a mistake** (package 3, the same day): deploy, roll
+back, restore, export, the previews, and the owner's switch-over steps at the end. Why it is
+built this way is in `docs/backend.md`, "Migrations and rollback".
+
+Since package 8 there are two apps and two Vercel projects: **the API** (`apps/api`, all server
+code, the only one with a database or a secret) and **the web app** (`apps/web`, the pages). The
+browser only ever calls the web app's address; the web app's server passes `/api/*`, `/sair`
+and `/entrar/pronto` on to the API and asks it itself for the public pages' data
+(`docs/backend.md`, "The backend as its own app").
 
 ## The short version
 
@@ -19,23 +25,27 @@ previews, and the owner's switch-over steps at the end. Why it is built this way
 | "The release is bad" | Roll back (below): seconds, and it touches no data |
 | "The data is wrong since 20:10" | Restore (below) |
 
-The script runs from `apps/web` with `APP_URL` (or `--url`) and `ADMIN_TOKEN` set, as in
-`docs/backend.md` "Running it locally". Times are read and printed in the machine's time zone (the
+The script runs from `apps/api` with `APP_URL` (or `--url`) and `ADMIN_TOKEN` set, as in
+`docs/backend.md` "Running it locally". `APP_URL` may be the API's own address or the web app's,
+which passes `/api/*` on. Times are read and printed in the machine's time zone (the
 header of every listing says which); the database and the logs keep UTC. `--around` looks 15
 minutes either side (`--window 30` for more). Add `--json` to any listing for every field.
 
 ## How the pieces join
 
 ```
-browser                         server (one function call)                 Postgres
-x-request-id: a1b2c3d4-...  ->  context (request id, trace id, timings) -> store_commands.request_id
-failure notice "Código a1b2c3d4"  one JSON line on stdout                  store_events.request_id
-client reports (last request id)  x-request-id + server-timing back
+browser                        web app (forward)        API (one function call)                  Postgres
+x-request-id: a1b2c3d4-... ->  passed on as is      ->  context (request id, trace id, timings) -> store_commands.request_id
+failure notice "Código a1b2c3d4"                        one JSON line on stdout                    store_events.request_id
+client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 ```
 
 - **Request id.** The browser makes one per API request (`apiFetch` in `lib/data/real-api.ts`) and
-  sends it as `x-request-id`; the server keeps a sane one and makes one otherwise (`observe.ts`), and
-  answers with it. A failure notice shows its first 8 characters as **Código**, and the browser
+  sends it as `x-request-id`; the web app passes it on unchanged, the API keeps a sane one and makes
+  one otherwise (`observe.ts`), and answers with it. A page the web app renders on its server
+  (`/c/...`, `/p/...`, a share picture) gets one id for the whole render, sent on each of its
+  calls to the API (`lib/api-link/ask.ts`) and set as the page's own `x-request-id`: the code on
+  a broken public page finds its API lines. A failure notice shows its first 8 characters as **Código**, and the browser
   console logs the whole id. Searches by code match the start of the id, in any case.
 - **Trace id.** From a W3C `traceparent` header when the caller sent one, else new. Nothing sends
   one yet; it is there so a tracing vendor's spans line up with these lines later.
@@ -50,7 +60,7 @@ client reports (last request id)  x-request-id + server-timing back
 
 | What | Where | Kept |
 | --- | --- | --- |
-| Every request to `/api/*`, `/entrar/pronto`, `/sair`: one line | stdout, so Vercel's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
+| Every request to `/api/*`, `/entrar/pronto`, `/sair`, and every call the web app's server makes for a page: one line | The API's stdout, so the API project's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors and each page's web vitals | `store_events` (`client.error`, `client.vitals`) | 30 days |
@@ -69,7 +79,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
 | `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
-| `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/entrar/pronto`; anything else `:other`. Never the address as asked, which may hold a token |
+| `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/api/account/landing` (what `/entrar/pronto` passes on), `/api/account/sign-out` (`/sair`); anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
 | `outcome` | `ok`, a contract code (`invalid`, `unauthenticated`, `forbidden`, `notFound`, `conflict`), `error` (5xx), `unavailable` (no store, or the store did not answer), `limited` (too many reports), `noSignIn` (no `AUTH_SECRET`, or the email way asked for without an email provider) |
 | `signIn`, `provider` | On `/api/auth/*`: `asked`, `succeeded` or `failed`, and the way (`email`, `google`, an OpenID Connect provider's id). Never the address or the link |
@@ -115,8 +125,8 @@ read them, never write them by hand. In the database an email address lives only
 `store_commands` gained `request_id` and `duration_ms` (from the request's arrival until the
 command was written, its commit excluded). Rows applied before package 2 have neither.
 
-The tables are made and changed only by the migrations (`apps/web/migrations`, applied by
-`scripts/migrate.mjs`). `setup` makes sure of the store's one row and clears old events; it
+The tables are made and changed only by the migrations (`apps/api/migrations`, applied by
+`apps/api/scripts/migrate.mjs`). `setup` makes sure of the store's one row and clears old events; it
 is run once on a new database, after the first migration.
 
 ## The browser's reports
@@ -134,14 +144,20 @@ text, 30 reports per client and 1000 from everyone per ten minutes (counted in t
 across instances), and 300 a minute per instance before the database is asked. The route is the
 router's pattern (`/app/$groupId/`), never the address.
 
-A prototype build (the default) reports nothing: there is no server.
+A prototype build (the default) reports nothing: there is no API.
 
 ## Health
 
 `GET /api/health` answers `{ status, store: { reachable, ms }, seq, epoch, migrations: { applied,
 expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writes, writable }, importing,
 commit, deployment, region, environment }`. No secret is in it. Point an uptime check at its
-status code.
+status code, through the web app's address: that one request proves both apps.
+
+The web app has no health of its own (it has no state). Every answer it passes on carries
+`x-web-commit`, its own build's commit, so `/api/health` asked through the web app says which
+web build and which API build answered. `backend.mjs health --web-commit <sha>` fails unless the
+web build is that one. With the web app's `API_URL` unset, or the API not answering, everything
+under `/api` answers 503 with the contract's error code `unavailable`.
 
 | `status` | Code | Meaning | Do |
 | --- | --- | --- | --- |
@@ -165,38 +181,56 @@ is that build, `current`, with no upgrade pending and writable: what the release
 ## Deploying
 
 After the switch-over (last section), a push to `main` is released by
-`.github/workflows/release.yml`, one release at a time, never cancelled:
+`.github/workflows/release.yml`, one release at a time, never cancelled. The API goes first and
+the web app after it:
 
 1. Lint, build, type-check, `pnpm db:check`: `drizzle-kit check`, and the row-shape check
-   against the commit production reports (a release may not write a row shape the build it
-   replaces cannot read).
+   against the commit the API's public address reports (a release may not write a row shape the
+   build it replaces cannot read).
 2. If the release carries a migration or changes `upgrades.ts`: a Neon branch
    `pre-release/<commit>` of `production`, kept 7 days. It is the state before the release.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
-   fails leaves nothing and stops the release here, with the running build untouched and still
+   fails leaves nothing and stops the release here, with both running apps untouched and
    `current`.
-4. Build and deploy to Vercel **without the address** (`--skip-domain`): production still
-   answers from the release before, which now says `ahead`.
-5. `migrate.mjs upgrade`: the new build runs its row upgrades.
-6. The new deployment's health must be `current`, this commit, nothing pending, writable. If
-   not, the job fails and nothing was promoted.
-7. Promote. The public address must say the same within a minute, or the job rolls the
-   address back to the deployment before and fails.
+4. **The API**: deploy to its project **without the address** (`--skip-domain`): the API's address
+   still answers from the release before, which now says `ahead`.
+5. `migrate.mjs upgrade`: the new API runs its row upgrades.
+6. The new API's health must be `current`, this commit, nothing pending, writable. If not, the
+   job fails and nothing was promoted.
+7. Promote the API, and its public address must say the same within a minute. From here the
+   web app of the release before runs on the new API (the version-skew rule below).
+8. **The web app**: build it with the web project's production variables (its `API_URL` is the
+   API's public address), deploy without the address, and ask `/api/health` through it: the
+   answer must be this API commit and carry this web commit (`--web-commit`).
+9. Promote the web app; then both public addresses must report this release within a minute.
+10. On a failure after a promotion: the web app is rolled back first, then the API, each to the
+    deployment before. The database stays migrated (rule 1 makes that safe).
+
+**The version-skew rule.** Between steps 7 and 9, and for any visitor whose page was loaded
+before step 9, the API of release N serves the web app of release N-1 (and after a web rollback,
+for as long as it lasts). So the API only adds: a release never removes or renames a path,
+query, command, response field, cookie or header that the web app before it uses, and a new
+input is optional. Something the web app stopped using is removed one release later. The
+reverse never happens: a web app is never promoted before its API, and is rolled back first.
 
 Until the switch-over, the job stops after step 1 with a notice, and Vercel deploys `main` by
-itself as it always did (the prototype, with no database).
+itself as it always did (the prototype, with no API).
 
-By hand, from `apps/web` (the same steps, when the job cannot run): set
+By hand, from `apps/api` (the same steps, when the job cannot run): set
 `DATABASE_URL_UNPOOLED` and run `node scripts/migrate.mjs status`, then `node scripts/migrate.mjs`;
-deploy; `APP_URL=<deployment> node scripts/migrate.mjs upgrade`;
-`node scripts/backend.mjs health --expect current`.
+`pnpm build` and `vercel deploy --prebuilt --prod --skip-domain` in `apps/api` with the API
+project's id; `APP_URL=<API deployment> node scripts/migrate.mjs upgrade`;
+`node scripts/backend.mjs health --expect current`; `vercel promote`; then the web app from the
+repository root (`vercel build --prod`, `vercel deploy --prebuilt --prod --skip-domain` with the
+web project's id, `health --web-commit` through it, `vercel promote`).
 
 A pull request that adds a migration is linted (Squawk) and rehearsed on a one-day copy of
 `production` by `ci.yml`, which posts the migrator's lines and the schema diff on it. Writing
-one: change `apps/web/src/lib/server/schema.ts`, `pnpm db:generate`, read the SQL, and say in
+one: change `apps/api/src/schema.ts`, `pnpm db:generate`, read the SQL, and say in
 the pull request how it is undone. A migration only adds (expand, then contract); a file never
-changes once on `main`; what cannot run in a transaction goes in a file of its own that starts
-with `-- migrate:no-transaction` (`pnpm --filter @repo/web exec drizzle-kit generate --custom`).
+changes once on `main` (`ci.yml` compares each by name and content, so the move to `apps/api`
+was not a change); what cannot run in a transaction goes in a file of its own that starts
+with `-- migrate:no-transaction` (`pnpm --filter @repo/api exec drizzle-kit generate --custom`).
 If such a file fails while building an index, Postgres leaves the index behind, invalid. The
 migrator then refuses to go on and names it (`pnpm db:status` lists `invalidIndexes`): drop it
 (`DROP INDEX CONCURRENTLY IF EXISTS <name>`), fix what made it fail, and run the migrator again.
@@ -211,7 +245,8 @@ into: ship the release that reads a new field first.
 
 | What | Do | Safe because |
 | --- | --- | --- |
-| The release misbehaves | Vercel: Instant Rollback to the deployment before (dashboard, or `vercel rollback`) | Migrations only add, so the build before runs on the newer tables and says `ahead` |
+| The web app misbehaves | Its project: Instant Rollback (dashboard, or `vercel rollback`) | The version-skew rule: the API serves the web app before |
+| The API misbehaves | Roll the web app back first, then the API's project | Migrations only add, so the API before runs on the newer tables and says `ahead` |
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |
 | After a rollback, writes answer 503 `outdated` | The release rolled back from had started writing a row shape the one before does not read. Roll forward (promote the newer deployment again), or fix forward | The guard refuses instead of stripping fields |
@@ -219,7 +254,8 @@ into: ship the release that reads a new field first.
 
 A rollback never touches the database. Vercel stops auto-assigning the production address
 after an Instant Rollback until a deployment is promoted again; the release job promotes
-explicitly, so the next release takes the address back.
+explicitly, so the next release takes the address back. Never roll the API back alone while
+the web app of its release is promoted: that web app may need what only the newer API has.
 
 ## Restoring
 
@@ -227,11 +263,11 @@ For rows that are wrong: a bug wrote them, or someone did what cannot be undone 
 moves the whole store back to a moment and then sends again what should stand. Neon keeps
 6 hours of history on Free and 7 days on Launch: past that, only an export helps.
 
-From `apps/web`, with Neon's CLI signed in (`neon`), `ADMIN_TOKEN` set and `APP_URL` the site:
+From `apps/api`, with Neon's CLI signed in (`neon`), `ADMIN_TOKEN` set and `APP_URL` the API's address:
 
 1. **Find the moment.** `node scripts/backend.mjs commands --around 20:10` lists the commands
    with their `seq`. Note the last good `seq` (call it G) and the time just after it, in UTC.
-2. **Stop writes if you can** (Vercel: pause the project, or tell people), until step 4 is done.
+2. **Stop writes if you can** (Vercel: pause the API's project, or tell people), until step 4 is done.
 3. **Restore**: `neon branches restore production production@<time> --preserve-under-name
    before-restore-<date>`. Seconds. On Windows do not use `^self`; name the branch. The state
    that was replaced is now the branch `before-restore-<date>`.
@@ -241,8 +277,8 @@ From `apps/web`, with Neon's CLI signed in (`neon`), `ADMIN_TOKEN` set and `APP_
    run the migrator first, then `epoch`.)
 5. **Read the replaced state.** Give that branch a compute
    (`neon branches add-compute before-restore-<date> --type read_write`), start a build against
-   it on your machine (`DATABASE_URL` from `neon connection-string before-restore-<date>
-   --pooled`, a port of its own), and `node scripts/backend.mjs export --url
+   it on your machine (`pnpm build`, then `node dist/node.mjs` with `DATABASE_URL` from `neon
+   connection-string before-restore-<date> --pooled` and a `PORT` of its own), and `node scripts/backend.mjs export --url
    http://localhost:<port> --out before.ndjson`. Stop that server.
 6. **Look first**: `node scripts/backend.mjs replay before.ndjson --after G --skip <the bad seqs>
    --dry` prints what would be sent.
@@ -287,14 +323,14 @@ accounts (each one's email, name, player and the ids of its provider accounts; n
 and every uploaded file. Better Auth's sessions, pending links and claim links are not in it:
 after an import everyone signs in again, and comes back to the same player. It reads in pages and starts over if the store moved meanwhile, so the file is
 one moment. It is the copy no vendor holds; `.github/workflows/export.yml` takes it nightly to
-a bucket once one is chosen (switch-over, step 9).
+a bucket once one is chosen (switch-over, step 9), from the API's own address.
 
 `node scripts/backend.mjs import store.ndjson` loads it into an **empty, migrated** store
 (`seq` 0; anything else is refused with 409): a new Neon project, another provider's Postgres,
 a local PGlite folder. Accounts are there (people sign in again and are the same player),
 uploads are there, and the store gets a new epoch. An export of format 1 (before accounts)
-still loads. Moving providers is: migrate the new database, deploy a build against it, import, point
-the address at it.
+still loads. Moving providers is: migrate the new database, deploy an API against it, import, point
+the API's address (or the web app's `API_URL`) at it.
 
 While an import runs nothing else writes: the store is marked, every command, upload and
 operator change answers 503 `importing`, and health shows `importing: true`. **If an import
@@ -306,17 +342,23 @@ and lets the store take writes again. A different file is refused until one of t
 ## Previews
 
 After the switch-over, `preview.yml` gives each pull request a Neon branch `preview/pr-N` cut
-from the branch `preview`, migrates it, and deploys a real-API build against it; the address is
-posted on the pull request, and the branch is deleted when it closes. `preview` holds the
-prototype's sample data and nothing from production. To rebuild it (after the sample data
-changes, or when its migrations have fallen far behind): run the workflow "Seed the preview
-database" by hand. To sign in to a preview as the sample organizer:
-`APP_URL=<preview address> node scripts/backend.mjs link player-leo` with the preview token
-prints a claim link; open it, sign in (by email, once Resend is set for previews), and the
-account becomes that player. Signing in on a preview needs `AUTH_SECRET` for Preview in Vercel
-("Sign-in: what the owner sets up"). Open previews count against the 10 branches.
+from the branch `preview` and migrates it; deploys an **API preview** on it (with the preview
+admin token, `SEED_ALLOWED=1`, and `AUTH_URL` the web preview's address); and builds a **web
+preview** with `API_URL` written into its function's environment (`vite.config.ts`), deployed
+at a fixed alias, `https://<PREVIEW_ALIAS_PREFIX>N.vercel.app`. The alias is known before the
+web preview exists, which is how the API preview can be told it. The address is posted on the
+pull request, and the branch is deleted when it closes. Both previews sit behind Deployment
+Protection: the web preview reaches its API with the API project's bypass secret
+(`API_BYPASS_SECRET`, a Preview variable of the web project). `preview` holds the prototype's
+sample data and nothing from production. To rebuild it (after the sample data changes, or when
+its migrations have fallen far behind): run the workflow "Seed the preview database" by hand.
+To sign in to a preview as the sample organizer: `APP_URL=<web preview address> node
+scripts/backend.mjs link player-leo` with the preview token prints a claim link; open it, sign
+in (by email, once Resend is set for previews), and the account becomes that player. Signing in
+on a preview needs `AUTH_SECRET` for Preview in the API's project ("Sign-in: what the owner sets
+up"). Open previews count against the 10 branches.
 
-Locally the same seed: start a build with `SEED_ALLOWED=1` on an empty migrated database,
+Locally the same seed: start the API with `SEED_ALLOWED=1` on an empty migrated database,
 `node scripts/backend.mjs setup`, `node scripts/backend.mjs seed`.
 
 ## Plugging in a vendor
@@ -326,9 +368,9 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
 | Vendor kind | Plug in at | Notes |
 | --- | --- | --- |
 | Log sink (Axiom, Better Stack, Datadog logs...) | A Vercel log drain: no code | The lines are already JSON with stable field names; index `requestId`, `actor`, `route`, `outcome`, `commandId` |
-| Errors, server (Sentry...) | `keepIfFailed` in `lib/server/observe.ts` | It already has the error, request id, trace id, actor, route and command. Keep `store_events` as the copy that outlives the vendor's plan |
+| Errors, server (Sentry...) | `keepIfFailed` in `apps/api/src/observe.ts` | It already has the error, request id, trace id, actor, route and command. Keep `store_events` as the copy that outlives the vendor's plan |
 | Errors, browser | `report` in `lib/telemetry/reporter.ts` | Or replace the reporter with the vendor's SDK, loaded the same way (on demand, after interactive), and keep the request id as a tag |
-| Traces (OpenTelemetry, Honeycomb...) | `observe` (a span per request), `timed` in `lib/server/sql.ts` (a span per statement), `write` in `lib/server/store.ts` (lock wait) | The trace id already comes from `traceparent`; make the browser send one from `apiFetch` |
+| Traces (OpenTelemetry, Honeycomb...) | `observe` (a span per request), `timed` in `apps/api/src/sql.ts` (a span per statement), `write` in `apps/api/src/store.ts` (lock wait); the web app's forward (`lib/api-link/forward.ts`) for the hop | The trace id already comes from `traceparent`; make the browser send one from `apiFetch` |
 | Metrics | The request line | Counts and timings by `route` and `outcome` are derived from the lines in the sink |
 | Session replay | Loaded like the reporter, from `startTelemetry` | Mask every input; never on screens with money or minors without review |
 | Uptime | `/api/health` | |
@@ -341,31 +383,39 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   `dbMs`, `dbQueries`, `lockWaitMs` and `changeSeq` there as on PGlite.
 - A request refused because the database is behind its build (503 `behind`) is on stdout only:
   `store_events` lives in the database that is not ready.
+- The two-project release, the previews' alias and `vercel deploy --prebuilt --env` have never
+  run on Vercel (package 8 proved the apps on PGlite and Neon, not the workflows).
 - The workflows in `.github/workflows` have never run. Expect to fix small things on the first
   pull request with a migration and on the first release (Squawk's rules, the Vercel CLI's
   flags), and do the first release while watching it.
 - The client rate limit trusts the client id a browser sends; the global and per-instance caps are
   what stop a flood.
+- The per-address limits (sign-in asks) know the visitor's address only from the web app's
+  `x-visitor-address`, believed with `FORWARD_SECRET`; without that secret on both sides every
+  visitor through the web app shares one limit (`docs/backend.md`, "The caller's address").
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
 
 ## Sign-in: what the owner sets up
 
 Nothing here is done yet. Until it is, a real-API build offers no way in (`AUTH_SECRET` unset),
-or only the ways whose secrets are set. Every secret below goes into **Vercel** (project
-settings, Environment Variables, marked **Sensitive**); none goes into GitHub, whose workflows
-never sign anyone in. `<site>` is the public address, for example `https://jogabonito.app`.
+or only the ways whose secrets are set. Every secret below goes into **the API's Vercel
+project** (project settings, Environment Variables, marked **Sensitive**); none goes into the
+web project or GitHub, whose workflows never sign anyone in. `<site>` is the web app's public
+address, for example `https://jogabonito.app`: people sign in there, and every return address
+is on it (the web app passes `/api/auth/*` on to the API).
 
 1. **The auth secret.** Make two long random strings (32 characters or more), one for
    Production and one for Preview: `AUTH_SECRET`. Never the same in both; changing one signs
    everyone out of that environment and spends every unused link.
-2. **The address.** Production: `AUTH_URL` = `<site>` (with `https://`, no trailing slash).
-   Preview: leave it unset; a preview uses its own `https://<deployment>.vercel.app`.
+2. **The address.** In the API's project, Production: `AUTH_URL` = `<site>`, the web app's
+   address (with `https://`, no trailing slash), never the API's own. Preview: leave it unset;
+   `preview.yml` gives each API preview its web preview's address.
 3. **Email: a Resend account** (resend.com). Add the sending domain (a subdomain such as
    `mail.<domain>` keeps the main domain's reputation apart) and put the DNS records it shows
    (SPF, DKIM; DMARC advised) at the domain's registrar; wait until Resend says "Verified".
    Make an API key with "Sending access" only, for that domain. In Vercel, Production and
-   Preview: `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
+   Preview (the API's project): `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
    `RESEND_API_URL` anywhere but a rehearsal. Without these two, the email way in is hidden.
 4. **Google: an OAuth client** (console.cloud.google.com, a project of the owner's).
    - OAuth consent screen: External; app name, support email, the domain under "Authorized
@@ -374,15 +424,15 @@ never sign anyone in. `<site>` is the public address, for example `https://jogab
    - Credentials, Create credentials, OAuth client ID, type "Web application". Authorized
      redirect URIs, exactly:
      - production: `<site>/api/auth/callback/google`
-     - local development: `http://localhost:3000/api/auth/callback/google` (and the port of any
-       local production build, for example `http://localhost:3187/api/auth/callback/google`)
+     - local development: `http://localhost:3000/api/auth/callback/google`, the web app's
+       address (and the port of any local production build of it)
      - previews: Google accepts no wildcards, so leave Google off on previews (do not set its
        variables for Preview), or add one preview's address by hand while testing it.
-   - In Vercel, Production: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Without both, the
+   - In the API's project, Production: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Without both, the
      button does not appear.
 5. **Another provider** (Microsoft, a company's own): any OpenID Connect provider is the five
    `OIDC_*` variables (`.env.example`); its redirect URI is `<site>/api/auth/callback/<OIDC_ID>`.
-   A second one is one more entry in `declaredProviders()` in `lib/server/auth.ts`. It only
+   A second one is one more entry in `declaredProviders()` in `apps/api/src/auth.ts`. It only
    makes new accounts unless `OIDC_LINK_DOMAINS` names the email domains it may join existing
    ones for: set it only for domains that provider owns (a company's own directory).
 6. **Check it** on a preview first, then production: `/entrar` shows the ways set; ask for a
@@ -406,40 +456,58 @@ Step 8 is the one that changes how production is deployed.
 2. **Neon: make the branch `preview`** now, while `production` is empty, so that it never holds
    production data: `neon branches create --name preview --parent production`. Then make an API
    key for CI (Console: Account settings, API keys).
-3. **Make two long random tokens** (32 characters or more), one for production and one for
-   previews. Never reuse one for the other.
-4. **Vercel, project settings, Environment Variables.** Production: `DATABASE_URL` (the pooled
-   address of `production`), `ADMIN_TOKEN` (the production token), `VITE_PROTOTYPE` = `0`,
-   `VITE_SITE_URL`. Mark `DATABASE_URL` and `ADMIN_TOKEN` **Sensitive**: the release job's
-   build step reads the project's readable variables, and has no use for those two. Do **not**
-   set `SEED_ALLOWED` in production. Preview: nothing (the workflow
-   passes what a preview needs per deployment). Setting `VITE_PROTOTYPE=0` in production
-   is the moment the public site stops being the prototype: do it when the product is meant to
-   open, not before; steps 5 to 9 can all be done and rehearsed on previews first.
-5. **Vercel: a token and the ids.** Account settings, Tokens: one for CI. `VERCEL_ORG_ID` and
-   `VERCEL_PROJECT_ID` are in `.vercel/project.json` after `vercel link`. If Deployment
-   Protection is on (it should be, for previews), make a "Protection Bypass for Automation"
-   secret in the project's Deployment Protection settings.
-6. **GitHub, repository settings, Secrets and variables, Actions.**
+3. **Make the random values** (32 characters or more each, never one reused for another): an
+   admin token for production and one for previews, and a `FORWARD_SECRET` for production and
+   one for previews.
+4. **Vercel: a second project, the API.** New project from the same repository, root directory
+   `apps/api`, region São Paulo (`gru1`; the build writes it too), its own Git deploys off
+   (Ignored Build Step, "Don't build anything": only the workflows deploy it). Its
+   Environment Variables, all **Sensitive**:
+   - Production: `DATABASE_URL` (the pooled address of `production`), `ADMIN_TOKEN` (the
+     production token), `FORWARD_SECRET` (production's), and the sign-in ones ("Sign-in: what the
+     owner sets up"). Do **not** set `SEED_ALLOWED` in production.
+   - Preview: `FORWARD_SECRET` (the previews'), `AUTH_SECRET`, and the email ones if previews
+     send email. The workflow passes the rest per deployment.
+   - Deployment Protection on for previews, and a "Protection Bypass for Automation" secret.
+   Its production address (the `.vercel.app` one is enough; a domain such as `api.<domain>`
+   if agents should see a stable one) is `API_PRODUCTION_URL` below.
+5. **Vercel: the web project** (the one that exists). Production: `VITE_PROTOTYPE` = `0`,
+   `VITE_SITE_URL`, `API_URL` (the API's production address) and `FORWARD_SECRET` (production's,
+   **Sensitive**). Preview: `FORWARD_SECRET` (the previews') and `API_BYPASS_SECRET` (the API
+   project's bypass secret), both **Sensitive**; `API_URL` is written into each preview's build.
+   It holds **no** database address, `ADMIN_TOKEN` or `AUTH_SECRET`: remove any left from
+   before package 8. Setting `VITE_PROTOTYPE=0` in production is the moment the public site
+   stops being the prototype: do it when the product is meant to open, not before; steps 6 to 9
+   can all be done and rehearsed on previews first.
+6. **Vercel: a token and the ids.** Account settings, Tokens: one for CI. `VERCEL_ORG_ID`, and
+   each project's id (`.vercel/project.json` after `vercel link`, at the root for the web and in
+   `apps/api` for the API). With Deployment Protection on the web project too, make its
+   "Protection Bypass for Automation" secret.
+7. **GitHub, repository settings, Secrets and variables, Actions.**
    Secrets: `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` (the **direct** address of `production`),
-   `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`,
-   `VERCEL_AUTOMATION_BYPASS_SECRET`.
-   Variables: `NEON_PROJECT_ID`, `PRODUCTION_URL` (the public address, with `https://`).
-7. **Seed the previews**: run the workflow "Seed the preview database" (Actions tab). Open a
-   pull request and check that "Preview" posts an address that works. If a pull request adds a
-   migration, check the Squawk step and the rehearsal comment: neither has ever run.
-8. **Vercel: turn off its own deploy of `main`**, so that no release goes out ahead of its
-   migration: project settings, Git, Ignored Build Step, "Don't build anything" for Production
-   (or `git.deploymentEnabled.main = false` in `vercel.json`). From here only `release.yml`
-   deploys production. Then push to `main` and watch "Release" through: the first run creates
-   the tables in `production`. After it: `APP_URL=<site> node scripts/backend.mjs setup`, then
-   `person` for the first organizer, which prints a claim link: open it, sign in, and that
-   account is the organizer. Sign-in must be set up first ("Sign-in: what the owner sets up").
+   `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
+   (the web's), `VERCEL_API_PROJECT_ID`, `API_BYPASS_SECRET` (the API project's bypass),
+   `VERCEL_AUTOMATION_BYPASS_SECRET` (the web project's bypass).
+   Variables: `NEON_PROJECT_ID`, `PRODUCTION_URL` (the web app's public address, with
+   `https://`), `API_PRODUCTION_URL` (the API's), `PREVIEW_ALIAS_PREFIX` (for example
+   `jogabonito-pr-`: each web preview is at `https://<prefix>N.vercel.app`; pick one nobody
+   else holds).
+   Then run "Seed the preview database" (Actions tab), open a pull request and check that
+   "Preview" posts an address that works. If a pull request adds a migration, check the Squawk
+   step and the rehearsal comment: neither has ever run.
+8. **Vercel: turn off the web project's own deploy of `main`**, so that no release goes out
+   ahead of its API: project settings, Git, Ignored Build Step, "Don't build anything" for
+   Production (or `git.deploymentEnabled.main = false` in `vercel.json`). From here only
+   `release.yml` deploys production. Then push to `main` and watch "Release" through: the first
+   run creates the tables in `production`. After it, from `apps/api`:
+   `APP_URL=<API address> node scripts/backend.mjs setup`, then `person` for the first
+   organizer, which prints a claim link: open it, sign in, and that account is the organizer.
+   Sign-in must be set up first ("Sign-in: what the owner sets up").
 9. **Choose a bucket for the nightly export** (any S3-compatible one: S3, R2, Backblaze; private,
    with a lifecycle rule for old files). Secrets `EXPORT_ACCESS_KEY_ID`,
    `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for anything but S3,
    `EXPORT_ENDPOINT`. Run "Export" once by hand and download the file.
-10. **Point an uptime check** at `/api/health` (status code).
+10. **Point an uptime check** at `<site>/api/health` (status code): it passes through both apps.
 
 Decisions that are the owner's: when step 4 flips production to the real API; the Launch plan
 (a cost); the bucket's vendor; and whether previews should also keep Vercel's own prototype
