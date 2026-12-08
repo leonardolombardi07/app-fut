@@ -9,6 +9,7 @@ import { dot } from '@/lib/punctuation'
 import { CallAction, Requirements } from './call-parts'
 import { ago, callTitle, callWhere } from './words'
 import { decisionFor, type Subject, type Viewer } from './world'
+import { CourtFormat } from '../../-shared/places/court-format'
 
 /** The action sits above the card's stretched link, so the two never fight. */
 export function PostCard({
@@ -117,7 +118,7 @@ export function Facts({ call, subject }: { call: OpenCall; subject: Subject }) {
   } else {
     facts.push({
       id: 'format',
-      node: <FormattedMessage id={`format.${subject.competition.format}`} />,
+      node: <CourtFormat format={subject.competition.format} />,
     })
     facts.push({
       id: 'size',

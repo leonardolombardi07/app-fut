@@ -13,6 +13,7 @@ import { ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { lazySheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { FormatIcon } from './court-format'
 import { placeKey, placeLabel } from './place-label'
 import { type PlacesTarget } from './places-sheet'
 
@@ -115,6 +116,7 @@ export function MatchPlaceLine({
       return {
         value: placeKey(place),
         group: venue.name,
+        media: <FormatIcon format={court.format} />,
         label:
           main !== undefined && samePlace(place, main)
             ? intl.formatMessage({ id: 'places.at.default' }, { place: court.name })

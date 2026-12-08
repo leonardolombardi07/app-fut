@@ -17,8 +17,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
 import { newCourtId, removeCourt, setCourt } from '@/lib/data'
-import { dot } from '@/lib/punctuation'
-import { courtFacts } from './court-facts'
+import { CourtSummary, CourtTile, FormatIcon } from './court-format'
 
 /*
  * The format and the team size are facts of a court, never of the venue or the
@@ -119,7 +118,6 @@ export function CourtsEditor({
       <ul aria-labelledby={labelId} className="flex flex-col gap-2">
         {courts.map((court) => {
           const open = editable && opened === court.id
-          const facts = courtFacts(intl, court).join(dot)
           const error =
             source.kind === 'draft' && source.showError && court.name.trim() === ''
               ? intl.formatMessage({ id: 'venue.new.required' })
@@ -144,7 +142,7 @@ export function CourtsEditor({
                       setOpened(open ? undefined : court.id)
                     }}
                   >
-                    <CourtLine name={court.name} facts={facts} />
+                    <CourtLine court={court} />
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(
@@ -155,7 +153,7 @@ export function CourtsEditor({
                   </button>
                 ) : (
                   <div className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-3">
-                    <CourtLine name={court.name} facts={facts} />
+                    <CourtLine court={court} />
                   </div>
                 )}
                 {editable && courts.length > 1 ? (
@@ -207,12 +205,20 @@ export function CourtsEditor({
   )
 }
 
-function CourtLine({ name, facts }: { name: string; facts: string }) {
+/**
+ * A court's row: the tile (where its picture goes once courts have media), its
+ * name, then its facts. Later facts (area, where it is on the venue's map) are
+ * more lines of this column, never a new layout.
+ */
+function CourtLine({ court }: { court: Court }) {
   return (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="truncate font-semibold">{name}</span>
-      {/* At 360 the facts take a second line rather than lose the roof. */}
-      <span className="line-clamp-2 text-sm text-text-muted">{facts}</span>
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      <CourtTile format={court.format} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate font-semibold">{court.name}</span>
+        {/* At 360 the facts wrap rather than lose the roof. */}
+        <CourtSummary court={court} />
+      </span>
     </span>
   )
 }
@@ -247,95 +253,114 @@ export function CourtFields({
   const roof: Roof = court.covered === undefined ? 'unknown' : court.covered ? 'covered' : 'open'
   const surface: SurfaceChoice = court.surface ?? 'unknown'
 
+  const name = live ? (
+    <TextField
+      /* Changed elsewhere (another tab), the field shows it. */
+      key={court.name}
+      label={intl.formatMessage({ id: 'venue.court.name' })}
+      required
+      defaultValue={court.name}
+      maxLength={40}
+      data-testid="court-name"
+      onBlur={(event) => {
+        const name = Court.shape.name.safeParse(event.target.value)
+        if (!name.success) {
+          event.target.value = court.name
+          return
+        }
+        if (name.data !== court.name) onChange({ ...court, name: name.data })
+      }}
+    />
+  ) : (
+    <TextField
+      label={intl.formatMessage({ id: 'venue.court.name' })}
+      required
+      value={court.name}
+      maxLength={40}
+      data-testid="court-name"
+      onChange={(event) => {
+        onChange({ ...court, name: event.target.value })
+      }}
+      {...(error === undefined ? {} : { error })}
+    />
+  )
+
+  /*
+   * Two groups, each a column when there is room: how the court is played,
+   * and the court itself. What comes later (area, its spot on the venue's
+   * map, pictures) joins the second group or follows as a group of its own.
+   */
   return (
-    <div className="flex flex-col gap-4">
-      {live ? (
-        <TextField
-          /* Changed elsewhere (another tab), the field shows it. */
-          key={court.name}
-          label={intl.formatMessage({ id: 'venue.court.name' })}
-          required
-          defaultValue={court.name}
-          maxLength={40}
-          data-testid="court-name"
-          onBlur={(event) => {
-            const name = Court.shape.name.safeParse(event.target.value)
-            if (!name.success) {
-              event.target.value = court.name
-              return
-            }
-            if (name.data !== court.name) onChange({ ...court, name: name.data })
-          }}
-        />
-      ) : (
-        <TextField
-          label={intl.formatMessage({ id: 'venue.court.name' })}
-          required
-          value={court.name}
-          maxLength={40}
-          data-testid="court-name"
-          onChange={(event) => {
-            onChange({ ...court, name: event.target.value })
-          }}
-          {...(error === undefined ? {} : { error })}
-        />
-      )}
-      <Segmented
-        label={intl.formatMessage({ id: 'venue.court.format' })}
-        showLabel
-        required
-        value={court.format}
-        onValueChange={(format) => {
-          onChange({ ...court, format, playersPerTeam: formatTeamSize[format] })
-        }}
-        options={formats.map((format) => ({
-          value: format,
-          label: intl.formatMessage({ id: `format.${format}` }),
-        }))}
-      />
-      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-        <Stepper
-          label={intl.formatMessage({ id: 'rules.size' })}
-          required
-          decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-          increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-          min={2}
-          max={11}
-          value={court.playersPerTeam ?? formatTeamSize[court.format]}
-          onValueChange={(playersPerTeam) => {
-            onChange({ ...court, playersPerTeam })
-          }}
-        />
-        <Combobox<SurfaceChoice>
-          label={intl.formatMessage({ id: 'venue.court.surface' })}
-          value={surface}
-          options={[
-            { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
-            ...Surface.options.map((option) => ({
-              value: option,
-              label: intl.formatMessage({ id: `venue.surface.${option}` }),
-            })),
-          ]}
-          onValueChange={(next) => {
-            onChange(next === 'unknown' ? without('surface') : { ...court, surface: next })
-          }}
-        />
+    <div className="flex flex-col gap-5">
+      {name}
+      <div className="grid grid-cols-1 gap-5 @2xl:grid-cols-2">
+        <fieldset className="flex min-w-0 flex-col gap-4" data-testid="court-play">
+          <legend className="mb-3 text-xs font-semibold tracking-wide text-text-muted uppercase">
+            <FormattedMessage id="places.court.section.play" />
+          </legend>
+          <Segmented
+            label={intl.formatMessage({ id: 'venue.court.format' })}
+            showLabel
+            required
+            value={court.format}
+            onValueChange={(format) => {
+              onChange({ ...court, format, playersPerTeam: formatTeamSize[format] })
+            }}
+            options={formats.map((format) => ({
+              value: format,
+              label: intl.formatMessage({ id: `format.${format}` }),
+              media: <FormatIcon format={format} plain={court.format === format} />,
+            }))}
+          />
+          <Stepper
+            label={intl.formatMessage({ id: 'rules.size' })}
+            help={intl.formatMessage({ id: 'places.court.size.help' })}
+            required
+            decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
+            increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
+            min={2}
+            max={11}
+            value={court.playersPerTeam ?? formatTeamSize[court.format]}
+            onValueChange={(playersPerTeam) => {
+              onChange({ ...court, playersPerTeam })
+            }}
+          />
+        </fieldset>
+        <fieldset className="flex min-w-0 flex-col gap-4" data-testid="court-space">
+          <legend className="mb-3 text-xs font-semibold tracking-wide text-text-muted uppercase">
+            <FormattedMessage id="places.court.section.space" />
+          </legend>
+          <Combobox<SurfaceChoice>
+            label={intl.formatMessage({ id: 'venue.court.surface' })}
+            value={surface}
+            options={[
+              { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
+              ...Surface.options.map((option) => ({
+                value: option,
+                label: intl.formatMessage({ id: `venue.surface.${option}` }),
+              })),
+            ]}
+            onValueChange={(next) => {
+              onChange(next === 'unknown' ? without('surface') : { ...court, surface: next })
+            }}
+          />
+          <Segmented<Roof>
+            label={intl.formatMessage({ id: 'venue.court.roof' })}
+            showLabel
+            value={roof}
+            onValueChange={(next) => {
+              onChange(
+                next === 'unknown' ? without('covered') : { ...court, covered: next === 'covered' },
+              )
+            }}
+            options={[
+              { value: 'open', label: intl.formatMessage({ id: 'venue.court.open' }) },
+              { value: 'covered', label: intl.formatMessage({ id: 'venue.court.covered' }) },
+              { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
+            ]}
+          />
+        </fieldset>
       </div>
-      <Segmented<Roof>
-        label={intl.formatMessage({ id: 'venue.court.roof' })}
-        showLabel
-        value={roof}
-        onValueChange={(next) => {
-          onChange(
-            next === 'unknown' ? without('covered') : { ...court, covered: next === 'covered' },
-          )
-        }}
-        options={[
-          { value: 'open', label: intl.formatMessage({ id: 'venue.court.open' }) },
-          { value: 'covered', label: intl.formatMessage({ id: 'venue.court.covered' }) },
-          { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
-        ]}
-      />
     </div>
   )
 }

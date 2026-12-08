@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { setCourt, useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
+import { FormatIcon } from './court-format'
 import { CourtFields, nextCourt } from './courts-editor'
 
 /* Whoever may edit the venue puts a missing court in right here, without leaving the form. */
@@ -134,6 +135,7 @@ export function CourtChips({
               }}
             >
               {isFixed ? <Star aria-hidden="true" className="size-4" /> : null}
+              <FormatIcon format={court.format} plain={active} />
               {courtText(court)}
               {isFixed ? (
                 <span className="sr-only">

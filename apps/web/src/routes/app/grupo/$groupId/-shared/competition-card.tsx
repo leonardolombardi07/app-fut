@@ -20,6 +20,7 @@ import { dot, space } from '@/lib/punctuation'
 import { type CompetitionFacts } from './use-competition-facts'
 import { competitionTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
+import { CourtFormat } from '../../../-shared/places/court-format'
 
 /** Above the title's stretched link, so it is its own target. */
 const factLinkClass =
@@ -263,7 +264,7 @@ export function CompetitionCard({
                 <span className="truncate text-text-muted">
                   <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
                   {dot}
-                  <FormattedMessage id={`format.${competition.format}`} />
+                  <CourtFormat format={competition.format} />
                 </span>
               </Fact>
               <Fact icon={<ListChecks />}>

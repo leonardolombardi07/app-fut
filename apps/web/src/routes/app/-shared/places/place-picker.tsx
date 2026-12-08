@@ -15,6 +15,7 @@ import { CourtChips } from './court-chips'
 import { NewVenueSheet } from './new-venue-sheet'
 import { VenuePreviewButton } from './venue-preview-sheet'
 import { VenuesMap, type VenuePin } from './venues-map'
+import { FormatIcon } from './court-format'
 
 /**
  * The venues a group plays at, the most recently used first: where its
@@ -348,7 +349,13 @@ function VenueRow({
             className={cn('size-5 shrink-0', active ? 'text-action' : 'text-text-muted')}
           />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-semibold">{venue.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-semibold">{venue.name}</span>
+              {/* The formats played there, one icon each: named in the court list below. */}
+              {[...new Set(venue.courts.map((court) => court.format))].map((format) => (
+                <FormatIcon key={format} format={format} />
+              ))}
+            </span>
             <span className="truncate text-sm text-text-muted">
               {[
                 whereOf(venue),

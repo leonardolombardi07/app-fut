@@ -429,7 +429,7 @@ export const group = {
   'group.overview.organizers.hint':
     'Organizadores marcam peladas, cuidam do elenco e do caixa e mudam o grupo. Você não pode tirar a si mesmo.',
   'group.overview.courts.help':
-    'Modalidade, jogadores por time, piso e cobertura são do campo, não do grupo: cada pelada começa com o que o campo dela diz. Quem cuida do local muda isso na página dele.',
+    'Modalidade, jogadores por time, piso e cobertura são do campo, não do grupo: cada pelada começa com o que o campo dela diz, salvo quando o dia de pelada tem outro número de jogadores por time. Quem cuida do local muda o campo na página dele.',
   'group.overview.courts.none': 'Nenhum campo informado ainda.',
   'group.overview.fees': 'Valores',
   'group.overview.about': 'O grupo',
@@ -437,7 +437,7 @@ export const group = {
   'group.overview.editEntry': 'Mudar regras',
   'group.slots.title': 'Dias de pelada',
   'group.slots.hint':
-    'O principal é o ponto de partida de cada pelada nova. Cada pelada ainda pode mudar dia, hora e local.',
+    'São os dias em que o grupo costuma jogar. O principal é o ponto de partida de cada pelada nova, e cada pelada pode ser diferente: dia, horário, duração, local, campo e jogadores por time.',
   'group.slot.add': 'Adicionar dia',
   'group.slot.addSubmit': 'Adicionar',
   'group.slot.edit': 'Editar dia',
@@ -450,6 +450,23 @@ export const group = {
   'group.slot.more': 'Mais opções do dia',
   'group.slot.makeMain': 'Tornar principal',
   'group.slot.remove': 'Remover dia',
+  'group.slot.whenFor': '{weekday}, {time} · {length}',
+  'group.slot.help':
+    'Um dia de pelada de costume do grupo. Cada pelada nova começa com o dia, o horário, a duração, o local, o campo e os jogadores por time daqui, e pode mudar qualquer um deles.',
+  'group.slot.section.when': 'Quando',
+  'group.slot.section.where': 'Onde',
+  'group.slot.section.size': 'Jogadores por time',
+  'group.slot.duration': 'Duração',
+  'group.slot.court.help':
+    'A definir: vale o primeiro campo do local. Modalidade e tamanho são do campo e valem para todos os grupos que jogam lá.',
+  'group.slot.court.first': 'Sem campo escolhido, vale {court}',
+  'group.slot.court.facts': 'Como é {court}',
+  'group.slot.size.own': 'O grupo joga com outro número',
+  'group.slot.size.help':
+    'O campo diz quantos jogam por time, para todos os grupos que jogam lá. Ligue para o grupo jogar este dia com outro número sem mudar o campo. Cada pelada ainda pode mudar.',
+  'group.slot.size.court': 'Vale o do campo: {size} por time.',
+  'group.slot.size': 'Neste dia',
+  'group.slot.size.badge': 'Do grupo',
   'group.venues.title': 'Locais',
   'group.venues.empty': 'Nenhum local ainda. Os dos dias de costume aparecem aqui.',
   'group.venues.hint':
