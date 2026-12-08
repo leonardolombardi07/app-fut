@@ -2,6 +2,10 @@
 
 Read `docs/architecture.md` before any technical work: it is the source of truth for architecture and wins over the product spec on technical matters. Progress and open items are in `docs/roadmap.md`; update it in the same commit as the work. The brand's visual reference is `docs/design-reference/landing-page.html`.
 
+## A push to `main` is a production release
+
+Since 2026-12-08 `https://app-fut-beta.vercel.app` is the real app on real people's data, and every push to `main` runs `.github/workflows/release.yml` (migrations, the API, then the web app; `docs/operations.md`, "Deploying"). Push `main` only on the owner's word, and say first that it is a release and what it carries. The prototype on mock data is no longer public: look at screens with `pnpm dev` or on a pull request's preview.
+
 ## Prototyping: no tests for now
 
 **Do not run tests and do not write new ones** (not `pnpm test`, not Vitest, not browser tests): they cost agents a lot of time and the product changes too fast for them to pay off. Finish a change with `pnpm check` (lint, build, type-check) and by looking at it in the running app (`pnpm dev`) at the widths below.
