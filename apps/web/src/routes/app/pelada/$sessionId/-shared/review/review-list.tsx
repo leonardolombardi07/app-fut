@@ -22,6 +22,7 @@ import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FieldHelp } from '@/components/ui/field'
 import { isEditable, markPresence, type EditableEvent } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { dot, minuteText } from '@/lib/punctuation'
@@ -97,16 +98,17 @@ export function ReviewList({
       ) : null}
       {more.length > 0 ? (
         <section className="flex flex-col gap-2" aria-labelledby="review-more">
-          <div>
+          <div className="flex items-center gap-1">
             <h3
               id="review-more"
               className="text-sm font-semibold tracking-wide text-text-muted uppercase"
             >
               <FormattedMessage id="dataReview.more" />
             </h3>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="dataReview.more.hint" />
-            </p>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'dataReview.more' })}
+              help={intl.formatMessage({ id: 'dataReview.more.hint' })}
+            />
           </div>
           <ul className="flex flex-col gap-3">
             {more.map((item) => (
