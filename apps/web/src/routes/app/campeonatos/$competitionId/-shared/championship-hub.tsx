@@ -10,28 +10,13 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import {
-  ChevronDown,
-  CircleDollarSign,
-  CornerUpLeft,
-  Globe,
-  History,
-  Images,
-  MapPin,
-  LayoutDashboard,
-  ListOrdered,
-  Network,
-  ScrollText,
-  Shield,
-  Table2,
-  Workflow,
-} from 'lucide-react'
+import { ChevronDown, CornerUpLeft, Globe, MapPin } from 'lucide-react'
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { Menu, MenuItem, MenuLink } from '@/components/ui/menu'
 import { lazySheet } from '@/components/ui/sheet'
+import { StripArrows } from '@/components/ui/strip-arrows'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -44,6 +29,20 @@ import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { ChampionshipReview, ChampionshipReviewItem } from './review/championship-review'
 import { HubFacts } from './hub-facts'
+import {
+  BracketIcon,
+  FormatIcon,
+  HistoryIcon,
+  LedgerIcon,
+  MatchesIcon,
+  MediaIcon,
+  OverviewIcon,
+  PlayersIcon,
+  RulesIcon,
+  ScheduleIcon,
+  StatsTableIcon,
+  TeamsIcon,
+} from '../../../-shared/destination-icons'
 
 const placesSheet = lazySheet(() =>
   import('../../../-shared/places/places-sheet').then((module) => module.PlacesSheet),
@@ -144,26 +143,26 @@ const tabs = [
     tab: 'overview',
     label: 'championship.area.overview',
     areas: ['overview'],
-    Icon: LayoutDashboard,
+    Icon: OverviewIcon,
   },
   {
     tab: 'games',
     label: 'championship.area.games',
     areas: ['games', 'schedule'],
-    Icon: ListOrdered,
+    Icon: MatchesIcon,
   },
   {
     tab: 'standings',
     label: 'championship.area.standings',
     areas: ['table', 'bracket'],
-    Icon: Table2,
+    Icon: StatsTableIcon,
   },
-  { tab: 'teams', label: 'championship.area.teams', areas: ['teams'], Icon: Shield },
+  { tab: 'teams', label: 'championship.area.teams', areas: ['teams'], Icon: TeamsIcon },
   {
     tab: 'players',
     label: 'championship.area.players',
     areas: ['players'],
-    Icon: SlideTackle,
+    Icon: PlayersIcon,
   },
 ] as const satisfies readonly {
   tab: string
@@ -180,12 +179,41 @@ const more = [
   'format',
 ] as const satisfies readonly ChampionshipArea[]
 const moreIcons: Record<(typeof more)[number], AreaIcon> = {
-  media: Images,
-  ledger: CircleDollarSign,
-  history: History,
-  rules: ScrollText,
-  format: Workflow,
+  media: MediaIcon,
+  ledger: LedgerIcon,
+  history: HistoryIcon,
+  rules: RulesIcon,
+  format: FormatIcon,
 }
+
+/** The views inside a tab ("Lista" and "Agenda" under Jogos). */
+const viewIcons: Partial<Record<ChampionshipArea, AreaIcon>> = {
+  games: MatchesIcon,
+  schedule: ScheduleIcon,
+  table: StatsTableIcon,
+  bracket: BracketIcon,
+}
+
+/*
+ * On a wide hub the areas under "Mais" come out as chips, one by one as the
+ * header has room for them, the last first to fold back. By the hub's width,
+ * not the window's: a side panel narrows it. A menu's items are portalled out
+ * of the hub, where its width cannot reach them, so each range of widths has
+ * its own "Mais" with what is still folded. Literal classes, for Tailwind.
+ */
+const chipFrom = [
+  'hidden @4xl/hub:inline-flex',
+  'hidden @5xl/hub:inline-flex',
+  'hidden @6xl/hub:inline-flex',
+  'hidden @7xl/hub:inline-flex',
+  'hidden @7xl/hub:inline-flex',
+] as const
+const moreUntil = [
+  '@4xl/hub:hidden',
+  'hidden @4xl/hub:inline-flex @5xl/hub:hidden',
+  'hidden @5xl/hub:inline-flex @6xl/hub:hidden',
+  'hidden @6xl/hub:inline-flex @7xl/hub:hidden',
+] as const
 
 /* The phone's bar holds four tabs and "Mais": the teams go under "Mais". */
 const barOrder = [
@@ -195,6 +223,11 @@ const barOrder = [
   'players',
   'teams',
 ] as const satisfies readonly (typeof tabs)[number]['tab'][]
+
+function ViewIcon({ area }: { area: ChampionshipArea }) {
+  const Icon = viewIcons[area]
+  return Icon === undefined ? null : <Icon aria-hidden="true" className="mr-1.5 size-4" />
+}
 
 /** Standings with one view are named by it: a league's "Tabela", a cup's "Chave". */
 function labelOf(item: {
@@ -299,16 +332,15 @@ export function ChampionshipHub({
     return first === undefined ? [] : [{ ...item, first, links }]
   })
   const moreAreas = more.filter(visible)
-  const moreLinks: AreaLink[] = moreAreas.map((each) => areaLinks[each])
+  const moreLinks = moreAreas.map((each) => areaLinks[each])
   const currentTab = shownTabs.find((item) => item.links.some((link) => link.area === area))
-  const currentMore = moreLinks.find((link) => link.area === area)
   const publicLabel = intl.formatMessage({ id: 'competition.public.open' })
   const params = { competitionId: competition.id }
   /** Standings that are only a bracket show one. */
   function iconOf(item: (typeof shownTabs)[number], className: string): ReactNode {
     const Icon =
       item.tab === 'standings' && item.links.length === 1 && item.first.area === 'bracket'
-        ? Network
+        ? BracketIcon
         : item.Icon
     return <Icon aria-hidden="true" className={className} />
   }
@@ -376,6 +408,18 @@ export function ChampionshipHub({
                   className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
                   data-testid="hub-tools"
                 >
+                  {/* First, as sharing is on a pelada; on a narrow hub it is in "Detalhes", leaving the name its room. */}
+                  <Tooltip label={publicLabel}>
+                    <Link
+                      to="/c/$address"
+                      params={{ address: competition.slug ?? competition.id }}
+                      aria-label={publicLabel}
+                      data-testid="competition-public"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 @max-lg/hub:hidden [&>svg]:size-4.5"
+                    >
+                      <Globe aria-hidden="true" />
+                    </Link>
+                  </Tooltip>
                   {manages ? (
                     <span className="flex items-center gap-0.5 @max-lg/hub:hidden">
                       <ChampionshipReview competition={competition} />
@@ -390,18 +434,6 @@ export function ChampionshipHub({
                       />
                     </span>
                   ) : null}
-                  {/* On a narrow hub the public page is in "Detalhes", leaving the name its room. */}
-                  <Tooltip label={publicLabel}>
-                    <Link
-                      to="/c/$address"
-                      params={{ address: competition.slug ?? competition.id }}
-                      aria-label={publicLabel}
-                      data-testid="competition-public"
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 @max-lg/hub:hidden [&>svg]:size-4.5"
-                    >
-                      <Globe aria-hidden="true" />
-                    </Link>
-                  </Tooltip>
                   {manages && competition.groupId !== undefined ? (
                     <CompetitionMenu competition={competition} groupId={competition.groupId} leave>
                       <ChampionshipReviewItem competition={competition} />
@@ -426,7 +458,7 @@ export function ChampionshipHub({
               /* A game's page has one header: its arrow back to the games, no tabs over it. */
               className={cn(
                 'scroll-strip hidden gap-1.5 overflow-x-auto px-4 @2xl/hub:px-8',
-                !deep && 'md:flex md:flex-wrap',
+                !deep && 'md:flex',
               )}
             >
               {shownTabs.map((item) => {
@@ -450,42 +482,71 @@ export function ChampionshipHub({
                   </Link>
                 )
               })}
-              {moreLinks.length === 0 ? null : (
-                <Menu
-                  align="start"
-                  trigger={
-                    <button
-                      type="button"
-                      ref={currentMore ? revealInStrip : undefined}
-                      data-testid="tab-more"
-                      aria-current={currentMore ? 'true' : undefined}
-                      className={chipClass(currentMore !== undefined)}
-                    >
-                      {/* Inside "Mais", the area open now names the tab, so it is never lost. */}
-                      <FormattedMessage id={currentMore?.label ?? 'championship.area.more'} />
-                      <ChevronDown aria-hidden="true" className="size-4" />
-                    </button>
-                  }
-                >
-                  {moreLinks.map((link) => (
-                    <MenuLink
-                      key={link.area}
-                      testId={`area-${link.area}`}
-                      link={
-                        <Link
-                          to={link.to}
-                          params={{ competitionId: competition.id }}
-                          replace
-                          activeOptions={{ exact: true }}
-                          aria-current={link.area === area ? 'page' : undefined}
-                        />
-                      }
-                    >
-                      <FormattedMessage id={link.label} />
-                    </MenuLink>
-                  ))}
-                </Menu>
-              )}
+              {moreLinks.map((link, index) => {
+                const Icon = moreIcons[link.area]
+                return (
+                  <Link
+                    key={link.area}
+                    to={link.to}
+                    params={{ competitionId: competition.id }}
+                    replace
+                    activeOptions={{ exact: true }}
+                    aria-current={link.area === area ? 'page' : undefined}
+                    ref={link.area === area ? revealInStrip : undefined}
+                    data-testid={`tab-${link.area}`}
+                    className={cn(chipClass(link.area === area), chipFrom[index])}
+                  >
+                    <Icon aria-hidden="true" className={chipIconClass} />
+                    <FormattedMessage id={link.label} />
+                  </Link>
+                )
+              })}
+              {moreUntil.slice(0, moreLinks.length).map((range, from) => {
+                const folded = moreLinks.slice(from)
+                const current = folded.find((link) => link.area === area)
+                return (
+                  <Menu
+                    key={range}
+                    align="start"
+                    trigger={
+                      <button
+                        type="button"
+                        ref={current ? revealInStrip : undefined}
+                        data-testid="tab-more"
+                        aria-current={current ? 'true' : undefined}
+                        className={cn(chipClass(current !== undefined), range)}
+                      >
+                        {/* Inside "Mais", the area open now names the tab, so it is never lost. */}
+                        <FormattedMessage id={current?.label ?? 'championship.area.more'} />
+                        <ChevronDown aria-hidden="true" className="size-4" />
+                      </button>
+                    }
+                  >
+                    {folded.map((link) => {
+                      const Icon = moreIcons[link.area]
+                      return (
+                        <MenuLink
+                          key={link.area}
+                          testId={`area-${link.area}`}
+                          icon={<Icon className="size-4" />}
+                          link={
+                            <Link
+                              to={link.to}
+                              params={{ competitionId: competition.id }}
+                              replace
+                              activeOptions={{ exact: true }}
+                              aria-current={link.area === area ? 'page' : undefined}
+                            />
+                          }
+                        >
+                          <FormattedMessage id={link.label} />
+                        </MenuLink>
+                      )
+                    })}
+                  </Menu>
+                )
+              })}
+              <StripArrows />
             </nav>
             {/* The standings' views are its phases, named on the screen itself (`PhaseNav`). */}
             {!deep &&
@@ -512,6 +573,7 @@ export function ChampionshipHub({
                         : 'border-transparent text-text-muted hover:text-text',
                     )}
                   >
+                    <ViewIcon area={link.area} />
                     <FormattedMessage id={link.label} />
                   </Link>
                 ))}
