@@ -56,7 +56,15 @@ function Subtitle({
             />
           )}
           {dot}
-          <FormattedMessage id="ledger.row.split" values={{ count: entry.shares.length }} />
+          {/* The pot's part is no person: a court split leaves monthly members' parts to it. */}
+          <FormattedMessage
+            id={
+              entry.shares.some((share) => share.party === 'pot')
+                ? 'ledger.row.splitWithPot'
+                : 'ledger.row.split'
+            }
+            values={{ count: entry.shares.filter((share) => share.party !== 'pot').length }}
+          />
         </>
       )
     }

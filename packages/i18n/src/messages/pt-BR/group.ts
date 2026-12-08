@@ -200,6 +200,8 @@ export const group = {
   'ledger.planned.card':
     'Campo de {amount}: entra no caixa, dividido entre quem foi (mensalistas ficam fora), quando a pelada for encerrada.',
   'ledger.row.split': 'dividido entre {count, plural, one {# pessoa} other {# pessoas}}',
+  'ledger.row.splitWithPot':
+    'dividido entre {count, plural, one {# pessoa} other {# pessoas}} e o caixa',
   'ledger.row.yourShare': 'sua parte {amount}',
   'ledger.row.youLent': 'você recebe {amount}',
   'ledger.row.notYou': 'não envolve você',
