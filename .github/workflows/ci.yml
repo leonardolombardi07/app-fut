@@ -31,7 +31,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # eslint with type information needs more than Node's default heap (it died at 2 GB).
       - run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       # Tests are off while the app is a prototype (AGENTS.md, "Prototyping:
       # no tests for now"). Add `test` back here, and restore the browser
       # suite from commit 1ef24ab, before a real release.

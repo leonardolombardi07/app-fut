@@ -162,6 +162,9 @@ jobs:
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
           # The real API, not the prototype in the browser. No secret: this runs the packages' code.
+          # Outside Vercel the build cannot tell where it will run: without this it writes a plain
+          # Node build, and the deployment is static files with no function (404 on every page).
+          NITRO_PRESET: vercel
           VITE_PROTOTYPE: '0'
           # Written into the web function's environment (vite.config.ts): this preview's own API.
           API_URL: ${{ steps.api.outputs.url }}
@@ -188,7 +191,12 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           sha="${{ github.event.pull_request.head.sha }}"
-          node apps/api/scripts/backend.mjs health --expect current --commit "$sha" --web-commit "$sha"
+          # A new alias takes a few seconds to answer: the first check, made at once, met Vercel's 404.
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if node apps/api/scripts/backend.mjs health --expect current --commit "$sha" --web-commit "$sha"; then exit 0; fi
+            sleep 8
+          done
+          exit 1
 
       - name: Say where it is
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'

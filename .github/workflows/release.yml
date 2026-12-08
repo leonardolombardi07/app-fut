@@ -52,7 +52,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # eslint with type information needs more than Node's default heap (it died at 2 GB).
       - run: pnpm lint
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm exec turbo run build typecheck
 
       - name: What production runs now
@@ -210,6 +213,10 @@ jobs:
         # `vercel pull` wrote, the web project's production variables: VITE_PROTOTYPE=0,
         # API_URL, FORWARD_SECRET (keep that one "Sensitive"). The web project holds no
         # database URL, ADMIN_TOKEN or AUTH_SECRET (docs/operations.md, switch-over).
+        env:
+          # Outside Vercel the build cannot tell where it will run: without this it writes a plain
+          # Node build, and the deployment is static files with no function (404 on every page).
+          NITRO_PRESET: vercel
         run: npx --yes vercel@68.7.0 build --prod
 
       - name: Deploy the web app, without its address yet
