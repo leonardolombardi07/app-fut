@@ -419,7 +419,7 @@ export const group = {
   'newGroup.summary.ledger':
     'Começa zerado: não há nada a definir antes de o grupo existir. Os lançamentos vêm depois, na aba Caixa.',
   'newGroup.back': 'Etapa anterior',
-  'newGroup.more': 'Personalizar mais',
+  'newGroup.more': 'Mais opções',
   'newGroup.next': 'Continuar',
   'newGroup.skip': 'Pular',
   'newGroup.submit': 'Criar grupo',
