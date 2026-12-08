@@ -10,6 +10,7 @@ import {
   groupValue,
   setOverall,
   skillScore,
+  storedBilling,
   maxMarkdownLength,
   maxRanked,
   otherPositionLimit,
@@ -699,8 +700,10 @@ export function createMacacosSeed(): MacacosSeed {
       id: membershipId,
       groupId: macacosIds.group,
       playerId: player.id,
+      /* The old app's own marks: its organizer made 26 of them guests ("Convidado"). */
       role: player.role,
-      billing: 'dropIn',
+      /* The old app knew nothing of fees: how each one pays is not set. */
+      billing: storedBilling('unset'),
       attributes: ratingOf(player),
       ...(playstyles.length === 0 ? {} : { playstyles }),
       joinedAt: player.statsHistory[0]?.date ?? createdAt,

@@ -368,7 +368,7 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 | Term in code | Meaning |
 | --- | --- |
 | `Session` | One match day: a pelada in the UI and URLs. Never "jogo", which is a match |
-| `Billing` | How a member pays: `monthly` (mensalista), `dropIn` (avulso) or `hired` (a paid goalkeeper) |
+| `Billing` | How a member pays: `monthly` (mensalista), `dropIn` (avulso), `hired` (a paid goalkeeper) or `unset` (nobody said: no fee). Read through `billingOf` (section 20, "Members and how they pay") |
 | `Ledger`, `LedgerEntry` | The caixa: a track-only record of fees, expenses and payments |
 | `Party` | Who money moves between: a player or the group's `pot` (o caixa, kept by the organizers) |
 | `Share` | One party's part of an `expense` entry, in centavos |
@@ -615,7 +615,7 @@ Rejected: a reforco row with its own lifetime (a third source of who played); re
 - An answer (`answerSession`, resource `attendances`) is only "in" or "out" with a time. **The waiting list is derived**: confirmed and waiting come from the order of answers and `capacity` (`rosterOf`); dropping out and coming back goes to the end. A booked place (a hired goalkeeper, section 22) is confirmed on top of the capacity. `capacity` absent means no limit.
 - Players answer only while the session is scheduled; an organizer may answer for someone on a live or finished day too, never a cancelled one. An organizer answering for someone the entry policy would refuse is an override, logged.
 - Presence is `markPresence` (optimistic). A confirmed answer counts as present until someone is marked absent.
-- Someone who joins by an invite link becomes a guest member of the group. A group invite leads to the group's next session.
+- Someone who joins by an invite link becomes a member of the group (section 20, "Members and how they pay"). A group invite leads to the group's next session.
 
 ### Skill and friendship
 
@@ -639,7 +639,7 @@ Rejected: a score or slider; a fourth level splitting "avoid" from "never".
 - A first name, an optional last name and an optional display name (`nickname`). Nothing stores a joined name: `fullName`, `displayName` derive it.
 - The player's own facts, all optional: birth date, nationality, preferred and weak foot, talent (`skillMoves`), height, weight, positions, club (free text). Organizers may fill them in (`updatePlayerDetails`).
 - **A birth date is as precise as it is known** (`BirthDate`: `2000`, `2000-05` or a full date). An age from a partial date assumes the latest possible birthday, so nobody is taken for an adult early (`ageOn`).
-- `addPlayers` takes all of it, attributes included (which need `ratings.edit` besides `roster.edit`), and the role (absent: `guest`); billing starts as `dropIn`.
+- `addPlayers` takes all of it, attributes included (which need `ratings.edit` besides `roster.edit`), and the role (absent: `member`); billing starts not set (section 20, "Members and how they pay").
 - **A position is optional and never assumed**: a player with none is an outfield player of no line (`lineOf` gives none, the overall is the mean of the outfield groups, sorts put them last). `updateMember` clears it with `position: null`.
 
 Rejected: one `name` split on spaces; a club as a link to a team in the app.
@@ -758,7 +758,7 @@ The caixa is track-only, after Splitwise's model: what was spent, who paid it, w
 - **Editing an expense or a payment** appends a new one with `replacesId`; the replaced one stops counting. Editing a version already replaced or reversed is refused. A payment that marks a fee paid (`settles`) is not edited: the fee is unmarked (its payment reversed).
 - An entry may carry a note and up to six attachments, and name the session or championship it belongs to; a payment may too. A **rateio** (`Pool`) is a name and its members: its expenses and payments involve only them and the pot (checked by the server).
 - **Paid or not, no method assumed**: marking a fee paid is a payment from the player to the pot naming the charge; `paidCharges` projects which are paid.
-- Monthly fees are keyed by calendar month ("YYYY-MM"), so charging a month twice is harmless (`chargeMonthly`); drop-in fees and the court split charge those present (`presentAt`: confirmed within the capacity and not marked absent), never the waiting list (`chargeDropIns`; `splitCourt`, one expense paid by the pot and shared among them).
+- Monthly fees are keyed by calendar month ("YYYY-MM"), so charging a month twice is harmless (`chargeMonthly`); drop-in fees and the court split charge those present (`presentAt`: confirmed within the capacity and not marked absent), never the waiting list (`chargeDropIns`; `splitCourt`, one expense paid by the pot, `courtSplit` below).
 - **A pelada's court price** (`Session.courtCost`, `setSessionCourtCost`) is not money until the day: it shows as a planned line outside every total. `finishSession` records it as an expense among those present unless one already stands, nobody was present, or the actor may not edit the caixa. Once it stands, a different amount is a reversal in the caixa.
 - Projections, nothing stored: `positions`, `balances`, `potCash`, `summarize`, `chargedPeriods`, `pairwiseDebts`, `settlePlan` (fewest payments).
 - Money is confirmed first, never optimistic.
@@ -772,6 +772,16 @@ A group's `ledger` settings (`setLedgerSettings`, live):
 - A pelada's, championship's and player's pages show the same caixa narrowed to them, under the same rules.
 
 Rejected: several payers per expense; editing rows in place; a stored balance; a server-side simplified debt graph.
+
+### Members and how they pay
+
+Decided by the owner on 2026-12-08 (C20.4, C20.5).
+
+- **Every way into a group makes a member**: `addPlayers`, `addExistingPlayer`, `inviteToGroup` (and so `answerGroupInvitation`) and `joinByInvite` give `role: member` unless the organizer chose another role. A guest is only someone an organizer marked as one. Two exceptions, both a mark by the act itself: the creator of a group is its admin, and someone accepted from a call into one of the group's championships is its guest (section 22).
+- **Nobody pays by default**: every new membership's billing is `unset`, and so is the creator's. `chargeMonthly` charges only those marked `monthly`, `chargeDropIns` only those marked `dropIn`. A billing that is not set is no label of the person: lists show nothing for it, a profile says "Não definido".
+- **Read billing only through `billingOf`** (`group.ts`). `unset` is learned in one release and stored from the next (`docs/backend.md`, rule 2): until then a billing that is not set is stored as `dropIn` (`storedBilling`) and `billingOf` reads every stored `dropIn` as `unset`, so no screen offers marking someone drop-in. The release that stores `unset` turns the stored `dropIn` rows into it with a row upgrade, then reads `dropIn` as a real mark and offers it again.
+- **The court split** (`courtSplit`, `court-split.ts`): everyone present counts for an equal part of the court; the parts of those who pay are theirs; members billed `monthly` (their fee covers the court) and a `hired` goalkeeper (paid to come) are left out and their parts go to the pot. Someone whose billing is not set, or who is no member, pays their part. With nobody left to charge, the pot carries all of it and the expense is still recorded. The wrap step says who is left out and why before the organizer records it; `finishSession` and `splitCourt` record the same split.
+- Rejected: a stored `unset` in this release (the release before it cannot read it, so a rollback would break every write that touches such a row); converting the 26 guests imported from the old app (its organizer made them guests, and they played one or two of its seven days); dividing the whole court among those who pay per day (it would charge them more the more monthly members came, and the monthly fee would cover none of it).
 
 ## 21. The group page and shared venues
 

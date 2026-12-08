@@ -1,4 +1,4 @@
-import { AttributeGroup, displayName, type Membership, type Player } from '@repo/domain'
+import { AttributeGroup, billingOf, displayName, type Membership, type Player } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { type Row, type SortingState } from '@tanstack/react-table'
 import { ArrowDownUp, ChevronDown } from 'lucide-react'
@@ -134,10 +134,11 @@ export function RosterList({
                 <span className="truncate font-semibold">{name}</span>
                 <span className="truncate text-sm text-text-muted">
                   <FormattedMessage id={`position.${player.position ?? 'none'}`} />
-                  {membership ? (
+                  {/* A billing nobody set is no label of the person. */}
+                  {membership && billingOf(membership) !== 'unset' ? (
                     <>
                       {dot}
-                      <FormattedMessage id={`billing.${membership.billing}`} />
+                      <FormattedMessage id={`billing.${billingOf(membership)}`} />
                     </>
                   ) : null}
                 </span>

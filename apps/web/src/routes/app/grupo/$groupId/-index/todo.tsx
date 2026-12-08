@@ -1,4 +1,5 @@
 import {
+  billingOf,
   awaiting,
   calendarDay,
   chargedPeriods,
@@ -116,7 +117,7 @@ export function useTodos({
     }
     if (access.manage && group.monthlyFee > 0) {
       const month = calendarDay(at, intl.timeZone ?? 'America/Sao_Paulo').slice(0, 7)
-      const someoneMonthly = memberships.some((row) => row.billing === 'monthly')
+      const someoneMonthly = memberships.some((row) => billingOf(row) === 'monthly')
       if (someoneMonthly && !chargedPeriods(ledger).has(month)) {
         todos.push({
           id: 'monthly',

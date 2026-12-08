@@ -3,7 +3,8 @@ import {
   Position,
   displayName,
   lineOf,
-  type Billing,
+  billingOf,
+  markedBillings,
   type MemberRole,
   type Membership,
   type Player,
@@ -19,7 +20,6 @@ import { Sheet } from '@/components/ui/sheet'
 import { removeMember, setMemberPosition, updateMember } from '@/lib/data'
 
 const roles: readonly MemberRole[] = ['admin', 'member', 'guest']
-const billings: readonly Billing[] = ['monthly', 'dropIn', 'hired']
 
 /** The player and their history are never deleted. */
 export function MemberEditor({ membership, player }: { membership: Membership; player: Player }) {
@@ -50,11 +50,12 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
         label={intl.formatMessage({ id: 'member.edit.billing' })}
         showLabel
         required
-        value={membership.billing}
+        help={intl.formatMessage({ id: 'member.edit.billingHelp' })}
+        value={billingOf(membership)}
         onValueChange={(billing) => {
           void updateMember({ membershipId: membership.id, billing })
         }}
-        options={billings.map((billing) => ({
+        options={markedBillings.map((billing) => ({
           value: billing,
           label: intl.formatMessage({ id: `member.billing.${billing}` }),
         }))}

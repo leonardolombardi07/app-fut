@@ -73,6 +73,7 @@ export const common = {
   'billing.monthly': 'Mensalista',
   'billing.dropIn': 'Avulso',
   'billing.hired': 'Goleiro contratado',
+  'billing.unset': 'Não definido',
 
   'format.futsal': 'Futsal',
   'format.society': 'Society',

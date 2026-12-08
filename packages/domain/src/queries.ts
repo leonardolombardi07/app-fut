@@ -179,7 +179,7 @@ export const queries = {
           position: z.string().optional(),
           /** A profile nobody claimed: the person has no account. */
           hasAccount: z.boolean(),
-          /** How they pay. Only to organizers. */
+          /** How they pay: monthly, dropIn, hired, or unset (nobody said; no fee). Only to organizers. */
           billing: z.string().optional(),
         }),
       ),

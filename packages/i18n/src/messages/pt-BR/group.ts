@@ -15,9 +15,12 @@ export const group = {
   'member.billing.monthly': 'Mensal',
   'member.billing.dropIn': 'Avulso',
   'member.billing.hired': 'Contratado',
+  'member.billing.unset': 'Não definido',
   'member.edit.title': 'Editar no grupo',
   'member.edit.role': 'Papel',
   'member.edit.billing': 'Como paga',
+  'member.edit.billingHelp':
+    'Não definido: o app não cobra nada desta pessoa. Mensal: entra na cobrança da mensalidade e fica fora do rateio do campo, que a mensalidade já cobre. Contratado: o goleiro pago para jogar, também fora do rateio.',
   'member.edit.position': 'Posição',
   'member.remove': 'Remover do grupo',
   'member.remove.title': 'Remover {name} do grupo?',
@@ -195,7 +198,7 @@ export const group = {
   'ledger.planned.record': 'Lançar agora',
   'ledger.planned.cardLate': 'Campo de {amount}: ainda não lançado no caixa.',
   'ledger.planned.card':
-    'Campo de {amount}: entra no caixa, dividido entre quem foi, quando a pelada for encerrada.',
+    'Campo de {amount}: entra no caixa, dividido entre quem foi (mensalistas ficam fora), quando a pelada for encerrada.',
   'ledger.row.split': 'dividido entre {count, plural, one {# pessoa} other {# pessoas}}',
   'ledger.row.yourShare': 'sua parte {amount}',
   'ledger.row.youLent': 'você recebe {amount}',

@@ -20,7 +20,7 @@ export const create = {
     'Opcional, e dá para mudar depois. Sem posição, o jogador conta como de linha, sem setor, nos times e no geral.',
   'create.player.role': 'Papel no grupo',
   'create.player.role.help':
-    'Convidado joga quando é chamado. Membro faz parte do grupo de sempre. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
+    'Membro faz parte do grupo de sempre. Convidado joga só quando é chamado: escolha quando for o caso. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
   'create.player.lookAlike.title': 'Já tem alguém parecido no grupo',
   'create.player.lookAlike.confirm':
     'Confira se não é alguém que já está no grupo. Se for outra pessoa, toque em Adicionar de novo.',
@@ -116,7 +116,7 @@ export const create = {
   'create.session.cost.caixa':
     'Opcional. Entra nas despesas desta pelada, dividido entre quem foi.',
   'create.session.cost.help':
-    'Este valor entra nas despesas desta pelada como o campo, pago pelo caixa e dividido entre quem foi. Até o fim do dia ele aparece como previsto; ao encerrar a pelada, é lançado sozinho.',
+    'Este valor entra nas despesas desta pelada como o campo, pago pelo caixa e dividido entre quem foi; mensalistas ficam fora, a mensalidade já cobre o campo. Até o fim do dia ele aparece como previsto; ao encerrar a pelada, é lançado sozinho.',
   'create.session.capacity.help':
     'Começa com dois times completos e dois reservas, seguindo os jogadores por time. Quem confirmar depois das vagas entra na espera.',
   'create.session.cost.error': 'Digite um valor, como 150,00.',

@@ -26,7 +26,8 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 - [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. Publishing needs a privacy policy page, which does not exist.
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
-- [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Not built, and the 54 existing memberships need converting.
+- [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Built in C20.4 (wave 20, round 2), in two releases because the row shape allows no new stored value in one ([architecture.md](architecture.md) section 20, "Members and how they pay"): the first (its pull request) makes every way in a member with billing not set, reads the stored `dropIn` as not set, so nobody shows as "Avulso" and nobody is charged a fee they were not marked for, and learns `unset` (row shape 4). Still open: the second release, which stores `unset` (`writes` 4), converts the stored `dropIn` rows with a row upgrade and offers marking someone drop-in again. The 26 guests imported from the old app stay guests (its organizer made them so).
+- [ ] **The court split leaves monthly members out** (decided 2026-12-08): built in C20.5, the same pull request as C20.4. Everyone present counts for an equal part; monthly members and a hired goalkeeper leave theirs to the pot; the wrap step lists who is left out and why. Not tested by the owner.
 - [ ] A group address that does not exist renders a blank page instead of "not found".
 - [ ] The sign-in page's description still mentions email with only Google offered.
 
@@ -34,7 +35,6 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ### Decided on 2026-12-08, not built
 
-- The court split leaves monthly members out.
 - Explanations go behind a "?" in every sheet and section; only warnings (money, trust, what cannot be undone) stay visible. About 88 `description`s to move.
 - A minor becomes an adult at 18 without anyone acting: needs a private "adult from" date, since a minor's birth date is not kept.
 

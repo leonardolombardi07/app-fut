@@ -174,9 +174,38 @@ export function usualVenueIds(group: Pick<Group, 'slots'>): VenueId[] {
 export const MemberRole = z.enum(['admin', 'member', 'guest'])
 export type MemberRole = z.infer<typeof MemberRole>
 
-/** How a member pays: monthly fee, per session, or a hired goalkeeper who is paid. */
-export const Billing = z.enum(['monthly', 'dropIn', 'hired'])
+/**
+ * How a member pays: the monthly fee, the drop-in fee per day, a hired
+ * goalkeeper who is paid, or `unset`: nobody said, so no fee is charged
+ * (decided 2026-12-08, C20.4). Every way into a group starts at `unset`; only
+ * an organizer marks the other three. Read it only through `billingOf`.
+ *
+ * `unset` is learned by this release (row shape 4) and not yet stored: until
+ * the next release writes it, a membership that is not set is stored as
+ * `dropIn`, and `billingOf` reads every stored `dropIn` as `unset` (nobody
+ * could be marked drop-in on purpose in this release). The next release
+ * stores `unset`, turns the stored `dropIn` rows into it with a row upgrade
+ * and from then on reads `dropIn` as a real mark (architecture.md section 20, "Members and how they pay").
+ */
+export const Billing = z.enum(['monthly', 'dropIn', 'hired', 'unset'])
 export type Billing = z.infer<typeof Billing>
+
+/** What an organizer may mark, in the order the screens offer it. */
+export const markedBillings = ['unset', 'monthly', 'hired'] as const satisfies readonly Billing[]
+
+/** How a member pays, as it is meant: see `Billing` for why a stored `dropIn` reads as not set. */
+export function billingOf(membership: Pick<Membership, 'billing'>): Billing {
+  return membership.billing === 'dropIn' ? 'unset' : membership.billing
+}
+
+/**
+ * What this release stores for a billing asked for: `unset`, and a `dropIn`
+ * from a client that still offers it, are stored as `dropIn` until the next
+ * release stores `unset` (see `Billing`).
+ */
+export function storedBilling(billing: Billing): Billing {
+  return billing === 'unset' ? 'dropIn' : billing
+}
 
 /** Membership carries the role and how the group's organizers see the player. */
 export const Membership = z.object({

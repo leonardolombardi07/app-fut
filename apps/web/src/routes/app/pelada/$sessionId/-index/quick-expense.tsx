@@ -1,4 +1,5 @@
 import {
+  billingOf,
   calendarDay,
   defaultLedgerSettings,
   fullName,
@@ -63,7 +64,7 @@ export function QuickExpense({ session, onClose }: { session: Session; onClose: 
   const monthly = useMemo(
     () =>
       people.filter((id) =>
-        memberships.some((row) => row.playerId === id && row.billing === 'monthly'),
+        memberships.some((row) => row.playerId === id && billingOf(row) === 'monthly'),
       ),
     [people, memberships],
   )

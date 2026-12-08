@@ -36,17 +36,17 @@ export type CommandDoc = {
 export const commandDocs = {
   createGroup: {
     description:
-      'Creates a new group with its name, fees and usual days, and makes the caller its first organizer (admin, monthly billing). Anyone signed in. Entry policy starts open. New ids: groupId, membershipId, slots[].id.',
+      'Creates a new group with its name, fees and usual days, and makes the caller its first organizer (admin, billing not set). Anyone signed in. Entry policy starts open. New ids: groupId, membershipId, slots[].id.',
     undoneBy: 'deleteGroup',
   },
   addPlayers: {
     description:
-      'Adds one or more people to a group as new guest-account players with memberships (role guest unless given, drop-in billing). Use addExistingPlayer for someone already in the app. Organizers only; starting attributes or playstyles also need ratings.edit. New ids: playerId, membershipId.',
+      'Adds one or more people to a group as new guest-account players with memberships (role member unless given, billing not set: no fee is charged until an organizer marks it). Use addExistingPlayer for someone already in the app. Organizers only; starting attributes or playstyles also need ratings.edit. New ids: playerId, membershipId.',
     trust: true,
   },
   updateMember: {
     description:
-      "Changes a member's role or billing (monthly or drop-in) in a group, and their nickname or position. Organizers only. Refused when it would demote the group's last organizer.",
+      "Changes a member's role or billing in a group (monthly, hired goalkeeper, or unset for not set; dropIn is stored as not set until the next release), and their nickname or position. Organizers only. Refused when it would demote the group's last organizer.",
     money: true,
     trust: true,
   },
@@ -217,7 +217,7 @@ export const commandDocs = {
   },
   joinByInvite: {
     description:
-      "Joins a group through an open invite: creates a new player and a guest membership, and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, or it asks for a phone not confirmed. New ids: playerId, membershipId, attendanceId.",
+      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, or it asks for a phone not confirmed. New ids: playerId, membershipId, attendanceId.",
     trust: true,
   },
   createSession: {
@@ -279,7 +279,7 @@ export const commandDocs = {
   },
   finishSession: {
     description:
-      'Closes a session (pelada), stamping its start and end if missing, records the court price as a pot expense split among those present (ledger, caixa), and opens the best-player poll. Organizers only. Refused while a match is live or if cancelled. New ids: pollId, courtEntryId.',
+      'Closes a session (pelada), stamping its start and end if missing, records the court price as a pot expense with an equal part for each one present, the parts of members billed monthly and of hired goalkeepers left to the pot (ledger, caixa), and opens the best-player poll. Organizers only. Refused while a match is live or if cancelled. New ids: pollId, courtEntryId.',
     money: true,
   },
   changeTeams: {
@@ -477,7 +477,7 @@ export const commandDocs = {
   },
   chargeDropIns: {
     description:
-      "Records in the ledger (caixa) the group's drop-in fee for every drop-in player present at a session who has no standing charge for it yet; it only records, no money moves. Organizers only. Does nothing if the group's drop-in fee is zero.",
+      "Records in the ledger (caixa) the group's drop-in fee for every player marked drop-in present at a session (never one whose billing is not set) who has no standing charge for it yet; it only records, no money moves. Organizers only. Does nothing if the group's drop-in fee is zero.",
     money: true,
     undoneBy: 'reverseEntry',
   },
@@ -489,7 +489,7 @@ export const commandDocs = {
   },
   splitCourt: {
     description:
-      "Records the session's court cost in the ledger (caixa) as an expense paid by the pot and split evenly among those present; it only records, no money moves. Organizers only. Refused if already split for the session or nobody was present. New ids: entryId.",
+      "Records the session's court cost in the ledger (caixa) as an expense paid by the pot with an equal part for each one present; members billed monthly and hired goalkeepers are left out and their parts go to the pot, which carries all of it when nobody is left to charge; it only records, no money moves. Organizers only. Refused if already split for the session or nobody was present. New ids: entryId.",
     money: true,
     undoneBy: 'reverseEntry',
   },
@@ -774,13 +774,13 @@ export const commandDocs = {
   },
   addExistingPlayer: {
     description:
-      'Adds to a group, at once, an existing profile nobody claimed (no account), as a guest unless a role is given. Organizers only. Refused for someone with an account (use inviteToGroup), anyone the actor may not reach, or who is already in the group. New ids: membershipId.',
+      'Adds to a group, at once, an existing profile nobody claimed (no account), as a member unless a role is given, billing not set. Organizers only. Refused for someone with an account (use inviteToGroup), anyone the actor may not reach, or who is already in the group. New ids: membershipId.',
     trust: true,
     undoneBy: 'removeMember',
   },
   inviteToGroup: {
     description:
-      'Asks someone who has an account to join a group; they join only by accepting. Organizers only. Refused for someone without an account (use addExistingPlayer), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId.',
+      'Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (use addExistingPlayer), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId.',
     trust: true,
     undoneBy: 'withdrawGroupInvitation',
   },

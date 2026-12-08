@@ -1,4 +1,4 @@
-import { effectiveEntries, splitEvenly, type Group } from '@repo/domain'
+import { billingOf, courtSplit, effectiveEntries, type Group } from '@repo/domain'
 import { ClipboardList, Hash, Pencil } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -18,6 +18,7 @@ import { useLineMedia } from '../../../../-shared/media/line-media'
 import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { buzz } from '../../../../-shared/match/buzz'
 import { CourtCostSheet } from './court-cost-sheet'
+import { CourtSplitPreview } from './court-split-preview'
 import { DayMatches } from './day-matches'
 
 /** Step 4: the organizer checks what was logged while everyone is still around to ask. */
@@ -54,14 +55,26 @@ export function WrapStep({
     [ledger, sessionId],
   )
   const mayPrice = day.can('session.manage') && session.status !== 'cancelled' && !recorded
-  const present = roster.confirmed.filter((attendance) => attendance.present !== false).length
+  const presentIds = useMemo(
+    () =>
+      roster.confirmed
+        .filter((attendance) => attendance.present !== false)
+        .map((attendance) => attendance.playerId),
+    [roster.confirmed],
+  )
+  const present = presentIds.length
+  /* The same rule the caixa applies when the split is recorded: `courtSplit`. */
+  const courtShares = useMemo(() => {
+    const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
+    return courtSplit(session.courtCost, presentIds, (playerId) => byPlayer.get(playerId))
+  }, [memberships, presentIds, session.courtCost])
 
   const finished = play.matches.filter((match) => match.status === 'finished')
   const playing = play.matches.some((match) => match.status === 'live')
   const recording = useRecording(day)
   const dropIns = useMemo(() => {
     const billing = new Set(
-      memberships.filter((m) => m.billing === 'dropIn').map((m) => m.playerId),
+      memberships.filter((m) => billingOf(m) === 'dropIn').map((m) => m.playerId),
     )
     return roster.confirmed.filter(
       (attendance) => attendance.present !== false && billing.has(attendance.playerId),
@@ -152,16 +165,7 @@ export function WrapStep({
         ) : present === 0 ? (
           <p className="text-sm text-text-muted">{format.money(session.courtCost)}</p>
         ) : (
-          <p className="text-sm text-text-muted">
-            <FormattedMessage
-              id="wrap.split.description"
-              values={{
-                cost: format.money(session.courtCost),
-                count: present,
-                share: format.money(splitEvenly(session.courtCost, present)[0] ?? 0),
-              }}
-            />
-          </p>
+          <CourtSplitPreview session={session} split={courtShares} squad={day.squad} />
         )}
         <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
           {mayPrice ? (
