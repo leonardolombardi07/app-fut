@@ -20,7 +20,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { setCompetitionPlaces, setSessionPlaces, useVenues } from '@/lib/data'
-import { CourtChips } from './court-chips'
+import { CourtsSelect } from './court-select'
 import { placeKey, placeLabel } from './place-label'
 import { PlacePickerSheet } from './place-picker'
 import { VenuePreviewButton } from './venue-preview-sheet'
@@ -210,20 +210,16 @@ export function PlacesEditor({
                   </>
                 )}
               </div>
-              <CourtChips
+              <CourtsSelect
                 venue={venue}
                 testId={`places-court-${venue.id}`}
-                selection={{
-                  kind: 'many',
-                  value: use.courtIds,
-                  /* The default court stays in use while it is the default. */
-                  fixed:
-                    target.kind === 'session' && main?.venueId === venue.id
-                      ? main.courtId
-                      : undefined,
-                  onChange: (courtIds) => {
-                    setCourts(use, courtIds)
-                  },
+                value={use.courtIds}
+                /* The default court stays in use while it is the default. */
+                fixed={
+                  target.kind === 'session' && main?.venueId === venue.id ? main.courtId : undefined
+                }
+                onChange={(courtIds) => {
+                  setCourts(use, courtIds)
                 }}
               />
             </li>

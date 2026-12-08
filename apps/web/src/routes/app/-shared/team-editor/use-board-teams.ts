@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { newTeamId } from '@/lib/data'
 import { type Squad } from '../use-squad'
-import { suggestTeams, type Friendship } from './suggest-teams'
+import { balanceWeightsOf, useGenerateWeights } from './generate-weights'
+import { suggestTeams } from './suggest-teams'
 
 /**
  * With no teams saved and `suggest` on, it shows a suggestion, stored by "use
@@ -16,6 +17,7 @@ export function useBoardTeams({
   bonds,
   setups,
   suggest,
+  ties = false,
 }: {
   saved: BoardTeam[]
   squad: Squad
@@ -23,9 +25,11 @@ export function useBoardTeams({
   setups: readonly TeamSetup[]
   /** Whether an empty board shows a suggestion. */
   suggest: boolean
+  /** Whether the viewer sees ties: without, affinities weigh nothing in that suggestion. */
+  ties?: boolean
 }) {
   const intl = useIntl()
-  const [friendship, setFriendship] = useState<Friendship>('mixed')
+  const [weights, setWeights] = useGenerateWeights()
   const [variant, setVariant] = useState(0)
   const [setupKind, setSetupKind] = useState<TeamSetup['kind']>('bench')
   /* Ids for suggested teams, so they are the same team from render to render. */
@@ -36,14 +40,26 @@ export function useBoardTeams({
   const suggestion = useMemo(
     () =>
       suggesting && setup
-        ? suggestTeams({ intl, squad, bonds, setup, friendship, variant, teamIds, current: [] })
+        ? suggestTeams({
+            intl,
+            squad,
+            bonds,
+            setup,
+            weights: balanceWeightsOf(weights, ties),
+            variant,
+            teamIds,
+            current: [],
+          })
         : undefined,
-    [suggesting, setup, intl, squad, bonds, friendship, variant, teamIds],
+    [suggesting, setup, intl, squad, bonds, weights, ties, variant, teamIds],
   )
   const teams: BoardTeam[] = suggestion ?? saved
 
-  /** Another option than the last, made from the teams there are. */
-  function generate(): BoardTeam[] | undefined {
+  /**
+   * Another option than the last, made from the teams there are. `ties`:
+   * whether the one asking sees ties, so affinities may count.
+   */
+  function generate(ties: boolean): BoardTeam[] | undefined {
     if (!setup) return undefined
     const nextVariant = variant + 1
     setVariant(nextVariant)
@@ -52,7 +68,7 @@ export function useBoardTeams({
       squad,
       bonds,
       setup,
-      friendship,
+      weights: balanceWeightsOf(weights, ties),
       variant: nextVariant,
       /* Ids no team has: deleting and adding must not bring one back twice. */
       teamIds: Array.from({ length: maxBoardTeams }, () => newTeamId()),
@@ -67,8 +83,8 @@ export function useBoardTeams({
     setups,
     setup,
     setSetupKind,
-    friendship,
-    setFriendship,
+    weights,
+    setWeights,
     generate,
   }
 }

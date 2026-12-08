@@ -132,10 +132,10 @@ export const home = {
   'home.places.about': 'Sobre o grupo',
   'home.affinity.title': 'Afinidades',
   'home.affinity.help':
-    'Quem rende mais junto e quem é melhor separar. Só os organizadores veem, e o sorteio de times leva em conta.',
+    'Quem é melhor separar e quem rende mais junto. Só os organizadores veem, e o sorteio de times leva em conta.',
   'home.affinity.open': 'Ajustar',
   'home.affinity.counts':
-    '{together, plural, =0 {Nenhuma dupla junta} one {# dupla junta} other {# duplas juntas}} · {apart, plural, =0 {nenhuma separada} one {# separada} other {# separadas}}',
+    '{apart, plural, =0 {Nenhuma dupla separada} one {# dupla separada} other {# duplas separadas}} · {together, plural, =0 {nenhuma junta} one {# junta} other {# juntas}}',
   'home.affinity.pair': '{a} e {b}',
   'home.affinity.together': 'Juntos',
   'home.affinity.apart': 'Separados',

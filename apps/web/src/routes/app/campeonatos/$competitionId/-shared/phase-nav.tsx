@@ -1,6 +1,6 @@
 import { currentPhase, phasesOf, type Phase } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { type Championship } from '@/lib/competition/use-championship'
@@ -139,11 +139,15 @@ export function PhaseNav({
                   {content}
                 </Link>
               )}
+              {/* An arrow to the next phase: where this one's teams go on (`PhaseFlow` says which). */}
               {index === phases.length - 1 ? null : (
                 <span
                   aria-hidden="true"
-                  className="mx-2 hidden h-px min-w-4 flex-1 bg-border @3xl/hub:block"
-                />
+                  className="ml-2 flex shrink-0 items-center text-text-muted @3xl/hub:mx-2 @3xl/hub:min-w-6 @3xl/hub:flex-1"
+                >
+                  <span className="hidden h-px flex-1 bg-text-muted @3xl/hub:block" />
+                  <ChevronRight className="size-4 @3xl/hub:-ml-2" />
+                </span>
               )}
             </li>
           )

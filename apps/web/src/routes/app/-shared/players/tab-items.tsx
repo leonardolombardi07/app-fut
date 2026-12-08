@@ -1,3 +1,5 @@
+import { type MessageKey } from '@repo/i18n'
+import { type ComponentType } from 'react'
 import { type IntlShape } from 'react-intl'
 import { type TabItem } from '@/components/ui/tabs'
 import {
@@ -9,63 +11,74 @@ import {
   StatsOverviewIcon,
   StatsRankingsIcon,
 } from '../destination-icons'
-import { affinityTab } from './affinity/screen'
 import { type PlayersTab } from './search'
 
-/** One row for `Roster`, `Numbers` and `AffinityScreen`, so the three read as one screen. */
-export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<PlayersTab>[] {
-  return [
-    {
-      value: 'elenco',
-      label: intl.formatMessage({ id: 'roster.view' }),
-      icon: <RosterIcon className="size-4" />,
-      testId: 'stats-tab-roster',
-    },
-    {
-      value: 'geral',
-      label: intl.formatMessage({ id: 'stats.tab.numbers' }),
-      icon: <StatsOverviewIcon className="size-4" />,
-      testId: 'stats-tab-overview',
-    },
-    {
-      value: 'voce',
-      label: intl.formatMessage({ id: 'stats.tab.me' }),
-      icon: <StatsMeIcon className="size-4" />,
-      testId: 'stats-tab-me',
-    },
-    {
-      value: 'duelo',
-      label: intl.formatMessage({ id: 'stats.tab.duel' }),
-      icon: <CompareIcon className="size-4" />,
-      testId: 'stats-tab-duel',
-    },
-    {
-      value: 'destaques',
-      label: intl.formatMessage({ id: 'stats.tab.highlights' }),
-      icon: <StatsHighlightsIcon className="size-4" />,
-      testId: 'stats-tab-highlights',
-    },
-    {
-      value: 'rankings',
-      label: intl.formatMessage({ id: 'stats.tab.rankings' }),
-      icon: <StatsRankingsIcon className="size-4" />,
-      testId: 'stats-tab-rankings',
-    },
-    ...(seesTies
-      ? [
-          {
-            value: 'afinidade' as const,
-            label: intl.formatMessage({ id: 'affinity.open' }),
-            icon: <AffinityIcon className="size-4" />,
-            testId: 'stats-tab-affinity',
-            preload: affinityTab.preload,
-          },
-        ]
-      : []),
-  ]
+/** Every tab the Jogadores screen has, as `tabItems` and any link to them list it. */
+export type PlayersTabEntry = {
+  value: Exclude<PlayersTab, 'tabela'>
+  label: MessageKey
+  icon: ComponentType<{ className?: string }>
+  testId: string
+  /** Only for who sees the ties between players (`ties.view`). */
+  ties?: true
 }
 
-/** `tabela` opens the numbers' tab (on its table). */
+/**
+ * The one order of the Jogadores tabs: the screen's tabs, and the group home's
+ * and the sidebar's links to them, derive from it. Nothing here loads a view.
+ */
+export const playersTabs: readonly PlayersTabEntry[] = [
+  { value: 'elenco', label: 'stats.tab.attributes', icon: RosterIcon, testId: 'stats-tab-roster' },
+  {
+    value: 'geral',
+    label: 'stats.tab.collective',
+    icon: StatsOverviewIcon,
+    testId: 'stats-tab-overview',
+  },
+  { value: 'voce', label: 'stats.tab.me', icon: StatsMeIcon, testId: 'stats-tab-me' },
+  { value: 'duelo', label: 'stats.tab.duel', icon: CompareIcon, testId: 'stats-tab-duel' },
+  {
+    value: 'destaques',
+    label: 'stats.tab.highlights',
+    icon: StatsHighlightsIcon,
+    testId: 'stats-tab-highlights',
+  },
+  {
+    value: 'rankings',
+    label: 'stats.tab.rankings',
+    icon: StatsRankingsIcon,
+    testId: 'stats-tab-rankings',
+  },
+  {
+    value: 'afinidade',
+    label: 'affinity.open',
+    icon: AffinityIcon,
+    testId: 'stats-tab-affinity',
+    ties: true,
+  },
+]
+
+/** One row for `Roster`, `Numbers` and `AffinityScreen`, so the three read as one screen. */
+export function tabItems(
+  intl: IntlShape,
+  seesTies: boolean,
+  preload: Partial<Record<PlayersTab, () => void>> = {},
+): readonly TabItem<PlayersTab>[] {
+  return playersTabs
+    .filter((entry) => seesTies || entry.ties !== true)
+    .map((entry) => {
+      const warm = preload[entry.value]
+      return {
+        value: entry.value,
+        label: intl.formatMessage({ id: entry.label }),
+        icon: <entry.icon className="size-4" />,
+        testId: entry.testId,
+        ...(warm === undefined ? {} : { preload: warm }),
+      }
+    })
+}
+
+/** `tabela` is an old address: it opens the rankings (on their table, `viewOf`). */
 export function tabOf(aba: PlayersTab | undefined): PlayersTab {
-  return aba === 'tabela' ? 'geral' : (aba ?? 'elenco')
+  return aba === 'tabela' ? 'rankings' : (aba ?? 'elenco')
 }

@@ -61,15 +61,9 @@ export function MediaRail({
         data-testid="media-rail"
       >
         {media.map((row) => {
-          const { title, subtitle } = textOf(row)
           return (
             <li key={row.id} className="w-64 shrink-0 snap-start sm:w-72 2xl:w-80">
-              <MediaCard
-                media={row}
-                title={title}
-                subtitle={subtitle}
-                notes={notes.get(row.id) ?? 0}
-              />
+              <MediaCard media={row} content={textOf(row)} notes={notes.get(row.id) ?? 0} />
             </li>
           )
         })}

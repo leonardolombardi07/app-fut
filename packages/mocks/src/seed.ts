@@ -641,13 +641,22 @@ export function createSeed(now: Date): Seed {
       icon: 'bolt',
       colour: '#0b5d3b',
       slots: [
-        { id: 'slot-quinta', weekday: 4, startTime: '21:00', venueId: 'venue-aterro' },
+        {
+          id: 'slot-quinta',
+          weekday: 4,
+          startTime: '21:00',
+          durationMinutes: 120,
+          venueId: 'venue-aterro',
+        },
+        /* A court for eight a side, played with seven: the group's own number over the court's. */
         {
           id: 'slot-sabado',
           weekday: 6,
           startTime: '09:00',
+          durationMinutes: 90,
           venueId: 'venue-aterro',
           courtId: 'court-aterro-2',
+          playersPerTeam: 7,
         },
       ],
       monthlyFee: 12000,
@@ -672,13 +681,21 @@ export function createSeed(now: Date): Seed {
       name: 'Fut de Domingo',
       shortName: 'Domingo',
       icon: 'sun',
-      slots: [{ id: 'slot-domingo', weekday: 0, startTime: '09:00', venueId: 'venue-lagoa' }],
+      slots: [
+        {
+          id: 'slot-domingo',
+          weekday: 0,
+          startTime: '09:00',
+          durationMinutes: 120,
+          venueId: 'venue-lagoa',
+        },
+      ],
       monthlyFee: 8000,
       dropInFee: 2500,
       entryPolicy: { kind: 'signal', signal: 'phone' },
       createdAt: iso(kickoff - 200 * day),
     },
-    /* Only what creating a group asks for: everything else starts empty. */
+    /* Only what creating a group asks for: everything else starts empty, and its day has no length, as rows written before lengths were known. */
     {
       id: seedIds.emptyGroup,
       name: 'Pelada Vazia',

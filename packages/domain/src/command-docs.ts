@@ -105,7 +105,7 @@ export const commandDocs = {
   },
   setGroupSlot: {
     description:
-      'Adds a usual day (weekday, start time, venue, optional court) to the group, or changes one in place by its id. Organizers only. The venue must exist and the court be its; at most 14. New ids: slot.id when adding.',
+      'Adds a usual day (weekday, start time, optional length in minutes, venue, optional court, optional players per team that overrides the court size) to the group, or changes one in place by its id, whole. Organizers only. The venue must exist and the court be its; at most 14. New ids: slot.id when adding.',
   },
   removeGroupSlot: {
     description:
@@ -222,7 +222,7 @@ export const commandDocs = {
   },
   createSession: {
     description:
-      "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
+      "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, optional end (after the start, within a day), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
     money: true,
     undoneBy: 'deleteSession',
   },

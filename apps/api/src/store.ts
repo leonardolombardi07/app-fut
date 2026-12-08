@@ -79,7 +79,11 @@ const cache = {
  * one that only learned the field stays fully writable, and rolling back
  * further is loud instead of lossy. Never lower either number.
  */
-export const rowShape = { reads: 1, writes: 1 } as const
+/*
+ * Shape 2 (reads): a usual day's `durationMinutes` and `playersPerTeam`
+ * (`UsualSlot`). `writes` rises to 2 in the next release.
+ */
+export const rowShape = { reads: 2, writes: 1 } as const
 
 /** Raised instead of writing while an import is loading this store (`transfer.ts`). */
 export class Importing extends Error {

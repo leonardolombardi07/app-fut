@@ -28,6 +28,12 @@ import { GameMenu, useGameSheets } from '../-shared/game-menu'
 import { RefereeSheet } from './-index/referee-sheet'
 import { ScheduleGantt, type Placement } from './-index/schedule-gantt'
 import { pageHead } from '@/lib/head'
+import {
+  ConflictsButton,
+  ConflictsSummaryButton,
+  useConflictsSheet,
+  useScheduleConflicts,
+} from '../-shared/conflicts'
 import { StripArrows } from '@/components/ui/strip-arrows'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -79,6 +85,14 @@ function Schedule({ championship, manages }: { championship: Championship; manag
     () => clashesOf(slotsOf(live, competition.matchMinutes), competition),
     [live, competition],
   )
+  const conflicts = useScheduleConflicts(championship)
+  const conflictsSheet = useConflictsSheet({
+    championship,
+    conflicts,
+    courts,
+    manages,
+    onSchedule: gameSheets.schedule,
+  })
   const days = useMemo(() => {
     const counts = new Map<string, { day: Date; count: number }>()
     for (const match of live) {
@@ -141,6 +155,12 @@ function Schedule({ championship, manages }: { championship: Championship; manag
           options={views}
           about="schedule.view"
           testId="schedule-view"
+        />
+        <ConflictsSummaryButton
+          conflicts={conflicts}
+          onOpen={() => {
+            conflictsSheet.open()
+          }}
         />
         {manages && competition.referees.length > 0 ? (
           <Button
@@ -235,7 +255,18 @@ function Schedule({ championship, manages }: { championship: Championship; manag
                   events={championship.events.get(match.id) ?? []}
                   tie={settled.get(match.id)}
                   courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
-                  clashes={clashes.get(match.id)?.length ?? 0}
+                  conflicts={
+                    conflicts.byGame.has(match.id) ? (
+                      <ConflictsButton
+                        count={conflicts.byGame.get(match.id)?.length ?? 0}
+                        home={teamNameById(teamName, teams, match.homeTeamId)}
+                        away={teamNameById(teamName, teams, match.awayTeamId)}
+                        onOpen={() => {
+                          conflictsSheet.open(match.id)
+                        }}
+                      />
+                    ) : undefined
+                  }
                   page={{ competitionId: competition.id }}
                   menu={
                     manages ? (
@@ -259,6 +290,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
         </ol>
       )}
 
+      {conflictsSheet.sheet}
       {manages ? (
         <>
           {gameSheets.sheets}

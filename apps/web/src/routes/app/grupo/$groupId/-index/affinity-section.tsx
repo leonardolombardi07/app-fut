@@ -27,7 +27,7 @@ export function AffinitySection({
   const intl = useIntl()
   const ties = useTies(groupId)
   const pairs = useMemo(() => {
-    const order = { together: 0, apart: 1 } as const
+    const order = { apart: 0, together: 1 } as const
     return ties
       .flatMap((tie): Pair[] => {
         const a = players.get(tie.a)

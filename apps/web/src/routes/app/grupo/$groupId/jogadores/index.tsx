@@ -282,6 +282,7 @@ function GroupNumbers({
         stats.totals.days === 0 ? (
           <EmptyState
             title={intl.formatMessage({ id: emptyTitle })}
+            description={intl.formatMessage({ id: 'stats.period.empty.hint' })}
             action={
               <Button
                 variant="secondary"
@@ -297,7 +298,6 @@ function GroupNumbers({
       }
       overviewLead={<SourcesSplit stats={stats} options={options} />}
       teamSize={teamSize}
-      overallHint="stats.overall.hint"
     />
   )
 }

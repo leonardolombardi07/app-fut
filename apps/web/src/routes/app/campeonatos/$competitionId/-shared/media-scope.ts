@@ -84,10 +84,12 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
         },
       ]
     })
-    const ids = new Set<PlayerId>([
-      ...memberships.map((row) => row.playerId),
+    /* The teams' players and whoever played; with no rosters yet, the group. */
+    const inIt = new Set<PlayerId>([
       ...competition.teams.flatMap(teamRoster),
+      ...matches.flatMap((match) => match.players),
     ])
+    const ids = inIt.size > 0 ? inIt : new Set(memberships.map((row) => row.playerId))
     const people = [...ids].filter((id) => {
       const player = players.get(id)
       return player !== undefined && mayBeTagged(player)

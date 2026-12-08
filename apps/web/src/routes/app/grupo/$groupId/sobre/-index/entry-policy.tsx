@@ -1,5 +1,4 @@
 import { type EntryRule, type Group } from '@repo/domain'
-import { Check } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
@@ -54,6 +53,11 @@ function policyFrom(active: ReadonlySet<Toggle>): EntryRule {
   return rules.length === 0 ? { kind: 'open' } : { kind: 'all', rules }
 }
 
+/** How many of the switches are on: what the overview and the editor both count. */
+export function entryRuleCount(group: Pick<Group, 'entryPolicy'>): number {
+  return activeToggles(group.entryPolicy).size
+}
+
 function Summary({ count }: { count: number }) {
   return (
     <p role="status" className="text-sm font-semibold">
@@ -94,31 +98,5 @@ export function EntryPolicyEditor({ group, editable }: { group: Group; editable:
       </Card>
       <Summary count={active.size} />
     </>
-  )
-}
-
-export function EntryPolicySummary({ group }: { group: Group }) {
-  const active = toggles.filter((toggle) => activeToggles(group.entryPolicy).has(toggle))
-  return (
-    <Card className="flex flex-col gap-3" data-testid="entry-summary">
-      <Summary count={active.length} />
-      {active.length === 0 ? null : (
-        <ul className="flex flex-col gap-2">
-          {active.map((toggle) => (
-            <li key={toggle} className="flex items-start gap-2 text-sm">
-              <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-positive" />
-              <span>
-                <span className="font-semibold">
-                  <FormattedMessage id={`settings.entry.${toggle}`} />
-                </span>
-                <span className="block text-text-muted">
-                  <FormattedMessage id={`settings.entry.${toggle}.hint`} />
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
   )
 }

@@ -2,12 +2,6 @@
 export const embedded = {
   'embedded.stats': 'Estatísticas',
   'embedded.ledger': 'Caixa',
-  'embedded.stats.session.empty': 'Nada anotado ainda',
-  'embedded.stats.session.emptyHint':
-    'Os números aparecem com o primeiro jogo encerrado ou com os gols do dia.',
-  'embedded.stats.competition.empty': 'Nenhum jogo terminado ainda',
-  'embedded.stats.competition.emptyHint':
-    'Artilharia, rankings e destaques aparecem com o primeiro resultado.',
   'embedded.stats.competition.hint':
     'Os números deste campeonato, com as mesmas regras das estatísticas do grupo.',
   'embedded.ledger.inGroup': 'Abrir no caixa do grupo',

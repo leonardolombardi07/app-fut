@@ -97,9 +97,12 @@ export function TeamBoard({
   adding: givenAdding,
   fill,
   status,
+  teamTips,
 }: {
   /** Read-only marks. Absent: only the teams. */
   status?: BoardStatus | undefined
+  /** A team's own suggestions, in its column's head. */
+  teamTips?: ((team: BoardTeam) => ReactNode) | undefined
   groupId: GroupId
   /** Whose teams these are: where a team's page lives, and whether there is a day's attendance. */
   place?: BoardPlace | undefined
@@ -654,6 +657,7 @@ export function TeamBoard({
                     onDuplicate={onDuplicate}
                     bench={bench}
                     status={status?.ofTeam.get(team.id)}
+                    tips={teamTips?.(team)}
                     filter={filterOf(team.id)}
                     onFilter={(filter) => {
                       setFilterOf(team.id, filter)

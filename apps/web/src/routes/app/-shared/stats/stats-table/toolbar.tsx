@@ -1,6 +1,7 @@
 import { Position } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Columns3, ListFilter, Maximize2, Minimize2 } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
@@ -39,6 +40,9 @@ export function Toolbar({
   onFullscreenChange,
   shown,
   total,
+  kind = 'table',
+  lead,
+  sort,
 }: {
   query: string
   onQueryChange: (query: string) => void
@@ -53,6 +57,12 @@ export function Toolbar({
   onFullscreenChange: (fullscreen: boolean) => void
   shown: number
   total: number
+  /** The list has no columns to choose or full screen to go to; it has an order to pick instead. */
+  kind?: 'table' | 'list'
+  /** The switch between the views, at the left. */
+  lead?: ReactNode
+  /** The list's order, where the table's column and full screen buttons are. */
+  sort?: ReactNode
 }) {
   const intl = useIntl()
   const formatValue = useMetricFormat()
@@ -61,7 +71,8 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="stats-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
-        <div className="order-1 flex shrink-0 items-center">
+        <div className="order-1 flex shrink-0 items-center gap-2">
+          {lead}
           <CountBadge
             shown={shown}
             total={total}
@@ -93,31 +104,37 @@ export function Toolbar({
               </span>
             ) : null}
           </IconButton>
-          <IconButton
-            label={intl.formatMessage({ id: 'attribute.table.columns' })}
-            data-testid="stats-columns-open"
-            className={iconClass}
-            onClick={onOpenColumns}
-          >
-            <Columns3 aria-hidden="true" className="size-4" />
-          </IconButton>
-          <IconButton
-            label={intl.formatMessage({
-              id: fullscreen ? 'attribute.table.fullscreen.exit' : 'attribute.table.fullscreen',
-            })}
-            aria-pressed={fullscreen}
-            data-testid="stats-fullscreen"
-            className={iconClass}
-            onClick={() => {
-              onFullscreenChange(!fullscreen)
-            }}
-          >
-            {fullscreen ? (
-              <Minimize2 aria-hidden="true" className="size-4" />
-            ) : (
-              <Maximize2 aria-hidden="true" className="size-4" />
-            )}
-          </IconButton>
+          {kind === 'list' ? (
+            sort
+          ) : (
+            <>
+              <IconButton
+                label={intl.formatMessage({ id: 'attribute.table.columns' })}
+                data-testid="stats-columns-open"
+                className={iconClass}
+                onClick={onOpenColumns}
+              >
+                <Columns3 aria-hidden="true" className="size-4" />
+              </IconButton>
+              <IconButton
+                label={intl.formatMessage({
+                  id: fullscreen ? 'attribute.table.fullscreen.exit' : 'attribute.table.fullscreen',
+                })}
+                aria-pressed={fullscreen}
+                data-testid="stats-fullscreen"
+                className={iconClass}
+                onClick={() => {
+                  onFullscreenChange(!fullscreen)
+                }}
+              >
+                {fullscreen ? (
+                  <Minimize2 aria-hidden="true" className="size-4" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="size-4" />
+                )}
+              </IconButton>
+            </>
+          )}
         </div>
 
         <div

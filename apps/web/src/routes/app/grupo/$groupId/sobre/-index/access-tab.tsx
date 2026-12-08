@@ -8,7 +8,6 @@ import { Card } from '@/components/ui/card'
 import { createInvite, useInvites, useNow } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { EntryPolicyEditor } from './entry-policy'
-import { Identity } from './identity'
 import { OverridesLog } from './overrides-log'
 import { RevokeInvite } from './revoke-invite'
 import { type Can } from '../../../../-shared/group-tabs'
@@ -19,19 +18,17 @@ const requirementLabel: Record<InviteRequirement, MessageKey> = {
   identity: 'settings.invites.requires.identity',
 }
 
-/** What organizers change about the group. Each block is live and gated by its own permission. */
-export function SettingsTab({ group, can }: { group: Group; can: Can }) {
+/**
+ * Who may come in, and how. The rules are shown to everyone; the invites and
+ * the overrides are the organizers' own (who holds a link, who was let in
+ * against the rules), so anyone else reads that they are kept there.
+ */
+export function AccessTab({ group, can }: { group: Group; can: Can }) {
   const intl = useIntl()
-  const at = useNow()
-  const invites = useInvites(group.id)
   const managesSessions = can('session.manage')
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start lg:gap-x-10">
-      <Section title={intl.formatMessage({ id: 'settings.identity.title' })}>
-        <Identity group={group} editable={can('group.edit')} />
-      </Section>
-
+    <div className="grid grid-cols-1 gap-6 @4xl/screen:grid-cols-2 @4xl/screen:items-start @4xl/screen:gap-x-10">
       <Section title={intl.formatMessage({ id: 'settings.entry.title' })}>
         <EntryPolicyEditor group={group} editable={can('policy.edit')} />
       </Section>
@@ -40,12 +37,52 @@ export function SettingsTab({ group, can }: { group: Group; can: Can }) {
         <p className="text-sm text-text-muted">
           <FormattedMessage id="settings.invites.description" />
         </p>
+        {managesSessions ? (
+          <Invites group={group} />
+        ) : (
+          <Card>
+            <p className="text-sm text-text-muted" data-testid="invites-organizers">
+              <FormattedMessage id="about.access.invites.organizers" />
+            </p>
+          </Card>
+        )}
+      </Section>
+
+      {can('policy.edit') ? (
+        <OverridesLog groupId={group.id} />
+      ) : (
+        <Section title={intl.formatMessage({ id: 'settings.overrides.title' })}>
+          <Card>
+            <p className="text-sm text-text-muted" data-testid="overrides-organizers">
+              <FormattedMessage id="about.access.overrides.organizers" />
+            </p>
+          </Card>
+        </Section>
+      )}
+    </div>
+  )
+}
+
+/** Mounted only for who makes and revokes them, so nobody else reads the links. */
+function Invites({ group }: { group: Group }) {
+  const at = useNow()
+  const invites = useInvites(group.id)
+
+  return (
+    <>
+      {invites.length === 0 ? (
+        <Card>
+          <p className="text-sm text-text-muted" data-testid="invites-empty">
+            <FormattedMessage id="about.access.invites.none" />
+          </p>
+        </Card>
+      ) : (
         <ul className="flex flex-col gap-2">
           {invites.map((invite) => {
             const state = inviteState(invite, at)
             return (
               <li key={invite.id}>
-                <Card className="flex items-center justify-between gap-3">
+                <Card className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">
                       <FormattedMessage id={requirementLabel[invite.requires]} />
@@ -74,26 +111,22 @@ export function SettingsTab({ group, can }: { group: Group; can: Can }) {
                   >
                     <FormattedMessage id="settings.invites.open" />
                   </Link>
-                  {managesSessions && state === 'open' ? <RevokeInvite invite={invite} /> : null}
+                  {state === 'open' ? <RevokeInvite invite={invite} /> : null}
                 </Card>
               </li>
             )
           })}
         </ul>
-        {managesSessions ? (
-          <Button
-            variant="secondary"
-            data-testid="invite-create"
-            onClick={() => {
-              void createInvite({ groupId: group.id, requires: 'phone' })
-            }}
-          >
-            <FormattedMessage id="settings.invites.new" />
-          </Button>
-        ) : null}
-      </Section>
-
-      {can('policy.edit') ? <OverridesLog groupId={group.id} /> : null}
-    </div>
+      )}
+      <Button
+        variant="secondary"
+        data-testid="invite-create"
+        onClick={() => {
+          void createInvite({ groupId: group.id, requires: 'phone' })
+        }}
+      >
+        <FormattedMessage id="settings.invites.new" />
+      </Button>
+    </>
   )
 }

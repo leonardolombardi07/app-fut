@@ -32,6 +32,9 @@ export const league = {
   'bracket.grandFinal.resetWhy':
     'Quem veio da repescagem venceu: como os dois têm uma derrota, há um jogo extra.',
   'bracket.lower.round': 'Repescagem, rodada {round}',
+  'bracket.upper.round': 'Chave principal, {round}',
+  'bracket.upper.roundNumber': 'Chave principal, rodada {round}',
+  'bracket.round.playoffRound': 'Play-off, rodada {round}',
   'swiss.round': 'Rodada {round} de {total}',
   'swiss.bye': 'Folga na rodada {round}: {team}',
   'swiss.next':

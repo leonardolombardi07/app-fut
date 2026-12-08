@@ -677,6 +677,7 @@ export function createMacacosSeed(): MacacosSeed {
           id: 'slot-macacos',
           weekday: 0,
           startTime: '17:30',
+          durationMinutes: 120,
           venueId: macacosIds.venue,
           courtId: macacosIds.court,
         },
