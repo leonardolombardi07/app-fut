@@ -347,6 +347,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `AUTH_SECRET` | server | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
 | `AUTH_URL` | server | The public origin (`https://...`): emailed links and providers' return addresses are built on it, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Previews may leave it unset: `https://$VERCEL_URL`. |
+| `AUTH_TRUSTED_ORIGINS` | server | More origins, comma-separated, whose pages may write to `/api/auth` and `/api/account`. `AUTH_URL`'s origin is always trusted. |
+| `AUTH_COOKIE_DOMAIN` | server | A domain to share the session cookie across subdomains. Unset = the cookie stays on the host that set it. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | server | Resend, for sign-in emails; `EMAIL_FROM` on a domain verified there. Either unset = the email way in is hidden and refused (503 `noEmail`), except under `pnpm dev`, which writes the link to the log. |
 | `RESEND_API_URL` | server | Another address for Resend's API, for a rehearsal against a stand-in. Ignored when `VERCEL_ENV=production`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | server | Both set = the Google button. Its return address is `$AUTH_URL/api/auth/callback/google`. |
@@ -797,6 +799,43 @@ neither is set by hand.
     - Previews: Google accepts no wildcard return addresses, so Google is off on previews unless
       each one is added; the email way works on previews once Resend is set for them.
     - The first script grew by about 1.2 KB gzip (above).
+  - **Ready for the move to `apps/api`** (package 8): everything about where sign-in runs and
+    whom it trusts is read once, in `authConfig()` in `auth.ts`: the public address
+    (`AUTH_URL`, where emailed links and providers' returns land: the web app's address even when
+    the API runs elsewhere behind it), the trusted origins (`AUTH_TRUSTED_ORIGINS` beside it),
+    the cookie's domain (`AUTH_COOKIE_DOMAIN`; unset keeps it host-only, as a browser calling the
+    web app's origin needs), and the mount path (`/api/auth`, a constant there that moves with
+    its route). `actorOf(request)` asks Better Auth with the request's headers, so a bearer token
+    (its `bearer` plugin, or an OAuth access token for agents) can be read there beside the
+    cookie without a change to its callers. Seen after this change, on PGlite with the real
+    build: the 48 + 6 proofs again, all passing; with `AUTH_TRUSTED_ORIGINS` set, a write from
+    that origin went through and one from another origin got 403 on `/api/auth` and
+    `/api/account`. `AUTH_COOKIE_DOMAIN` was not exercised.
+  - **Web routes that do server work today**, each a thin mount with a dynamic import; after the
+    move they become calls to the API (or plain forwards of `/api/*`):
+    - `/sair` (`routes/sair.ts` -> `handleSignOut`): ends the session and clears the session and
+      `viewer` cookies;
+    - `/entrar/pronto` (`routes/entrar/pronto.ts` -> `handleLanding`): reads `return-to`, sets
+      `viewer`, clears `return-to`, redirects;
+    - `/api/auth/*` and `/api/account/*`: wholly the server's already.
+    The screens under `/entrar` and the claim-link button reach the server by HTTP only
+    (`-shared/account-api.ts`, `claim-link.tsx`).
+  - **Crossings for package 8**:
+    - From web code into `lib/server`: only the dynamic imports in route files:
+      `routes/api/{v1,admin,auth,account}/$.ts`, `routes/api/health.ts`, `routes/sair.ts`,
+      `routes/entrar/pronto.ts`, `routes/c/$address/index.tsx` and `routes/p/$address/index.tsx`
+      (`preview`), `routes/og/c/$id/$file.ts` (`observe`, `preview`). Package 6 added the auth,
+      account, `/sair` and `/entrar/pronto` ones.
+    - From `lib/server` into `@/...` other than `@/lib/data/wire`: `auth.ts` -> `@/lib/messages`
+      (the sign-in email's text, which also relies on the web build's `messages-by-area` plugin
+      to load the `signIn` area; package 6); from before: `observe.ts` -> `@/lib/build`,
+      `preview.ts` -> `@/lib/head`, `@/lib/messages`, `@/lib/punctuation`, `share-image.tsx` ->
+      `@/components/icons/logo-geometry`, `@/lib/messages`. The API will need its own way to read
+      `@repo/i18n` messages.
+    - Vite-only reads in server code: `import.meta.env.DEV` in `email.ts` (the development email
+      adapter; package 6), `import.meta.env.VITE_BUILD_MIGRATIONS` in `migrations.ts` (before).
+    - npm dependencies in `apps/web/package.json` that belong to the server, added by package 6:
+      `better-auth`, `@better-auth/core`, `@better-auth/drizzle-adapter` (1.7.29, exact).
 
 ## Running it locally
 

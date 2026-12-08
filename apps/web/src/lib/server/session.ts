@@ -23,7 +23,13 @@ export type Account = {
   name: string
 }
 
-/** The account a request is signed in to, from its session cookie alone. */
+/**
+ * The account a request is signed in to. Better Auth reads it from the
+ * request's headers: today the session cookie of a browser on the web app's
+ * origin; a native app or an agent will send a bearer token instead (Better
+ * Auth's `bearer` plugin, or an OAuth access token), read here too, so the
+ * cookie is never the only way the caller is known.
+ */
 export async function accountOf(request: Request): Promise<Account | null> {
   const instance = auth()
   if (instance === null) return null
@@ -42,7 +48,7 @@ export async function accountOf(request: Request): Promise<Account | null> {
   }
 }
 
-/** The signed-in player of a request, from its session cookie alone. */
+/** The signed-in player of a request, from its headers (`accountOf`). */
 export async function actorOf(request: Request): Promise<string | null> {
   return (await accountOf(request))?.playerId ?? null
 }

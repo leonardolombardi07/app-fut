@@ -358,8 +358,7 @@ async function bodyOf(request: Request): Promise<unknown> {
 /** A write must come from this site's own pages: the cookie alone is not enough. */
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin')
-  const expected = authConfig()?.url
-  return origin !== null && expected !== undefined && origin === new URL(expected).origin
+  return origin !== null && (authConfig()?.trustedOrigins.includes(origin) ?? false)
 }
 
 async function answer(request: Request): Promise<Response> {

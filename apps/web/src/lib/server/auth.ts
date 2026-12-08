@@ -50,21 +50,48 @@ const addressLimits = [
   { seconds: 3600, max: 5 },
 ] as const
 
-type Configured = { url: string; secret: string }
+type Configured = {
+  /**
+   * The public origin people use: emailed links, providers' return
+   * addresses and the pages sign-in sends people to are built on it. It is
+   * the web app's address even when this code runs elsewhere behind it.
+   */
+  url: string
+  secret: string
+  /** Where Better Auth's routes are mounted under `url`. */
+  basePath: string
+  /** Origins whose pages may write to sign-in and the account: `url`'s own, and any added. */
+  trustedOrigins: string[]
+  /** The cookie's domain; `undefined` keeps it to the exact host that set it. */
+  cookieDomain: string | undefined
+}
 
 /**
  * Where sign-in lives and what signs its cookies, or `null` when either is
  * missing: then nobody signs in and nothing here is offered. A preview
- * deployment takes its address from Vercel's own variable.
+ * deployment takes its address from Vercel's own variable. Everything about
+ * where this runs and whom it trusts is read here, and only here: nothing
+ * assumes the web app's process or origin.
  */
 export function authConfig(): Configured | null {
-  const env = process.env
-  const secret = env.AUTH_SECRET
+  const secret = env('AUTH_SECRET')
   if (secret === undefined || secret.length < 32) return null
-  const named = env.AUTH_URL
-  if (named !== undefined && named !== '') return { url: named.replace(/\/+$/, ''), secret }
-  const preview = env.VERCEL_ENV === 'preview' ? env.VERCEL_URL : undefined
-  return preview === undefined || preview === '' ? null : { url: `https://${preview}`, secret }
+  const preview = process.env.VERCEL_ENV === 'preview' ? env('VERCEL_URL') : undefined
+  const named = env('AUTH_URL')?.replace(/\/+$/, '')
+  const url = named ?? (preview === undefined ? undefined : `https://${preview}`)
+  if (url === undefined) return null
+  const added = (env('AUTH_TRUSTED_ORIGINS') ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => /^https?:\/\/[^/]+$/.test(origin))
+  return {
+    url,
+    secret,
+    /* Where the route that hands requests to `handleAuth` is mounted; it moves with that route. */
+    basePath: '/api/auth',
+    trustedOrigins: [new URL(url).origin, ...added],
+    cookieDomain: env('AUTH_COOKIE_DOMAIN'),
+  }
 }
 
 function env(name: string): string | undefined {
@@ -215,9 +242,9 @@ function build(config: Configured) {
   }
   return betterAuth({
     baseURL: config.url,
-    basePath: '/api/auth',
+    basePath: config.basePath,
     secret: config.secret,
-    trustedOrigins: [config.url],
+    trustedOrigins: config.trustedOrigins,
     database: drizzleAdapter(authDatabase(), {
       provider: 'pg',
       schema: {
@@ -278,7 +305,10 @@ function build(config: Configured) {
     },
     advanced: {
       useSecureCookies: config.url.startsWith('https://'),
-      defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' },
+      defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', path: '/' },
+      ...(config.cookieDomain === undefined
+        ? {}
+        : { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } }),
     },
     telemetry: { enabled: false },
     logger: {
