@@ -1,5 +1,14 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { PersonName, Player, PlayerId, can, type Membership } from '@repo/domain'
+import {
+  BirthDate,
+  PersonName,
+  Player,
+  PlayerId,
+  can,
+  Instant,
+  signUpAgeOf,
+  type Membership,
+} from '@repo/domain'
 import { z } from 'zod'
 import {
   claimPath,
@@ -75,6 +84,8 @@ type Refusal =
   /** The player already belongs to an account. */
   | 'taken'
   | 'minor'
+  /** Too young to sign up alone (`youngestSignUpAge`). */
+  | 'child'
 
 const statusOf: Record<Refusal, number> = {
   signedOut: 401,
@@ -85,6 +96,7 @@ const statusOf: Record<Refusal, number> = {
   badLink: 410,
   taken: 409,
   minor: 403,
+  child: 403,
 }
 
 class Refused extends Error {
@@ -331,20 +343,38 @@ function nextOf(request: Request): string {
   return asked === undefined || asked.startsWith(claimPath) ? '/app' : asked
 }
 
-const NewProfile = z.object({ firstName: PersonName, lastName: PersonName.optional() })
+const NewProfile = z.object({
+  firstName: PersonName,
+  lastName: PersonName.optional(),
+  /* The whole day, as a date input gives it. */
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .pipe(BirthDate),
+})
 
-/** Someone new says their name: a player of their own. */
+/**
+ * Someone new says their name and birth date: a player of their own, an
+ * adult or a minor as the date makes them (`signUpAgeOf`). A minor gets every
+ * protection the domain gives one, and their date is not kept (a minor's age
+ * is never asked of others or shown); a child is refused, since a parent's
+ * consent cannot be given here.
+ */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
   if (account.playerId !== null) throw new Refused('hasPlayer')
   const input = NewProfile.safeParse(body)
   if (!input.success) throw new Refused('invalid')
+  const { birthDate, ...name } = input.data
+  const age = signUpAgeOf(birthDate, Instant.parse(new Date().toISOString()))
+  if (age === 'implausible') throw new Refused('invalid')
+  if (age === 'child') throw new Refused('child')
   const player = Player.parse({
     id: randomUUID(),
-    ...input.data,
+    ...name,
     /* They sign in, so the profile is theirs: nobody has to claim it. */
     account: { kind: 'claimed', identityVerified: false },
-    /* Nothing here asks an age: a minor's account is not built (roadmap). */
-    ageBand: 'adult',
+    ageBand: age,
+    ...(age === 'adult' ? { birthDate } : {}),
   })
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(

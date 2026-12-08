@@ -390,8 +390,9 @@ never sign anyone in. `<site>` is the public address, for example `https://jogab
    `signIn` and `provider`, never the address.
 
 Decisions that are the owner's: the sending domain; whether Google is offered on previews;
-whether sign-up asks an age (today nothing does, so a teen can make an account for themself;
-claim links refuse minors); and when to add another provider.
+accounts for children under 12 (sign-up asks the birth date and refuses them today, since a
+parent's consent cannot be given yet; 12 to 17 sign up as minors); and when to add another
+provider.
 
 ## Switch-over: what the owner does, once
 

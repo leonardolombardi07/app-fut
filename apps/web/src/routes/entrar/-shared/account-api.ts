@@ -103,6 +103,8 @@ const Bound = z.object({ playerId: z.string(), next: z.string() })
 export function createProfile(input: {
   firstName: string
   lastName?: string
+  /** `YYYY-MM-DD`. */
+  birthDate: string
 }): Promise<Answer<z.infer<typeof Bound>>> {
   return ask('/api/account/profile', Bound, { method: 'POST', body: JSON.stringify(input) })
 }

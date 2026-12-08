@@ -759,7 +759,8 @@ neither is set by hand.
       with an ID token are refused.
       Provider tokens are not kept (nulled on write): nothing here calls a provider's API.
     - **Account to player**: never by email. A new account either says its name
-      (`/entrar/perfil`, which puts a claimed adult Player) or opens a claim link
+      (`/entrar/perfil`, which puts a claimed Player, an adult or a minor as its birth date
+      says: below) or opens a claim link
       (`/entrar/vincular#secret`). **Who may make one**: an organizer (`roster.edit`) of the
       guest's *home group*, the group of its earliest membership (`joinedAt`): the one that added
       it, or where it has been longest; a group someone made later and added the guest to does
@@ -881,11 +882,32 @@ neither is set by hand.
     - Bot protection on asking for a link (`POST /api/auth/sign-in/magic-link`): today only the
       per-caller, per-address and total limits stand between a script and the sending quota. A
       challenge (Vercel BotID, Turnstile) is the owner's choice of vendor.
-    - Minors: nothing asks an age at sign-up, so a teen can say a name and get an adult player;
-      claim links refuse minors. Whether to ask, and what a guardian does, is the owner's call.
+    - Children under 12: sign-up stops them (below); an account for a child, made with a
+      parent's consent, and guardian links are the owner's next decision. Also open: a minor
+      whose 18th birthday passes stays `teen` (the band is set at sign-up and nothing moves it
+      yet), and nothing checks a date someone types about themself.
     - Previews: Google accepts no wildcard return addresses, so Google is off on previews unless
       each one is added; the email way works on previews once Resend is set for them.
     - The first script grew by about 1.2 KB gzip (above).
+  - **Sign-up asks the age** (the owner's decision of 2026-12-08: "Tell users to tell their age on
+    the sign up process"). The name step (`/entrar/perfil`) asks the whole birth date (a native
+    date field; required; why it is asked behind a "?"). `signUpAgeOf` in `@repo/domain`
+    (`player.ts`) reads it on the day: 18 or more (`adultAge`, the age `shownAge` already used)
+    an adult, whose date is kept in `Player.birthDate`; 12 to 17 a minor, `ageBand: 'teen'`,
+    whose date is not kept (a minor's age is never shown); under 12 (`youngestSignUpAge`)
+    refused, 403 `child`, on a page that says a child needs a parent's consent (LGPD, art. 14),
+    which the app cannot take yet, with a way out; a date ahead of today, over 110 years back,
+    impossible, or less than a whole day, 400. No contract field was added: `birthDate` and
+    `ageBand` are the Player's own. A minor made this way is the domain's minor, so every rule
+    keyed on `ageBand` applies (never found, no photo, contact or shown age, reviewed only by
+    organizers, never in third-party analytics, no claim link).
+    - **Seen** (PGlite, real build, merged branch): a date 18 years ago today made an adult with
+      that date; one day short of 18, a minor with no date; 12 today, a minor; one day short of
+      12, 403 `child` and no player; missing, `2001-02-30`, `1990`, tomorrow, 111 years back and
+      `12/05/1990` each 400 with no player; the minor's operator link 403 and its `setContact`
+      403 "Not asked of a minor". The 65 + 6 proofs again with a date in every profile, all
+      passing. In the browser pane at 375: the field, its "?", the "missing" error, and a child's
+      date reaching the stop page.
   - **Ready for the move to `apps/api`** (package 8): everything about where sign-in runs and
     whom it trusts is read once, in `authConfig()` in `auth.ts`: the public address
     (`AUTH_URL`, where emailed links and providers' returns land: the web app's address even when

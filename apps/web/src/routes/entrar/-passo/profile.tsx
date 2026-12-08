@@ -1,24 +1,38 @@
-import { PersonName } from '@repo/domain'
+import { BirthDate, Instant, PersonName, signUpAgeOf } from '@repo/domain'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { accountState, createProfile, goTo } from '../-shared/account-api'
 import { Frame, Notice } from '../-shared/frame'
 import { SignedInAs } from '../-shared/signed-in-as'
 
+type Problem = 'invalid' | 'missing' | 'implausible' | 'failed'
+
+/** What a birth date typed here is, read the way the server reads it (`signUpAgeOf`). */
+function ageOf(value: string): ReturnType<typeof signUpAgeOf> | 'missing' {
+  if (value === '') return 'missing'
+  const date = BirthDate.safeParse(value)
+  if (!date.success || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'implausible'
+  return signUpAgeOf(date.data, Instant.parse(new Date().toISOString()))
+}
+
 /**
- * `/entrar/perfil`: an account with no player yet says its name and gets a
- * player of its own. Someone an organizer already added should not: the page
- * says how to claim that profile instead (a link from the organizer), since
- * merging two players is not built.
+ * `/entrar/perfil`: an account with no player yet says its name and birth
+ * date and gets a player of its own, an adult or a minor as the date says.
+ * Under `youngestSignUpAge` it stops on a page that says why: a child's
+ * account needs a parent, which is not built. Someone an organizer already
+ * added should not make a player: the page says how to claim that profile
+ * instead (a link from the organizer), since merging two players is not built.
  */
 export function Profile() {
   const intl = useIntl()
   const [email, setEmail] = useState<string | undefined>(undefined)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [problem, setProblem] = useState<'invalid' | 'failed' | undefined>(undefined)
+  const [birthDate, setBirthDate] = useState('')
+  const [child, setChild] = useState(false)
+  const [problem, setProblem] = useState<Problem | undefined>(undefined)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -47,11 +61,21 @@ export function Profile() {
       setProblem('invalid')
       return
     }
+    const age = ageOf(birthDate)
+    if (age === 'missing' || age === 'implausible') {
+      setProblem(age)
+      return
+    }
+    if (age === 'child') {
+      setChild(true)
+      return
+    }
     setBusy(true)
     setProblem(undefined)
     const answer = await createProfile({
       firstName: first.data,
       ...(last?.success === true ? { lastName: last.data } : {}),
+      birthDate,
     })
     if (answer.ok) {
       goTo(answer.body.next)
@@ -59,7 +83,25 @@ export function Profile() {
     }
     setBusy(false)
     if (answer.code === 'hasPlayer') goTo('/app')
+    else if (answer.code === 'child') setChild(true)
     else setProblem(answer.status === 400 ? 'invalid' : 'failed')
+  }
+
+  if (child) {
+    return (
+      <Frame title={<FormattedMessage id="signIn.child.title" />} testId="sign-in-child">
+        <p className="text-lg text-text-muted">
+          <FormattedMessage id="signIn.child.body" />
+        </p>
+        <a
+          href="/sair"
+          className={buttonClass({ variant: 'secondary', fullWidth: true })}
+          data-testid="sign-in-child-leave"
+        >
+          <FormattedMessage id="signIn.leave" />
+        </a>
+      </Frame>
+    )
   }
 
   return (
@@ -102,6 +144,28 @@ export function Profile() {
               data-testid="sign-in-last-name"
             />
           </div>
+          <TextField
+            type="date"
+            label={intl.formatMessage({ id: 'signIn.profile.birthDate' })}
+            help={intl.formatMessage({ id: 'signIn.profile.birthDate.help' })}
+            autoComplete="bday"
+            required
+            value={birthDate}
+            onChange={(event) => {
+              setBirthDate(event.target.value)
+            }}
+            {...(problem === 'missing' || problem === 'implausible'
+              ? {
+                  error: intl.formatMessage({
+                    id:
+                      problem === 'missing'
+                        ? 'signIn.profile.birthDate.missing'
+                        : 'signIn.profile.birthDate.invalid',
+                  }),
+                }
+              : {})}
+            data-testid="sign-in-birth-date"
+          />
           <Button type="submit" fullWidth pending={busy} data-testid="sign-in-profile-save">
             <FormattedMessage id={busy ? 'signIn.profile.saving' : 'signIn.profile.save'} />
           </Button>
