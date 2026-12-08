@@ -11,7 +11,7 @@ import {
 } from '@repo/domain'
 import { type ApiResponse, type QueryResponse, type StoredFile } from '@repo/mocks'
 import { z } from 'zod'
-import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@/lib/data/wire'
+import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'

@@ -18,7 +18,7 @@ import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
 import { prototypeEnabled } from '@/lib/data/prototype'
-import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@/lib/data/wire'
+import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 
 /* Signed-in area, rendered in the browser only: its data and the viewer's cookie are read there. */
 export const Route = createFileRoute('/app')({
@@ -31,7 +31,7 @@ export const Route = createFileRoute('/app')({
       /* Back to this page once signed in (`/entrar/pronto` reads it). */
       const { pathname, search, hash } = window.location
       const back = returnPath(`${pathname}${search}${hash}`)
-      if (back !== undefined) document.cookie = returnCookieText(back)
+      if (back !== undefined) document.cookie = returnCookieText(back, window.location.protocol === 'https:')
       throw redirect({ to: '/entrar' })
     }
   },

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { commands, queries, requestIdHeader, resources } from '@repo/domain'
 import { buildCommit } from '@/lib/build'
-import { clientHeader } from '@/lib/data/wire'
+import { clientHeader } from '@repo/domain/wire'
 import {
   describeError,
   elapsed,

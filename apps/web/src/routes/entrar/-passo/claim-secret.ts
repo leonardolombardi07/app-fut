@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { returnSeconds } from '@/lib/data/wire'
+import { returnSeconds } from '@repo/domain/wire'
 
 /*
  * A claim link's secret, kept in this browser while its person signs in

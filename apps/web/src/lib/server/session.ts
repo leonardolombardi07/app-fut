@@ -1,4 +1,4 @@
-import { viewerCookie } from '@/lib/data/wire'
+import { viewerCookie } from '@repo/domain/wire'
 import { auth } from './auth'
 
 /*

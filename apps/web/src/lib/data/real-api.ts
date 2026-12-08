@@ -7,7 +7,7 @@ import {
   returnCookieText,
   returnPath,
   viewerCookie,
-} from './wire'
+} from '@repo/domain/wire'
 
 /* The real API only (`VITE_PROTOTYPE=0`): the prototype uses none of it. */
 
@@ -71,7 +71,7 @@ function sessionLost(): void {
   if (pathname === '/entrar') return
   /* Back here once signed in again (`/entrar/pronto` reads it). */
   const back = returnPath(`${pathname}${window.location.search}`)
-  if (back !== undefined) document.cookie = returnCookieText(back)
+  if (back !== undefined) document.cookie = returnCookieText(back, window.location.protocol === 'https:')
   window.location.replace('/entrar')
 }
 

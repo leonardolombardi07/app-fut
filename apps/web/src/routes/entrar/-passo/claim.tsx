@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { claimPath, returnCookieText } from '@/lib/data/wire'
+import { claimPath, returnCookieText } from '@repo/domain/wire'
 import {
   accountState,
   goTo,
@@ -38,7 +38,7 @@ function refusalOf(code: string | undefined): Refusal {
 /** Come back to this page after a sign-in, with the secret waiting here. */
 function waitForSignIn(secret: string): void {
   keepSecret(secret)
-  document.cookie = returnCookieText(claimPath)
+  document.cookie = returnCookieText(claimPath, window.location.protocol === 'https:')
 }
 
 /**

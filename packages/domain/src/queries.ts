@@ -28,6 +28,8 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
   output: Output
   /** Answered without a session too, with what a public page shows and nothing more. */
   public?: true
+  /** Asked by the web app's own pages: not offered to agents as a tool. */
+  forPages?: true
 }
 
 function query<Input extends z.ZodType, Output extends z.ZodType>(
@@ -268,6 +270,14 @@ export const queries = {
       /** Local date and time, as the organizers typed them. */
       startsAt: z.string(),
       endsAt: z.string(),
+      /** The clock `startsAt` and `endsAt` are on (IANA). */
+      timeZone: z.string(),
+      /** Its own chosen address (`/c/{address}`), if it has one. */
+      address: z.string().nullable(),
+      /** Asked for by an address it had: its page is now at `address`, or at its id. */
+      formerAddress: z.boolean(),
+      /** Where it is played, when it names one venue. */
+      venueName: z.string().nullable(),
       teams: z.array(matchTeam),
       stages: z.array(
         z.object({
@@ -361,6 +371,21 @@ export const queries = {
     }),
   }),
 
+  sessionAt: query({
+    description:
+      "Where a pelada's address leads the caller: a member of its group to the pelada itself, anyone else to its name alone when the address is its own chosen one, and to nothing of it otherwise. An id, an unknown address and one the caller may not open answer alike.",
+    input: z.object({ address: z.string().min(1).max(80) }),
+    public: true,
+    forPages: true,
+    output: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('member'), sessionId: z.string() }),
+      /** An address it had: the one it has now. */
+      z.object({ kind: z.literal('moved'), address: z.string() }),
+      /** `title`: its name, only when asked by its own chosen address. */
+      z.object({ kind: z.literal('visitor'), title: z.string().nullable() }),
+    ]),
+  }),
+
   search: query({
     description:
       "Find things by name among what the caller may see: people of their groups, their groups, sessions (peladas) by name, championships and venues. Use it when the person names something and you need its id; narrow with 'kinds'.",
@@ -405,3 +430,8 @@ export function queryOutput<Name extends QueryName>(name: Name): z.ZodType<Query
 
 /** The queries a caller with no session may ask. */
 export const publicQueryNames = queryNames.filter((name) => 'public' in queries[name])
+
+/** The queries an agent is offered as tools: all but those the web app's pages ask. */
+export function isAgentQuery(name: QueryName): boolean {
+  return !('forPages' in queries[name])
+}

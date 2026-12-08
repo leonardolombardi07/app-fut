@@ -18,7 +18,7 @@ import {
   returnCookieGone,
   returnPath,
   signInPath,
-} from '@/lib/data/wire'
+} from '@repo/domain/wire'
 import { auth, authConfig, signInWays } from './auth'
 import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'

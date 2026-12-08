@@ -46,6 +46,7 @@ import {
   type SessionBrief,
   type Standing,
   type TeamId,
+  type Venue,
 } from '@repo/domain'
 import { type Db } from './db'
 import { visibleRows } from './deletions'
@@ -216,6 +217,8 @@ type ChampionshipRows = {
   matches: Match[]
   events: MatchEvent[]
   rulings: Ruling[]
+  /** The venues it may name. */
+  venues: Venue[]
   /** Who may be named: everyone to the group, adults only to a visitor. */
   players: ReadonlyMap<string, Player>
   /** Whether a person the rows name but `players` does not hold is shown at all. */
@@ -244,6 +247,7 @@ function championshipRows(ctx: Context, address: string): ChampionshipRows {
       matches,
       events: ctx.rows('matchEvents').filter((row) => ids.has(row.matchId)),
       rulings: ctx.rows('rulings').filter((row) => row.competitionId === found.id),
+      venues: ctx.rows('venues'),
       players: playersById(ctx),
       nameUnknown: true,
     }
@@ -259,6 +263,7 @@ function championshipRows(ctx: Context, address: string): ChampionshipRows {
     matches: visitor('matches'),
     events: visitor('matchEvents'),
     rulings: visitor('rulings'),
+    venues: visitor('venues'),
     players: new Map(visitor('players').map((player) => [player.id, player])),
     nameUnknown: false,
   }
@@ -561,6 +566,13 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       status: competition.status,
       startsAt: competition.startsAt,
       endsAt: competition.endsAt,
+      timeZone: competition.timeZone,
+      address: competition.slug ?? null,
+      formerAddress: rowAt(ctx.rows('competitions'), input.competition)?.by === 'former',
+      venueName:
+        competition.venueId === undefined
+          ? null
+          : (source.venues.find((row) => row.id === competition.venueId)?.name ?? null),
       teams: competition.teams.map((row) => team(row.id)),
       stages: view.stages.map((state) => ({
         stageId: state.stage.id,
@@ -725,6 +737,23 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           kind: row.kind,
         })),
     }
+  },
+
+  sessionAt(ctx, input) {
+    const at = rowAt(ctx.rows('sessions'), input.address)
+    if (at === undefined) return { kind: 'visitor', title: null }
+    const session = at.row
+    const member =
+      ctx.actor !== undefined &&
+      ctx
+        .rows('memberships')
+        .some((row) => row.groupId === session.groupId && row.playerId === ctx.actor)
+    if (member) return { kind: 'member', sessionId: session.id }
+    /* A stranger learns neither the id nor, from an id, the name: an address it had leads on only to the one it has now. */
+    if (at.by === 'former' && session.slug !== undefined) {
+      return { kind: 'moved', address: session.slug }
+    }
+    return { kind: 'visitor', title: at.by === 'slug' ? (session.name ?? null) : null }
   },
 
   search(ctx, input) {

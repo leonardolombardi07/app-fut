@@ -12,12 +12,12 @@ import {
   commandNames,
   commands,
   needsConfirmation,
+  isAgentQuery,
   publicQueryNames,
   queries,
   queryNames,
   type ApiError,
   type CommandName,
-  type QueryName,
 } from '@repo/domain'
 import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { z } from 'zod'
@@ -223,7 +223,7 @@ function serverFor(request: Request, actor: string | null): McpServer {
     return { kind: 'agent', client }
   }
 
-  const offered: readonly QueryName[] = actor === null ? publicQueryNames : queryNames
+  const offered = (actor === null ? publicQueryNames : queryNames).filter(isAgentQuery)
   for (const name of offered) {
     const spec = queries[name]
     server.registerTool(

@@ -1,8 +1,8 @@
 /*
- * What the web client and the real API agree on beside the contract: the
- * viewer's cookie, three headers and the change feed's path. Kept in a file
- * of its own, with no imports, so the server and the first script can both
- * take it.
+ * What the web client and the API agree on beside the contract: the viewer's
+ * cookie, three headers, the change feed's path and the sign-in pages. A
+ * subpath of its own (`@repo/domain/wire`) with no imports, so the web app's
+ * first script takes it without the rest of the domain.
  */
 
 /** Who is signed in, as a player id the page can read. Says nothing to the server. */
@@ -61,11 +61,11 @@ export function returnPath(value: string | undefined): string | undefined {
   return first === 'api' || first === 'entrar' || first === 'sair' ? undefined : value
 }
 
-/** `Set-Cookie` (or `document.cookie`) text that remembers where to come back to. */
-export function returnCookieText(
-  path: string,
-  secure = typeof window !== 'undefined' && window.location.protocol === 'https:',
-): string {
+/**
+ * `Set-Cookie` (or `document.cookie`) text that remembers where to come back
+ * to. `secure`: the page is on https.
+ */
+export function returnCookieText(path: string, secure: boolean): string {
   return `${returnCookie}=${encodeURIComponent(path)}; Path=/; Max-Age=${String(returnSeconds)}; SameSite=Lax${secure ? '; Secure' : ''}`
 }
 
