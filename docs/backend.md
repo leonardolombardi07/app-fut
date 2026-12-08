@@ -28,20 +28,33 @@ piece of it.
 ## Shape
 
 ```
-browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth)
-        |  /api/v1/{resource}   /api/v1/commands/{name}   /api/v1/changes   |  /api/mcp
-        v                                                                   v
-   apps/web server routes  ->  apps/web/src/lib/server  (http, session, store, public-view, admin)
+browser (TanStack DB collections, optimistic commands)                agents (MCP, bearer token)
+        |  same origin: /api/*, /sair, /entrar/pronto                    |  /api/mcp
+        v                                                                |  (the API's own address,
+   apps/web (pages; its server forwards, routes/api/$.ts)                |   or through the web app)
+        |  API_URL + FORWARD_SECRET + the visitor's address               |
+        |  and, for /c, /p and /og: named queries (lib/api-link/ask.ts)  |
+        v                                                                v
+   apps/api (Hono; app.ts)  ->  http, session, store, public-view, admin, auth, mcp
         |                          |- rules: the handlers of @repo/mocks, run per command
-        v                          '- contract: @repo/domain (commands, resources, permissions)
+        v                          '- contract: @repo/domain (commands, queries, wire)
    Postgres (Neon, Sao Paulo; a branch per preview; PGlite file in local development)
 ```
 
 - **Contract** (`packages/domain/src/contract.ts`): 153 commands and 39 resources with Zod schemas.
   It is the API for the web client and for agents alike. Final.
-- **Server** (`apps/web/src/lib/server`): reached only by dynamic import from route files
-  (`routes/api/v1/$.ts`, `routes/api/admin/$.ts`, `routes/api/auth/$.ts`, `routes/api/account/$.ts`,
-  `routes/entrar/pronto.ts`, `routes/sair.ts`), so none of it reaches the browser. The prototype build (`VITE_PROTOTYPE` unset) never calls it.
+- **API** (`apps/api`, the `@repo/api` package): a Hono app (`src/app.ts`) that serves every
+  path under `/api` itself and loads each handler on demand. Two thin entries: `src/node.ts`
+  (`@hono/node-server`, `PORT` or 3001) and `src/vercel.ts` (a Node function on Fluid compute,
+  region `gru1`, written as Vercel's Build Output by `scripts/build.mjs`). No host's API in any
+  other module. It holds the migrations and their scripts, and imports nothing from `apps/web`
+  (lint refuses it).
+- **Web app** (`apps/web`): pages only. Its server has no database driver, no Drizzle, no Better
+  Auth server and no MCP server (lint refuses them). It reaches the API in two ways, both in
+  `src/lib/api-link`: `forward.ts` passes `/api/*` (`routes/api/$.ts`), `/sair` and
+  `/entrar/pronto` on as they came, and `ask.ts` asks named queries for the pages it renders
+  on its server (`/c/{address}`, `/p/{address}`, `/og/c/{id}/{version}.png`, in
+  `src/lib/link-preview`). The prototype build (`VITE_PROTOTYPE` unset) never calls the API.
 - **Store** (`store.ts`): **interim**. Contract rows as JSON text in one table, one lock for all
   writes, each command run by the prototype's handler on a private copy and stored as a diff in one
   transaction, with a command log and a change feed. Correct for a few groups; replaced by typed
@@ -60,9 +73,9 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
   `x-public-competition`, and only what its public page shows. This is the first server projection;
   the named queries below generalize it.
 
-## The backend as its own app (decided 2026-12-07, not built yet)
+## The backend as its own app (decided 2026-12-07, built by package 8 the same night)
 
-"Shape" above is what exists, and it is not where the backend stays. Packages 1 to 6 put the
+"Shape" above is what exists since package 8. Packages 1 to 6 put the
 server inside `apps/web` (`src/lib/server`, reached from route files). That departed from
 `docs/architecture.md` sections 3 and 4, which name `apps/api` (Hono) as a standalone service
 and list "an API inside the web app" as rejected. The owner asked on 2026-12-07 for the backend to
@@ -70,7 +83,7 @@ be decoupled from the web app, in the monorepo but separate. Package 8 returns t
 
 What the move makes true:
 
-- **`apps/api`** holds everything that is in `apps/web/src/lib/server` today, as a Hono app with
+- **`apps/api`** holds everything that was in `apps/web/src/lib/server`, as a Hono app with
   a plain Node entry and no host's own API in its code: the contract's paths, admin, health, auth,
   the agent endpoint, the store, the migrations and their scripts (`migrate.mjs`, `backend.mjs`,
   `shape-check.mjs`, `drizzle.config.ts`), with its own build, type-check and lint. It imports
@@ -112,18 +125,64 @@ API is a plain Node app with no host's API in its code, so moving is a change of
 moves to containers when the worker (queue, scheduled jobs) is built, which Vercel cannot run.
 Package 8 updates section 14 to say so and rewrites the workflows for two Vercel projects.
 
+What package 8 decided on the way:
+
+- **One forward, the same everywhere.** The web app's own server route (`routes/api/$.ts`,
+  `lib/api-link/forward.ts`) passes `/api/*` on with `fetch`: in `pnpm dev`, in a local
+  production build and on Vercel alike. No Vite proxy and no CDN rewrite: Vercel's docs do not
+  say what an external rewrite does with several `Set-Cookie`, request bodies or `Range`, and a
+  forward of our own does what we test. It keeps every header but the hop's own, sends
+  `x-forwarded-host` and `x-forwarded-proto` (so the API sees the address people used), asks
+  for no compression (Node's `fetch` would unpack it and keep the header), never follows a
+  redirect, streams both bodies, and adds `x-web-commit` to the answer. With `API_URL` unset, or
+  the API not answering, it answers 503 `unavailable`. Its cost is one function call more per
+  request (the web app's, in the same region).
+- **The caller's address, decided in one place: `apps/api/src/caller.ts`.** The web app's
+  server sends the visitor's address (`getRequestIP()`, which on Vercel is the first
+  `x-forwarded-for` entry, set by Vercel's edge) as `x-visitor-address`, with `x-forward-secret`
+  = `FORWARD_SECRET`. The API believes it only with that secret (compared in constant time);
+  without it, on Vercel (`VERCEL=1`), the address Vercel's edge gives the API (`x-real-ip`), for
+  a caller of the API's own address (an agent); otherwise none. `withCaller` takes those headers
+  off every request before any handler sees it and sets `x-caller-address`, the one header
+  Better Auth (`ipAddressHeaders`) and `limit.ts` read. No caller can choose its address.
+  `AUTH_IP_HEADERS` and `AUTH_TRUSTED_PROXIES` are gone.
+- **`AUTH_URL` is required, and is the web app's address.** The API has no other way to know
+  it, and the `VERCEL_URL` fallback would have been the API's own. A preview's API is given its
+  web preview's alias by `preview.yml`.
+- **Public pages ask by HTTP.** `championship` gained `address`, `formerAddress`, `timeZone` and
+  `venueName`, and a new public query `sessionAt(address)` answers `member` (with the session's
+  id), `moved` (the address it has now) or `visitor` (its name only when the address is its own
+  chosen one), with `sessionLanding`'s old privacy rules. Both are marked `forPages` and are not
+  offered to agents. The web app's server sends the visitor's cookie, one request id per render,
+  and stops waiting after 8 s: with the API down a public page shows its error instead of hanging.
+- **`wire.ts` is `@repo/domain/wire`**, still importable by the first script (no Node API in it;
+  `returnCookieText` takes `secure` from its caller).
+- **What a build fixes is one value, `__BUILD__`, in `apps/api/src/build.ts`**: the commit, the
+  migrations the build expects, and whether it is a development build (`build:development`, which
+  writes sign-in links to the log instead of emailing them). `scripts/build.mjs` writes it.
+  Messages come from `@repo/i18n/pt-BR/*` directly (`src/messages.ts`), not through Vite.
+- **The web app has no health of its own.** `/api/health` asked through it proves both apps, and
+  its `x-web-commit` says which web build answered (`backend.mjs health --web-commit`).
+- **The version-skew rule**: the API of release N serves the web app of release N-1. The API
+  only adds (paths, queries, commands, response fields, cookies, headers); a new input is
+  optional; what the web app stopped using goes one release later. The API is promoted first and
+  rolled back last (`docs/operations.md`, "Deploying").
+
 ## Seams that stay
 
 | Seam | Today | Later |
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
-| `actorOf(request)` in `session.ts` | Better Auth session cookie | the same, or an agent's OAuth token |
-| `sendEmail` in `email.ts` | Resend over HTTP; the server's log under `pnpm dev` | same |
+| `actorOf(request)` in `session.ts` | Better Auth session cookie, or an agent's bearer token | the same, or an agent's OAuth token |
+| `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
+| `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
+| `caller.ts` | the caller's address, believed from the web app with `FORWARD_SECRET` | same, with the container's proxy |
+| `sendEmail` in `email.ts` | Resend over HTTP; the log in a development build | same |
 | `declaredProviders()` in `auth.ts` | Google, one OpenID Connect provider from the environment | one entry per provider |
 | `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
-| `wire.ts` | cookie and header names shared by client and server | same |
-| `migrate.mjs` + `apps/web/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
+| `@repo/domain/wire` | cookie and header names shared by the browser, the web app's server and the API | same |
+| `migrate.mjs` + `apps/api/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
 | `upgrades.ts` | the only way stored rows are reshaped | same |
 | the export format (`transfer.ts`, `exportFormat`) | NDJSON: meta, rows, commands, sessions, files | the way data moves into the typed store |
 
@@ -146,9 +205,9 @@ run** where that matters.
 
 ### Tools
 
-- **Drizzle Kit** owns table shape. The tables are declared once in TypeScript (the schema file in
-  `apps/web/src/lib/server`); `drizzle-kit generate` writes one folder per migration (SQL plus a
-  snapshot) into `apps/web/migrations`, `generate --custom` an empty one for SQL written by hand,
+- **Drizzle Kit** owns table shape. The tables are declared once in TypeScript (`schema.ts` in
+  `apps/api/src`); `drizzle-kit generate` writes one folder per migration (SQL plus a
+  snapshot) into `apps/api/migrations`, `generate --custom` an empty one for SQL written by hand,
   `drizzle-kit check` refuses two branches whose migrations do not commute. The v1 line is used,
   pinned to an exact version (its folder format has no shared journal file, so two pull requests
   do not conflict). Queries stay on the `Database` seam; Drizzle's query builder arrives with the
@@ -156,7 +215,7 @@ run** where that matters.
   only, never by the server. The first migration is exactly what `createTables` made (compared
   on PGlite, catalog entry by entry); Kit's files are kept with LF line ends (`.gitattributes`),
   because a file's hash is part of its record.
-- **One migrator**, `apps/web/scripts/migrate.mjs`, for every environment. It reads the files
+- **One migrator**, `apps/api/scripts/migrate.mjs`, for every environment. It reads the files
   with Drizzle's reader and records them in Drizzle's table (`drizzle.__drizzle_migrations`), so
   Kit and the migrator agree; the applying is its own, because Drizzle's migrator runs every
   pending file in one transaction, takes no lock and sets no timeouts. It connects through
@@ -377,7 +436,7 @@ through the agent channel.
   centavos, before and after). Money is shown as the caller's `ledgerAccess` allows: everyone's
   positions, or the pot's and their own, or their own only (the digest a confirmation signs stays
   over the whole effect). The prototype answers no dry run.
-- **Confirmation** (`apps/web/src/lib/server/confirm.ts`). A command flagged `money`, `trust` or
+- **Confirmation** (`apps/api/src/confirm.ts`). A command flagged `money`, `trust` or
   `destructive` is applied through the agent channel only with the confirmation its dry run
   returned: `base64url([effectDigest, expiresAt])` and an HMAC-SHA256 over the actor, the command
   name, a SHA-256 of the whole body (keys sorted, so the command id too), the effect digest and the
@@ -403,12 +462,12 @@ through the agent channel.
     for the person until agents have a credential, and confirmations are required there. Over
     REST, the agent channel binds only callers that come with a bearer, which means once OAuth
     for agents exists.
-- **Channel** (`apps/web/src/lib/server/channel.ts`): `web`, `operator` or `agent` with the
+- **Channel** (`apps/api/src/channel.ts`): `web`, `operator` or `agent` with the
   client's name, kept in `store_commands.channel` and `client`, on the request line (`channel`,
   `client`, `query`, `tool`, `dryRun`) and in `backend.mjs commands` and `find`. A 2026-07-28 MCP
   client names itself in every request; a 2025 client only in `initialize`, which a stateless
   server never keeps, so it is named by its User-Agent.
-- **MCP endpoint** `/api/mcp` (`apps/web/src/lib/server/mcp.ts`): Streamable HTTP, stateless (any
+- **MCP endpoint** `/api/mcp` (`apps/api/src/mcp.ts`): Streamable HTTP, stateless (any
   instance answers any request), JSON responses, both protocol eras, built per request from the
   contract. Twenty-one tools, not one per command: a model chooses worse from 150 and pays for every
   definition on every turn. Each named query is a read-only tool; the commands a pelada day is run
@@ -470,8 +529,13 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 - Read `AGENTS.md` first; it binds. No tests are run or written. Finish with `pnpm check`.
 - One heavy job at a time: never run two builds, never leave `pnpm dev` or a server running, no
   Docker. Check memory before a production build (`vite build` takes about 2 GB).
-- Server code lives in `apps/web/src/lib/server` and is imported only dynamically from route files.
-  After a build, `apps/web/.output/public` must not contain `pg_advisory_xact_lock` or `store_rows`.
+- Server code lives in `apps/api` and nowhere else; `apps/web` reaches it only over HTTP
+  (`lib/api-link`). After a build, nothing in `apps/web/.output` may contain
+  `pg_advisory_xact_lock`, `store_rows` or Better Auth's server. A new path the web app passes
+  on needs nothing (`/api/*` is all forwarded); a new page path that must reach the API is one
+  more route file calling `forward`.
+- The API only adds between releases (the version-skew rule, "The backend as its own app").
+- The prototype (`pnpm dev`, `pnpm check`, `VITE_PROTOTYPE` unset) needs no API process; keep it so.
 - Secrets never enter the repository or the chat: they live in `.env.local` at the root of the
   main checkout (ignored; where Neon's CLI writes them) and in the deployment's settings. A
   session in a worktree reads that file by path and never prints it. `.env.example` names every
@@ -487,35 +551,39 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 
 | Variable | Where | Meaning |
 | --- | --- | --- |
-| `VITE_PROTOTYPE` | build | `0` = talk to the real API. Unset = prototype in the browser. |
-| `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
+| `VITE_PROTOTYPE` | web build | `0` = talk to the real API. Unset = prototype in the browser. |
+| `API_URL` | web server | The API's address (`http://localhost:3001` locally). Unset = `/api/*`, `/sair`, `/entrar/pronto` and the public pages' data answer 503. A preview's build writes it into its function (`vite.config.ts`). |
+| `FORWARD_SECRET` | web server and API, the same value | Proves the web app's server to the API, which then believes the visitor's address it sends. At least 32 random characters, one per environment. Unset on either side = every caller through the web app shares one per-address limit. |
+| `API_BYPASS_SECRET` | web server, previews | The API project's "Protection Bypass for Automation", so a web preview reaches its API preview. |
+| `PORT` | API (Node entry) | The port of `node dist/node.mjs`. Unset = 3001. |
+| `DATABASE_URL` | API | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
-| `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
-| `AGENT_CONFIRM_SECRET` | server | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
-| `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
-| `AUTH_SECRET` | server | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
-| `AUTH_URL` | server | The public origin (`https://...`): emailed links and providers' return addresses are built on it, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Previews may leave it unset: `https://$VERCEL_URL`. |
-| `AUTH_TRUSTED_ORIGINS` | server | More origins, comma-separated, whose pages may write to `/api/auth` and `/api/account`. `AUTH_URL`'s origin is always trusted, and on a preview (`VERCEL_ENV=preview`) also its branch alias, `https://$VERCEL_BRANCH_URL`. |
-| `AUTH_IP_HEADERS` | server | Which request headers, comma-separated, name the caller's address for the per-caller limits. Unset = `x-forwarded-for`, which Vercel sets itself. Behind another proxy, the header it sets. |
-| `AUTH_TRUSTED_PROXIES` | server | The proxies (addresses or CIDR ranges, comma-separated) whose `x-forwarded-for` entries are skipped from the right; the first entry that is not one of them is the caller. Unset = only a header with one address is believed (Vercel's edge sends exactly one); a header with several counts as no address, and every such request shares one bucket per route (Better Auth's fallback, with a warn line). |
-| `AUTH_EMAILS_PER_HOUR`, `AUTH_EMAILS_PER_DAY` | server | The most sign-in emails the deployment sends in an hour and in a day, to every address together: `500` and `2000` unless set. Past it every ask gets the same answer as before and nothing is sent; a `warn` line `auth.emailCap` says so. Each address alone: 1 a minute, 5 an hour, 10 a day. |
-| `AUTH_COOKIE_DOMAIN` | server | A domain to share the session cookie across subdomains. Unset = the cookie stays on the host that set it. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | server | Resend, for sign-in emails; `EMAIL_FROM` on a domain verified there. Either unset = the email way in is hidden and refused (503 `noEmail`), except under `pnpm dev`, which writes the link to the log. |
-| `RESEND_API_URL` | server | Another address for Resend's API, for a rehearsal against a stand-in. Ignored when `VERCEL_ENV=production`. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | server | Both set = the Google button. Its return address is `$AUTH_URL/api/auth/callback/google`. |
-| `OIDC_ID`, `OIDC_NAME`, `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | server | All set = one more provider, any OpenID Connect one, named `OIDC_NAME`; return address `$AUTH_URL/api/auth/callback/$OIDC_ID`. A second one is a second entry in `declaredProviders()`. |
-| `OIDC_LINK_DOMAINS` | server | Email domains, comma-separated (`example.com`), for which the OpenID Connect provider may join an account that already exists with the same verified address. Unset = it only makes new accounts: an address that already has one is refused (`/entrar?erro=conta`). Google always joins. |
+| `ADMIN_TOKEN` | API, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
+| `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
+| `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
+| `AUTH_SECRET` | API | Signs sessions, hashes link secrets and addresses' counters. At least 32 random characters, one per environment. Unset = no way in is offered or accepted (`/api/auth/*` answers 503 `noSignIn`). |
+| `AUTH_URL` | API | The web app's public origin (`https://...`), never the API's own: emailed links and providers' return addresses are built on it, its pages may write to `/api/auth`, `/api/account` and `/api/mcp`, and an `https` one makes the cookies `Secure` with the `__Secure-` prefix. Required: unset = no way in. A preview's API is given its web preview's alias (`preview.yml`). |
+| `AUTH_TRUSTED_ORIGINS` | API | More origins, comma-separated, whose pages may write to `/api/auth` and `/api/account`. `AUTH_URL`'s origin is always trusted. |
+| `AUTH_EMAILS_PER_HOUR`, `AUTH_EMAILS_PER_DAY` | API | The most sign-in emails the deployment sends in an hour and in a day, to every address together: `500` and `2000` unless set. Past it every ask gets the same answer as before and nothing is sent; a `warn` line `auth.emailCap` says so. Each address alone: 1 a minute, 5 an hour, 10 a day. |
+| `AUTH_COOKIE_DOMAIN` | API | A domain to share the session cookie across subdomains. Unset = the cookie stays on the host that set it. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | API | Resend, for sign-in emails; `EMAIL_FROM` on a domain verified there. Either unset = the email way in is hidden and refused (503 `noEmail`), except in a development build of the API (`build:development`), which writes the link to its log. |
+| `RESEND_API_URL` | API | Another address for Resend's API, for a rehearsal against a stand-in. Ignored when `VERCEL_ENV=production`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API | Both set = the Google button. Its return address is `$AUTH_URL/api/auth/callback/google`. |
+| `OIDC_ID`, `OIDC_NAME`, `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | API | All set = one more provider, any OpenID Connect one, named `OIDC_NAME`; return address `$AUTH_URL/api/auth/callback/$OIDC_ID`. A second one is a second entry in `declaredProviders()`. |
+| `OIDC_LINK_DOMAINS` | API | Email domains, comma-separated (`example.com`), for which the OpenID Connect provider may join an account that already exists with the same verified address. Unset = it only makes new accounts: an address that already has one is refused (`/entrar?erro=conta`). Google always joins. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
 | `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. |
-| `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to. |
+| `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
-| `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
-| `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` | build and server, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`). Off Vercel the commit comes from `git`. |
+| `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
+| `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV`, `VERCEL` | builds and the API, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`); `VERCEL=1` lets `caller.ts` believe Vercel's `x-real-ip`. Off Vercel the commit comes from `git`. |
 
 `.env.example` at the root names every one, with the secrets and variables GitHub Actions needs.
-The build also compiles in `VITE_BUILD_COMMIT` and `VITE_BUILD_MIGRATIONS` (`vite.config.ts`);
-neither is set by hand.
+Neither is set by hand: the web build compiles in `VITE_BUILD_COMMIT` (`vite.config.ts`), and
+the API's build compiles in `__BUILD__` (commit, expected migrations, development or not;
+`apps/api/scripts/build.mjs`, read only in `apps/api/src/build.ts`). The web project holds no
+database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
 
 ## Status
 
@@ -1217,23 +1285,42 @@ neither is set by hand.
 
 ## Running it locally
 
-From `apps/web`, with a free port and any long random `ADMIN_TOKEN` (PowerShell):
+Two processes: the API on PGlite, then the web app pointed at it. Any long random
+`ADMIN_TOKEN`, `AUTH_SECRET` and `FORWARD_SECRET`; ports 3001 and 3000 here (PowerShell).
+
+1. **The API**, from `apps/api`. PGlite is one process, so migrate **before** starting it (or
+   stop it first), with the same `DATABASE_URL`:
+
+   ```
+   pnpm build:development        # or `pnpm build`: a development build logs emailed links
+   $env:DATABASE_URL = 'pglite://./.data/pglite'; node scripts/migrate.mjs
+   $env:PORT = '3001'; $env:ADMIN_TOKEN = '<token>'; $env:AUTH_SECRET = '<long random>'
+   $env:AUTH_URL = 'http://localhost:3000'; $env:FORWARD_SECRET = '<long random>'
+   node dist/node.mjs
+   ```
+
+   `AUTH_URL` is the web app's address: links and return addresses point there.
+
+2. **The web app**, from `apps/web`, in a second terminal:
+
+   ```
+   $env:API_URL = 'http://localhost:3001'; $env:FORWARD_SECRET = '<the same>'
+   $env:VITE_PROTOTYPE = '0'; pnpm dev
+   ```
+
+   or a production build: `pnpm build`, then `$env:PORT = '3000'; node .output/server/index.mjs`
+   with the same `API_URL` and `FORWARD_SECRET` (and `VITE_PROTOTYPE` only at build time).
+
+The prototype needs neither: `pnpm dev` with `VITE_PROTOTYPE` unset runs `apps/web` alone.
+
+A production build of the API has no email without `RESEND_API_KEY` and `EMAIL_FROM`, so
+locally the ways in are a claim link and any provider configured; a development build writes
+emailed links to its log instead.
+
+In a third terminal, from `apps/api`, with the same `ADMIN_TOKEN`:
 
 ```
-$env:VITE_PROTOTYPE = '0'; pnpm build; Remove-Item Env:VITE_PROTOTYPE
-$env:PORT = '3187'; $env:DATABASE_URL = 'pglite://./.data/pglite'; $env:ADMIN_TOKEN = '<token>'
-$env:AUTH_SECRET = '<another long random string>'; $env:AUTH_URL = 'http://localhost:3187'
-node .output/server/index.mjs
-```
-
-A production build has no email without `RESEND_API_KEY` and `EMAIL_FROM`, so locally the ways
-in are a claim link and any provider configured; `pnpm dev` (the real API through
-`VITE_PROTOTYPE=0`) writes emailed links to its log instead.
-
-In a second terminal, with the same `ADMIN_TOKEN`:
-
-```
-$env:APP_URL = 'http://localhost:3187'
+$env:APP_URL = 'http://localhost:3001'     # or the web app's, which passes /api on
 node scripts/backend.mjs health               # 503 `behind` until the migrations are applied
 node scripts/backend.mjs setup
 node scripts/backend.mjs person Ana Silva     # prints her claim link
@@ -1243,14 +1330,7 @@ node scripts/backend.mjs link <playerId> --rebind   # moves a player to whoever 
 node scripts/backend.mjs export --out backup.ndjson
 ```
 
-The tables come from the migrations. PGlite is one process, so migrate **before** starting the
-server (or stop it first), with the same `DATABASE_URL`:
-
-```
-$env:DATABASE_URL = 'pglite://./.data/pglite'; node scripts/migrate.mjs
-```
-
 A claim link (`/entrar/vincular#...`, single use, 7 days) asks whoever opens it to sign in, then
-makes their account that player. `.data/` is ignored by git; deleting the folder
-starts over. Stop the server when done. After changing `schema.ts`: `pnpm db:generate` (from the
+makes their account that player. `.data/` (in `apps/api`) is ignored by git; deleting the
+folder starts over. Stop both servers when done. After changing `schema.ts`: `pnpm db:generate` (from the
 root), read the SQL it wrote, `pnpm db:migrate`.

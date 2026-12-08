@@ -20,6 +20,8 @@ This is temporary; the tests come back before a real release (the roadmap lists 
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - regenerate the typed client and `openapi.json` after changing the contract
 - `pnpm --filter @repo/design-tokens generate` - regenerate `tokens.css` after editing `tokens/tokens.json`
+- `pnpm --filter @repo/api build` (or `build:development`, which logs sign-in links), then `node apps/api/dist/node.mjs` - the real API on port 3001; the web app reaches it with `API_URL` and `VITE_PROTOTYPE=0` (`docs/backend.md`, "Running it locally"). The prototype needs none of it
+- `pnpm db:check`, `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:status` - the migrations, in `apps/api`
 
 ## Principles
 
@@ -33,7 +35,11 @@ This is temporary; the tests come back before a real release (the roadmap lists 
 - **One experience in every group**: every group gets the same screens, chrome, layout and order of blocks. Content changes, structure never: a block with nothing in it says so or offers its first action; it does not vanish. A role removes the actions a person may not take, nothing else. One exception inside a fixed slot: on the group home, peladas and championships are one pair (side by side when wide, stacked otherwise), the one with the nearest date ahead first (else the latest past one; peladas on a tie).
 - Lint and formatting must pass, but strictness is spent on types, not style.
 
-## Where code lives (TanStack Start)
+## Where code lives
+
+Two apps. **`apps/api`** (Hono, `@repo/api`) holds all server code: the store, sign-in, agents, admin, health and the migrations; it imports nothing from `apps/web`. **`apps/web`** is the frontend: its server only renders pages and reaches the API over HTTP through `src/lib/api-link` (`forward.ts` passes `/api/*` on, `ask.ts` asks named queries for the public pages). No database driver, Drizzle, Better Auth server or MCP server in `apps/web`; lint refuses each, in both directions. A contract change touches `@repo/domain`, `@repo/mocks` and `apps/api`; the API only adds between releases (`docs/backend.md`, version skew).
+
+### Inside the web app (TanStack Start)
 
 Start at the narrowest scope that fits and promote code only when it is reused:
 

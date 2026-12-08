@@ -30,9 +30,9 @@ This order replaces the spec's "Team, build plan and metrics" and its pre-code c
 pnpm workspaces and Turborepo, scope `@repo/*`.
 
 ```
-apps/web             TanStack Start (the prototype)
-apps/api             Hono (to be added with the backend)
-apps/worker          outbox and background jobs (same)
+apps/web             TanStack Start: the pages; its server only renders and passes /api on
+apps/api             Hono: every server path, the store, sign-in, agents, migrations (@repo/api)
+apps/worker          outbox and background jobs (to be added with the backend)
 apps/mobile          Expo (after web and backend)
 packages/domain      Zod schemas, the contract, commands, events, policies, pure logic
 packages/api-client  typed client and OpenAPI document, generated from the contract
@@ -46,6 +46,7 @@ packages/config      shared TypeScript and lint settings
 - Sport-free modules (identity, groups, trust, payments, notifications, venues) should import nothing soccer-specific, so they can be extracted if another sport is ever validated. Not enforced by lint yet.
 - Gameplay is soccer-native: hardcoded soccer types (goal, card, goalkeeper), with formats as data (futsal, society, campo, team size).
 - Web and native share logic, not components.
+- `apps/web` imports nothing from `apps/api` and `apps/api` nothing from `apps/web` (lint enforces both); the web app's server reaches the API only over HTTP. What both agree on beside the contract (cookie and header names) is `@repo/domain/wire`.
 
 ## 4. Backend shape
 
@@ -420,7 +421,9 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 
 ## 14. Hosting and operations
 
-**What is true now (2026-12-07, docs/backend.md):** the first real API is not a separate service: it is server routes of the web app (`/api/v1`, `/api/admin`), meant for Vercel with Neon Postgres, and PGlite in a folder for local development (`DATABASE_URL=pglite://...`). No worker, queue or telemetry yet; the operator works through `apps/web/scripts/backend.mjs`.
+**What is true now (2026-12-08, docs/backend.md "The backend as its own app"):** the API is its own app, `apps/api` (Hono), deployed as a **second Vercel project** (a Node function on Fluid compute in `gru1`, Sao Paulo) with Neon Postgres, and run locally as a plain Node server on PGlite in a folder (`DATABASE_URL=pglite://...`). Vercel is a named interim chosen by the owner on 2026-12-07: the app uses no host's API outside its two thin entries (`src/node.ts`, `src/vercel.ts`), so the move to the containers below is a change of deploy, made when the worker is built. The browser calls only the web app's address; the web app's server passes `/api/*` on to the API (`API_URL`) and asks it for the public pages' data over HTTP. Releases go API first, then the web app, and the API of release N serves the web app of release N-1 (`docs/operations.md`, "Deploying"). No worker or queue yet; logs are one JSON line per request on the API's stdout; the operator works through `apps/api/scripts/backend.mjs`.
+
+The target, unchanged:
 
 - **Web**: Vercel. The prototype is deployed from `main` (GitHub `origin`) through the Vercel project's own settings; nothing about it is in the repository, including whether deployment protection is on (**Unverified**).
 - **API and worker**: Docker containers on AWS ECS Fargate in sa-east-1, as infrastructure-as-code (Terraform or SST, not chosen).
