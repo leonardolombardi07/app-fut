@@ -59,21 +59,22 @@ const tool = 'sm:size-9 [&>svg]:size-4.5'
  * The title keeps about 12rem; the rest goes to the tools, which fold into
  * "..." in the reverse of what matters most (who comes, sharing, settings,
  * then the level, the review and the places, which the facts line names).
- * "..." is as wide as an icon, so the first step folds two. Literal classes,
- * for Tailwind.
+ * "..." is as wide as an icon, so the first step folds two. A phone keeps
+ * sharing and "..." only: its icons are a finger's 44px, and the title needs
+ * the room more. Literal classes, for Tailwind.
  */
 const shownFrom = {
-  places: 'hidden @md/title:flex',
-  review: 'hidden @md/title:flex',
-  level: 'hidden @sm/title:flex',
-  settings: 'hidden @xs/title:flex',
-  participants: 'hidden @2xs/title:flex',
+  places: 'hidden sm:@md/title:flex',
+  review: 'hidden sm:@md/title:flex',
+  level: 'hidden sm:@sm/title:flex',
+  settings: 'hidden sm:@xs/title:flex',
+  participants: 'hidden sm:@2xs/title:flex',
 } as const
 
 /** "..." shows while anything this person has is folded. */
 function moreUntil(organizer: boolean, level: boolean): string {
-  if (organizer) return '@md/title:hidden'
-  return level ? '@sm/title:hidden' : '@2xs/title:hidden'
+  if (organizer) return cn(tool, 'sm:@md/title:hidden')
+  return cn(tool, level ? 'sm:@sm/title:hidden' : 'sm:@2xs/title:hidden')
 }
 
 export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'recap' | 'media' | 'ledger'
@@ -215,7 +216,7 @@ export function SessionHub({
             that the areas take a row of their own, whole, under the title.
           */}
           <div className="flex w-full flex-col md:gap-1 md:pb-2 @8xl/hub:flex-row @8xl/hub:items-center @8xl/hub:gap-6 @8xl/hub:py-2 @8xl/hub:pr-8">
-            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8 @8xl/hub:min-w-lg">
+            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8 @8xl/hub:min-w-lg">
               {/* A page reached from an area (hiring a goalkeeper) goes back to it; an area leaves the pelada. */}
               {tab === null ? (
                 <BackLink to="/app/pelada/$sessionId" params={{ sessionId: session.id }} />

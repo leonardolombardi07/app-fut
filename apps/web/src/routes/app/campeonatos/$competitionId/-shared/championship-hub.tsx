@@ -234,15 +234,15 @@ function ViewIcon({ area }: { area: ChampionshipArea }) {
  * The header's tools fold by the room the title block gets (the `title`
  * container), as a pelada's do: the name keeps about 12rem, and the places
  * fold first, then the data review, then the public page. "..." stays for an
- * organizer (deleting is in it) and lists what is folded. Literal classes, for
- * Tailwind.
+ * organizer (deleting is in it) and lists what is folded. A phone keeps only
+ * "...": the name needs the room more. Literal classes, for Tailwind.
  */
 const headerTools = ['public', 'review', 'places'] as const
 type HeaderTool = (typeof headerTools)[number]
 const shownFrom = {
-  public: 'hidden @2xs/title:flex',
-  review: 'hidden @xs/title:flex',
-  places: 'hidden @sm/title:flex',
+  public: 'hidden sm:@2xs/title:flex',
+  review: 'hidden sm:@xs/title:flex',
+  places: 'hidden sm:@sm/title:flex',
 } as const satisfies Record<HeaderTool, string>
 
 /** Standings with one view are named by it: a league's "Tabela", a cup's "Chave". */
@@ -463,6 +463,7 @@ export function ChampionshipHub({
                       competition={competition}
                       groupId={competition.groupId}
                       leave
+                      className="sm:size-9 [&>svg]:size-4.5"
                       onOpenChange={(open) => {
                         if (open) setFolded(foldedTools(toolsRef.current, headerTools))
                       }}

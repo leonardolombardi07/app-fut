@@ -10,6 +10,7 @@ export function CompetitionMenu({
   groupId,
   label,
   leave = false,
+  className,
   onOpenChange,
   children,
 }: {
@@ -22,6 +23,7 @@ export function CompetitionMenu({
   leave?: boolean
   /** Other items, before deleting. */
   children?: ReactNode
+  className?: string
   onOpenChange?: (open: boolean) => void
 }) {
   const intl = useIntl()
@@ -32,6 +34,7 @@ export function CompetitionMenu({
       <MoreMenu
         testId={`competition-more-${competition.id}`}
         {...(label === undefined ? {} : { label })}
+        {...(className === undefined ? {} : { className })}
         {...(onOpenChange === undefined ? {} : { onOpenChange })}
       >
         {children}
