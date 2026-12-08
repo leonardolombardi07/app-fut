@@ -49,6 +49,7 @@ export const network = {
   'bracket.round.semi': 'Semifinal',
   'bracket.round.quarter': 'Quartas de final',
   'bracket.round.sixteen': 'Oitavas de final',
+  'bracket.round.thirtyTwo': '16 avos de final',
   'bracket.tbd': 'A definir',
   'bracket.bye': 'Passa direto',
   'bracket.advances': 'Avança',

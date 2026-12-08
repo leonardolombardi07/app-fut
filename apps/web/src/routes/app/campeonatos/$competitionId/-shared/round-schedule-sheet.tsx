@@ -20,6 +20,7 @@ import { useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
+import { gameRoundName, roundKey } from '@/lib/competition/round-name'
 import { type Championship } from '@/lib/competition/use-championship'
 import { planGames } from '@/lib/data'
 import { space, versus } from '@/lib/punctuation'
@@ -30,7 +31,11 @@ import { useDatesText } from './dates-text'
 import { GameDateFields, type GameDateDraft } from './game-date-fields'
 import { TeamMark } from './team-mark'
 
-export type RoundRef = { stageId: StageId; round: number; title: string }
+/**
+ * A round as one list shows it: `key` tells apart rounds that share a number
+ * but not a name (the final and the third-place game; a double elimination's parts).
+ */
+export type RoundRef = { stageId: StageId; round: number; key: string; title: string }
 
 /** Not played, not discarded. */
 export function openGamesOf(championship: Championship, round: RoundRef): Match[] {
@@ -39,6 +44,7 @@ export function openGamesOf(championship: Championship, round: RoundRef): Match[
       match.context.kind === 'competition' &&
       match.context.stageId === round.stageId &&
       match.context.round === round.round &&
+      roundKey(gameRoundName(championship.view, match), match.context.round) === round.key &&
       match.status === 'scheduled' &&
       !championship.played(match),
   )
@@ -48,10 +54,7 @@ export function openGamesOf(championship: Championship, round: RoundRef): Match[
 export function RoundScheduleSheet(props: ComponentProps<typeof RoundScheduleSheetContent>) {
   return (
     <WhileOpen open={props.open}>
-      <RoundScheduleSheetContent
-        key={`${props.round.stageId}/${String(props.round.round)}`}
-        {...props}
-      />
+      <RoundScheduleSheetContent key={`${props.round.stageId}/${props.round.key}`} {...props} />
     </WhileOpen>
   )
 }

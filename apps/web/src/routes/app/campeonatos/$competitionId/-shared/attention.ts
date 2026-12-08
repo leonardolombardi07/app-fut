@@ -1,14 +1,13 @@
 import {
   abandonmentOf,
-  clashesOf,
   isTableStage,
   planOf,
   playedWhileSuspended,
   shortRosters,
-  slotsOf,
   type Match,
 } from '@repo/domain'
 import { type Championship } from '@/lib/competition/use-championship'
+import { scheduleConflicts } from './conflicts'
 
 export type Attention =
   | { kind: 'noDate'; games: Match[] }
@@ -88,8 +87,8 @@ export function attentionOf(championship: Championship, nowMs: number): Attentio
   const deciders = [...ties, ...tableDraws]
   if (deciders.length > 0) items.push({ kind: 'decider', games: deciders })
 
-  const clashes = clashesOf(slotsOf(matches, competition.matchMinutes), competition)
-  const clashing = open.filter((match) => clashes.has(match.id))
+  const { byGame } = scheduleConflicts(championship)
+  const clashing = open.filter((match) => byGame.has(match.id))
   if (clashing.length > 0) items.push({ kind: 'clashes', games: clashing })
 
   const postponed = open.filter((match) => planOf(match).postponed !== null)

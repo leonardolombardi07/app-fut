@@ -7,6 +7,7 @@ import {
   type RefereeId,
   type TeamId,
 } from './ids'
+import { type GameDayProblem } from './competition-dates'
 import { type Match } from './match'
 
 /*
@@ -249,4 +250,43 @@ export function noAvailability(availability: Availability): boolean {
     availability.absences.length === 0 &&
     availability.hours.length === 0
   )
+}
+
+/** A clash with another game: the same court, a team in both, too little rest, the same referee. */
+export type PairClash = Extract<Clash, { with: MatchId }>
+
+/** A clash of a game's own time and place: a closed court, a team away or outside its hours. */
+export type PlaceClash = Exclude<Clash, { with: MatchId }>
+
+/**
+ * What is wrong with a game's schedule, as people count it: one conflict per
+ * other game it runs into, whatever the reasons (two games on one court with a
+ * team in both are one conflict, not two), one per problem of its own time and
+ * place, and its date outside the championship's.
+ */
+export type Conflict =
+  | { kind: 'game'; with: MatchId; clashes: readonly PairClash[] }
+  | { kind: 'place'; clash: PlaceClash }
+  | { kind: 'dates'; problem: GameDayProblem }
+
+function isPairClash(clash: Clash): clash is PairClash {
+  return 'with' in clash
+}
+
+/** A game's clashes (from `clashesOf`) and its date problem, as conflicts. */
+export function conflictsOf(
+  clashes: readonly Clash[],
+  outside: GameDayProblem | undefined,
+): Conflict[] {
+  const games = new Map<MatchId, PairClash[]>()
+  const own: Conflict[] = []
+  for (const clash of clashes) {
+    if (isPairClash(clash)) games.set(clash.with, [...(games.get(clash.with) ?? []), clash])
+    else own.push({ kind: 'place', clash })
+  }
+  return [
+    ...(outside === undefined ? [] : [{ kind: 'dates' as const, problem: outside }]),
+    ...[...games].map(([id, list]): Conflict => ({ kind: 'game', with: id, clashes: list })),
+    ...own,
+  ]
 }
