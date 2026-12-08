@@ -2,6 +2,7 @@ import {
   PostponeReason,
   allowedGameDays,
   clashesOf,
+  courtTeamSize,
   gameDateProblem,
   gameDayProblem,
   planOf,
@@ -25,6 +26,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
+import { FormatIcon } from '../../../-shared/places/format-icon'
 import { useDatesText } from './dates-text'
 import { GameDateFields, type GameDateDraft } from './game-date-fields'
 
@@ -157,7 +159,19 @@ export function ScheduleSheet({
               data-testid="game-court"
               options={[
                 { value: '', label: intl.formatMessage({ id: 'game.court.none' }) },
-                ...courts.map((court) => ({ value: court.id, label: court.name })),
+                /* Each court with its format's icon, as every court picker shows it. */
+                ...courts.map((court) => ({
+                  value: court.id,
+                  label: court.name,
+                  media: <FormatIcon format={court.format} />,
+                  detail: intl.formatMessage(
+                    { id: 'places.court.option' },
+                    {
+                      format: intl.formatMessage({ id: `format.${court.format}` }),
+                      size: courtTeamSize(court),
+                    },
+                  ),
+                })),
               ]}
               onValueChange={(next) => {
                 setDraft({ ...draft, courtId: courts.find((row) => row.id === next)?.id ?? null })
