@@ -519,20 +519,43 @@ export const stats = {
   'stats.metric.contributions': 'Participações em gol',
   'stats.metric.contributions.short': 'G+A',
   'stats.metric.contributions.hint': 'Gols mais assistências.',
+  'stats.metric.contributionsPerGame': 'Participações por jogo',
+  'stats.metric.contributionsPerGame.short': 'G+A/J',
+  'stats.metric.contributionsPerGame.hint':
+    'Gols mais assistências nos jogos em que estava escalado, por jogo.',
   'stats.metric.goalsFor': 'Gols pró',
   'stats.metric.goalsFor.short': 'GP',
-  'stats.metric.goalsFor.hint': 'Gols do time dele nos jogos em que jogou.',
-  'stats.metric.goalsAgainst': 'Gols contra',
-  'stats.metric.goalsAgainst.short': 'GC',
-  'stats.metric.goalsAgainst.hint': 'Gols que o time dele sofreu nos jogos em que jogou.',
+  'stats.metric.goalsFor.hint':
+    'Gols do time dele nos jogos em que estava em campo. O jogo inteiro conta para quem jogou.',
+  'stats.metric.goalsAgainst': 'Gols sofridos em campo',
+  'stats.metric.goalsAgainst.short': 'GS',
+  'stats.metric.goalsAgainst.hint':
+    'Gols que o time dele sofreu nos jogos em que estava em campo, na linha ou no gol. O jogo inteiro conta para quem jogou. Sem escalação, fica um traço. Menos é melhor.',
+  'stats.metric.goalsAgainstPerGame': 'Gols sofridos por jogo',
+  'stats.metric.goalsAgainstPerGame.short': 'GS/J',
+  'stats.metric.goalsAgainstPerGame.hint':
+    'Gols sofridos em campo, por jogo em que estava escalado, na linha ou no gol. Menos é melhor.',
+  'stats.metric.minutesPerGoalAgainst': 'Minutos por gol sofrido',
+  'stats.metric.minutesPerGoalAgainst.short': 'Min/GS',
+  'stats.metric.minutesPerGoalAgainst.hint':
+    'Minutos em campo para cada gol que o time dele sofreu, contando só os jogos cronometrados. Mais é melhor. Sem gol sofrido ou sem jogo cronometrado, fica um traço.',
+  'stats.metric.cleanGames': 'Jogos sem sofrer gol em campo',
+  'stats.metric.cleanGames.short': 'JSG',
+  'stats.metric.cleanGames.hint':
+    'Jogos em que estava em campo, na linha ou no gol, e o time dele não sofreu gol.',
   'stats.metric.goalDifference': 'Saldo em campo',
   'stats.metric.goalDifference.short': 'SG',
-  'stats.metric.goalDifference.hint': 'Gols pró menos gols contra enquanto ele jogava.',
-  'stats.metric.cleanSheets': 'Jogos sem sofrer gol',
-  'stats.metric.cleanSheets.short': 'JSG',
+  'stats.metric.goalDifference.hint':
+    'Gols pró menos gols sofridos nos jogos em que estava em campo.',
+  'stats.metric.goalDifferencePerGame': 'Saldo por jogo',
+  'stats.metric.goalDifferencePerGame.short': 'SG/J',
+  'stats.metric.goalDifferencePerGame.hint':
+    'Saldo em campo dividido pelos jogos em que estava escalado: quanto o time dele ganha, em gols, com ele jogando.',
+  'stats.metric.cleanSheets': 'Jogos sem sofrer gol no gol',
+  'stats.metric.cleanSheets.short': 'JSG gol',
   'stats.metric.cleanSheets.hint': 'Como goleiro titular, jogos em que o time não sofreu gol.',
   'stats.metric.concededPerGame': 'Gols sofridos por jogo no gol',
-  'stats.metric.concededPerGame.short': 'GS/J',
+  'stats.metric.concededPerGame.short': 'GS/J gol',
   'stats.metric.concededPerGame.hint':
     'Como goleiro titular, gols sofridos por jogo. Menos é melhor.',
   'stats.metric.crowns': 'Craque da pelada',
