@@ -25,28 +25,75 @@ type GameDeciders = ReturnType<typeof gameDeciders>
 
 /**
  * The page's main action once the game has a date (`main`); a plain secondary
- * one while it has none, as a game may start without one.
+ * one while it has none, as organizers may play ahead of the schedule. Then it
+ * asks first: a game started by mistake cannot be put back, and from then on
+ * it counts by its start. No date is written for it, as one outside the
+ * championship's dates would be refused and block the start.
  */
 export function StartButton({ match, main }: { match: Match; main: boolean }) {
+  const intl = useIntl()
   const [starting, setStarting] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const undated = match.scheduledAt === undefined
+
+  function start(): void {
+    buzz([30, 50, 30])
+    setStarting(true)
+    void startMatch({ matchId: match.id }).then((started) => {
+      if (!started) setStarting(false)
+      setAsking(false)
+    })
+  }
+
   return (
-    <Button
-      size={main ? 'court' : 'base'}
-      variant={main ? 'primary' : 'secondary'}
-      fullWidth={main}
-      pending={starting}
-      data-testid="game-start"
-      onClick={() => {
-        buzz([30, 50, 30])
-        setStarting(true)
-        void startMatch({ matchId: match.id }).then((started) => {
-          if (!started) setStarting(false)
-        })
-      }}
-    >
-      <Play aria-hidden="true" className={main ? 'size-6' : 'size-4'} />
-      <FormattedMessage id="game.page.start" />
-    </Button>
+    <>
+      <Button
+        size={main ? 'court' : 'base'}
+        variant={main ? 'primary' : 'secondary'}
+        fullWidth={main}
+        pending={starting}
+        data-testid="game-start"
+        onClick={() => {
+          if (undated) setAsking(true)
+          else start()
+        }}
+      >
+        <Play aria-hidden="true" className={main ? 'size-6' : 'size-4'} />
+        <FormattedMessage id="game.page.start" />
+      </Button>
+      {undated ? (
+        <Sheet
+          labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+          open={asking}
+          onOpenChange={setAsking}
+          title={intl.formatMessage({ id: 'game.page.start.undated.title' })}
+          description={intl.formatMessage({ id: 'game.page.start.undated.description' })}
+          testId="game-start-undated"
+          footer={
+            <div className="flex flex-col gap-2">
+              <Button
+                fullWidth
+                pending={starting}
+                data-testid="game-start-undated-confirm"
+                onClick={start}
+              >
+                <Play aria-hidden="true" className="size-4" />
+                <FormattedMessage id="game.page.start.undated.confirm" />
+              </Button>
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  setAsking(false)
+                }}
+              >
+                <FormattedMessage id="common.back" />
+              </Button>
+            </div>
+          }
+        />
+      ) : null}
+    </>
   )
 }
 
