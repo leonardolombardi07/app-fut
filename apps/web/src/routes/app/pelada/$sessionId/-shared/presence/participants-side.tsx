@@ -6,7 +6,7 @@ import {
   type Session,
   type SessionId,
 } from '@repo/domain'
-import { Plus, Search, UserPlus } from 'lucide-react'
+import { Search, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -15,7 +15,6 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import {
-  addPlayers,
   answerSession,
   useMemberships,
   usePlayers,
@@ -30,6 +29,7 @@ import {
   type Candidate,
   type CandidateGroup,
 } from '../../../../-shared/player-add/player-search'
+import { AddToGroupButton } from '../../../../-shared/participants/add-to-group'
 import { ListToggle } from '../../../../-shared/participants/list-toggle'
 import { NameFilter, filterWords, nameMatches } from '../../../../-shared/participants/name-filter'
 import { PlayerRow } from '../../../../-shared/player-row'
@@ -85,8 +85,8 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState('')
   const [adding, setAdding] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [guestOpen, setGuestOpen] = useState(false)
+  /* The full add sheet, with the name typed in the search when it came from there. */
+  const [guest, setGuest] = useState<{ open: boolean; name: string }>({ open: false, name: '' })
   /* Answers on their way: the box waits for the API instead of guessing. */
   const [pending, setPending] = useState<ReadonlySet<PlayerId>>(() => new Set())
 
@@ -180,19 +180,6 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
         return next
       })
     })
-  }
-
-  /* Someone the group does not have yet, named as typed, then on the list: two writes. */
-  async function create(name: string): Promise<boolean> {
-    const [firstName = name, ...rest] = name.split(/\s+/)
-    const lastName = rest.join(' ')
-    const added = await addPlayers({
-      groupId: session.groupId,
-      players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }],
-    })
-    const playerId = added?.[0]
-    if (playerId === undefined) return false
-    return answerSession({ sessionId: session.id, playerId, answer: 'in' })
   }
 
   const confirmed = shown(lists.confirmed)
@@ -312,15 +299,12 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
             <Search aria-hidden="true" className="size-5" />
           </IconButton>
           {answers ? (
-            <IconButton
-              label={intl.formatMessage({ id: 'participants.new' })}
-              data-testid="participants-new"
+            <AddToGroupButton
+              testId="participants-new"
               onClick={() => {
-                setGuestOpen(true)
+                setGuest({ open: true, name: '' })
               }}
-            >
-              <Plus aria-hidden="true" className="size-5" />
-            </IconButton>
+            />
           ) : null}
         </>
       }
@@ -356,14 +340,9 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
                 variant="secondary"
                 size="sm"
                 className="self-start"
-                pending={creating}
                 data-testid="participants-add-new"
                 onClick={() => {
-                  setCreating(true)
-                  void create(typed).then((added) => {
-                    setCreating(false)
-                    if (added) setAdding('')
-                  })
+                  setGuest({ open: true, name: typed })
                 }}
               >
                 <UserPlus aria-hidden="true" className="size-4" />
@@ -403,24 +382,15 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
         </div>
       </div>
       <AddGuestSheet
-        open={guestOpen}
-        onOpenChange={setGuestOpen}
-        onAdd={(guest) => {
-          void addPlayers({
-            groupId: session.groupId,
-            players: [
-              {
-                firstName: guest.firstName,
-                ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
-                ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-              },
-            ],
-          }).then((added) => {
-            const playerId = added?.[0]
-            if (playerId === undefined) return
-            setGuestOpen(false)
-            void answerSession({ sessionId: session.id, playerId, answer: 'in' })
-          })
+        groupId={session.groupId}
+        open={guest.open}
+        onOpenChange={(open) => {
+          setGuest({ ...guest, open })
+        }}
+        initialName={guest.name}
+        onAdded={(playerId) => {
+          setAdding('')
+          void answerSession({ sessionId: session.id, playerId, answer: 'in' })
         }}
       />
     </SideView>
