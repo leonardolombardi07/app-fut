@@ -27,6 +27,32 @@ export { Compass as DiscoverIcon } from 'lucide-react'
 export { CirclePlus as NewGroupIcon } from 'lucide-react'
 
 /*
+ * A championship's areas (`championship-hub.tsx`). "Jogos" is MatchesIcon and
+ * "Tabela" StatsTableIcon, below: the same places a pelada and the stats name.
+ */
+
+/** "Chave". */
+export { Network as BracketIcon } from 'lucide-react'
+
+/** "Agenda". */
+export { CalendarDays as ScheduleIcon } from 'lucide-react'
+
+/** "Times". */
+export { Shield as TeamsIcon } from 'lucide-react'
+
+/** "Mídia". */
+export { Images as MediaIcon } from 'lucide-react'
+
+/** "Histórico". */
+export { History as HistoryIcon } from 'lucide-react'
+
+/** "Regras". */
+export { ScrollText as RulesIcon } from 'lucide-react'
+
+/** "Formato". */
+export { Workflow as FormatIcon } from 'lucide-react'
+
+/*
  * The Jogadores screen's views (`players/tab-items.tsx`). Open: "Numeros"
  * shares LayoutDashboard with the group's "Resumo", and "Rankings" shares
  * Trophy with the championships, so the group home's tiles show Trophy twice.

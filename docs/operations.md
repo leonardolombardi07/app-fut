@@ -511,6 +511,9 @@ is on it (the web app passes `/api/auth/*` on to the API).
    Preview (the API's project): `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
    `RESEND_API_URL` anywhere but a rehearsal. Without these two, the email way in is hidden.
 4. **Google: an OAuth client** (console.cloud.google.com, a project of the owner's).
+   **Not used for now** (the owner, 2026-12-08): the email link is the only way in. The code
+   stays ready; nothing is switched off, the button simply does not appear while
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are unset. Skip this step until Google is wanted.
    - OAuth consent screen: External; app name, support email, the domain under "Authorized
      domains"; scopes `openid`, `email`, `profile` only (no review needed for those). Publish
      it ("In production"), or only test users can sign in.
@@ -543,6 +546,24 @@ Nothing below is done yet, and nothing in the repository forces it: until these 
 `main` deploy the prototype through Vercel's own Git deploy, and every workflow that needs a
 secret skips with a notice. Do them in this order, on a day with time to watch the first release.
 Step 8 is the one that changes how production is deployed.
+
+**Done on 2026-12-08 (the preview side only; names, never values):**
+
+- Neon: the branch `preview` exists (child of `production`, made while it was empty).
+- Vercel: the API's project is `app-fut-api` (no Git link, so only the workflows can deploy it;
+  region `gru1`; Vercel Authentication on; one Protection Bypass secret). Both projects are
+  linked locally (`.vercel/project.json` at the root and in `apps/api`, ignored by git).
+- Vercel, Preview environment: `FORWARD_SECRET` on both projects (one value), `AUTH_SECRET` on
+  the API's, `API_BYPASS_SECRET` on the web's.
+- GitHub secrets: `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_API_PROJECT_ID`,
+  `PREVIEW_ADMIN_TOKEN`, `API_BYPASS_SECRET`. Variables: `NEON_PROJECT_ID`,
+  `PREVIEW_ALIAS_PREFIX` (`app-fut-pr-`).
+- Still missing for previews to switch on: `NEON_API_KEY` and `VERCEL_TOKEN` (the owner makes
+  both). Deliberately not set, so that no push can release to production yet:
+  `DATABASE_URL_UNPOOLED`, `ADMIN_TOKEN`, `PRODUCTION_URL`, `API_PRODUCTION_URL`, and every
+  Production variable on either Vercel project.
+- On Windows, `vercel link` rewrites `.gitignore` and writes a `VERCEL_OIDC_TOKEN` into
+  `.env.local`: undo the first. In Git Bash, `vercel api /v9/...` needs `MSYS_NO_PATHCONV=1`.
 
 1. **Neon: move the project to Launch** before real people's data is in `production`. Free keeps
    6 hours of history, shorter than a night; Launch keeps up to 7 days. (Console: Billing.)

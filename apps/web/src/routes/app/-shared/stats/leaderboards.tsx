@@ -5,7 +5,6 @@ import {
   type ComboStats,
   type Player,
   type PlayerId,
-  type PlayerStats,
 } from '@repo/domain'
 import { ChevronRight, Trophy } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
@@ -13,37 +12,15 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
-import { metrics, rank, type MetricId, type Ranked } from './metrics'
+import { metricFamiliesFor, metrics, type MetricId, type Ranked } from './metrics'
 import { type OpenRanking } from './ranking-panel'
 import { useMetricFormat } from './metric-format'
 import { PointsHelp } from './points'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
+import { type Rankings } from './rankings'
 import { daysSample, type Sample } from './sample'
-
-/** In the order they are shown: the headline numbers first. */
-const boards: readonly MetricId[] = [
-  'goals',
-  'assists',
-  'contributions',
-  'days',
-  'won',
-  'pointsRate',
-  'winRate',
-  'crowns',
-  'points',
-  'goalDifference',
-  'goalsPerGame',
-  'minutes',
-  'minutesPerGoal',
-  'minutesPerContribution',
-  'hatTricks',
-  'bestRun',
-  'cleanSheets',
-  'concededPerGame',
-  'bestGoals',
-]
 
 const shownRows = 5
 
@@ -158,7 +135,7 @@ function Board({
 
   return (
     <Card className="flex flex-col gap-2 p-2" data-testid={`board-${metricId}`}>
-      <h3>
+      <h4>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -181,7 +158,7 @@ function Board({
           </span>
           <ChevronRight aria-hidden="true" className="mr-2 size-5 shrink-0 text-text-muted" />
         </button>
-      </h3>
+      </h4>
       {/* Beside the header, not in it: the header is the ranking's button. */}
       {metricId === 'points' || metricId === 'pointsRate' ? (
         <div className="-mt-2 flex">
@@ -228,7 +205,7 @@ function PairsBoard({
   if (listed.length === 0) return null
   return (
     <Card className="flex flex-col gap-2 p-2" data-testid="board-pairs">
-      <h3>
+      <h4>
         <button
           type="button"
           aria-haspopup="dialog"
@@ -251,7 +228,7 @@ function PairsBoard({
           </span>
           <ChevronRight aria-hidden="true" className="mr-2 size-5 shrink-0 text-text-muted" />
         </button>
-      </h3>
+      </h4>
       <ol className="flex flex-col">
         {listed.map(({ pair, place }) => {
           const [a, b] = pair.players.map((id) => players.get(id))
@@ -286,9 +263,16 @@ function PairsBoard({
   )
 }
 
-/** A board with nobody on it is left out. */
+const grid = 'grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4'
+
+/**
+ * The catalogue's statistics in its order and families (`metricFamiliesFor`).
+ * A board with nobody on it, or where everyone shares first place (one
+ * pelada's days), names no leader and is left out.
+ */
 export function Leaderboards({
   stats,
+  rankings,
   players,
   viewerId,
   minGames,
@@ -296,6 +280,8 @@ export function Leaderboards({
   onOpenRanking,
 }: {
   stats: GroupStats
+  /** The screen's rankings of `stats`, shared with its other views. */
+  rankings: Rankings
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
   minGames: number
@@ -305,47 +291,59 @@ export function Leaderboards({
 }) {
   const intl = useIntl()
   const said = sample ?? daysSample(minGames)
-  const filled = useMemo(() => {
-    function nameOf(row: PlayerStats): string {
-      const player = players.get(row.playerId)
-      return player ? displayName(player) : ''
-    }
-    return boards.flatMap((id) => {
-      const entries = rank(stats.players.values(), metrics[id], minGames, nameOf)
-      return entries.length === 0 ? [] : [{ id, entries }]
-    })
-  }, [stats, players, minGames])
+  const families = useMemo(
+    () =>
+      metricFamiliesFor('leaders').flatMap(({ group, ids }) => {
+        const boards = ids.flatMap((id) => {
+          const entries = rankings.of(id)
+          const leads = entries.length === 1 || entries.some((entry) => entry.place > 1)
+          return leads ? [{ id, entries }] : []
+        })
+        return boards.length === 0 ? [] : [{ group, boards }]
+      }),
+    [rankings],
+  )
 
-  if (filled.length === 0) {
+  if (families.length === 0) {
     return (
       <EmptyState
-        title={intl.formatMessage({ id: 'stats.board.empty' })}
-        description={intl.formatMessage({ id: 'stats.board.empty.hint' })}
+        title={intl.formatMessage({ id: 'stats.empty.title' })}
+        description={intl.formatMessage({ id: 'stats.empty.hint' })}
       />
     )
   }
   const noGames = stats.totals.matches === 0
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-4">
-        {filled.map(({ id, entries }) => (
-          <Board
-            key={id}
-            metricId={id}
-            entries={entries}
-            players={players}
-            viewerId={viewerId}
-            sample={said}
-            onOpenRanking={onOpenRanking}
-          />
-        ))}
-        <PairsBoard
-          pairs={stats.combos[2]}
-          players={players}
-          minGames={minGames}
-          onOpenRanking={onOpenRanking}
-        />
-      </div>
+    <div className="flex flex-col gap-6">
+      {families.map(({ group, boards }) => (
+        <section key={group} className="flex flex-col gap-3" data-testid={`boards-${group}`}>
+          <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+            {intl.formatMessage({ id: `stats.table.group.${group}` })}
+          </h3>
+          <div className={grid}>
+            {boards.map(({ id, entries }) => (
+              <Board
+                key={id}
+                metricId={id}
+                entries={entries}
+                players={players}
+                viewerId={viewerId}
+                sample={said}
+                onOpenRanking={onOpenRanking}
+              />
+            ))}
+            {/* Who wins together is a result too. */}
+            {group === 'results' ? (
+              <PairsBoard
+                pairs={stats.combos[2]}
+                players={players}
+                minGames={minGames}
+                onOpenRanking={onOpenRanking}
+              />
+            ) : null}
+          </div>
+        </section>
+      ))}
       {noGames ? (
         <p className="text-sm text-text-muted">
           <FormattedMessage id="stats.board.onlyTotals" />

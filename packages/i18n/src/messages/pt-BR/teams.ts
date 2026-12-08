@@ -138,6 +138,8 @@ export const teams = {
 
   'teams.tips': 'Sugestões',
   'teams.tips.count': '({count} para ver)',
+  'board.team.tips': 'Sugestões para o {team}',
+  'board.team.tips.count': '({count, plural, one {# sugestão} other {# sugestões}})',
   'teams.tips.affinity': 'Afinidades',
   'teams.tips.affinity.none':
     'Ninguém junto de quem devia estar separado, e todo mundo conhece alguém no time.',

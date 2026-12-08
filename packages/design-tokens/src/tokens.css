@@ -70,6 +70,9 @@
   --token-series-1: #1f57e0;
   --token-series-2: #d9560b;
   --token-series-3: #6b2fb5;
+  --token-format-futsal: #2f4ac0;
+  --token-format-society: #0b7068;
+  --token-format-campo: #4d6a12;
 }
 
 [data-theme='dark'] {
@@ -90,6 +93,9 @@
   --token-series-1: #5b8def;
   --token-series-2: #e8772c;
   --token-series-3: #a881ea;
+  --token-format-futsal: #93a8ff;
+  --token-format-society: #4fd1c5;
+  --token-format-campo: #a9cc6a;
 }
 
 [data-theme='court'] {
@@ -110,6 +116,9 @@
   --token-series-1: #1f57e0;
   --token-series-2: #d9560b;
   --token-series-3: #6b2fb5;
+  --token-format-futsal: #1e3290;
+  --token-format-society: #064e48;
+  --token-format-campo: #334a08;
 }
 
 [data-theme='court-night'] {
@@ -130,4 +139,7 @@
   --token-series-1: #5b8def;
   --token-series-2: #e8772c;
   --token-series-3: #a881ea;
+  --token-format-futsal: #a9b9ff;
+  --token-format-society: #6ee0d4;
+  --token-format-campo: #b9d886;
 }

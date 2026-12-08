@@ -15,7 +15,7 @@ export type StatsTab = z.infer<typeof StatsTab>
 
 /**
  * `elenco` is left out of the address; `afinidade` is `ties.view` only.
- * `tabela` only parses links that name it: it opens `geral` on its table.
+ * `tabela` only parses links that name it: it opens the rankings on their table.
  */
 export const PlayersTab = z.enum(['elenco', ...StatsTab.options, 'afinidade'])
 export type PlayersTab = z.infer<typeof PlayersTab>
@@ -48,9 +48,19 @@ export const AffinitySearch = z.object({
   modo: AffinityView.optional().catch(undefined),
 })
 
-/** For the numbers, `lista` is the overview. Left out, the view's width picks (`useView`). */
-export const View = z.enum(['lista', 'tabela'])
+/**
+ * Atributos and Rankings are lists and tables of the same rows; Rankings also
+ * has its leaders' boards (`lideres`). Left out, the view's width picks
+ * between list and table (`useView`).
+ */
+export const View = z.enum(['lista', 'tabela', 'lideres'])
 export type View = z.infer<typeof View>
+
+/** What a list-or-table view reads of the address: the boards are only the rankings'. */
+export type ListView = Exclude<View, 'lideres'>
+export function listViewOf(view: View | undefined): ListView | undefined {
+  return view === 'lideres' ? undefined : view
+}
 
 export const PlayersSearch = StatsSearch.extend({
   ...AffinitySearch.shape,

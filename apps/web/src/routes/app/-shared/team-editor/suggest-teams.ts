@@ -1,12 +1,14 @@
 import {
   maxBoardTeams,
   arrangeLineup,
+  defaultFormation,
   defaultFormationOf,
   formationsAtDefault,
   balanceTeams,
   bondOf,
   closenessOf,
   squadOf,
+  type BalanceWeights,
   type BalancerInput,
   type BoardTeam,
   type Bonds,
@@ -18,28 +20,27 @@ import { type IntlShape } from 'react-intl'
 import { newTeamLook } from '../team-board/team-actions'
 import { type Squad } from '../use-squad'
 
-/** How much friendship may cost in balance. */
-export const friendships = ['balance', 'mixed', 'friends'] as const
-export type Friendship = (typeof friendships)[number]
+/**
+ * Points of average difference one very close pair is worth at the middle of
+ * the affinity slider, which multiplies it.
+ */
+const closeFriends = 1.5
 
-/** Points of average difference that one very close pair is worth. */
-const friendshipWeight: Record<Friendship, number> = { balance: 0, mixed: 1.5, friends: 10 }
-
+/** Pairs kept apart always; pairs who get on, preferred as much as `affinity` says. */
 export function balanceRules(
   bonds: Bonds,
   poolIds: readonly PlayerId[],
-  friendship: Friendship,
+  affinity: number,
 ): Pick<BalancerInput, 'keepApart' | 'prefer'> {
   const keepApart: [PlayerId, PlayerId][] = []
   const prefer: { pair: [PlayerId, PlayerId]; weight: number }[] = []
-  const weight = friendshipWeight[friendship]
   poolIds.forEach((a, index) => {
     for (const b of poolIds.slice(index + 1)) {
       const bond = bondOf(bonds, a, b)
       if (bond.tie === 'apart') keepApart.push([a, b])
-      else if (weight > 0) {
+      else if (affinity > 0) {
         const closeness = closenessOf(bond)
-        if (closeness > 0) prefer.push({ pair: [a, b], weight: closeness * weight })
+        if (closeness > 0) prefer.push({ pair: [a, b], weight: closeness * closeFriends })
       }
     }
   })
@@ -51,7 +52,7 @@ export function suggestTeams(input: {
   squad: Squad
   bonds: Bonds
   setup: TeamSetup
-  friendship: Friendship
+  weights: BalanceWeights
   variant: number
   /** Ids to wear, in order, so the same teams keep their identity across suggestions. */
   teamIds: readonly TeamId[]
@@ -61,12 +62,19 @@ export function suggestTeams(input: {
   const { squad, setup, current, intl } = input
   if (squad.pool.length < 4) return []
   const count = Math.min(setup.teamCount, maxBoardTeams)
+  /* Each team is fitted to the formation it will line up in. */
+  const lineupShapes = Array.from({ length: count }, (_, index) => {
+    const before = current[index]
+    return before ? defaultFormationOf(before) : defaultFormation(setup.size)
+  })
   const result = balanceTeams({
     players: squad.pool,
     teamCount: count,
     variant: input.variant,
+    formations: lineupShapes,
+    weights: input.weights,
     ...(setup.kind === 'rotation' ? { teamSize: setup.size } : {}),
-    ...balanceRules(input.bonds, squad.poolIds, input.friendship),
+    ...balanceRules(input.bonds, squad.poolIds, input.weights.affinity),
   })
   const teams: BoardTeam[] = []
   const unused = input.teamIds.filter((id) => !current.some((team) => team.id === id))
@@ -80,7 +88,7 @@ export function suggestTeams(input: {
     const lineup = arrangeLineup(
       balanced.playerIds.flatMap((playerId) => squad.byId.get(playerId) ?? []),
       setup.size,
-      before ? defaultFormationOf(before) : undefined,
+      lineupShapes[index],
     )
     /* A fresh arrangement lines up in the team's default formation; the others are kept. */
     const formations =

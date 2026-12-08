@@ -189,13 +189,12 @@ function Scoped({
           blank={
             played ? undefined : (
               <EmptyState
-                title={intl.formatMessage({ id: 'embedded.stats.competition.empty' })}
-                description={intl.formatMessage({ id: 'embedded.stats.competition.emptyHint' })}
+                title={intl.formatMessage({ id: 'stats.empty.title' })}
+                description={intl.formatMessage({ id: 'stats.empty.hint' })}
               />
             )
           }
           teamSize={competition.playersPerTeam}
-          overallHint="stats.overall.pelada"
           extras={{
             rankingsLead: <Scorers championship={championship} />,
             rankingsTail: <Discipline championship={championship} manages={manages} />,

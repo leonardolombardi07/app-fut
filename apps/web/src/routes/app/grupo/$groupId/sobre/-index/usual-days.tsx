@@ -1,4 +1,4 @@
-import { courtPlayedOn, type Group, type UsualSlot, type Venue } from '@repo/domain'
+import { courtPlayedOn, slotMinutes, type Group, type UsualSlot, type Venue } from '@repo/domain'
 import { MoreVertical, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -8,15 +8,20 @@ import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { removeGroupSlot, setMainSlot, useVenues } from '@/lib/data'
+import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { courtFacts } from '../../../../-shared/places/court-facts'
+import { CourtSummary } from '../../../../-shared/places/court-format'
 import { Section } from '../../../../-shared/screen'
 import { SlotSheet } from './slot-sheet'
 
 type Editing = { kind: 'closed' } | { kind: 'new' } | { kind: 'slot'; slot: UsualSlot }
 
-/** The first is the main one, which new sessions start from. */
+/**
+ * The group's "Dias de pelada": its usual days, each with its venue, court,
+ * length and team size. The first is the main one, which new peladas start
+ * from. Mounted as is by the group's about screen; its props stay stable.
+ */
 export function UsualDays({
   group,
   editable,
@@ -25,11 +30,15 @@ export function UsualDays({
   footer,
 }: {
   group: Group
+  /** `group.edit`: adds, edits, removes and picks the main day. */
   editable: boolean
-  title: string
+  /** Default: "Dias de pelada". */
+  title?: string
+  /** Default: these are the usual days, and each pelada may differ. */
   help?: string
   footer?: ReactNode
 }) {
+  const intl = useIntl()
   const venues = useVenues()
   const [editing, setEditing] = useState<Editing>({ kind: 'closed' })
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
@@ -39,8 +48,8 @@ export function UsualDays({
 
   return (
     <Section
-      title={title}
-      {...(help === undefined ? {} : { help })}
+      title={title ?? intl.formatMessage({ id: 'group.slots.title' })}
+      help={help ?? intl.formatMessage({ id: 'group.slots.hint' })}
       action={
         editable ? (
           <Button
@@ -121,6 +130,7 @@ function SlotCard({
   onRemove: () => void
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const court = venue?.courts.find((row) => row.id === slot.courtId)
   /* What is played that day: the court named, else the venue's first. */
   const played = venue === undefined ? undefined : courtPlayedOn([slot], [venue])
@@ -136,10 +146,11 @@ function SlotCard({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
           <span>
             <FormattedMessage
-              id="group.slot.when"
+              id="group.slot.whenFor"
               values={{
                 weekday: intl.formatMessage({ id: `weekday.${asWeekday(slot.weekday)}` }),
                 time: slot.startTime,
+                length: format.duration(slotMinutes(slot)),
               }}
             />
           </span>
@@ -159,10 +170,25 @@ function SlotCard({
           ) : null}
         </p>
         {played === undefined ? null : (
-          <p className="truncate text-sm text-text-muted" data-testid="slot-court-facts">
+          <div
+            className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-text-muted"
+            data-testid="slot-court-facts"
+          >
             {/* A day that names no court is read from the venue's first: say which. */}
-            {[...(court === undefined ? [played.name] : []), ...courtFacts(intl, played)].join(dot)}
-          </p>
+            {court === undefined ? (
+              <span>
+                {played.name}
+                {dot}
+              </span>
+            ) : null}
+            <CourtSummary court={played} size={slot.playersPerTeam} />
+            {/* The day's own number, not the court's: said so beside it. */}
+            {slot.playersPerTeam === undefined ? null : (
+              <Badge tone="neutral">
+                <FormattedMessage id="group.slot.size.badge" />
+              </Badge>
+            )}
+          </div>
         )}
       </div>
     </>

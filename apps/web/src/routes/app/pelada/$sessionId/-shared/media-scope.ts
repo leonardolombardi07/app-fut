@@ -39,15 +39,21 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
         {
           id: match.id,
           name: intl.formatMessage({ id: 'match.title' }, { number: index + 1 }),
-          summary: intl.formatMessage(
-            { id: 'media.match.summary' },
-            {
-              home: sideName(intl, home),
-              away: sideName(intl, away),
-              homeGoals: score.home,
-              awayGoals: score.away,
-            },
-          ),
+          summary:
+            match.status === 'scheduled'
+              ? intl.formatMessage(
+                  { id: 'media.match.versus' },
+                  { home: sideName(intl, home), away: sideName(intl, away) },
+                )
+              : intl.formatMessage(
+                  { id: 'media.match.summary' },
+                  {
+                    home: sideName(intl, home),
+                    away: sideName(intl, away),
+                    homeGoals: score.home,
+                    awayGoals: score.away,
+                  },
+                ),
           lines: lineChoices(intl, nameOf, events),
           players: [...sides.home, ...sides.away],
           link: {
@@ -57,12 +63,15 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
         },
       ]
     })
-    /* The group's people and whoever came, adults only: nobody else is named in a picture. */
-    const ids = new Set<PlayerId>([
-      ...memberships.map((row) => row.playerId),
+    /*
+     * Whoever came and whoever played, adults only: nobody else is named in a
+     * picture. A day logged without either falls back to the group.
+     */
+    const came = new Set<PlayerId>([
       ...attendances.filter((row) => row.answer === 'in').map((row) => row.playerId),
       ...matches.flatMap((match) => match.players),
     ])
+    const ids = came.size > 0 ? came : new Set(memberships.map((row) => row.playerId))
     const people = [...ids].filter((id) => {
       const player = players.get(id)
       return player !== undefined && mayBeTagged(player)

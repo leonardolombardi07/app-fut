@@ -41,7 +41,7 @@ export type MediaScope = {
   context: MediaContext
   /** In the order they were played. */
   matches: readonly MatchChoice[]
-  /** Adults only. */
+  /** Who took part in the pelada or the championship, adults only. */
   people: readonly PlayerId[]
   nameOf: (id: PlayerId) => string
   viewerId: PlayerId
@@ -110,6 +110,20 @@ export function lineChoices(
   return timelineOf(events)
     .filter((event) => isPlayEvent(event) && event.type !== 'substitution')
     .map((event) => lineChoice(intl, nameOf, event))
+}
+
+/**
+ * Who can be named in an item: the players of its match, else everyone of the
+ * pelada or the championship (also when the match has no lineups). Whoever is
+ * already named stays, so changing the match never hides a choice made.
+ */
+export function taggable(
+  scope: Pick<MediaScope, 'people'>,
+  match: MatchChoice | undefined,
+  named: readonly PlayerId[],
+): PlayerId[] {
+  const inMatch = match === undefined ? [] : match.players.filter((id) => scope.people.includes(id))
+  return [...new Set([...(inMatch.length > 0 ? inMatch : scope.people), ...named])]
 }
 
 /** "1:05", or "1:02:03" past an hour. */

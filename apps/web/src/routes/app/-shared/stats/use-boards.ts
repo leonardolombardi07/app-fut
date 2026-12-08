@@ -20,7 +20,8 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { normalize } from '@/lib/search'
 import { countsOf, type ResultCounts } from '../result-disc'
-import { metrics, rank, type MetricId } from './metrics'
+import { metrics, type MetricId } from './metrics'
+import { type Rankings } from './rankings'
 import { useMetricFormat } from './metric-format'
 import { type PointsNote } from './points'
 import { type Sample } from './sample'
@@ -457,7 +458,8 @@ export function useBoards(
 /** The full ranking of one statistic, in the same shape as a highlight's. */
 export function useMetricBoard(
   metricId: MetricId | undefined,
-  stats: GroupStats,
+  /** The screen's rankings, so the opened one is the leaders' board in full. */
+  rankings: Rankings,
   players: ReadonlyMap<PlayerId, Player>,
   minGames: number,
   capNote: string | undefined,
@@ -487,7 +489,7 @@ export function useMetricBoard(
       shape: 'one',
       least: Number.NEGATIVE_INFINITY,
       rule: capNote === undefined ? rule : `${rule}${dot}${capNote}`,
-      rows: rank(stats.players.values(), metric, minGames, nameOf).map((entry) => {
+      rows: rankings.of(metricId).map((entry) => {
         const name = nameOf(entry.row)
         return {
           key: entry.row.playerId,
@@ -504,5 +506,5 @@ export function useMetricBoard(
         }
       }),
     }
-  }, [metricId, stats, players, minGames, capNote, sampleUnit, sampleCount, intl, formatValue])
+  }, [metricId, rankings, players, capNote, sampleUnit, sampleCount, intl, formatValue])
 }

@@ -1,4 +1,4 @@
-import { mainSlot, type Group } from './group'
+import { mainSlot, type Group, type UsualSlot } from './group'
 import type { CourtId, VenueId } from './ids'
 import { courtsInUse, type VenueUse } from './place'
 import type { TeamSize } from './lineup'
@@ -7,8 +7,9 @@ import { formatTeamSize, type Court, type GameFormat, type Venue } from './venue
 
 /*
  * What football is played: the format (futsal, society, campo) and how many a
- * side. Both are facts of a court, never of a group (architecture.md section
- * 21, "How a group plays"). A group and a pelada ask here, so the order below
+ * side. Both are facts of a court; a group's usual day may play the court with
+ * another number a side, never another format (architecture.md section 21,
+ * "How a group plays"). A group and a pelada ask here, so the order below
  * is written once. A new championship uses many courts at once: it reads
  * every one in use (`playsInUse`) and falls back to `groupPlay` with none.
  *
@@ -79,9 +80,21 @@ export function placePlay(places: readonly PlayedAt[], venues: readonly Courts[]
   return playOn(courtPlayedOn(places, venues))
 }
 
-/** What a group usually plays: what the court of its main usual day says. */
+/**
+ * What a usual day plays: its court's format, and its own team size when it
+ * says one (the group's override), else the court's.
+ */
+export function slotPlay(
+  slot: Pick<UsualSlot, 'venueId' | 'courtId' | 'playersPerTeam'>,
+  venues: readonly Courts[],
+): Play {
+  const play = placePlay([slot], venues)
+  return slot.playersPerTeam === undefined ? play : { ...play, playersPerTeam: slot.playersPerTeam }
+}
+
+/** What a group usually plays: what its main usual day says (`slotPlay`). */
 export function groupPlay(group: Pick<Group, 'slots'>, venues: readonly Courts[]): Play {
-  return placePlay([mainSlot(group)], venues)
+  return slotPlay(mainSlot(group), venues)
 }
 
 /**

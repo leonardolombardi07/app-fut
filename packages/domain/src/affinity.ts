@@ -27,8 +27,8 @@ export type Tie = z.infer<typeof Tie>
  */
 export type TieChoice = Tie['kind'] | 'none'
 
-/** The levels in the order they are offered: together, nothing said, apart. */
-export const tieChoices = ['together', 'none', 'apart'] as const satisfies readonly TieChoice[]
+/** The levels in the order they are offered everywhere: apart, nothing said, together. */
+export const tieChoices = ['apart', 'none', 'together'] as const satisfies readonly TieChoice[]
 
 export function pairKey(a: PlayerId, b: PlayerId): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`

@@ -9,7 +9,7 @@ import {
   type PlayerStats,
 } from '@repo/domain'
 import { useTable, type SortingState } from '@tanstack/react-table'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -25,6 +25,7 @@ import { columns, features, playerSearch, type TableMeta, type TableRow } from '
 import { daysSample, type Sample } from '../sample'
 import { ColumnsSheet } from './columns-sheet'
 import { FilterSheet, type Counts } from './filter-sheet'
+import { SortMenu, StatsList } from './list'
 import {
   bestFirst,
   columnFiltersOf,
@@ -44,7 +45,10 @@ function phone(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(width < 48rem)').matches
 }
 
-/** Long lists come in pages, and only the rows of a page near the window are drawn. */
+/**
+ * Long lists come in pages, and only the rows of a page near the window are
+ * drawn. The list and the table are the same table's rows.
+ */
 export function StatsTable({
   stats,
   players,
@@ -56,6 +60,8 @@ export function StatsTable({
   openId,
   fullscreen,
   onFullscreenChange,
+  view = 'tabela',
+  lead,
 }: {
   stats: ReadonlyMap<PlayerId, PlayerStats>
   players: ReadonlyMap<PlayerId, Player>
@@ -70,6 +76,10 @@ export function StatsTable({
   /** Kept by the screen, so a player opened from here opens over it, not behind it. */
   fullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
+  /** `auto` before the screen measured itself: both are drawn and its width shows one. */
+  view?: 'lista' | 'tabela' | 'auto'
+  /** The switch between the views, at the left of either one's header. */
+  lead?: ReactNode
 }) {
   const intl = useIntl()
   const [query, setQuery] = useState('')
@@ -262,13 +272,10 @@ export function StatsTable({
   }
   const caption = intl.formatMessage({ id: 'stats.table.caption' })
 
-  return (
-    <TablePane
-      fullscreen={fullscreen}
-      onFullscreenChange={onFullscreenChange}
-      caption={caption}
-      testId="stats"
-    >
+  const said = sample ?? daysSample(minGames)
+  const both = view === 'auto'
+  function toolbar(kind: 'table' | 'list'): ReactNode {
+    return (
       <div className="flex shrink-0 flex-col gap-2">
         <Toolbar
           query={query}
@@ -288,127 +295,37 @@ export function StatsTable({
           onFullscreenChange={onFullscreenChange}
           shown={rows.length}
           total={data.length}
+          kind={kind}
+          lead={lead}
+          sort={<SortMenu sorting={sorting} onSortingChange={setSorting} />}
         />
         <p className="text-xs text-text-muted">
-          <FormattedMessage id="stats.table.hint" values={sample ?? daysSample(minGames)} />
+          <FormattedMessage id="stats.table.hint" values={said} />
         </p>
       </div>
-      {/* Focusable, so the columns off screen can be reached with the keyboard. */}
-      <div
-        ref={region}
-        className={cn(
-          'scroll-thin relative min-h-0 flex-1 overflow-auto',
-          !fullscreen && '-mx-4 md:mx-0',
-        )}
-        role="region"
-        aria-label={caption}
-        tabIndex={0}
-      >
-        <table
-          ref={tableRef}
-          className="table-fixed border-collapse text-sm"
-          data-testid="stats-table"
-        >
-          <caption className="sr-only">{caption}</caption>
-          <colgroup>
-            {table.getVisibleLeafColumns().map((column) => (
-              <col key={column.id} data-column={column.id} />
-            ))}
-          </colgroup>
-          <thead>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="border-b border-border">
-                {headerGroup.headers.map((header) => {
-                  const { column } = header
-                  const direction = column.getIsSorted()
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      data-column-head={column.id}
-                      className={column.columnDef.meta?.headClass}
-                      aria-sort={
-                        column.getCanSort()
-                          ? direction === false
-                            ? 'none'
-                            : direction === 'desc'
-                              ? 'descending'
-                              : 'ascending'
-                          : undefined
-                      }
-                    >
-                      <table.FlexRender header={header} />
-                    </th>
-                  )
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            <SpacerRow height={virtual.before} columns={table.getVisibleLeafColumns().length} />
-            {virtual.rows.map((item) => {
-              const row = pages.rows[item.index]
-              if (row === undefined) return null
-              const isOpen = openId === row.id
-              return (
-                <tr
-                  key={row.id}
-                  ref={virtual.measure}
-                  data-index={item.index}
-                  className="group border-b border-border"
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const cellMeta = cell.column.columnDef.meta
-                    /* Every cell paints the hover and the open row: the sticky names have a background of their own. */
-                    const tint = cn(
-                      'group-hover:bg-surface-muted',
-                      isOpen && 'bg-surface-muted',
-                      cell.column.getIsSorted() !== false && 'bg-surface-muted font-semibold',
-                    )
-                    return cellMeta?.info.kind === 'player' ? (
-                      <th
-                        key={cell.id}
-                        scope="row"
-                        className={cn(
-                          cellMeta.cellClass,
-                          'group-hover:bg-surface-muted',
-                          isOpen && 'bg-surface-muted',
-                        )}
-                      >
-                        <table.FlexRender cell={cell} />
-                      </th>
-                    ) : (
-                      <td key={cell.id} className={cn(cellMeta?.cellClass, tint)}>
-                        <table.FlexRender cell={cell} />
-                      </td>
-                    )
-                  })}
-                </tr>
-              )
-            })}
-            <SpacerRow height={virtual.after} columns={table.getVisibleLeafColumns().length} />
-          </tbody>
-        </table>
-      </div>
-      <Pager pages={pages} testId="stats" />
-      {rows.length === 0 ? (
-        <EmptyState
-          title={intl.formatMessage({ id: 'attribute.table.empty' })}
-          action={
-            <Button
-              variant="secondary"
-              data-testid="stats-empty-clear"
-              onClick={() => {
-                setFilters(noFilters)
-                setQuery('')
-              }}
-            >
-              <FormattedMessage id="attribute.table.clear" />
-            </Button>
-          }
-        />
-      ) : null}
-
+    )
+  }
+  const empty =
+    rows.length === 0 ? (
+      <EmptyState
+        title={intl.formatMessage({ id: 'attribute.table.empty' })}
+        action={
+          <Button
+            variant="secondary"
+            data-testid="stats-empty-clear"
+            onClick={() => {
+              setFilters(noFilters)
+              setQuery('')
+            }}
+          >
+            <FormattedMessage id="attribute.table.clear" />
+          </Button>
+        }
+      />
+    ) : null
+  /* Inside the pane wherever it is drawn: in full screen they must open over it. */
+  const sheets = (
+    <>
       <FilterSheet
         open={sheet === 'filters'}
         onOpenChange={(open) => {
@@ -429,6 +346,142 @@ export function StatsTable({
         hidden={hidden}
         onChange={changeHidden}
       />
-    </TablePane>
+    </>
+  )
+
+  const listView: ReactNode =
+    view === 'tabela' ? null : (
+      <div
+        className={cn('flex flex-col gap-2', both && '@3xl/views:hidden')}
+        data-testid="stats-list-view"
+      >
+        {toolbar('list')}
+        {rows.length === 0 ? null : (
+          <StatsList rows={pages.rows} meta={meta} sortId={primary?.id} sample={said} />
+        )}
+        <Pager pages={pages} testId="stats-list" />
+        {empty}
+        {both ? null : sheets}
+      </div>
+    )
+  const tableView: ReactNode =
+    view === 'lista' ? null : (
+      <div className={both ? 'hidden @3xl/views:contents' : 'contents'}>
+        <TablePane
+          fullscreen={fullscreen}
+          onFullscreenChange={onFullscreenChange}
+          caption={caption}
+          testId="stats"
+        >
+          {toolbar('table')}
+          {/* Focusable, so the columns off screen can be reached with the keyboard. */}
+          <div
+            ref={region}
+            className={cn(
+              'scroll-thin relative min-h-0 flex-1 overflow-auto',
+              !fullscreen && '-mx-4 md:mx-0',
+            )}
+            role="region"
+            aria-label={caption}
+            tabIndex={0}
+          >
+            <table
+              ref={tableRef}
+              className="table-fixed border-collapse text-sm"
+              data-testid="stats-table"
+            >
+              <caption className="sr-only">{caption}</caption>
+              <colgroup>
+                {table.getVisibleLeafColumns().map((column) => (
+                  <col key={column.id} data-column={column.id} />
+                ))}
+              </colgroup>
+              <thead>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <tr key={headerGroup.id} className="border-b border-border">
+                    {headerGroup.headers.map((header) => {
+                      const { column } = header
+                      const direction = column.getIsSorted()
+                      return (
+                        <th
+                          key={header.id}
+                          scope="col"
+                          data-column-head={column.id}
+                          className={column.columnDef.meta?.headClass}
+                          aria-sort={
+                            column.getCanSort()
+                              ? direction === false
+                                ? 'none'
+                                : direction === 'desc'
+                                  ? 'descending'
+                                  : 'ascending'
+                              : undefined
+                          }
+                        >
+                          <table.FlexRender header={header} />
+                        </th>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                <SpacerRow height={virtual.before} columns={table.getVisibleLeafColumns().length} />
+                {virtual.rows.map((item) => {
+                  const row = pages.rows[item.index]
+                  if (row === undefined) return null
+                  const isOpen = openId === row.id
+                  return (
+                    <tr
+                      key={row.id}
+                      ref={virtual.measure}
+                      data-index={item.index}
+                      className="group border-b border-border"
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const cellMeta = cell.column.columnDef.meta
+                        /* Every cell paints the hover and the open row: the sticky names have a background of their own. */
+                        const tint = cn(
+                          'group-hover:bg-surface-muted',
+                          isOpen && 'bg-surface-muted',
+                          cell.column.getIsSorted() !== false && 'bg-surface-muted font-semibold',
+                        )
+                        return cellMeta?.info.kind === 'player' ? (
+                          <th
+                            key={cell.id}
+                            scope="row"
+                            className={cn(
+                              cellMeta.cellClass,
+                              'group-hover:bg-surface-muted',
+                              isOpen && 'bg-surface-muted',
+                            )}
+                          >
+                            <table.FlexRender cell={cell} />
+                          </th>
+                        ) : (
+                          <td key={cell.id} className={cn(cellMeta?.cellClass, tint)}>
+                            <table.FlexRender cell={cell} />
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+                <SpacerRow height={virtual.after} columns={table.getVisibleLeafColumns().length} />
+              </tbody>
+            </table>
+          </div>
+          <Pager pages={pages} testId="stats" />
+          {empty}
+          {sheets}
+        </TablePane>
+      </div>
+    )
+
+  return (
+    <>
+      {listView}
+      {tableView}
+    </>
   )
 }

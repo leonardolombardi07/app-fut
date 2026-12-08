@@ -6,6 +6,7 @@ import {
   sessionPlaces,
   storedUses,
   parseCentavos,
+  slotMinutes,
   type Group,
   type MatchLength,
   type Session,
@@ -17,6 +18,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { Combobox } from '@/components/ui/combobox'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
@@ -74,6 +76,19 @@ function sourceKey(source: Source): string {
   return source.kind === 'usual' ? `usual:${source.slot.id}` : `past:${source.session.id}`
 }
 
+/** Quarter hours from half an hour to five, as a pelada usually lasts. */
+const lengths: readonly number[] = Array.from({ length: 19 }, (_, index) => 30 + index * 15)
+
+/** The option for a pelada whose end is not said. */
+const noLength = 'none'
+
+/** How long a past pelada was meant to last, when it said. */
+function lengthOf(session: Session): number | undefined {
+  if (session.endsAt === undefined) return undefined
+  const minutes = Math.round((Date.parse(session.endsAt) - Date.parse(session.startsAt)) / 60_000)
+  return minutes > 0 ? minutes : undefined
+}
+
 /** `follow`: the team size decides. */
 type Places = { kind: 'follow' } | { kind: 'set'; places: number } | { kind: 'open' }
 
@@ -83,6 +98,13 @@ type Draft = {
   /** The main venue first; its first court is the day's default, where each match starts. */
   places: VenueUse[]
   size: number | undefined
+  /**
+   * The team size is the usual day's own number, not its court's: a change of
+   * place keeps it.
+   */
+  keepSize: boolean
+  /** Minutes, from the start to when it is meant to end. Absent: not said. */
+  length: number | undefined
   matchMinutes: MatchLength
   capacity: Places
   cost: string
@@ -145,6 +167,8 @@ function draftFrom(
           : use,
       ),
       size: session.playersPerTeam,
+      keepSize: false,
+      length: lengthOf(session),
       matchMinutes: session.matchMinutes,
       capacity:
         session.capacity === undefined
@@ -165,7 +189,10 @@ function draftFrom(
     day: localDay(start),
     time: localTime(start),
     places: [{ venueId: slot.venueId, courtIds: courtId === undefined ? [] : [courtId] }],
-    size: undefined,
+    /* The day's own number a side, else the court's (read when shown). */
+    size: slot.playersPerTeam,
+    keepSize: slot.playersPerTeam !== undefined,
+    length: slotMinutes(slot),
     matchMinutes: usualMinutes(context.sessions),
     capacity: { kind: 'follow' },
     cost: '',
@@ -256,6 +283,10 @@ function ScheduleDrawer({
         ? draft.capacity.places
         : size * 2 + 2
   const startsAt = fromLocal(draft.day, draft.time)
+  const endsAt =
+    startsAt === undefined || draft.length === undefined
+      ? undefined
+      : new Date(Date.parse(startsAt) + draft.length * 60_000).toISOString()
   const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.parse(at)
   const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
   const costValid = cost !== undefined
@@ -284,6 +315,7 @@ function ScheduleDrawer({
       playersPerTeam: size,
       matchMinutes: draft.matchMinutes,
       startsAt,
+      ...(endsAt === undefined ? {} : { endsAt }),
       ...(capacity === undefined ? {} : { capacity }),
       courtCost: cost,
     })
@@ -428,6 +460,25 @@ function ScheduleDrawer({
               }}
               data-testid="schedule-time"
             />
+            <div className="@sm:col-span-2">
+              <Combobox
+                label={intl.formatMessage({ id: 'schedule.length' })}
+                help={intl.formatMessage({ id: 'schedule.length.help' })}
+                value={draft.length === undefined ? noLength : String(draft.length)}
+                options={[
+                  { value: noLength, label: intl.formatMessage({ id: 'schedule.length.none' }) },
+                  ...[
+                    ...new Set([...lengths, ...(draft.length === undefined ? [] : [draft.length])]),
+                  ]
+                    .sort((a, b) => a - b)
+                    .map((length) => ({ value: String(length), label: format.duration(length) })),
+                ]}
+                data-testid="schedule-length"
+                onValueChange={(next) => {
+                  change({ length: next === noLength ? undefined : Number(next) })
+                }}
+              />
+            </div>
           </div>
         </div>
         {showErrors && !whenValid ? (
@@ -439,8 +490,8 @@ function ScheduleDrawer({
           groupId={group.id}
           value={draft.places}
           onChange={(places) => {
-            /* Another court, another usual size. */
-            change({ places, size: undefined })
+            /* Another court, another usual size, unless the usual day said its own. */
+            change(draft.keepSize ? { places } : { places, size: undefined })
           }}
           label={intl.formatMessage({ id: 'places.picker.label' })}
           help={intl.formatMessage({ id: 'places.session.help' })}
@@ -472,7 +523,7 @@ function ScheduleDrawer({
             value={size}
             testId="schedule-size"
             onValueChange={(next) => {
-              change({ size: next })
+              change({ size: next, keepSize: true })
             }}
           />
           <Switch

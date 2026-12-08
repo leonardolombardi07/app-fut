@@ -11,10 +11,11 @@ import { cn } from '@/lib/cn'
 import { useGroup, useSessions, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
-import { CourtChips } from './court-chips'
+import { CourtsSelect } from './court-select'
 import { NewVenueSheet } from './new-venue-sheet'
 import { VenuePreviewButton } from './venue-preview-sheet'
 import { VenuesMap, type VenuePin } from './venues-map'
+import { FormatIcon } from './format-icon'
 
 /**
  * The venues a group plays at, the most recently used first: where its
@@ -348,7 +349,13 @@ function VenueRow({
             className={cn('size-5 shrink-0', active ? 'text-action' : 'text-text-muted')}
           />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-semibold">{venue.name}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-semibold">{venue.name}</span>
+              {/* The formats played there, one icon each: named in the court list below. */}
+              {[...new Set(venue.courts.map((court) => court.format))].map((format) => (
+                <FormatIcon key={format} format={format} />
+              ))}
+            </span>
             <span className="truncate text-sm text-text-muted">
               {[
                 whereOf(venue),
@@ -361,10 +368,11 @@ function VenueRow({
       </div>
       {active ? (
         <div className="px-3 pb-3">
-          <CourtChips
+          <CourtsSelect
             venue={venue}
             testId="place-picker-court"
-            selection={{ kind: 'many', value: picked.courtIds, onChange: onCourts }}
+            value={picked.courtIds}
+            onChange={onCourts}
           />
         </div>
       ) : null}

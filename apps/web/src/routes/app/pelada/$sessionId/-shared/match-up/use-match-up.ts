@@ -201,7 +201,7 @@ export function useMatchUp({
       played,
       playersPerTeam: session.playersPerTeam,
       rules,
-      balance: balanceRules(bonds, squad.poolIds, 'mixed'),
+      balance: balanceRules(bonds, squad.poolIds, 1),
       /* A match written afterwards never makes a team up. */
       ...(mode === 'live' ? { outsideTeamId } : {}),
     }),

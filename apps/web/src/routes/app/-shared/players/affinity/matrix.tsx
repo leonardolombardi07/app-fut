@@ -8,9 +8,12 @@ import {
   type PlayerId,
   type TieChoice,
 } from '@repo/domain'
-import { Ban, Heart } from 'lucide-react'
+import { type MessageKey } from '@repo/i18n'
+import { Ban, Eraser, Heart, X, type LucideIcon } from 'lucide-react'
 import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -20,16 +23,30 @@ import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { PlayerAvatar } from '../../player-avatar'
 import { type Person } from './people'
 
-/** A 36px cell and its padding. */
+/** A 36px cell and its padding; 44px on phones, measured as drawn. */
 const rowHeight = 40
 
 type Spot = { r: number; c: number }
 
 type Editing = { a: Person; b: Person; cell: HTMLElement }
 
+/* Apart on the left and together on the right, as in every affinity control. */
+const brushes = [
+  { value: 'apart', icon: Ban, label: 'affinity.paint.apart', frame: 'border-danger' },
+  { value: 'none', icon: Eraser, label: 'affinity.paint.none', frame: 'border-text' },
+  { value: 'together', icon: Heart, label: 'affinity.paint.together', frame: 'border-positive' },
+] as const satisfies readonly {
+  value: TieChoice
+  icon: LucideIcon
+  label: MessageKey
+  /** The matrix's border while it is armed. */
+  frame: string
+}[]
+
 /**
  * One tab stop: arrows move between cells, Enter opens one. Both halves are
- * drawn, so a person's ties read along their row.
+ * drawn, so a person's ties read along their row. With a value armed (paint
+ * mode), a cell takes it on a tap or Enter instead of opening the choice.
  */
 export function Matrix({
   groupId,
@@ -50,6 +67,7 @@ export function Matrix({
   const scroller = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<Spot>({ r: 0, c: 0 })
   const [editing, setEditing] = useState<Editing>()
+  const [brush, setBrush] = useState<TieChoice>()
   const {
     rows: drawn,
     before,
@@ -89,16 +107,22 @@ export function Matrix({
   /* Where focus goes back to when the levels close. */
   const lastCell = useRef<HTMLElement | null>(null)
 
+  /* Takes the cell's value, so a tie painted does not redraw every row through this. */
   const open = useCallback(
-    (r: number, c: number, cell: HTMLElement) => {
+    (r: number, c: number, cell: HTMLElement, value: TieChoice) => {
       const a = rows[r]
       const b = columns[c]
       if (a === undefined || b === undefined) return
       lastCell.current = cell
       setActive({ r, c })
-      setEditing({ a, b, cell })
+      if (brush === undefined) {
+        setEditing({ a, b, cell })
+        return
+      }
+      if (value === brush) return
+      void setTie({ groupId, a: a.player.id, b: b.player.id, kind: brush })
     },
-    [rows, columns],
+    [rows, columns, brush, groupId],
   )
 
   function isSelf({ r, c }: Spot): boolean {
@@ -150,6 +174,9 @@ export function Matrix({
   if (rows.length === 0) {
     return <EmptyState title={intl.formatMessage({ id: 'affinity.empty.filter' })} />
   }
+  if (columns.length < 2) {
+    return <EmptyState title={intl.formatMessage({ id: 'affinity.empty.matrix' })} />
+  }
   const bond = editing ? bondOf(bonds, editing.a.player.id, editing.b.player.id) : undefined
   const pairName = editing
     ? intl.formatMessage(
@@ -157,27 +184,49 @@ export function Matrix({
         { a: displayName(editing.a.player), b: displayName(editing.b.player) },
       )
     : ''
+  const armed = brushes.find((option) => option.value === brush)
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <Legend />
+    <div
+      className="flex min-w-0 flex-col gap-2"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && brush !== undefined && editing === undefined) {
+          event.preventDefault()
+          setBrush(undefined)
+        }
+      }}
+    >
+      {editable ? (
+        <Paint
+          brush={brush}
+          onBrush={setBrush}
+          armedLabel={armed === undefined ? undefined : intl.formatMessage({ id: armed.label })}
+        />
+      ) : null}
+      <Legend painting={brush !== undefined} />
       <div
         ref={scroller}
-        className="group/matrix scroll-thin relative max-h-pane min-h-0 overflow-auto rounded-xl border border-border"
+        className={cn(
+          'group/matrix scroll-thin relative max-h-pane min-h-0 overflow-auto rounded-xl border border-border',
+          armed !== undefined && cn('border-2', armed.frame),
+        )}
         role="region"
         aria-label={caption}
         tabIndex={0}
+        data-paint={brush}
         data-testid="affinity-matrix"
       >
         <table className="border-separate border-spacing-0 text-sm">
           <caption className="sr-only">
             {caption}
-            <FormattedMessage id="affinity.matrix.hint" />
+            <FormattedMessage
+              id={brush === undefined ? 'affinity.matrix.hint' : 'affinity.matrix.hint.paint'}
+            />
           </caption>
           <thead>
             <tr>
               <th
                 scope="col"
-                className="sticky top-0 left-0 z-3 w-48 min-w-48 border-r border-b border-border bg-surface px-3 text-left text-xs font-semibold text-text-muted"
+                className="sticky top-0 left-0 z-3 w-32 min-w-32 border-r border-b border-border bg-surface px-3 text-left text-xs font-semibold text-text-muted @2xl/views:w-48 @2xl/views:min-w-48"
               >
                 <FormattedMessage id="affinity.matrix.player" />
               </th>
@@ -264,7 +313,7 @@ export function Matrix({
 
 type CellEvents = {
   onFocusCell: (spot: Spot) => void
-  onOpen: (r: number, c: number, cell: HTMLElement) => void
+  onOpen: (r: number, c: number, cell: HTMLElement, value: TieChoice) => void
 }
 
 /** Takes plain values, so moving over the matrix redraws only the rows it lights up. */
@@ -302,14 +351,14 @@ const Row = memo(function Row({
       <th
         scope="row"
         className={cn(
-          'sticky left-0 z-1 w-48 min-w-48 border-r border-border bg-surface p-0 text-left font-normal group-hover/row:bg-surface-muted',
+          'sticky left-0 z-1 w-32 min-w-32 border-r border-border bg-surface p-0 text-left font-normal group-hover/row:bg-surface-muted @2xl/views:w-48 @2xl/views:min-w-48',
           lit && 'group-focus-within/matrix:bg-surface-muted',
         )}
       >
         <button
           type="button"
           data-testid={`affinity-open-${person.player.id}`}
-          className="flex h-10 w-48 min-w-0 items-center gap-2 px-3 text-left hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
+          className="flex h-10 w-32 min-w-0 max-md:h-12 items-center gap-2 px-3 text-left hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action @2xl/views:w-48"
           onClick={() => {
             onOpenPlayer(person.player.id)
           }}
@@ -322,7 +371,10 @@ const Row = memo(function Row({
         if (codes[c] === 'x') {
           return (
             <td key={other.player.id} className="p-0.5">
-              <span aria-hidden="true" className="block size-9 rounded-md bg-surface-muted" />
+              <span
+                aria-hidden="true"
+                className="block size-9 rounded-md bg-surface-muted max-md:size-11"
+              />
             </td>
           )
         }
@@ -384,7 +436,8 @@ function Cell({
       /* For a pointer: which two a cell is, without a tooltip per cell. */
       title={label}
       className={cn(
-        'flex size-9 scroll-mt-12 scroll-ml-48 items-center justify-center rounded-md border border-transparent',
+        'flex size-9 scroll-mt-12 max-md:size-11 scroll-ml-32 items-center justify-center rounded-md border border-transparent @2xl/views:scroll-ml-48',
+        'group-data-paint/matrix:cursor-cell',
         'hover:border-border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action',
         value === 'together' && 'border-positive text-positive',
         value === 'apart' && 'border-danger text-danger',
@@ -393,7 +446,7 @@ function Cell({
         onFocusCell({ r, c })
       }}
       onClick={(event) => {
-        onOpen(r, c, event.currentTarget)
+        onOpen(r, c, event.currentTarget, value)
       }}
     >
       {value === 'together' ? (
@@ -426,24 +479,93 @@ const ColumnHead = memo(function ColumnHead({ player, lit }: { player: Player; l
   )
 })
 
-function Legend() {
+function Legend({ painting }: { painting: boolean }) {
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
       <li className="inline-flex items-center gap-1.5">
-        <Heart aria-hidden="true" className="size-3.5 fill-current text-positive" />
-        <FormattedMessage id="ties.choice.together" />
-      </li>
-      <li className="inline-flex items-center gap-1.5">
         <Ban aria-hidden="true" className="size-3.5 text-danger" />
         <FormattedMessage id="ties.choice.apart" />
+      </li>
+      <li className="inline-flex items-center gap-1.5">
+        <Heart aria-hidden="true" className="size-3.5 fill-current text-positive" />
+        <FormattedMessage id="ties.choice.together" />
       </li>
       <li className="inline-flex items-center gap-1.5">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-text-muted" />
         <FormattedMessage id="affinity.legend.knows" />
       </li>
       <li className="max-lg:hidden">
-        <FormattedMessage id="affinity.matrix.hint" />
+        <FormattedMessage id={painting ? 'affinity.matrix.hint.paint' : 'affinity.matrix.hint'} />
       </li>
     </ul>
+  )
+}
+
+/**
+ * Arms one value for every cell tapped next. Pressing the armed one again,
+ * "Parar" or Escape leaves; the matrix's border takes the armed colour.
+ */
+function Paint({
+  brush,
+  onBrush,
+  armedLabel,
+}: {
+  brush: TieChoice | undefined
+  onBrush: (brush: TieChoice | undefined) => void
+  armedLabel: string | undefined
+}) {
+  const intl = useIntl()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div
+        role="group"
+        aria-label={intl.formatMessage({ id: 'affinity.paint' })}
+        className="flex min-w-0 items-center gap-2"
+        data-testid="affinity-paint"
+      >
+        <span className="sr-only shrink-0 text-sm font-semibold @md/views:not-sr-only">
+          <FormattedMessage id="affinity.paint" />
+        </span>
+        {brushes.map(({ value, icon: Icon, label }) => (
+          <Chip
+            key={value}
+            active={brush === value}
+            data-testid={`affinity-paint-${value}`}
+            className="shrink-0 px-3"
+            onClick={() => {
+              onBrush(brush === value ? undefined : value)
+            }}
+          >
+            <Icon
+              aria-hidden="true"
+              className={cn('size-4', value === 'together' && 'fill-current')}
+            />
+            <FormattedMessage id={label} />
+          </Chip>
+        ))}
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
+        {/* Always there, so a screen reader hears it change. */}
+        <p role="status" className="min-w-0 text-sm text-text-muted">
+          {armedLabel === undefined ? null : (
+            <FormattedMessage id="affinity.paint.armed" values={{ level: armedLabel }} />
+          )}
+        </p>
+        {armedLabel === undefined ? null : (
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="affinity-paint-stop"
+            className="shrink-0 max-md:min-h-11"
+            onClick={() => {
+              onBrush(undefined)
+            }}
+          >
+            <X aria-hidden="true" className="size-4" />
+            <FormattedMessage id="affinity.paint.stop" />
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }

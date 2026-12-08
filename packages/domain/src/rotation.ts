@@ -4,12 +4,10 @@ import { matchResultOf } from './decider'
 import { stableHash } from './hash'
 import { type MatchId, type PlayerId, type TeamId } from './ids'
 import {
-  arrangeLineup,
   emptyLineup,
   sharedPlayers,
   squadOf,
   startersOf,
-  substituteInto,
   withoutPlayers,
   type Lineup,
   type TeamSize,
@@ -24,6 +22,7 @@ import {
 } from './match'
 import { type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
+import { arrangeLineup, substituteInto } from './seating'
 import { type EntersRule, type LeavesRule, type RotationRules } from './rotation-rules'
 import {
   freePaletteEntry,

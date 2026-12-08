@@ -7,10 +7,12 @@ import { MediaGallery } from '../../../-shared/media/media-gallery'
 import { type MediaScope } from '../../../-shared/media/scope'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { useChampionshipMediaScope } from '../-shared/media-scope'
+import { GallerySearch } from '../../../-shared/media/gallery-search'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/midia/')({
   head: () => pageHead({ title: 'meta.competition.media.title' }),
+  validateSearch: GallerySearch,
   component: MediaScreen,
 })
 

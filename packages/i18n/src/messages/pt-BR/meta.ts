@@ -31,6 +31,7 @@ export const meta = {
   'meta.group.competitions.title': 'Campeonatos',
   'meta.group.ledger.title': 'Caixa do grupo',
   'meta.group.roster.title': 'Jogadores',
+  'meta.group.moves.title': 'Quem subiu e quem caiu',
   'meta.group.compare.title': 'Mano a mano',
   'meta.group.abilities.title': 'Baralho de habilidades',
   'meta.group.about.title': 'Sobre o grupo',
@@ -47,7 +48,7 @@ export const meta = {
   'meta.session.match.title': 'Partida',
   'meta.session.ledger.title': 'Caixa da pelada',
   'meta.session.keeper.title': 'Goleiro da pelada',
-  'meta.session.media.title': 'Fotos e vídeos',
+  'meta.session.media.title': 'Mídia',
   'meta.session.recap.title': 'Resenha',
 
   'meta.competition.description':
@@ -69,7 +70,7 @@ export const meta = {
   'meta.competition.rules.title': 'Regras',
   'meta.competition.history.title': 'Histórico',
   'meta.competition.ledger.title': 'Caixa do campeonato',
-  'meta.competition.media.title': 'Fotos e vídeos',
+  'meta.competition.media.title': 'Mídia',
 
   'meta.public.competition.title': 'Campeonato',
   'meta.public.competition.description':

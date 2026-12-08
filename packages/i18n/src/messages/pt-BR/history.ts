@@ -18,10 +18,10 @@ export const history = {
   'matchHistory.filter.empty': 'Nenhum jogo com este filtro',
   'matchHistory.filter.clear': 'Ver todos os jogos',
   'matchHistory.summary':
-    '{days, plural, one {# dia de jogo} other {# dias de jogo}} · {games, plural, =0 {nenhum jogo com escalação} one {# jogo} other {# jogos}}',
-  'matchHistory.empty': 'Nenhum jogo neste período',
+    '{days, plural, one {# dia de pelada} other {# dias de pelada}} · {games, plural, =0 {nenhum jogo com escalação} one {# jogo} other {# jogos}}',
+  'matchHistory.empty': 'Nenhuma partida finalizada ainda',
   'matchHistory.empty.hint':
-    'Os dias aparecem aqui quando a pelada ou o campeonato termina, com cada jogo que foi registrado.',
+    'As partidas aparecem aqui quando terminam, com o dia em que foram jogadas.',
 
   'matchHistory.day.session': 'Pelada',
   'matchHistory.day.undated': 'Sem data',
@@ -61,7 +61,7 @@ export const history = {
   'career.byGroup.title': 'Por grupo',
   'career.byGroup.hint': 'Onde você jogou no período. Cada grupo abre os seus números lá dentro.',
   'career.byGroup.other': 'Campeonatos sem grupo',
-  'career.byGroup.days': '{count, plural, one {# dia de jogo} other {# dias de jogo}}',
+  'career.byGroup.days': '{count, plural, one {# dia de pelada} other {# dias de pelada}}',
   'career.byGroup.open': 'Abrir no grupo',
   'career.tile.noGames': 'Sem jogos com escalação',
   'career.tile.days':
@@ -80,5 +80,5 @@ export const history = {
   'you.numbers.hint': 'Desde o primeiro jogo',
   'you.numbers.open': 'Estatísticas',
   'you.numbers.games': 'Jogos',
-  'you.numbers.none': 'Seus números aparecem aqui depois da primeira pelada terminada.',
+  'you.numbers.none': 'Seus números aparecem aqui depois da primeira partida finalizada.',
 } as const

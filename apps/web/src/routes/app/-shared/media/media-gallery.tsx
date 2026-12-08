@@ -1,4 +1,5 @@
-import { can, type Media, type MediaKind } from '@repo/domain'
+import { can, type Media, type MediaKind, type PlayerId } from '@repo/domain'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { ImagePlus, Upload } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -6,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
-import { useNoteCounts } from '@/lib/data'
+import { useNoteCounts, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { PlayerAvatar } from '../player-avatar'
+import { GallerySearch } from './gallery-search'
 import { MediaCard, useCardText } from './media-card'
 import { MediaViewerHost, preloadMediaOnIntent, UploadSheet } from './on-demand'
 import { type MediaScope } from './scope'
@@ -17,6 +20,10 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 type KindFilter = 'all' | MediaKind
 const allMatches = 'all'
 const noMatch = 'none'
+
+/** A row of chips that scrolls sideways, to the screen's edges on a phone. */
+const strip =
+  'scroll-strip -mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0 max-md:[&>*]:shrink-0'
 
 function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes('Files') === true
@@ -29,6 +36,10 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
   const textOf = useCardText(scope)
   const [kind, setKind] = useState<KindFilter>('all')
   const [match, setMatch] = useState<string>(allMatches)
+  const players = usePlayers()
+  const navigate = useNavigate()
+  const asked = useSearch({ strict: false, select: (search) => search.pessoa })
+  const parsedPerson = GallerySearch.safeParse({ pessoa: asked })
   const [adding, setAdding] = useState(false)
   const [files, setFiles] = useState<readonly File[]>([])
   const [dragging, setDragging] = useState(false)
@@ -86,17 +97,45 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
     }
   }, [canAdd, adding])
 
+  /* Who is in anything here, the most seen first. */
+  const people = useMemo(() => {
+    const seen = new Map<PlayerId, number>()
+    for (const row of media) {
+      for (const id of row.players) {
+        if (players.has(id)) seen.set(id, (seen.get(id) ?? 0) + 1)
+      }
+    }
+    return [...seen]
+      .sort(
+        ([a, countA], [b, countB]) =>
+          countB - countA || scope.nameOf(a).localeCompare(scope.nameOf(b)),
+      )
+      .map(([id]) => id)
+  }, [media, players, scope])
+  /* Someone no longer in any item reads as no filter. */
+  const wanted = parsedPerson.success ? parsedPerson.data.pessoa : undefined
+  const person = wanted !== undefined && people.includes(wanted) ? wanted : undefined
+
+  function setPerson(next: PlayerId | undefined) {
+    void navigate({
+      to: '.',
+      search: (previous) => ({ ...previous, pessoa: next }),
+      replace: true,
+    })
+  }
+
   const filtered = useMemo(
     () =>
       media.filter(
         (row) =>
           (kind === 'all' || row.source.kind === kind) &&
+          (person === undefined || row.players.includes(person)) &&
           (match === allMatches ||
             (match === noMatch
               ? !scope.matches.some((choice) => choice.id === row.match?.matchId)
               : row.match?.matchId === match)),
       ),
-    [media, kind, match, scope.matches],
+    [media, kind, person, match, scope.matches],
   )
 
   /* The viewer steps through them in this order. */
@@ -127,7 +166,6 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
         setAdding(true)
       }}
       data-testid="media-add"
-      className="max-md:hidden"
     >
       <Upload aria-hidden="true" className="size-4" />
       <FormattedMessage id="media.add" />
@@ -161,39 +199,51 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
         />
       ) : (
         <>
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <div className="md:w-80 md:shrink-0">
-              <Segmented
-                label={intl.formatMessage({ id: 'media.filter.kind' })}
-                value={kind}
-                onValueChange={setKind}
-                options={[
-                  {
-                    value: 'all',
-                    label: intl.formatMessage({ id: 'media.filter.all' }, { count: media.length }),
-                  },
-                  {
-                    value: 'video',
-                    label: intl.formatMessage(
-                      { id: 'media.filter.videos' },
-                      { count: counts.video },
-                    ),
-                  },
-                  {
-                    value: 'image',
-                    label: intl.formatMessage(
-                      { id: 'media.filter.photos' },
-                      { count: counts.image },
-                    ),
-                  },
-                ]}
-              />
+          {/*
+            Rows while the room is narrow; one bar once it is wide. The strips
+            scroll sideways, bleeding to the edges on a phone.
+          */}
+          <div className="flex flex-col gap-3 @6xl/hub:flex-row @6xl/hub:items-center">
+            <div className="flex items-center gap-3 @6xl/hub:contents">
+              <div className="min-w-0 flex-1 @3xl/hub:w-80 @3xl/hub:flex-none @6xl/hub:shrink-0">
+                <Segmented
+                  label={intl.formatMessage({ id: 'media.filter.kind' })}
+                  value={kind}
+                  onValueChange={setKind}
+                  options={[
+                    {
+                      value: 'all',
+                      label: intl.formatMessage(
+                        { id: 'media.filter.all' },
+                        { count: media.length },
+                      ),
+                    },
+                    {
+                      value: 'video',
+                      label: intl.formatMessage(
+                        { id: 'media.filter.videos' },
+                        { count: counts.video },
+                      ),
+                    },
+                    {
+                      value: 'image',
+                      label: intl.formatMessage(
+                        { id: 'media.filter.photos' },
+                        { count: counts.image },
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+              {add === null ? null : (
+                <div className="ml-auto max-md:hidden @6xl/hub:order-last">{add}</div>
+              )}
             </div>
             {matchesWithMedia.length > 0 ? (
               <div
                 role="group"
                 aria-label={intl.formatMessage({ id: 'media.filter.match' })}
-                className="scroll-strip -mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0 max-md:[&>*]:shrink-0"
+                className={strip}
               >
                 <Chip
                   active={match === allMatches}
@@ -221,15 +271,56 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
                       setMatch(noMatch)
                     }}
                   >
-                    <FormattedMessage id="media.group.loose" />
+                    <FormattedMessage
+                      id="media.group.loose"
+                      values={{ context: scope.context.kind }}
+                    />
                   </Chip>
                 ) : null}
                 <StripArrows />
               </div>
-            ) : (
-              <div className="flex-1" />
-            )}
-            {add}
+            ) : null}
+            {people.length > 0 ? (
+              <div
+                role="group"
+                aria-label={intl.formatMessage({ id: 'media.filter.person' })}
+                className={strip}
+                data-testid="media-filter-people"
+              >
+                <Chip
+                  active={person === undefined}
+                  onClick={() => {
+                    setPerson(undefined)
+                  }}
+                >
+                  <FormattedMessage id="media.filter.everyone" />
+                </Chip>
+                {people.map((id) => {
+                  const player = players.get(id)
+                  return (
+                    <Chip
+                      key={id}
+                      active={person === id}
+                      className="pl-1"
+                      onClick={() => {
+                        setPerson(person === id ? undefined : id)
+                      }}
+                    >
+                      {player === undefined ? null : (
+                        <PlayerAvatar
+                          player={player}
+                          size="sm"
+                          zoomable={false}
+                          className="size-7"
+                        />
+                      )}
+                      {scope.nameOf(id)}
+                    </Chip>
+                  )
+                })}
+                <StripArrows />
+              </div>
+            ) : null}
           </div>
 
           {ordered.length === 0 ? (
@@ -237,19 +328,13 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
           ) : (
             /* One grid: every card names its match, so a short group never strands a row. */
             <ul
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+              className="grid grid-cols-1 gap-3 @xl/hub:grid-cols-2 @4xl/hub:grid-cols-3 @7xl/hub:grid-cols-4"
               data-testid="media-grid"
             >
               {ordered.map((row) => {
-                const { title, subtitle } = textOf(row)
                 return (
                   <li key={row.id}>
-                    <MediaCard
-                      media={row}
-                      title={title}
-                      subtitle={subtitle}
-                      notes={notes.get(row.id) ?? 0}
-                    />
+                    <MediaCard media={row} content={textOf(row)} notes={notes.get(row.id) ?? 0} />
                   </li>
                 )
               })}

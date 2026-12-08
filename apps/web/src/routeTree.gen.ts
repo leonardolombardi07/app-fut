@@ -82,6 +82,7 @@ import { Route as AppPeladaSessionIdResenhaIndexRouteImport } from './routes/app
 import { Route as AppPeladaSessionIdTimesIndexRouteImport } from './routes/app/pelada/$sessionId/times/index'
 import { Route as AppCampeonatosCompetitionIdJogosMatchIdIndexRouteImport } from './routes/app/campeonatos/$competitionId/jogos/$matchId/index'
 import { Route as AppCampeonatosCompetitionIdTimesTeamIdIndexRouteImport } from './routes/app/campeonatos/$competitionId/times/$teamId/index'
+import { Route as AppGrupoGroupIdJogadoresEvolucaoIndexRouteImport } from './routes/app/grupo/$groupId/jogadores/evolucao/index'
 import { Route as AppPeladaSessionIdPartidasMatchIdIndexRouteImport } from './routes/app/pelada/$sessionId/partidas/$matchId/index'
 import { Route as AppPeladaSessionIdTimesTeamIdIndexRouteImport } from './routes/app/pelada/$sessionId/times/$teamId/index'
 
@@ -494,6 +495,12 @@ const AppCampeonatosCompetitionIdTimesTeamIdIndexRoute =
     path: '/times/$teamId/',
     getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
   } as any)
+const AppGrupoGroupIdJogadoresEvolucaoIndexRoute =
+  AppGrupoGroupIdJogadoresEvolucaoIndexRouteImport.update({
+    id: '/jogadores/evolucao/',
+    path: '/jogadores/evolucao/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
 const AppPeladaSessionIdPartidasMatchIdIndexRoute =
   AppPeladaSessionIdPartidasMatchIdIndexRouteImport.update({
     id: '/partidas/$matchId/',
@@ -581,6 +588,7 @@ export interface FileRoutesByFullPath {
   '/app/pelada/$sessionId/times/': typeof AppPeladaSessionIdTimesIndexRoute
   '/app/campeonatos/$competitionId/jogos/$matchId/': typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
   '/app/campeonatos/$competitionId/times/$teamId/': typeof AppCampeonatosCompetitionIdTimesTeamIdIndexRoute
+  '/app/grupo/$groupId/jogadores/evolucao/': typeof AppGrupoGroupIdJogadoresEvolucaoIndexRoute
   '/app/pelada/$sessionId/partidas/$matchId/': typeof AppPeladaSessionIdPartidasMatchIdIndexRoute
   '/app/pelada/$sessionId/times/$teamId/': typeof AppPeladaSessionIdTimesTeamIdIndexRoute
 }
@@ -653,6 +661,7 @@ export interface FileRoutesByTo {
   '/app/pelada/$sessionId/times': typeof AppPeladaSessionIdTimesIndexRoute
   '/app/campeonatos/$competitionId/jogos/$matchId': typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
   '/app/campeonatos/$competitionId/times/$teamId': typeof AppCampeonatosCompetitionIdTimesTeamIdIndexRoute
+  '/app/grupo/$groupId/jogadores/evolucao': typeof AppGrupoGroupIdJogadoresEvolucaoIndexRoute
   '/app/pelada/$sessionId/partidas/$matchId': typeof AppPeladaSessionIdPartidasMatchIdIndexRoute
   '/app/pelada/$sessionId/times/$teamId': typeof AppPeladaSessionIdTimesTeamIdIndexRoute
 }
@@ -731,6 +740,7 @@ export interface FileRoutesById {
   '/app/pelada/$sessionId/times/': typeof AppPeladaSessionIdTimesIndexRoute
   '/app/campeonatos/$competitionId/jogos/$matchId/': typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
   '/app/campeonatos/$competitionId/times/$teamId/': typeof AppCampeonatosCompetitionIdTimesTeamIdIndexRoute
+  '/app/grupo/$groupId/jogadores/evolucao/': typeof AppGrupoGroupIdJogadoresEvolucaoIndexRoute
   '/app/pelada/$sessionId/partidas/$matchId/': typeof AppPeladaSessionIdPartidasMatchIdIndexRoute
   '/app/pelada/$sessionId/times/$teamId/': typeof AppPeladaSessionIdTimesTeamIdIndexRoute
 }
@@ -810,6 +820,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/times/'
     | '/app/campeonatos/$competitionId/jogos/$matchId/'
     | '/app/campeonatos/$competitionId/times/$teamId/'
+    | '/app/grupo/$groupId/jogadores/evolucao/'
     | '/app/pelada/$sessionId/partidas/$matchId/'
     | '/app/pelada/$sessionId/times/$teamId/'
   fileRoutesByTo: FileRoutesByTo
@@ -882,6 +893,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/times'
     | '/app/campeonatos/$competitionId/jogos/$matchId'
     | '/app/campeonatos/$competitionId/times/$teamId'
+    | '/app/grupo/$groupId/jogadores/evolucao'
     | '/app/pelada/$sessionId/partidas/$matchId'
     | '/app/pelada/$sessionId/times/$teamId'
   id:
@@ -959,6 +971,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/times/'
     | '/app/campeonatos/$competitionId/jogos/$matchId/'
     | '/app/campeonatos/$competitionId/times/$teamId/'
+    | '/app/grupo/$groupId/jogadores/evolucao/'
     | '/app/pelada/$sessionId/partidas/$matchId/'
     | '/app/pelada/$sessionId/times/$teamId/'
   fileRoutesById: FileRoutesById
@@ -1493,6 +1506,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCampeonatosCompetitionIdTimesTeamIdIndexRouteImport
       parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
     }
+    '/app/grupo/$groupId/jogadores/evolucao/': {
+      id: '/app/grupo/$groupId/jogadores/evolucao/'
+      path: '/jogadores/evolucao'
+      fullPath: '/app/grupo/$groupId/jogadores/evolucao/'
+      preLoaderRoute: typeof AppGrupoGroupIdJogadoresEvolucaoIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
     '/app/pelada/$sessionId/partidas/$matchId/': {
       id: '/app/pelada/$sessionId/partidas/$matchId/'
       path: '/partidas/$matchId'
@@ -1605,6 +1625,7 @@ interface AppGrupoGroupIdRouteRouteChildren {
   AppGrupoGroupIdPeladasIndexRoute: typeof AppGrupoGroupIdPeladasIndexRoute
   AppGrupoGroupIdRankingIndexRoute: typeof AppGrupoGroupIdRankingIndexRoute
   AppGrupoGroupIdSobreIndexRoute: typeof AppGrupoGroupIdSobreIndexRoute
+  AppGrupoGroupIdJogadoresEvolucaoIndexRoute: typeof AppGrupoGroupIdJogadoresEvolucaoIndexRoute
 }
 
 const AppGrupoGroupIdRouteRouteChildren: AppGrupoGroupIdRouteRouteChildren = {
@@ -1620,6 +1641,8 @@ const AppGrupoGroupIdRouteRouteChildren: AppGrupoGroupIdRouteRouteChildren = {
   AppGrupoGroupIdPeladasIndexRoute: AppGrupoGroupIdPeladasIndexRoute,
   AppGrupoGroupIdRankingIndexRoute: AppGrupoGroupIdRankingIndexRoute,
   AppGrupoGroupIdSobreIndexRoute: AppGrupoGroupIdSobreIndexRoute,
+  AppGrupoGroupIdJogadoresEvolucaoIndexRoute:
+    AppGrupoGroupIdJogadoresEvolucaoIndexRoute,
 }
 
 const AppGrupoGroupIdRouteRouteWithChildren =
