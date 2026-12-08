@@ -10,6 +10,7 @@ import {
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
+import { gameRoundText } from '@/lib/competition/round-name'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot } from '@/lib/punctuation'
 import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
@@ -54,10 +55,11 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
       return [
         {
           id: match.id,
-          name: `${stageName.get(match.context.stageId) ?? ''}${dot}${intl.formatMessage(
-            { id: 'bracket.round.number' },
-            { round: match.context.round },
-          )}`,
+          /* A knockout game by its name ("Final"), as every list of games says it. */
+          name: `${stageName.get(match.context.stageId) ?? ''}${dot}${
+            gameRoundText(intl, championship.view, match) ??
+            intl.formatMessage({ id: 'bracket.round.number' }, { round: match.context.round })
+          }`,
           summary: played
             ? intl.formatMessage(
                 { id: 'media.match.summary' },
