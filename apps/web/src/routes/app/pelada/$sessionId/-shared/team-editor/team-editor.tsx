@@ -43,6 +43,7 @@ export function TeamEditor({
     bonds,
     setups,
     suggest: editable && session.status !== 'finished',
+    ties: can('ties.view'),
   })
 
   function commit(edit: Edit): Promise<boolean> {

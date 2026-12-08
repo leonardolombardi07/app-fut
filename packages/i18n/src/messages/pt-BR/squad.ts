@@ -58,13 +58,17 @@ export const squad = {
   'teams.toolbar.more': 'Mais ferramentas',
   'teams.generate.description': 'É um ponto de partida. Cada toque dá outra opção.',
   'teams.generate.submit': 'Montar',
-  'teams.friendship': 'Equilíbrio ou amizade',
-  'teams.friendship.balance': 'Nível',
-  'teams.friendship.mixed': 'Os dois',
-  'teams.friendship.friends': 'Amigos',
-  'teams.friendship.balance.hint': 'Só o nível conta. Quem é para separar continua separado.',
-  'teams.friendship.mixed.hint': 'Junta quem se conhece quando isso custa pouco no nível.',
-  'teams.friendship.friends.hint': 'Junta amigos mesmo que um time fique mais forte.',
+  'teams.weights': 'O que pesa mais',
+  'teams.weights.reset': 'Voltar ao padrão',
+  'teams.weights.level': 'Nível',
+  'teams.weights.level.hint':
+    'Quanto mais alto, mais parecidas ficam as médias dos times, mesmo que alguém jogue fora da posição ou longe dos amigos.',
+  'teams.weights.positions': 'Posições',
+  'teams.weights.positions.hint':
+    'Quanto mais alto, mais cada time ganha um goleiro e gente para cada setor da formação, e mais cada um joga na posição preferida, senão numa que joga, senão na mais perto dela.',
+  'teams.weights.affinity': 'Afinidades',
+  'teams.weights.affinity.hint':
+    'Quanto mais alto, mais junta quem se dá bem, mesmo que um time fique mais forte. Quem é para separar fica separado de qualquer jeito. Só organizadores veem isso.',
 
   'setup.label': 'Como vai ser hoje',
   'setup.bench': 'Um jogo, times fixos',

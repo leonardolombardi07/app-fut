@@ -49,6 +49,7 @@ export function useSquad(session: Session, roster: Roster, insights: GroupInsigh
       byId.set(player.id, {
         id: player.id,
         position: player.position,
+        otherPositions: player.otherPositions,
         rating: rating?.value ?? neutralScore,
         player,
         name: displayName(player),
@@ -79,6 +80,7 @@ export function useGroupSquad(groupId: GroupId, insights: GroupInsights): Squad 
       byId.set(player.id, {
         id: player.id,
         position: player.position,
+        otherPositions: player.otherPositions,
         rating: rating?.value ?? neutralScore,
         player,
         name: displayName(player),

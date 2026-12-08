@@ -283,9 +283,12 @@ export function TeamHeader({
   onFilter,
   bench,
   status,
+  tips,
 }: {
   /** What the team is doing now, said first under its name. */
   status?: ReactNode
+  /** The team's own suggestions, opened from its head. */
+  tips?: ReactNode
   team: BoardTeam
   /** In board order. */
   teams: BoardTeam[]
@@ -326,7 +329,8 @@ export function TeamHeader({
         <div className="min-w-0 flex-1">
           <Name team={team} teams={teams} onEdit={onEdit} />
         </div>
-        <span data-no-drag className="flex shrink-0">
+        <span data-no-drag className="flex shrink-0 items-center">
+          {tips}
           {place === undefined ? null : (
             <Tooltip label={openLabel}>
               <TeamPageLink

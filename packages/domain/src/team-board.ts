@@ -1,5 +1,7 @@
 import { type PlayerId, type TeamId } from './ids'
 import { promoteBench, squadOf, withoutPlayers, type Lineup } from './lineup'
+import { positionsOf } from './pitch-zones'
+import { placeCost, type PlaysAt } from './position-distance'
 import { type BoardTeam, type TeamSheet } from './session'
 
 /*
@@ -28,11 +30,31 @@ function replace(lineup: Lineup, from: PlayerId, to: PlayerId): Lineup {
   }
 }
 
-/** Put someone in the first free outfield place, else the goal, else the bench. */
-function join(lineup: Lineup, playerId: PlayerId, keeper: boolean): Lineup {
+/** Who is joining: a goalkeeper takes an empty goal, and where they play picks their place. */
+export type Joining = { keeper?: boolean; plays?: PlaysAt }
+
+/**
+ * Put someone in the free outfield place that suits them best
+ * (`position-distance.ts`), else the goal, else the bench. A goalkeeper takes
+ * an empty goal first.
+ */
+function join(lineup: Lineup, playerId: PlayerId, joining: Joining): Lineup {
   const slots = [...lineup.slots]
-  const field = slots.indexOf(null, 1)
-  const free = keeper && slots[0] === null ? 0 : field >= 0 ? field : slots.indexOf(null)
+  const positions = joining.plays === undefined ? undefined : positionsOf(lineup)
+  let field = -1
+  let best = Number.POSITIVE_INFINITY
+  slots.forEach((id, index) => {
+    if (index === 0 || id !== null) return
+    const position = positions?.[index]
+    const cost =
+      joining.plays === undefined || position === undefined ? 0 : placeCost(joining.plays, position)
+    if (cost < best) {
+      best = cost
+      field = index
+    }
+  })
+  const free =
+    joining.keeper === true && slots[0] === null ? 0 : field >= 0 ? field : slots.indexOf(null)
   if (free < 0) return { ...lineup, bench: [...lineup.bench, playerId] }
   slots[free] = playerId
   return { ...lineup, slots }
@@ -78,7 +100,7 @@ export function movePlayer<Team extends TeamSheet>(
   teams: Team[],
   pick: BoardPick,
   target: BoardTarget,
-  options: { keeper?: boolean } = {},
+  options: Joining = {},
 ): Team[] {
   if (target.kind === 'player') return trade(teams, pick, target.pick)
 
@@ -115,7 +137,7 @@ export function movePlayer<Team extends TeamSheet>(
     }
   } else {
     if (sameTeam) return teams
-    lineup = join(lineup, playerId, options.keeper === true)
+    lineup = join(lineup, playerId, options)
   }
 
   return teams.map((team) =>
@@ -132,7 +154,7 @@ export function sharePlayer<Team extends TeamSheet>(
   teams: Team[],
   playerId: PlayerId,
   teamId: TeamId,
-  options: { keeper?: boolean } = {},
+  options: Joining = {},
 ): Team[] {
   return movePlayer(teams, { playerId, teamId: null }, { kind: 'team', teamId }, options)
 }
@@ -155,7 +177,7 @@ export function insertCard(
   pick: BoardPick,
   teamId: TeamId,
   index: number,
-  options: { keeper?: boolean } = {},
+  options: Joining = {},
 ): BoardTeam[] {
   const moved =
     pick.teamId === teamId ? teams : movePlayer(teams, pick, { kind: 'team', teamId }, options)
