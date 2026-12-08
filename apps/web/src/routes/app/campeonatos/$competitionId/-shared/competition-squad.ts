@@ -21,6 +21,8 @@ export function useCompetitionSquad(competition: Competition): Squad {
       byId.set(player.id, {
         id: player.id,
         position: player.position,
+        /* Lineups seat people where they play: the other positions count (seating.ts). */
+        otherPositions: player.otherPositions,
         rating: neutralScore,
         player,
         name: displayName(player),
