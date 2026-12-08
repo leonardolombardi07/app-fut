@@ -21,7 +21,8 @@ export const Professional = z.looseObject({
   position: Position,
   otherPositions: z.array(Position).optional(),
   attributes: Attributes,
-  avatarUrl: z.url().optional(),
+  /* Any address or path the user puts there by hand. */
+  avatarUrl: z.string().trim().min(1).optional(),
 })
 export type Professional = z.infer<typeof Professional>
 

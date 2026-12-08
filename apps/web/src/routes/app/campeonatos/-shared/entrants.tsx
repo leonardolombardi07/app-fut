@@ -21,7 +21,7 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { newId, useMemberships, usePlayers } from '@/lib/data'
 import { TeamColoursField } from '../../-shared/colours-editor'
-import { AddToGroupButton, AddToGroupSheet } from '../../-shared/participants/add-to-group'
+import { AddToGroupSheet } from '../../-shared/participants/add-to-group'
 import { ListToggle } from '../../-shared/participants/list-toggle'
 import { NameFilter, filterWords, nameMatches } from '../../-shared/participants/name-filter'
 import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/player-search'
@@ -342,13 +342,6 @@ export function PlayersField({
         >
           <Search aria-hidden="true" className="size-5" />
         </IconButton>
-        <AddToGroupButton
-          testId="championship-players-add-to-group"
-          className="-my-2"
-          onClick={() => {
-            setNewcomer({ open: true, name: '' })
-          }}
-        />
       </div>
       {searching ? (
         <NameFilter
@@ -373,20 +366,18 @@ export function PlayersField({
             onPick={put}
             testId="championship-players-search"
           />
-          {typed === '' ? null : (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="self-start"
-              data-testid="championship-players-new"
-              onClick={() => {
-                setNewcomer({ open: true, name: typed })
-              }}
-            >
-              <UserPlus aria-hidden="true" className="size-4" />
-              <FormattedMessage id="championship.new.playersNew" />
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start max-md:min-h-11"
+            data-testid="championship-players-new"
+            onClick={() => {
+              setNewcomer({ open: true, name: typed })
+            }}
+          >
+            <UserPlus aria-hidden="true" className="size-4" />
+            <FormattedMessage id="participants.addToGroup" />
+          </Button>
         </div>
       )}
 

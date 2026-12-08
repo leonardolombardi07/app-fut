@@ -326,7 +326,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
             <PlayerSearch
               label={intl.formatMessage({ id: 'participants.add' })}
               placeholder={intl.formatMessage({ id: 'participants.add.placeholder' })}
-              emptyText={intl.formatMessage({ id: 'playerAdd.empty.create' })}
+              emptyText={intl.formatMessage({ id: 'participants.add.none' })}
               groups={candidates}
               query={adding}
               onQueryChange={setAdding}
@@ -335,20 +335,18 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
               }}
               testId="participants-add"
             />
-            {typed === '' ? null : (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="self-start"
-                data-testid="participants-add-new"
-                onClick={() => {
-                  setGuest({ open: true, name: typed })
-                }}
-              >
-                <UserPlus aria-hidden="true" className="size-4" />
-                <FormattedMessage id="playerAdd.new" />
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start max-md:min-h-11"
+              data-testid="participants-add-new"
+              onClick={() => {
+                setGuest({ open: true, name: typed })
+              }}
+            >
+              <UserPlus aria-hidden="true" className="size-4" />
+              <FormattedMessage id="participants.addToGroup" />
+            </Button>
             {full ? (
               <p className="text-xs text-text-muted">
                 <FormattedMessage id="participants.full" />

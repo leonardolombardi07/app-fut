@@ -477,6 +477,8 @@ export const pelada = {
   'participants.add.unanswered': 'Sem resposta',
   'participants.add.waitlist': 'Já está na espera',
   'participants.addToGroup': 'Adicionar jogador ao grupo',
+  'participants.add.none':
+    'Ninguém do grupo com esse nome. "Adicionar jogador ao grupo" busca quem já usa o app ou cadastra com o nome digitado.',
   'participants.remove': 'Tirar {name} da lista',
   'participants.put': 'Pôr {name} na lista',
   'participants.full': 'Lista cheia: quem entrar agora fica na espera.',

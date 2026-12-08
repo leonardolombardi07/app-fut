@@ -534,6 +534,8 @@ function AddPersonDrawer({
             className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault()
+              /* Portalled, but React bubbles it to a form it was opened from (a championship's). */
+              event.stopPropagation()
               void submit('close')
             }}
           >

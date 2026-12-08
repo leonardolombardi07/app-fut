@@ -80,8 +80,7 @@ export const championship = {
   'championship.new.playersAdd': 'Adicionar jogador',
   'championship.new.playersAdd.placeholder': 'Adicionar alguém do grupo…',
   'championship.new.playersNone':
-    'Ninguém do grupo com esse nome. "Novo jogador" cria com o nome digitado.',
-  'championship.new.playersNew': 'Novo jogador',
+    'Ninguém do grupo com esse nome. "Adicionar jogador ao grupo" busca quem já usa o app ou cadastra com o nome digitado.',
   'championship.new.playersAddHelp':
     'Quem você adicionar aqui entra no grupo na hora e já fica na lista deste campeonato. Busque quem já usa o app, ou cadastre alguém novo: só o nome basta, o resto pode ser completado depois.',
   'championship.new.playersMembers': 'Do grupo',
