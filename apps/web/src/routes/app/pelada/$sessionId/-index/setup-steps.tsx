@@ -25,13 +25,7 @@ export function isSetUp(day: SessionDay): boolean {
 type Status = 'done' | 'now' | 'later'
 
 /** Opening the day comes last, once there is something to run it with. */
-export function SetupSteps({
-  day,
-  onOpenList,
-}: {
-  day: SessionDay
-  onOpenList: () => void
-}) {
+export function SetupSteps({ day, onOpenList }: { day: SessionDay; onOpenList: () => void }) {
   const intl = useIntl()
   const { players, teams } = setupOf(day)
   const sessionId = day.session.id

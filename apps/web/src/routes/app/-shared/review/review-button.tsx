@@ -49,7 +49,9 @@ export function ReviewButton({
               className={cn(
                 'absolute -top-2 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-semibold text-surface tabular-nums',
                 /* The colour of the worst, as the board's tips do. */
-                review.items.some((item) => item.severity === 'danger') ? 'bg-danger' : 'bg-warning',
+                review.items.some((item) => item.severity === 'danger')
+                  ? 'bg-danger'
+                  : 'bg-warning',
               )}
             >
               {review.count}
