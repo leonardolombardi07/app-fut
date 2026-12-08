@@ -8,15 +8,18 @@ export function Menu({
   children,
   align = 'end',
   openOnHover = false,
+  onOpenChange,
 }: {
   trigger: ReactElement<Record<string, unknown>>
   children: ReactNode
   align?: 'start' | 'center' | 'end'
   /** The menu then stands in for the trigger's tooltip, so turn that one off. */
   openOnHover?: boolean
+  /** Before the items render, so they can be chosen as it opens. */
+  onOpenChange?: (open: boolean) => void
 }) {
   return (
-    <BaseMenu.Root>
+    <BaseMenu.Root {...(onOpenChange === undefined ? {} : { onOpenChange })}>
       <BaseMenu.Trigger render={trigger} openOnHover={openOnHover} delay={300} closeDelay={150} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner sideOffset={6} align={align} className="z-50">

@@ -10,6 +10,7 @@ export function CompetitionMenu({
   groupId,
   label,
   leave = false,
+  onOpenChange,
   children,
 }: {
   competition: Competition
@@ -21,6 +22,7 @@ export function CompetitionMenu({
   leave?: boolean
   /** Other items, before deleting. */
   children?: ReactNode
+  onOpenChange?: (open: boolean) => void
 }) {
   const intl = useIntl()
   /* The question reads the group's money: only once someone asks it. */
@@ -30,6 +32,7 @@ export function CompetitionMenu({
       <MoreMenu
         testId={`competition-more-${competition.id}`}
         {...(label === undefined ? {} : { label })}
+        {...(onOpenChange === undefined ? {} : { onOpenChange })}
       >
         {children}
         <DeleteItem

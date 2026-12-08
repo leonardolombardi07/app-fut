@@ -85,9 +85,9 @@ export function HubSkeleton({
         <div className="border-b border-border bg-surface">
           <div
             aria-hidden="true"
-            className="flex w-full flex-col gap-1 pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8"
+            className="flex w-full flex-col gap-1 pb-2 @8xl/hub:flex-row @8xl/hub:items-center @8xl/hub:gap-6 @8xl/hub:py-2 @8xl/hub:pr-8"
           >
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8 @8xl/hub:min-w-lg">
               <Bar className="size-11 shrink-0 rounded-full" />
               {group ? (
                 <GroupMark group={group} zoomable={false} className="@max-lg/hub:hidden" />
@@ -101,9 +101,10 @@ export function HubSkeleton({
                 <Bar className="my-0.5 h-3 w-56 max-w-full" />
               </div>
             </div>
-            <div className="hidden gap-1.5 overflow-hidden px-4 md:flex @2xl/hub:px-8 @6xl/hub:px-0">
-              {Array.from({ length: 5 }, (_, index) => (
-                <Bar key={index} className="h-9 w-24 shrink-0 rounded-full" />
+            {/* About as wide as the areas' chips, so the row does not move when they come. */}
+            <div className="hidden gap-1.5 overflow-hidden px-4 md:flex @2xl/hub:px-8 @8xl/hub:px-0">
+              {Array.from({ length: 7 }, (_, index) => (
+                <Bar key={index} className="h-9 w-28 shrink-0 rounded-full" />
               ))}
             </div>
           </div>
