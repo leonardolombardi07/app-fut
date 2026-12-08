@@ -446,6 +446,9 @@ is on it (the web app passes `/api/auth/*` on to the API).
    Preview (the API's project): `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
    `RESEND_API_URL` anywhere but a rehearsal. Without these two, the email way in is hidden.
 4. **Google: an OAuth client** (console.cloud.google.com, a project of the owner's).
+   **Not used for now** (the owner, 2026-12-08): the email link is the only way in. The code
+   stays ready; nothing is switched off, the button simply does not appear while
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are unset. Skip this step until Google is wanted.
    - OAuth consent screen: External; app name, support email, the domain under "Authorized
      domains"; scopes `openid`, `email`, `profile` only (no review needed for those). Publish
      it ("In production"), or only test users can sign in.
