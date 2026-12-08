@@ -15,8 +15,15 @@ export function serverBytes(): Plugin {
   return {
     name: 'server-bytes',
     enforce: 'pre',
-    async resolveId(source, importer) {
+    async resolveId(source, importer, options) {
       if (!source.endsWith(suffix)) return null
+      /*
+       * The dev server's dependency scan reads route files whole, server
+       * handlers included, before the server code is stripped from the browser
+       * build. Throwing there aborts the scan, and without it every newly met
+       * dependency reloads the page. Nothing is bundled by a scan: skip it.
+       */
+      if ('scan' in options && options.scan === true) return { id: source, external: true }
       if (this.environment.name === 'client') {
         throw new Error(`${source} is for server code only (imported by ${importer ?? 'unknown'})`)
       }
