@@ -33,6 +33,7 @@ import { onDemand } from '@/lib/on-demand'
 import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { PlayerAvatar } from '../player-avatar'
+import { scrollPageTo } from '../page-scroll'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../player-panel'
 import {
   PeekProvider,
@@ -485,7 +486,7 @@ export function Numbers({
       items={items}
       onTabChange={(next) => {
         go({ aba: next })
-        window.scrollTo({ top: 0 })
+        scrollPageTo({ top: 0 })
       }}
       kicker={condensedKicker}
       filters={filtersBar('wide')}

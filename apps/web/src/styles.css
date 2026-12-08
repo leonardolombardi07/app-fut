@@ -261,6 +261,22 @@
 }
 
 /*
+ * The shell's content column. From tablet width up it scrolls instead of the
+ * document, so the document has no scrollbar and a sheet, an overlay or a
+ * side panel reaches the window's edge; the bar's room is kept here instead.
+ * On phones the document scrolls, which keeps the browser's bar hiding.
+ */
+@utility scroll-page {
+  @media (width >= 48rem) {
+    /* Positioned, so what is absolutely placed inside scrolls with it. */
+    position: relative;
+    height: 100dvh;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+
+/*
  * A sheet's body: the bar's room on both edges so both margins match. Its
  * header and footer keep the same room (`gutter-even`) to line up.
  */
@@ -466,6 +482,17 @@
     text-size-adjust: 100%;
     scrollbar-gutter: stable;
     background-color: var(--token-surface);
+  }
+
+  /*
+   * Inside the app shell the content column scrolls (`scroll-page`). The
+   * document keeps no room for a bar there: the scroll lock under a modal
+   * would leave that room as a strip nothing fixed can cover.
+   */
+  @media (width >= 48rem) {
+    html:has([data-shell-scroller]) {
+      scrollbar-gutter: auto;
+    }
   }
 
   body {

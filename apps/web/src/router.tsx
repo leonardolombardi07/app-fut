@@ -8,6 +8,8 @@ export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
+    /* The app shell's content column scrolls from tablet width up: a new screen starts at its top too. */
+    scrollToTopSelectors: ['[data-shell-scroller]'],
     /* A link about to be pressed (hovered, focused or touched) fetches its screen's code. */
     defaultPreload: 'intent',
     defaultErrorComponent: RouteError,

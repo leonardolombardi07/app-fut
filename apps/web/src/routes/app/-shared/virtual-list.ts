@@ -9,6 +9,7 @@ import {
   type VirtualItem,
 } from '@tanstack/react-virtual'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { shellScrollerAttribute } from './page-scroll'
 
 /*
  * The list stays one real <ul> or <ol> of its real items, so its classes,
@@ -48,7 +49,9 @@ type Handle = {
 function scrollerOf(element: HTMLElement): Scroller {
   for (let node = element.parentElement; node; node = node.parentElement) {
     const overflow = getComputedStyle(node).overflowY
-    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) {
+    if (overflow !== 'auto' && overflow !== 'scroll') continue
+    /* The shell's column scrolls the page even while the page is still short. */
+    if (node.scrollHeight > node.clientHeight || node.hasAttribute(shellScrollerAttribute)) {
       return { kind: 'element', element: node }
     }
   }

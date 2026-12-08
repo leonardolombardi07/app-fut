@@ -29,9 +29,9 @@ export function RailSkeleton() {
 
 export function AppSkeleton({ pathname, immersive }: { pathname: string; immersive: boolean }) {
   return (
-    <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
+    <div className={cn('min-h-dvh w-full bg-surface md:h-dvh', !immersive && 'md:flex')}>
       {immersive ? null : <RailSkeleton />}
-      <div className="min-w-0 flex-1">
+      <div className="scroll-page min-w-0 flex-1" data-shell-scroller="">
         <SkeletonFor pathname={pathname} />
       </div>
     </div>

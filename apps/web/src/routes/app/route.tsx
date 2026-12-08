@@ -1,6 +1,6 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { ToastAnchor } from '@/components/ui/toast'
 import {
   DataBoundary,
@@ -11,6 +11,7 @@ import {
   useViewer,
 } from '@/lib/data'
 import { useAppTheme } from '@/lib/theme'
+import { watchPageKeys } from './-shared/page-scroll'
 import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
@@ -31,7 +32,8 @@ export const Route = createFileRoute('/app')({
       /* Back to this page once signed in (`/entrar/pronto` reads it). */
       const { pathname, search, hash } = window.location
       const back = returnPath(`${pathname}${search}${hash}`)
-      if (back !== undefined) document.cookie = returnCookieText(back, window.location.protocol === 'https:')
+      if (back !== undefined)
+        document.cookie = returnCookieText(back, window.location.protocol === 'https:')
       throw redirect({ to: '/entrar' })
     }
   },
@@ -80,6 +82,7 @@ function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
 
 function Shell() {
   useLoadGrace()
+  useEffect(watchPageKeys, [])
   const viewer = useViewer()
   const groupId = useShownGroupId(viewer.playerId)
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -91,7 +94,7 @@ function Shell() {
        * The page never scrolls sideways; clipping here is only the guard behind that rule
        * (positioned, so it also clips what is absolutely placed without a positioned parent).
        */}
-      <div className="relative min-h-dvh w-full overflow-x-clip bg-surface md:flex">
+      <div className="relative min-h-dvh w-full overflow-x-clip bg-surface md:flex md:h-dvh">
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
         {immersive ? null : (
           <Suspense fallback={<RailSkeleton />}>
@@ -99,7 +102,12 @@ function Shell() {
           </Suspense>
         )}
         <PeekHost groupId={groupId} full={immersive}>
-          <div className="min-w-0 flex-1">
+          {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+          <div
+            className="scroll-page min-w-0 flex-1"
+            data-shell-scroller=""
+            data-scroll-restoration-id="shell"
+          >
             {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
             <ToastAnchor at="sticky" />
             <Suspense fallback={<SkeletonFor pathname={pathname} />}>

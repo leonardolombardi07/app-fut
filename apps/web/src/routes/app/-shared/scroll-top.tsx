@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { onPageScroll, pageScrollTop, pageViewHeight, scrollPageTo } from './page-scroll'
 
-/** Window heights scrolled before it shows. */
+/** View heights scrolled before it shows. */
 const after = 1.5
 
 /**
@@ -17,13 +18,10 @@ export function ScrollTop() {
   const [shown, setShown] = useState(false)
   useEffect(() => {
     function onScroll() {
-      setShown(window.scrollY > window.innerHeight * after)
+      setShown(pageScrollTop() > pageViewHeight() * after)
     }
     onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return function stop() {
-      window.removeEventListener('scroll', onScroll)
-    }
+    return onPageScroll(onScroll)
   }, [])
   const label = intl.formatMessage({ id: 'common.scrollTop' })
   return (
@@ -37,7 +35,7 @@ export function ScrollTop() {
           tabIndex={shown ? 0 : -1}
           aria-hidden={!shown}
           onClick={() => {
-            window.scrollTo({
+            scrollPageTo({
               top: 0,
               behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 ? 'auto'

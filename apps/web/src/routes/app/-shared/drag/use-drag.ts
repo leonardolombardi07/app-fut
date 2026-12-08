@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { scrollPageBy } from '../page-scroll'
 
 /*
  * Drag with Pointer Events, so mouse, pen and finger share one path (HTML5 drag
@@ -53,7 +54,7 @@ function scrollNearEdges(point: Point, page: boolean): void {
   }
   if (!page) return
   const top = edgeStep(point.y, 0, window.innerHeight)
-  if (top !== 0) window.scrollBy({ top, behavior: 'instant' })
+  if (top !== 0) scrollPageBy({ top, behavior: 'instant' })
 }
 
 export function useDrag<Item, Drop extends object>(options: {
