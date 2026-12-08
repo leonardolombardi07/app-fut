@@ -60,10 +60,9 @@ profile and prints its claim link.
 
 ## Operator commands
 
-They talk to the API with the operator token. The token's only readable copy is
-`PRODUCTION_ADMIN_TOKEN` in `C:\software\personal\app-fut\.env.local` (git-ignored): **keep a
-copy in a password manager**, since `vercel env pull` can overwrite that file. Never paste it
-in a chat or commit it.
+They talk to the API with the operator token, kept in your password manager and as
+`PRODUCTION_ADMIN_TOKEN` in `C:\software\personal\app-fut\.env.local` (git-ignored;
+`vercel env pull` can overwrite that file). Never paste it in a chat or commit it.
 
 In PowerShell, from `C:\software\personal\app-fut\apps\api`:
 
@@ -91,4 +90,5 @@ project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`),
 | Hosting | Vercel, projects `app-fut` (web) and `app-fut-api` (API) |
 | Google sign-in | console.cloud.google.com, project "App Fut", client "Joga Bonito web" (status "Testing") |
 | Releases | Every push to `main` runs the "Release" workflow on GitHub |
+| What is still open | `docs/roadmap.md`, "Open items" |
 | Who may sign up and create groups | `SIGN_UP=invite` and `FOUNDERS` on `app-fut-api` (`docs/operations.md`, "Sign-in", step 8) |

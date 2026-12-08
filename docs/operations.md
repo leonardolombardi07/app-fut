@@ -3,8 +3,9 @@
 Two halves, for the real API (a web build with `VITE_PROTOTYPE=0`, and the API beside it):
 **finding out what happened** (written 2026-12-07 with work package 2 of `docs/backend.md`), and
 **changing production and coming back from a mistake** (package 3, the same day): deploy, roll
-back, restore, export, the previews, and the owner's switch-over steps at the end. Why it is
-built this way is in `docs/backend.md`, "Migrations and rollback".
+back, restore, export, the previews, and what is set up where (at the end). Why it is built this
+way is in `docs/backend.md`, "Migrations and rollback". Production has run on the real API since
+2026-12-08; the owner's short version is `docs/owner-guide.md`.
 
 Since package 8 there are two apps and two Vercel projects: **the API** (`apps/api`, all server
 code, the only one with a database or a secret) and **the web app** (`apps/web`, the pages). The
@@ -205,9 +206,9 @@ is that build, `current`, with no upgrade pending and writable: what the release
 
 ## Deploying
 
-After the switch-over (last section), a push to `main` is released by
-`.github/workflows/release.yml`, one release at a time, never cancelled. The API goes first and
-the web app after it:
+Every push to `main` is a production release by `.github/workflows/release.yml`, one at a time,
+never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
+first and the web app after it:
 
 1. Lint, build, type-check, `pnpm db:check`: `drizzle-kit check`, and the row-shape check
    against the commit the API's public address reports (a release may not write a row shape the
@@ -237,9 +238,6 @@ for as long as it lasts). So the API only adds: a release never removes or renam
 query, command, response field, cookie or header that the web app before it uses, and a new
 input is optional. Something the web app stopped using is removed one release later. The
 reverse never happens: a web app is never promoted before its API, and is rolled back first.
-
-Until the switch-over, the job stops after step 1 with a notice, and Vercel deploys `main` by
-itself as it always did (the prototype, with no API).
 
 By hand, from `apps/api` (the same steps, when the job cannot run): set
 `DATABASE_URL_UNPOOLED` and run `node scripts/migrate.mjs status`, then `node scripts/migrate.mjs`;
@@ -349,7 +347,7 @@ accounts (each one's email, name, player and the ids of its provider accounts; n
 and every uploaded file. Better Auth's sessions, pending links and claim links are not in it:
 after an import everyone signs in again, and comes back to the same player. It reads in pages and starts over if the store moved meanwhile, so the file is
 one moment. It is the copy no vendor holds; `.github/workflows/export.yml` takes it nightly to
-a bucket once one is chosen (switch-over, step 9), from the API's own address.
+a bucket once one is chosen ("Switch-over and what is set up where"), from the API's own address.
 
 `node scripts/backend.mjs import store.ndjson` loads it into an **empty, migrated** store
 (`seq` 0; anything else is refused with 409): a new Neon project, another provider's Postgres,
@@ -438,7 +436,7 @@ production with `verify` the same every day. After it, the way back is a restore
 
 ## Previews
 
-After the switch-over, `preview.yml` gives each pull request a Neon branch `preview/pr-N` cut
+`preview.yml` gives each pull request a Neon branch `preview/pr-N` cut
 from the branch `preview` and migrates it; deploys an **API preview** on it (with the preview
 admin token, `SEED_ALLOWED=1`, and `AUTH_URL` the web preview's address); and builds a **web
 preview** with `API_URL` written into its function's environment (`vite.config.ts`), deployed
@@ -452,8 +450,8 @@ its migrations have fallen far behind): run the workflow "Seed the preview datab
 To sign in to a preview as the sample organizer: `APP_URL=<web preview address> node
 scripts/backend.mjs link player-leo` with the preview token prints a claim link; open it, sign
 in (by email, once Resend is set for previews), and the account becomes that player. Signing in
-on a preview needs `AUTH_SECRET` for Preview in the API's project ("Sign-in: what the owner sets
-up"). Open previews count against the 10 branches.
+on a preview needs `AUTH_SECRET` for Preview in the API's project ("Sign-in"). Open previews
+count against the 10 branches.
 
 Open a preview at its alias, never at the deployment address Vercel prints: the API preview
 trusts only `AUTH_URL`, the alias, so a sign-in or an agent's MCP connection started at the
@@ -491,13 +489,9 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   reaches one Neon branch of sample data, deleted when the pull request closes; a
   branch-scoped Preview variable set by the workflow would keep it secret, at the price of one
   more Vercel API call per push.
-- The two-project release, the previews' alias and `vercel deploy --prebuilt --env` have never
-  run on Vercel (package 8 proved the apps on PGlite and Neon, not the workflows). Expect to
-  check on the first run: `--cwd apps/api` against the API project's Root Directory, that
-  `--env` reaches a prebuilt function, and that the web preview's alias can be set.
-- The workflows in `.github/workflows` have never run. Expect to fix small things on the first
-  pull request with a migration and on the first release (Squawk's rules, the Vercel CLI's
-  flags), and do the first release while watching it.
+- Never run: the release's rollback steps, Squawk and the migration rehearsal, the export to a
+  bucket (`docs/backend.md`, "Status", "Never run"). Watch the first pull request with a
+  migration.
 - The client rate limit trusts the client id a browser sends; the global and per-instance caps are
   what stop a flood.
 - The per-address limits (sign-in asks) know the visitor's address only from the web app's
@@ -509,180 +503,88 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
 
-## Sign-in: what the owner sets up
+## Sign-in
 
-Nothing here is done yet. Until it is, a real-API build offers no way in (`AUTH_SECRET` unset),
-or only the ways whose secrets are set. Every secret below goes into **the API's Vercel
-project** (project settings, Environment Variables, marked **Sensitive**); none goes into the
-web project or GitHub, whose workflows never sign anyone in. `<site>` is the web app's public
-address, for example `https://jogabonito.app`: people sign in there, and every return address
-is on it (the web app passes `/api/auth/*` on to the API).
+How it works is in `docs/backend.md`, "Sign-in". **Production today** (the owner, 2026-12-08):
+Google only (no Resend variables, so the email form is not drawn; no sending domain bought),
+invite only, on `app-fut-beta.vercel.app`. The Google client is in "Testing", so each person
+must be listed as a test user until the app is published, which needs a privacy policy page
+(there is none yet).
 
-1. **The auth secret.** Make two long random strings (32 characters or more), one for
-   Production and one for Preview: `AUTH_SECRET`. Never the same in both; changing one signs
-   everyone out of that environment and spends every unused link.
-2. **The address.** In the API's project, Production: `AUTH_URL` = `<site>`, the web app's
-   address (with `https://`, no trailing slash), never the API's own. Preview: leave it unset;
-   `preview.yml` gives each API preview its web preview's address.
-3. **Email: a Resend account** (resend.com). Add the sending domain (a subdomain such as
-   `mail.<domain>` keeps the main domain's reputation apart) and put the DNS records it shows
-   (SPF, DKIM; DMARC advised) at the domain's registrar; wait until Resend says "Verified".
-   Make an API key with "Sending access" only, for that domain. In Vercel, Production and
-   Preview (the API's project): `RESEND_API_KEY` and `EMAIL_FROM` (`Joga Bonito <entrar@mail.<domain>>`). Never set
-   `RESEND_API_URL` anywhere but a rehearsal. Without these two, the email way in is hidden.
-4. **Google: an OAuth client** (console.cloud.google.com, a project of the owner's).
-   **In use since the go-live of 2026-12-08** (Google only; the client is in "Testing", so
-   each person must be a listed test user until the app is published, which needs a privacy
-   policy page). What follows was written earlier that day, when the email link was the only
-   way in: the code
-   stays ready; nothing is switched off, the button simply does not appear while
-   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are unset. Skip this step until Google is wanted.
+Every secret below goes into **the API's Vercel project** (Environment Variables, marked
+**Sensitive**); none goes into the web project or GitHub. `<site>` is the web app's public
+address: people sign in there, and every return address is on it (the web app passes
+`/api/auth/*` on to the API). A way without its secrets is neither shown nor accepted.
+
+1. **The auth secret** (set). `AUTH_SECRET`: 32 characters or more, different for Production and
+   Preview; changing one signs everyone out of that environment and spends every unused link.
+2. **The address** (set). Production: `AUTH_URL` = `<site>` (with `https://`, no trailing slash),
+   never the API's own. Preview: unset; `preview.yml` gives each API preview its web preview's.
+3. **Email: a Resend account** (not done). Add a sending domain (a subdomain such as
+   `mail.<domain>` keeps the main domain's reputation apart), put the DNS records it shows (SPF,
+   DKIM; DMARC advised) at the registrar and wait for "Verified". Make an API key with "Sending
+   access" only. Production and Preview: `RESEND_API_KEY` and `EMAIL_FROM`
+   (`Joga Bonito <entrar@mail.<domain>>`). Never set `RESEND_API_URL` outside a rehearsal.
+4. **Google: an OAuth client** (in use; console.cloud.google.com).
    - OAuth consent screen: External; app name, support email, the domain under "Authorized
-     domains"; scopes `openid`, `email`, `profile` only (no review needed for those). Publish
-     it ("In production"), or only test users can sign in.
-   - Credentials, Create credentials, OAuth client ID, type "Web application". Authorized
-     redirect URIs, exactly:
-     - production: `<site>/api/auth/callback/google`
-     - local development: `http://localhost:3000/api/auth/callback/google`, the web app's
-       address (and the port of any local production build of it)
-     - previews: Google accepts no wildcards, so leave Google off on previews (do not set its
-       variables for Preview), or add one preview's address by hand while testing it.
-   - In the API's project, Production: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Without both, the
-     button does not appear.
-5. **Another provider** (Microsoft, a company's own): any OpenID Connect provider is the five
-   `OIDC_*` variables (`.env.example`); its redirect URI is `<site>/api/auth/callback/<OIDC_ID>`.
-   A second one is one more entry in `declaredProviders()` in `apps/api/src/auth.ts`. It only
-   makes new accounts unless `OIDC_LINK_DOMAINS` names the email domains it may join existing
-   ones for: set it only for domains that provider owns (a company's own directory).
-6. **Check it** on a preview first, then production: `/entrar` shows the ways set; ask for a
-   link, open it from the email, say a name; sign out at `/sair`. The request lines show
-   `signIn` and `provider`, never the address.
+     domains"; scopes `openid`, `email`, `profile` only (no review needed). Publish it ("In
+     production"), or only test users can sign in.
+   - An OAuth client ID, type "Web application", with these redirect URIs exactly:
+     `<site>/api/auth/callback/google`, and for local development
+     `http://localhost:3000/api/auth/callback/google`. Google accepts no wildcards, so Google is
+     off on previews unless one preview's address is added by hand.
+   - Production: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Without both, no button.
+5. **Another provider** (none): any OpenID Connect provider is the five `OIDC_*` variables
+   (`.env.example`); redirect URI `<site>/api/auth/callback/<OIDC_ID>`. A second one is one more
+   entry in `declaredProviders()` (`apps/api/src/auth.ts`). It only makes new accounts unless
+   `OIDC_LINK_DOMAINS` names domains it may join existing ones for: only domains it owns.
+6. **Check a new way** on a preview first, then production: `/entrar` shows the ways set; sign
+   in, say a name, sign out. The request lines show `signIn` and `provider`, never the address.
+7. **Assistants (OAuth for agents)** need nothing more than `AUTH_SECRET` and `AUTH_URL`. A person
+   adds a connector with the server address `<site>/api/mcp`, allows it at `<site>/conectar` and
+   disconnects it at `<site>/entrar`. Optional: `API_PUBLIC_URL` lets a connector be given the
+   API directly. An export carries the grants, never a token, so after an import every connector
+   asks again. To cut every agent off at once: `DELETE FROM auth_oauth_access_token; DELETE FROM
+   auth_oauth_refresh_token;` (delete `auth_oauth_consent` too to make everyone allow again). A
+   real connector has never been tried: when one is, call a tool, disconnect, and see the next
+   call refused; request lines show `channel: agent`.
+8. **Invite only** (`apps/api/src/invite.ts`; read per request). `SIGN_UP=invite`: an account
+   becomes a player only through a claim link, an organizer's or the operator's. `FOUNDERS`: the
+   player ids, comma-separated, that may create a group meanwhile (unset: nobody). Production
+   runs with both because lists are not scoped to the reader (`READ_SCOPE`): any player reads
+   every list. The web app still shows "create a group" to everyone; the API refuses it. Unset
+   `SIGN_UP` to open sign-up only after `READ_SCOPE=on`.
 
-7. **Assistants (OAuth for agents)** need nothing more than the above: `AUTH_SECRET` and
-   `AUTH_URL`. A person adds a connector in Claude or ChatGPT with the server address
-   `<site>/api/mcp`; the connector finds the rest (`docs/backend.md`, "Agents"), sends them to
-   `<site>/conectar` to allow it, and they can disconnect it at `<site>/entrar`. Optional:
-   `API_PUBLIC_URL` (the API's own address) lets a connector be given the API directly as well.
-   The tokens live in the auth tables; an export carries the grants (clients and consents), never
-   a token, so after an import every connector asks the person again. To cut every agent off at
-   once: `DELETE FROM auth_oauth_access_token; DELETE FROM auth_oauth_refresh_token;` (the
-   consents stay, so a connector asks again and gets through without a new yes; delete
-   `auth_oauth_consent` too to make everyone allow again). Check it: connect a real connector
-   on a preview (never tried before a deploy), call a tool, disconnect it at `/entrar`, and see
-   the next call refused. Request lines show `channel: agent` and the client.
+Minors: under 12 refused, 12 to 17 sign up as minors and cannot connect an assistant, and a minor
+is to become an adult at 18 without anyone acting. That last one is **not built** (a minor's
+birth date is not kept). Still the owner's: a sending domain when email sign-in is wanted,
+whether Google is offered on previews, accounts for children under 12, another provider.
 
-8. **Invite only** (`apps/api/src/invite.ts`; the API project's variables, read per request).
-   `SIGN_UP=invite`: an account becomes a player only through a claim link, an organizer's or
-   the operator's (`backend.mjs link`, `person`); the page that asks a name says a link is
-   needed instead. `FOUNDERS`: the player ids, separated by commas, that may create a group
-   meanwhile (unset: nobody). Production runs with both while lists are not scoped to the
-   reader (`READ_SCOPE`): until then any player reads every list, so who gets a player is who
-   sees the data. The web app still shows "create a group" to everyone; the API refuses it.
-   Unset `SIGN_UP` to open sign-up, only after `READ_SCOPE=on`.
+## Switch-over and what is set up where
 
-Decided by the owner on 2026-12-08: production starts on `app-fut-beta.vercel.app` with
-**Google only** (no Resend variables in Production, so the email form is not drawn; no sending
-domain bought), **invite only** (step 8), Neon on the **Free** plan for now (6 hours of
-history: the pre-release branch and the nightly export are what a bad day falls back on), and
-the Macacos sample group as its first data, loaded by `import` from an export of a seeded
-throwaway store (never `SEED_ALLOWED` in production). Minors: under 12 stays refused, 12 to 17
-sign up as minors and cannot connect an assistant, and a minor is to become an adult at 18
-without anyone acting. That last one is **not built**: a minor's birth date is not kept, so
-nothing knows when they turn 18.
+The switch-over to the real API was done on 2026-12-08. Names, never values:
 
-Still the owner's: a sending domain, when email sign-in is wanted; whether Google is offered on
-previews; accounts for children under 12; and when to add another provider.
-
-## Switch-over: what the owner does, once
-
-**Done on 2026-12-08 except steps 1, 9 and 10** (Neon stays on Free by the owner's choice; no
-export bucket and no uptime check yet): production is released by `release.yml` on every push
-to `main`. What follows is kept as the record of what was set and why. Before these steps,
-pushes to `main` deployed the prototype through Vercel's own Git deploy, and every workflow
-that needs a secret skipped with a notice. Do them in this order, on a day with time to watch the first release.
-Step 8 is the one that changes how production is deployed.
-
-**Done on 2026-12-08 (the preview side only; names, never values):**
-
-- Neon: the branch `preview` exists (child of `production`, made while it was empty).
-- Vercel: the API's project is `app-fut-api` (no Git link, so only the workflows can deploy it;
-  region `gru1`; Vercel Authentication on; one Protection Bypass secret). Both projects are
-  linked locally (`.vercel/project.json` at the root and in `apps/api`, ignored by git).
-- Vercel, Preview environment: `FORWARD_SECRET` on both projects (one value), `AUTH_SECRET` on
-  the API's, `API_BYPASS_SECRET` on the web's.
-- GitHub secrets: `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_API_PROJECT_ID`,
-  `PREVIEW_ADMIN_TOKEN`, `API_BYPASS_SECRET`. Variables: `NEON_PROJECT_ID`,
-  `PREVIEW_ALIAS_PREFIX` (`app-fut-pr-`).
-- Still missing for previews to switch on: `NEON_API_KEY` and `VERCEL_TOKEN` (the owner makes
-  both). Deliberately not set, so that no push can release to production yet:
-  `DATABASE_URL_UNPOOLED`, `ADMIN_TOKEN`, `PRODUCTION_URL`, `API_PRODUCTION_URL`, and every
-  Production variable on either Vercel project.
-- On Windows, `vercel link` rewrites `.gitignore` and writes a `VERCEL_OIDC_TOKEN` into
+- **Neon**: `production` (Free plan: 6 hours of history), `preview` (sample data only, the parent
+  of every preview branch), `dev`.
+- **Vercel**, two projects, both in `gru1`. The API's, `app-fut-api`: no Git link (only the
+  workflows deploy it), Root Directory empty, Vercel Authentication on previews, one Protection
+  Bypass secret; Production has `DATABASE_URL` (pooled), `ADMIN_TOKEN`, `FORWARD_SECRET` and the
+  sign-in variables, never `SEED_ALLOWED`; Preview has `FORWARD_SECRET` and `AUTH_SECRET`. The
+  web's, `app-fut`: Production has `VITE_PROTOTYPE=0`, `VITE_SITE_URL`, `API_URL`,
+  `FORWARD_SECRET`; Preview has `FORWARD_SECRET` and `API_BYPASS_SECRET`. The web project holds
+  no database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
+- **GitHub Actions** secrets: `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` (the direct address of
+  `production`), `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+  `VERCEL_PROJECT_ID`, `VERCEL_API_PROJECT_ID`, `API_BYPASS_SECRET`,
+  `VERCEL_AUTOMATION_BYPASS_SECRET`. Variables: `NEON_PROJECT_ID`, `PRODUCTION_URL`,
+  `API_PRODUCTION_URL`, `PREVIEW_ALIAS_PREFIX` (`app-fut-pr-`).
+- **On Windows**, `vercel link` rewrites `.gitignore` and writes a `VERCEL_OIDC_TOKEN` into
   `.env.local`: undo the first. In Git Bash, `vercel api /v9/...` needs `MSYS_NO_PATHCONV=1`.
 
-1. **Neon: move the project to Launch** before real people's data is in `production`. Free keeps
-   6 hours of history, shorter than a night; Launch keeps up to 7 days. (Console: Billing.)
-2. **Neon: make the branch `preview`** now, while `production` is empty, so that it never holds
-   production data: `neon branches create --name preview --parent production`. Then make an API
-   key for CI (Console: Account settings, API keys).
-3. **Make the random values** (32 characters or more each, never one reused for another): an
-   admin token for production and one for previews, and a `FORWARD_SECRET` for production and
-   one for previews.
-4. **Vercel: a second project, the API.** New project from the same repository, Root Directory
-   left **empty** (the project never builds on Vercel: the workflows build it and upload
-   `apps/api/.vercel/output` with `--cwd apps/api`, and a Root Directory of `apps/api` might be
-   applied on top of that), region São Paulo (`gru1`; the build writes it into the function
-   too), its own Git deploys off (Ignored Build Step, "Don't build anything": only the
-   workflows deploy it). Its
-   Environment Variables, all **Sensitive**:
-   - Production: `DATABASE_URL` (the pooled address of `production`), `ADMIN_TOKEN` (the
-     production token), `FORWARD_SECRET` (production's), and the sign-in ones ("Sign-in: what the
-     owner sets up"). Do **not** set `SEED_ALLOWED` in production.
-   - Preview: `FORWARD_SECRET` (the previews'), `AUTH_SECRET`, and the email ones if previews
-     send email. The workflow passes the rest per deployment.
-   - Deployment Protection on for previews, and a "Protection Bypass for Automation" secret.
-   Its production address (the `.vercel.app` one is enough; a domain such as `api.<domain>`
-   if agents should see a stable one) is `API_PRODUCTION_URL` below.
-5. **Vercel: the web project** (the one that exists). Its functions run in São Paulo (`gru1`),
-   beside the API: every page and every `/api` call crosses from one to the other. The build
-   writes the region into the function (`vite.config.ts`), which is expected to win over the project setting (check the function's region on the first deployment). Production: `VITE_PROTOTYPE` = `0`,
-   `VITE_SITE_URL`, `API_URL` (the API's production address) and `FORWARD_SECRET` (production's,
-   **Sensitive**). Preview: `FORWARD_SECRET` (the previews') and `API_BYPASS_SECRET` (the API
-   project's bypass secret), both **Sensitive**; `API_URL` is written into each preview's build.
-   It holds **no** database address, `ADMIN_TOKEN` or `AUTH_SECRET`: remove any left from
-   before package 8. Setting `VITE_PROTOTYPE=0` in production is the moment the public site
-   stops being the prototype: do it when the product is meant to open, not before; steps 6 to 9
-   can all be done and rehearsed on previews first.
-6. **Vercel: a token and the ids.** Account settings, Tokens: one for CI. `VERCEL_ORG_ID`, and
-   each project's id (`.vercel/project.json` after `vercel link`, at the root for the web and in
-   `apps/api` for the API). With Deployment Protection on the web project too, make its
-   "Protection Bypass for Automation" secret.
-7. **GitHub, repository settings, Secrets and variables, Actions.**
-   Secrets: `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` (the **direct** address of `production`),
-   `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
-   (the web's), `VERCEL_API_PROJECT_ID`, `API_BYPASS_SECRET` (the API project's bypass),
-   `VERCEL_AUTOMATION_BYPASS_SECRET` (the web project's bypass).
-   Variables: `NEON_PROJECT_ID`, `PRODUCTION_URL` (the web app's public address, with
-   `https://`), `API_PRODUCTION_URL` (the API's), `PREVIEW_ALIAS_PREFIX` (for example
-   `jogabonito-pr-`: each web preview is at `https://<prefix>N.vercel.app`; pick one nobody
-   else holds).
-   Then run "Seed the preview database" (Actions tab), open a pull request and check that
-   "Preview" posts an address that works. If a pull request adds a migration, check the Squawk
-   step and the rehearsal comment: neither has ever run.
-8. **Vercel: turn off the web project's own deploy of `main`** (done in the repository on 2026-12-08: `apps/web/vercel.json`, `git.deploymentEnabled.main` is `false`, so from that commit a push to `main` reaches production only through `release.yml`), so that no release goes out
-   ahead of its API: project settings, Git, Ignored Build Step, "Don't build anything" for
-   Production (or `git.deploymentEnabled.main = false` in `vercel.json`). From here only
-   `release.yml` deploys production. Then push to `main` and watch "Release" through: the first
-   run creates the tables in `production`. After it, from `apps/api`:
-   `APP_URL=<API address> node scripts/backend.mjs setup`, then `person` for the first
-   organizer, which prints a claim link: open it, sign in, and that account is the organizer.
-   Sign-in must be set up first ("Sign-in: what the owner sets up").
-9. **Choose a bucket for the nightly export** (any S3-compatible one: S3, R2, Backblaze; private,
-   with a lifecycle rule for old files). Secrets `EXPORT_ACCESS_KEY_ID`,
-   `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for anything but S3,
-   `EXPORT_ENDPOINT`. Run "Export" once by hand and download the file.
-10. **Point an uptime check** at `<site>/api/health` (status code): it passes through both apps.
+Not done yet:
 
-Decisions that are the owner's: when step 4 flips production to the real API; the Launch plan
-(a cost); the bucket's vendor; and whether previews should also keep Vercel's own prototype
-preview (they do, until its Git deploy for branches is turned off too).
+1. **Neon Launch plan** (Console: Billing): up to 7 days of history instead of 6 hours.
+2. **A bucket for the nightly export** (any S3-compatible one: private, with a lifecycle rule).
+   Secrets `EXPORT_ACCESS_KEY_ID`, `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for
+   anything but S3, `EXPORT_ENDPOINT`. Run "Export" once by hand and download the file.
+3. **An uptime check** on `<site>/api/health` (status code): it passes through both apps.
