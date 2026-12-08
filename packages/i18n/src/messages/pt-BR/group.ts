@@ -20,7 +20,7 @@ export const group = {
   'member.edit.role': 'Papel',
   'member.edit.billing': 'Como paga',
   'member.edit.billingHelp':
-    'Não definido: o app não cobra nada desta pessoa. Mensal: entra na cobrança da mensalidade e fica fora do rateio do campo, que a mensalidade já cobre. Contratado: o goleiro pago para jogar, também fora do rateio.',
+    'Não definido: o app não cobra nada desta pessoa. Mensal: entra na cobrança da mensalidade e fica fora do rateio do campo, que a mensalidade já cobre. Avulso: paga o valor avulso de cada pelada em que joga. Contratado: o goleiro pago para jogar, também fora do rateio.',
   'member.edit.position': 'Posição',
   'member.remove': 'Remover do grupo',
   'member.remove.title': 'Remover {name} do grupo?',
