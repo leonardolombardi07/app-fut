@@ -26,7 +26,9 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
 import { HubBar, chipIconClass, hubIconClass } from '../../../-shared/hub-bar'
-import { foldAttribute } from '../../../-shared/hub-fold'
+import { foldAttribute, hubMoreUntil, hubShownFrom, hubTool } from '../../../-shared/hub-fold'
+import { HubLevel } from '../../../-shared/hub-level'
+import { HubTitle } from '../../../-shared/hub-title'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
@@ -34,7 +36,6 @@ import { type Squad } from '../../../-shared/use-squad'
 import { MoreTools } from './more-tools'
 import { ParticipantsButton } from './presence/participants-button'
 import { SessionReview } from './review/session-review'
-import { SessionLevel } from './session-level'
 import { TimesTrigger } from './session-times/times-trigger'
 import { type SettingsSection } from './settings/settings-section'
 import { ShareSession } from './session-share'
@@ -50,32 +51,11 @@ function revealInStrip(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-/** The header's icons: a finger's 44px on a phone, one smaller size from there up. */
-const tool = 'sm:size-9 [&>svg]:size-4.5'
-
-/*
- * The tools fold by the room the title block gets (the `title` container),
- * not by the hub's: on a wide hub the block shares its row with the areas.
- * The title keeps about 12rem; the rest goes to the tools, which fold into
- * "..." in the reverse of what matters most (who comes, sharing, settings,
- * then the level, the review and the places, which the facts line names).
- * "..." is as wide as an icon, so the first step folds two. A phone keeps
- * sharing and "..." only: its icons are a finger's 44px, and the title needs
- * the room more. Literal classes, for Tailwind.
- */
-const shownFrom = {
-  places: 'hidden sm:@md/title:flex',
-  review: 'hidden sm:@md/title:flex',
-  level: 'hidden sm:@sm/title:flex',
-  settings: 'hidden sm:@xs/title:flex',
-  participants: 'hidden sm:@2xs/title:flex',
-} as const
-
-/** "..." shows while anything this person has is folded. */
-function moreUntil(organizer: boolean, level: boolean): string {
-  if (organizer) return cn(tool, 'sm:@md/title:hidden')
-  return cn(tool, level ? 'sm:@sm/title:hidden' : 'sm:@2xs/title:hidden')
-}
+/* The tools fold by the room the title block gets (the `title` container, `hubShownFrom`). */
+const tool = hubTool
+const shownFrom = hubShownFrom
+const titleClass =
+  'col-start-1 row-start-1 min-w-0 font-display text-xl leading-tight uppercase @lg/hub:text-2xl'
 
 export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'recap' | 'media' | 'ledger'
 
@@ -210,13 +190,9 @@ export function SessionHub({
       {/* The same plain header in every group: the group's colour is on its mark. */}
       <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
-          {/*
-            The title and the areas share one row only once both fit whole:
-            the areas need about 52rem, the title block keeps 32rem (`--container-8xl`). Below
-            that the areas take a row of their own, whole, under the title.
-          */}
-          <div className="flex w-full flex-col md:gap-1 md:pb-2 @8xl/hub:flex-row @8xl/hub:items-center @8xl/hub:gap-6 @8xl/hub:py-2 @8xl/hub:pr-8">
-            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8 @8xl/hub:min-w-lg">
+          {/* Three rows at every width, as a championship's: the title and its tools, the facts, the areas. */}
+          <div className="flex w-full flex-col md:gap-1 md:pb-2">
+            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8">
               {/* A page reached from an area (hiring a goalkeeper) goes back to it; an area leaves the pelada. */}
               {tab === null ? (
                 <BackLink to="/app/pelada/$sessionId" params={{ sessionId: session.id }} />
@@ -234,29 +210,30 @@ export function SessionHub({
               {/* A phone keeps the room for the title. */}
               {group ? <GroupMark group={group} className="@max-lg/hub:hidden" /> : null}
               <div className="hub-title @container/title min-w-0 flex-1">
-                <h1
-                  className={cn(
-                    'col-start-1 row-start-1 min-w-0 font-display text-xl leading-tight uppercase @lg/hub:text-2xl',
-                    /* The date as a trigger truncates inside, so its hit area is not clipped. */
-                    (session.name !== undefined || !manages) && 'truncate',
-                  )}
-                  data-testid="hub-title"
-                >
-                  {/* An unnamed day is named by its date; its hours go under it, so a phone shows it whole. */}
-                  {session.name ??
-                    (manages ? (
-                      <TimesTrigger
-                        onOpen={() => {
-                          openSettings('times')
-                        }}
-                        onIntent={settingsSheet.preload}
-                      >
-                        {format.date(session.startsAt)}
-                      </TimesTrigger>
-                    ) : (
-                      format.date(session.startsAt)
-                    ))}
-                </h1>
+                {/*
+                  An unnamed day is named by its date; its hours go under it, so a
+                  phone shows it whole. To an organizer that date is the way to
+                  change it, a control already: it is not one that opens too.
+                */}
+                {session.name === undefined && manages ? (
+                  <h1 className={titleClass} data-testid="hub-title">
+                    <TimesTrigger
+                      onOpen={() => {
+                        openSettings('times')
+                      }}
+                      onIntent={settingsSheet.preload}
+                    >
+                      {format.date(session.startsAt)}
+                    </TimesTrigger>
+                  </h1>
+                ) : (
+                  <HubTitle
+                    text={session.name ?? format.date(session.startsAt)}
+                    cut="line"
+                    className={titleClass}
+                    testId="hub-title"
+                  />
+                )}
                 {/*
                   The tools sit at the row's end, touching, so they read as one
                   group; what has no room folds into "..." (`shownFrom`).
@@ -310,7 +287,7 @@ export function SessionHub({
                   ) : null}
                   {squad !== undefined && access === 'member' ? (
                     <span {...foldAttribute('level')} className={shownFrom.level}>
-                      <SessionLevel squad={squad} />
+                      <HubLevel squad={squad} of="session" />
                     </span>
                   ) : null}
                   {organizer || access === 'member' ? (
@@ -321,7 +298,10 @@ export function SessionHub({
                       squad={squad}
                       member={access === 'member'}
                       tools={toolsRef}
-                      className={moreUntil(organizer, squad !== undefined && access === 'member')}
+                      className={hubMoreUntil(
+                        organizer,
+                        squad !== undefined && access === 'member',
+                      )}
                       onSettings={() => {
                         openSettings('general')
                       }}
@@ -420,7 +400,7 @@ export function SessionHub({
             */}
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
-              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex @2xl/hub:px-8 @8xl/hub:px-0"
+              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex @2xl/hub:px-8"
             >
               {shownTabs.map((item) => (
                 <Link

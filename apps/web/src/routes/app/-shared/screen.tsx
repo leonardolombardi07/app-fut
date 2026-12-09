@@ -216,6 +216,7 @@ export function Section({
   id,
   title,
   help,
+  mark,
   action,
   children,
 }: {
@@ -223,20 +224,25 @@ export function Section({
   id?: string
   title: string
   help?: string
+  /** A short badge beside the title, always in sight (such as "Padrão do grupo"). */
+  mark?: ReactNode
   action?: ReactNode
   children: ReactNode
 }) {
   return (
     <section id={id} className={cn('flex flex-col gap-2', id !== undefined && 'scroll-mt-24')}>
       <div className="flex items-baseline justify-between gap-4">
-        {help === undefined ? (
+        {help === undefined && mark === undefined ? (
           <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">{title}</h2>
         ) : (
-          <div className="flex items-center gap-1">
-            <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-              {title}
-            </h2>
-            <FieldHelp label={title} help={help} />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex items-center gap-1">
+              <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {title}
+              </h2>
+              {help === undefined ? null : <FieldHelp label={title} help={help} />}
+            </div>
+            {mark}
           </div>
         )}
         {action}
