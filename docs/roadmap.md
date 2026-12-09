@@ -39,7 +39,7 @@ The findings, with file and line, are in [research/audit-2026-12-09.md](research
 
 Pull request 10 (C20.4, C20.5), in this order:
 
-- [ ] An export by hand from production (`backend.mjs export`), kept by the owner. Then merge it alone. It changes no stored row: the API learns to read a billing of `unset`.
+- [x] Merged alone and released on 2026-12-09 on the owner's word, with no export: it changes no stored row (the API learns to read a billing of `unset`), which the backend coordinator confirmed before the merge.
 - [ ] Its second release (branch `claude/w20-billing-unset-store`, not a pull request yet) stores `unset` and converts every stored `dropIn`: another export by hand right before it, since it is the first release that rewrites stored rows and history is 6 hours.
 - [ ] Open from it: whether the 26 Macacos guests become members (one more row upgrade).
 
