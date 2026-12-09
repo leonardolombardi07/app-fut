@@ -72,14 +72,11 @@ export const championship = {
   'championship.new.twoLegs': 'Mata-mata em ida e volta',
   'championship.new.twoLegs.hint':
     'Cada confronto em dois jogos, decidido no agregado. A final segue a regra do formato.',
-  'championship.new.details': 'Detalhes',
   'championship.new.minutes': 'Minutos por jogo (com intervalo)',
   'championship.new.minutes.less': 'Cinco minutos a menos',
   'championship.new.minutes.more': 'Cinco minutos a mais',
   'championship.new.rest': 'Descanso mínimo entre jogos de um time (min)',
   'championship.new.teamsTitle': 'Times',
-  'championship.new.teamsHint':
-    'Dá para mudar nomes, cores e elencos depois, e até incluir times nos pontos corridos.',
   'championship.new.teamName': 'Nome do time {number}',
   'championship.new.teamsPicked':
     '{count, plural, =0 {Times} one {Times (# time)} other {Times (# times)}}',
@@ -125,8 +122,6 @@ export const championship = {
   'championship.new.groups': '({count} grupos de {smallest} a {largest} times)',
   'championship.new.groups.equal': '({count} grupos de {size} times)',
   'championship.new.misfit': 'Este formato não cabe nesse número de times.',
-  'championship.new.later':
-    'As datas e os horários vêm depois, na Agenda, à mão ou automaticamente.',
   'championship.new.create': 'Criar campeonato',
 
   'preset.league.name': 'Pontos corridos',
@@ -455,12 +450,10 @@ export const championship = {
   /* New championship: a number of teams, a list of participants, its places. */
   'championship.new.teamCount': 'Número de times',
   'championship.new.teamCount.help':
-    'Os times entram com nome e cor padrão ("Time 1", "Time 2"...). Dê nomes e cores logo abaixo, agora ou depois, na página de cada time.',
+    'Os times entram sem cor e com o nome do lugar ("Time 1", "Time 2"...). Toque no escudo de um time para escolher as cores e no nome para mudá-lo, agora ou depois, na página de cada time.',
   'championship.new.teamsNames': 'Nomes e cores dos times',
   'championship.new.participants.count':
     '{count, plural, =0 {Ninguém inscrito ainda} one {# inscrito} other {# inscritos}}',
-  'championship.new.participants.open': 'Abrir a lista de participantes',
-  'championship.new.participants.done': 'Pronto',
   'championship.new.places': 'Locais',
   'championship.dates': 'Datas',
   'championship.details': 'Detalhes',
@@ -515,14 +508,25 @@ export const championship = {
   'championship.new.summary.place': '{venue} ({courts})',
   'championship.new.summary.timing':
     '{minutes} min por jogo · {rest, plural, =0 {sem descanso mínimo} other {descanso de # min}}',
-  'championship.new.summary.missing': 'O que falta',
   'championship.new.summary.missingList': 'Falta: {list}',
-  'championship.new.summary.missingCount':
-    '{count, plural, one {Falta # item} other {Faltam # itens}}',
   'championship.new.missing.name': 'o nome',
   'championship.new.missing.teams': 'mais times',
   'championship.new.missing.format': 'um formato que caiba nos times',
   'championship.new.missing.dates': 'as datas',
+  'championship.new.missing.minutes': 'os minutos por jogo',
+  'championship.new.summary.noFormat': 'Nenhum formato escolhido',
+  'championship.new.summary.noDates': 'Sem datas',
+  'championship.new.summary.noMinutes': 'Sem duração de jogo',
+  'championship.new.step.basics': 'O básico',
+  'championship.new.step.players': 'Participantes',
+  'championship.new.step.format': 'Formato',
+  'championship.new.step.when': 'Datas e locais',
+  'championship.new.step.rules': 'Regras',
+  'championship.new.format.required': 'Escolha um formato.',
+  'championship.new.minutes.error': 'Diga quantos minutos dura cada jogo.',
+  'championship.new.rules.help':
+    'Como se joga cada partida. Isso e o resto das regras (cartões, inscrições, árbitros) se ajustam depois, dentro do campeonato.',
+  'championship.dates.required': 'Diga quando o campeonato começa e quando termina.',
 
   /* What to do next on a new championship's overview. */
   'championship.setup.title': 'Próximos passos',
