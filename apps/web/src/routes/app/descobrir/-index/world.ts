@@ -1,9 +1,14 @@
 import {
   can,
+  competitionTeamLabel,
   evaluateEntry,
   outsiderProfile,
   ruleForStanding,
+  type Centavos,
+  type DiscoverFeedItem,
   type EntryDecision,
+  type GameFormat,
+  type Instant,
   type Group,
   type GroupId,
   type NetworkFacts,
@@ -13,6 +18,7 @@ import {
   type PlayerId,
   type SessionId,
   type Standing,
+  type TeamLabel,
   type TrustProfile,
   type Venue,
 } from '@repo/domain'
@@ -96,6 +102,129 @@ export function subjectOf(call: OpenCall, world: World): Subject | undefined {
       const team = competition.teams.find((row) => row.id === call.teamId)
       return team ? { kind: 'competitionTeam', group, competition, team, venue } : undefined
     }
+  }
+}
+
+/**
+ * What a call's card and the top of its panel show of what it is for: the
+ * same words from a feed page (`discoverFeed`) and from the lists.
+ */
+export type CallLabels = {
+  groupName: string
+  venue: { id: string; name: string; neighborhood: string } | undefined
+  about:
+    | { kind: 'session'; startsAt: Instant; playersPerTeam: number }
+    | {
+        kind: 'competition'
+        name: string
+        format: GameFormat
+        playersPerTeam: number
+        /** Told on a call for teams only. */
+        entryFee: Centavos | undefined
+        /** The call's own team. */
+        team: TeamLabel | undefined
+      }
+}
+
+export function labelsOf(subject: Subject): CallLabels {
+  const venue = subject.venue
+  const base = {
+    groupName: subject.group.name,
+    venue:
+      venue === undefined
+        ? undefined
+        : { id: venue.id, name: venue.name, neighborhood: venue.neighborhood },
+  }
+  if (subject.kind === 'session') {
+    return {
+      ...base,
+      about: {
+        kind: 'session',
+        startsAt: subject.session.startsAt,
+        playersPerTeam: subject.session.playersPerTeam,
+      },
+    }
+  }
+  const { competition } = subject
+  return {
+    ...base,
+    about: {
+      kind: 'competition',
+      name: competition.name,
+      format: competition.format,
+      playersPerTeam: competition.playersPerTeam,
+      entryFee: competition.entryFee,
+      team:
+        subject.kind === 'competitionTeam'
+          ? competitionTeamLabel(competition, subject.team)
+          : undefined,
+    },
+  }
+}
+
+/** `undefined` if the page left out what the call is for (it never does for a card it sends). */
+export function labelsOfItem(item: DiscoverFeedItem): CallLabels | undefined {
+  const base = {
+    groupName: item.groupName,
+    venue:
+      item.venue === undefined
+        ? undefined
+        : { id: item.venue.venueId, name: item.venue.name, neighborhood: item.venue.neighborhood },
+  }
+  if (item.session !== undefined) {
+    return {
+      ...base,
+      about: {
+        kind: 'session',
+        startsAt: item.session.startsAt,
+        playersPerTeam: item.session.playersPerTeam,
+      },
+    }
+  }
+  const competition = item.competition
+  if (competition === undefined) return undefined
+  const team = competition.team
+  return {
+    ...base,
+    about: {
+      kind: 'competition',
+      name: competition.name,
+      format: competition.format,
+      playersPerTeam: competition.playersPerTeam,
+      entryFee: competition.entryFee,
+      team:
+        team === undefined
+          ? undefined
+          : team.name === undefined
+            ? { kind: 'ordinal', ordinal: team.ordinal }
+            : { kind: 'name', name: team.name },
+    },
+  }
+}
+
+/**
+ * A feed page's call as the call parts read one: the only application on it
+ * is the viewer's own, and how many places are left comes with it (`left`).
+ */
+export function callOfItem(item: DiscoverFeedItem, viewerId: PlayerId): OpenCall {
+  /* `left` and `mine` ride along unread: the parts take `left` apart, and `mine` is in `applications`. */
+  const call = item.call
+  switch (call.kind) {
+    case 'session':
+      return {
+        ...call,
+        applications: call.mine === undefined ? [] : [{ ...call.mine, playerId: viewerId }],
+      }
+    case 'competitionTeam':
+      return {
+        ...call,
+        applications: call.mine === undefined ? [] : [{ ...call.mine, playerId: viewerId }],
+      }
+    case 'competitionEntry':
+      return {
+        ...call,
+        applications: call.mine === undefined ? [] : [{ ...call.mine, playerId: viewerId }],
+      }
   }
 }
 

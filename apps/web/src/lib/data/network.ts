@@ -1,4 +1,5 @@
 import {
+  type CallRole,
   type CompetitionId,
   type GroupId,
   type NetworkFacts,
@@ -12,7 +13,7 @@ import {
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
-import { useNamedQueries } from './named-queries'
+import { useNamedQueries, useNamedQueryPages } from './named-queries'
 import { useReady } from './ready'
 
 /*
@@ -135,4 +136,22 @@ export function useCallCompetitions(calls: readonly OpenCall[]): Map<OpenCallId,
     }
     return competitions
   }, [answers])
+}
+
+/** What the feed's chips narrow it to. */
+export type DiscoverFilter = {
+  kind: 'session' | 'competition' | undefined
+  role: CallRole | undefined
+}
+
+/**
+ * The network feed, page by page in its own order (`discoverFeed`): other
+ * groups' calls the viewer may answer, with what a card shows and nothing of
+ * who else answered. The calls inviting the viewer come with the first page.
+ */
+export function useDiscoverFeed(filter: DiscoverFilter) {
+  return useNamedQueryPages('discoverFeed', {
+    ...(filter.kind === undefined ? {} : { kind: filter.kind }),
+    ...(filter.role === undefined ? {} : { role: filter.role }),
+  })
 }

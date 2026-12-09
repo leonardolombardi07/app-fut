@@ -375,6 +375,9 @@ export const network = {
   'discover.open.note.hint': 'O nível do jogo, o que levar, como se paga.',
   'discover.open.submit': 'Publicar vaga',
   'discover.open.none': 'Marque uma pelada antes de pedir reforço.',
+  'discover.more.loading': 'Carregando mais vagas...',
+  'discover.more.failed': 'Não deu para carregar mais vagas.',
+  'discover.more.retry': 'Tentar de novo',
   'discover.minors':
     'Menores nunca aparecem aqui e não podem ser chamados por quem não é do grupo.',
 

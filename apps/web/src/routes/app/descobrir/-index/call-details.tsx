@@ -23,7 +23,7 @@ import {
 import { CallAction, Requirements } from './call-parts'
 import { Facts } from './post-card'
 import { ago, callWhere } from './words'
-import { decisionFor, type Subject, type Viewer } from './world'
+import { decisionFor, labelsOf, type Subject, type Viewer } from './world'
 import { competitionTeamName } from '@/lib/team-label'
 
 /* Never the group's roster, money or history. */
@@ -44,6 +44,7 @@ export function CallDetails({
   const intl = useIntl()
   const format = useFormat()
   const decision = decisionFor(call, viewer)
+  const labels = labelsOf(subject)
   /* Once booked, the player needs to reach who runs the day. */
   const booked = call.applications.some(
     (row) => row.playerId === viewer.playerId && row.status === 'accepted',
@@ -64,12 +65,12 @@ export function CallDetails({
       </div>
 
       <p className="text-sm text-text-muted first-letter:uppercase">
-        {callWhere(intl, format, subject)}
+        {callWhere(intl, format, labels)}
       </p>
       {call.note === undefined ? null : (
         <blockquote className="border-l-2 border-border pl-3">{call.note}</blockquote>
       )}
-      <Facts call={call} subject={subject} />
+      <Facts call={call} labels={labels} />
 
       {subject.kind === 'session' ? <SessionFacts session={subject.session} /> : null}
       {call.kind === 'session' && subject.kind === 'session' && takesPrice(call) ? (

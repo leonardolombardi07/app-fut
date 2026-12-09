@@ -36,7 +36,7 @@ import { OpenCallSheet } from '../../-shared/hiring/open-call-sheet'
 import { type ManagedCall } from './player-details'
 import { PostWhen } from './player-details'
 import { ago, callWhere } from './words'
-import { type Subject } from './world'
+import { labelsOf, type Subject } from './world'
 
 export type InboxCall = ManagedCall & { subject: Subject }
 
@@ -168,7 +168,7 @@ function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
             {title}
           </button>
           <p className="text-sm text-text-muted first-letter:uppercase">
-            {callWhere(intl, format, subject)}
+            {callWhere(intl, format, labelsOf(subject))}
           </p>
         </div>
         <Badge tone={left > 0 ? 'positive' : 'neutral'}>

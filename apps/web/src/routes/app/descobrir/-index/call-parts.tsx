@@ -106,12 +106,15 @@ export function CallAction({
   call,
   viewerId,
   decision,
+  left: told,
   onOpen,
   place,
 }: {
   call: OpenCall
   viewerId: PlayerId
   decision: EntryDecision | 'minor'
+  /** Places not yet taken, when the call came without the others' answers (a feed page). */
+  left?: number
   /** On a card, a call for teams opens its details, where the team is named. */
   onOpen?: () => void
   place: 'card' | 'panel'
@@ -120,7 +123,7 @@ export function CallAction({
   const mine = call.applications.find(
     (row) => row.playerId === viewerId && row.status !== 'withdrawn',
   )
-  const left = spotsLeft(call)
+  const left = told ?? spotsLeft(call)
   const hires = call.kind === 'session' && takesPrice(call) ? call : undefined
 
   if (decision === 'minor') {
