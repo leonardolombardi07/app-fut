@@ -32,6 +32,12 @@ export type NetworkCard = {
   contact: ContactLink[]
 }
 
+/**
+ * The card as the API gives it to whoever asks by id (`networkCards`): all
+ * but what the person shares with the network.
+ */
+export type NetworkFacts = Omit<NetworkCard, 'contact'>
+
 type NetworkData = {
   attendances: readonly Attendance[]
   sessions: readonly Pick<Session, 'id' | 'groupId' | 'status'>[]
@@ -74,7 +80,7 @@ export function networkCardOf(player: Player, data: NetworkData): NetworkCard | 
  * a day may hold several games, so this never overstates experience.
  */
 export function outsiderProfile(
-  card: NetworkCard,
+  card: NetworkFacts,
   here: { vouched: boolean; hasDebt: boolean },
 ): TrustProfile {
   return {

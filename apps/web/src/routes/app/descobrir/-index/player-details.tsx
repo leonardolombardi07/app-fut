@@ -3,7 +3,7 @@ import {
   displayName,
   fitsRole,
   isPlayerCall,
-  type NetworkCard,
+  type NetworkFacts,
   type PlayerAvailability,
   type PlayerId,
 } from '@repo/domain'
@@ -218,7 +218,7 @@ function Signal({ ok, id }: { ok: boolean; id: 'discover.card.phone' | 'discover
   )
 }
 
-function Reliability({ card }: { card: NetworkCard }) {
+function Reliability({ card }: { card: NetworkFacts }) {
   const format = useFormat()
   return <>{card.reliability === null ? unknownValue : format.percent(card.reliability)}</>
 }

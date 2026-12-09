@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { CompetitionId, GroupId, MatchId, PlayerId, SessionId } from './ids'
+import { CompetitionId, GroupId, MatchId, PhotoId, PlayerId, SessionId } from './ids'
+import { Foot, PersonName, Position } from './player'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -416,6 +417,59 @@ export const queries = {
           /** The group it was found in, for a player, a session or a championship. */
           groupId: z.string().optional(),
           groupName: z.string().optional(),
+        }),
+      ),
+    }),
+  }),
+
+  findPeople: query({
+    description:
+      "People not yet in a group whom one of its organizers may bring in (then addExistingPlayer or inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+    input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
+    output: z.object({
+      people: z.array(
+        z.object({
+          playerId: PlayerId,
+          firstName: PersonName,
+          lastName: PersonName.optional(),
+          nickname: z.string().optional(),
+          photo: PhotoId.optional(),
+          ageBand: z.literal('adult'),
+          /** `guest`: nobody claimed the profile, so they are added at once; `claimed`: they are asked. */
+          account: z.enum(['guest', 'claimed']),
+          /** `groups`: they share a group with the caller; `code`: found by their code. */
+          reach: z.enum(['groups', 'code']),
+          /** Groups the caller and the person are both in. Empty when found by code. */
+          groupsInCommon: z.array(GroupId),
+        }),
+      ),
+    }),
+  }),
+
+  networkCards: query({
+    description:
+      "What anyone may learn of players outside their own groups before playing with them: position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor or an unknown id is left out alike. No contact, ratings or money.",
+    input: z.object({
+      playerIds: z
+        .array(PlayerId)
+        .min(1)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once'),
+    }),
+    output: z.object({
+      cards: z.array(
+        z.object({
+          playerId: PlayerId,
+          position: Position.optional(),
+          otherPositions: z.array(Position),
+          foot: Foot.optional(),
+          phone: z.boolean(),
+          identity: z.boolean(),
+          vouches: z.number().int(),
+          days: z.number().int(),
+          groups: z.number().int(),
+          reliability: z.number().nullable(),
+          booked: z.number().int(),
         }),
       ),
     }),
