@@ -44,6 +44,17 @@ The open items above and below that an agent can build, each as one pull request
 - **Two sessions at once, about four open pull requests**: memory is the limit on this machine, and each pull request holds a Neon branch (4 of 10 in use).
 - **The owner's, no session**: the Neon Launch plan and the export bucket; an export by hand before C20.4 merges; reading the privacy text, then publishing the Google client; `READ_SCOPE=on` in production after C20.7; a sending domain for email.
 
+### Wave 21 (organized 2026-12-09, rows C21.1 to C21.13 in [backlog.csv](backlog.csv))
+
+Asked by the owner after testing wave 20 on its previews. One pull request per stream.
+
+- **Round 1** (from `main`, touches nothing wave 20 has open): small fixes (C21.1 to C21.3: group versus pelada wording, the contact switch, a new championship's players); the shared stepped form (C21.4).
+- **Round 2** (after wave 20 is released, or stacked on its branches): group setup (C21.5, C21.6); the headers (C21.12, on pull request 6); the contract additions (C21.8, after pull request 10).
+- **Round 3**: adding and editing a player (C21.9, C21.10, shown to the owner at a first cut); creating a championship (C21.11).
+- **Round 4**: the championship settings sheet (C21.13); the group wording (C21.7, once the owner picks the names).
+- **The contract queue** is now C20.4, C21.8, C20.7, C20.10: one writer at a time.
+- **Open with the owner**: releasing wave 20 first; the names for C21.7; the request about championships with several phases, which was cut short; whether "Regras" stays as a read-only area (C21.13); the step names of C21.9.
+
 ### Decided on 2026-12-08, not built
 
 - The court split leaves monthly members out.
