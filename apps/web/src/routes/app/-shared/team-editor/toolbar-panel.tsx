@@ -56,16 +56,8 @@ export function ToolbarPanel({
   if (desktop) {
     return (
       <Popover
-        title={
-          help === undefined ? (
-            title
-          ) : (
-            <span className="flex items-center gap-1">
-              {title}
-              <FieldHelp label={title} help={help} />
-            </span>
-          )
-        }
+        title={title}
+        {...(help === undefined ? {} : { titleAside: <FieldHelp label={title} help={help} /> })}
         trigger={trigger}
         open={open}
         onOpenChange={setOpen}
