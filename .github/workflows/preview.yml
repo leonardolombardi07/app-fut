@@ -12,11 +12,15 @@ name: Preview
 # request, so the API preview is told it (AUTH_URL: the links in emails, the
 # providers' return addresses) before the web preview exists.
 #
-# Skipped, with a notice, until the secrets exist; Vercel's own preview of the
-# branch (the prototype, with no API) goes on as today.
+# Not for a draft: each run is two Vercel deployments, and the account's plan
+# allows 100 a day, releases included (reached on 2026-12-09). A pull request
+# gets its preview when it is marked ready for review, and on every push after.
+# Vercel's own deployment of branches is off (`apps/web/vercel.json`).
+#
+# Skipped, with a notice, until the secrets exist.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
@@ -37,8 +41,11 @@ env:
 
 jobs:
   preview:
-    # A pull request from a fork gets no secrets, and no preview.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # A pull request from a fork gets no secrets, and no preview. A draft gets
+    # none either; closing one still deletes the database it may have had.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.draft == false || github.event.action == 'closed')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
