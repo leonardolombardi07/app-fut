@@ -13,7 +13,7 @@ import { type Squad } from '../../../-shared/use-squad'
 import { useOpenParticipants } from './presence/participants-side'
 import { openReview } from './review/session-review'
 import { useHeaderReview, useReviewable } from './review/use-session-review'
-import { LevelCard, useLevel } from './session-level'
+import { LevelCard, useLevel, useLevelTitle } from '../../../-shared/hub-level'
 
 /** The header's tools that may fold, by their `data-fold` (`foldAttribute`). */
 export const sessionTools = ['settings', 'review', 'participants', 'places', 'level'] as const
@@ -50,6 +50,7 @@ export function MoreTools({
   className?: string
 }) {
   const intl = useIntl()
+  const levelTitle = useLevelTitle('session')
   const [levelOpen, setLevelOpen] = useState(false)
   const [folded, setFolded] = useState<ReadonlySet<SessionTool>>(new Set(sessionTools))
   return (
@@ -112,11 +113,11 @@ export function MoreTools({
         <Sheet
           open={levelOpen}
           onOpenChange={setLevelOpen}
-          title={intl.formatMessage({ id: 'session.level' })}
+          title={levelTitle}
           labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
           testId="session-level-sheet"
         >
-          <LevelCard squad={squad} />
+          <LevelCard squad={squad} of="session" />
         </Sheet>
       ) : null}
     </>

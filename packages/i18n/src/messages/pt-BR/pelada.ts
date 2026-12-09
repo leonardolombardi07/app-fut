@@ -140,6 +140,8 @@ export const pelada = {
   'hub.size': '{size} por time',
   'hub.minutes': '{minutes} min',
   'hub.tools.more': 'Mais da pelada',
+  'hub.title.open': 'Toque para ler o nome inteiro',
+  'hub.title.close': 'Toque para encolher o nome',
   'hub.group.back': 'Voltar ao grupo',
 
   'session.howWasIt.finish': 'Encerrar pelada',
