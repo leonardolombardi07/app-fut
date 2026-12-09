@@ -1,4 +1,5 @@
 import {
+  billingOf,
   fullName,
   displayName,
   otherPositionsOf,
@@ -151,9 +152,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
         <Fact label={intl.formatMessage({ id: 'profile.fact.otherPositions' })}>
           {others.length === 0
             ? unknownValue
-            : others.map((position) => (
-                <PositionAbbreviation key={position} position={position} />
-              ))}
+            : others.map((position) => <PositionAbbreviation key={position} position={position} />)}
         </Fact>
         {membership ? (
           <>
@@ -161,7 +160,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
               <FormattedMessage id={`profile.standing.${sectionOf(membership)}`} />
             </Fact>
             <Fact label={intl.formatMessage({ id: 'profile.fact.billing' })}>
-              <FormattedMessage id={`billing.${membership.billing}`} />
+              <FormattedMessage id={`billing.${billingOf(membership)}`} />
             </Fact>
             <Fact label={intl.formatMessage({ id: 'profile.fact.joined' })}>
               {intl.formatDate(membership.joinedAt, { month: 'long', year: 'numeric' })}

@@ -1,5 +1,6 @@
 import {
   balances,
+  billingOf,
   can,
   championshipOf,
   competitionTeamOrdinal,
@@ -397,7 +398,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             role: row.role,
             ...(player.position === undefined ? {} : { position: player.position }),
             hasAccount: player.account.kind !== 'guest',
-            ...(seesBilling ? { billing: row.billing } : {}),
+            ...(seesBilling ? { billing: billingOf(row) } : {}),
           },
         ]
       })

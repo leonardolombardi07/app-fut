@@ -1,4 +1,5 @@
 import {
+  billingOf,
   attributesIn,
   detailValue,
   groupValue,
@@ -378,7 +379,9 @@ function useFacts(): readonly Fact[] {
       id: 'billing',
       label: <FormattedMessage id="profile.fact.billing" />,
       value: ({ membership }) =>
-        membership === undefined ? null : <FormattedMessage id={`billing.${membership.billing}`} />,
+        membership === undefined ? null : (
+          <FormattedMessage id={`billing.${billingOf(membership)}`} />
+        ),
     },
     {
       id: 'joined',

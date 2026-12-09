@@ -1,4 +1,11 @@
-import { attributeKey, displayName, fullName, type AttributeRef, type PlayerId } from '@repo/domain'
+import {
+  attributeKey,
+  billingOf,
+  displayName,
+  fullName,
+  type AttributeRef,
+  type PlayerId,
+} from '@repo/domain'
 import { UserPlus } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -385,10 +392,11 @@ function PeopleList({
                     detail={
                       <>
                         <FormattedMessage id={`position.${player.position ?? 'none'}`} />
-                        {membership === undefined ? null : (
+                        {/* A billing nobody set is no label of the person. */}
+                        {membership === undefined || billingOf(membership) === 'unset' ? null : (
                           <>
                             {dot}
-                            <FormattedMessage id={`billing.${membership.billing}`} />
+                            <FormattedMessage id={`billing.${billingOf(membership)}`} />
                           </>
                         )}
                       </>

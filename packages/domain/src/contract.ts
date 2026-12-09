@@ -417,7 +417,7 @@ export const commands = {
             nickname: DisplayName.optional(),
             /** Absent: not said. A player may have no position at all. */
             position: Position.optional(),
-            /** Absent: a guest. */
+            /** Absent: a member. A guest is only someone marked as one. */
             role: MemberRole.optional(),
             /* What else is known when they are added. All of it can be set later too. */
             otherPositions: z.array(Position).max(otherPositionLimit).optional(),
@@ -2153,7 +2153,7 @@ export const commands = {
   /**
    * Bring into a group a profile nobody claimed: there is nobody to ask, so
    * the membership starts at once, with the group's own view of them empty
-   * (no attributes, no playstyles, billed per pelada). Refused for someone
+   * (no attributes, no playstyles, billing not set). Refused for someone
    * with an account (`inviteToGroup`), for a minor, and for anyone the actor
    * may not reach (`reachOf`).
    */
@@ -2162,7 +2162,7 @@ export const commands = {
       groupId: GroupId,
       playerId: PlayerId,
       membershipId: MembershipId,
-      /** Absent: a guest. */
+      /** Absent: a member. A guest is only someone marked as one. */
       role: MemberRole.optional(),
       /** The code they were found by, when that is how. */
       code: PlayerCode.optional(),
@@ -2182,6 +2182,7 @@ export const commands = {
       playerId: PlayerId,
       /** The membership it becomes if accepted. */
       membershipId: MembershipId,
+      /** Absent: a member. */
       role: MemberRole.optional(),
       code: PlayerCode.optional(),
     }),

@@ -88,8 +88,14 @@ const cache = {
  * `RotationRules.goalLimit` on a group's and a session's rules, and a session
  * match's `context.goalLimit`. `writes` rises to 3 one release after it
  * reaches 2.
+ *
+ * Shape 4 (reads): a membership's `billing` may be `unset` (wave 20, C20.4):
+ * how the person pays is not set. Nothing writes it yet (a not-set billing
+ * is stored as `dropIn`, `storedBilling` in `group.ts`). The release that
+ * raises `writes` to 4 stores it and ships the row upgrade that turns every
+ * stored `dropIn` into `unset`.
  */
-export const rowShape = { reads: 3, writes: 1 } as const
+export const rowShape = { reads: 4, writes: 1 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

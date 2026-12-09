@@ -1,4 +1,5 @@
 import {
+  billingOf,
   fullName,
   displayName,
   setDetail,
@@ -328,7 +329,9 @@ export function AttributeTable({
   const columnVisibility = useMemo(() => visibilityOf(layout), [layout])
   const present = useMemo(() => {
     const standing = new Set(data.map((row) => row.standing))
-    const billing = new Set(data.flatMap((row) => (row.membership ? [row.membership.billing] : [])))
+    const billing = new Set(
+      data.flatMap((row) => (row.membership ? [billingOf(row.membership)] : [])),
+    )
     const position = new Set(data.flatMap((row) => playedPositions(row.player)))
     return {
       standings: allStandings.filter((value) => standing.has(value)),

@@ -91,6 +91,9 @@ import {
   mayRecordExpense,
   mayRecordPayment,
   resolveSplit,
+  billingOf,
+  storedBilling,
+  courtSplit,
   supersededIds,
   LocalDate,
   championshipOf,
@@ -449,9 +452,11 @@ function presentAt(ctx: Context, session: Session): Attendance[] {
 }
 
 /**
- * The session's court price as an expense paid by the pot and shared evenly
- * among those present, in the order they answered. Says why when it records
- * nothing: no price, already recorded, or nobody there.
+ * The session's court price as an expense paid by the pot, an equal part for
+ * each one present in the order they answered: members billed monthly and a
+ * hired goalkeeper leave theirs to the pot (`courtSplit`). With nobody left to
+ * charge the pot carries all of it. Says why when it records nothing: no
+ * price, already recorded, or nobody there.
  */
 function recordCourt(
   ctx: Context,
@@ -467,11 +472,17 @@ function recordCourt(
   if (already) return 'already'
   const present = presentAt(ctx, session)
   if (present.length === 0) return 'nobody'
-  const resolved = resolveSplit(session.courtCost, {
-    method: 'equal',
-    among: present.map((row) => row.playerId),
-  })
-  if ('problem' in resolved) refuse('conflict', 'The court cannot be split')
+  const members = new Map(
+    ctx.db
+      .rows('memberships')
+      .filter((row) => row.groupId === session.groupId)
+      .map((row) => [row.playerId, row]),
+  )
+  const split = courtSplit(
+    session.courtCost,
+    present.map((row) => row.playerId),
+    (playerId) => members.get(playerId),
+  )
   ctx.db.put('ledger', {
     id: entryId,
     groupId: session.groupId,
@@ -482,8 +493,9 @@ function recordCourt(
     amount: session.courtCost,
     paidBy: 'pot',
     date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
-    method: 'equal',
-    shares: resolved.shares,
+    /* Equal parts as long as nobody's part went to the pot. */
+    method: split.pot > 0 ? 'amounts' : 'equal',
+    shares: split.shares,
     sessionId: session.id,
     attachments: [],
   })
@@ -1305,7 +1317,7 @@ function ensureGuest(
     groupId,
     playerId,
     role: 'guest',
-    billing: 'dropIn',
+    billing: storedBilling('unset'),
     attributes: {},
     invitedBy,
     joinedAt: ctx.now,
@@ -1654,7 +1666,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       groupId,
       playerId: actor,
       role: 'admin',
-      billing: 'monthly',
+      /* Organizing is not paying monthly: how the creator pays is theirs to mark. */
+      billing: storedBilling('unset'),
       attributes: {},
       joinedAt: ctx.now,
     })
@@ -1691,8 +1704,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         id: membershipId,
         groupId: input.groupId,
         playerId,
-        role: role ?? 'guest',
-        billing: 'dropIn',
+        role: role ?? 'member',
+        billing: storedBilling('unset'),
         attributes: attributes ?? {},
         ...(playstyles === undefined ? {} : { playstyles }),
         invitedBy: actor,
@@ -1713,7 +1726,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('memberships', {
       ...membership,
       ...(input.role === undefined ? {} : { role: input.role }),
-      ...(input.billing === undefined ? {} : { billing: input.billing }),
+      ...(input.billing === undefined ? {} : { billing: storedBilling(input.billing) }),
     })
     if (input.position !== undefined || input.nickname !== undefined) {
       const player = found(ctx.db.get('players', membership.playerId), 'Player')
@@ -2263,8 +2276,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       id: input.membershipId,
       groupId: invite.groupId,
       playerId: input.playerId,
-      role: 'guest',
-      billing: 'dropIn',
+      role: 'member',
+      billing: storedBilling('unset'),
       attributes: {},
       invitedBy: invite.createdBy,
       joinedAt: ctx.now,
@@ -3548,7 +3561,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const dropIns = new Set(
       ctx.db
         .rows('memberships')
-        .filter((row) => row.groupId === group.id && row.billing === 'dropIn')
+        .filter((row) => row.groupId === group.id && billingOf(row) === 'dropIn')
         .map((row) => row.playerId),
     )
     const charged = new Set(
@@ -3586,7 +3599,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ),
     )
     for (const membership of ctx.db.rows('memberships')) {
-      const owes = membership.groupId === group.id && membership.billing === 'monthly'
+      const owes = membership.groupId === group.id && billingOf(membership) === 'monthly'
       if (!owes || charged.has(membership.playerId)) continue
       ctx.db.put('ledger', {
         id: LedgerEntryId.parse(ctx.newId()),
@@ -4732,8 +4745,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       id: input.membershipId,
       groupId: input.groupId,
       playerId: player.id,
-      role: input.role ?? 'guest',
-      billing: 'dropIn',
+      role: input.role ?? 'member',
+      billing: storedBilling('unset'),
       attributes: {},
       invitedBy: actor,
       joinedAt: ctx.now,
@@ -4760,7 +4773,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       groupId: input.groupId,
       playerId: player.id,
       membershipId: input.membershipId,
-      role: input.role ?? 'guest',
+      role: input.role ?? 'member',
       invitedBy: actor,
       invitedAt: ctx.now,
       status: 'pending',
@@ -4786,7 +4799,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       groupId: invitation.groupId,
       playerId: actor,
       role: invitation.role,
-      billing: 'dropIn',
+      billing: storedBilling('unset'),
       attributes: {},
       invitedBy: invitation.invitedBy,
       joinedAt: ctx.now,

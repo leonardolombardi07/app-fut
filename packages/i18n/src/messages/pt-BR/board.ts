@@ -57,6 +57,14 @@ export const board = {
   'wrap.split.title': 'Rateio do campo',
   'wrap.split.description':
     '{cost} entre {count, plural, one {# presente} other {# presentes}}: {share} cada',
+  'wrap.split.descriptionPot':
+    '{count, plural, one {# paga} other {# pagam}} {share} cada; o caixa paga {pot}, a parte de quem fica fora',
+  'wrap.split.nobody':
+    'Ninguém para cobrar: {count, plural, one {o presente fica fora} other {os # presentes ficam fora}} do rateio, e o caixa paga os {cost} do campo.',
+  'wrap.split.leftOut.title': '{count} fora do rateio',
+  'wrap.split.leftOut.help':
+    'Cada presente conta uma parte igual do campo. Mensalistas ficam fora: a mensalidade já cobre o campo. O goleiro contratado também fica fora: ele é pago para jogar. A parte deles sai do caixa. Quem não tem forma de pagamento definida paga a sua parte. Mude como cada um paga na ficha da pessoa no grupo.',
+  'wrap.split.leftOut.unknown': 'Jogador sem perfil no grupo',
   'wrap.split.action': 'Ratear no caixa',
   'wrap.split.done': 'Rateio lançado',
   'wrap.split.none': 'Sem custo de campo nesta pelada.',
@@ -66,7 +74,7 @@ export const board = {
     'Rateio já lançado no caixa: {cost}. Para mudar, estorne o lançamento no caixa.',
   'wrap.split.sheet.title': 'Valor do rateio',
   'wrap.split.sheet.help':
-    'O valor do campo é dividido igualmente entre quem está presente. Mude o total ou quanto cada um paga: um ajusta o outro. Vale até o rateio ser lançado no caixa.',
+    'O valor do campo é dividido em partes iguais entre quem está presente. A parte de mensalistas e do goleiro contratado sai do caixa. Mude o total ou quanto cada um paga: um ajusta o outro. Vale até o rateio ser lançado no caixa.',
   'wrap.split.sheet.total': 'Valor do campo',
   'wrap.split.sheet.share': 'Cada um paga',
   'wrap.split.sheet.shareHelp':

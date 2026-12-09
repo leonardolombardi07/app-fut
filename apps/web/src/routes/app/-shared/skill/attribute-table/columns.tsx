@@ -1,4 +1,5 @@
 import {
+  billingOf,
   AttributeGroup,
   type Position,
   attributesIn,
@@ -227,7 +228,12 @@ function FactCell({ row, column }: CellContext<Features, TableRow>) {
     case 'standing':
       return <FormattedMessage id={standingLabel[row.original.standing]} />
     case 'billing':
-      return membership ? <FormattedMessage id={`billing.${membership.billing}`} /> : unknownValue
+      /* Not set is no fact about the person: shown as unknown, like any fact nobody gave. */
+      return membership === undefined || billingOf(membership) === 'unset' ? (
+        unknownValue
+      ) : (
+        <FormattedMessage id={`billing.${billingOf(membership)}`} />
+      )
     case 'country':
       return player.country === undefined ? (
         unknownValue
@@ -533,7 +539,7 @@ export const columns = helper.columns([
     sortDescFirst: false,
     meta: { info: { kind: 'fact', fact: 'standing' }, headClass, cellClass: factClass },
   }),
-  helper.accessor((row): Billing | undefined => row.membership?.billing, {
+  helper.accessor((row): Billing | undefined => row.membership && billingOf(row.membership), {
     id: 'billing',
     size: 128,
     minSize: 72,
@@ -541,7 +547,7 @@ export const columns = helper.columns([
     header: ColumnHeader,
     cell: FactCell,
     filterFn: 'arrHas',
-    sortFn: inOrder(Billing.options, (row) => row.membership?.billing),
+    sortFn: inOrder(Billing.options, (row) => row.membership && billingOf(row.membership)),
     sortDescFirst: false,
     meta: { info: { kind: 'fact', fact: 'billing' }, headClass, cellClass: factClass },
   }),

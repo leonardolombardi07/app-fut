@@ -1,4 +1,4 @@
-import { type Membership } from '@repo/domain'
+import { billingOf, type Membership } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 
 export type RosterSection = 'admins' | 'members' | 'hired' | 'guests'
@@ -15,5 +15,5 @@ export const rosterSectionTitle: Record<RosterSection, MessageKey> = {
 export function sectionOf(membership: Membership): RosterSection {
   if (membership.role === 'admin') return 'admins'
   if (membership.role === 'guest') return 'guests'
-  return membership.billing === 'hired' ? 'hired' : 'members'
+  return billingOf(membership) === 'hired' ? 'hired' : 'members'
 }

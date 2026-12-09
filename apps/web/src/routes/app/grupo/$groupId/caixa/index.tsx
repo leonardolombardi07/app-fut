@@ -1,4 +1,5 @@
 import {
+  billingOf,
   fullName,
   balances as balancesOf,
   calendarDay,
@@ -324,7 +325,7 @@ function LedgerScreen() {
   const monthly = useMemo(
     () =>
       people.filter((id) =>
-        memberships.some((row) => row.playerId === id && row.billing === 'monthly'),
+        memberships.some((row) => row.playerId === id && billingOf(row) === 'monthly'),
       ),
     [people, memberships],
   )

@@ -84,8 +84,8 @@ function AddPersonSheetContent(props: Props) {
 /** Kept on the device until the person is added. */
 type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 
-/** The usual one for someone new first. */
-const roles = ['guest', 'member', 'admin'] as const satisfies readonly MemberRole[]
+/** The usual one for someone new first: a member (C20.4); a guest only on purpose. */
+const roles = ['member', 'guest', 'admin'] as const satisfies readonly MemberRole[]
 
 type Copied = {
   section: CopySection | 'all' | 'pro'
@@ -173,7 +173,7 @@ function AddPersonDrawer({
   const [nickname, setNickname] = useState('')
   const [firstName, setFirstName] = useState(() => splitName(initialName).first)
   const [lastName, setLastName] = useState(() => splitName(initialName).last)
-  const [role, setRole] = useState<MemberRole>('guest')
+  const [role, setRole] = useState<MemberRole>('member')
   /* No default: a position nobody said is no position. */
   const [position, setPosition] = useState<Position>()
   const [known, setKnown] = useState<Known>({})
@@ -357,7 +357,7 @@ function AddPersonDrawer({
       return
     }
     /* Same role and position for the next one. Organizer is never carried: it is chosen for one person. */
-    if (role === 'admin') setRole('guest')
+    if (role === 'admin') setRole('member')
     setAdded(called === '' ? first : called)
     setInvited(undefined)
     setNickname('')
@@ -404,7 +404,7 @@ function AddPersonDrawer({
     setAdded(undefined)
     setPicked(undefined)
     setQuery('')
-    if (role === 'admin') setRole('guest')
+    if (role === 'admin') setRole('member')
   }
 
   return (
