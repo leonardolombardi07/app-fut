@@ -26,7 +26,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Slider } from '@/components/ui/slider'
 import { setAttributes } from '@/lib/data'
 import { useSettled } from '../use-settled'
-import { AttributeHelp } from './attribute-info'
+import { AttributeHelp, type Explained } from './attribute-info'
 import { PlaceInGroup, peerValues, type RatedPeer } from './place-in-group'
 
 /** A group's slider moves that group alone: never another one (architecture.md, attributes). */
@@ -36,6 +36,7 @@ function GroupEditor({
   link,
   peers,
   held,
+  onAbout,
   onChange,
 }: {
   group: AttributeGroup
@@ -45,6 +46,7 @@ function GroupEditor({
   peers: readonly RatedPeer[] | undefined
   /** The control last moved: only it shows its place in the group, so the list stays quiet. */
   held: string | undefined
+  onAbout: ((subject: Explained) => void) | undefined
   onChange: (control: string, edit: (from: Attributes) => Attributes) => void
 }) {
   const intl = useIntl()
@@ -58,7 +60,13 @@ function GroupEditor({
         <div className="min-w-0 flex-1">
           <Slider
             label={name}
-            info={<AttributeHelp inline attribute={{ kind: 'group', group }} />}
+            info={
+              <AttributeHelp
+                inline={onAbout === undefined}
+                attribute={{ kind: 'group', group }}
+                onMore={onAbout}
+              />
+            }
             value={groupValue(attributes, group)}
             restAt={neutralScore}
             testId={`attribute-${group}`}
@@ -70,6 +78,13 @@ function GroupEditor({
             <PlaceInGroup
               value={groupValue(attributes, group)}
               others={peerValues(peers, (peer) => groupValue(peer.attributes, group))}
+              onOpen={
+                onAbout === undefined
+                  ? undefined
+                  : () => {
+                      onAbout({ kind: 'group', group })
+                    }
+              }
               testId={`attribute-${group}-place`}
             />
           ) : null}
@@ -96,7 +111,11 @@ function GroupEditor({
                 size="sm"
                 label={intl.formatMessage({ id: `attribute.${detail.name}` })}
                 info={
-                  <AttributeHelp inline attribute={{ kind: 'detail', group, name: detail.name }} />
+                  <AttributeHelp
+                    inline={onAbout === undefined}
+                    attribute={{ kind: 'detail', group, name: detail.name }}
+                    onMore={onAbout}
+                  />
                 }
                 value={detailValue(attributes, group, detail.name)}
                 restAt={neutralScore}
@@ -113,6 +132,13 @@ function GroupEditor({
                   others={peerValues(peers, (peer) =>
                     detailValue(peer.attributes, group, detail.name),
                   )}
+                  onOpen={
+                    onAbout === undefined
+                      ? undefined
+                      : () => {
+                          onAbout({ kind: 'detail', group, name: detail.name })
+                        }
+                  }
                   testId={`attribute-${detail.name}-place`}
                 />
               ) : null}
@@ -143,6 +169,7 @@ export function AttributeFields({
   attributes,
   position,
   peers,
+  onAbout,
   onChange,
 }: {
   attributes: Attributes
@@ -152,6 +179,12 @@ export function AttributeFields({
    * rated left out: each number then says where it sits among theirs.
    */
   peers?: readonly RatedPeer[] | undefined
+  /**
+   * Opens what a number means and the group's ranking in it, where the host
+   * has a panel for it: every "?" and every place line lead there. Left out,
+   * a "?" explains in a card.
+   */
+  onAbout?: ((subject: Explained) => void) | undefined
   onChange: (next: Attributes) => void
 }) {
   const intl = useIntl()
@@ -190,7 +223,9 @@ export function AttributeFields({
       <div className="rounded-xl bg-surface-muted px-3 py-1">
         <Slider
           label={intl.formatMessage({ id: 'attribute.overall' })}
-          help={intl.formatMessage({ id: 'attribute.hint' })}
+          {...(onAbout === undefined
+            ? { help: intl.formatMessage({ id: 'attribute.hint' }) }
+            : { info: <AttributeHelp attribute={{ kind: 'overall' }} onMore={onAbout} /> })}
           value={overallOf(attributes, position)}
           restAt={neutralScore}
           testId="attribute-overall"
@@ -202,6 +237,13 @@ export function AttributeFields({
           <PlaceInGroup
             value={overallOf(attributes, position)}
             others={peerValues(peers, (peer) => overallOf(peer.attributes, peer.position))}
+            onOpen={
+              onAbout === undefined
+                ? undefined
+                : () => {
+                    onAbout({ kind: 'overall' })
+                  }
+            }
             testId="attribute-overall-place"
           />
         )}
@@ -215,6 +257,7 @@ export function AttributeFields({
             link={link}
             peers={peers}
             held={held?.control}
+            onAbout={onAbout}
             onChange={change}
           />
         ))}

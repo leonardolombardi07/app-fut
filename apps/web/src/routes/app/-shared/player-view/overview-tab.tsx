@@ -272,8 +272,8 @@ export function OverviewTab({
         <QuickReviewCard player={player} groupId={groupId} insights={insights} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        {isAdmin && membership && !isSelf ? (
-          <MemberEditor membership={membership} player={player} />
+        {isAdmin && membership ? (
+          <MemberEditor membership={membership} player={player} self={isSelf} />
         ) : null}
         {membership && (isSelf || isAdmin) ? <DetailsEditor player={player} /> : null}
         {isSelf ? <ContactEditor player={player} /> : <ContactCard player={player} />}

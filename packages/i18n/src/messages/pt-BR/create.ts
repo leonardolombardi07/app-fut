@@ -20,7 +20,22 @@ export const create = {
     'Opcional, e dá para mudar depois. Sem posição, o jogador conta como de linha, sem setor, nos times e no geral.',
   'create.player.role': 'Papel no grupo',
   'create.player.role.help':
-    'Membro faz parte do grupo de sempre. Convidado joga só quando é chamado: escolha quando for o caso. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
+    'Membro faz parte do grupo de sempre. Convidado joga só quando é chamado. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
+  'create.player.role.error': 'Escolha o papel no grupo.',
+  'create.player.missing': 'Falta preencher: {fields}.',
+  'create.player.step.basic': 'Básico',
+  'create.player.step.details': 'Detalhes',
+  'create.player.step.existing.forward': 'Cadastrar novo jogador',
+  'create.player.step.optional': 'Opcional',
+  'create.player.step.filled': 'Preenchido',
+  'create.player.summary': 'Resumo do jogador',
+  'create.player.summary.unnamed': 'Novo jogador',
+  'create.player.summary.missing': 'Falta escolher',
+  'create.player.summary.overall': 'Geral {score}',
+  'create.player.summary.playstyles':
+    '{count, plural, =0 {Nenhuma} one {# habilidade} other {# habilidades}}',
+  'create.player.summary.details':
+    '{count, plural, =0 {Nada preenchido} one {# informação} other {# informações}}',
   'create.player.lookAlike.title': 'Já tem alguém parecido no grupo',
   'create.player.lookAlike.confirm':
     'Confira se não é alguém que já está no grupo. Se for outra pessoa, toque em Adicionar de novo.',
