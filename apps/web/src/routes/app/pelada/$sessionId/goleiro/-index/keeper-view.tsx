@@ -50,9 +50,7 @@ export function KeeperView({
             ) : (
               <MyApplication call={call} application={application} />
             )}
-            {application.status === 'accepted' ? (
-              <OrganizerContact groupId={session.groupId} />
-            ) : null}
+            {application.status === 'accepted' ? <OrganizerContact callId={call.id} /> : null}
           </Card>
         ))}
         <Section title={intl.formatMessage({ id: 'hire.booked.title' })}>

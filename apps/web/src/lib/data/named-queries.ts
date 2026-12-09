@@ -40,7 +40,16 @@ const answeredFrom = {
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   invite: ['invites', 'groups', 'sessions', 'attendances', 'players'],
-  venueAgenda: ['sessions', 'competitions', 'matches', 'groups', 'bookings', 'memberships', 'clubs'],
+  keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances'],
+  venueAgenda: [
+    'sessions',
+    'competitions',
+    'matches',
+    'groups',
+    'bookings',
+    'memberships',
+    'clubs',
+  ],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom

@@ -154,7 +154,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
                     {row.application === undefined ? null : (
                       <MyApplication call={row.call} application={row.application} />
                     )}
-                    <OrganizerContact groupId={row.call.groupId} />
+                    <OrganizerContact callId={row.call.id} />
                   </OfferRow>
                 </li>
               ))}

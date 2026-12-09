@@ -3,11 +3,19 @@ import {
   displayName,
   type GroupId,
   type OpenCall,
+  type OpenCallId,
   type PlayerId,
 } from '@repo/domain'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useAllSessions, useContacts, useMemberships, useOpenCalls, usePlayers } from '@/lib/data'
+import {
+  useAllSessions,
+  useContacts,
+  useKeeperJob,
+  useMemberships,
+  useOpenCalls,
+  usePlayers,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { ContactLinks } from './contact-links'
 
@@ -77,7 +85,45 @@ export function OfferFacts({
 }
 
 /** How a booked player reaches who runs the group, as far as each organizer shares it. */
-export function OrganizerContact({ groupId }: { groupId: GroupId }) {
+/**
+ * Who runs the day, for someone hired through a pelada's call: every organizer
+ * by name, with what their own contact settings show this person (`keeperJob`).
+ */
+export function OrganizerContact({ callId }: { callId: OpenCallId }) {
+  const job = useKeeperJob(callId)
+  const organizers = job.state === 'booked' ? job.organizers : []
+  return (
+    <section className="flex flex-col gap-2" data-testid="organizer-contact">
+      <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+        <FormattedMessage id="hire.organizer.title" />
+      </h3>
+      {organizers.length === 0 ? (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="hire.organizer.none" />
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {organizers.map(({ name, contact }, index) => (
+            /* Names alone, no ids: two organizers may share a name, so the place is in the key. */
+            <li key={`${String(index)}:${name}`} className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold">{name}</span>
+              {contact.length === 0 ? (
+                <span className="text-sm text-text-muted">
+                  <FormattedMessage id="hire.organizer.noContact" />
+                </span>
+              ) : (
+                <ContactLinks links={contact} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** A championship team's organizers, from the lists: what a member of its group reads. */
+export function TeamOrganizerContact({ groupId }: { groupId: GroupId }) {
   const memberships = useMemberships(groupId)
   const players = usePlayers()
   const admins = useMemo(

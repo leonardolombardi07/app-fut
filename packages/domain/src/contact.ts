@@ -40,9 +40,11 @@ export const PlayerContact = z.object({
 export type PlayerContact = z.infer<typeof PlayerContact>
 
 /** One channel as someone may use it. */
-export type ContactLink =
-  | { channel: 'whatsapp' | 'phone'; value: PhoneDigits; href: string }
-  | { channel: 'instagram'; value: InstagramHandle; href: string }
+export const ContactLink = z.discriminatedUnion('channel', [
+  z.object({ channel: z.enum(['whatsapp', 'phone']), value: PhoneDigits, href: z.string() }),
+  z.object({ channel: z.literal('instagram'), value: InstagramHandle, href: z.string() }),
+])
+export type ContactLink = z.infer<typeof ContactLink>
 
 /** The country code assumed for a number typed without one. */
 const homeCountry = '55'
