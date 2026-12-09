@@ -92,9 +92,9 @@ function Discover({
   const intl = useIntl()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const world = useWorld()
   const standing = useViewerStanding(viewerId)
   const calls = useOpenCalls()
+  const world = useWorld(calls)
   const availabilities = useAvailabilities()
   const now = useNow()
 
@@ -164,7 +164,10 @@ function Discover({
       if (
         subject.kind === 'session' &&
         !mine &&
-        (playing.has(subject.session.id) || standing.standingIn(call.groupId) !== 'outsider')
+        (playing.has(subject.session.sessionId) ||
+          /* Their own answer in another group's pelada, which their lists do not hold. */
+          subject.session.askerIn ||
+          standing.standingIn(call.groupId) !== 'outsider')
       ) {
         continue
       }

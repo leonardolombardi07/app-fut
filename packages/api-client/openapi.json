@@ -77428,7 +77428,7 @@
         "tags": [
           "queries"
         ],
-        "description": "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
+        "description": "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come), how many are confirmed, and the group's record (peladas finished, people hired for them). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
         "requestBody": {
           "required": true,
           "content": {
@@ -77534,6 +77534,24 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "confirmed": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "groupDays": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "groupHired": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "askerIn": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -77544,7 +77562,11 @@
                               "status",
                               "venueId",
                               "playersPerTeam",
-                              "matchMinutes"
+                              "matchMinutes",
+                              "confirmed",
+                              "groupDays",
+                              "groupHired",
+                              "askerIn"
                             ],
                             "additionalProperties": false
                           }

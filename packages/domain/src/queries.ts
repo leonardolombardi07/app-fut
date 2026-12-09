@@ -490,7 +490,7 @@ export const queries = {
 
   callSessions: query({
     description:
-      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
+      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come), how many are confirmed, and the group's record (peladas finished, people hired for them). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
     input: z.object({
       callIds: z
         .array(OpenCallId)
@@ -513,6 +513,13 @@ export const queries = {
           matchMinutes: z.number().int().nullable(),
           /** Absent: no limit. */
           capacity: z.number().int().optional(),
+          /** How many are confirmed now: a count, never who. */
+          confirmed: z.number().int(),
+          /** The group's record on the app: peladas it finished, and keepers or players it hired for them. */
+          groupDays: z.number().int(),
+          groupHired: z.number().int(),
+          /** The person asking is in this pelada (they answered "in"): about them alone. */
+          askerIn: z.boolean(),
         }),
       ),
     }),

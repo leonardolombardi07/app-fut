@@ -7,7 +7,11 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { useContacts, usePlayers } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { ContactLinks } from '../../../../-shared/hiring/contact-links'
-import { OfferFacts, OrganizerContact } from '../../../../-shared/hiring/offer-facts'
+import {
+  OfferFacts,
+  OrganizerContact,
+  useHiringRecord,
+} from '../../../../-shared/hiring/offer-facts'
 import { MyApplication, OfferAnswer } from '../../../../-shared/hiring/offer-answer'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
@@ -29,6 +33,7 @@ export function KeeperView({
     call.applications.filter((row) => row.status === 'accepted').map((row) => row.playerId),
   )
   const contacts = useContacts(booked)
+  const record = useHiringRecord(session.groupId)
   const mine = calls.flatMap((call) => {
     const application = call.applications.find((row) => row.playerId === viewerId)
     return application === undefined ? [] : [{ call, application }]
@@ -39,7 +44,7 @@ export function KeeperView({
       <div className="flex min-w-0 flex-col gap-4">
         {mine.map(({ call, application }) => (
           <Card key={call.id} className="flex flex-col gap-4">
-            <OfferFacts call={call} session={session} />
+            <OfferFacts call={call} playersPerTeam={session.playersPerTeam} record={record} />
             {application.status === 'invited' ? (
               <OfferAnswer call={call} invited />
             ) : (

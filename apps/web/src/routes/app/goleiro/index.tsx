@@ -42,6 +42,8 @@ type Row = {
   call: SessionCall
   session: CallSession
   application: PlayerApplication | undefined
+  /** The keeper is in the calling group: its pelada page is theirs to open. */
+  member: boolean
 }
 
 /* A hired keeper often has no group of their own, so nothing here reads a home group. */
@@ -94,7 +96,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
       const session = byId.get(call.sessionId)
       if (session?.status !== 'scheduled' || session.startsAt <= at) return []
       const application = call.applications.find((row) => row.playerId === playerId)
-      return [{ call, session, application }]
+      return [{ call, session, application, member: mine.has(call.groupId) }]
     })
     rows.sort((a, b) => a.session.startsAt.localeCompare(b.session.startsAt))
     function status(row: Row) {
@@ -295,13 +297,24 @@ function OfferRow({
     <Card className="flex flex-col gap-3">
       {body}
       <div className="flex flex-wrap gap-2">
-        <Link
-          to="/app/pelada/$sessionId/goleiro"
-          params={{ sessionId: row.session.sessionId }}
-          className="text-sm font-semibold underline-offset-4 hover:underline"
-        >
-          <FormattedMessage id="hire.agenda.open" />
-        </Link>
+        {/* Outside the group, the offer is told in Descobrir: the pelada's page is its members'. */}
+        {row.member ? (
+          <Link
+            to="/app/pelada/$sessionId/goleiro"
+            params={{ sessionId: row.session.sessionId }}
+            className="text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            <FormattedMessage id="hire.agenda.open" />
+          </Link>
+        ) : (
+          <Link
+            to="/app/descobrir"
+            search={{ ver: row.call.id, papel: 'goleiro' }}
+            className="text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            <FormattedMessage id="hire.agenda.open" />
+          </Link>
+        )}
         {venue === undefined ? null : (
           <Link
             to="/app/campo/$venueId"

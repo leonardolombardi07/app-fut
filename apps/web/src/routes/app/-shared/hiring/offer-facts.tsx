@@ -4,7 +4,6 @@ import {
   type GroupId,
   type OpenCall,
   type PlayerId,
-  type Session,
 } from '@repo/domain'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -23,28 +22,42 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Never who plays, their ratings or the group's money. */
-export function OfferFacts({ call, session }: { call: SessionCall; session: Session }) {
-  const intl = useIntl()
-  const format = useFormat()
+/** The group's record on the app: peladas it finished, and the people it hired for them. */
+export type HiringRecord = { groupDays: number; groupHired: number }
+
+/** The record from the lists, for a member of the group (an outsider has it from `callSessions`). */
+export function useHiringRecord(groupId: GroupId): HiringRecord {
   const sessions = useAllSessions()
   const calls = useOpenCalls()
-  const record = useMemo(() => {
+  return useMemo(() => {
     const finished = new Set(
       sessions
-        .filter((row) => row.groupId === call.groupId && row.status === 'finished')
+        .filter((row) => row.groupId === groupId && row.status === 'finished')
         .map((row) => row.id),
     )
-    const hired = calls.reduce(
+    const groupHired = calls.reduce(
       (sum, row) =>
-        row.kind === 'session' && row.groupId === call.groupId && finished.has(row.sessionId)
+        row.kind === 'session' && row.groupId === groupId && finished.has(row.sessionId)
           ? sum + row.applications.filter((application) => application.status === 'accepted').length
           : sum,
       0,
     )
-    return { days: finished.size, hired }
-  }, [sessions, calls, call.groupId])
+    return { groupDays: finished.size, groupHired }
+  }, [sessions, calls, groupId])
+}
 
+/** Never who plays, their ratings or the group's money. */
+export function OfferFacts({
+  call,
+  playersPerTeam,
+  record,
+}: {
+  call: SessionCall
+  playersPerTeam: number
+  record: HiringRecord
+}) {
+  const intl = useIntl()
+  const format = useFormat()
   return (
     <dl data-testid="offer-facts">
       <Fact label={intl.formatMessage({ id: 'hire.facts.pays' })}>
@@ -55,10 +68,10 @@ export function OfferFacts({ call, session }: { call: SessionCall; session: Sess
         )}
       </Fact>
       <Fact label={intl.formatMessage({ id: 'hire.facts.format' })}>
-        <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
+        <FormattedMessage id="hub.size" values={{ size: playersPerTeam }} />
       </Fact>
-      <Fact label={intl.formatMessage({ id: 'hire.facts.groupDays' })}>{record.days}</Fact>
-      <Fact label={intl.formatMessage({ id: 'hire.facts.groupHired' })}>{record.hired}</Fact>
+      <Fact label={intl.formatMessage({ id: 'hire.facts.groupDays' })}>{record.groupDays}</Fact>
+      <Fact label={intl.formatMessage({ id: 'hire.facts.groupHired' })}>{record.groupHired}</Fact>
     </dl>
   )
 }
