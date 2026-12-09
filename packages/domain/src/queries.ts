@@ -1,5 +1,18 @@
 import { z } from 'zod'
-import { CompetitionId, GroupId, MatchId, PhotoId, PlayerId, SessionId } from './ids'
+import {
+  CompetitionId,
+  CourtId,
+  GroupId,
+  Instant,
+  MatchId,
+  OpenCallId,
+  PhotoId,
+  PlayerId,
+  SessionId,
+  VenueId,
+} from './ids'
+import { Slug } from './address'
+import { GroupColour, GroupIcon, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 
 /*
@@ -472,6 +485,89 @@ export const queries = {
           booked: z.number().int(),
         }),
       ),
+    }),
+  }),
+
+  callSessions: query({
+    description:
+      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
+    input: z.object({
+      callIds: z
+        .array(OpenCallId)
+        .min(1)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once'),
+    }),
+    output: z.object({
+      sessions: z.array(
+        z.object({
+          callId: OpenCallId,
+          sessionId: SessionId,
+          groupId: GroupId,
+          startsAt: Instant,
+          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          venueId: VenueId,
+          courtId: CourtId.optional(),
+          playersPerTeam: z.number().int(),
+          /** `null`: matches without a set length. */
+          matchMinutes: z.number().int().nullable(),
+          /** Absent: no limit. */
+          capacity: z.number().int().optional(),
+        }),
+      ),
+    }),
+  }),
+
+  venueAgenda: query({
+    description:
+      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that play there or appear in its agenda (name, look, usual times there), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
+    input: z.object({ venueId: VenueId }),
+    output: z.object({
+      sessions: z.array(
+        z.object({
+          sessionId: SessionId,
+          groupId: GroupId,
+          venueId: VenueId,
+          courtId: CourtId.optional(),
+          startsAt: Instant,
+          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          /** Only to the group's members and the venue's managers. */
+          name: z.string().optional(),
+        }),
+      ),
+      competitions: z.array(
+        z.object({
+          competitionId: CompetitionId,
+          groupId: GroupId.optional(),
+          name: z.string(),
+          slug: Slug.optional(),
+          status: z.enum(['running', 'finished']),
+          /** It uses this venue; else only a booking here names it. */
+          here: z.boolean(),
+        }),
+      ),
+      /** A championship game's span here, in milliseconds since the epoch. */
+      games: z.array(
+        z.object({
+          matchId: MatchId,
+          competitionId: CompetitionId,
+          courtId: CourtId.optional(),
+          start: z.number(),
+          end: z.number(),
+        }),
+      ),
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          icon: GroupIcon.optional(),
+          colour: GroupColour.optional(),
+          /** Its usual days at this venue. */
+          slots: z.array(UsualSlot),
+        }),
+      ),
+      /** Anything still points at the venue, so it cannot be deleted (`deleteVenue` refuses the same). */
+      inUse: z.boolean(),
     }),
   }),
 } as const

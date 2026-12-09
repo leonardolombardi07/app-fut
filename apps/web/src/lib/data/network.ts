@@ -1,4 +1,12 @@
-import { type GroupId, type NetworkFacts, type PlayerId } from '@repo/domain'
+import {
+  type GroupId,
+  type NetworkFacts,
+  type OpenCall,
+  type OpenCallId,
+  type PlayerId,
+  type QueryResult,
+  type SessionId,
+} from '@repo/domain'
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
@@ -24,7 +32,7 @@ export function useAvailabilities() {
   return useLiveQuery((q) => q.from({ row: collections().availabilities })).data
 }
 
-/** At most this many ids per question: the query's own limit. */
+/** At most this many ids per question: the queries' own limit. */
 const cardsPerQuestion = 100
 
 /**
@@ -52,5 +60,34 @@ export function useNetworkCards(playerIds: readonly PlayerId[]): Map<PlayerId, N
       }
     }
     return cards
+  }, [answers])
+}
+
+/** The pelada behind an open call, as someone outside its group may know it. */
+export type CallSession = QueryResult<'callSessions'>['sessions'][number]
+
+/**
+ * The peladas behind these calls, by session id, from every group: answered
+ * by the API (`callSessions`) with when, where and how only, since a list
+ * gives a reader only their own groups' peladas. Waits for its answer.
+ */
+export function useCallSessions(calls: readonly OpenCall[]): Map<SessionId, CallSession> {
+  const inputs = useMemo(() => {
+    const ids: OpenCallId[] = [
+      ...new Set(calls.flatMap((call) => (call.kind === 'session' ? [call.id] : []))),
+    ].sort()
+    const chunks: { callIds: OpenCallId[] }[] = []
+    for (let start = 0; start < ids.length; start += cardsPerQuestion) {
+      chunks.push({ callIds: ids.slice(start, start + cardsPerQuestion) })
+    }
+    return chunks
+  }, [calls])
+  const answers = useNamedQueries('callSessions', inputs)
+  return useMemo(() => {
+    const sessions = new Map<SessionId, CallSession>()
+    for (const answer of answers) {
+      for (const session of answer.sessions) sessions.set(session.sessionId, session)
+    }
+    return sessions
   }, [answers])
 }

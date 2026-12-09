@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useAllSessions, useMembershipsOf, useNetworkCards, useOpenCalls } from '@/lib/data'
+import { now, useCallSessions, useMembershipsOf, useNetworkCards, useOpenCalls } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { Section } from './screen'
@@ -15,7 +15,8 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()
   const calls = useOpenCalls()
-  const sessions = useAllSessions()
+  /* Calls come from every group: their peladas are read by query, not from the lists. */
+  const byId = useCallSessions(calls)
   const memberships = useMembershipsOf(playerId)
   const ids = useMemo(() => [playerId], [playerId])
   /* A minor has no network card: never offered work outside their groups. */
@@ -23,7 +24,6 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
 
   const summary = useMemo(() => {
     const at = now()
-    const byId = new Map(sessions.map((session) => [session.id, session]))
     const mine = new Set(memberships.map((row) => row.groupId))
     let offers = 0
     let invited = 0
@@ -50,7 +50,7 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
       }
     }
     return { offers, invited, waiting, next }
-  }, [calls, sessions, memberships, playerId])
+  }, [calls, byId, memberships, playerId])
 
   if (minor) return null
   const nothing =

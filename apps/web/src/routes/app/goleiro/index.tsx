@@ -4,7 +4,6 @@ import {
   type OpenCall,
   type PlayerApplication,
   type PlayerId,
-  type Session,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMemo, type ReactNode } from 'react'
@@ -12,7 +11,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  useAllSessions,
+  useCallSessions,
+  type CallSession,
   useGroups,
   useMembershipsOf,
   useNetworkCards,
@@ -38,7 +38,11 @@ export const Route = createFileRoute('/app/goleiro/')({
 })
 
 type SessionCall = Extract<OpenCall, { kind: 'session' }>
-type Row = { call: SessionCall; session: Session; application: PlayerApplication | undefined }
+type Row = {
+  call: SessionCall
+  session: CallSession
+  application: PlayerApplication | undefined
+}
 
 /* A hired keeper often has no group of their own, so nothing here reads a home group. */
 function KeeperScreen() {
@@ -75,7 +79,8 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()
   const calls = useOpenCalls()
-  const sessions = useAllSessions()
+  /* Calls come from every group: their peladas are read by query, not from the lists. */
+  const byId = useCallSessions(calls)
   const memberships = useMembershipsOf(playerId)
   const ids = useMemo(() => [playerId], [playerId])
   const card = useNetworkCards(ids).get(playerId)
@@ -83,7 +88,6 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
   const at = useNow()
 
   const { invited, offers, waiting, booked } = useMemo(() => {
-    const byId = new Map(sessions.map((session) => [session.id, session]))
     const mine = new Set(memberships.map((row) => row.groupId))
     const rows: Row[] = calls.flatMap((call) => {
       if (call.kind !== 'session' || !takesPrice(call)) return []
@@ -108,7 +112,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
       waiting: rows.filter((row) => status(row) === 'pending'),
       booked: rows.filter((row) => status(row) === 'accepted'),
     }
-  }, [calls, sessions, memberships, playerId, at])
+  }, [calls, byId, memberships, playerId, at])
 
   return (
     <Screen
@@ -293,7 +297,7 @@ function OfferRow({
       <div className="flex flex-wrap gap-2">
         <Link
           to="/app/pelada/$sessionId/goleiro"
-          params={{ sessionId: row.session.id }}
+          params={{ sessionId: row.session.sessionId }}
           className="text-sm font-semibold underline-offset-4 hover:underline"
         >
           <FormattedMessage id="hire.agenda.open" />

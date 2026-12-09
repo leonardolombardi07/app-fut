@@ -4,10 +4,8 @@ import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import {
   deleteVenue,
-  useAllSessions,
   useBookings,
-  useCompetitions,
-  useGroups,
+  useVenueAgenda,
   useVenueChanges,
   useViewer,
 } from '@/lib/data'
@@ -28,15 +26,10 @@ function Delete({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
-  const sessions = useAllSessions()
-  const groups = useGroups()
-  const competitions = useCompetitions()
+  /* Every group's use, not only the viewer's, by the rule `deleteVenue` refuses with. */
+  const agenda = useVenueAgenda(venue.id)
   const bookings = useBookings(venue.id)
-  const inUse =
-    sessions.some((row) => row.venueId === venue.id) ||
-    groups.some((row) => row.slots.some((slot) => slot.venueId === venue.id)) ||
-    competitions.some((row) => row.venueId === venue.id) ||
-    bookings.some(holdsCourt)
+  const inUse = agenda.inUse || bookings.some(holdsCourt)
 
   return (
     <>

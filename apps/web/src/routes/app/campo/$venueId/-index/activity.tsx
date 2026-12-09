@@ -1,11 +1,4 @@
-import {
-  competitionPlaces,
-  displayName,
-  placeList,
-  playsAt,
-  type Venue,
-  type VenueChangeKind,
-} from '@repo/domain'
+import { displayName, type Venue, type VenueChangeKind } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
@@ -13,7 +6,6 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import {
   useAllSessions,
-  useCompetitions,
   useGroups,
   useMembershipsOf,
   useNow,
@@ -26,11 +18,13 @@ import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { GroupMark } from '../../../-shared/group-mark'
 import { Section } from '../../../-shared/screen'
+import { type Agenda } from '../-shared/use-agenda'
 
 /** Name and days only: a venue page never shows a group's members or money. */
-export function WhoPlays({ venue }: { venue: Venue }) {
+export function WhoPlays({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const intl = useIntl()
-  const groups = useGroups().filter((group) => playsAt(group, venue.id))
+  /* Every group with usual days here, from the agenda: not only the viewer's own. */
+  const groups = [...agenda.groups.values()].filter((group) => group.slots.length > 0)
 
   return (
     <Section title={intl.formatMessage({ id: 'venue.groups' })}>
@@ -74,13 +68,12 @@ export function WhoPlays({ venue }: { venue: Venue }) {
 }
 
 /** Only the viewer's own groups' sessions, and the championships here, whose pages are public. */
-export function ComingUp({ venue }: { venue: Venue }) {
+export function ComingUp({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
   const memberships = useMembershipsOf(viewer.playerId)
   const sessions = useAllSessions()
-  const competitions = useCompetitions()
   const groups = useGroups()
   const mine = new Set(memberships.map((membership) => membership.groupId))
   const groupName = new Map(groups.map((group) => [group.id, group.name]))
@@ -96,10 +89,9 @@ export function ComingUp({ venue }: { venue: Venue }) {
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 5)
-  const running = competitions.filter(
-    (competition) =>
-      competition.status === 'running' &&
-      placeList(competitionPlaces(competition)).some((use) => use.venueId === venue.id),
+  /* The championships here, from every group: their pages are public. */
+  const running = [...agenda.competitions.values()].filter(
+    (competition) => competition.here && competition.status === 'running',
   )
 
   if (upcoming.length === 0 && running.length === 0) return null
