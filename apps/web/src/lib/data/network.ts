@@ -1,6 +1,7 @@
 import {
   type CallRole,
   type CompetitionId,
+  type DiscoverFeedItem,
   type GroupId,
   type NetworkFacts,
   type OpenCall,
@@ -154,4 +155,15 @@ export function useDiscoverFeed(filter: DiscoverFilter) {
     ...(filter.kind === undefined ? {} : { kind: filter.kind }),
     ...(filter.role === undefined ? {} : { role: filter.role }),
   })
+}
+
+/**
+ * One call as the feed shows it (`discoverFeed` by `callId`), if the feed
+ * offers it to the viewer or it invites them: what a panel opened by its
+ * address reads, without the list of every call. Waits for its answer.
+ */
+export function useDiscoverCall(callId: OpenCallId): DiscoverFeedItem | undefined {
+  const inputs = useMemo(() => [{ callId }], [callId])
+  const [answer] = useNamedQueries('discoverFeed', inputs)
+  return answer?.items[0]
 }

@@ -23,19 +23,28 @@ import {
 import { CallAction, Requirements } from './call-parts'
 import { Facts } from './post-card'
 import { ago, callWhere } from './words'
-import { decisionFor, labelsOf, type Subject, type Viewer } from './world'
+import { decisionFor, type CallLabels, type Viewer } from './world'
 import { competitionTeamName } from '@/lib/team-label'
 
 /* Never the group's roster, money or history. */
 export function CallDetails({
   call,
-  subject,
+  labels,
+  left,
+  session,
+  competition,
   viewer,
   now,
   manage,
 }: {
   call: OpenCall
-  subject: Subject
+  labels: CallLabels
+  /** Places not yet taken, when the call came without the others' answers. */
+  left?: number
+  /** From `callSessions`, on a call for a pelada. */
+  session: CallSession | undefined
+  /** From `callCompetitions`, on a call for a championship. */
+  competition: CallCompetition | undefined
   viewer: Viewer
   now: string
   /** The viewer answers this call: no ticks, and they can close it. */
@@ -44,7 +53,6 @@ export function CallDetails({
   const intl = useIntl()
   const format = useFormat()
   const decision = decisionFor(call, viewer)
-  const labels = labelsOf(subject)
   /* Once booked, the player needs to reach who runs the day. */
   const booked = call.applications.some(
     (row) => row.playerId === viewer.playerId && row.status === 'accepted',
@@ -53,9 +61,9 @@ export function CallDetails({
   return (
     <div className="flex flex-col gap-5" data-testid="call-details">
       <div className="flex items-center gap-3">
-        <Avatar initials={initials(subject.group.name)} shape="square" />
+        <Avatar initials={initials(labels.groupName)} shape="square" />
         <div className="min-w-0">
-          <p className="truncate font-semibold">{subject.group.name}</p>
+          <p className="truncate font-semibold">{labels.groupName}</p>
           <p className="truncate text-xs text-text-muted">
             <FormattedMessage id={`discover.kind.${call.kind}`} />
             {dot}
@@ -72,14 +80,10 @@ export function CallDetails({
       )}
       <Facts call={call} labels={labels} />
 
-      {subject.kind === 'session' ? <SessionFacts session={subject.session} /> : null}
-      {call.kind === 'session' && subject.kind === 'session' && takesPrice(call) ? (
+      {session === undefined ? null : <SessionFacts session={session} />}
+      {call.kind === 'session' && session !== undefined && takesPrice(call) ? (
         <Block title={intl.formatMessage({ id: 'hire.facts.title' })}>
-          <OfferFacts
-            call={call}
-            playersPerTeam={subject.session.playersPerTeam}
-            record={subject.session}
-          />
+          <OfferFacts call={call} playersPerTeam={session.playersPerTeam} record={session} />
         </Block>
       ) : null}
       {booked ? (
@@ -89,20 +93,20 @@ export function CallDetails({
           <TeamOrganizerContact groupId={call.groupId} />
         )
       ) : null}
-      {subject.kind === 'competitionTeam' ? (
-        <TeamFacts competition={subject.competition} teamId={subject.team.id} />
+      {call.kind === 'competitionTeam' && competition !== undefined ? (
+        <TeamFacts competition={competition} teamId={call.teamId} />
       ) : null}
-      {subject.kind === 'competitionEntry' ? (
-        <EntryFacts competition={subject.competition} />
+      {call.kind === 'competitionEntry' && competition !== undefined ? (
+        <EntryFacts competition={competition} />
       ) : null}
 
-      {subject.venue === undefined ? null : (
+      {labels.venue === undefined ? null : (
         <Link
           to="/app/campo/$venueId"
-          params={{ venueId: subject.venue.id }}
+          params={{ venueId: labels.venue.id }}
           className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >
-          <FormattedMessage id="discover.details.venue" values={{ venue: subject.venue.name }} />
+          <FormattedMessage id="discover.details.venue" values={{ venue: labels.venue.name }} />
         </Link>
       )}
 
@@ -113,7 +117,13 @@ export function CallDetails({
       {manage ? (
         <ManageCall call={call} />
       ) : (
-        <CallAction call={call} viewerId={viewer.playerId} decision={decision} place="panel" />
+        <CallAction
+          call={call}
+          viewerId={viewer.playerId}
+          decision={decision}
+          {...(left === undefined ? {} : { left })}
+          place="panel"
+        />
       )}
     </div>
   )

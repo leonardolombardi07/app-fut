@@ -21,6 +21,7 @@ import {
   type TeamLabel,
   type TrustProfile,
   type Venue,
+  type VenueId,
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
@@ -111,7 +112,7 @@ export function subjectOf(call: OpenCall, world: World): Subject | undefined {
  */
 export type CallLabels = {
   groupName: string
-  venue: { id: string; name: string; neighborhood: string } | undefined
+  venue: { id: VenueId; name: string; neighborhood: string } | undefined
   about:
     | { kind: 'session'; startsAt: Instant; playersPerTeam: number }
     | {

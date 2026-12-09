@@ -166,10 +166,7 @@ function ColumnRows<Item>({ scroller, ...props }: RowsProps<Item> & { scroller: 
  * the viewer's own post, the chips) changes height, so it is measured again
  * whenever the page around it does.
  */
-function useMargin(
-  list: RefObject<HTMLDivElement | null>,
-  scroller: HTMLElement | null,
-): number {
+function useMargin(list: RefObject<HTMLDivElement | null>, scroller: HTMLElement | null): number {
   const [margin, setMargin] = useState(0)
   useLayoutEffect(() => {
     const element = list.current

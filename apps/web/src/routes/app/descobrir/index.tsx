@@ -10,7 +10,7 @@ import {
   type TrustProfile,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,7 @@ import { Screen } from '../-shared/screen'
 import { SideView } from '../-shared/side-view'
 import { CallDetails } from './-index/call-details'
 import { Feed } from './-index/feed'
+import { FeedCallPanel } from './-index/feed-call-panel'
 import { Inbox, type InboxCall } from './-index/inbox'
 import { PlayerDetails, type Person } from './-index/player-details'
 import { callTitle } from './-index/words'
@@ -115,17 +116,15 @@ function Discover({
     [calls, standing.manages],
   )
   /*
-   * The feed reads its own pages (`Feed`); what is behind a call is asked for
-   * the calls the viewer answers and the one open in the panel only.
+   * Of the list of calls, only the viewer's own groups' are read here: the
+   * feed reads its pages (`Feed`) and a call it offers opens by id
+   * (`FeedCallPanel`).
    */
-  const panelCalls = useMemo(
-    () => [
-      ...managed,
-      ...calls.filter((call) => call.id === search.ver && !standing.manages.has(call.groupId)),
-    ],
-    [managed, calls, search.ver, standing.manages],
-  )
-  const world = useWorld(panelCalls)
+  const world = useWorld(managed)
+  const opened =
+    search.ver !== undefined && !managed.some((call) => call.id === search.ver)
+      ? search.ver
+      : undefined
   /* How the viewer's groups see the people asking: a guest there is held to the policy too. */
   const managedGroups = useMemo(() => [...standing.manages], [standing.manages])
   const groupMembers = useMembershipsIn(managedGroups)
@@ -230,7 +229,7 @@ function Discover({
 
   const panel = usePanel({
     search,
-    calls,
+    calls: managed,
     world,
     cards,
     posts,
@@ -290,7 +289,11 @@ function Discover({
           )}
         </Screen>
       </div>
-      {panel !== undefined && (split || sheetShown) ? (
+      {opened !== undefined && (split || sheetShown) ? (
+        <Suspense fallback={null}>
+          <FeedCallPanel callId={opened} viewer={viewer} now={now} onClose={closePanel} />
+        </Suspense>
+      ) : panel !== undefined && (split || sheetShown) ? (
         <SideView
           onClose={closePanel}
           title={panel.title}
@@ -330,6 +333,7 @@ function usePanel({
   onRemove,
 }: {
   search: z.infer<typeof Search>
+  /** The calls of groups the viewer answers for. */
   calls: readonly OpenCall[]
   world: ReturnType<typeof useWorld>
   cards: ReturnType<typeof useNetworkCards>
@@ -350,7 +354,9 @@ function usePanel({
       content: (
         <CallDetails
           call={call}
-          subject={subject}
+          labels={labelsOf(subject)}
+          session={subject.kind === 'session' ? subject.session : undefined}
+          competition={subject.kind === 'session' ? undefined : subject.competition}
           viewer={viewer}
           now={now}
           manage={viewer.manages.has(call.groupId)}

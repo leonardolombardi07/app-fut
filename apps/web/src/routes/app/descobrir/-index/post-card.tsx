@@ -124,7 +124,11 @@ export function Facts({ call, labels }: { call: OpenCall; labels: CallLabels }) 
     id: 'size',
     node: <FormattedMessage id="hub.size" values={{ size: about.playersPerTeam }} />,
   })
-  if (about.kind === 'competition' && about.entryFee !== undefined && call.kind === 'competitionEntry') {
+  if (
+    about.kind === 'competition' &&
+    about.entryFee !== undefined &&
+    call.kind === 'competitionEntry'
+  ) {
     facts.push({
       id: 'fee',
       node: (

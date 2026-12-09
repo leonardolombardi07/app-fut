@@ -711,11 +711,13 @@ export const queries = {
 
   discoverFeed: query({
     description:
-      "One page of the network feed the asker reads in Descobrir: open calls of other groups for a player, a goalkeeper or a team that the asker may answer, newest first (by when the call was opened, then by id), with only what a card shows (the group's and venue's names, when, how it is played, how many places are left, the asker's own answer). Calls of groups the asker runs, calls whose pelada or championship is over, a pelada of a group the asker is in or already plays, and a championship the asker plays in are left out. 'kind' and 'role' narrow it as the screen's chips do. Calls inviting the asker come apart, on the first page only (no cursor), unfiltered. Pass 'nextCursor' as 'cursor' for the next page; null: no more.",
+      "One page of the network feed the asker reads in Descobrir: open calls of other groups for a player, a goalkeeper or a team that the asker may answer, newest first (by when the call was opened, then by id), with only what a card shows (the group's and venue's names, when, how it is played, how many places are left, the asker's own answer; never who else answered). Calls of groups the asker runs, calls whose pelada or championship is over, a pelada of a group the asker is in or already plays, and a championship the asker plays in are left out (`offeredInFeed`). A minor gets the same calls and may answer none: the call's commands refuse them. 'kind' and 'role' narrow it as the screen's chips do. Calls inviting the asker come apart, on the first page only (no cursor), unfiltered. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'callId', it answers that one call in 'items' if the feed offers it to the asker or it invites them, else nothing; no cursor or filter with it.",
     input: z.object({
       kind: z.enum(['session', 'competition']).optional(),
       role: CallRole.optional(),
+      /** Opaque: as the last answer gave it, for the same 'kind' and 'role'. */
       cursor: z.string().min(1).max(200).optional(),
+      callId: OpenCallId.optional(),
       limit,
     }),
     output: z.object({

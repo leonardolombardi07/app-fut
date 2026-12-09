@@ -157,7 +157,12 @@ export function Feed({
               <p>
                 <FormattedMessage id="discover.more.failed" />
               </p>
-              <Button variant="secondary" size="sm" data-testid="feed-more-retry" onClick={feed.more}>
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid="feed-more-retry"
+                onClick={feed.more}
+              >
                 <FormattedMessage id="discover.more.retry" />
               </Button>
             </div>
