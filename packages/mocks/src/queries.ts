@@ -1,6 +1,7 @@
 import {
   agreedPrice,
   balances,
+  contactLookups,
   contactRelation,
   billingOf,
   can,
@@ -1222,48 +1223,22 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       .map((row) => row.playerId)
     const players = new Map(ctx.rows('players').map((player) => [player.id, player]))
     /*
-     * The rule is `contactRelation` over the rows as they are, as on every
-     * screen: a booking counts while its pelada is scheduled or being played,
-     * so this contact ends by itself when the pelada does.
+     * The rule is `contactRelation` over the rows as they are, built by
+     * `contactLookups` as the screens build it: a booking counts while its
+     * pelada is scheduled or being played, so this contact ends by itself
+     * when the pelada does.
      */
     const asked = new Set<PlayerId>([actor, ...organizerIds])
-    const ongoing = new Map(
-      ctx
-        .rows('sessions')
-        .filter((session) => session.status === 'scheduled' || session.status === 'live')
-        .map((session) => [session.id, session.groupId]),
-    )
-    const groups = new Map<PlayerId, Set<GroupId>>()
-    const booked = new Map<PlayerId, Set<GroupId>>()
-    function add(map: Map<PlayerId, Set<GroupId>>, playerId: PlayerId, groupId: GroupId) {
-      const set = map.get(playerId) ?? new Set<GroupId>()
-      set.add(groupId)
-      map.set(playerId, set)
-    }
-    for (const row of memberships)
-      if (asked.has(row.playerId)) add(groups, row.playerId, row.groupId)
-    for (const row of ctx.rows('attendances')) {
-      const groupId = ongoing.get(row.sessionId)
-      if (
-        asked.has(row.playerId) &&
-        row.booked !== undefined &&
-        row.answer === 'in' &&
-        groupId !== undefined
-      ) {
-        add(booked, row.playerId, groupId)
-      }
-    }
-    const none = new Set<GroupId>()
+    const lookups = contactLookups({
+      memberships: memberships.filter((row) => asked.has(row.playerId)),
+      attendances: ctx.rows('attendances').filter((row) => asked.has(row.playerId)),
+      sessions: ctx.rows('sessions'),
+    })
     const organizers = organizerIds.flatMap((id) => {
       const player = players.get(id)
       /* Nothing of a minor: not their name, not their contact. */
       if (player?.ageBand !== 'adult') return []
-      const relation = contactRelation({
-        viewerId: actor,
-        playerId: id,
-        groupsOf: (playerId) => groups.get(playerId) ?? none,
-        bookedWith: (playerId) => booked.get(playerId) ?? none,
-      })
+      const relation = contactRelation({ viewerId: actor, playerId: id, ...lookups })
       return [{ name: displayName(player), contact: visibleContact(player, relation) }]
     })
     return {
