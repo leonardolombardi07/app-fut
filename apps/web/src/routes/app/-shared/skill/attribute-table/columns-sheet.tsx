@@ -17,15 +17,7 @@ import {
   type Layout,
 } from './filters'
 
-function Section({
-  title,
-  help,
-  children,
-}: {
-  title: string
-  help?: string
-  children: ReactNode
-}) {
+function Section({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col">
       {/* The "?" inside the legend: a fieldset's legend must be its first child. */}

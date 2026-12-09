@@ -36,7 +36,10 @@ export function AccessTab({ group, can }: { group: Group; can: Can }) {
         <EntryPolicyEditor group={group} editable={can('policy.edit')} />
       </Section>
 
-      <Section title={intl.formatMessage({ id: 'settings.invites.title' })} help={intl.formatMessage({ id: 'settings.invites.description' })}>
+      <Section
+        title={intl.formatMessage({ id: 'settings.invites.title' })}
+        help={intl.formatMessage({ id: 'settings.invites.description' })}
+      >
         {managesSessions ? (
           <Invites group={group} />
         ) : (

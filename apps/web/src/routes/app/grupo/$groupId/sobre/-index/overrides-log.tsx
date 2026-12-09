@@ -13,7 +13,10 @@ export function OverridesLog({ groupId }: { groupId: GroupId }) {
   const newestFirst = [...overrides].sort((a, b) => b.at.localeCompare(a.at))
 
   return (
-    <Section title={intl.formatMessage({ id: 'settings.overrides.title' })} help={intl.formatMessage({ id: 'settings.overrides.description' })}>
+    <Section
+      title={intl.formatMessage({ id: 'settings.overrides.title' })}
+      help={intl.formatMessage({ id: 'settings.overrides.description' })}
+    >
       {newestFirst.length === 0 ? (
         <p className="text-sm font-semibold">
           <FormattedMessage id="settings.overrides.empty" />

@@ -100,8 +100,10 @@ export function Claims({
   if (claimable.length === 0 && open.length === 0) return null
 
   return (
-    <Section title={intl.formatMessage({ id: 'claims.title' })} help={intl.formatMessage({ id: 'claims.hint' })}>
-
+    <Section
+      title={intl.formatMessage({ id: 'claims.title' })}
+      help={intl.formatMessage({ id: 'claims.hint' })}
+    >
       {open.length === 0 ? null : (
         <ul className="divide-y divide-border" data-testid="claims-open">
           {open.map((claim) => {
