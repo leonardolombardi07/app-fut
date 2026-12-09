@@ -99,14 +99,14 @@ export function dayAt(
 }
 
 /**
- * The same day at another place: a court of the old venue never goes with it.
- * The group's own team size stays unless another is given (`undefined` there
- * is the court's own).
+ * The same day at a place, with a team size: a court of the old venue never
+ * goes with it. `undefined` is the court's own number. Always passed, never
+ * defaulted, so turning the group's number off cannot bring the old one back.
  */
 export function placed(
   day: DayDraft,
   place: { venueId: VenueId; courtId?: CourtId },
-  playersPerTeam: TeamSize | undefined = day.playersPerTeam,
+  playersPerTeam: TeamSize | undefined,
 ): DayDraft {
   return {
     id: day.id,
