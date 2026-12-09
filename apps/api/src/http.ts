@@ -303,7 +303,28 @@ async function answer(request: Request): Promise<Response> {
         function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
           return visibleTo(reader, db, name, visibleRows(db, name))
         }
-        return { status: 200, body: { rows: rowsOf(first) } }
+        const own = rowsOf(first)
+        /*
+         * Who is a visitor: on a public championship's page (`/c/$address`),
+         * someone signed in also reads what a signed-out visitor reads there,
+         * on top of their own rows, never instead of them (their own groups
+         * stay whole when they go on into the app). Their own copy of a row
+         * wins: the visitor's is stripped. The rules in `scope.ts` are not
+         * touched.
+         */
+        const address = request.headers.get(publicCompetitionHeader)
+        if (address === null || !isPublicResource(first)) {
+          return { status: 200, body: { rows: own } }
+        }
+        function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+          return visibleRows(db, name)
+        }
+        const held = new Set<string>(own.map(idOf))
+        const added = publicRows(visible, address, first).filter(
+          (row) => !held.has(idOf(row)),
+        )
+        note({ reader: `member:${String(reader.groups.size)}+visitor` })
+        return { status: 200, body: { rows: [...own, ...added] } }
       })
       return toResponse(result, { [changeSeqHeader]: String(seq) })
     }
@@ -324,6 +345,13 @@ async function answer(request: Request): Promise<Response> {
   }
 
   return refusal(404, 'notFound', 'No such path')
+}
+
+/** A row's id; every row the visitor path gives has one. */
+function idOf(row: unknown): string {
+  return typeof row === 'object' && row !== null && 'id' in row && typeof row.id === 'string'
+    ? row.id
+    : ''
 }
 
 async function answerSafely(request: Request): Promise<Response> {
