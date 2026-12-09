@@ -467,6 +467,25 @@ function SegmentedDemo({ media = false }: { media?: boolean }) {
   )
 }
 
+/** Wider labels than the column: they shrink and wrap inside the pill. */
+function NarrowSegmentedDemo() {
+  const [value, setValue] = useState<'me' | 'groups' | 'network'>('groups')
+  return (
+    <div className="w-64">
+      <Segmented
+        label="Quem vê"
+        value={value}
+        onValueChange={setValue}
+        options={[
+          { value: 'me', label: 'Só eu' },
+          { value: 'groups', label: 'Quem joga comigo' },
+          { value: 'network', label: 'Toda a rede' },
+        ]}
+      />
+    </div>
+  )
+}
+
 function FieldControlsDemo({
   control,
   disabled = false,
@@ -1699,6 +1718,7 @@ export const catalog: CatalogEntry[] = [
         name: 'disabled, help still opens',
         render: () => <FieldControlsDemo control="segmented" disabled />,
       },
+      { name: 'labels that do not fit, wrapped', render: () => <NarrowSegmentedDemo /> },
     ],
   },
   {
