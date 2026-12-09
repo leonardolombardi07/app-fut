@@ -2,71 +2,59 @@ import { Check, CircleAlert } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/cn'
-import { partSet, type GroupDraft } from './draft'
-import { stepById, stepIds, type StepId } from './steps'
-
-/** Where a step stands: the first is ready or missing something, the others set or left as they come. */
-function stateOf(
-  draft: GroupDraft,
-  step: StepId,
-  ready: boolean,
-): 'ready' | 'missing' | 'set' | 'default' {
-  if (step === 'basico') return ready ? 'ready' : 'missing'
-  return partSet(draft, step) ? 'set' : 'default'
-}
+import { type Step, type StepState } from './step'
 
 const stateLabel = {
-  ready: 'newGroup.step.ready',
-  missing: 'newGroup.step.required',
-  set: 'newGroup.step.set',
-  default: 'newGroup.step.default',
+  ready: 'steps.state.ready',
+  required: 'steps.state.required',
+  set: 'steps.state.set',
+  default: 'steps.state.default',
 } as const
 
 /**
  * Every step, each one a way to it: the flow is a guide, not a corridor. A
  * column beside the form where there is room; a row of chips that scrolls
- * sideways on a phone.
+ * sideways on a phone, bleeding into the padding of what holds it (`bleed`).
  */
-export function StepsNav({
-  draft,
+export function StepsNav<Id extends string>({
+  steps,
   current,
-  ready,
   showError,
   onGo,
   layout,
+  bleed,
+  testId,
 }: {
-  draft: GroupDraft
-  current: StepId
-  /** The first step has what a group needs. */
-  ready: boolean
+  steps: readonly Step<Id>[]
+  current: Id
   showError: boolean
-  onGo: (step: StepId) => void
+  onGo: (step: Id) => void
   layout: 'column' | 'row'
+  /** The row's classes that cancel and restore its holder's side padding. */
+  bleed: string
+  testId: string
 }) {
   const intl = useIntl()
 
   return (
-    <nav aria-label={intl.formatMessage({ id: 'newGroup.steps' })}>
+    <nav aria-label={intl.formatMessage({ id: 'steps.nav' })}>
       <ol
         className={cn(
-          layout === 'column'
-            ? 'flex flex-col gap-1'
-            : '-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 @2xl/screen:-mx-8 @2xl/screen:px-8',
+          layout === 'column' ? 'flex flex-col gap-1' : 'flex snap-x gap-2 overflow-x-auto pb-1',
+          layout === 'row' && bleed,
         )}
       >
-        {stepIds.map((step, index) => {
-          const { label, icon: Icon } = stepById[step]
-          const state = stateOf(draft, step, ready)
-          const here = step === current
-          const alert = state === 'missing' && showError
+        {steps.map(({ id, label, icon: Icon, state }, index) => {
+          const here = id === current
+          const alert = alerting(state, showError)
           return (
-            <li key={step} className={layout === 'row' ? 'shrink-0 snap-start' : undefined}>
+            <li key={id} className={layout === 'row' ? 'shrink-0 snap-start' : undefined}>
               <button
                 type="button"
                 aria-current={here ? 'step' : undefined}
-                data-testid={`new-group-step-${step}`}
+                data-testid={`${testId}-step-${id}`}
                 onClick={() => {
-                  onGo(step)
+                  onGo(id)
                 }}
                 className={
                   layout === 'column'
@@ -100,11 +88,11 @@ export function StepsNav({
                   <span className={layout === 'column' ? 'block font-semibold' : undefined}>
                     <span className="sr-only">
                       <FormattedMessage
-                        id="newGroup.step.of"
-                        values={{ step: index + 1, count: stepIds.length }}
+                        id="steps.of"
+                        values={{ step: index + 1, count: steps.length }}
                       />
                     </span>
-                    <FormattedMessage id={label} />
+                    {label}
                   </span>
                   {/* The state reads in the column; in a chip only a screen reader needs it. */}
                   <span
@@ -123,4 +111,9 @@ export function StepsNav({
       </ol>
     </nav>
   )
+}
+
+/** A required step still empty turns red once the person has tried to finish. */
+function alerting(state: StepState, showError: boolean): boolean {
+  return state === 'required' && showError
 }
