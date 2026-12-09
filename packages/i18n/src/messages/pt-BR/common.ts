@@ -114,6 +114,8 @@ export const common = {
   'landing.open': 'Abrir meu grupo',
   'landing.invite': 'Ver um convite',
   'landing.dev': 'Índice de telas',
+  /** The link to `/privacidade`, wherever the app shows its name: the entry page, sign-in, Voce. */
+  'nav.privacy': 'Política de privacidade',
 
   'you.title': 'Você',
   'you.week.title': 'Sua semana',

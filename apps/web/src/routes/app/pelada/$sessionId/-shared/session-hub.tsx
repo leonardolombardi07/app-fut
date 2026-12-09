@@ -11,7 +11,7 @@ import {
   Settings,
   Shield,
 } from 'lucide-react'
-import { Suspense, useState, type ComponentType, type ReactNode } from 'react'
+import { Suspense, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -26,6 +26,7 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
 import { HubBar, chipIconClass, hubIconClass } from '../../../-shared/hub-bar'
+import { foldAttribute } from '../../../-shared/hub-fold'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
@@ -51,6 +52,30 @@ function revealInStrip(element: HTMLElement | null): void {
 
 /** The header's icons: a finger's 44px on a phone, one smaller size from there up. */
 const tool = 'sm:size-9 [&>svg]:size-4.5'
+
+/*
+ * The tools fold by the room the title block gets (the `title` container),
+ * not by the hub's: on a wide hub the block shares its row with the areas.
+ * The title keeps about 12rem; the rest goes to the tools, which fold into
+ * "..." in the reverse of what matters most (who comes, sharing, settings,
+ * then the level, the review and the places, which the facts line names).
+ * "..." is as wide as an icon, so the first step folds two. A phone keeps
+ * sharing and "..." only: its icons are a finger's 44px, and the title needs
+ * the room more. Literal classes, for Tailwind.
+ */
+const shownFrom = {
+  places: 'hidden sm:@md/title:flex',
+  review: 'hidden sm:@md/title:flex',
+  level: 'hidden sm:@sm/title:flex',
+  settings: 'hidden sm:@xs/title:flex',
+  participants: 'hidden sm:@2xs/title:flex',
+} as const
+
+/** "..." shows while anything this person has is folded. */
+function moreUntil(organizer: boolean, level: boolean): string {
+  if (organizer) return cn(tool, 'sm:@md/title:hidden')
+  return cn(tool, level ? 'sm:@sm/title:hidden' : 'sm:@2xs/title:hidden')
+}
 
 export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'recap' | 'media' | 'ledger'
 
@@ -148,6 +173,7 @@ export function SessionHub({
     section: 'general',
   })
   const access = useSessionAccess(session)
+  const toolsRef = useRef<HTMLDivElement>(null)
   const organizer = can('session.manage')
   const manages = organizer && session.status !== 'cancelled'
   const shownTabs = tabs.filter(
@@ -171,8 +197,8 @@ export function SessionHub({
   )
   const until =
     session.endsAt === undefined ? null : (
-      /* The end gives way on a narrow hub: the line must leave the icons their room. */
-      <span className="@max-lg/hub:hidden">
+      /* The end gives way on a narrow title block: the line must leave the place its room. */
+      <span className="@max-md/title:hidden">
         {dot}
         <FormattedMessage id="hub.until" values={{ time: format.time(session.endsAt) }} />
       </span>
@@ -184,8 +210,13 @@ export function SessionHub({
       {/* The same plain header in every group: the group's colour is on its mark. */}
       <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
-          <div className="flex w-full flex-col md:gap-1 md:pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
-            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
+          {/*
+            The title and the areas share one row only once both fit whole:
+            the areas need about 52rem, the title block keeps 32rem (`--container-8xl`). Below
+            that the areas take a row of their own, whole, under the title.
+          */}
+          <div className="flex w-full flex-col md:gap-1 md:pb-2 @8xl/hub:flex-row @8xl/hub:items-center @8xl/hub:gap-6 @8xl/hub:py-2 @8xl/hub:pr-8">
+            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8 @8xl/hub:min-w-lg">
               {/* A page reached from an area (hiring a goalkeeper) goes back to it; an area leaves the pelada. */}
               {tab === null ? (
                 <BackLink to="/app/pelada/$sessionId" params={{ sessionId: session.id }} />
@@ -202,7 +233,7 @@ export function SessionHub({
               )}
               {/* A phone keeps the room for the title. */}
               {group ? <GroupMark group={group} className="@max-lg/hub:hidden" /> : null}
-              <div className="hub-title min-w-0 flex-1">
+              <div className="hub-title @container/title min-w-0 flex-1">
                 <h1
                   className={cn(
                     'col-start-1 row-start-1 min-w-0 font-display text-xl leading-tight uppercase @lg/hub:text-2xl',
@@ -227,38 +258,45 @@ export function SessionHub({
                     ))}
                 </h1>
                 {/*
-                  On a narrow hub all but sharing fold into "..." and sit at the
-                  row's end, touching, so they read as one group.
+                  The tools sit at the row's end, touching, so they read as one
+                  group; what has no room folds into "..." (`shownFrom`).
                 */}
                 <div
-                  className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
+                  ref={toolsRef}
+                  className="col-start-3 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:gap-0.5"
                   data-testid="hub-tools"
                 >
                   <ShareSession session={session} />
                   {/* A called-off day keeps its cog: deleting it is in there. */}
                   {organizer ? (
-                    <IconButton
-                      label={intl.formatMessage({ id: 'rules.title' })}
-                      data-testid="session-rules"
-                      className={cn(tool, '@max-lg/hub:hidden')}
-                      {...settingsSheet.intent}
-                      onClick={() => {
-                        openSettings('general')
-                      }}
-                    >
-                      <Settings aria-hidden="true" />
-                    </IconButton>
+                    <span {...foldAttribute('settings')} className={shownFrom.settings}>
+                      <IconButton
+                        label={intl.formatMessage({ id: 'rules.title' })}
+                        data-testid="session-rules"
+                        className={tool}
+                        {...settingsSheet.intent}
+                        onClick={() => {
+                          openSettings('general')
+                        }}
+                      >
+                        <Settings aria-hidden="true" />
+                      </IconButton>
+                    </span>
+                  ) : null}
+                  {organizer ? (
+                    <span {...foldAttribute('review')} className={shownFrom.review}>
+                      <SessionReview session={session} className={tool} />
+                    </span>
                   ) : null}
                   {/* Someone from outside keeps who comes in sight: they have nothing else to fold. */}
-                  <div
-                    className={cn(
-                      'flex items-center gap-0.5',
-                      (organizer || access === 'member') && '@max-lg/hub:hidden',
-                    )}
+                  <span
+                    {...foldAttribute('participants')}
+                    className={organizer || access === 'member' ? shownFrom.participants : 'flex'}
                   >
-                    {organizer ? <SessionReview session={session} className={tool} /> : null}
                     <ParticipantsButton session={session} />
-                    {manages ? (
+                  </span>
+                  {manages ? (
+                    <span {...foldAttribute('places')} className={shownFrom.places}>
                       <PlacesButton
                         target={{ kind: 'session', session }}
                         open={{
@@ -268,11 +306,13 @@ export function SessionHub({
                           onIntent: settingsSheet.preload,
                         }}
                       />
-                    ) : null}
-                    {squad !== undefined && access === 'member' ? (
+                    </span>
+                  ) : null}
+                  {squad !== undefined && access === 'member' ? (
+                    <span {...foldAttribute('level')} className={shownFrom.level}>
                       <SessionLevel squad={squad} />
-                    ) : null}
-                  </div>
+                    </span>
+                  ) : null}
                   {organizer || access === 'member' ? (
                     <MoreTools
                       session={session}
@@ -280,7 +320,8 @@ export function SessionHub({
                       manages={manages}
                       squad={squad}
                       member={access === 'member'}
-                      className="@lg/hub:hidden"
+                      tools={toolsRef}
+                      className={moreUntil(organizer, squad !== undefined && access === 'member')}
                       onSettings={() => {
                         openSettings('general')
                       }}
@@ -299,9 +340,12 @@ export function SessionHub({
                     {actions}
                   </div>
                 )}
-                {/* One line: where it does not fit, the places give way (their full list is a tap away). */}
+                {/*
+                  One line under the title and the tools, the whole width: where
+                  it does not fit, the places give way (their full list is a tap away).
+                */}
                 <div
-                  className="col-start-1 row-start-2 flex min-h-5 min-w-0 items-center text-xs text-text-muted @lg/hub:col-span-3"
+                  className="col-span-3 col-start-1 row-start-2 flex min-h-5 min-w-0 items-center text-xs text-text-muted"
                   data-testid="hub-facts"
                 >
                   {/* Once the day started, where it stands leads: the overview does not repeat it. */}
@@ -321,7 +365,7 @@ export function SessionHub({
                       </span>
                     </Badge>
                   )}
-                  {/* A named day still says when it is; its date is then the way to change it. */}
+                  {/* A named day still says when it is, whole; its date is then the way to change it. */}
                   {session.name === undefined ? (
                     <span className="shrink-0">
                       {session.endsAt === undefined ? (
@@ -345,13 +389,13 @@ export function SessionHub({
                         openSettings('times')
                       }}
                       onIntent={settingsSheet.preload}
-                      className="@lg/hub:shrink-0"
+                      className="shrink-0"
                     >
                       {when}
                       {until}
                     </TimesTrigger>
                   ) : (
-                    <span className="min-w-0 truncate @lg/hub:shrink-0">
+                    <span className="shrink-0">
                       {when}
                       {until}
                     </span>
@@ -376,7 +420,7 @@ export function SessionHub({
             */}
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
-              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex @2xl/hub:px-8 @6xl/hub:px-0"
+              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex @2xl/hub:px-8 @8xl/hub:px-0"
             >
               {shownTabs.map((item) => (
                 <Link

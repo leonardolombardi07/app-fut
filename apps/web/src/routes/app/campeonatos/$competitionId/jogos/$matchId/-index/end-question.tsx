@@ -1,9 +1,10 @@
-import { scoreOf, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
+import { deciderOf, scoreOf, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { finishMatch } from '@/lib/data'
+import { scoreText } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 
 /**
@@ -29,21 +30,34 @@ export function EndQuestion({
   const teamName = useTeamName()
   const [ending, setEnding] = useState(false)
   const score = scoreOf(match, events)
+  /* Ended from a decided shoot-out: the question names who won it, as the board did. */
+  const standing = deciderOf(match, events)
+  const shootout = standing?.kind === 'shootout' ? standing : undefined
+  const names = {
+    home: teamName(home),
+    homeScore: score.home,
+    awayScore: score.away,
+    away: teamName(away),
+  }
   return (
     <Sheet
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'game.page.end.title' })}
-      description={intl.formatMessage(
-        { id: 'game.page.end.description' },
-        {
-          home: teamName(home),
-          homeScore: score.home,
-          awayScore: score.away,
-          away: teamName(away),
-        },
-      )}
+      description={
+        shootout?.winner !== undefined && shootout.score !== null
+          ? intl.formatMessage(
+              { id: 'game.page.end.description.shootout' },
+              {
+                ...names,
+                team: teamName(shootout.winner === 'home' ? home : away),
+                style: shootout.style,
+                score: scoreText(shootout.score),
+              },
+            )
+          : intl.formatMessage({ id: 'game.page.end.description' }, names)
+      }
       testId="game-end-dialog"
       footer={
         <div className="flex flex-col gap-2">

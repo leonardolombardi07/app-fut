@@ -31,6 +31,14 @@ function Landing() {
         {/* Seeded data and the screen index exist only in the prototype. */}
         {prototypeEnabled ? <PrototypeLinks /> : null}
       </div>
+      {/* The home page names the policy: Google's review of the sign-in client asks for it. */}
+      <Link
+        to="/privacidade"
+        data-testid="landing-privacy"
+        className="self-start text-sm text-text-muted underline underline-offset-4 hover:text-text"
+      >
+        <FormattedMessage id="nav.privacy" />
+      </Link>
     </main>
   )
 }

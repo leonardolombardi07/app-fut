@@ -85,11 +85,17 @@ export const matchPlay = {
   'game.page.start': 'Começar jogo',
   'game.page.start.help':
     'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e a assistência, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
+  'game.page.start.undated.title': 'Começar sem data marcada?',
+  'game.page.start.undated.description':
+    'Este jogo não tem data marcada. Começando agora, ele conta pelo dia e pela hora em que começar e segue sem data marcada.',
+  'game.page.start.undated.confirm': 'Começar agora',
   'game.page.scoreOnly': 'Só o placar',
   'game.page.scoreOnly.save': 'Salvar placar',
   'game.page.end.title': 'Encerrar o jogo?',
   'game.page.end.description':
     '{home} {homeScore} x {awayScore} {away}. O placar passa a contar na classificação e o jogo não volta a ficar ao vivo. Os lances ainda podem ser corrigidos depois.',
+  'game.page.end.description.shootout':
+    '{home} {homeScore} x {awayScore} {away}, e {team} venceu {style, select, running {no shoot-out} other {nos pênaltis}} por {score}. O resultado passa a contar na classificação e o jogo não volta a ficar ao vivo. Os lances ainda podem ser corrigidos depois.',
   'game.page.end.confirm': 'Encerrar jogo',
   'game.page.end.keep': 'Continuar jogando',
   'game.page.missing.title': 'Complete o jogo',
