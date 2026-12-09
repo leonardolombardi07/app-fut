@@ -43,6 +43,7 @@ export * from './ready'
 export { resetMockData } from './backend'
 export { newId, now, useNow } from './clock'
 export { prototypeEnabled } from './prototype'
+export { useVisitorRowsLeaveWithPage } from './public-page'
 export {
   abandonGame,
   addGame,

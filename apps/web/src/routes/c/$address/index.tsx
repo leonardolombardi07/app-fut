@@ -22,7 +22,13 @@ import { settledTies } from '@/lib/competition/tie-of'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
-import { DataGate, useCompetitionAt, usePlayers, useVenues } from '@/lib/data'
+import {
+  DataGate,
+  useCompetitionAt,
+  usePlayers,
+  useVenues,
+  useVisitorRowsLeaveWithPage,
+} from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { pageHead } from '@/lib/head'
@@ -68,6 +74,7 @@ export const Route = createFileRoute('/c/$address/')({
 })
 
 function GatedCompetition() {
+  useVisitorRowsLeaveWithPage()
   return (
     <DataGate>
       <PublicCompetition />
