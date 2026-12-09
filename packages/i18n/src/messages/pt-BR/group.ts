@@ -382,7 +382,7 @@ export const group = {
     'O nome curto aparece onde o nome inteiro não cabe. O avatar é uma imagem ou um ícone, e a cor pinta o símbolo do grupo. Tudo muda depois, em Sobre o grupo.',
   'newGroup.days': 'Dias de pelada',
   'newGroup.days.help':
-    'Os dias e horários em que o grupo costuma jogar, cada um com seu local, duração e jogadores por time. O principal é o ponto de partida de cada pelada nova, e cada pelada ainda pode mudar dia, hora e local.',
+    'Os dias e horários em que o grupo costuma jogar, cada um com seu local, duração e jogadores por time. Valem para toda pelada nova, que começa pelo principal; cada pelada pode mudar os seus.',
   'newGroup.days.empty': 'Escolha o local na primeira etapa para marcar o primeiro dia.',
   'newGroup.days.add': 'Adicionar dia',
   'newGroup.days.remove': 'Remover {day}',
@@ -480,8 +480,9 @@ export const group = {
   'group.overview.fees.hint': 'Vale para as próximas cobranças. O que já foi cobrado não muda.',
   'group.overview.editEntry': 'Mudar regras',
   'group.slots.title': 'Dias de pelada',
+  'group.default': 'Padrão do grupo',
   'group.slots.hint':
-    'São os dias em que o grupo costuma jogar. O principal é o ponto de partida de cada pelada nova, e cada pelada pode ser diferente: dia, horário, duração, local, campo e jogadores por time.',
+    'São os dias em que o grupo costuma jogar, e valem para toda pelada nova: ela começa pelo principal. Cada pelada pode mudar os seus: dia, horário, duração, local, campo e jogadores por time.',
   'group.slot.add': 'Adicionar dia',
   'group.slot.addSubmit': 'Adicionar',
   'group.slot.edit': 'Editar dia',

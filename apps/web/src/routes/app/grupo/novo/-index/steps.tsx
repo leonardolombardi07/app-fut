@@ -20,6 +20,7 @@ import { AddOrganizer } from '../../-shared/add-organizer'
 import { AvatarChoice, type AvatarKind } from '../../-shared/avatar-choice'
 import { EntryPolicyFields } from '../../-shared/entry-policy-fields'
 import { FeeField, fees } from '../../-shared/fee-field'
+import { GroupDefaultMark } from '../../-shared/group-default-mark'
 import { GroupColourPicker, IconPicker } from '../../-shared/look-pickers'
 import { ShortNameField } from '../../-shared/short-name-field'
 import { DayFields, DaysList, maxDays } from './days-field'
@@ -184,6 +185,7 @@ export function DaysStep({ draft, onChange, venues, showError, disabled, onNewVe
     <Section
       title={intl.formatMessage({ id: 'newGroup.days' })}
       help={intl.formatMessage({ id: 'newGroup.days.help' })}
+      mark={<GroupDefaultMark />}
     >
       {draft.days.length === 0 ? (
         <Card>
@@ -219,6 +221,7 @@ export function RotationStep({ draft, onChange, disabled }: StepProps) {
     <Section
       title={intl.formatMessage({ id: 'rotation.title' })}
       help={intl.formatMessage({ id: 'rotation.about.text' })}
+      mark={<GroupDefaultMark />}
     >
       <Card>
         <RotationRulesFields
