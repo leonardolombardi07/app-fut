@@ -29,14 +29,14 @@ export function AccessTab({ group, can }: { group: Group; can: Can }) {
 
   return (
     <div className="grid grid-cols-1 gap-6 @4xl/screen:grid-cols-2 @4xl/screen:items-start @4xl/screen:gap-x-10">
-      <Section title={intl.formatMessage({ id: 'settings.entry.title' })}>
+      <Section
+        title={intl.formatMessage({ id: 'settings.entry.title' })}
+        help={intl.formatMessage({ id: 'settings.entry.description' })}
+      >
         <EntryPolicyEditor group={group} editable={can('policy.edit')} />
       </Section>
 
-      <Section title={intl.formatMessage({ id: 'settings.invites.title' })}>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="settings.invites.description" />
-        </p>
+      <Section title={intl.formatMessage({ id: 'settings.invites.title' })} help={intl.formatMessage({ id: 'settings.invites.description' })}>
         {managesSessions ? (
           <Invites group={group} />
         ) : (

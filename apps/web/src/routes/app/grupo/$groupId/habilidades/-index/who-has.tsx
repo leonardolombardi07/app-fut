@@ -1,6 +1,6 @@
 import { displayName, type Player } from '@repo/domain'
 import { CircleHelp } from 'lucide-react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { Tooltip } from '@/components/ui/tooltip'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
@@ -19,14 +19,11 @@ export function WhoHas({
   const intl = useIntl()
   return (
     <Card className="flex flex-col gap-3 p-0" data-testid="abilities-by-player">
-      <p className="px-4 pt-4 text-sm text-text-muted">
-        <FormattedMessage id="abilities.byPlayer.hint" />
-      </p>
       <ul className="flex max-h-120 flex-col overflow-y-auto pb-2 scroll-thin">
         {byPlayer.map(({ player, cards }) => (
           <li
             key={player.id}
-            className="flex min-h-12 items-center gap-3 border-t border-border px-4 py-1.5"
+            className="flex min-h-12 items-center gap-3 border-t border-border px-4 py-1.5 first:border-t-0"
           >
             <PlayerLink playerId={player.id} redundant className="shrink-0 rounded-full">
               <PlayerAvatar player={player} size="sm" zoomable={false} />

@@ -82,9 +82,6 @@ export function EntryPolicyFields({
   const active = activeToggles(value)
   return (
     <>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="settings.entry.description" />
-      </p>
       <Card className="divide-y divide-border py-1" data-testid="entry-policy">
         {toggles.map((toggle) => (
           <Switch
