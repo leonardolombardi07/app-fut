@@ -1,4 +1,4 @@
-import { InviteId, PlayerId, displayName, type QueryResult } from '@repo/domain'
+import { InviteId, PlayerId, SessionId, displayName, type QueryResult } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -44,7 +44,7 @@ function GatedInvite() {
 
 type OpenView = Extract<QueryResult<'invite'>, { state: 'open' }>
 type InviteSession = NonNullable<OpenView['session']>
-type RosterPlace = NonNullable<InviteSession['you']>
+type RosterPlace = NonNullable<InviteSession['you']> | { status: 'unanswered' }
 
 /**
  * Who joined through this link from this browser, and what they answered:
@@ -52,6 +52,8 @@ type RosterPlace = NonNullable<InviteSession['you']>
  */
 const Joined = z.object({
   playerId: PlayerId,
+  /** The pelada they answered: what is remembered says nothing of any other day. */
+  sessionId: SessionId.optional(),
   name: z.string(),
   answer: z.enum(['in', 'out']),
   /** Their place when they answered, if they had to wait. */
@@ -169,14 +171,20 @@ function OpenInvite({
   const needsPhone = view.requires !== 'nothing' && phoneStep !== 'verified'
   const validName = name.trim().length >= 1
   const full = session.capacity !== undefined && session.confirmed >= session.capacity
-  /* The server's word on their place when it gives one, else what this browser sent. */
+  /*
+   * The server's word on their place when it gives one, else what this
+   * browser sent, and only for the pelada it was sent for: a link to the
+   * group moves on to the next one, which they have not answered.
+   */
   const place: RosterPlace =
     session.you ??
-    (joined === undefined || joined.answer === 'out'
-      ? { status: 'out' }
-      : joined.waiting === undefined
-        ? { status: 'confirmed' }
-        : { status: 'waitlisted', position: joined.waiting })
+    (joined?.sessionId !== session.sessionId
+      ? { status: 'unanswered' }
+      : joined.answer === 'out'
+        ? { status: 'out' }
+        : joined.waiting === undefined
+          ? { status: 'confirmed' }
+          : { status: 'waitlisted', position: joined.waiting })
 
   function join(answer: 'in' | 'out') {
     if (!validName) {
@@ -199,6 +207,7 @@ function OpenInvite({
       if (playerId === undefined) return
       rememberJoined({
         playerId,
+        sessionId: session.sessionId,
         name: displayName({ firstName: first, ...(last === '' ? {} : { lastName: last }) }),
         answer,
         ...(waiting === undefined ? {} : { waiting }),
@@ -267,7 +276,9 @@ function OpenInvite({
       {joined ? (
         <section className="flex flex-col gap-3" data-testid="invite-done">
           <h2 className="text-2xl font-semibold">
-            {place.status === 'out' ? (
+            {place.status === 'unanswered' ? (
+              <FormattedMessage id="invite.done.unanswered" values={{ name: joined.name }} />
+            ) : place.status === 'out' ? (
               <FormattedMessage id="invite.done.declined" />
             ) : place.status === 'confirmed' ? (
               <FormattedMessage id="invite.done.confirmed" values={{ name: joined.name }} />
@@ -289,7 +300,7 @@ function OpenInvite({
             variant="secondary"
             data-testid="invite-change"
             onClick={() => {
-              const answer = place.status === 'out' ? 'in' : 'out'
+              const answer = place.status === 'out' || place.status === 'unanswered' ? 'in' : 'out'
               /* The link is this guest's only credential: no account, no actor. */
               void answerSession(
                 { sessionId: session.sessionId, playerId: joined.playerId, answer },
@@ -299,6 +310,7 @@ function OpenInvite({
                 const { playerId, name: joinedName, guest } = joined
                 rememberJoined({
                   playerId,
+                  sessionId: session.sessionId,
                   name: joinedName,
                   guest,
                   answer,
@@ -307,7 +319,7 @@ function OpenInvite({
               })
             }}
           >
-            {place.status === 'out' ? (
+            {place.status === 'out' || place.status === 'unanswered' ? (
               <FormattedMessage id="session.answer.change.in" />
             ) : (
               <FormattedMessage id="session.answer.change.out" />

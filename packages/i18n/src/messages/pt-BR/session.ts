@@ -146,6 +146,7 @@ export const session = {
   'invite.done.waitlisted': 'Você é o {position}º na espera, {name}',
   'invite.done.waitlistedHint': 'Lotou, mas se alguém sair a vaga é sua. A gente avisa.',
   'invite.done.declined': 'Beleza, fica para a próxima',
+  'invite.done.unanswered': 'Você ainda não respondeu para esta pelada, {name}',
   'invite.done.hint': 'Guarde este link: é por ele que você muda a resposta.',
   'invite.done.change': 'Mudar minha resposta',
   'invite.done.claim': 'Guardar meu histórico',
