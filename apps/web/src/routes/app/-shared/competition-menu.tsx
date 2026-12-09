@@ -59,7 +59,8 @@ export function CompetitionMenu({
   )
 }
 
-function DeleteCompetition({
+/** Asks first; also the settings sheet's way to delete it. */
+export function DeleteCompetition({
   competition,
   groupId,
   open,

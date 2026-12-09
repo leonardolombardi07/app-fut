@@ -4,6 +4,46 @@ export const championship = {
   'championship.group.back': 'Voltar ao grupo',
   'championship.tools.more': 'Mais do campeonato',
   'championship.settings': 'Configurações do campeonato',
+  'championship.settings.tab.general': 'Geral',
+  'championship.settings.tab.dates': 'Datas',
+  'championship.settings.tab.places': 'Locais',
+  'championship.settings.tab.play': 'Jogo',
+  'championship.settings.tab.rules': 'Regras',
+  'championship.settings.name': 'Nome do campeonato',
+  'championship.settings.name.error': 'O nome tem pelo menos 2 letras.',
+  'championship.settings.danger': 'Excluir',
+  'championship.settings.delete.hint':
+    'Apaga o campeonato com seus jogos, a tabela e as estatísticas.',
+  'championship.settings.format': 'Modalidade',
+  'championship.settings.size': 'Jogadores por time',
+  'championship.settings.size.help':
+    'Com o goleiro. Cada time tem a formação de campo do tamanho escolhido.',
+  'championship.settings.locked':
+    'A modalidade e o número de jogadores por time não mudam depois que algum jogo tem data marcada ou já foi jogado.',
+  'championship.settings.size.ask':
+    'Com {size} por time, cada time volta para a formação comum desse tamanho e perde as formações que guardou. Não dá para desfazer.',
+  'championship.settings.size.confirm': 'Mudar para {size} por time',
+  'championship.settings.size.keep': 'Manter {size} por time',
+  'championship.settings.stages': 'Fases',
+  'championship.settings.stages.help':
+    'As fases, quem passa de uma para a outra e os critérios de desempate ficam na área Formato.',
+  'championship.settings.stages.open': 'Abrir o Formato',
+  'championship.settings.done': 'Pronto',
+  'championship.rules.edit': 'Editar',
+  'championship.rules.play': 'Jogo',
+  'championship.rules.play.minutes': '{minutes} minutos por jogo, com intervalo',
+  'championship.rules.play.rest':
+    '{minutes, plural, =0 {Sem descanso mínimo entre jogos de um time} other {Descanso mínimo de # minutos entre jogos de um time}}',
+  'championship.rules.play.timeZone': 'Fuso horário: {zone}',
+  'championship.rules.discipline.yellows':
+    '{yellows, plural, =0 {Amarelos não suspendem} one {Cada amarelo suspende por {games, plural, one {# jogo} other {# jogos}}} other {# amarelos suspendem por {games, plural, one {# jogo} other {# jogos}}}}',
+  'championship.rules.discipline.red':
+    'Um vermelho suspende por {games, plural, one {# jogo} other {# jogos}}',
+  'championship.rules.registration.until': 'Inscrições até {date}',
+  'championship.rules.registration.open': 'Inscrições sem prazo',
+  'championship.rules.registration.max': 'Até {count} jogadores por time',
+  'championship.rules.registration.min': 'Pelo menos {count} jogadores por time',
+  'championship.rules.series.none': 'Não faz parte de uma liga com divisões.',
   'championship.share': 'Compartilhar campeonato',
   'championship.share.link': 'Enviar o link',
   'championship.share.message': '{name}: tabela, jogos e artilharia ao vivo. {url}',
@@ -468,8 +508,6 @@ export const championship = {
     'Quando o campeonato começa e quando termina, no horário do local. Todo jogo é marcado entre os dois, e o agendamento automático só propõe horários dentro deles. A hora é opcional: sem ela, vale o dia inteiro, do começo do primeiro dia ao fim do último.',
   'championship.dates.dayOutside': 'Escolha um horário entre {start} e {end}.',
   'championship.dates.error': 'O fim vem depois do início, em até dois anos.',
-  'championship.dates.outside':
-    '{count, plural, one {# jogo marcado fica fora dessas datas.} other {# jogos marcados ficam fora dessas datas.}} Mude as datas pelo topo do campeonato para decidir o que fazer com {count, plural, one {ele} other {eles}}.',
   'championship.dates.outside.warn':
     '{count, plural, one {# jogo marcado fica fora dessas datas. Ele não muda de horário sozinho: ao salvar, volta para "sem data" e espera um novo agendamento.} other {# jogos marcados ficam fora dessas datas. Eles não mudam de horário sozinhos: ao salvar, voltam para "sem data" e esperam um novo agendamento.}}',
   'championship.dates.outside.blocked':
@@ -480,8 +518,6 @@ export const championship = {
     '{count, plural, one {Salvar e deixar # jogo sem data} other {Salvar e deixar # jogos sem data}}',
   'championship.dates.outside.back': 'Voltar e manter os jogos',
   'championship.dates.edit': 'Mudar as datas',
-  'championship.dates.sheet.title': 'Datas do campeonato',
-  'championship.dates.save': 'Salvar datas',
   'championship.new.places.help':
     'Onde os jogos acontecem: um local ou vários, cada um com os campos em uso. O primeiro é o principal, e o número de jogadores por time segue o campo dele.',
   'championship.new.places.change': 'Trocar o local',

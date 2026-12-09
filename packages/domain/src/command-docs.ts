@@ -651,6 +651,7 @@ export const commandDocs = {
   updateCompetition: {
     description:
       "Renames a championship, or changes its game format or players per team; only fields sent change, and a format sent alone keeps the size. Organizers only. The format and the size are refused once any of its games has a date or has been played. A new size reshapes every team's lineup to the size's usual formation and drops the formations a team kept.",
+    destructive: true,
   },
   setCompetitionDescription: {
     description:
@@ -843,11 +844,13 @@ function fieldOf(input: unknown, key: string): unknown {
 
 /**
  * Commands whose flag holds for some inputs only: a pelada with no court
- * cost charges nobody, and a tally that is not taken back removes nothing.
+ * cost charges nobody, a tally that is not taken back removes nothing, and a
+ * championship renamed or given a format keeps every team's formations.
  */
 const flaggedWhen: Partial<Record<CommandName, (input: unknown) => boolean>> = {
   createSession: (input) => fieldOf(input, 'courtCost') !== 0,
   saveTally: (input) => fieldOf(input, 'retracted') === true,
+  updateCompetition: (input) => fieldOf(input, 'playersPerTeam') !== undefined,
 }
 
 /**
