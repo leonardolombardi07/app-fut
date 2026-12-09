@@ -1203,6 +1203,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           }
     }
 
+    /* Unknown is not adult: only an adult is offered anything (`offeredInFeed`). */
+    const askerAgeBand = ctx.rows('players').find((row) => row.id === actor)?.ageBand ?? 'teen'
     /** One card, if the feed offers the call to the asker (`offeredInFeed`): field by field. */
     function itemOf(call: OpenCall): DiscoverFeedItem | undefined {
       const group = groups.get(call.groupId)
@@ -1212,6 +1214,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       const offered = offeredInFeed({
         call,
         asker: actor,
+        askerAgeBand,
         standing: roles.get(call.groupId) ?? 'outsider',
         now: ctx.now,
         session,
@@ -1324,16 +1327,23 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const sorted = [...calls].sort((a, b) =>
       a.openedAt === b.openedAt ? b.id.localeCompare(a.id) : b.openedAt.localeCompare(a.openedAt),
     )
-    const invitations: DiscoverFeedItem[] = []
+    /*
+     * Invitations in a pass of their own over every call, on the first page
+     * only: the page's loop stops once it is full, and an invitation older
+     * than its last card would never be reached.
+     */
+    const invitations: DiscoverFeedItem[] =
+      after === undefined
+        ? sorted.flatMap((call) => {
+            if (!invitesAsker(call, actor)) return []
+            const item = itemOf(call)
+            return item === undefined ? [] : [item]
+          })
+        : []
     const page: DiscoverFeedItem[] = []
     let more = false
     for (const call of sorted) {
-      if (invitesAsker(call, actor)) {
-        if (after !== undefined) continue
-        const item = itemOf(call)
-        if (item !== undefined) invitations.push(item)
-        continue
-      }
+      if (invitesAsker(call, actor)) continue
       if (!passesFeedFilter(call, input)) continue
       if (
         after !== undefined &&
