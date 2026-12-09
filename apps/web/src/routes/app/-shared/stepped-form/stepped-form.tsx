@@ -218,7 +218,8 @@ export function SteppedForm<Id extends string>({
             )}
           >
             {alert}
-            <div className="flex items-center gap-2">
+            {/* Wraps only when a long final action meets a narrow phone: it then takes its own row. */}
+            <div className="flex flex-wrap items-center gap-2">
               {previous === undefined ? null : (
                 <IconButton
                   label={intl.formatMessage({ id: 'steps.back' })}

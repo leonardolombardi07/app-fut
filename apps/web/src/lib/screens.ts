@@ -482,7 +482,7 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       {
-        title: 'New championship (format built by hand; quick create is a drawer on Championships)',
+        title: 'New championship (stepped; ?grupo= for a group other than the home one)',
         path: '/app/campeonatos/novo',
         persona: 'organizer',
       },

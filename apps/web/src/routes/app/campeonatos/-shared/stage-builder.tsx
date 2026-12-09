@@ -17,7 +17,6 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
-  ChevronDown,
   CircleCheck,
   LoaderCircle,
   Plus,
@@ -272,84 +271,6 @@ export function StageChain({
   )
 }
 
-/**
- * A real disclosure: one button with `aria-expanded` inside the heading, the
- * test icon and the "?" beside it and never inside. Folding or not is one
- * tree, so choosing a format by hand never remounts the gallery under the
- * keyboard's focus.
- */
-export function FormatDisclosure({
-  foldable,
-  title,
-  name,
-  stages,
-  check,
-  teams,
-  help,
-  open,
-  onOpenChange,
-  children,
-}: {
-  /** Only a format built by hand folds. */
-  foldable: boolean
-  title: string
-  help?: string
-  name: string
-  stages: readonly Stage[]
-  check: Check
-  teams: number
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: ReactNode
-}) {
-  const bodyId = useId()
-  const shown = !foldable || open
-  const titleClass = 'text-sm font-semibold tracking-wide text-text-muted uppercase'
-  return (
-    <section className="flex flex-col gap-2" data-testid="format-disclosure">
-      <div className="flex items-start gap-2">
-        <h2 className="flex min-w-0 flex-1">
-          {foldable ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={bodyId}
-              data-testid="format-disclosure-toggle"
-              onClick={() => {
-                onOpenChange(!open)
-              }}
-              className="-mx-2 flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className={titleClass}>{title}</span>
-                <span className="font-semibold">{name}</span>
-                {open || stages.length === 0 ? null : (
-                  <StageChain stages={stages} className="text-sm text-text-muted" />
-                )}
-              </span>
-              <ChevronDown
-                aria-hidden="true"
-                className={cn('mt-1 size-5 shrink-0 transition-transform', open && 'rotate-180')}
-              />
-            </button>
-          ) : (
-            <span className={titleClass}>{title}</span>
-          )}
-        </h2>
-        {foldable ? (
-          <span className="flex items-center gap-3 pt-6">
-            <FormatStatus check={check} teams={teams} />
-            {help === undefined ? null : <FieldHelp label={name} help={help} />}
-          </span>
-        ) : null}
-      </div>
-      <div id={bodyId} className={cn('flex-col gap-3', shown ? 'flex' : 'hidden')}>
-        {children}
-      </div>
-    </section>
-  )
-}
-
 /** How it works is behind the "?" of the section that holds it. */
 export function StageBuilder({
   stages,
@@ -476,12 +397,23 @@ export function StageBuilder({
 }
 
 /** Every choice labelled this way always has a value, which the stage needs: it carries the required mark. */
-function Labelled({ label, children }: { label: string; children: ReactNode }) {
+function Labelled({
+  label,
+  help,
+  children,
+}: {
+  label: string
+  help?: string
+  children: ReactNode
+}) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-semibold">
-        {label}
-        <RequiredMark />
+      <span className="flex items-center gap-1">
+        <span className="text-sm font-semibold">
+          {label}
+          <RequiredMark />
+        </span>
+        {help === undefined ? null : <FieldHelp label={label} help={help} />}
       </span>
       {children}
     </div>
@@ -807,7 +739,10 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
   const seeding = (
     <div className="flex flex-wrap items-end gap-2">
       <div className="min-w-56 flex-1">
-        <Labelled label={intl.formatMessage({ id: 'builder.seeding' })}>
+        <Labelled
+          label={intl.formatMessage({ id: 'builder.seeding' })}
+          help={intl.formatMessage({ id: 'builder.seeding.help' })}
+        >
           <Segmented
             label={intl.formatMessage({ id: 'builder.seeding' })}
             value={stage.seeding.kind}
@@ -989,7 +924,8 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
               onChange({ ...stage, final })
             }}
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Top-aligned: the rounds stepper opening beside it never moves this switch. */}
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
             <Switch
               label={intl.formatMessage({ id: 'builder.thirdPlace' })}
               checked={stage.thirdPlace}

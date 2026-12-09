@@ -576,14 +576,14 @@ function StepperDemo({
   step,
   label = 'Gols do Azul',
 }: {
-  initial: number
+  initial: number | undefined
   disabled?: boolean
   help?: string
   max?: number
   step?: number
   label?: string
 }) {
-  const [value, setValue] = useState(initial)
+  const [value, setValue] = useState<number | undefined>(initial)
   return (
     <div className="w-72">
       <Stepper
@@ -1767,6 +1767,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'in range', render: () => <StepperDemo initial={3} /> },
       { name: 'at minimum', render: () => <StepperDemo initial={0} /> },
       { name: 'at maximum', render: () => <StepperDemo initial={9} /> },
+      { name: 'empty (to be given)', render: () => <StepperDemo initial={undefined} /> },
       { name: 'disabled', render: () => <StepperDemo initial={3} disabled /> },
       {
         name: 'with help',

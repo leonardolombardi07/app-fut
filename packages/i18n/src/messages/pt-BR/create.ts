@@ -128,21 +128,18 @@ export const create = {
   'create.session.minutes.less': 'Um minuto a menos',
   'create.session.minutes.more': 'Um minuto a mais',
 
-  'create.championship.description':
-    'O mínimo para começar. Times, datas e regras se ajustam depois, dentro do campeonato.',
   'create.championship.fresh': 'Do zero',
   'create.championship.from': 'Como {name}',
   'create.championship.venue': 'Local',
   'create.championship.venue.none': 'Sem local fixo',
   'create.championship.copied': 'O formato de {name}',
   'create.championship.copied.description': 'As mesmas fases, do jeito que foram montadas.',
-  'create.championship.format.change': 'Trocar',
-  'create.championship.format.title': 'Escolher o formato',
+  'create.championship.format.change': 'Trocar formato',
   'create.championship.format.description':
     'Cada formato já vem do tamanho de {teams} times. Dá para ajustar depois, no campeonato.',
   'create.championship.format.search': 'Buscar formato',
   'create.championship.format.searchPlaceholder': 'Liga, mata-mata, grupos...',
   'create.championship.format.none': 'Nenhum formato com esse nome.',
-  'create.championship.custom': 'Montar o formato fase por fase',
+  'create.championship.custom': 'Monte as fases uma a uma',
   'create.championship.rules': 'Como se joga',
 } as const
