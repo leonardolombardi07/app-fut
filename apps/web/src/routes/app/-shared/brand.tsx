@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { LogoMark } from '@/components/icons/logo-mark'
 import { ImageZoom } from '@/components/ui/image-zoom'
@@ -51,17 +52,29 @@ export function Brand({
   )
 }
 
-/** On phones only, where there is no rail to carry the brand. */
+/**
+ * The foot of the person's own screen. The brand itself on phones only, where
+ * there is no rail to carry it; the privacy policy at every width.
+ */
 export function BrandFooter() {
   return (
     <footer
       data-testid="brand-footer"
-      className="flex flex-col items-center gap-2 border-t border-border pt-6 text-center md:hidden"
+      className="flex flex-col items-center gap-2 border-t border-border pt-6 text-center md:items-start md:text-left"
     >
-      <Brand zoomable />
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="meta.tagline" />
-      </p>
+      <div className="flex flex-col items-center gap-2 md:hidden">
+        <Brand zoomable />
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="meta.tagline" />
+        </p>
+      </div>
+      <Link
+        to="/privacidade"
+        data-testid="you-privacy"
+        className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text md:min-h-0"
+      >
+        <FormattedMessage id="nav.privacy" />
+      </Link>
     </footer>
   )
 }

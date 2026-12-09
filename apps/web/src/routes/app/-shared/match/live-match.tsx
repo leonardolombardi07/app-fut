@@ -107,6 +107,10 @@ function useScrolledAway(): [(element: HTMLElement | null) => () => void, boolea
 const action =
   'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-text px-1 text-sm font-semibold active:bg-surface-muted disabled:opacity-40'
 
+/** A side's name on the board: whole where it fits, else two lines and an ellipsis, never cut to a letter. */
+const sideName = 'line-clamp-2 max-w-full min-w-0 text-center font-semibold break-words'
+const sideLink = 'flex max-w-full min-w-0 flex-col items-center gap-1 @xl:gap-2'
+
 /** The default wrap; any other may be a link, so the badges in it do not zoom. */
 function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNode {
   return <span className={className}>{content}</span>
@@ -192,6 +196,15 @@ export function LiveMatch({
     asksAlways: deciders.asksAlways,
     onEnd,
   })
+  /*
+   * Every way to the whistle, the shoot-out's and the level question's
+   * included, ends through the screen's question when it has one: a
+   * championship game cannot be reopened.
+   */
+  function endNow(): void {
+    if (onEnd) onEnd()
+    else void finishMatch({ matchId: match.id })
+  }
   const extraGoals = scoringEvents(events).filter((event) => inExtraTime(event, events))
   const goldenScored = period?.goldenGoal === true && extraGoals.length > 0
   const shootoutScore = shootout?.score ?? shootout?.state?.scored
@@ -443,21 +456,26 @@ export function LiveMatch({
             </div>
           </div>
         )}
-        {/* Narrow, a team's lineup button sits under its name, so the name keeps the width. */}
+        {/*
+         * Narrow, each side is a column: its mark over its name, which takes
+         * the side's whole width and two lines if it needs them, then its
+         * lineup button. Where the board is wide they share one row.
+         */}
         <div className="@container">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-1 @md:flex-row @md:items-center @md:gap-2">
+          <div className="flex items-start justify-between gap-2 @xl:items-center">
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-1 @xl:flex-row @xl:gap-2">
               {wrap(
                 home,
                 <>
                   <TeamMark team={home} name={teamName(home)} zoomable={wrap === plain} />
-                  <span className="truncate font-semibold">{teamName(home)}</span>
+                  <span className={cn(sideName, '@xl:text-left')}>{teamName(home)}</span>
                 </>,
-                'flex max-w-full min-w-0 items-center gap-2',
+                cn(sideLink, '@xl:flex-row'),
               )}
               <IconButton
                 label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(home) })}
                 tone="onStage"
+                className="shrink-0"
                 data-testid="lineup-open-home"
                 onClick={() => {
                   setLineupOf('home')
@@ -467,15 +485,24 @@ export function LiveMatch({
               </IconButton>
             </div>
             <span
-              className="shrink-0 font-display text-6xl leading-none sm:text-7xl"
+              className="shrink-0 pt-2 font-display text-5xl leading-none @xs:text-6xl @sm:text-7xl @xl:pt-0"
               data-testid="score"
             >
               {scoreText(score)}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col-reverse items-end gap-1 @md:flex-row @md:items-center @md:justify-end @md:gap-2">
+            <div className="flex min-w-0 flex-1 flex-col items-center gap-1 @xl:flex-row-reverse @xl:gap-2">
+              {wrap(
+                away,
+                <>
+                  <TeamMark team={away} name={teamName(away)} zoomable={wrap === plain} />
+                  <span className={cn(sideName, '@xl:text-right')}>{teamName(away)}</span>
+                </>,
+                cn(sideLink, '@xl:flex-row-reverse'),
+              )}
               <IconButton
                 label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(away) })}
                 tone="onStage"
+                className="shrink-0"
                 data-testid="lineup-open-away"
                 onClick={() => {
                   setLineupOf('away')
@@ -483,14 +510,6 @@ export function LiveMatch({
               >
                 <Shirt aria-hidden="true" />
               </IconButton>
-              {wrap(
-                away,
-                <>
-                  <span className="truncate font-semibold">{teamName(away)}</span>
-                  <TeamMark team={away} name={teamName(away)} zoomable={wrap === plain} />
-                </>,
-                'flex max-w-full min-w-0 items-center gap-2',
-              )}
             </div>
           </div>
         </div>
@@ -518,9 +537,7 @@ export function LiveMatch({
           ownHeader={false}
           finish={{
             label: 'end',
-            onFinish: () => {
-              void finishMatch({ matchId: match.id })
-            },
+            onFinish: endNow,
           }}
           onBack={() => {
             setChoosing(false)
@@ -549,7 +566,7 @@ export function LiveMatch({
                 setChoosing(true)
                 return
               case 'end':
-                void finishMatch({ matchId: match.id })
+                endNow()
             }
           }}
         />

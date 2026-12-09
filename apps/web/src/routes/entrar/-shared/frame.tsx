@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { FormattedMessage } from 'react-intl'
 
 /** The calm frame of every sign-in page: one column, centred, room to breathe. */
 export function Frame({
@@ -17,6 +18,14 @@ export function Frame({
     >
       <h1 className="font-display text-4xl leading-none uppercase md:text-5xl">{title}</h1>
       {children}
+      {/* Read before an account is made, and asked for by the sign-in providers. */}
+      <a
+        href="/privacidade"
+        data-testid="sign-in-privacy"
+        className="self-start text-sm text-text-muted underline underline-offset-4 hover:text-text"
+      >
+        <FormattedMessage id="nav.privacy" />
+      </a>
     </main>
   )
 }

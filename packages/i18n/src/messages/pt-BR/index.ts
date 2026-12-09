@@ -28,6 +28,7 @@ import { rotation } from './rotation'
 import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
+import { privacy } from './privacy'
 import { review } from './review'
 import { signIn } from './sign-in'
 import { dataReview } from './data-review'
@@ -75,6 +76,7 @@ export const ptBR = {
   ...media,
   ...board,
   ...navCards,
+  ...privacy,
   ...network,
   ...nextMatch,
   ...rotation,
