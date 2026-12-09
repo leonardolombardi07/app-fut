@@ -361,11 +361,28 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
                     data-testid={source ? 'championship-from-past' : 'championship-from-fresh'}
                     onClick={() => {
                       setChosen(id)
-                      setDraft(
-                        source
-                          ? draftFrom(source, draft.name, names, members, draft.dates, venues)
-                          : { ...blank, name: draft.name, dates: draft.dates },
+                      /* Whoever was picked stays picked, whichever start is chosen. */
+                      if (source === undefined) {
+                        setDraft({
+                          ...blank,
+                          name: draft.name,
+                          dates: draft.dates,
+                          players: draft.players,
+                        })
+                        return
+                      }
+                      const copy = draftFrom(
+                        source,
+                        draft.name,
+                        names,
+                        members,
+                        draft.dates,
+                        venues,
                       )
+                      setDraft({
+                        ...copy,
+                        players: [...new Set([...draft.players, ...copy.players])],
+                      })
                     }}
                     className={cn(
                       'min-h-11 max-w-60 shrink-0 snap-start truncate rounded-xl border-2 px-3 py-2 text-left text-sm font-semibold transition-colors',
