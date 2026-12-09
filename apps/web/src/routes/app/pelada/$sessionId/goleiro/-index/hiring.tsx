@@ -121,7 +121,10 @@ function OpenOffer({ session }: { session: Session }) {
   const pays = price.trim() === '' ? 0 : parseCentavos(price)
 
   return (
-    <Section title={intl.formatMessage({ id: 'hire.open.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'hire.open.title' })}
+      help={intl.formatMessage({ id: 'hire.open.hint' })}
+    >
       <Card>
         <form
           className="flex flex-col gap-5"
@@ -149,9 +152,6 @@ function OpenOffer({ session }: { session: Session }) {
             })
           }}
         >
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="hire.open.hint" />
-          </p>
           <TextField
             label={intl.formatMessage({ id: 'hire.open.price' })}
             {...(pays !== undefined && pays > 0

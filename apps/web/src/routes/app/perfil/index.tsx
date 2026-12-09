@@ -120,7 +120,10 @@ function MeScreen() {
           <ContactEditor player={player} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title={intl.formatMessage({ id: 'me.notifications.title' })}>
+          <Section
+            title={intl.formatMessage({ id: 'me.notifications.title' })}
+            help={intl.formatMessage({ id: 'me.notifications.note' })}
+          >
             <Card className="divide-y divide-border py-1">
               <Switch
                 label={intl.formatMessage({ id: 'me.notifications.push' })}
@@ -141,9 +144,6 @@ function MeScreen() {
                 onCheckedChange={setSms}
               />
             </Card>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="me.notifications.note" />
-            </p>
           </Section>
 
           <Section title={intl.formatMessage({ id: 'me.appearance.title' })}>

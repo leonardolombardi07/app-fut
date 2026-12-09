@@ -297,10 +297,7 @@ export function Summary({
       </div>
 
       {byGroup && shares.length > 0 ? (
-        <Section title={intl.formatMessage({ id: 'career.byGroup.title' })}>
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="career.byGroup.hint" />
-          </p>
+        <Section title={intl.formatMessage({ id: 'career.byGroup.title' })} help={intl.formatMessage({ id: 'career.byGroup.hint' })}>
           <ul className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @6xl:grid-cols-3">
             {shares.map((share) => (
               <li key={share.key} className="flex min-w-0">

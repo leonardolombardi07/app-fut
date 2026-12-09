@@ -100,10 +100,7 @@ export function Claims({
   if (claimable.length === 0 && open.length === 0) return null
 
   return (
-    <Section title={intl.formatMessage({ id: 'claims.title' })}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="claims.hint" />
-      </p>
+    <Section title={intl.formatMessage({ id: 'claims.title' })} help={intl.formatMessage({ id: 'claims.hint' })}>
 
       {open.length === 0 ? null : (
         <ul className="divide-y divide-border" data-testid="claims-open">
