@@ -88,12 +88,6 @@
   --color-card-green: var(--token-card-green);
   --color-card-white: var(--token-card-white);
 
-  /*
-   * A hub whose title block (32rem) and row of areas (about 52rem) both fit
-   * whole side by side (`session-hub.tsx`).
-   */
-  --container-8xl: 90rem;
-
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-stencil: 'Big Shoulders Stencil', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-teletext: 'VT323', ui-monospace, monospace;

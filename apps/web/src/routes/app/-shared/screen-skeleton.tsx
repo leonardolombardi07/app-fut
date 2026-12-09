@@ -68,13 +68,19 @@ export function ScreenSkeleton({
   )
 }
 
-/** The frame of `SessionHub` (a pelada's pages). */
+/**
+ * The frame of `SessionHub` and `ChampionshipHub`: the title and its tools,
+ * the facts under it, the areas on a row of their own.
+ */
 export function HubSkeleton({
   group,
   title,
+  areas = 7,
 }: {
   group?: GroupLook | undefined
   title?: ReactNode
+  /** How many area chips the hub has: a pelada's seven, a championship's five and "Mais". */
+  areas?: number
 }) {
   return (
     <>
@@ -85,9 +91,9 @@ export function HubSkeleton({
         <div className="border-b border-border bg-surface">
           <div
             aria-hidden="true"
-            className="flex w-full flex-col gap-1 pb-2 @8xl/hub:flex-row @8xl/hub:items-center @8xl/hub:gap-6 @8xl/hub:py-2 @8xl/hub:pr-8"
+            className="flex w-full flex-col gap-1 md:pb-2"
           >
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8 @8xl/hub:min-w-lg">
+            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8">
               <Bar className="size-11 shrink-0 rounded-full" />
               {group ? (
                 <GroupMark group={group} zoomable={false} className="@max-lg/hub:hidden" />
@@ -100,10 +106,15 @@ export function HubSkeleton({
                 )}
                 <Bar className="my-0.5 h-3 w-56 max-w-full" />
               </div>
+              {/* Sharing and "..." on a phone; the most used tools beside them from a tablet. */}
+              <Bar className="size-11 shrink-0 rounded-full sm:size-9" />
+              <Bar className="hidden size-9 shrink-0 rounded-full sm:block" />
+              <Bar className="hidden size-9 shrink-0 rounded-full sm:block" />
+              <Bar className="size-11 shrink-0 rounded-full sm:size-9" />
             </div>
             {/* About as wide as the areas' chips, so the row does not move when they come. */}
-            <div className="hidden gap-1.5 overflow-hidden px-4 md:flex @2xl/hub:px-8 @8xl/hub:px-0">
-              {Array.from({ length: 7 }, (_, index) => (
+            <div className="hidden gap-1.5 overflow-hidden px-4 md:flex @2xl/hub:px-8">
+              {Array.from({ length: areas }, (_, index) => (
                 <Bar key={index} className="h-9 w-28 shrink-0 rounded-full" />
               ))}
             </div>
@@ -139,8 +150,12 @@ export function HubSkeleton({
 /** The shell's fallback, so the frame does not change on arrival. */
 export function SkeletonFor({ pathname }: { pathname: string }) {
   /* The board and the scoreboard own the whole screen, with no hub. */
-  const hub = pathname.startsWith('/app/pelada/') && !/\/(campo|placar)$/.test(pathname)
-  return hub ? <HubSkeleton /> : <ScreenSkeleton />
+  if (pathname.startsWith('/app/pelada/') && !/\/(campo|placar)$/.test(pathname)) {
+    return <HubSkeleton />
+  }
+  /* A championship's areas, not its creation. */
+  if (/^\/app\/campeonatos\/(?!novo(\/|$))[^/]+/.test(pathname)) return <HubSkeleton areas={6} />
+  return <ScreenSkeleton />
 }
 
 export function CardsSkeleton() {
