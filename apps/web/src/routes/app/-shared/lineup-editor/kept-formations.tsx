@@ -14,6 +14,7 @@ import { Star } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { FieldHelp } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
 import { useFormationOptions } from './team-shape'
@@ -83,9 +84,15 @@ export function KeptFormations({
 
       {fits ? (
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold">
-            <FormattedMessage id="team.formations.of" values={{ team: teamName }} />
-          </span>
+          <div className="flex items-center gap-1">
+            <span className="text-sm font-semibold">
+              <FormattedMessage id="team.formations.of" values={{ team: teamName }} />
+            </span>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'team.formations.of' }, { team: teamName })}
+              help={intl.formatMessage({ id: 'team.formations.match.hint' })}
+            />
+          </div>
           <div
             role="radiogroup"
             aria-label={intl.formatMessage({ id: 'team.formations.of' }, { team: teamName })}
@@ -124,9 +131,6 @@ export function KeptFormations({
               )
             })}
           </div>
-          <p className="text-xs text-text-muted">
-            <FormattedMessage id="team.formations.match.hint" />
-          </p>
         </div>
       ) : teamSize !== undefined ? (
         <p className="text-sm text-text-muted" data-testid="kept-formations-other-size">

@@ -81,7 +81,7 @@ function AverageCard({
         <div className="border-t border-border pt-2">
           <Switch
             label={intl.formatMessage({ id: 'board.average.bench' })}
-            description={intl.formatMessage({ id: 'board.average.bench.hint' })}
+            help={intl.formatMessage({ id: 'board.average.bench.hint' })}
             checked={bench.counts}
             onCheckedChange={bench.onChange}
           />

@@ -31,6 +31,7 @@ export function CardDisplayPanel({
   return (
     <ToolbarPanel
       title={label}
+      help={intl.formatMessage({ id: 'board.cards.about' })}
       testId="teams-cards"
       trigger={
         <ToolbarButton
@@ -58,9 +59,6 @@ export function CardDisplayPanel({
             ),
           })}
     >
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="board.cards.about" />
-      </p>
       <Segmented
         label={intl.formatMessage({ id: 'board.cards.position' })}
         showLabel
@@ -86,7 +84,7 @@ export function CardDisplayPanel({
       />
       <Switch
         label={intl.formatMessage({ id: 'board.cards.notes' })}
-        description={intl.formatMessage({ id: 'board.cards.notes.about' })}
+        help={intl.formatMessage({ id: 'board.cards.notes.about' })}
         checked={display.notes}
         onCheckedChange={(notes) => {
           setCardDisplay({ ...display, notes })

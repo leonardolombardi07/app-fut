@@ -94,6 +94,7 @@ export function PositionTips({
   return (
     <ToolbarPanel
       title={label}
+      {...(editable ? { help: intl.formatMessage({ id: 'positionFit.hint' }) } : {})}
       testId="team-position-tips"
       trigger={
         <ToolbarButton
@@ -128,11 +129,6 @@ export function PositionTips({
           ))}
         </ul>
       )}
-      {editable ? (
-        <p className="border-t border-border pt-3 text-xs text-text-muted">
-          <FormattedMessage id="positionFit.hint" />
-        </p>
-      ) : null}
     </ToolbarPanel>
   )
 }

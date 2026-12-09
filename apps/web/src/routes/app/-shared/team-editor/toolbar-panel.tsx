@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { Popover } from '@/components/ui/popover'
 import { Sheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -35,12 +36,14 @@ function onServer(): boolean {
 export function ToolbarPanel({
   trigger,
   title,
+  help,
   children,
   footer,
   testId,
 }: {
   trigger: ReactElement<{ onClick?: () => void }>
   title: string
+  help?: string
   children: ReactNode
   /** On a phone, actions that stay in view under the body. */
   footer?: ReactNode
@@ -53,7 +56,16 @@ export function ToolbarPanel({
   if (desktop) {
     return (
       <Popover
-        title={title}
+        title={
+          help === undefined ? (
+            title
+          ) : (
+            <span className="flex items-center gap-1">
+              {title}
+              <FieldHelp label={title} help={help} />
+            </span>
+          )
+        }
         trigger={trigger}
         open={open}
         onOpenChange={setOpen}
@@ -79,6 +91,7 @@ export function ToolbarPanel({
         open={open}
         onOpenChange={setOpen}
         title={title}
+        {...(help === undefined ? {} : { help })}
         labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         testId={testId}
         {...(footer === undefined ? {} : { footer })}
