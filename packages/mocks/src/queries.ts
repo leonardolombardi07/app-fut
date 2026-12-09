@@ -912,7 +912,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const calls = ctx.rows('openCalls')
     const attendances = ctx.rows('attendances')
     /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
+    const records = new Map<GroupId, { groupDays: number; groupHired: number }>()
+    /* Once per group in the request, however many of its calls are asked for. */
     function recordOf(groupId: GroupId): { groupDays: number; groupHired: number } {
+      const known = records.get(groupId)
+      if (known) return known
       const finished = new Set(
         allSessions
           .filter((row) => row.groupId === groupId && row.status === 'finished')
@@ -925,7 +929,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             : sum,
         0,
       )
-      return { groupDays: finished.size, groupHired }
+      const record = { groupDays: finished.size, groupHired }
+      records.set(groupId, record)
+      return record
     }
     /* Field by field: when, where, how and how many, never who comes or what the group pays. */
     const answered = calls.flatMap((call) => {

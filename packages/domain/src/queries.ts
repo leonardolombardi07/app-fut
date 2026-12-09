@@ -13,6 +13,8 @@ import {
   VenueId,
 } from './ids'
 import { Slug } from './address'
+import { Competition } from './competition'
+import { Session } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
 import { GroupColour, GroupIcon, UsualSlot } from './group'
@@ -508,7 +510,7 @@ export const queries = {
           sessionId: SessionId,
           groupId: GroupId,
           startsAt: Instant,
-          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          status: Session.shape.status,
           venueId: VenueId,
           courtId: CourtId.optional(),
           playersPerTeam: z.number().int(),
@@ -540,7 +542,7 @@ export const queries = {
           venueId: VenueId,
           courtId: CourtId.optional(),
           startsAt: Instant,
-          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          status: Session.shape.status,
           /** Only to the group's members and the venue's managers. */
           name: z.string().optional(),
         }),
@@ -551,7 +553,7 @@ export const queries = {
           groupId: GroupId.optional(),
           name: z.string(),
           slug: Slug.optional(),
-          status: z.enum(['running', 'finished']),
+          status: Competition.shape.status,
           /** It uses this venue; else only a booking here names it. */
           here: z.boolean(),
         }),
@@ -598,7 +600,7 @@ export const queries = {
           competitionId: CompetitionId,
           groupId: GroupId.optional(),
           name: z.string(),
-          status: z.enum(['running', 'finished']),
+          status: Competition.shape.status,
           format: GameFormat,
           playersPerTeam: z.number().int(),
           matchMinutes: z.number().int(),
