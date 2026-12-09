@@ -24,8 +24,7 @@ export const meta = {
   'meta.venue.title': 'Local',
   'meta.league.title': 'Liga',
 
-  'meta.group.description':
-    'O grupo da pelada: peladas, campeonatos, caixa, jogadores e estatísticas.',
+  'meta.group.description': 'O grupo: peladas, campeonatos, caixa, jogadores e estatísticas.',
   'meta.group.create.title': 'Novo grupo',
   'meta.group.overview.title': 'Visão geral do grupo',
   'meta.group.sessions.title': 'Peladas',

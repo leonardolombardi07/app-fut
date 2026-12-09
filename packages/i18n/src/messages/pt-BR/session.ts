@@ -2,8 +2,8 @@
 export const session = {
   'home.greeting': 'Fala, {name}',
   'home.noGroup.title': 'Você ainda não está em nenhum grupo',
-  'home.noGroup.description': 'Crie sua pelada ou abra um link de convite.',
-  'home.noGroup.action': 'Criar minha pelada',
+  'home.noGroup.description': 'Crie um grupo ou abra um link de convite.',
+  'home.noGroup.action': 'Criar grupo',
   'home.next': 'Próxima pelada',
   'home.noSession.description': 'Marque a próxima e mande o link no grupo.',
   'home.schedule': 'Marcar pelada',

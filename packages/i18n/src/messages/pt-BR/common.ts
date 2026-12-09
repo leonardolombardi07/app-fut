@@ -111,7 +111,7 @@ export const common = {
   'landing.title': 'Joga bonito.',
   'landing.subtitle':
     'Lista, times equilibrados, placar e Pix em um só link. Ninguém do grupo precisa baixar nada.',
-  'landing.open': 'Abrir minha pelada',
+  'landing.open': 'Abrir meu grupo',
   'landing.invite': 'Ver um convite',
   'landing.dev': 'Índice de telas',
 
