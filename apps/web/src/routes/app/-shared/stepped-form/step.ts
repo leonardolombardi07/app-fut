@@ -15,6 +15,11 @@ export type Step<Id extends string> = {
   icon: LucideIcon
   state: StepState
   /**
+   * What the list says of the step, when the usual word for its state
+   * ("Padrao" for one left as it comes) would mislead in this form.
+   */
+  stateText?: string
+  /**
    * What the forward button says from this step, when not the usual
    * "Continuar" (the step is filled or changed) or "Pular" (left as it comes).
    */

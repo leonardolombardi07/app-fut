@@ -5,7 +5,7 @@ import { useViewer } from '@/lib/data'
 import { DetailsEditor } from '../../details-editor'
 import { MemberEditor } from '../../player-view/member-editor'
 
-/** Nobody changes their own role from here. Everything saves as it is used. */
+/** Everything saves as it is used; giving up one's own organizer role asks first. */
 export function PlayerSheet({
   open,
   onOpenChange,
@@ -30,9 +30,12 @@ export function PlayerSheet({
     >
       {player && membership ? (
         <div className="flex flex-col gap-4" data-testid="player-sheet">
-          {viewer.playerId === player.id ? null : (
-            <MemberEditor key={membership.id} membership={membership} player={player} />
-          )}
+          <MemberEditor
+            key={membership.id}
+            membership={membership}
+            player={player}
+            self={viewer.playerId === player.id}
+          />
           <DetailsEditor key={player.id} player={player} />
         </div>
       ) : null}

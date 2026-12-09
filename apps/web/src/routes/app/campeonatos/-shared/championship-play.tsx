@@ -189,15 +189,20 @@ export function TimingFields({
   restMinutes,
   onMatchMinutes,
   onRestMinutes,
+  error,
 }: {
-  matchMinutes: number
+  /** Absent: not given yet (a new championship assumes no length). */
+  matchMinutes: number | undefined
   restMinutes: number
   onMatchMinutes: (minutes: number) => void
   onRestMinutes: (minutes: number) => void
+  /** Under the match length, once creating without it was tried. */
+  error?: string | undefined
 }) {
   const intl = useIntl()
   return (
     <>
+      <div className="flex flex-col">
       <Stepper
         label={intl.formatMessage({ id: 'championship.new.minutes' })}
         help={intl.formatMessage({ id: 'championship.new.minutes.help' })}
@@ -208,8 +213,15 @@ export function TimingFields({
         max={180}
         step={5}
         value={matchMinutes}
+        testId="championship-minutes"
         onValueChange={onMatchMinutes}
       />
+      {error === undefined ? null : (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      </div>
       <Stepper
         label={intl.formatMessage({ id: 'championship.new.rest' })}
         help={intl.formatMessage({ id: 'championship.new.rest.help' })}

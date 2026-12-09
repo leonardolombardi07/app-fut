@@ -21,13 +21,18 @@ export const group = {
   'member.edit.billing': 'Como paga',
   'member.edit.billingHelp':
     'Não definido: o app não cobra nada desta pessoa. Mensal: entra na cobrança da mensalidade e fica fora do rateio do campo, que a mensalidade já cobre. Contratado: o goleiro pago para jogar, também fora do rateio.',
-  'member.edit.position': 'Posição',
   'member.remove': 'Remover do grupo',
   'member.remove.title': 'Remover {name} do grupo?',
   'member.remove.description':
     'O histórico de jogos e o caixa ficam guardados. Dá para chamar de volta depois.',
   'member.remove.confirm': 'Remover do grupo',
   'member.remove.keep': 'Manter',
+  'member.stepDown.title': 'Deixar de organizar o grupo?',
+  'member.stepDown.description':
+    'Você deixa de poder editar o grupo e os jogadores. Só outro organizador pode devolver o papel, e um grupo precisa de pelo menos um.',
+  'member.stepDown.confirm': 'Deixar de organizar',
+  'member.stepDown.only':
+    'Você é o único organizador, e um grupo precisa de pelo menos um. Torne outra pessoa organizadora antes.',
   'settings.overrides.title': 'Liberações',
   'settings.overrides.description':
     'Toda vez que quem organiza coloca alguém na pelada apesar das exigências.',

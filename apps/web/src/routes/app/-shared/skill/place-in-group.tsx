@@ -1,5 +1,7 @@
 import { type Attributes, type Position } from '@repo/domain'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { cn } from '@/lib/cn'
+import { comma } from '@/lib/punctuation'
 
 /** Someone else in the group, as rated now: what the number being chosen sits among. */
 export type RatedPeer = { attributes: Attributes; position: Position | undefined }
@@ -35,11 +37,14 @@ function medianOf(sorted: readonly number[]): number {
 export function PlaceInGroup({
   value,
   others,
+  onOpen,
   testId,
 }: {
   value: number | null
   /** Everyone else's value for the same number, the player being rated left out. */
   others: readonly number[]
+  /** The whole ranking, where the host has room for it: the line becomes the way there. */
+  onOpen?: (() => void) | undefined
   testId?: string
 }) {
   const intl = useIntl()
@@ -56,9 +61,30 @@ export function PlaceInGroup({
             median: medianOf([...others].sort((a, b) => a - b)),
           },
         )
+  if (onOpen === undefined) {
+    return (
+      <p className="pb-1 text-xs text-text-muted tabular-nums" data-testid={testId}>
+        {text}
+      </p>
+    )
+  }
   return (
-    <p className="pb-1 text-xs text-text-muted tabular-nums" data-testid={testId}>
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onOpen}
+      className={cn(
+        'relative mb-1 block text-left text-xs text-text-muted tabular-nums underline-offset-2',
+        'hover:text-text hover:underline focus-visible:text-text focus-visible:underline',
+        /* A finger needs more than a line of small text; the line stays where it reads. */
+        'after:absolute after:-inset-y-3 after:inset-x-0',
+      )}
+    >
       {text}
-    </p>
+      <span className="sr-only">
+        {comma}
+        <FormattedMessage id="attribute.place.open" />
+      </span>
+    </button>
   )
 }

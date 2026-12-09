@@ -12,6 +12,10 @@ export const attributeInfo = {
   'attribute.info.ranking.hint': 'Quem tem nota neste atributo no grupo. Sem nota fica de fora.',
   'attribute.info.ranking.empty': 'Ninguém do grupo tem nota neste atributo ainda.',
   'attribute.info.ranking.you': 'Este jogador',
+  'attribute.info.ranking.candidate': 'Quem você está adicionando',
+  'attribute.info.kicker.overall': 'Atributos',
+  'attribute.info.overall.about':
+    'É a média dos grupos de atributos com nota, cada um com o peso que tem na linha da posição do jogador. Um goleiro conta só o grupo de goleiro. Sem posição, todos os grupos de linha valem o mesmo.',
   'attribute.info.kicker.group': 'Grupo de atributos',
   'attribute.info.kicker.detail': 'Atributo de {group}',
   'attribute.info.resize': 'Largura do painel do atributo',
@@ -37,6 +41,7 @@ export const attributeInfo = {
   /* The quiet aid under a number being rated. */
   'attribute.place':
     '{place, selectordinal, other {#º}} de {total} no grupo{tied, plural, =0 {} one { (empatado com 1)} other { (empatado com #)}}, mediana {median}',
+  'attribute.place.open': 'ver a classificação do grupo',
   'attribute.place.few': 'Poucos jogadores do grupo têm nota aqui para comparar.',
 
   'attribute.summary.pace': 'Quão rápido o jogador é, na arrancada e na corrida.',
