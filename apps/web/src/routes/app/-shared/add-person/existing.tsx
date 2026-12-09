@@ -1,6 +1,6 @@
 import { displayName, fullName, peopleQueryMin, type GroupId, type MemberRole } from '@repo/domain'
 import { UserPlus } from 'lucide-react'
-import { useDeferredValue } from 'react'
+import { useDeferredValue, type Ref } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -52,9 +52,12 @@ export function FindExisting({
   onQueryChange,
   onPick,
   onCreateNew,
+  searchRef,
 }: {
   groupId: GroupId
   query: string
+  /** For the host to put the cursor in the search as it opens. */
+  searchRef?: Ref<HTMLInputElement>
   onQueryChange: (query: string) => void
   onPick: (person: FoundPerson) => void
   onCreateNew: (name: string) => void
@@ -70,6 +73,7 @@ export function FindExisting({
       data-testid="person-existing"
     >
       <TextField
+        ref={searchRef}
         type="search"
         label={intl.formatMessage({ id: 'create.player.existing' })}
         help={intl.formatMessage({ id: 'create.player.existing.help' })}
@@ -177,11 +181,14 @@ export function PickedPerson({
   person,
   role,
   roles,
+  roleError,
   onRoleChange,
 }: {
   person: FoundPerson
-  role: MemberRole
+  /** No default: whoever adds chooses it. */
+  role: MemberRole | undefined
   roles: readonly MemberRole[]
+  roleError?: string | undefined
   onRoleChange: (role: MemberRole) => void
 }) {
   const intl = useIntl()
@@ -213,8 +220,10 @@ export function PickedPerson({
         <Segmented<MemberRole>
           label={intl.formatMessage({ id: 'create.player.role' })}
           showLabel
+          required
           help={intl.formatMessage({ id: 'create.player.role.help' })}
           value={role}
+          {...(roleError === undefined ? {} : { error: roleError })}
           onValueChange={onRoleChange}
           options={roles.map((value) => ({
             value,
