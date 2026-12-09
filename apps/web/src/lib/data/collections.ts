@@ -3,6 +3,7 @@ import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { QueryClient } from '@tanstack/react-query'
 import { api, ensureBackend } from './backend'
+import { askAgain } from './named-queries'
 import { readSettled } from './write-queue'
 
 /* Browser only: created lazily on first use, by routes rendered with `ssr: false`. */
@@ -491,6 +492,8 @@ export function collections(): Collections {
 export async function refresh(names: readonly ResourceName[]): Promise<void> {
   const all = collections()
   await Promise.all(names.map((name) => all[name].utils.refetch()))
+  /* What a named query answered from these lists is asked again too. */
+  askAgain(names)
 }
 
 export async function preloadAll(): Promise<void> {
