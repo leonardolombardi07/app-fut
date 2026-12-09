@@ -8,7 +8,7 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ## 1. What exists
 
-- **Production**: `app-fut-beta.vercel.app` on the real API: Google only, invite only, one real group (Fut Macacos); every push to `main` releases. [owner-guide.md](owner-guide.md), [operations.md](operations.md).
+- **Production, as a beta** (the owner, 2026-12-09): real people and real data, but a test with one invited group, not the launch. What the launch needs first is under "Before leaving beta". `app-fut-beta.vercel.app` on the real API: Google only, invite only, one real group (Fut Macacos); every push to `main` releases. [owner-guide.md](owner-guide.md), [operations.md](operations.md).
 - **Backend**: its own app (`apps/api`), typed store, migrations, previews, observability, sign-in, agent access with OAuth, custom addresses and link previews. [backend.md](backend.md), "Status".
 - **Screens**: groups and people, peladas and the match day, statistics, caixa, championships, discovery and hiring, venues and bookings, media. [architecture.md](architecture.md); `/dev` lists every screen.
 - **Prototype**: the same screens on a mock backend (`pnpm dev`), with an invented group and a real one (`packages/mocks/src/macacos`, real names and photos). No longer public.
@@ -18,8 +18,8 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ### Safety net
 
-- [ ] **Neon Launch plan**: Free keeps 6 hours of history ([operations.md](operations.md), "Switch-over and what is set up where").
-- [ ] **A bucket for the nightly export**: none yet, so there is no backup outside the database (same place).
+- **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
+- [ ] **A bucket for the nightly export**: AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
 - Later, not now: an uptime check on `/api/health`; a rollback rehearsal (the release workflow's rollback steps have never run).
 
 ### Before inviting the group
@@ -31,6 +31,44 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 - [ ] The sign-in page's description still mentions email with only Google offered.
 
 Vercel's own preview of each branch (the prototype with the Macacos seed) is behind Vercel Authentication: read back on 2026-12-08, the web project protects every deployment but the production address.
+
+### From the audit of 2026-12-09
+
+The findings, with file and line, are in [research/audit-2026-12-09.md](research/audit-2026-12-09.md); the owner's decisions are at its end.
+
+Pull request 10 (C20.4, C20.5), in this order:
+
+- [ ] An export by hand from production (`backend.mjs export`), kept by the owner. Then merge it alone. It changes no stored row: the API learns to read a billing of `unset`.
+- [ ] Its second release (branch `claude/w20-billing-unset-store`, not a pull request yet) stores `unset` and converts every stored `dropIn`: another export by hand right before it, since it is the first release that rewrites stored rows and history is 6 hours.
+- [ ] Open from it: whether the 26 Macacos guests become members (one more row upgrade).
+
+To do, no decision needed:
+
+- [ ] Keep `apps/web/public/seed-photos`, `seed-media` and `mockServiceWorker.js` out of builds with `VITE_PROTOTYPE=0`: the 33 photos of the real group answer on the production address with no sign-in. The real names and photos stay in the prototype seed.
+- [ ] The row-shape check compares a build with itself when production's commit is unknown (`shape-check.mjs` falls back to `origin/main`): treat unknown as a database change, as the workflow's notice says.
+- [ ] A release that skips for a missing secret passes: make it fail.
+- [ ] `ci.yml` has `NEON_API_KEY` in the environment while the pull request's own `migrate.mjs` runs: keep the key away from pull request code, as `preview.yml` does.
+- [ ] Run the pull request's migration checks (Squawk, the rehearsal, a migration file never changes) on a push to `main` too. This is what stands in for branch protection: the repository stays on GitHub's free plan (decided 2026-12-09), so nothing but the rule in `AGENTS.md` stops a direct push.
+- [ ] A check after deploy that loads a page, not only `/api/health`.
+- [ ] Rate limits on commands, lists, files and the change feed.
+
+To do, decided by the owner on 2026-12-09:
+
+- [ ] **File storage: AWS S3 in sa-east-1** (Sao Paulo, beside the database and the functions), behind the adapter, with signed direct uploads. Uploads pass through a function today, whose request body Vercel caps at 4.5 MB.
+- [ ] **Simulated checks are refused in production**: `verifyIdentity` and a player confirming their own Pix (`registerPayment`). An invite that asks for a phone asks for a signed-in account instead. The same pull request brings the way back, ready before anyone needs it: an operator command in `backend.mjs` that counts what these already wrote in production (`identityVerified: true`; a Pix payment to the pot recorded by its own payer), a row upgrade that clears the flag, and the reversal of such a payment (money rows are never edited). Run the count on the day it ships.
+- [ ] **Unfinished areas are hidden in production behind configuration**: the notification switches, identity verification, venue bookings.
+- [ ] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today.
+- [ ] **An uptime check** from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
+- [ ] **The rules leave `@repo/mocks`**: the command-to-permission map to `@repo/domain` beside the contract, the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
+- [ ] **Tests come back for money and trust commands only**; everything else in `AGENTS.md`, "Prototyping: no tests for now", stands.
+- [ ] **Nobody under 18 makes an account** until a parent's consent is built.
+
+### Before leaving beta
+
+- [ ] **Its own domain**: the move changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. Do it once, at the launch, with a sending domain for email.
+- [ ] Neon's paid plan (history beyond 6 hours).
+- [ ] The legal consultation, a terms page, LGPD erasure.
+- [ ] Before a second group or open sign-up: **how the app loads data**, one plan for three questions (lists by scope or page instead of whole, where projections run, and the real-time vendor in place of the 1.5 second poll). It gets a session of its own, from the brief in [design/data-loading.md](design/data-loading.md). The vendor waits for that plan (decided 2026-12-09): what a signal names depends on how lists are cut.
 
 ### Wave 20 (organized 2026-12-08, rows C20.1 to C20.11 in [backlog.csv](backlog.csv))
 
@@ -53,7 +91,7 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 - **Round 3**: adding and editing a player (C21.9, C21.10, shown to the owner at a first cut); creating a championship (C21.11).
 - **Round 4**: the championship settings sheet (C21.13); the group wording (C21.7, once the owner picks the names).
 - **The contract queue** is now C20.4, C21.8, C20.7, C20.10: one writer at a time.
-- **Open with the owner**: releasing wave 20 first; the names for C21.7; the request about championships with several phases, which was cut short; whether "Regras" stays as a read-only area (C21.13); the step names of C21.9.
+- **Open with the owner**: releasing wave 20 first (names for C21.7 decided 2026-12-09); the request about championships with several phases, which was cut short ("Regras" becomes read-only, decided 2026-12-09); the step names of C21.9.
 
 ### Decided on 2026-12-08, not built
 
@@ -173,6 +211,6 @@ Not started. Preceded by the throwaway Expo spike on a low-end Android phone (ar
 
 ## Outside the code
 
-- [ ] Ask Asaas: individual subaccount holders, split on Pix, fees, lifting the evaluation limits (architecture.md section 16).
+- [ ] An idea, not a plan (the owner, 2026-12-09): money moving through the app. Today the caixa only records. If it is ever taken up: Vercel's paid plan first (Hobby is taken to be for non-commercial use: not verified), and ask Asaas: individual subaccount holders, split on Pix, fees, lifting the evaluation limits (architecture.md section 16).
 - [ ] Legal consultation, including the no-custody question.
 - [ ] Verify the items marked **Unverified** in architecture.md.
