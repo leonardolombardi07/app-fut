@@ -22,3 +22,29 @@ export function foldedTools<Tool extends string>(
     }),
   )
 }
+
+/** A header's icons: a finger's 44px on a phone, one smaller size from there up. */
+export const hubTool = 'sm:size-9 [&>svg]:size-4.5'
+
+/*
+ * The same fold in a pelada and a championship. The title keeps about 12rem;
+ * the rest goes to the tools, which fold into "..." in the reverse of what
+ * matters most (who comes, sharing, settings, then the level, the review and
+ * the places, which the facts line names). "..." is as wide as an icon, so
+ * the first step folds two. A phone keeps sharing and "..." only: its icons
+ * are a finger's 44px, and the title needs the room more. Literal classes,
+ * for Tailwind.
+ */
+export const hubShownFrom = {
+  places: 'hidden sm:@md/title:flex',
+  review: 'hidden sm:@md/title:flex',
+  level: 'hidden sm:@sm/title:flex',
+  settings: 'hidden sm:@xs/title:flex',
+  participants: 'hidden sm:@2xs/title:flex',
+} as const
+
+/** "..." shows while anything this person has is folded (a championship's keeps deleting, so it stays). */
+export function hubMoreUntil(organizer: boolean, level: boolean): string {
+  if (organizer) return `${hubTool} sm:@md/title:hidden`
+  return `${hubTool} ${level ? 'sm:@sm/title:hidden' : 'sm:@2xs/title:hidden'}`
+}

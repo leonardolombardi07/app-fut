@@ -64,6 +64,9 @@ import {
   birthDateParts,
   competitionTeamsProblem,
   emptyLineup,
+  defaultFormation,
+  reshapeLineup,
+  competitionPlayStarted,
   formatTeamSize,
   matchEdits,
   mayAddTeams,
@@ -1683,7 +1686,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       allow(ctx, input.groupId, 'ratings.edit')
     }
     for (const person of input.players) {
-      const { playerId, membershipId, attributes, playstyles, role, ...details } = person
+      const { playerId, membershipId, attributes, playstyles, role, billing, ...details } = person
       refuseTakenIds(ctx, { playerId, membershipId })
       /* No position is a position nobody said: none is assumed. */
       const position = details.position
@@ -1705,7 +1708,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         groupId: input.groupId,
         playerId,
         role: role ?? 'member',
-        billing: storedBilling('unset'),
+        billing: storedBilling(billing ?? 'unset'),
         attributes: attributes ?? {},
         ...(playstyles === undefined ? {} : { playstyles }),
         invitedBy: actor,
@@ -1780,11 +1783,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (player.ageBand === 'teen' && (Boolean(input.heightCm) || Boolean(input.weightKg))) {
       refuse('invalid', 'Not asked of a minor')
     }
-    if (player.position !== undefined && input.otherPositions?.includes(player.position)) {
+    /* The rule holds on the result: the main position as it will be, against the list as it will be. */
+    const main = input.position === undefined ? player.position : (input.position ?? undefined)
+    if (main !== undefined && input.otherPositions?.includes(main)) {
       refuse('invalid', 'The main position is not another one')
     }
+    /* A former other position taken as the main one leaves that list. */
+    const promoted = input.position ?? undefined
+    const others =
+      input.otherPositions === undefined &&
+      promoted !== undefined &&
+      player.otherPositions?.includes(promoted)
+        ? { otherPositions: player.otherPositions.filter((other) => other !== promoted) }
+        : {}
     /* `undefined` keeps what was there, `null` clears it. */
-    const given = Object.entries(input).filter(
+    const given = Object.entries({ ...input, ...others }).filter(
       ([key, value]) => key !== 'playerId' && value !== undefined,
     )
     const changed = new Set(given.map(([key]) => key))
@@ -4425,6 +4438,33 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('competitions', withAddresses(competition, slug))
   },
 
+  updateCompetition(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    const size = input.playersPerTeam ?? competition.playersPerTeam
+    const replays = input.format !== undefined && input.format !== competition.format
+    const resizes = size !== competition.playersPerTeam
+    if (replays || resizes) {
+      const started = competitionPlayStarted(competitionMatches(ctx, competition.id), (match) =>
+        ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id),
+      )
+      if (started) refuse('conflict', 'Its games have begun: the format and the size stay')
+    }
+    ctx.db.put('competitions', {
+      ...competition,
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.format === undefined ? {} : { format: input.format }),
+      playersPerTeam: size,
+      teams: resizes
+        ? competition.teams.map((team) => {
+            /* Another size plays none of the kept formations. */
+            const resized = { ...team, lineup: reshapeLineup(team.lineup, defaultFormation(size)) }
+            delete resized.formations
+            return resized
+          })
+        : competition.teams,
+    })
+  },
+
   /* The championship's overview: its description and its awards. */
   setCompetitionDescription(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
@@ -4746,7 +4786,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       groupId: input.groupId,
       playerId: player.id,
       role: input.role ?? 'member',
-      billing: storedBilling('unset'),
+      billing: storedBilling(input.billing ?? 'unset'),
       attributes: {},
       invitedBy: actor,
       joinedAt: ctx.now,

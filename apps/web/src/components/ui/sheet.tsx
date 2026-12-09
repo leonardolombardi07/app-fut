@@ -29,7 +29,8 @@ type SheetProps = {
   actions?: ReactNode
   /** A link inside may open its target over it, as the side panel would. */
   openOver?: boolean
-  size?: 'base' | 'wide'
+  /** `full`: the whole window at every width, for something read at length over a full-screen flow. */
+  size?: 'base' | 'wide' | 'full'
   /** `full`: the whole screen on a phone, for filters and view options. */
   phone?: 'sheet' | 'full'
   labels: { close: string }
@@ -144,12 +145,13 @@ export function Sheet({
               ? 'md:inset-0 md:m-auto md:h-fit md:max-h-11/12 md:rounded-3xl'
               : 'md:inset-y-0 md:right-0 md:left-auto md:mx-0 md:h-dvh md:rounded-none md:border-y-0 md:border-r-0 md:data-ending-style:translate-x-full md:data-starting-style:translate-x-full',
             size === 'wide' ? 'md:max-w-3xl' : 'md:max-w-lg',
-            phone === 'full' &&
+            (phone === 'full' || size === 'full') &&
               'max-md:top-0 max-md:h-dvh max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-safe',
+            size === 'full' && 'md:left-0 md:max-w-none md:border-0',
           )}
         >
           {/* A grip says it can be pulled down; a full screen is closed from its header. */}
-          {phone === 'full' ? null : (
+          {phone === 'full' || size === 'full' ? null : (
             <span
               aria-hidden="true"
               className="mx-auto mt-3 block h-1 w-10 shrink-0 rounded-full bg-border md:hidden"

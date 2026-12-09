@@ -8,17 +8,17 @@ export const rotation = {
   'rotation.title': 'Rodízio',
   'rotation.about': 'Sobre o rodízio',
   'rotation.about.text':
-    'Estas regras só preparam a próxima partida: quem aparece escolhido quando você abre a tela. Nada começa sozinho, e na hora dá para mudar tudo com um toque.',
+    'O rodízio do grupo vale para toda pelada nova; cada pelada pode mudar o seu. Estas regras só preparam a próxima partida: quem aparece escolhido quando você abre a tela. Nada começa sozinho, e na hora dá para mudar tudo com um toque.',
   'rotation.followGroup': 'Seguir as regras do grupo',
   'rotation.followGroup.help':
     'Desligue para a pelada de hoje ter regras próprias. As do grupo não mudam.',
-  'rotation.rule': 'Troca de partida',
+  'rotation.rule': 'Quando a partida acaba',
   'rotation.rule.winnerStays': 'Quem ganha fica',
   'rotation.rule.bothOut': 'Saem os dois',
   'rotation.rule.rematch': 'Mesmos times',
   'rotation.rule.help':
-    'O que costuma acontecer quando uma partida acaba. Quem ganha fica: o vencedor joga de novo e o próximo time entra. Saem os dois: entram os dois próximos. Mesmos times: os dois times jogam de novo, e quem está de fora reveza.',
-  'rotation.draw': 'Empate',
+    'O que costuma acontecer ao fim de cada partida. Quem ganha fica: o vencedor joga de novo e o próximo time entra. Saem os dois: entram os dois próximos. Mesmos times: os dois times jogam de novo, e quem está de fora reveza.',
+  'rotation.draw': 'Se empatar',
   'rotation.draw.longerLeaves': 'Sai quem estava há mais tempo',
   'rotation.draw.newerLeaves': 'Sai quem entrou por último',
   'rotation.draw.bothOut': 'Saem os dois',
@@ -45,15 +45,16 @@ export const rotation = {
   'rotation.goalLimit.first': 'Gols na primeira partida',
   'rotation.goalLimit.summary':
     '{first, select, same {Até {goals, plural, one {# gol} other {# gols}}} other {Até {goals, plural, one {# gol} other {# gols}}, a primeira até {first}}}',
-  'rotation.onlyWinnerStays': 'Só vale quando a troca de partida é "Quem ganha fica".',
-  'rotation.leaves': 'Quem sai',
+  'rotation.onlyWinnerStays':
+    'Só vale quando, em "Quando a partida acaba", a escolha é "Quem ganha fica".',
+  'rotation.leaves': 'Quem sai do time',
   'rotation.leaves.byHand': 'Escolho na hora',
   'rotation.leaves.mostPlayed': 'Quem jogou mais partidas',
   'rotation.leaves.random': 'Sorteio',
   'rotation.leaves.longestOn': 'Quem está há mais tempo em campo',
   'rotation.leaves.help':
     'Vale quando só uma parte do time sai, por exemplo quando entram dois de fora. Escolho na hora: você toca em quem sai. Quem jogou mais partidas: sai quem mais jogou hoje. Quem está há mais tempo em campo: sai quem joga há mais partidas seguidas. Sorteio: o app sorteia. No empate entre dois, o app sorteia e avisa. Goleiro só sai por último. Na tela da próxima partida dá pra mudar só pra aquela vez.',
-  'rotation.enters': 'Quem entra',
+  'rotation.enters': 'Quem entra da fila',
   'rotation.enters.line': 'Ordem da fila',
   'rotation.enters.byHand': 'Escolho na hora',
   'rotation.enters.leastPlayed': 'Quem jogou menos partidas',

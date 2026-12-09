@@ -49,7 +49,8 @@ export function SlotDurationField({
 
 /**
  * How many a side the group plays that day: the court's own number, or one of
- * the group's. `undefined` is the court's.
+ * the group's. `undefined` is the court's. One sub-section, titled, so the
+ * switch and the number read as one question wherever a day is set.
  */
 export function SlotSizeFields({
   playersPerTeam,
@@ -68,7 +69,10 @@ export function SlotSizeFields({
   const intl = useIntl()
 
   return (
-    <>
+    <fieldset className="flex min-w-0 flex-col gap-3" disabled={disabled} data-testid={testId}>
+      <legend className="mb-3 text-sm font-semibold text-text-muted">
+        <FormattedMessage id="group.slot.section.size" />
+      </legend>
       <Switch
         label={intl.formatMessage({ id: 'group.slot.size.own' })}
         help={intl.formatMessage({ id: 'group.slot.size.help' })}
@@ -94,12 +98,12 @@ export function SlotSizeFields({
           max={11}
           value={playersPerTeam}
           disabled={disabled}
-          testId={testId}
+          testId={`${testId}-count`}
           onValueChange={(next) => {
             onChange(next)
           }}
         />
       )}
-    </>
+    </fieldset>
   )
 }

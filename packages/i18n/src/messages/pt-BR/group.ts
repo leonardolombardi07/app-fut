@@ -21,13 +21,18 @@ export const group = {
   'member.edit.billing': 'Como paga',
   'member.edit.billingHelp':
     'Não definido: o app não cobra nada desta pessoa. Mensal: entra na cobrança da mensalidade e fica fora do rateio do campo, que a mensalidade já cobre. Contratado: o goleiro pago para jogar, também fora do rateio.',
-  'member.edit.position': 'Posição',
   'member.remove': 'Remover do grupo',
   'member.remove.title': 'Remover {name} do grupo?',
   'member.remove.description':
     'O histórico de jogos e o caixa ficam guardados. Dá para chamar de volta depois.',
   'member.remove.confirm': 'Remover do grupo',
   'member.remove.keep': 'Manter',
+  'member.stepDown.title': 'Deixar de organizar o grupo?',
+  'member.stepDown.description':
+    'Você deixa de poder editar o grupo e os jogadores. Só outro organizador pode devolver o papel, e um grupo precisa de pelo menos um.',
+  'member.stepDown.confirm': 'Deixar de organizar',
+  'member.stepDown.only':
+    'Você é o único organizador, e um grupo precisa de pelo menos um. Torne outra pessoa organizadora antes.',
   'settings.overrides.title': 'Liberações',
   'settings.overrides.description':
     'Toda vez que quem organiza coloca alguém na pelada apesar das exigências.',
@@ -372,7 +377,7 @@ export const group = {
   'newGroup.when.help':
     'O local e o dia em que o grupo costuma jogar. É o mínimo para criar o grupo: o resto pode ficar como vem e ser mudado depois, em Sobre o grupo.',
   'newGroup.when.more':
-    '{count, plural, =0 {Duração, jogadores por time e mais dias} one {Ver o outro dia} other {Ver os outros # dias}}',
+    '{count, plural, =0 {Mais dias de pelada} one {Ver o outro dia} other {Ver os outros # dias}}',
   'newGroup.place.pick': 'Escolher local',
   'newGroup.place.empty': 'Escolha onde o grupo joga.',
   'newGroup.place.error': 'Escolha onde o grupo joga para poder criar o grupo.',
@@ -382,7 +387,7 @@ export const group = {
     'O nome curto aparece onde o nome inteiro não cabe. O avatar é uma imagem ou um ícone, e a cor pinta o símbolo do grupo. Tudo muda depois, em Sobre o grupo.',
   'newGroup.days': 'Dias de pelada',
   'newGroup.days.help':
-    'Os dias e horários em que o grupo costuma jogar, cada um com seu local, duração e jogadores por time. O principal é o ponto de partida de cada pelada nova, e cada pelada ainda pode mudar dia, hora e local.',
+    'Os dias e horários em que o grupo costuma jogar, cada um com seu local, duração e jogadores por time. Valem para toda pelada nova, que começa pelo principal; cada pelada pode mudar os seus.',
   'newGroup.days.empty': 'Escolha o local na primeira etapa para marcar o primeiro dia.',
   'newGroup.days.add': 'Adicionar dia',
   'newGroup.days.remove': 'Remover {day}',
@@ -397,9 +402,6 @@ export const group = {
     'Quem cria o grupo é organizador. Dá para nomear outros agora: eles entram no grupo como organizadores sem conta e assumem o perfil quando entrarem pelo convite. Depois, em Sobre o grupo, qualquer membro pode virar organizador.',
   'newGroup.organizers.you': 'Você',
   'newGroup.organizers.guest': 'Sem conta ainda',
-  'newGroup.organizers.name': 'Nome e sobrenome',
-  'newGroup.organizers.error': 'Digite um nome.',
-  'newGroup.organizers.add': 'Adicionar organizador',
   'newGroup.invite': 'Criar um link de convite',
   'newGroup.invite.help':
     'O link fica pronto em Sobre o grupo, em Autorizações, para mandar a quem vai jogar. Quem entra por ele é membro; organizador é quem já é do grupo e for escolhido.',
@@ -464,6 +466,14 @@ export const group = {
   'group.overview.organizers': 'Quem organiza',
   'group.overview.organizers.add': 'Adicionar organizador',
   'group.overview.organizers.pick': 'Escolher jogador',
+  'group.overview.organizers.add.help':
+    'Um membro do grupo vira organizador na hora. Alguém que ainda não está no grupo entra como organizador, sem conta, e assume o perfil quando entrar pelo convite.',
+  'group.overview.organizers.members': 'Do grupo',
+  'group.overview.organizers.members.none': 'Todos do grupo já são organizadores.',
+  'group.overview.organizers.new': 'Alguém novo',
+  'group.overview.organizers.name': 'Nome e sobrenome',
+  'group.overview.organizers.name.error': 'Digite um nome.',
+  'group.overview.organizers.new.submit': 'Adicionar como organizador',
   'group.overview.organizers.remove': 'Tirar {name} da organização',
   'group.overview.organizers.hint':
     'Organizadores marcam peladas, cuidam do elenco e do caixa e mudam o grupo. Você não pode tirar a si mesmo.',
@@ -475,8 +485,9 @@ export const group = {
   'group.overview.fees.hint': 'Vale para as próximas cobranças. O que já foi cobrado não muda.',
   'group.overview.editEntry': 'Mudar regras',
   'group.slots.title': 'Dias de pelada',
+  'group.default': 'Padrão do grupo',
   'group.slots.hint':
-    'São os dias em que o grupo costuma jogar. O principal é o ponto de partida de cada pelada nova, e cada pelada pode ser diferente: dia, horário, duração, local, campo e jogadores por time.',
+    'São os dias em que o grupo costuma jogar, e valem para toda pelada nova: ela começa pelo principal. Cada pelada pode mudar os seus: dia, horário, duração, local, campo e jogadores por time.',
   'group.slot.add': 'Adicionar dia',
   'group.slot.addSubmit': 'Adicionar',
   'group.slot.edit': 'Editar dia',

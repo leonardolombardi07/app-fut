@@ -10,25 +10,31 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, CornerUpLeft, Globe, MapPin } from 'lucide-react'
+import { ChevronDown, CornerUpLeft } from 'lucide-react'
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
-import { Menu, MenuItem, MenuLink } from '@/components/ui/menu'
+import { Menu, MenuLink } from '@/components/ui/menu'
 import { lazySheet } from '@/components/ui/sheet'
 import { StripArrows } from '@/components/ui/strip-arrows'
-import { Tooltip } from '@/components/ui/tooltip'
-import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
+import { useGroups, useMemberships, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HubBar, chipIconClass, hubIconClass, type HubBarItem } from '../../../-shared/hub-bar'
-import { foldAttribute, foldedTools } from '../../../-shared/hub-fold'
+import { foldAttribute, hubMoreUntil, hubShownFrom, hubTool } from '../../../-shared/hub-fold'
+import { HubTitle } from '../../../-shared/hub-title'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
-import { CompetitionMenu } from '../../../-shared/competition-menu'
-import { ChampionshipReview, ChampionshipReviewItem } from './review/championship-review'
+import { ChampionshipReview } from './review/championship-review'
+import {
+  ChampionshipLevel,
+  MoreTools,
+  PlayersButton,
+  SettingsButton,
+  ShareChampionship,
+} from './hub-tools'
 import { HubFacts } from './hub-facts'
 import {
   BracketIcon,
@@ -230,21 +236,6 @@ function ViewIcon({ area }: { area: ChampionshipArea }) {
   return Icon === undefined ? null : <Icon aria-hidden="true" className="mr-1.5 size-4" />
 }
 
-/*
- * The header's tools fold by the room the title block gets (the `title`
- * container), as a pelada's do: the name keeps about 12rem, and the places
- * fold first, then the data review, then the public page. "..." stays for an
- * organizer (deleting is in it) and lists what is folded. A phone keeps only
- * "...": the name needs the room more. Literal classes, for Tailwind.
- */
-const headerTools = ['public', 'review', 'places'] as const
-type HeaderTool = (typeof headerTools)[number]
-const shownFrom = {
-  public: 'hidden sm:@2xs/title:flex',
-  review: 'hidden sm:@xs/title:flex',
-  places: 'hidden sm:@sm/title:flex',
-} as const satisfies Record<HeaderTool, string>
-
 /** Standings with one view are named by it: a league's "Tabela", a cup's "Chave". */
 function labelOf(item: {
   tab: (typeof tabs)[number]['tab']
@@ -350,7 +341,6 @@ export function ChampionshipHub({
   const moreAreas = more.filter(visible)
   const moreLinks = moreAreas.map((each) => areaLinks[each])
   const currentTab = shownTabs.find((item) => item.links.some((link) => link.area === area))
-  const publicLabel = intl.formatMessage({ id: 'competition.public.open' })
   const params = { competitionId: competition.id }
   /** Standings that are only a bracket show one. */
   function iconOf(item: (typeof shownTabs)[number], className: string): ReactNode {
@@ -389,7 +379,9 @@ export function ChampionshipHub({
   ]
   const [placesOpen, setPlacesOpen] = useState(false)
   const toolsRef = useRef<HTMLDivElement>(null)
-  const [folded, setFolded] = useState<ReadonlySet<HeaderTool>>(new Set(headerTools))
+  /* The level reads the group's ratings: for its people only, by the pelada's rule. */
+  const { standing } = useStanding(competition.groupId ?? GroupId.parse('none'), viewer.playerId)
+  const member = competition.groupId !== undefined && standing !== 'outsider'
 
   return (
     <div
@@ -418,85 +410,70 @@ export function ChampionshipHub({
               {/* A phone keeps the room for the title. */}
               {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
               <div className="hub-title @container/title min-w-0 flex-1">
-                <h1 className="col-start-1 row-start-1 line-clamp-2 min-w-0 font-display break-words text-xl leading-tight uppercase @lg/hub:text-2xl">
-                  {competition.name}
-                </h1>
+                <HubTitle
+                  text={competition.name}
+                  cut="lines"
+                  className="col-start-1 row-start-1 font-display text-xl leading-tight uppercase @lg/hub:text-2xl"
+                  testId="hub-title"
+                />
+                {/*
+                  The pelada's tools, in its order and with its fold (`hub-fold.ts`);
+                  a role only removes the ones it may not use.
+                */}
                 <div
                   ref={toolsRef}
                   className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
                   data-testid="hub-tools"
                 >
-                  {/* First, as sharing is on a pelada; folded, it is in "..." and "Detalhes". */}
-                  <span {...foldAttribute('public')} className={shownFrom.public}>
-                    <Tooltip label={publicLabel}>
-                      <Link
-                        to="/c/$address"
-                        params={{ address: competition.slug ?? competition.id }}
-                        aria-label={publicLabel}
-                        data-testid="competition-public"
-                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 [&>svg]:size-4.5"
-                      >
-                        <Globe aria-hidden="true" />
-                      </Link>
-                    </Tooltip>
+                  <ShareChampionship competition={competition} />
+                  {manages ? (
+                    <span {...foldAttribute('settings')} className={hubShownFrom.settings}>
+                      <SettingsButton competition={competition} />
+                    </span>
+                  ) : null}
+                  {manages ? (
+                    <span {...foldAttribute('review')} className={hubShownFrom.review}>
+                      <ChampionshipReview competition={competition} />
+                    </span>
+                  ) : null}
+                  {/* Someone from outside keeps who plays in sight: they have nothing else to fold. */}
+                  <span
+                    {...foldAttribute('participants')}
+                    className={member ? hubShownFrom.participants : 'flex'}
+                  >
+                    <PlayersButton competition={competition} />
                   </span>
                   {manages ? (
-                    <>
-                      <span {...foldAttribute('review')} className={shownFrom.review}>
-                        <ChampionshipReview competition={competition} />
-                      </span>
-                      <span {...foldAttribute('places')} className={shownFrom.places}>
-                        <PlacesButton
-                          target={{ kind: 'competition', competition }}
-                          open={{
-                            onOpen: () => {
-                              setPlacesOpen(true)
-                            },
-                            onIntent: placesSheet.preload,
-                          }}
-                        />
-                      </span>
-                    </>
+                    <span {...foldAttribute('places')} className={hubShownFrom.places}>
+                      <PlacesButton
+                        target={{ kind: 'competition', competition }}
+                        open={{
+                          onOpen: () => {
+                            setPlacesOpen(true)
+                          },
+                          onIntent: placesSheet.preload,
+                        }}
+                      />
+                    </span>
                   ) : null}
-                  {manages && competition.groupId !== undefined ? (
-                    <CompetitionMenu
+                  {member && competition.groupId !== undefined ? (
+                    <span {...foldAttribute('level')} className={hubShownFrom.level}>
+                      <ChampionshipLevel competition={competition} groupId={competition.groupId} />
+                    </span>
+                  ) : null}
+                  {member && competition.groupId !== undefined ? (
+                    <MoreTools
                       competition={competition}
                       groupId={competition.groupId}
-                      leave
-                      className="sm:size-9 [&>svg]:size-4.5"
-                      onOpenChange={(open) => {
-                        if (open) setFolded(foldedTools(toolsRef.current, headerTools))
+                      manages={manages}
+                      member={member}
+                      tools={toolsRef}
+                      onPlaces={() => {
+                        setPlacesOpen(true)
                       }}
-                    >
-                      {folded.has('public') ? (
-                        <MenuLink
-                          testId="competition-public-item"
-                          icon={<Globe className="size-4" />}
-                          link={
-                            <Link
-                              to="/c/$address"
-                              params={{ address: competition.slug ?? competition.id }}
-                            />
-                          }
-                        >
-                          {publicLabel}
-                        </MenuLink>
-                      ) : null}
-                      {folded.has('review') ? (
-                        <ChampionshipReviewItem competition={competition} />
-                      ) : null}
-                      {folded.has('places') ? (
-                        <MenuItem
-                          testId="competition-places"
-                          icon={<MapPin className="size-4" />}
-                          onSelect={() => {
-                            setPlacesOpen(true)
-                          }}
-                        >
-                          <FormattedMessage id="places.open" />
-                        </MenuItem>
-                      ) : null}
-                    </CompetitionMenu>
+                      /* Deleting is in an organizer's: it never folds away. */
+                      className={manages ? hubTool : hubMoreUntil(false, true)}
+                    />
                   ) : null}
                 </div>
                 <HubFacts competition={competition} venues={venues} />

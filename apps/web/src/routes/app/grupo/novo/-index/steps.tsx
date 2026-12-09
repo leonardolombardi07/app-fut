@@ -1,11 +1,4 @@
-import {
-  InviteRequirement,
-  PersonName,
-  fullName,
-  initials,
-  type Venue,
-  type VenueId,
-} from '@repo/domain'
+import { InviteRequirement, fullName, initials, type Venue, type VenueId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Flag, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
@@ -23,9 +16,11 @@ import { aboutTabById } from '../../../-shared/about-tabs'
 import { PlayerRow } from '../../../-shared/player-row'
 import { RotationRulesFields } from '../../../-shared/rotation-rules-fields'
 import { Section } from '../../../-shared/screen'
+import { AddOrganizer } from '../../-shared/add-organizer'
 import { AvatarChoice, type AvatarKind } from '../../-shared/avatar-choice'
 import { EntryPolicyFields } from '../../-shared/entry-policy-fields'
 import { FeeField, fees } from '../../-shared/fee-field'
+import { GroupDefaultMark } from '../../-shared/group-default-mark'
 import { GroupColourPicker, IconPicker } from '../../-shared/look-pickers'
 import { ShortNameField } from '../../-shared/short-name-field'
 import { DayFields, DaysList, maxDays } from './days-field'
@@ -154,7 +149,6 @@ export function BasicsStep({
             <DayFields
               day={main}
               venues={venues}
-              full={false}
               showError={showError}
               disabled={disabled}
               onChange={(day) => {
@@ -166,7 +160,7 @@ export function BasicsStep({
             />
           </Card>
         )}
-        {/* What else a day has, and more days, are one step on: said so, never hidden. */}
+        {/* More days are one step on: said so, never hidden. */}
         {main === undefined ? null : (
           <Button
             variant="ghost"
@@ -191,6 +185,7 @@ export function DaysStep({ draft, onChange, venues, showError, disabled, onNewVe
     <Section
       title={intl.formatMessage({ id: 'newGroup.days' })}
       help={intl.formatMessage({ id: 'newGroup.days.help' })}
+      mark={<GroupDefaultMark />}
     >
       {draft.days.length === 0 ? (
         <Card>
@@ -226,6 +221,7 @@ export function RotationStep({ draft, onChange, disabled }: StepProps) {
     <Section
       title={intl.formatMessage({ id: 'rotation.title' })}
       help={intl.formatMessage({ id: 'rotation.about.text' })}
+      mark={<GroupDefaultMark />}
     >
       <Card>
         <RotationRulesFields
@@ -241,16 +237,6 @@ export function RotationStep({ draft, onChange, disabled }: StepProps) {
   )
 }
 
-/** The name as typed: the first word is the first name, the rest the last. */
-function personOf(typed: string): { firstName: string; lastName?: string } | undefined {
-  const [first, ...rest] = typed.trim().split(/\s+/u)
-  const firstName = PersonName.safeParse(first)
-  if (!firstName.success) return undefined
-  if (rest.length === 0) return { firstName: firstName.data }
-  const lastName = PersonName.safeParse(rest.join(' '))
-  return lastName.success ? { firstName: firstName.data, lastName: lastName.data } : undefined
-}
-
 /**
  * Whoever creates the group is its organizer. Others can be named here: they
  * come in as organizers without an account, and take their profile over
@@ -261,22 +247,6 @@ export function OrganizersStep({ draft, onChange, disabled }: StepProps) {
   const viewer = useViewer()
   const players = usePlayers()
   const me = players.get(viewer.playerId)
-  const [typed, setTyped] = useState('')
-  const [badName, setBadName] = useState(false)
-
-  function add(): void {
-    const person = personOf(typed)
-    if (person === undefined) {
-      setBadName(true)
-      return
-    }
-    onChange({
-      ...draft,
-      organizers: [...draft.organizers, { key: crypto.randomUUID(), ...person }],
-    })
-    setTyped('')
-    setBadName(false)
-  }
 
   return (
     <Section
@@ -321,36 +291,18 @@ export function OrganizersStep({ draft, onChange, disabled }: StepProps) {
           })}
         </ul>
       </Card>
-      <form
-        noValidate
-        className="@container flex flex-col gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          add()
+      <AddOrganizer
+        candidates={undefined}
+        disabled={disabled}
+        onPromote={() => Promise.resolve(false)}
+        onAddNew={(person) => {
+          onChange({
+            ...draft,
+            organizers: [...draft.organizers, { key: crypto.randomUUID(), ...person }],
+          })
+          return Promise.resolve(true)
         }}
-      >
-        <TextField
-          label={intl.formatMessage({ id: 'newGroup.organizers.name' })}
-          value={typed}
-          maxLength={60}
-          disabled={disabled}
-          data-testid="new-organizer-name"
-          onChange={(event) => {
-            setTyped(event.target.value)
-          }}
-          {...(badName ? { error: intl.formatMessage({ id: 'newGroup.organizers.error' }) } : {})}
-        />
-        <Button
-          type="submit"
-          variant="secondary"
-          className="self-start"
-          disabled={disabled || typed.trim() === ''}
-          data-testid="new-organizer-add"
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          <FormattedMessage id="newGroup.organizers.add" />
-        </Button>
-      </form>
+      />
     </Section>
   )
 }

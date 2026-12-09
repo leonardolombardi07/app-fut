@@ -218,7 +218,7 @@ export function SteppedForm<Id extends string>({
             )}
           >
             {alert}
-            {/* Wraps only when a long final action meets a narrow phone: it then takes its own row. */}
+            {/* Wraps where the final action is more than one button and the room is a phone's. */}
             <div className="flex flex-wrap items-center gap-2">
               {previous === undefined ? null : (
                 <IconButton

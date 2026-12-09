@@ -364,6 +364,32 @@ export function DetailsEditor({ player }: { player: Player }) {
           }}
         />
       </div>
+      {/* The main position, one value on the player, the same one a group shows. */}
+      <Combobox<Position | ''>
+        label={intl.formatMessage({ id: 'details.position' })}
+        value={player.position ?? ''}
+        data-testid="details-position"
+        options={[
+          { value: '', label: intl.formatMessage({ id: 'position.none' }) },
+          /* Thirteen positions read faster grouped by line, in pitch order. */
+          ...Line.options.flatMap((line) =>
+            Position.options
+              .filter((position) => lineOf(position) === line)
+              .map((position) => ({
+                value: position,
+                label: intl.formatMessage({ id: `position.${position}` }),
+                group: intl.formatMessage({ id: `line.${line}` }),
+              })),
+          ),
+        ]}
+        onValueChange={(next) => {
+          const position = Position.safeParse(next)
+          void updatePlayerDetails({
+            playerId: player.id,
+            position: position.success ? position.data : null,
+          })
+        }}
+      />
       <DetailsFields
         details={player}
         onChange={(change) => {

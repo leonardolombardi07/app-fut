@@ -303,6 +303,22 @@ export function setCompetitionAddress(input: {
 }
 
 /**
+ * Rename the championship, or change its game format or players per team.
+ * Only what is given changes; a format alone keeps the size. Confirmed first:
+ * the server refuses the format and the size once a game has a date or has
+ * been played (`competitionPlayStarted`), and a new size reshapes every
+ * team's lineup there.
+ */
+export function updateCompetition(input: {
+  competitionId: CompetitionId
+  name?: string
+  format?: GameFormat
+  playersPerTeam?: TeamSize
+}): Promise<boolean> {
+  return send('updateCompetition', input)
+}
+
+/**
  * Timing, discipline, registration, availability or referees: a live edit,
  * compare-and-set on all of them.
  */

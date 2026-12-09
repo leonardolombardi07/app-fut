@@ -85,6 +85,23 @@ export function isPlayed(match: Match, events: readonly MatchEvent[]): boolean {
 }
 
 /**
+ * Whether a championship's play has begun, for what may change only before
+ * (its game format and players per team, `updateCompetition`): a game of it
+ * has a date, or has been played or is under way. A game set aside
+ * (`discarded`, or shelved by a change of stages) counts only if it was played.
+ */
+export function competitionPlayStarted(
+  matches: readonly Match[],
+  eventsOf: (match: Match) => readonly MatchEvent[],
+): boolean {
+  return matches.some(
+    (match) =>
+      isPlayed(match, eventsOf(match)) ||
+      (match.status !== 'discarded' && match.scheduledAt !== undefined),
+  )
+}
+
+/**
  * Whether a game's goals count for scorers: its score is what counts in the
  * table. Not for a W.O., an award, a replayed game or an undecided abandonment.
  */
