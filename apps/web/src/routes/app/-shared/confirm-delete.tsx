@@ -80,16 +80,19 @@ export function MoreMenu({
   testId,
   label,
   className,
+  onOpenChange,
 }: {
   children: ReactNode
   testId: string
   /** Names the thing, where several sit side by side. */
   label?: string
   className?: string
+  onOpenChange?: (open: boolean) => void
 }) {
   const intl = useIntl()
   return (
     <Menu
+      {...(onOpenChange === undefined ? {} : { onOpenChange })}
       trigger={
         <IconButton
           label={label ?? intl.formatMessage({ id: 'delete.more' })}

@@ -24,11 +24,9 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ### Before inviting the group
 
-- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. Publishing needs a privacy policy page, which does not exist.
+- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. The privacy policy is at `/privacidade` (C20.6), a draft with two placeholders (the controller's name and contact email) for the owner to fill in and sign off; the entry page `/` links it, as Google asks of the home page. Still the owner's: the policy's text, the consent screen's home page and policy addresses, and whether Google accepts a `*.vercel.app` address as the authorized domain (a domain of our own is the safe way).
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
 - [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Not built, and the 54 existing memberships need converting.
-- [ ] A group address that does not exist renders a blank page instead of "not found".
-- [ ] The sign-in page's description still mentions email with only Google offered.
 
 Vercel's own preview of each branch (the prototype with the Macacos seed) is behind Vercel Authentication: read back on 2026-12-08, the web project protects every deployment but the production address.
 
@@ -134,15 +132,13 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
-- LGPD erasure as an anonymisation command (not in the contract).
+- LGPD erasure as an anonymisation command (not in the contract). Until then `/privacidade` says erasure is asked for by email and done by hand.
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
 - Semantic spacing and type scales in tokens; final licensed display typefaces.
 
 ### Seen and left open (screens)
 
-- At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch; the pelada header cuts its place on a phone.
-- An undated championship game can be started, as a secondary action.
-- To look at: on a championship, "Fim de jogo" after a decided shoot-out was seen to end the game without asking first, though a championship game cannot be reopened.
+- A championship game started with no date keeps none: lists and the schedule still show it undated or postponed (stats count it by its start). Dating it at the start needs `startMatch` to set `scheduledAt` in the handler, as `planMatches` refuses a date outside the championship's dates.
 - The icon sweep outside the navigation surfaces (backlog C15.3) was not done.
 - The Descobrir feed is neither windowed nor paged; it needs paging from the API before real volume.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.

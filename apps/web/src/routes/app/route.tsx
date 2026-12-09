@@ -71,12 +71,9 @@ function isImmersive(pathname: string): boolean {
  * The group the navigation is about. Only the viewer's own groups count; on
  * any other screen it is the group they were last in.
  */
-function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
-  const params = useParams({ strict: false })
+function useShownGroupId(viewerId: PlayerId, onScreen: GroupId | undefined): GroupId | undefined {
   const memberships = useMembershipsOf(viewerId)
   const last = useHomeGroupId(viewerId)
-  const behind = useGroupIdBehind(params.sessionId, params.competitionId)
-  const onScreen = params.groupId ?? behind
   return memberships.some((membership) => membership.groupId === onScreen) ? onScreen : last
 }
 
@@ -84,9 +81,12 @@ function Shell() {
   useLoadGrace()
   useEffect(watchPageKeys, [])
   const viewer = useViewer()
-  const groupId = useShownGroupId(viewer.playerId)
+  const params = useParams({ strict: false })
+  const behind = useGroupIdBehind(params.sessionId, params.competitionId)
+  const groupId = useShownGroupId(viewer.playerId, params.groupId ?? behind)
   const pathname = useLocation({ select: (location) => location.pathname })
-  const immersive = isImmersive(pathname)
+  /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
+  const immersive = isImmersive(pathname) && behind !== undefined
 
   return (
     <>
