@@ -68,6 +68,10 @@ export const places = {
   'places.court.new.submit': 'Adicionar campo',
   'places.court.removeNamed': 'Remover {court}',
   'places.court.option': '{format} · {size} por time',
+  'places.court.edit': 'Editar campo',
+  'places.court.edit.named': 'Editar {court}',
+  'places.court.edit.help':
+    'O campo é do local: o que mudar aqui vale para todos os grupos que jogam nele. Cada mudança é salva na hora.',
   'places.court.section.play': 'Jogo',
   'places.court.section.space': 'Espaço',
   'places.court.size.help':
@@ -87,6 +91,7 @@ export const places = {
   'places.where.pin.hand': 'Ponto marcado no mapa.',
   'places.venue.open': 'Ver {venue}',
   'places.venue.page': 'Abrir a página do local',
+  'places.venue.edit': 'Editar local',
   'places.venue.newTab': '(abre em outra aba)',
   'places.venue.noPin': 'Ninguém marcou este local no mapa ainda.',
 } as const

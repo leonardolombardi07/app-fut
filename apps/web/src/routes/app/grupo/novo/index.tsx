@@ -103,13 +103,15 @@ function NewGroupScreen() {
         /* The venue was put in the app a moment ago: its court comes from the sheet. */
         return {
           ...current,
-          days: [placed(dayAt(venueId, undefined, current.days.at(-1)), { venueId, courtId })],
+          days: [
+            placed(dayAt(venueId, undefined, current.days.at(-1)), { venueId, courtId }, undefined),
+          ],
         }
       }
       return {
         ...current,
         days: current.days.map((day) =>
-          day.id === target.id ? placed(day, { venueId, courtId }) : day,
+          day.id === target.id ? placed(day, { venueId, courtId }, day.playersPerTeam) : day,
         ),
       }
     })

@@ -172,11 +172,11 @@ export const defaultRotationRules: RotationRules = {
 
 | Rule | Label (pt-BR) | Options, the default first | What it prepares |
 | --- | --- | --- | --- |
-| `rule` | Troca de partida | **Quem ganha fica** / Saem os dois / Mesmos times | the chip selected when the panel opens |
-| `draw` | Empate | **Perguntar na hora** / Sai quem estava há mais tempo / Sai quem entrou por último / Saem os dois | who stays after a draw; "perguntar" selects nobody |
+| `rule` | Quando a partida acaba | **Quem ganha fica** / Saem os dois / Mesmos times | the chip selected when the panel opens |
+| `draw` | Se empatar | **Perguntar na hora** / Sai quem estava há mais tempo / Sai quem entrou por último / Saem os dois | who stays after a draw; "perguntar" selects nobody |
 | `winLimit` | Limite de vitórias seguidas | **Sem limite** / 2 / 3 / 4 / 5 (a stepper, up to 9) | the winner leaves once it reaches it |
-| `leaves` | Quem sai | **Escolho na hora** / Quem jogou mais partidas / Sorteio | the names listed under "Sai" when only part of a team leaves; "escolho" lists nobody |
-| `enters` | Quem entra | **Ordem da fila** / Escolho na hora | the names listed under "Entra"; "escolho" lists nobody |
+| `leaves` | Quem sai do time | **Escolho na hora** / Quem jogou mais partidas / Sorteio | the names listed under "Sai" when only part of a team leaves; "escolho" lists nobody |
+| `enters` | Quem entra da fila | **Ordem da fila** / Escolho na hora | the names listed under "Entra"; "escolho" lists nobody |
 
 Notes on the options:
 
@@ -275,11 +275,11 @@ The text behind each "?" (pt-BR, to go in `@repo/i18n`):
 | Control | Help |
 | --- | --- |
 | Section ("Sobre o rodízio") | "Estas regras só preparam a próxima partida: quem aparece escolhido quando você abre a tela. Nada começa sozinho, e na hora dá para mudar tudo com um toque." |
-| Troca de partida | "O que costuma acontecer quando uma partida acaba. Quem ganha fica: o vencedor joga de novo e o próximo time entra. Saem os dois: entram os dois próximos. Mesmos times: os dois times jogam de novo, e quem está de fora reveza." |
-| Empate | "Quem continua em campo depois de um empate. Perguntar na hora serve também para pênaltis ou par ou ímpar: decidam lá e toquem em quem ficou." |
+| Quando a partida acaba | "O que costuma acontecer ao fim de cada partida. Quem ganha fica: o vencedor joga de novo e o próximo time entra. Saem os dois: entram os dois próximos. Mesmos times: os dois times jogam de novo, e quem está de fora reveza." |
+| Se empatar | "Quem continua em campo depois de um empate. Perguntar na hora serve também para pênaltis ou par ou ímpar: decidam lá e toquem em quem ficou." |
 | Limite de vitórias seguidas | "Depois de tantas vitórias seguidas, o time sai mesmo ganhando, para todo mundo jogar. Só vale quando há um time esperando." |
-| Quem sai | "Vale quando só uma parte do time sai, por exemplo quando entram dois de fora. Escolho na hora: você toca em quem sai. Quem jogou mais partidas: sai quem mais jogou hoje. Sorteio: o app sorteia. Goleiro só sai para outro goleiro entrar." |
-| Quem entra | "Ordem da fila: entra primeiro quem está há mais tempo de fora e, no empate, quem jogou menos. Escolho na hora: você toca em quem entra." |
+| Quem sai do time | "Vale quando só uma parte do time sai, por exemplo quando entram dois de fora. Escolho na hora: você toca em quem sai. Quem jogou mais partidas: sai quem mais jogou hoje. Sorteio: o app sorteia. Goleiro só sai para outro goleiro entrar." |
+| Quem entra da fila | "Ordem da fila: entra primeiro quem está há mais tempo de fora e, no empate, quem jogou menos. Escolho na hora: você toca em quem entra." |
 | Seguir as regras do grupo | "Desligue para a pelada de hoje ter regras próprias. As do grupo não mudam." |
 
 ## 4. What changes from dynamic-teams.md and architecture.md section 18
