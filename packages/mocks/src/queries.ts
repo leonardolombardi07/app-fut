@@ -12,6 +12,11 @@ import {
   displayName,
   inviteState,
   Instant,
+  OpenCallId,
+  invitesAsker,
+  offeredInFeed,
+  passesFeedFilter,
+  spotsLeft,
   effectiveEntries,
   findPeople,
   groupStats,
@@ -43,6 +48,7 @@ import {
   type ApiError,
   type ApiErrorCode,
   type Competition,
+  type DiscoverFeedItem,
   type GoalLimit,
   type Group,
   type GroupId,
@@ -50,6 +56,8 @@ import {
   type MatchBrief,
   type MatchEvent,
   type MatchId,
+  type OpenCall,
+  type PlayerCall,
   type Player,
   type PlayerId,
   type QueryData,
@@ -63,6 +71,7 @@ import {
   type Standing,
   type TeamId,
   type Venue,
+  type VenueId,
 } from '@repo/domain'
 import { type Db } from './db'
 import { visibleRows } from './deletions'
@@ -311,6 +320,20 @@ function byMatchOf(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
     else byMatch.set(event.matchId, [event])
   }
   return byMatch
+}
+
+/**
+ * A feed cursor: the last card's `openedAt` and id, nothing about the asker or
+ * the filters. Anything else, a forged one included, is refused as invalid.
+ */
+function cursorOf(cursor: string): { openedAt: string; id: string } {
+  const cut = cursor.indexOf('~')
+  const openedAt = Instant.safeParse(cursor.slice(0, cut))
+  const id = OpenCallId.safeParse(cursor.slice(cut + 1))
+  if (cut <= 0 || !openedAt.success || !id.success) {
+    return refuse('invalid', 'cursor: not one this query gave')
+  }
+  return { openedAt: openedAt.data, id: id.data }
 }
 
 const resolvers: { [Name in QueryName]: Resolver<Name> } = {
@@ -1128,6 +1151,213 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { competitions: answered }
+  },
+
+  discoverFeed(ctx, input) {
+    const actor = signedIn(ctx)
+    if (
+      input.callId !== undefined &&
+      (input.cursor !== undefined || input.kind !== undefined || input.role !== undefined)
+    ) {
+      refuse('invalid', 'callId: asked alone, without a cursor or a filter')
+    }
+    const after = input.cursor === undefined ? undefined : cursorOf(input.cursor)
+    const roles = new Map<string, Standing>(
+      ctx
+        .rows('memberships')
+        .filter((row) => row.playerId === actor)
+        .map((row) => [row.groupId, row.role]),
+    )
+    const groups = new Map(ctx.rows('groups').map((row) => [row.id, row]))
+    const venues = new Map(ctx.rows('venues').map((row) => [row.id, row]))
+    const sessions = new Map(ctx.rows('sessions').map((row) => [row.id, row]))
+    const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
+    /* Peladas the asker answered "in", whatever their group. */
+    const playing = new Set(
+      ctx
+        .rows('attendances')
+        .filter((row) => row.playerId === actor && row.answer === 'in')
+        .map((row) => row.sessionId),
+    )
+
+    function venueOf(venueId: VenueId | undefined) {
+      const venue = venueId === undefined ? undefined : venues.get(venueId)
+      return venue === undefined
+        ? {}
+        : { venue: { venueId: venue.id, name: venue.name, neighborhood: venue.neighborhood } }
+    }
+
+    /** The asker's own answer, without their id or who asked them for the group. */
+    function ownAnswer(call: PlayerCall) {
+      const own = call.applications.find(
+        (row) => row.playerId === actor && row.status !== 'withdrawn',
+      )
+      return own === undefined
+        ? {}
+        : {
+            mine: {
+              status: own.status,
+              at: own.at,
+              ...(own.asks === undefined ? {} : { asks: own.asks }),
+            },
+          }
+    }
+
+    /** One card, if the feed offers the call to the asker (`offeredInFeed`): field by field. */
+    function itemOf(call: OpenCall): DiscoverFeedItem | undefined {
+      const group = groups.get(call.groupId)
+      if (!group) return undefined
+      const session = call.kind === 'session' ? sessions.get(call.sessionId) : undefined
+      const competition = call.kind === 'session' ? undefined : competitions.get(call.competitionId)
+      const offered = offeredInFeed({
+        call,
+        asker: actor,
+        standing: roles.get(call.groupId) ?? 'outsider',
+        now: ctx.now,
+        session,
+        askerIn: session !== undefined && playing.has(session.id),
+        competition,
+      })
+      if (!offered) return undefined
+      const base = {
+        id: call.id,
+        groupId: call.groupId,
+        policy: call.policy,
+        status: call.status,
+        openedAt: call.openedAt,
+        ...(call.note === undefined ? {} : { note: call.note }),
+        spots: call.spots,
+        left: spotsLeft(call),
+      }
+      if (call.kind === 'session') {
+        if (session === undefined) return undefined
+        return {
+          call: {
+            ...base,
+            kind: call.kind,
+            sessionId: call.sessionId,
+            role: call.role,
+            ...(call.pays === undefined ? {} : { pays: call.pays }),
+            ...ownAnswer(call),
+          },
+          groupName: group.name,
+          ...venueOf(session.venueId),
+          session: {
+            sessionId: session.id,
+            startsAt: session.startsAt,
+            status: session.status,
+            playersPerTeam: session.playersPerTeam,
+          },
+        }
+      }
+      if (competition === undefined) return undefined
+      const about = {
+        competitionId: competition.id,
+        name: competition.name,
+        status: competition.status,
+        format: competition.format,
+        playersPerTeam: competition.playersPerTeam,
+      }
+      if (call.kind === 'competitionEntry') {
+        const own = call.applications.find((row) => row.playerId === actor)
+        return {
+          call: {
+            ...base,
+            kind: call.kind,
+            competitionId: call.competitionId,
+            ...(own === undefined
+              ? {}
+              : { mine: { status: own.status, at: own.at, teamName: own.teamName } }),
+          },
+          groupName: group.name,
+          ...venueOf(competition.venueId),
+          competition: {
+            ...about,
+            /* What a team pays to enter: told only on a call for teams. */
+            ...(competition.entryFee === undefined ? {} : { entryFee: competition.entryFee }),
+          },
+        }
+      }
+      const team = competition.teams.find((row) => row.id === call.teamId)
+      if (team === undefined) return undefined
+      return {
+        call: {
+          ...base,
+          kind: call.kind,
+          competitionId: call.competitionId,
+          teamId: call.teamId,
+          role: call.role,
+          ...ownAnswer(call),
+        },
+        groupName: group.name,
+        ...venueOf(competition.venueId),
+        competition: {
+          ...about,
+          team: {
+            teamId: team.id,
+            ...(team.name === undefined ? {} : { name: team.name }),
+            ordinal: competitionTeamOrdinal(competition, team.id),
+          },
+        },
+      }
+    }
+
+    const calls = ctx.rows('openCalls')
+    /* One call, by the same rule: what the panel opened by its address shows. */
+    if (input.callId !== undefined) {
+      const call = calls.find((row) => row.id === input.callId)
+      const item = call === undefined ? undefined : itemOf(call)
+      return { invitations: [], items: item === undefined ? [] : [item], nextCursor: null }
+    }
+
+    /*
+     * A cursor names the last call of a page it gave. Calls are never deleted
+     * and keep their `openedAt`, so one naming no such call was not given here.
+     */
+    if (
+      after !== undefined &&
+      !calls.some((row) => row.id === after.id && row.openedAt === after.openedAt)
+    ) {
+      refuse('invalid', 'cursor: not one this query gave')
+    }
+    /* Newest first; the id settles calls opened at the same instant, so the cursor is stable. */
+    const sorted = [...calls].sort((a, b) =>
+      a.openedAt === b.openedAt ? b.id.localeCompare(a.id) : b.openedAt.localeCompare(a.openedAt),
+    )
+    const invitations: DiscoverFeedItem[] = []
+    const page: DiscoverFeedItem[] = []
+    let more = false
+    for (const call of sorted) {
+      if (invitesAsker(call, actor)) {
+        if (after !== undefined) continue
+        const item = itemOf(call)
+        if (item !== undefined) invitations.push(item)
+        continue
+      }
+      if (!passesFeedFilter(call, input)) continue
+      if (
+        after !== undefined &&
+        !(
+          call.openedAt < after.openedAt ||
+          (call.openedAt === after.openedAt && call.id.localeCompare(after.id) < 0)
+        )
+      ) {
+        continue
+      }
+      const item = itemOf(call)
+      if (item === undefined) continue
+      if (page.length === input.limit) {
+        more = true
+        break
+      }
+      page.push(item)
+    }
+    const last = page[page.length - 1]
+    return {
+      invitations,
+      items: page,
+      nextCursor: more && last !== undefined ? `${last.call.openedAt}~${last.call.id}` : null,
+    }
   },
 
   invite(ctx, input) {

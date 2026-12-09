@@ -10,7 +10,7 @@ import {
   type TrustProfile,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,6 @@ import { useSplitView } from '@/components/ui/side-panel'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
   useNow,
-  useAttendancesOfSessions,
   useAvailabilities,
   useGroupInsights,
   useHomeGroupId,
@@ -33,11 +32,19 @@ import { CompareIcon } from '../-shared/compare-icon'
 import { Screen } from '../-shared/screen'
 import { SideView } from '../-shared/side-view'
 import { CallDetails } from './-index/call-details'
-import { Feed, type FeedItem } from './-index/feed'
+import { Feed } from './-index/feed'
+import { FeedCallPanel } from './-index/feed-call-panel'
 import { Inbox, type InboxCall } from './-index/inbox'
 import { PlayerDetails, type Person } from './-index/player-details'
 import { callTitle } from './-index/words'
-import { isAhead, subjectOf, useViewerStanding, useWorld, type Viewer } from './-index/world'
+import {
+  isAhead,
+  labelsOf,
+  subjectOf,
+  useViewerStanding,
+  useWorld,
+  type Viewer,
+} from './-index/world'
 import { pageHead } from '@/lib/head'
 
 /*
@@ -94,7 +101,6 @@ function Discover({
   const navigate = Route.useNavigate()
   const standing = useViewerStanding(viewerId)
   const calls = useOpenCalls()
-  const world = useWorld(calls)
   const availabilities = useAvailabilities()
   const now = useNow()
 
@@ -109,6 +115,16 @@ function Discover({
     () => calls.filter((call) => standing.manages.has(call.groupId)),
     [calls, standing.manages],
   )
+  /*
+   * Of the list of calls, only the viewer's own groups' are read here: the
+   * feed reads its pages (`Feed`) and a call it offers opens by id
+   * (`FeedCallPanel`).
+   */
+  const world = useWorld(managed)
+  const opened =
+    search.ver !== undefined && !managed.some((call) => call.id === search.ver)
+      ? search.ver
+      : undefined
   /* How the viewer's groups see the people asking: a guest there is held to the policy too. */
   const managedGroups = useMemo(() => [...standing.manages], [standing.manages])
   const groupMembers = useMembershipsIn(managedGroups)
@@ -140,64 +156,12 @@ function Discover({
     [viewerId, cards, standing, groupId, profile],
   )
 
-  /* Sessions the viewer already plays in are not offered to them again. */
-  const sessionIds = useMemo(
-    () => calls.flatMap((call) => (call.kind === 'session' ? [call.sessionId] : [])),
-    [calls],
-  )
-  const attendances = useAttendancesOfSessions(sessionIds)
-
-  const { feed, invitations } = useMemo(() => {
-    const playing = new Set(
-      attendances
-        .filter((row) => row.playerId === viewerId && row.answer === 'in')
-        .map((row) => row.sessionId),
-    )
-    const items: FeedItem[] = []
-    for (const call of calls) {
-      if (standing.manages.has(call.groupId)) continue
-      const subject = subjectOf(call, world)
-      if (!subject || !isAhead(subject, now)) continue
-      const mine = call.applications.some((row) => row.playerId === viewerId)
-      if (call.status !== 'open' && !mine) continue
-      /* A member answers their own group's session there, not through the network. */
-      if (
-        subject.kind === 'session' &&
-        !mine &&
-        (playing.has(subject.session.sessionId) ||
-          /* Their own answer in another group's pelada, which their lists do not hold. */
-          subject.session.askerIn ||
-          standing.standingIn(call.groupId) !== 'outsider')
-      ) {
-        continue
-      }
-      if (
-        subject.kind !== 'session' &&
-        !mine &&
-        subject.competition.askerPlays
-      ) {
-        continue
-      }
-      items.push({ call, subject })
-    }
-    items.sort((a, b) => b.call.openedAt.localeCompare(a.call.openedAt))
-    function invited(call: OpenCall) {
-      return call.applications.some(
-        (row) => row.playerId === viewerId && awaiting(row) === 'player',
-      )
-    }
-    return {
-      feed: items.filter((item) => !invited(item.call)),
-      invitations: items.filter((item) => invited(item.call)),
-    }
-  }, [calls, standing, world, now, attendances, viewerId])
-
   const inbox: InboxCall[] = useMemo(
     () =>
       managed.flatMap((call) => {
         const subject = subjectOf(call, world)
         if (!subject || !isAhead(subject, now) || call.status === 'closed') return []
-        return [{ call, subject, title: callTitle(intl, call, subject) }]
+        return [{ call, subject, title: callTitle(intl, call, labelsOf(subject)) }]
       }),
     [managed, world, now, intl],
   )
@@ -251,8 +215,6 @@ function Discover({
 
   const feedTab = (
     <Feed
-      items={feed}
-      invitations={invitations}
       viewer={viewer}
       myPost={posts.find((post) => post.playerId === viewerId)}
       now={now}
@@ -267,7 +229,7 @@ function Discover({
 
   const panel = usePanel({
     search,
-    calls,
+    calls: managed,
     world,
     cards,
     posts,
@@ -327,7 +289,11 @@ function Discover({
           )}
         </Screen>
       </div>
-      {panel !== undefined && (split || sheetShown) ? (
+      {opened !== undefined && (split || sheetShown) ? (
+        <Suspense fallback={null}>
+          <FeedCallPanel callId={opened} viewer={viewer} now={now} onClose={closePanel} />
+        </Suspense>
+      ) : panel !== undefined && (split || sheetShown) ? (
         <SideView
           onClose={closePanel}
           title={panel.title}
@@ -367,6 +333,7 @@ function usePanel({
   onRemove,
 }: {
   search: z.infer<typeof Search>
+  /** The calls of groups the viewer answers for. */
   calls: readonly OpenCall[]
   world: ReturnType<typeof useWorld>
   cards: ReturnType<typeof useNetworkCards>
@@ -382,12 +349,14 @@ function usePanel({
     const subject = call === undefined ? undefined : subjectOf(call, world)
     if (!call || !subject) return undefined
     return {
-      title: callTitle(intl, call, subject),
+      title: callTitle(intl, call, labelsOf(subject)),
       kicker: intl.formatMessage({ id: `discover.kind.${call.kind}` }),
       content: (
         <CallDetails
           call={call}
-          subject={subject}
+          labels={labelsOf(subject)}
+          session={subject.kind === 'session' ? subject.session : undefined}
+          competition={subject.kind === 'session' ? undefined : subject.competition}
           viewer={viewer}
           now={now}
           manage={viewer.manages.has(call.groupId)}

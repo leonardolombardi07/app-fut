@@ -3,10 +3,10 @@ import { type IntlShape } from 'react-intl'
 import { type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { sessionWhen } from '../../-shared/session-panel'
-import { type Subject } from './world'
-import { competitionTeamName } from '@/lib/team-label'
+import { type CallLabels } from './world'
+import { labelText } from '@/lib/team-label'
 
-export function callTitle(intl: IntlShape, call: OpenCall, subject: Subject): string {
+export function callTitle(intl: IntlShape, call: OpenCall, labels: CallLabels): string {
   switch (call.kind) {
     case 'session':
       return intl.formatMessage({ id: `discover.call.session.${call.role}` })
@@ -15,8 +15,8 @@ export function callTitle(intl: IntlShape, call: OpenCall, subject: Subject): st
         { id: `discover.call.team.${call.role}` },
         {
           team:
-            subject.kind === 'competitionTeam'
-              ? competitionTeamName(intl, subject.competition, subject.team)
+            labels.about.kind === 'competition' && labels.about.team !== undefined
+              ? labelText(intl, labels.about.team)
               : '',
         },
       )
@@ -26,18 +26,18 @@ export function callTitle(intl: IntlShape, call: OpenCall, subject: Subject): st
 }
 
 /** When and where, on one line: the session's day, or the championship's name. */
-export function callWhere(intl: IntlShape, format: Format, subject: Subject): string {
+export function callWhere(intl: IntlShape, format: Format, labels: CallLabels): string {
   const place =
-    subject.venue === undefined
+    labels.venue === undefined
       ? undefined
       : intl.formatMessage(
           { id: 'session.venue' },
-          { venue: subject.venue.name, neighborhood: subject.venue.neighborhood },
+          { venue: labels.venue.name, neighborhood: labels.venue.neighborhood },
         )
   const first =
-    subject.kind === 'session'
-      ? sessionWhen(intl, format, subject.session)
-      : subject.competition.name
+    labels.about.kind === 'session'
+      ? sessionWhen(intl, format, { startsAt: labels.about.startsAt })
+      : labels.about.name
   return place === undefined ? first : `${first}${dot}${place}`
 }
 

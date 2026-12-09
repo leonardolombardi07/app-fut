@@ -21,6 +21,8 @@ import { Centavos } from './money'
 import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
+import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
+import { EntryRule } from './trust'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -120,6 +122,80 @@ const playStats = z.object({
   /** Days played: sessions and championship days. */
   days: z.number().int(),
 })
+
+/** The asker's own answer to a call: no id, and never who asked them for the group. */
+const ownPlayerApplication = PlayerApplication.omit({ playerId: true, invitedBy: true })
+const ownTeamApplication = TeamApplication.omit({ playerId: true })
+
+/** A call as its card shows it: how many places are left, never who took them. */
+const feedCallBase = {
+  id: OpenCallId,
+  groupId: GroupId,
+  policy: EntryRule,
+  status: z.enum(['open', 'filled', 'closed']),
+  openedAt: Instant,
+  note: PostNote.optional(),
+  spots: z.number().int().positive(),
+  /** Places not yet taken: a count. */
+  left: z.number().int().nonnegative(),
+}
+
+/** One card of the network feed: the call, and the labels of what it is for. */
+const feedItem = z.object({
+  call: z.discriminatedUnion('kind', [
+    z.object({
+      ...feedCallBase,
+      kind: z.literal('session'),
+      sessionId: SessionId,
+      role: CallRole,
+      /** What the group pays a hired goalkeeper, as the call says. */
+      pays: Centavos.optional(),
+      mine: ownPlayerApplication.optional(),
+    }),
+    z.object({
+      ...feedCallBase,
+      kind: z.literal('competitionTeam'),
+      competitionId: CompetitionId,
+      teamId: TeamId,
+      role: CallRole,
+      mine: ownPlayerApplication.optional(),
+    }),
+    z.object({
+      ...feedCallBase,
+      kind: z.literal('competitionEntry'),
+      competitionId: CompetitionId,
+      mine: ownTeamApplication.optional(),
+    }),
+  ]),
+  groupName: z.string(),
+  venue: z.object({ venueId: VenueId, name: z.string(), neighborhood: z.string() }).optional(),
+  /** On a call for a pelada. */
+  session: z
+    .object({
+      sessionId: SessionId,
+      startsAt: Instant,
+      status: Session.shape.status,
+      playersPerTeam: z.number().int(),
+    })
+    .optional(),
+  /** On a call for a championship. */
+  competition: z
+    .object({
+      competitionId: CompetitionId,
+      name: z.string(),
+      status: Competition.shape.status,
+      format: GameFormat,
+      playersPerTeam: z.number().int(),
+      /** What a team pays to enter, on a call for teams only. */
+      entryFee: Centavos.optional(),
+      /** The call's own team: its chosen name, else its place (1 for the first registered). */
+      team: z
+        .object({ teamId: TeamId, name: z.string().optional(), ordinal: z.number().int() })
+        .optional(),
+    })
+    .optional(),
+})
+export type DiscoverFeedItem = z.infer<typeof feedItem>
 
 export const queries = {
   whoAmI: query({
@@ -631,6 +707,25 @@ export const queries = {
         }),
       ),
     }),
+  }),
+
+  discoverFeed: query({
+    description:
+      "One page of the network feed the asker reads in Descobrir: open calls of other groups for a player, a goalkeeper or a team that the asker may answer, newest first (by when the call was opened, then by id), with only what a card shows (the group's and venue's names, when, how it is played, how many places are left, the asker's own answer; never who else answered). Calls of groups the asker runs, calls whose pelada or championship is over, a pelada of a group the asker is in or already plays, and a championship the asker plays in are left out (`offeredInFeed`). A minor gets the same calls and may answer none: the call's commands refuse them. 'kind' and 'role' narrow it as the screen's chips do. Calls inviting the asker come apart, on the first page only (no cursor), unfiltered. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'callId', it answers that one call in 'items' if the feed offers it to the asker or it invites them, else nothing; no cursor or filter with it.",
+    input: z.object({
+      kind: z.enum(['session', 'competition']).optional(),
+      role: CallRole.optional(),
+      /** Opaque: as the last answer gave it, for the same 'kind' and 'role'. */
+      cursor: z.string().min(1).max(200).optional(),
+      callId: OpenCallId.optional(),
+      limit,
+    }),
+    output: z.object({
+      invitations: z.array(feedItem),
+      items: z.array(feedItem),
+      nextCursor: z.string().nullable(),
+    }),
+    forPages: true,
   }),
 
   invite: query({

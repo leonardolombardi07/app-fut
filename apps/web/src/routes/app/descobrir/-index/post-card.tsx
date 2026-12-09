@@ -1,4 +1,4 @@
-import { initials, spotsLeft, type OpenCall } from '@repo/domain'
+import { initials, type OpenCall } from '@repo/domain'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
@@ -8,20 +8,23 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { CallAction, Requirements } from './call-parts'
 import { ago, callTitle, callWhere } from './words'
-import { decisionFor, type Subject, type Viewer } from './world'
+import { decisionFor, type CallLabels, type Viewer } from './world'
 import { CourtFormat } from '../../-shared/places/format-icon'
 
 /** The action sits above the card's stretched link, so the two never fight. */
 export function PostCard({
   call,
-  subject,
+  labels,
+  left,
   viewer,
   now,
   selected,
   onOpen,
 }: {
   call: OpenCall
-  subject: Subject
+  labels: CallLabels
+  /** Places not yet taken: the card is not told who took the others. */
+  left: number
   viewer: Viewer
   now: string
   selected: boolean
@@ -30,8 +33,7 @@ export function PostCard({
   const intl = useIntl()
   const format = useFormat()
   const decision = decisionFor(call, viewer)
-  const left = spotsLeft(call)
-  const title = callTitle(intl, call, subject)
+  const title = callTitle(intl, call, labels)
 
   return (
     <article
@@ -42,9 +44,9 @@ export function PostCard({
       )}
     >
       <header className="flex items-center gap-3">
-        <Avatar initials={initials(subject.group.name)} shape="square" />
+        <Avatar initials={initials(labels.groupName)} shape="square" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{subject.group.name}</p>
+          <p className="truncate text-sm font-semibold">{labels.groupName}</p>
           <p className="truncate text-xs text-text-muted">
             <FormattedMessage id={`discover.kind.${call.kind}`} />
             {dot}
@@ -77,7 +79,7 @@ export function PostCard({
           </button>
         </h2>
         <p className="text-sm text-text-muted first-letter:uppercase">
-          {callWhere(intl, format, subject)}
+          {callWhere(intl, format, labels)}
         </p>
       </div>
 
@@ -85,7 +87,7 @@ export function PostCard({
         <blockquote className="border-l-2 border-border pl-3 text-sm">{call.note}</blockquote>
       )}
 
-      <Facts call={call} subject={subject} />
+      <Facts call={call} labels={labels} />
       <Requirements call={call} decision={decision} compact />
 
       <div className="mt-auto pt-1">
@@ -93,6 +95,7 @@ export function PostCard({
           call={call}
           viewerId={viewer.playerId}
           decision={decision}
+          left={left}
           onOpen={onOpen}
           place="card"
         />
@@ -101,7 +104,7 @@ export function PostCard({
   )
 }
 
-export function Facts({ call, subject }: { call: OpenCall; subject: Subject }) {
+export function Facts({ call, labels }: { call: OpenCall; labels: CallLabels }) {
   const format = useFormat()
   const facts: { id: string; node: ReactNode }[] = []
   if (call.kind === 'session' && call.pays !== undefined) {
@@ -110,33 +113,31 @@ export function Facts({ call, subject }: { call: OpenCall; subject: Subject }) {
       node: <FormattedMessage id="discover.pays" values={{ amount: format.money(call.pays) }} />,
     })
   }
-  if (subject.kind === 'session') {
-    facts.push({
-      id: 'size',
-      node: <FormattedMessage id="hub.size" values={{ size: subject.session.playersPerTeam }} />,
-    })
-  } else {
+  const { about } = labels
+  if (about.kind === 'competition') {
     facts.push({
       id: 'format',
-      node: <CourtFormat format={subject.competition.format} />,
+      node: <CourtFormat format={about.format} />,
     })
+  }
+  facts.push({
+    id: 'size',
+    node: <FormattedMessage id="hub.size" values={{ size: about.playersPerTeam }} />,
+  })
+  if (
+    about.kind === 'competition' &&
+    about.entryFee !== undefined &&
+    call.kind === 'competitionEntry'
+  ) {
     facts.push({
-      id: 'size',
+      id: 'fee',
       node: (
-        <FormattedMessage id="hub.size" values={{ size: subject.competition.playersPerTeam }} />
+        <FormattedMessage
+          id="discover.entryFee"
+          values={{ amount: format.money(about.entryFee) }}
+        />
       ),
     })
-    if (subject.competition.entryFee !== undefined && call.kind === 'competitionEntry') {
-      facts.push({
-        id: 'fee',
-        node: (
-          <FormattedMessage
-            id="discover.entryFee"
-            values={{ amount: format.money(subject.competition.entryFee) }}
-          />
-        ),
-      })
-    }
   }
   return (
     <p className="text-sm font-semibold">

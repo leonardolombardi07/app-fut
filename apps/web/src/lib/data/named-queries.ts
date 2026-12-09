@@ -10,6 +10,7 @@ import {
   keepPreviousData,
   skipToken,
   useQuery,
+  useSuspenseInfiniteQuery,
   useSuspenseQueries,
 } from '@tanstack/react-query'
 import { useViewer } from './persona'
@@ -39,6 +40,15 @@ const answeredFrom = {
   networkCards: ['players', 'attendances', 'sessions', 'vouches'],
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
+  discoverFeed: [
+    'openCalls',
+    'sessions',
+    'attendances',
+    'competitions',
+    'memberships',
+    'groups',
+    'venues',
+  ],
   invite: ['invites', 'groups', 'sessions', 'attendances', 'players'],
   keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances'],
   venueAgenda: [
@@ -118,4 +128,42 @@ export function useNamedQueries<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
+}
+
+/** A query answered page by page: it takes a `cursor` and answers the next one. */
+type PagedQuery = 'discoverFeed'
+
+/** The first page is asked for without a cursor. */
+const firstPage: string | null = null
+
+/**
+ * A paged query read one page after another, in order. Waits for the first
+ * page as a list read waits for its rows; `more` asks for the next. A page
+ * that fails leaves the ones already read on screen and says so (`failed`).
+ * When a list it is answered from changes, every page read is asked again.
+ */
+export function useNamedQueryPages(
+  name: PagedQuery,
+  input: Omit<QueryInput<PagedQuery>, 'cursor'>,
+) {
+  const viewer = useViewer().playerId
+  const query = useSuspenseInfiniteQuery(
+    {
+      queryKey: keyOf(name, viewer, input),
+      queryFn: ({ pageParam }) =>
+        ask(name, pageParam === null ? input : { ...input, cursor: pageParam }),
+      initialPageParam: firstPage,
+      getNextPageParam: (last: QueryResult<PagedQuery>) => last.nextCursor,
+    },
+    namedQueryClient,
+  )
+  return {
+    pages: query.data.pages,
+    hasMore: query.hasNextPage,
+    loading: query.isFetchingNextPage,
+    failed: query.isFetchNextPageError,
+    more: () => {
+      void query.fetchNextPage()
+    },
+  }
 }
