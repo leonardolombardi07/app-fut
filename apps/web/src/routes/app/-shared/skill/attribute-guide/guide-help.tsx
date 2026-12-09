@@ -1,5 +1,5 @@
 import { BookOpen, CircleHelp } from 'lucide-react'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, use, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -34,12 +34,23 @@ function markSeen(): void {
   for (const listener of listeners) listener()
 }
 
+const FullContext = createContext(false)
+
+/**
+ * Inside a surface that already fills the window (the add-player flow), the
+ * guide fills it too: a narrower layer over it would read as a step back.
+ */
+export function GuideFullScreen({ children }: { children: ReactNode }) {
+  return <FullContext value>{children}</FullContext>
+}
+
 /** The host renders `sheet` where it stays mounted while the guide is open. */
 function useGuide(): {
   open: (target: GuideTarget | undefined) => void
   intent: typeof guideSheet.intent
   sheet: ReactNode
 } {
+  const full = use(FullContext)
   const [state, setState] = useState<{ open: boolean; target: GuideTarget | undefined }>({
     open: false,
     target: undefined,
@@ -57,6 +68,7 @@ function useGuide(): {
           setState((current) => ({ ...current, open }))
         }}
         target={state.target}
+        full={full}
       />
     ),
   }

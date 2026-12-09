@@ -1,6 +1,13 @@
-import { displayName, fullName, peopleQueryMin, type GroupId, type MemberRole } from '@repo/domain'
+import {
+  displayName,
+  fullName,
+  peopleQueryMin,
+  type Billing,
+  type GroupId,
+  type MemberRole,
+} from '@repo/domain'
 import { UserPlus } from 'lucide-react'
-import { useDeferredValue } from 'react'
+import { useDeferredValue, type Ref } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,6 +20,7 @@ import {
   withdrawGroupInvitation,
   type FoundPerson,
 } from '@/lib/data'
+import { BillingField } from '../billing-field'
 import { PlayerAvatar } from '../player-avatar'
 
 function Known({ person }: { person: FoundPerson }) {
@@ -52,9 +60,12 @@ export function FindExisting({
   onQueryChange,
   onPick,
   onCreateNew,
+  searchRef,
 }: {
   groupId: GroupId
   query: string
+  /** For the host to put the cursor in the search as it opens. */
+  searchRef?: Ref<HTMLInputElement>
   onQueryChange: (query: string) => void
   onPick: (person: FoundPerson) => void
   onCreateNew: (name: string) => void
@@ -70,6 +81,7 @@ export function FindExisting({
       data-testid="person-existing"
     >
       <TextField
+        ref={searchRef}
         type="search"
         label={intl.formatMessage({ id: 'create.player.existing' })}
         help={intl.formatMessage({ id: 'create.player.existing.help' })}
@@ -177,12 +189,19 @@ export function PickedPerson({
   person,
   role,
   roles,
+  roleError,
   onRoleChange,
+  billing,
+  onBillingChange,
 }: {
   person: FoundPerson
-  role: MemberRole
+  /** No default: whoever adds chooses it. */
+  role: MemberRole | undefined
   roles: readonly MemberRole[]
+  roleError?: string | undefined
   onRoleChange: (role: MemberRole) => void
+  billing: Billing
+  onBillingChange: (billing: Billing) => void
 }) {
   const intl = useIntl()
   const name = displayName(person)
@@ -213,8 +232,10 @@ export function PickedPerson({
         <Segmented<MemberRole>
           label={intl.formatMessage({ id: 'create.player.role' })}
           showLabel
+          required
           help={intl.formatMessage({ id: 'create.player.role.help' })}
           value={role}
+          {...(roleError === undefined ? {} : { error: roleError })}
           onValueChange={onRoleChange}
           options={roles.map((value) => ({
             value,
@@ -222,6 +243,14 @@ export function PickedPerson({
           }))}
         />
       </div>
+      {/* Someone with an account is invited, and an invitation does not carry it: set it once they join. */}
+      {person.account === 'guest' ? (
+        <BillingField
+          value={billing}
+          onValueChange={onBillingChange}
+          testId="person-picked-billing"
+        />
+      ) : null}
     </div>
   )
 }

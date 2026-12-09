@@ -8,9 +8,12 @@ type SegmentedProps<Value extends string> = {
   showLabel?: boolean
   help?: string
   required?: boolean
+  /** Under the options, in place of nothing: what is wrong with the choice (none made). */
+  error?: string
   /** The label's "?" still opens. */
   disabled?: boolean
-  value: Value
+  /** `undefined`: nothing chosen yet, for a choice with no default. */
+  value: Value | undefined
   onValueChange: (value: Value) => void
   /** `media` is decorative: the label alone names the option. */
   options: readonly { value: Value; label: string; media?: ReactNode }[]
@@ -26,6 +29,7 @@ export function Segmented<Value extends string>({
   showLabel = false,
   help,
   required = false,
+  error,
   disabled = false,
   value,
   onValueChange,
@@ -33,6 +37,7 @@ export function Segmented<Value extends string>({
 }: SegmentedProps<Value>) {
   const name = useId()
   const labelId = useId()
+  const errorId = useId()
   return (
     /*
      * A shown label is a span the group points at rather than a legend: a
@@ -40,6 +45,7 @@ export function Segmented<Value extends string>({
      */
     <fieldset
       aria-labelledby={showLabel ? labelId : undefined}
+      aria-describedby={error === undefined ? undefined : errorId}
       className={cn('flex min-w-0 flex-col', showLabel && 'gap-1.5')}
     >
       {showLabel ? (
@@ -53,7 +59,12 @@ export function Segmented<Value extends string>({
       ) : (
         <legend className="sr-only">{label}</legend>
       )}
-      <div className="grid grid-flow-col rounded-full border border-border bg-surface-muted p-1">
+      <div
+        className={cn(
+          'grid grid-flow-col rounded-full border bg-surface-muted p-1',
+          error === undefined ? 'border-border' : 'border-danger',
+        )}
+      >
         {options.map((option) => (
           <label
             key={option.value}
@@ -80,6 +91,11 @@ export function Segmented<Value extends string>({
           </label>
         ))}
       </div>
+      {error === undefined ? null : (
+        <p id={errorId} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
     </fieldset>
   )
 }
