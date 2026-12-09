@@ -161,6 +161,8 @@ export function useNamedQueryPages(
       queryFn: ({ pageParam }) =>
         ask(name, pageParam === null ? input : { ...input, cursor: pageParam }),
       initialPageParam: firstPage,
+      /* A refused cursor stays refused: start again (below) rather than ask twice. */
+      retry: (count, error) => count < 1 && !refusedAsInvalid(error),
       getNextPageParam: (last: QueryResult<PagedQuery>) => last.nextCursor,
     },
     namedQueryClient,
@@ -180,7 +182,7 @@ export function useNamedQueryPages(
     loading: query.isFetchingNextPage,
     failed: query.isFetchNextPageError && !stale,
     more: () => {
-      void query.fetchNextPage()
+      if (!stale) void query.fetchNextPage()
     },
   }
 }
