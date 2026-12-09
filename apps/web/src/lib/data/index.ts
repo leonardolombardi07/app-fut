@@ -62,4 +62,5 @@ export {
   restoreGame,
   setCompetitionAddress,
   startSeason,
+  updateCompetition,
 } from './competition-commands'
