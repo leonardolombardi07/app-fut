@@ -101,10 +101,14 @@ export function ReviewsTab({
 }
 
 function SummaryCard({ summary, access }: { summary: ReviewSummary; access: ReviewAccess }) {
+  const intl = useIntl()
   const format = useFormat()
   const overall = summary.overall
   return (
-    <Section title={useIntl().formatMessage({ id: 'review.summary.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'review.summary.title' })}
+      help={intl.formatMessage({ id: 'review.summary.feeds' })}
+    >
       <Card className="flex flex-col gap-3" data-testid="review-summary">
         {access.kind === 'none' ? (
           <p className="text-text-muted">
@@ -147,9 +151,6 @@ function SummaryCard({ summary, access }: { summary: ReviewSummary; access: Revi
             ) : null}
           </>
         )}
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="review.summary.feeds" />
-        </p>
       </Card>
     </Section>
   )

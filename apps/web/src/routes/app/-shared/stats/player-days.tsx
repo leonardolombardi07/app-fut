@@ -297,13 +297,11 @@ export function PlayerDays({
       help={intl.formatMessage({ id: 'stats.player.days.hint' })}
     >
       <Card className="@container flex flex-col gap-4" data-testid="player-days">
-        <div className="flex flex-col gap-1">
-          {attendance.total === 0 ? null : (
-            <h3 className="text-lg font-semibold">
-              <FormattedMessage id="profile.calendar.title" values={attendance} />
-            </h3>
-          )}
-        </div>
+        {attendance.total === 0 ? null : (
+          <h3 className="text-lg font-semibold">
+            <FormattedMessage id="profile.calendar.title" values={attendance} />
+          </h3>
+        )}
         {/* Each number also picks what the calendar and the bars below are measured by. */}
         <ul
           className="grid grid-cols-2 gap-2 @xl:grid-cols-4 @6xl:grid-cols-8"
