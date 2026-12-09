@@ -688,7 +688,7 @@ export function AttributeTable({
           if (!open) setEditing(undefined)
         }}
         title={selected ? displayName(selected.player) : ''}
-        description={intl.formatMessage({ id: 'playstyles.hint' })}
+        help={intl.formatMessage({ id: 'playstyles.hint' })}
         testId="playstyles-sheet"
       >
         {selected?.membership ? (

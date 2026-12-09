@@ -1685,6 +1685,18 @@ export const catalog: CatalogEntry[] = [
           </Popover>
         ),
       },
+      {
+        name: 'with a "?" beside the title',
+        render: () => (
+          <Popover
+            title="Cartões"
+            titleAside={<FieldHelp label="Cartões" help="Só para você, neste aparelho." />}
+            trigger={<Button variant="secondary">Cartões</Button>}
+          >
+            <p className="text-sm">Posição, nota e foto.</p>
+          </Popover>
+        ),
+      },
     ],
   },
   {

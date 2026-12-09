@@ -67,10 +67,10 @@ export function Managers({
     .sort((a, b) => displayName(a).localeCompare(displayName(b)))
 
   return (
-    <Section title={intl.formatMessage({ id: 'venue.managers' })}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="venue.managers.hint" values={{ club: club.name }} />
-      </p>
+    <Section
+      title={intl.formatMessage({ id: 'venue.managers' })}
+      help={intl.formatMessage({ id: 'venue.managers.hint' }, { club: club.name })}
+    >
       <Card className="py-1">
         <ul className="divide-y divide-border" data-testid="venue-managers">
           {club.managers.map((id) => {

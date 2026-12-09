@@ -3,6 +3,7 @@ import { type ReactNode, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
+import { FieldHelp } from '@/components/ui/field'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { factLabel } from './columns'
@@ -16,19 +17,14 @@ import {
   type Layout,
 } from './filters'
 
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: ReactNode
-  description?: ReactNode
-  children: ReactNode
-}) {
+function Section({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col">
-      <legend className="text-sm font-semibold">{title}</legend>
-      {description === undefined ? null : <p className="text-sm text-text-muted">{description}</p>}
+      {/* The "?" inside the legend: a fieldset's legend must be its first child. */}
+      <legend className="flex items-center gap-1 text-sm font-semibold">
+        {title}
+        {help === undefined ? null : <FieldHelp label={title} help={help} />}
+      </legend>
       <div className="mt-2">{children}</div>
     </fieldset>
   )
@@ -109,7 +105,7 @@ function ColumnsSheetContent({
       }
     >
       <div className="flex flex-col gap-6" data-testid="attribute-columns">
-        <Section title={<FormattedMessage id="attribute.table.columns.shown" />}>
+        <Section title={intl.formatMessage({ id: 'attribute.table.columns.shown' })}>
           <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
             {shown('position', intl.formatMessage({ id: 'attribute.table.position' }))}
             {shown('overall', intl.formatMessage({ id: 'attribute.rating' }))}
@@ -121,8 +117,8 @@ function ColumnsSheetContent({
         </Section>
 
         <Section
-          title={<FormattedMessage id="attribute.table.columns.facts" />}
-          description={<FormattedMessage id="attribute.table.columns.facts.description" />}
+          title={intl.formatMessage({ id: 'attribute.table.columns.facts' })}
+          help={intl.formatMessage({ id: 'attribute.table.columns.facts.description' })}
         >
           <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
             {facts.map((fact) => shown(fact, intl.formatMessage({ id: factLabel[fact] })))}
@@ -130,8 +126,8 @@ function ColumnsSheetContent({
         </Section>
 
         <Section
-          title={<FormattedMessage id="attribute.table.details" />}
-          description={<FormattedMessage id="attribute.table.details.description" />}
+          title={intl.formatMessage({ id: 'attribute.table.details' })}
+          help={intl.formatMessage({ id: 'attribute.table.details.description' })}
         >
           <div className="flex flex-wrap items-center gap-1.5">
             {AttributeGroup.options.map((group) => (
@@ -164,7 +160,7 @@ function ColumnsSheetContent({
           </div>
         </Section>
 
-        <Section title={<FormattedMessage id="attribute.table.display" />}>
+        <Section title={intl.formatMessage({ id: 'attribute.table.display' })}>
           <div data-testid="column-wrap">
             <Switch
               label={intl.formatMessage({ id: 'attribute.table.wrap' })}

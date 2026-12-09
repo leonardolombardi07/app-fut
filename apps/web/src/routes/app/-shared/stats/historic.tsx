@@ -7,6 +7,7 @@ import {
   type PlayerId,
 } from '@repo/domain'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import {
@@ -162,13 +163,14 @@ export function Historic({
   if (facts.length === 0) return null
   return (
     <section className="flex flex-col gap-4" data-testid="stats-historic">
-      <div>
+      <div className="flex items-center gap-1">
         <h3 className="text-lg font-semibold">
           <FormattedMessage id="stats.historic.title" />
         </h3>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="stats.historic.hint" />
-        </p>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'stats.historic.title' })}
+          help={intl.formatMessage({ id: 'stats.historic.hint' })}
+        />
       </div>
       <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:gap-6 @4xl:grid-cols-3 @7xl:grid-cols-4">
         {facts.map((fact, index) => (

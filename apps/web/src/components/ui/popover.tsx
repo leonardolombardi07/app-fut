@@ -10,6 +10,7 @@ const hoverCloseDelay = 200
 export function Popover({
   trigger,
   title,
+  titleAside,
   children,
   align = 'end',
   openOnHover = false,
@@ -19,6 +20,8 @@ export function Popover({
 }: {
   trigger: ReactElement<Record<string, unknown>>
   title: ReactNode
+  /** Beside the title and outside it, such as a "?" (a control inside the title would join its name). */
+  titleAside?: ReactNode
   children: ReactNode
   align?: 'start' | 'center' | 'end'
   /** A tap, a click or Enter still opens it, so touch and keyboards reach the same card. */
@@ -52,7 +55,14 @@ export function Popover({
               className,
             )}
           >
-            <BasePopover.Title className="mb-2 text-sm font-semibold">{title}</BasePopover.Title>
+            {titleAside === undefined ? (
+              <BasePopover.Title className="mb-2 text-sm font-semibold">{title}</BasePopover.Title>
+            ) : (
+              <div className="mb-2 flex items-center gap-1">
+                <BasePopover.Title className="text-sm font-semibold">{title}</BasePopover.Title>
+                {titleAside}
+              </div>
+            )}
             {children}
           </BasePopover.Popup>
         </BasePopover.Positioner>

@@ -14,6 +14,7 @@ import {
 import { type MessageKey } from '@repo/i18n'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { Card, StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useFormat } from '@/lib/format'
@@ -551,13 +552,14 @@ export function Personal({
 
       {marks.length === 0 ? null : (
         <Card className="flex flex-col gap-3" data-testid="me-marks">
-          <div>
+          <div className="flex items-center gap-1">
             <h3 className="text-lg font-semibold">
               <FormattedMessage id="stats.me.marks" />
             </h3>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="stats.me.marks.hint" />
-            </p>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'stats.me.marks' })}
+              help={intl.formatMessage({ id: 'stats.me.marks.hint' })}
+            />
           </div>
           <ul className="grid grid-cols-1 gap-3 @xl:grid-cols-3">
             {marks.map((mark) => (

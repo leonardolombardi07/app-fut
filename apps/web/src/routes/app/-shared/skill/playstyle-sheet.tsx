@@ -37,7 +37,7 @@ export function PlaystyleSheet({
       title={intl.formatMessage({
         id: current === undefined ? 'playstyles.create.title' : 'playstyles.custom.editTitle',
       })}
-      description={intl.formatMessage({ id: 'playstyles.custom.hint' })}
+      help={intl.formatMessage({ id: 'playstyles.custom.hint' })}
       testId="playstyle-sheet"
     >
       {/* Mounted when opened, so it starts from the playstyle on screen. */}

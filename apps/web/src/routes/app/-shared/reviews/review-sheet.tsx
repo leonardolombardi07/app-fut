@@ -574,7 +574,7 @@ function PlayerReview({
       <div className="flex flex-col gap-3">
         <Switch
           label={intl.formatMessage({ id: 'review.sheet.attributes' })}
-          description={intl.formatMessage({ id: 'review.sheet.attributesHint' })}
+          help={intl.formatMessage({ id: 'review.sheet.attributesHint' })}
           checked={draft.withAttributes}
           onCheckedChange={(checked) => {
             setDraft({ ...draft, withAttributes: checked })

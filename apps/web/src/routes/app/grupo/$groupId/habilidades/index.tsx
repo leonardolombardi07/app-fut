@@ -227,7 +227,10 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
                 onDiscover={discover}
               />
             </Section>
-            <Section title={intl.formatMessage({ id: 'abilities.byPlayer' })}>
+            <Section
+              title={intl.formatMessage({ id: 'abilities.byPlayer' })}
+              help={intl.formatMessage({ id: 'abilities.byPlayer.hint' })}
+            >
               <WhoHas byPlayer={deck.byPlayer} discovered={discovered} />
             </Section>
           </div>

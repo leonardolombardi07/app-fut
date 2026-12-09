@@ -342,11 +342,11 @@ function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayR
   const [measure, setMeasure] = useState<DayMeasure>('players')
   const { cells, bars } = useDays(days, measure)
   return (
-    <Section title={intl.formatMessage({ id: 'stats.days.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'stats.days.title' })}
+      help={intl.formatMessage({ id: 'stats.days.hint' })}
+    >
       <Card className="@container flex flex-col gap-4">
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="stats.days.hint" />
-        </p>
         <MeasureChips
           label={intl.formatMessage({ id: 'stats.measure' })}
           options={measures.map((value) => ({

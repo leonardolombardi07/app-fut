@@ -405,7 +405,10 @@ export function AccessStep({ draft, onChange, disabled }: StepProps) {
   const invite = draft.invite
   return (
     <div className="flex flex-col gap-6">
-      <Section title={intl.formatMessage({ id: 'settings.entry.title' })}>
+      <Section
+        title={intl.formatMessage({ id: 'settings.entry.title' })}
+        help={intl.formatMessage({ id: 'settings.entry.description' })}
+      >
         <EntryPolicyFields
           value={draft.entryPolicy}
           disabled={disabled}

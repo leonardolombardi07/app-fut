@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Choices, standingTitle } from '../../skill/attribute-table/filter-sheet'
@@ -154,12 +154,14 @@ function FilterSheetContent({
         </div>
 
         <fieldset ref={end} className="flex flex-col gap-3">
-          <legend className="mb-1 text-sm font-semibold">
+          {/* The "?" inside the legend: a fieldset's legend must be its first child. */}
+          <legend className="mb-1 flex items-center gap-1 text-sm font-semibold">
             <FormattedMessage id="stats.table.ranges" />
+            <FieldHelp
+              label={intl.formatMessage({ id: 'stats.table.ranges' })}
+              help={intl.formatMessage({ id: 'stats.table.ranges.hint' })}
+            />
           </legend>
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="stats.table.ranges.hint" />
-          </p>
           {[...filters.ranges].map(([id, range]) => {
             const column = intl.formatMessage({ id: metrics[id].label })
             return (
