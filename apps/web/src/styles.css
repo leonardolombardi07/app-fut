@@ -95,6 +95,16 @@
   --font-shield: 'Saira Condensed', 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
 
+/*
+ * Where a stepped form (routes/app/-shared/stepped-form) puts its step list
+ * beside the form, then its summary beside both: the widths its own container
+ * has inside a Screen that is 56rem and 72rem wide (Screen pads 2rem a side).
+ */
+@theme {
+  --container-steps-beside: 52rem;
+  --container-steps-wide: 68rem;
+}
+
 /* Takes its parent's corners, for a picture that rounds itself instead of being clipped. */
 @utility rounded-inherit {
   border-radius: inherit;

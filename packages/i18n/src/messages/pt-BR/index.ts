@@ -41,6 +41,7 @@ import { snapshots } from './snapshots'
 import { squad } from './squad'
 import { stats } from './stats'
 import { statsMore } from './stats-more'
+import { steps } from './steps'
 import { teams } from './teams'
 import { teamPage } from './team-page'
 import { venue } from './venue'
@@ -89,6 +90,7 @@ export const ptBR = {
   ...squad,
   ...stats,
   ...statsMore,
+  ...steps,
   ...teams,
   ...teamPage,
   ...venue,
