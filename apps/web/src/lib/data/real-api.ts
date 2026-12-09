@@ -107,10 +107,9 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const requestId = crypto.randomUUID()
   headers.set(requestIdHeader, requestId)
   headers.set(clientHeader, thisClient())
-  if (!signedIn()) {
-    const address = publicAddress()
-    if (address !== undefined) headers.set(publicCompetitionHeader, address)
-  }
+  /* Signed in or not: the API adds what a visitor reads there to a member's own rows. */
+  const address = publicAddress()
+  if (address !== undefined) headers.set(publicCompetitionHeader, address)
   lastRequest = requestId
   let response: Response
   try {

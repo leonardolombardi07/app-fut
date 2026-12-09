@@ -112,13 +112,19 @@ function Heading({
             </Badge>
           ) : null}
           <DebtBadge groupId={groupId} playerId={player.id} />
-          {player.account.kind === 'guest' ? (
+          {/*
+           * Only for someone in this group: a row from elsewhere (a public
+           * championship's players, in their visitor version) reads as a
+           * guest whatever is true.
+           */}
+          {membership !== undefined && player.account.kind === 'guest' ? (
             <Badge>
               <FormattedMessage id="profile.guest" />
             </Badge>
           ) : null}
           {/* Real API only: someone added by hand gets a link to take this profile. */}
           {!prototypeEnabled &&
+          membership !== undefined &&
           player.account.kind === 'guest' &&
           player.ageBand === 'adult' &&
           viewerCan('roster.edit') ? (
