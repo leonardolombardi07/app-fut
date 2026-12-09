@@ -292,7 +292,10 @@ export function PlayerDays({
   }
 
   return (
-    <Section title={intl.formatMessage({ id: 'stats.days.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'stats.days.title' })}
+      help={intl.formatMessage({ id: 'stats.player.days.hint' })}
+    >
       <Card className="@container flex flex-col gap-4" data-testid="player-days">
         <div className="flex flex-col gap-1">
           {attendance.total === 0 ? null : (
@@ -300,9 +303,6 @@ export function PlayerDays({
               <FormattedMessage id="profile.calendar.title" values={attendance} />
             </h3>
           )}
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="stats.player.days.hint" />
-          </p>
         </div>
         {/* Each number also picks what the calendar and the bars below are measured by. */}
         <ul
