@@ -905,14 +905,35 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   callSessions(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
     const wanted = new Set<string>(input.callIds)
-    const sessions = new Map(ctx.rows('sessions').map((session) => [session.id, session]))
-    /* Field by field: when, where and how, never who comes or what the group pays. */
-    const answered = ctx.rows('openCalls').flatMap((call) => {
+    const allSessions = ctx.rows('sessions')
+    const sessions = new Map(allSessions.map((session) => [session.id, session]))
+    const calls = ctx.rows('openCalls')
+    const attendances = ctx.rows('attendances')
+    /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
+    function recordOf(groupId: GroupId): { groupDays: number; groupHired: number } {
+      const finished = new Set(
+        allSessions
+          .filter((row) => row.groupId === groupId && row.status === 'finished')
+          .map((row) => row.id),
+      )
+      const groupHired = calls.reduce(
+        (sum, row) =>
+          row.kind === 'session' && row.groupId === groupId && finished.has(row.sessionId)
+            ? sum + row.applications.filter((application) => application.status === 'accepted').length
+            : sum,
+        0,
+      )
+      return { groupDays: finished.size, groupHired }
+    }
+    /* Field by field: when, where, how and how many, never who comes or what the group pays. */
+    const answered = calls.flatMap((call) => {
       if (!wanted.has(call.id) || call.kind !== 'session') return []
       const session = sessions.get(call.sessionId)
       if (!session) return []
+      const here = attendances.filter((row) => row.sessionId === session.id)
+      const roster = rosterOf(session.capacity, here)
       return [
         {
           callId: call.id,
@@ -925,6 +946,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           playersPerTeam: session.playersPerTeam,
           matchMinutes: session.matchMinutes,
           ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
+          confirmed: roster.confirmed.length,
+          ...recordOf(session.groupId),
+          askerIn: here.some((row) => row.playerId === actor && row.answer === 'in'),
         },
       ]
     })

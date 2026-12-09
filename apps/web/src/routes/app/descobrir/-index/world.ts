@@ -12,40 +12,42 @@ import {
   type OpenCall,
   type Player,
   type PlayerId,
-  type Session,
+  type SessionId,
   type Standing,
   type TrustProfile,
   type Venue,
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
-  useAllSessions,
+  useCallSessions,
   useCompetitions,
   useGroups,
   useMembershipsOf,
   usePlayers,
   useVenues,
+  type CallSession,
 } from '@/lib/data'
 
 /* Read once for the whole screen instead of once per card. */
 export type World = {
   groups: ReadonlyMap<GroupId, Group>
-  sessions: ReadonlyMap<string, Session>
+  /** The peladas behind the calls, from every group (`callSessions`). */
+  sessions: ReadonlyMap<SessionId, CallSession>
   venues: ReadonlyMap<string, Venue>
   competitions: ReadonlyMap<string, Competition>
   players: ReadonlyMap<PlayerId, Player>
 }
 
-export function useWorld(): World {
+export function useWorld(calls: readonly OpenCall[]): World {
   const groups = useGroups()
-  const sessions = useAllSessions()
+  const sessions = useCallSessions(calls)
   const venues = useVenues()
   const competitions = useCompetitions()
   const players = usePlayers()
   return useMemo(
     () => ({
       groups: new Map(groups.map((row) => [row.id, row])),
-      sessions: new Map(sessions.map((row) => [row.id, row])),
+      sessions,
       venues: new Map(venues.map((row) => [row.id, row])),
       competitions: new Map(competitions.map((row) => [row.id, row])),
       players,
@@ -56,7 +58,7 @@ export function useWorld(): World {
 
 /** `undefined` if a row it points at is gone. */
 export type Subject =
-  | { kind: 'session'; group: Group; session: Session; venue: Venue | undefined }
+  | { kind: 'session'; group: Group; session: CallSession; venue: Venue | undefined }
   | {
       kind: 'competitionTeam'
       group: Group
