@@ -31,6 +31,7 @@ export const screenGroups: ScreenGroup[] = [
     slice: '1. Group, invite links, import, confirmations, entry policies',
     screens: [
       { title: 'Entry page', path: '/', persona: 'organizer', public: true },
+      { title: 'Privacy policy', path: '/privacidade', persona: 'guest', public: true },
       /* Real API only: the prototype sends these to /app. */
       {
         title: 'Sign in: email link and providers (real API only)',

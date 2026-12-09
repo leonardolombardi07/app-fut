@@ -108,6 +108,12 @@ const errorMessage = {
   sessao: 'signIn.error.session',
 } as const
 
+/** What the page says it offers: only the ways the server offers (`signInWays`). */
+function descriptionOf(ways: Ways) {
+  if (ways.providers.length === 0) return 'signIn.description.email'
+  return ways.email ? 'signIn.description.both' : 'signIn.description.accounts'
+}
+
 /** How long before another link may be asked for the same address. */
 const againAfter = 60
 
@@ -180,11 +186,14 @@ function SignedOut({ ways }: { ways: Ways }) {
   return (
     <Frame title={<FormattedMessage id="signIn.title" />} testId="sign-in">
       <p className="text-lg text-text-muted">
-        <FormattedMessage id="signIn.description" />
+        <FormattedMessage id={descriptionOf(ways)} />
       </p>
       {erro === undefined ? null : (
         <Notice tone="danger" testId="sign-in-error">
-          <FormattedMessage id={errorMessage[erro]} />
+          <FormattedMessage
+            id={errorMessage[erro]}
+            values={{ again: ways.email ? 'email' : 'other' }}
+          />
         </Notice>
       )}
       {ways.email ? (
