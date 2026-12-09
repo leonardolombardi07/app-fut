@@ -1,15 +1,8 @@
-import {
-  InviteId,
-  PlayerId,
-  displayName,
-  inviteState,
-  placeOf,
-  type Invite,
-  type Session,
-} from '@repo/domain'
+import { InviteId, PlayerId, SessionId, displayName, type QueryResult } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
@@ -20,13 +13,7 @@ import {
   claimProfile,
   DataGate,
   joinByInvite,
-  useGroup,
-  useInvite,
-  useNow,
-  usePlayers,
-  useRoster,
-  useSession,
-  useSessions,
+  useInviteView,
   useVenues,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -55,18 +42,45 @@ function GatedInvite() {
   )
 }
 
+type OpenView = Extract<QueryResult<'invite'>, { state: 'open' }>
+type InviteSession = NonNullable<OpenView['session']>
+type RosterPlace = NonNullable<InviteSession['you']> | { status: 'unanswered' }
+
+/**
+ * Who joined through this link from this browser, and what they answered:
+ * the invite tells nobody whose answer is whose, so the page keeps its own.
+ */
+const Joined = z.object({
+  playerId: PlayerId,
+  /** The pelada they answered: what is remembered says nothing of any other day. */
+  sessionId: SessionId.optional(),
+  name: z.string(),
+  answer: z.enum(['in', 'out']),
+  /** Their place when they answered, if they had to wait. */
+  waiting: z.number().int().positive().optional(),
+  /** Joined without confirming a phone: they can still claim the profile. */
+  guest: z.boolean(),
+})
+type Joined = z.infer<typeof Joined>
+
 /** Remembered by this browser only. */
-function useGuestId(inviteId: InviteId) {
-  const key = `mock:guest:${inviteId}`
-  const [guestId, setGuestId] = useState<PlayerId | undefined>(() => {
+function useJoined(inviteId: InviteId) {
+  const key = `mock:joined:${inviteId}`
+  const [joined, setJoined] = useState<Joined | undefined>(() => {
     const stored = window.localStorage.getItem(key)
-    return stored === null ? undefined : PlayerId.parse(stored)
+    if (stored === null) return undefined
+    try {
+      const parsed = Joined.safeParse(JSON.parse(stored))
+      return parsed.success ? parsed.data : undefined
+    } catch {
+      return undefined
+    }
   })
-  function remember(playerId: PlayerId) {
-    window.localStorage.setItem(key, playerId)
-    setGuestId(playerId)
+  function remember(next: Joined) {
+    window.localStorage.setItem(key, JSON.stringify(next))
+    setJoined(next)
   }
-  return [guestId, remember] as const
+  return [joined, remember] as const
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -92,44 +106,20 @@ function Closed({ title, description }: { title: string; description?: string })
 function InviteScreen() {
   const intl = useIntl()
   const { inviteId } = Route.useParams()
-  const invite = useInvite(inviteId)
-  const [guestId] = useGuestId(inviteId)
-  const at = useNow()
+  const [joined, rememberJoined] = useJoined(inviteId)
+  const view = useInviteView(inviteId, joined?.playerId)
 
-  if (!invite) {
+  /* A closed link answers its state alone, even to whoever joined through it. */
+  if (view.state !== 'open') {
     return (
       <Closed
-        title={intl.formatMessage({ id: 'invite.missing.title' })}
-        description={intl.formatMessage({ id: 'invite.missing.description' })}
+        title={intl.formatMessage({ id: `invite.${view.state}.title` })}
+        description={intl.formatMessage({ id: `invite.${view.state}.description` })}
       />
     )
   }
-  const state = inviteState(invite, at)
-  /* Someone who already joined through this link keeps access after it closes. */
-  if (state !== 'open' && guestId === undefined) {
-    return (
-      <Closed
-        title={intl.formatMessage({ id: `invite.${state}.title` })}
-        description={intl.formatMessage({ id: `invite.${state}.description` })}
-      />
-    )
-  }
-  return invite.sessionId === undefined ? (
-    <GroupInvite invite={invite} />
-  ) : (
-    <OpenInvite invite={invite} sessionId={invite.sessionId} />
-  )
-}
-
-/** It leads to the group's next session. */
-function GroupInvite({ invite }: { invite: Invite }) {
-  const intl = useIntl()
-  const sessions = useSessions(invite.groupId)
-  const at = useNow()
-  const next = sessions
-    .filter((session) => session.status === 'scheduled' && session.startsAt > at)
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
-  if (!next) {
+  /* A link to the group leads to its next pelada, and it has none ahead. */
+  if (view.session === null) {
     return (
       <Closed
         title={intl.formatMessage({ id: 'invite.noSession.title' })}
@@ -137,18 +127,34 @@ function GroupInvite({ invite }: { invite: Invite }) {
       />
     )
   }
-  return <OpenInvite invite={invite} sessionId={next.id} />
+  return (
+    <OpenInvite
+      inviteId={inviteId}
+      view={view}
+      session={view.session}
+      joined={joined}
+      rememberJoined={rememberJoined}
+    />
+  )
 }
 
-function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session['id'] }) {
+function OpenInvite({
+  inviteId,
+  view,
+  session,
+  joined,
+  rememberJoined,
+}: {
+  inviteId: InviteId
+  view: OpenView
+  session: InviteSession
+  /** Kept by this browser: once set, the join form never shows again for this link. */
+  joined: Joined | undefined
+  rememberJoined: (next: Joined) => void
+}) {
   const intl = useIntl()
   const format = useFormat()
-  const group = useGroup(invite.groupId)
-  const session = useSession(sessionId)
-  const roster = useRoster(sessionId, session?.capacity)
-  const players = usePlayers()
   const venues = useVenues()
-  const [guestId, rememberGuest] = useGuestId(invite.id)
 
   const [name, setName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -161,28 +167,52 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   /* With its area code, however it is punctuated. */
   const validPhone = phone.replace(/\D/g, '').length >= 10
 
-  if (!group || !session) return null
   const venue = venues.find((row) => row.id === session.venueId)
-  const guest = guestId === undefined ? undefined : players.get(guestId)
-  const place = guestId === undefined ? undefined : placeOf(roster, guestId)
-  const needsPhone = invite.requires !== 'nothing' && phoneStep !== 'verified'
+  const needsPhone = view.requires !== 'nothing' && phoneStep !== 'verified'
   const validName = name.trim().length >= 1
+  const full = session.capacity !== undefined && session.confirmed >= session.capacity
+  /*
+   * The server's word on their place when it gives one, else what this
+   * browser sent, and only for the pelada it was sent for: a link to the
+   * group moves on to the next one, which they have not answered.
+   */
+  const place: RosterPlace =
+    session.you ??
+    (joined?.sessionId !== session.sessionId
+      ? { status: 'unanswered' }
+      : joined.answer === 'out'
+        ? { status: 'out' }
+        : joined.waiting === undefined
+          ? { status: 'confirmed' }
+          : { status: 'waitlisted', position: joined.waiting })
 
   function join(answer: 'in' | 'out') {
     if (!validName) {
       setShowError(true)
       return
     }
+    const first = name.trim()
+    const last = lastName.trim()
+    /* Where they stand once in, as far as the counts on screen tell. */
+    const waiting = answer === 'in' && full ? session.waitlisted + 1 : undefined
     void joinByInvite({
-      inviteId: invite.id,
-      firstName: name.trim(),
-      ...(lastName.trim() === '' ? {} : { lastName: lastName.trim() }),
+      inviteId,
+      firstName: first,
+      ...(last === '' ? {} : { lastName: last }),
       goalkeeper,
       answer,
-      sessionId,
-      phoneConfirmed: invite.requires !== 'nothing',
+      sessionId: session.sessionId,
+      phoneConfirmed: view.requires !== 'nothing',
     }).then((playerId) => {
-      if (playerId !== undefined) rememberGuest(playerId)
+      if (playerId === undefined) return
+      rememberJoined({
+        playerId,
+        sessionId: session.sessionId,
+        name: displayName({ firstName: first, ...(last === '' ? {} : { lastName: last }) }),
+        answer,
+        ...(waiting === undefined ? {} : { waiting }),
+        guest: view.requires === 'nothing',
+      })
     })
   }
 
@@ -192,7 +222,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
         <p className="text-sm font-semibold tracking-wide text-text-muted uppercase">
           <FormattedMessage id="invite.kicker" />
           {dot}
-          <FormattedMessage id="invite.from" values={{ group: group.name }} />
+          <FormattedMessage id="invite.from" values={{ group: view.groupName }} />
         </p>
         <h1 className="mt-2 font-display text-6xl leading-none uppercase">
           <FormattedMessage id="invite.title" />
@@ -227,34 +257,36 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
           <p className="text-sm font-semibold">
             <FormattedMessage
               id="session.progress.open"
-              values={{ confirmed: roster.confirmed.length }}
+              values={{ confirmed: session.confirmed }}
             />
           </p>
         ) : (
           <Meter
             label={intl.formatMessage({ id: 'session.progress.label' })}
-            value={roster.confirmed.length}
+            value={session.confirmed}
             max={session.capacity}
             valueText={intl.formatMessage(
               { id: 'session.progress' },
-              { confirmed: roster.confirmed.length, capacity: session.capacity },
+              { confirmed: session.confirmed, capacity: session.capacity },
             )}
           />
         )}
       </Card>
 
-      {guest && place ? (
+      {joined ? (
         <section className="flex flex-col gap-3" data-testid="invite-done">
           <h2 className="text-2xl font-semibold">
-            {place.status === 'confirmed' ? (
-              <FormattedMessage id="invite.done.confirmed" values={{ name: displayName(guest) }} />
-            ) : place.status === 'waitlisted' ? (
+            {place.status === 'unanswered' ? (
+              <FormattedMessage id="invite.done.unanswered" values={{ name: joined.name }} />
+            ) : place.status === 'out' ? (
+              <FormattedMessage id="invite.done.declined" />
+            ) : place.status === 'confirmed' ? (
+              <FormattedMessage id="invite.done.confirmed" values={{ name: joined.name }} />
+            ) : (
               <FormattedMessage
                 id="invite.done.waitlisted"
-                values={{ name: displayName(guest), position: place.position }}
+                values={{ name: joined.name, position: place.position }}
               />
-            ) : (
-              <FormattedMessage id="invite.done.declined" />
             )}
           </h2>
           <p className="text-text-muted">
@@ -268,20 +300,32 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             variant="secondary"
             data-testid="invite-change"
             onClick={() => {
+              const answer = place.status === 'out' || place.status === 'unanswered' ? 'in' : 'out'
               /* The link is this guest's only credential: no account, no actor. */
               void answerSession(
-                { sessionId, playerId: guest.id, answer: place.status === 'out' ? 'in' : 'out' },
+                { sessionId: session.sessionId, playerId: joined.playerId, answer },
                 { asLinkGuest: true },
-              )
+              ).then((done) => {
+                if (!done) return
+                const { playerId, name: joinedName, guest } = joined
+                rememberJoined({
+                  playerId,
+                  sessionId: session.sessionId,
+                  name: joinedName,
+                  guest,
+                  answer,
+                  ...(answer === 'in' && full ? { waiting: session.waitlisted + 1 } : {}),
+                })
+              })
             }}
           >
-            {place.status === 'out' ? (
+            {place.status === 'out' || place.status === 'unanswered' ? (
               <FormattedMessage id="session.answer.change.in" />
             ) : (
               <FormattedMessage id="session.answer.change.out" />
             )}
           </Button>
-          {guest.account.kind === 'guest' ? (
+          {joined.guest ? (
             <Card className="mt-2 flex flex-col gap-2">
               <p className="font-semibold">
                 <FormattedMessage id="invite.done.claim" />
@@ -293,7 +337,11 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
                 size="sm"
                 data-testid="invite-claim"
                 onClick={() => {
-                  void claimProfile({ playerId: guest.id }, { asLinkGuest: true })
+                  void claimProfile({ playerId: joined.playerId }, { asLinkGuest: true }).then(
+                    (done) => {
+                      if (done) rememberJoined({ ...joined, guest: false })
+                    },
+                  )
                 }}
               >
                 <FormattedMessage id="invite.phone.send" />
@@ -408,7 +456,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             onCheckedChange={setGoalkeeper}
           />
           <Button type="submit" size="court" fullWidth data-testid="invite-submit">
-            {session.capacity !== undefined && roster.confirmed.length >= session.capacity ? (
+            {full ? (
               <FormattedMessage id="session.answer.full" />
             ) : (
               <FormattedMessage id="invite.submit" />
@@ -431,17 +479,15 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
           <FormattedMessage id="invite.who" />
         </h2>
         <ul className="mt-2 flex flex-wrap gap-2">
-          {roster.confirmed.map((attendance) => {
-            const player = players.get(attendance.playerId)
-            return player ? (
-              <li
-                key={attendance.id}
-                className="rounded-full border border-border px-3 py-1 text-sm"
-              >
-                {displayName(player)}
-              </li>
-            ) : null
-          })}
+          {/* Names only, as the invite answers them: the same name twice is two people. */}
+          {session.going.map((person, index) => (
+            <li
+              key={`${String(index)}-${person}`}
+              className="rounded-full border border-border px-3 py-1 text-sm"
+            >
+              {person}
+            </li>
+          ))}
         </ul>
       </section>
     </Frame>

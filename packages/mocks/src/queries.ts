@@ -7,6 +7,8 @@ import {
   competitionTeamOrdinal,
   currentTallies,
   displayName,
+  inviteState,
+  Instant,
   effectiveEntries,
   findPeople,
   groupStats,
@@ -1124,6 +1126,85 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { competitions: answered }
+  },
+
+  invite(ctx, input) {
+    signedIn(ctx)
+    const invite = ctx.rows('invites').find((row) => row.id === input.inviteId)
+    if (!invite) return { state: 'missing' as const }
+    const state = inviteState(invite, Instant.parse(ctx.now))
+    /* A closed link says so and nothing else: not whose it was, nor who went. */
+    if (state !== 'open') return { state }
+    const group = ctx.rows('groups').find((row) => row.id === invite.groupId)
+    if (!group) return { state: 'missing' as const }
+    const session =
+      invite.sessionId === undefined
+        ? ctx
+            .rows('sessions')
+            .filter(
+              (row) =>
+                row.groupId === invite.groupId &&
+                row.status === 'scheduled' &&
+                row.startsAt > ctx.now,
+            )
+            .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+        : ctx.rows('sessions').find((row) => row.id === invite.sessionId)
+    const base = {
+      state,
+      groupId: group.id,
+      groupName: group.name,
+      requires: invite.requires,
+    } as const
+    if (!session) return { ...base, session: null }
+    const roster = rosterOf(
+      session.capacity,
+      ctx.rows('attendances').filter((row) => row.sessionId === session.id),
+    )
+    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
+    /* Names, never ids; a minor is in the count and nowhere else. */
+    const going = roster.confirmed.flatMap((attendance) => {
+      const player = players.get(attendance.playerId)
+      return player?.ageBand === 'adult' ? [displayName(player)] : []
+    })
+    /*
+     * Their own place, for the player this browser joined as. Nothing ties a
+     * membership to the invite it came from, so the gate is the nearest
+     * stored mark: a membership in this group from the invite's creator, on a
+     * player made as `joinByInvite` makes one. Anyone else, a minor or a
+     * player that does not exist get the same answer: none.
+     */
+    const asked = input.playerId === undefined ? undefined : players.get(input.playerId)
+    const joinedHere =
+      asked?.ageBand === 'adult' &&
+      (asked.account.kind === 'guest' || !asked.account.identityVerified) &&
+      ctx
+        .rows('memberships')
+        .some(
+          (row) =>
+            row.playerId === asked.id &&
+            row.groupId === invite.groupId &&
+            row.invitedBy === invite.createdBy,
+        )
+    const place = joinedHere ? placeOf(roster, asked.id) : undefined
+    const you =
+      place === undefined || place.status === 'unanswered'
+        ? undefined
+        : place.status === 'waitlisted'
+          ? { status: place.status, position: place.position }
+          : { status: place.status }
+    return {
+      ...base,
+      session: {
+        sessionId: session.id,
+        startsAt: session.startsAt,
+        venueId: session.venueId,
+        ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
+        confirmed: roster.confirmed.length,
+        waitlisted: roster.waitlist.length,
+        going,
+        ...(you === undefined ? {} : { you }),
+      },
+    }
   },
 }
 
