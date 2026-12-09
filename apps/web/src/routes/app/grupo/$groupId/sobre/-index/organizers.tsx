@@ -1,16 +1,15 @@
-import { displayName, type Group, type MembershipId } from '@repo/domain'
+import { displayName, type Group } from '@repo/domain'
 import { UserMinus } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { updateMember, useMemberships, usePlayers, useViewer } from '@/lib/data'
-import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { addPlayer, updateMember, useMemberships, usePlayers, useViewer } from '@/lib/data'
 import { PlayerRow } from '../../../../-shared/player-row'
 import { Section } from '../../../../-shared/screen'
+import { AddOrganizer } from '../../../-shared/add-organizer'
 
 /**
- * An organizer makes another member one, or takes it back. Never themselves,
+ * An organizer makes another member one, adds someone new as one, or takes it back. Never themselves,
  * so nobody locks themselves out by a slip, and never the last one, which the
  * API refuses anyway.
  */
@@ -27,9 +26,13 @@ export function Organizers({ group, editable }: { group: Group; editable: boolea
   const others = rows
     .filter((row) => row.membership.role !== 'admin')
     .sort((a, b) => a.name.localeCompare(b.name))
+    .map(({ membership, player, name }) => ({ membershipId: membership.id, player, name }))
 
   return (
-    <Section title={intl.formatMessage({ id: 'group.overview.organizers' })}>
+    <Section
+      title={intl.formatMessage({ id: 'group.overview.organizers' })}
+      help={intl.formatMessage({ id: 'group.overview.organizers.hint' })}
+    >
       <Card className="py-1">
         <ul className="divide-y divide-border" data-testid="overview-organizers">
           {admins.map(({ membership, player, name }) => (
@@ -53,24 +56,16 @@ export function Organizers({ group, editable }: { group: Group; editable: boolea
           ))}
         </ul>
       </Card>
-      {editable && others.length > 0 ? (
-        <>
-          <Combobox<MembershipId>
-            label={intl.formatMessage({ id: 'group.overview.organizers.add' })}
-            help={intl.formatMessage({ id: 'group.overview.organizers.hint' })}
-            placeholder={intl.formatMessage({ id: 'group.overview.organizers.pick' })}
-            value={undefined}
-            options={others.map(({ membership, player, name }) => ({
-              value: membership.id,
-              label: name,
-              media: <PlayerAvatar player={player} size="sm" zoomable={false} />,
-            }))}
-            onValueChange={(membershipId) => {
-              void updateMember({ membershipId, role: 'admin' })
-            }}
-            data-testid="organizer-add"
-          />
-        </>
+      {editable ? (
+        <AddOrganizer
+          candidates={others}
+          onPromote={(membershipId) => updateMember({ membershipId, role: 'admin' })}
+          onAddNew={(person) =>
+            addPlayer({ groupId: group.id, person: { ...person, role: 'admin' } }).then(
+              (playerId) => playerId !== undefined,
+            )
+          }
+        />
       ) : null}
     </Section>
   )

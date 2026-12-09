@@ -397,9 +397,6 @@ export const group = {
     'Quem cria o grupo é organizador. Dá para nomear outros agora: eles entram no grupo como organizadores sem conta e assumem o perfil quando entrarem pelo convite. Depois, em Sobre o grupo, qualquer membro pode virar organizador.',
   'newGroup.organizers.you': 'Você',
   'newGroup.organizers.guest': 'Sem conta ainda',
-  'newGroup.organizers.name': 'Nome e sobrenome',
-  'newGroup.organizers.error': 'Digite um nome.',
-  'newGroup.organizers.add': 'Adicionar organizador',
   'newGroup.invite': 'Criar um link de convite',
   'newGroup.invite.help':
     'O link fica pronto em Sobre o grupo, em Autorizações, para mandar a quem vai jogar. Quem entra por ele é membro; organizador é quem já é do grupo e for escolhido.',
@@ -464,6 +461,14 @@ export const group = {
   'group.overview.organizers': 'Quem organiza',
   'group.overview.organizers.add': 'Adicionar organizador',
   'group.overview.organizers.pick': 'Escolher jogador',
+  'group.overview.organizers.add.help':
+    'Um membro do grupo vira organizador na hora. Alguém que ainda não está no grupo entra como organizador, sem conta, e assume o perfil quando entrar pelo convite.',
+  'group.overview.organizers.members': 'Do grupo',
+  'group.overview.organizers.members.none': 'Todos do grupo já são organizadores.',
+  'group.overview.organizers.new': 'Alguém novo',
+  'group.overview.organizers.name': 'Nome e sobrenome',
+  'group.overview.organizers.name.error': 'Digite um nome.',
+  'group.overview.organizers.new.submit': 'Adicionar como organizador',
   'group.overview.organizers.remove': 'Tirar {name} da organização',
   'group.overview.organizers.hint':
     'Organizadores marcam peladas, cuidam do elenco e do caixa e mudam o grupo. Você não pode tirar a si mesmo.',
