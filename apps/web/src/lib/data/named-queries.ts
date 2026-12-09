@@ -13,6 +13,7 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
 } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { useViewer } from './persona'
 
 /*
@@ -136,10 +137,16 @@ type PagedQuery = 'discoverFeed'
 /** The first page is asked for without a cursor. */
 const firstPage: string | null = null
 
+/** The API's `invalid` refusal, told by its code without loading the client here. */
+function refusedAsInvalid(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'invalid'
+}
+
 /**
  * A paged query read one page after another, in order. Waits for the first
  * page as a list read waits for its rows; `more` asks for the next. A page
- * that fails leaves the ones already read on screen and says so (`failed`).
+ * that fails leaves the ones already read on screen and says so (`failed`),
+ * except a refused cursor, which starts the list again from the top.
  * When a list it is answered from changes, every page read is asked again.
  */
 export function useNamedQueryPages(
@@ -147,9 +154,10 @@ export function useNamedQueryPages(
   input: Omit<QueryInput<PagedQuery>, 'cursor'>,
 ) {
   const viewer = useViewer().playerId
+  const queryKey = keyOf(name, viewer, input)
   const query = useSuspenseInfiniteQuery(
     {
-      queryKey: keyOf(name, viewer, input),
+      queryKey,
       queryFn: ({ pageParam }) =>
         ask(name, pageParam === null ? input : { ...input, cursor: pageParam }),
       initialPageParam: firstPage,
@@ -157,11 +165,20 @@ export function useNamedQueryPages(
     },
     namedQueryClient,
   )
+  /*
+   * A cursor is refused once its call left what the reader may see (a group
+   * or a pelada deleted between two pages): the list starts again from the
+   * top rather than showing a page that can never load.
+   */
+  const stale = query.isFetchNextPageError && refusedAsInvalid(query.error)
+  useEffect(() => {
+    if (stale) void namedQueryClient.resetQueries({ queryKey, exact: true })
+  }, [stale, queryKey])
   return {
     pages: query.data.pages,
     hasMore: query.hasNextPage,
     loading: query.isFetchingNextPage,
-    failed: query.isFetchNextPageError,
+    failed: query.isFetchNextPageError && !stale,
     more: () => {
       void query.fetchNextPage()
     },

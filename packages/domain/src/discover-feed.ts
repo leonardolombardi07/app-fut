@@ -1,6 +1,7 @@
 import { awaiting, type CallRole, type OpenCall } from './community'
 import { teamRoster, type Competition } from './competition'
 import { type PlayerId } from './ids'
+import { type Player } from './player'
 import { can, type Standing } from './permissions'
 import { type Session } from './session'
 
@@ -15,6 +16,8 @@ import { type Session } from './session'
 export type FeedCallFacts = {
   call: OpenCall
   asker: PlayerId
+  /** Only an adult is offered anything here. */
+  askerAgeBand: Player['ageBand']
   /** The asker's standing in the call's group. */
   standing: Standing
   now: string
@@ -31,11 +34,13 @@ export type FeedCallFacts = {
  * answer calls for; only while its pelada is ahead or its championship is not
  * over; only while open, unless they answered it; a pelada only to someone
  * outside its group who does not already play it; a championship only to
- * someone who does not play in it. A minor is offered the same calls: they
- * may answer none, which the call's commands refuse (`applyToCall`).
+ * someone who does not play in it. A minor is offered nothing: the feed is
+ * work from groups they are not in, which they may not take (`applyToCall`
+ * refuses them too), so they do not see it.
  */
 export function offeredInFeed(facts: FeedCallFacts): boolean {
   const { call, asker, standing } = facts
+  if (facts.askerAgeBand !== 'adult') return false
   if (can(standing, 'call.manage')) return false
   const mine = call.applications.some((row) => row.playerId === asker)
   if (call.status !== 'open' && !mine) return false
