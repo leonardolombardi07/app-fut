@@ -49,8 +49,8 @@ function Overview({ venue, access }: { venue: Venue; access: VenueAccess }) {
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-6">
-        <ComingUp venue={venue} />
-        <WhoPlays venue={venue} />
+        <ComingUp venue={venue} agenda={agenda} />
+        <WhoPlays venue={venue} agenda={agenda} />
         <Changes venue={venue} />
         {venue.claim.kind === 'unclaimed' ? (
           <Card className="flex flex-col gap-1">

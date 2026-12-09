@@ -21,7 +21,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { requestBooking, useNow } from '@/lib/data'
+import { requestBooking, useCompetitions, useGroups, useNow } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { type VenueAccess } from '../../-shared/access'
@@ -107,6 +107,8 @@ export function BookingSheet({
   const spans = first ? weeklySpans(first, draft.weeks, venue.timeZone) : []
   const problem = first ? spanProblem(first.start, first.end) : undefined
   const at = useNow()
+  const ownCompetitions = useCompetitions()
+  const ownGroups = useGroups()
   const past = first !== undefined && first.start < Date.parse(at)
   const clash = spans.find((span) => bookingClash(bookings, { courtId: draft.courtId, ...span }))
   const price = first ? priceOf(venue, draft.courtId, first.start, first.end) : null
@@ -122,7 +124,8 @@ export function BookingSheet({
         session.startsAt >= from0,
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-  const competitions = [...agenda.competitions.values()].filter(
+  /* The group's own championships, wherever they are played yet: the live list holds them all. */
+  const competitions = ownCompetitions.filter(
     (competition) => competition.groupId === groupId && competition.status !== 'finished',
   )
 
@@ -159,8 +162,9 @@ export function BookingSheet({
     })
   }
 
+  /* The viewer's own groups, from the live list: the agenda names only the groups seen here. */
   const forOptions: { value: For; label: string }[] = access.adminOf.flatMap((id) => {
-    const group = agenda.groups.get(id)
+    const group = ownGroups.find((row) => row.id === id)
     return group ? [{ value: id, label: group.name }] : []
   })
   if (access.manages) {

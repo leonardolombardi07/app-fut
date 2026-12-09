@@ -3,6 +3,7 @@ import {
   billingOf,
   can,
   championshipOf,
+  competitionPlaces,
   competitionTeamOrdinal,
   currentTallies,
   displayName,
@@ -12,8 +13,11 @@ import {
   isPublicResource,
   networkCardOf,
   ledgerAccess,
+  managesVenue,
   paidCharges,
+  placeList,
   placeOf,
+  playsAt,
   protagonistOf,
   publicRows,
   queries,
@@ -24,6 +28,7 @@ import {
   sessionTeamOrdinal,
   sideLabel,
   sideStart,
+  slotsOf,
   squadOf,
   summarize,
   teamRoster,
@@ -56,6 +61,7 @@ import {
 import { type Db } from './db'
 import { visibleRows } from './deletions'
 import { standingIn } from './standing'
+import { venueUsed } from './venue-use'
 
 /*
  * The named queries of the contract (`queries.ts` in `@repo/domain`), answered
@@ -923,6 +929,108 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { sessions: answered }
+  },
+
+  venueAgenda(ctx, input) {
+    const actor = signedIn(ctx)
+    const venue = ctx.rows('venues').find((row) => row.id === input.venueId)
+    if (!venue) refuse('notFound', 'No such venue')
+    const mine = new Set(
+      ctx
+        .rows('memberships')
+        .filter((row) => row.playerId === actor)
+        .map((row) => row.groupId),
+    )
+    const manages = managesVenue(
+      venue,
+      ctx.rows('clubs').filter((club) => club.managers.includes(actor)),
+    )
+    /* What a group calls its day is for its people and the venue. */
+    function told(groupId: GroupId | undefined): boolean {
+      return manages || (groupId !== undefined && mine.has(groupId))
+    }
+    const bookings = ctx.rows('bookings').filter((row) => row.venueId === venue.id)
+    const bookedSessions = new Set<string>()
+    const bookedCompetitions = new Set<string>()
+    for (const booking of bookings) {
+      if (booking.purpose.kind === 'session') bookedSessions.add(booking.purpose.sessionId)
+      if (booking.purpose.kind === 'competition') {
+        bookedCompetitions.add(booking.purpose.competitionId)
+      }
+    }
+    /* Set here, or named by a booking here (it may have moved away since). */
+    const sessions = ctx
+      .rows('sessions')
+      .filter((row) => row.venueId === venue.id || bookedSessions.has(row.id))
+      .map((row) => ({
+        sessionId: row.id,
+        groupId: row.groupId,
+        venueId: row.venueId,
+        ...(row.courtId === undefined ? {} : { courtId: row.courtId }),
+        startsAt: row.startsAt,
+        status: row.status,
+        ...(row.name === undefined || !told(row.groupId) ? {} : { name: row.name }),
+      }))
+    const used = ctx
+      .rows('competitions')
+      .filter((row) => placeList(competitionPlaces(row)).some((use) => use.venueId === venue.id))
+    const usedIds = new Set(used.map((row) => row.id))
+    const courtsHere = new Set<string>(venue.courts.map((court) => court.id))
+    const matches = ctx.rows('matches')
+    const games = used.flatMap((competition) =>
+      slotsOf(
+        matches.filter(
+          (match) =>
+            match.context.kind === 'competition' && match.context.competitionId === competition.id,
+        ),
+        competition.matchMinutes,
+      )
+        /* A game's court names its venue; one with no court yet is at the main venue. */
+        .filter((slot) =>
+          slot.courtId === undefined
+            ? competition.venueId === venue.id
+            : courtsHere.has(slot.courtId),
+        )
+        .map((slot) => ({
+          matchId: slot.match.id,
+          competitionId: competition.id,
+          ...(slot.courtId === undefined ? {} : { courtId: slot.courtId }),
+          start: slot.start,
+          end: slot.end,
+        })),
+    )
+    /* A championship that only a booking names is told as the booking's own words are. */
+    const competitions = ctx
+      .rows('competitions')
+      .filter(
+        (row) =>
+          usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)),
+      )
+      .map((row) => ({
+        competitionId: row.id,
+        ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
+        name: row.name,
+        ...(row.slug === undefined ? {} : { slug: row.slug }),
+        status: row.status,
+        here: usedIds.has(row.id),
+      }))
+    const named = new Set<string>([
+      ...sessions.map((row) => row.groupId),
+      ...bookings.flatMap((row) => (row.groupId === undefined ? [] : [row.groupId])),
+      ...competitions.flatMap((row) => (row.groupId === undefined ? [] : [row.groupId])),
+    ])
+    /* Name and look only: no picture, which is the group's file. */
+    const groups = ctx
+      .rows('groups')
+      .filter((row) => named.has(row.id) || playsAt(row, venue.id))
+      .map((row) => ({
+        groupId: row.id,
+        name: row.name,
+        ...(row.icon === undefined ? {} : { icon: row.icon }),
+        ...(row.colour === undefined ? {} : { colour: row.colour }),
+        slots: row.slots.filter((slot) => slot.venueId === venue.id),
+      }))
+    return { sessions, competitions, games, groups, inUse: venueUsed(ctx.rows, venue.id) }
   },
 }
 
