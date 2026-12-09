@@ -1,7 +1,7 @@
 import {
   Instant,
   LocalDate,
-  Membership,
+  ArchivedMembership,
   calendarDay,
   derivedDates,
   wholeDayDates,
@@ -39,7 +39,7 @@ const Snapshot = z.object({
   /** Ids of commands already applied, so a retried request changes nothing. */
   processed: z.array(z.string()),
   /** Removed memberships, for putting back. Stands in for soft deletion. */
-  removed: z.array(Membership).default([]),
+  removed: z.array(ArchivedMembership).default([]),
   /** Tombstones: what was deleted, by whom and when. The rows stay in their tables. */
   deleted: z
     .array(
@@ -63,8 +63,8 @@ export type Db = {
   remove: (name: ResourceName, key: string) => void
   wasProcessed: (commandId: string) => boolean
   markProcessed: (commandId: string) => void
-  archiveMembership: (membership: Membership) => void
-  archivedMembership: (id: string) => Membership | undefined
+  archiveMembership: (membership: ArchivedMembership) => void
+  archivedMembership: (id: string) => ArchivedMembership | undefined
   /** Every tombstone, for reads to skip what they cover. */
   deletions: () => Deletion[]
   deletion: (kind: DeletionKind, id: string) => Deletion | undefined
@@ -197,7 +197,7 @@ function fill<Name extends ResourceName>(tables: Tables, name: Name, rows: Row<N
 export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): Db {
   const tables = emptyTables()
   const processed = new Set<string>()
-  const removed = new Map<string, Membership>()
+  const removed = new Map<string, ArchivedMembership>()
   const deleted = new Map<string, Deletion>()
   /** The blob as this tab last saw it. */
   let seen: string | null = null

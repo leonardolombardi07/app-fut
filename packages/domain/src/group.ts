@@ -223,6 +223,24 @@ export const Membership = z.object({
 })
 export type Membership = z.infer<typeof Membership>
 
+/**
+ * A membership taken out of a group (`removeMember`), kept so `restoreMember`
+ * can put it back exactly as it was.
+ */
+export const ArchivedMembership = Membership.extend({
+  /**
+   * When the person left the group. Nothing writes it yet: the release that
+   * raises the store's `writes` to 5 sets it in `removeMember` and clears it in
+   * `restoreMember`.
+   *
+   * A departure with no `leftAt` (every one before that release) is bounded by
+   * the person's last answered day in that group: a read about their time
+   * there uses `leftAt` when present, and that day otherwise.
+   */
+  leftAt: Instant.optional(),
+})
+export type ArchivedMembership = z.infer<typeof ArchivedMembership>
+
 /** What an invite link asks of the person who opens it. */
 export const InviteRequirement = z.enum(['nothing', 'phone', 'identity'])
 export type InviteRequirement = z.infer<typeof InviteRequirement>
