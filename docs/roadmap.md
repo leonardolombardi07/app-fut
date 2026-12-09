@@ -24,11 +24,23 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ### Before inviting the group
 
-- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. Publishing needs a privacy policy page, which does not exist.
+- [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. The privacy policy is at `/privacidade` (C20.6), a draft with two placeholders (the controller's name and contact email) for the owner to fill in and sign off; the entry page `/` links it, as Google asks of the home page. Still the owner's: the policy's text, the consent screen's home page and policy addresses, and whether Google accepts a `*.vercel.app` address as the authorized domain (a domain of our own is the safe way).
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
 - [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Not built, and the 54 existing memberships need converting.
 
-- [ ] To check: Vercel's own preview of each branch builds the prototype with the Macacos seed (real names and photos). Confirm that Deployment Protection covers it.
+Vercel's own preview of each branch (the prototype with the Macacos seed) is behind Vercel Authentication: read back on 2026-12-08, the web project protects every deployment but the production address.
+
+### Wave 20 (organized 2026-12-08, rows C20.1 to C20.11 in [backlog.csv](backlog.csv))
+
+The open items above and below that an agent can build, each as one pull request with its preview; merging is the owner's word, since it releases.
+
+- **Round 1** (started): the hub header on desktop (C20.1); a missing group address and the sign-in text (C20.2, C20.3).
+- **Round 2**: members instead of "Avulso" and the court split (C20.4, C20.5); the privacy policy page (C20.6); match day details (C20.9).
+- **Round 3**: scoped reads, then the Descobrir paging (C20.7, C20.8).
+- **Round 4**: adult at 18 (C20.10); the "?" sweep, last and alone (C20.11).
+- **One writer at a time on the contract** (`contract.ts`, the handlers, the generated client): C20.4, then C20.7, then C20.10. The first pull request with a migration is watched alone.
+- **Two sessions at once, about four open pull requests**: memory is the limit on this machine, and each pull request holds a Neon branch (4 of 10 in use).
+- **The owner's, no session**: the Neon Launch plan and the export bucket; an export by hand before C20.4 merges; reading the privacy text, then publishing the Google client; `READ_SCOPE=on` in production after C20.7; a sending domain for email.
 
 ### Decided on 2026-12-08, not built
 
@@ -71,7 +83,7 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
-- LGPD erasure as an anonymisation command (not in the contract).
+- LGPD erasure as an anonymisation command (not in the contract). Until then `/privacidade` says erasure is asked for by email and done by hand.
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
 - Semantic spacing and type scales in tokens; final licensed display typefaces.
 
