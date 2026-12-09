@@ -174,7 +174,7 @@ function Discover({
       if (
         subject.kind !== 'session' &&
         !mine &&
-        subject.competition.teams.some((team) => teamHas(team.lineup, viewerId))
+        subject.competition.askerPlays
       ) {
         continue
       }
@@ -353,13 +353,6 @@ function Discover({
       )}
     </div>
   )
-}
-
-function teamHas(
-  lineup: { slots: readonly (string | null)[]; bench: readonly string[] },
-  id: string,
-) {
-  return lineup.slots.includes(id) || lineup.bench.includes(id)
 }
 
 function usePanel({

@@ -1,4 +1,5 @@
 import {
+  type CompetitionId,
   type GroupId,
   type NetworkFacts,
   type OpenCall,
@@ -6,6 +7,7 @@ import {
   type PlayerId,
   type QueryResult,
   type SessionId,
+  type TeamId,
 } from '@repo/domain'
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
@@ -89,5 +91,48 @@ export function useCallSessions(calls: readonly OpenCall[]): Map<SessionId, Call
       for (const session of answer.sessions) sessions.set(session.sessionId, session)
     }
     return sessions
+  }, [answers])
+}
+
+type CompetitionAnswer = QueryResult<'callCompetitions'>['competitions'][number]
+
+/** A team of a call's championship: its chosen name, if any, and how many play for it. */
+export type CallCompetitionTeam = { id: TeamId; name?: string | undefined; players: number }
+
+/** The championship behind an open call, as someone outside its group may know it. */
+export type CallCompetition = Omit<CompetitionAnswer, 'competitionId' | 'teams'> & {
+  id: CompetitionId
+  teams: readonly CallCompetitionTeam[]
+}
+
+/**
+ * The championships behind these calls, by call id (the next games are the
+ * call's team's), from every group: answered by the API (`callCompetitions`)
+ * with names and counts only. Waits for its answer.
+ */
+export function useCallCompetitions(calls: readonly OpenCall[]): Map<OpenCallId, CallCompetition> {
+  const inputs = useMemo(() => {
+    const ids: OpenCallId[] = [
+      ...new Set(calls.flatMap((call) => (call.kind === 'session' ? [] : [call.id]))),
+    ].sort()
+    const chunks: { callIds: OpenCallId[] }[] = []
+    for (let start = 0; start < ids.length; start += cardsPerQuestion) {
+      chunks.push({ callIds: ids.slice(start, start + cardsPerQuestion) })
+    }
+    return chunks
+  }, [calls])
+  const answers = useNamedQueries('callCompetitions', inputs)
+  return useMemo(() => {
+    const competitions = new Map<OpenCallId, CallCompetition>()
+    for (const answer of answers) {
+      for (const { competitionId, teams, ...competition } of answer.competitions) {
+        competitions.set(competition.callId, {
+          ...competition,
+          id: competitionId,
+          teams: teams.map((team) => ({ id: team.teamId, name: team.name, players: team.players })),
+        })
+      }
+    }
+    return competitions
   }, [answers])
 }

@@ -1056,6 +1056,69 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       }))
     return { sessions, competitions, games, groups, inUse: venueUsed(ctx.rows, venue.id) }
   },
+
+  callCompetitions(ctx, input) {
+    const actor = signedIn(ctx)
+    const wanted = new Set<string>(input.callIds)
+    const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
+    const matches = ctx.rows('matches')
+    /* Field by field: team names and counts, never who plays for them. */
+    const answered = ctx.rows('openCalls').flatMap((call) => {
+      if (!wanted.has(call.id) || call.kind === 'session') return []
+      const competition = competitions.get(call.competitionId)
+      if (!competition) return []
+      const teamId = call.kind === 'competitionTeam' ? call.teamId : undefined
+      const upcoming = matches
+        .filter(
+          (match) =>
+            match.context.kind === 'competition' &&
+            match.context.competitionId === competition.id &&
+            match.status === 'scheduled' &&
+            match.scheduledAt !== undefined &&
+            match.scheduledAt > ctx.now &&
+            (teamId === undefined || match.homeTeamId === teamId || match.awayTeamId === teamId),
+        )
+        .flatMap((match) =>
+          match.scheduledAt === undefined
+            ? []
+            : [
+                {
+                  matchId: match.id,
+                  scheduledAt: match.scheduledAt,
+                  homeTeamId: match.homeTeamId,
+                  awayTeamId: match.awayTeamId,
+                },
+              ],
+        )
+        .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
+      return [
+        {
+          callId: call.id,
+          competitionId: competition.id,
+          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          name: competition.name,
+          status: competition.status,
+          format: competition.format,
+          playersPerTeam: competition.playersPerTeam,
+          matchMinutes: competition.matchMinutes,
+          /* What a team pays to enter: told only on a call for teams. */
+          ...(call.kind !== 'competitionEntry' || competition.entryFee === undefined
+            ? {}
+            : { entryFee: competition.entryFee }),
+          ...(competition.venueId === undefined ? {} : { venueId: competition.venueId }),
+          maxPlayers: competition.registration.maxPlayers,
+          teams: competition.teams.map((team) => ({
+            teamId: team.id,
+            ...(team.name === undefined ? {} : { name: team.name }),
+            players: teamRoster(team).length,
+          })),
+          askerPlays: competition.teams.some((team) => teamRoster(team).includes(actor)),
+          next: upcoming.slice(0, teamId === undefined ? 1 : 3),
+        },
+      ]
+    })
+    return { competitions: answered }
+  },
 }
 
 export type QueryResponse =

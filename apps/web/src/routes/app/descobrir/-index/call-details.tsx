@@ -2,18 +2,16 @@ import {
   initials,
   spotsLeft,
   takesPrice,
-  teamRoster,
-  type Competition,
   type CompetitionId,
   type OpenCall,
   type TeamId,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, buttonClass } from '@/components/ui/button'
-import { closeCall, useMatches, type CallSession } from '@/lib/data'
+import { closeCall, type CallCompetition, type CallSession } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, versus } from '@/lib/punctuation'
 import { sessionWhen } from '../../-shared/session-panel'
@@ -81,10 +79,10 @@ export function CallDetails({
       ) : null}
       {booked ? <OrganizerContact groupId={call.groupId} /> : null}
       {subject.kind === 'competitionTeam' ? (
-        <TeamFacts competition={subject.competition} teamId={subject.team.id} now={now} />
+        <TeamFacts competition={subject.competition} teamId={subject.team.id} />
       ) : null}
       {subject.kind === 'competitionEntry' ? (
-        <EntryFacts competition={subject.competition} now={now} />
+        <EntryFacts competition={subject.competition} />
       ) : null}
 
       {subject.venue === undefined ? null : (
@@ -159,44 +157,18 @@ function SessionFacts({ session }: { session: CallSession }) {
   )
 }
 
-/** Soonest first. */
-function useUpcoming(competitionId: CompetitionId, now: string, teamId?: TeamId) {
-  const matches = useMatches()
-  return useMemo(
-    () =>
-      matches
-        .filter(
-          (match) =>
-            match.context.kind === 'competition' &&
-            match.context.competitionId === competitionId &&
-            match.status === 'scheduled' &&
-            match.scheduledAt !== undefined &&
-            match.scheduledAt > now &&
-            (teamId === undefined || match.homeTeamId === teamId || match.awayTeamId === teamId),
-        )
-        .sort((a, b) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? '')),
-    [matches, competitionId, now, teamId],
-  )
-}
-
-function TeamFacts({
-  competition,
-  teamId,
-  now,
-}: {
-  competition: Competition
-  teamId: TeamId
-  now: string
-}) {
+/** From `callCompetitions`: names and counts, never who plays. */
+function TeamFacts({ competition, teamId }: { competition: CallCompetition; teamId: TeamId }) {
   const intl = useIntl()
   const format = useFormat()
-  const upcoming = useUpcoming(competition.id, now, teamId).slice(0, 3)
+  /* The call's team's next games, up to three: the answer holds no more. */
+  const upcoming = competition.next
   const team = competition.teams.find((row) => row.id === teamId)
   const names = new Map(
     competition.teams.map((row) => [row.id, competitionTeamName(intl, competition, row)]),
   )
-  const max = competition.registration.maxPlayers
-  const count = team ? teamRoster(team).length : 0
+  const max = competition.maxPlayers
+  const count = team?.players ?? 0
   return (
     <>
       <Block title={intl.formatMessage({ id: 'discover.details.team' })}>
@@ -223,10 +195,8 @@ function TeamFacts({
             {upcoming.map((match) => {
               const other = match.homeTeamId === teamId ? match.awayTeamId : match.homeTeamId
               return (
-                <li key={match.id} className="flex justify-between gap-3">
-                  <span className="first-letter:uppercase">
-                    {match.scheduledAt === undefined ? null : format.shortDay(match.scheduledAt)}
-                  </span>
+                <li key={match.matchId} className="flex justify-between gap-3">
+                  <span className="first-letter:uppercase">{format.shortDay(match.scheduledAt)}</span>
                   <span className="truncate font-semibold">
                     {versus} {names.get(other) ?? ''}
                   </span>
@@ -241,16 +211,16 @@ function TeamFacts({
   )
 }
 
-function EntryFacts({ competition, now }: { competition: Competition; now: string }) {
+function EntryFacts({ competition }: { competition: CallCompetition }) {
   const intl = useIntl()
   const format = useFormat()
-  const first = useUpcoming(competition.id, now)[0]
+  const first = competition.next[0]
   return (
     <>
       <Block title={intl.formatMessage({ id: 'discover.details.championship' })}>
         <dl>
           <Fact label={intl.formatMessage({ id: 'discover.details.starts' })}>
-            {first?.scheduledAt === undefined ? (
+            {first === undefined ? (
               <FormattedMessage id="discover.details.starts.unknown" />
             ) : (
               <span className="first-letter:uppercase">{format.day(first.scheduledAt)}</span>
