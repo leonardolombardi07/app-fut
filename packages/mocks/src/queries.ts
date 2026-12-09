@@ -7,8 +7,10 @@ import {
   currentTallies,
   displayName,
   effectiveEntries,
+  findPeople,
   groupStats,
   isPublicResource,
+  networkCardOf,
   ledgerAccess,
   paidCharges,
   placeOf,
@@ -847,6 +849,53 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       }
     }
     return { results: results.slice(0, input.limit) }
+  },
+
+  findPeople(ctx, input) {
+    const actor = signedIn(ctx)
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'roster.edit')) refuse('forbidden', 'Only organizers bring people in')
+    /* The domain's own rule over every row; only the cards leave. */
+    const people = findPeople({
+      query: input.text,
+      viewerId: actor,
+      groupId: group.id,
+      players: ctx.rows('players'),
+      memberships: ctx.rows('memberships'),
+    })
+    return { people }
+  },
+
+  networkCards(ctx, input) {
+    signedIn(ctx)
+    const wanted = new Set<string>(input.playerIds)
+    const data = {
+      attendances: ctx.rows('attendances').filter((row) => wanted.has(row.playerId)),
+      sessions: ctx.rows('sessions'),
+      vouches: ctx.rows('vouches'),
+    }
+    const cards = ctx.rows('players').flatMap((player) => {
+      if (!wanted.has(player.id)) return []
+      const card = networkCardOf(player, data)
+      if (!card) return []
+      /* Field by field: what a player shares with the network (`contact`) is not given to whoever asks by id. */
+      return [
+        {
+          playerId: card.playerId,
+          ...(card.position === undefined ? {} : { position: card.position }),
+          otherPositions: [...card.otherPositions],
+          ...(card.foot === undefined ? {} : { foot: card.foot }),
+          phone: card.phone,
+          identity: card.identity,
+          vouches: card.vouches,
+          days: card.days,
+          groups: card.groups,
+          reliability: card.reliability,
+          booked: card.booked,
+        },
+      ]
+    })
+    return { cards }
   },
 }
 

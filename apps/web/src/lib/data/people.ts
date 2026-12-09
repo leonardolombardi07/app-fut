@@ -1,7 +1,7 @@
 import {
   codeIn,
-  findPeople,
   invitationBlock,
+  peopleQueryMin,
   type Group,
   type GroupId,
   type GroupInvitation,
@@ -10,17 +10,18 @@ import {
   type PlayerId,
 } from '@repo/domain'
 import { and, eq, useLiveQuery } from '@tanstack/react-db'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { now } from './clock'
 import { collections } from './collections'
-import { useViewer } from './persona'
-import { useGroups, usePlayers } from './queries'
+import { useNamedQueryWhileTyping } from './named-queries'
+import { useGroups } from './queries'
 import { useReady } from './ready'
 
 /*
- * The mock sends every player and membership to everyone, so the search runs
- * here over raw rows with the domain's own rule (`findPeople`); the real API
- * runs it and returns the cards alone (architecture.md 10 "What the mock fakes").
+ * Someone outside the group is found by the API (`findPeople`), which runs
+ * the domain's rule over every row and sends the cards alone: a stranger's
+ * row never reaches this client. The groups in common and a waiting
+ * invitation are the organizer's own rows.
  */
 
 export type FoundPerson = PersonCard & {
@@ -30,29 +31,35 @@ export type FoundPerson = PersonCard & {
   code: PlayerCode | undefined
 }
 
-/** Empty until two letters. */
+/** How long typing rests before the search is asked: each question counts against a minute's budget. */
+const typingRest = 300
+
+/** Empty until two letters. The last answer stays while the next is asked. */
 export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] {
-  useReady('players', 'memberships', 'groups', 'groupInvitations')
-  const viewer = useViewer()
-  const players = usePlayers()
+  useReady('groups', 'groupInvitations')
   const groups = useGroups()
-  const memberships = useLiveQuery((q) => q.from({ row: collections().memberships })).data
   const invitations = useLiveQuery((q) =>
     q.from({ row: collections().groupInvitations }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
+  const [asked, setAsked] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAsked(query.trim())
+    }, typingRest)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [query])
+  const answer = useNamedQueryWhileTyping(
+    'findPeople',
+    asked.length >= peopleQueryMin ? { groupId, text: asked } : undefined,
+  )
   return useMemo(() => {
-    const cards = findPeople({
-      query,
-      viewerId: viewer.playerId,
-      groupId,
-      players: players.values(),
-      memberships,
-    })
-    if (cards.length === 0) return []
+    if (asked.length < peopleQueryMin || answer === undefined) return []
     const byId = new Map(groups.map((group) => [group.id, group]))
-    const code = codeIn(query)
+    const code = codeIn(asked)
     const at = now()
-    return cards.map((card) => ({
+    return answer.people.map((card) => ({
       ...card,
       groups: card.groupsInCommon.flatMap((id) => {
         const group = byId.get(id)
@@ -64,7 +71,7 @@ export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] 
           : undefined,
       code: card.reach === 'code' ? code : undefined,
     }))
-  }, [query, viewer.playerId, groupId, players, memberships, groups, invitations])
+  }, [asked, answer, groupId, groups, invitations])
 }
 
 /** A group's invitations still waiting for an answer, oldest first. */
