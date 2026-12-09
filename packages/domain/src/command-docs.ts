@@ -41,7 +41,8 @@ export const commandDocs = {
   },
   addPlayers: {
     description:
-      'Adds one or more people to a group as new guest-account players with memberships (role member unless given, billing not set: no fee is charged until an organizer marks it). Use addExistingPlayer for someone already in the app. Organizers only; starting attributes or playstyles also need ratings.edit. New ids: playerId, membershipId.',
+      'Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updateMember takes it, else not set: no fee is charged until an organizer marks it). Use addExistingPlayer for someone already in the app. Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId.',
+    money: true,
     trust: true,
   },
   updateMember: {
@@ -65,7 +66,7 @@ export const commandDocs = {
   },
   updatePlayerDetails: {
     description:
-      "Edits a player's profile: name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor.",
+      "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor.",
     trust: true,
   },
   setEntryPolicy: {
@@ -647,6 +648,10 @@ export const commandDocs = {
     description:
       'Gives a championship its public address /c/slug, or null to have none. A former slug stays its own and keeps leading to it. Organizers only. Refused if the slug is taken or not allowed, as with setSessionAddress.',
   },
+  updateCompetition: {
+    description:
+      "Renames a championship, or changes its game format or players per team; only fields sent change, and a format sent alone keeps the size. Organizers only. The format and the size are refused once any of its games has a date or has been played. A new size reshapes every team's lineup to the size's usual formation and drops the formations a team kept.",
+  },
   setCompetitionDescription: {
     description:
       "Sets the markdown description shown on a championship's overview, or clears it with null. Organizers only.",
@@ -774,7 +779,8 @@ export const commandDocs = {
   },
   addExistingPlayer: {
     description:
-      'Adds to a group, at once, an existing profile nobody claimed (no account), as a member unless a role is given, billing not set. Organizers only. Refused for someone with an account (use inviteToGroup), anyone the actor may not reach, or who is already in the group. New ids: membershipId.',
+      'Adds to a group, at once, an existing profile nobody claimed (no account), as a member unless a role is given; billing as given, as updateMember takes it, else not set. Organizers only. Refused for someone with an account (use inviteToGroup), anyone the actor may not reach, or who is already in the group. New ids: membershipId.',
+    money: true,
     trust: true,
     undoneBy: 'removeMember',
   },

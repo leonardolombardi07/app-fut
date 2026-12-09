@@ -435,6 +435,8 @@ export const commands = {
             attributes: Attributes.optional(),
             /** Playstyles to start from. Needs `ratings.edit` as well, like attributes. */
             playstyles: Playstyles.optional(),
+            /** How they pay, as `updateMember` takes it. Absent: not set. */
+            billing: Billing.optional(),
           }),
         )
         .min(1),
@@ -465,6 +467,13 @@ export const commands = {
   updatePlayerDetails: command({
     input: z.object({
       playerId: PlayerId,
+      /**
+       * The main position, the same one `updateMember` sets: one value, on the
+       * player. `null` clears it. Never one of `otherPositions` (as sent, or as
+       * kept when not sent); a former other position taken as the main one
+       * leaves that list.
+       */
+      position: Position.nullable().optional(),
       firstName: PersonName.optional(),
       lastName: PersonName.nullable().optional(),
       nickname: DisplayName.nullable().optional(),
@@ -1862,6 +1871,32 @@ export const commands = {
     input: z.object({ competitionId: CompetitionId, slug: Slug.nullable() }),
     touches: ['competitions'],
   }),
+  /**
+   * A championship's name, game format and players per team, after it was
+   * created. Only what is sent changes. The format and the size change only
+   * while no game of it has a date or has been played (`competitionPlayStarted`):
+   * a game with a date was announced at that size. A new size reshapes every
+   * team's lineup to the size's usual formation, keeping as many people where
+   * they are as it can, and drops the formations a team kept for the old one.
+   * A format sent alone keeps the size.
+   */
+  updateCompetition: command({
+    input: z
+      .object({
+        competitionId: CompetitionId,
+        name: name.optional(),
+        format: GameFormat.optional(),
+        playersPerTeam: TeamSize.optional(),
+      })
+      .refine(
+        (input) =>
+          input.name !== undefined ||
+          input.format !== undefined ||
+          input.playersPerTeam !== undefined,
+        'Nothing to change',
+      ),
+    touches: ['competitions'],
+  }),
   /* The championship's overview: its description and its awards. */
   /** What the organizers write about a championship, or `null` to take it away. */
   setCompetitionDescription: command({
@@ -2166,6 +2201,8 @@ export const commands = {
       role: MemberRole.optional(),
       /** The code they were found by, when that is how. */
       code: PlayerCode.optional(),
+      /** How they pay, as `updateMember` takes it. Absent: not set. */
+      billing: Billing.optional(),
     }),
     touches: ['memberships'],
   }),

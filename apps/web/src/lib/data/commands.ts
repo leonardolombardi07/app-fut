@@ -180,8 +180,14 @@ export function removeMember(input: { membershipId: string }): Promise<boolean> 
   return send('removeMember', { membershipId: MembershipId.parse(input.membershipId) })
 }
 
+/**
+ * By the player or an organizer. `position` is the main one, the same value
+ * `setMemberPosition` sets; taking one of the other positions as the main
+ * one takes it off that list.
+ */
 export function updatePlayerDetails(input: {
   playerId: string
+  position?: Position | null
   firstName?: string
   lastName?: string | null
   nickname?: string | null
@@ -1096,6 +1102,8 @@ export async function addExistingPerson(input: {
   account: 'guest' | 'claimed'
   role: MemberRole
   code?: PlayerCode | undefined
+  /** How they pay. Absent: not set. Only for someone added at once: an invitation does not carry it. */
+  billing?: Billing | undefined
 }): Promise<'added' | 'invited' | undefined> {
   const base = {
     groupId: GroupId.parse(input.groupId),
@@ -1105,7 +1113,12 @@ export async function addExistingPerson(input: {
     ...(input.code === undefined ? {} : { code: input.code }),
   }
   if (input.account === 'guest') {
-    return (await send('addExistingPlayer', base)) ? 'added' : undefined
+    return (await send('addExistingPlayer', {
+      ...base,
+      ...(input.billing === undefined ? {} : { billing: input.billing }),
+    }))
+      ? 'added'
+      : undefined
   }
   const invited = await send('inviteToGroup', {
     ...base,
