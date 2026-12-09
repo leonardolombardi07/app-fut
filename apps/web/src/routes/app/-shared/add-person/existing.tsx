@@ -1,4 +1,11 @@
-import { displayName, fullName, peopleQueryMin, type GroupId, type MemberRole } from '@repo/domain'
+import {
+  displayName,
+  fullName,
+  peopleQueryMin,
+  type Billing,
+  type GroupId,
+  type MemberRole,
+} from '@repo/domain'
 import { UserPlus } from 'lucide-react'
 import { useDeferredValue, type Ref } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -13,6 +20,7 @@ import {
   withdrawGroupInvitation,
   type FoundPerson,
 } from '@/lib/data'
+import { BillingField } from '../billing-field'
 import { PlayerAvatar } from '../player-avatar'
 
 function Known({ person }: { person: FoundPerson }) {
@@ -183,6 +191,8 @@ export function PickedPerson({
   roles,
   roleError,
   onRoleChange,
+  billing,
+  onBillingChange,
 }: {
   person: FoundPerson
   /** No default: whoever adds chooses it. */
@@ -190,6 +200,8 @@ export function PickedPerson({
   roles: readonly MemberRole[]
   roleError?: string | undefined
   onRoleChange: (role: MemberRole) => void
+  billing: Billing
+  onBillingChange: (billing: Billing) => void
 }) {
   const intl = useIntl()
   const name = displayName(person)
@@ -231,6 +243,14 @@ export function PickedPerson({
           }))}
         />
       </div>
+      {/* Someone with an account is invited, and an invitation does not carry it: set it once they join. */}
+      {person.account === 'guest' ? (
+        <BillingField
+          value={billing}
+          onValueChange={onBillingChange}
+          testId="person-picked-billing"
+        />
+      ) : null}
     </div>
   )
 }

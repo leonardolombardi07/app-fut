@@ -1,6 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import {
   Line,
+  type Billing,
   type MemberRole,
   Position,
   copiedAttributes,
@@ -59,6 +60,7 @@ import {
 import { Comparison } from './add-person/comparison'
 import { CopyFrom, hasSection, type CopySection } from './add-person/copy-button'
 import { FindExisting, PickedPerson } from './add-person/existing'
+import { BillingField } from './billing-field'
 import { LookAlikes } from './add-person/look-alikes'
 import { type Professional } from './add-person/professionals/pro-picker'
 import { StartFrom, type Source } from './add-person/start-from'
@@ -226,6 +228,8 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const [firstName, setFirstName] = useState(() => splitName(initialName).first)
   const [lastName, setLastName] = useState(() => splitName(initialName).last)
   const [role, setRole] = useState<MemberRole>()
+  /* "Nao definido" is a choice of its own: the app charges them nothing until it changes. */
+  const [billing, setBilling] = useState<Billing>('unset')
   /* No default: a position nobody said is no position. */
   const [position, setPosition] = useState<Position>()
   const [known, setKnown] = useState<Known>({})
@@ -424,6 +428,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     setFirstName('')
     setLastName('')
     setRole(undefined)
+    setBilling('unset')
     setPosition(undefined)
     setKnown({})
     setPhoto(undefined)
@@ -458,6 +463,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       ...(called === '' ? {} : { nickname: called }),
       ...(position === undefined ? {} : { position }),
       role,
+      ...(billing === 'unset' ? {} : { billing }),
       ...(rates ? { attributes, playstyles } : {}),
     }
     setSaving(then)
@@ -504,6 +510,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       account: person.account,
       role,
       code: person.code,
+      ...(billing === 'unset' ? {} : { billing }),
     })
     setBringing(false)
     if (outcome === undefined) return
@@ -519,6 +526,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     setPickedRoleError(false)
     setQuery('')
     setRole(undefined)
+    setBilling('unset')
     go('existing')
   }
 
@@ -687,6 +695,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
               }))}
             />
           </div>
+          <BillingField value={billing} onValueChange={setBilling} testId="person-billing" />
 
           <div className="flex flex-col gap-2">
             <Combobox<Position | ''>
@@ -1016,6 +1025,8 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
                             : undefined
                         }
                         onRoleChange={setRole}
+                        billing={billing}
+                        onBillingChange={setBilling}
                       />
                       <div className="sticky bottom-3 z-10 flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3 sm:flex-row sm:justify-end">
                         <Button

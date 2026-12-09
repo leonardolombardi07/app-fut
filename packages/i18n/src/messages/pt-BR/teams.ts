@@ -272,6 +272,7 @@ export const teams = {
   'details.birthDay': 'Dia',
   'details.birthDate.unknown': 'Não sei',
   'details.birthDate.clear': 'Apagar nascimento',
+  'details.position': 'Posição',
   'details.country': 'País',
   'details.country.none': 'Não informado',
   'details.hint': 'Só o grupo vê. Idade, altura e peso de menores não são pedidos.',
