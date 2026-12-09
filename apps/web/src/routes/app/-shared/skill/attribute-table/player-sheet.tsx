@@ -25,7 +25,7 @@ export function PlayerSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={player ? displayName(player) : ''}
-      description={intl.formatMessage({ id: 'attribute.table.editPlayer.description' })}
+      help={intl.formatMessage({ id: 'attribute.table.editPlayer.description' })}
       size="wide"
     >
       {player && membership ? (

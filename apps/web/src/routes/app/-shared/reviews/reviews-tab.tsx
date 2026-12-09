@@ -447,7 +447,10 @@ function AttributesSection({
   }
   const groups = groupsFor(player.position).filter((group) => shown(summary.groups.get(group)))
   return (
-    <Section title={intl.formatMessage({ id: 'review.attributes.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'review.attributes.title' })}
+      help={intl.formatMessage({ id: 'review.attributes.hint' })}
+    >
       <Card className="flex flex-col gap-2" data-testid="review-attributes-summary">
         {groups.length === 0 ? (
           <p className="text-text-muted">
@@ -457,9 +460,6 @@ function AttributesSection({
           </p>
         ) : (
           <>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="review.attributes.hint" />
-            </p>
             <table className="w-full text-left">
               <thead className="text-xs text-text-muted uppercase">
                 <tr>

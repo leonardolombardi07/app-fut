@@ -14,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { comma } from '@/lib/punctuation'
@@ -215,12 +216,15 @@ export function Ladder({
           className="flex flex-col gap-1.5 rounded-xl border border-dashed border-border p-2"
           data-testid="scale-unrated"
         >
-          <p className="text-sm font-semibold">
-            <FormattedMessage id="ratingScale.unrated" values={{ count: unrated.length }} />
-          </p>
-          <p className="text-xs text-text-muted">
-            <FormattedMessage id="ratingScale.unrated.hint" />
-          </p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm font-semibold">
+              <FormattedMessage id="ratingScale.unrated" values={{ count: unrated.length }} />
+            </p>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'ratingScale.unrated' }, { count: unrated.length })}
+              help={intl.formatMessage({ id: 'ratingScale.unrated.hint' })}
+            />
+          </div>
           <ul className="flex flex-wrap gap-1.5">{unrated.map(chip)}</ul>
         </section>
       )}
