@@ -298,7 +298,10 @@ export function SessionHub({
                       squad={squad}
                       member={access === 'member'}
                       tools={toolsRef}
-                      className={hubMoreUntil(organizer, squad !== undefined && access === 'member')}
+                      className={hubMoreUntil(
+                        organizer,
+                        squad !== undefined && access === 'member',
+                      )}
                       onSettings={() => {
                         openSettings('general')
                       }}

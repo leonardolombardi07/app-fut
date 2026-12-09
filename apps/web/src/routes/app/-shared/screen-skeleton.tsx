@@ -89,10 +89,7 @@ export function HubSkeleton({
           <FormattedMessage id="data.loading" />
         </span>
         <div className="border-b border-border bg-surface">
-          <div
-            aria-hidden="true"
-            className="flex w-full flex-col gap-1 md:pb-2"
-          >
+          <div aria-hidden="true" className="flex w-full flex-col gap-1 md:pb-2">
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 @lg/hub:min-h-16 @lg/hub:py-1 @2xl/hub:px-8">
               <Bar className="size-11 shrink-0 rounded-full" />
               {group ? (

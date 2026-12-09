@@ -1,9 +1,4 @@
-import {
-  competitionPlayers,
-  teamRoster,
-  type Competition,
-  type CompetitionId,
-} from '@repo/domain'
+import { competitionPlayers, teamRoster, type Competition, type CompetitionId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'

@@ -197,6 +197,19 @@ export function MoreTools({
   const label = intl.formatMessage({ id: 'championship.tools.more' })
   const [folded, setFolded] = useState<ReadonlySet<ChampionshipTool>>(new Set(championshipTools))
   const [levelOpen, setLevelOpen] = useState(false)
+  /* A line parts the way out from the tools above it, so none when nothing is folded. */
+  const above = [...folded].some((tool) => {
+    switch (tool) {
+      case 'settings':
+      case 'review':
+      case 'places':
+        return manages
+      case 'level':
+        return member
+      case 'participants':
+        return true
+    }
+  })
   function onOpenChange(open: boolean): void {
     if (open) setFolded(foldedTools(tools.current, championshipTools))
   }
@@ -229,7 +242,7 @@ export function MoreTools({
       ) : null}
       {member ? (
         <>
-          <MenuSeparator />
+          {above ? <MenuSeparator /> : null}
           <MenuLink
             testId="competition-tools-group"
             icon={<CornerUpLeft className="size-4" />}
