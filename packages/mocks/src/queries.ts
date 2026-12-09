@@ -897,6 +897,33 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     })
     return { cards }
   },
+
+  callSessions(ctx, input) {
+    signedIn(ctx)
+    const wanted = new Set<string>(input.callIds)
+    const sessions = new Map(ctx.rows('sessions').map((session) => [session.id, session]))
+    /* Field by field: when, where and how, never who comes or what the group pays. */
+    const answered = ctx.rows('openCalls').flatMap((call) => {
+      if (!wanted.has(call.id) || call.kind !== 'session') return []
+      const session = sessions.get(call.sessionId)
+      if (!session) return []
+      return [
+        {
+          callId: call.id,
+          sessionId: session.id,
+          groupId: session.groupId,
+          startsAt: session.startsAt,
+          status: session.status,
+          venueId: session.venueId,
+          ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
+          playersPerTeam: session.playersPerTeam,
+          matchMinutes: session.matchMinutes,
+          ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
+        },
+      ]
+    })
+    return { sessions: answered }
+  },
 }
 
 export type QueryResponse =
