@@ -8,6 +8,10 @@ export const meta = {
   'meta.description':
     'Lista de presença, times equilibrados, placar ao vivo, caixa e estatísticas da sua pelada em um só link. Ninguém do grupo precisa baixar nada.',
 
+  'meta.privacy.title': 'Política de privacidade',
+  'meta.privacy.description':
+    'O que o app guarda sobre quem joga, para quê, quem vê, por quanto tempo e como pedir para ver, corrigir ou apagar.',
+
   'meta.signIn.title': 'Entrar',
   'meta.signIn.confirm.title': 'Confirmar entrada',
   'meta.signIn.profile.title': 'Seu nome',
@@ -24,8 +28,7 @@ export const meta = {
   'meta.venue.title': 'Local',
   'meta.league.title': 'Liga',
 
-  'meta.group.description':
-    'O grupo da pelada: peladas, campeonatos, caixa, jogadores e estatísticas.',
+  'meta.group.description': 'O grupo: peladas, campeonatos, caixa, jogadores e estatísticas.',
   'meta.group.create.title': 'Novo grupo',
   'meta.group.overview.title': 'Visão geral do grupo',
   'meta.group.sessions.title': 'Peladas',

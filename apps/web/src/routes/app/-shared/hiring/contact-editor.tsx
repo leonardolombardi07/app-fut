@@ -50,7 +50,8 @@ export function ContactEditor({ player }: { player: Player }) {
         ? {}
         : { help: intl.formatMessage({ id: 'contact.edit.hint' }) })}
     >
-      <Card className="flex flex-col gap-5" data-testid="contact-editor">
+      {/* The card is the container: beside other cards it gets far less than the screen. */}
+      <Card className="@container flex flex-col gap-5" data-testid="contact-editor">
         {player.ageBand === 'teen' ? (
           <p className="text-sm text-text-muted">
             <FormattedMessage id="contact.edit.minor" />

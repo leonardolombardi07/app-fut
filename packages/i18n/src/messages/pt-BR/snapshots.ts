@@ -21,7 +21,7 @@ export const snapshots = {
   'snapshot.pending': 'Não salvo: era {from}',
   'championship.area.players': 'Jogadores',
   'competition.players.title': 'Jogadores dos times',
-  'competition.players.empty': 'Nenhum time tem jogadores ainda.',
+  'competition.players.empty': 'Ninguém inscrito ainda.',
   'snapshot.history.title': 'Histórico de atributos',
   'snapshot.history.open': 'Ver histórico',
   'snapshot.history.hint':

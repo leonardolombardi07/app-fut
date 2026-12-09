@@ -1,4 +1,5 @@
 import {
+  competitionPlayers,
   type GroupId,
   teamRoster,
   type Competition,
@@ -205,6 +206,11 @@ function Scoped({
   )
 }
 
+/**
+ * Who plays it: everyone signed up, on a team or not (`competitionPlayers`),
+ * never the rosters alone, or a new championship would list nobody. The
+ * sections are its teams, then whoever still waits for one, as on its board.
+ */
 function usePeople(
   competition: Competition,
   member: PlayersMember | undefined,
@@ -215,7 +221,9 @@ function usePeople(
   sections: readonly PeopleSection[]
   among: ReadonlySet<PlayerId>
 } {
+  const intl = useIntl()
   const { teams } = competition
+  const signedUp = competition.players
   const memberships = member?.memberships
   return useMemo(() => {
     const byPlayer = new Map((memberships ?? []).map((row) => [row.playerId, row]))
@@ -223,15 +231,30 @@ function usePeople(
       const player = players.get(id)
       return player ? [{ player, membership: byPlayer.get(id) }] : []
     }
-    const ids = new Set<PlayerId>(teams.flatMap(teamRoster))
+    const ids = competitionPlayers(
+      signedUp === undefined ? { teams } : { players: signedUp, teams },
+    )
+    const rostered = new Set(teams.flatMap(teamRoster))
+    const waiting = ids.filter((id) => !rostered.has(id))
     return {
-      people: [...ids].flatMap(personOf),
-      sections: teams.map((team) => ({
-        key: team.id,
-        title: teamName(team),
-        people: teamRoster(team).flatMap(personOf),
-      })),
-      among: ids,
+      people: ids.flatMap(personOf),
+      sections: [
+        ...teams.map((team) => ({
+          key: team.id,
+          title: teamName(team),
+          people: teamRoster(team).flatMap(personOf),
+        })),
+        ...(waiting.length === 0
+          ? []
+          : [
+              {
+                key: 'waiting',
+                title: intl.formatMessage({ id: 'championship.signUp.title' }),
+                people: waiting.flatMap(personOf),
+              },
+            ]),
+      ],
+      among: new Set(ids),
     }
-  }, [teams, players, memberships, teamName])
+  }, [teams, signedUp, players, memberships, teamName, intl])
 }

@@ -28,6 +28,7 @@ import { rotation } from './rotation'
 import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
+import { privacy } from './privacy'
 import { review } from './review'
 import { signIn } from './sign-in'
 import { dataReview } from './data-review'
@@ -41,6 +42,7 @@ import { snapshots } from './snapshots'
 import { squad } from './squad'
 import { stats } from './stats'
 import { statsMore } from './stats-more'
+import { steps } from './steps'
 import { teams } from './teams'
 import { teamPage } from './team-page'
 import { venue } from './venue'
@@ -74,6 +76,7 @@ export const ptBR = {
   ...media,
   ...board,
   ...navCards,
+  ...privacy,
   ...network,
   ...nextMatch,
   ...rotation,
@@ -89,6 +92,7 @@ export const ptBR = {
   ...squad,
   ...stats,
   ...statsMore,
+  ...steps,
   ...teams,
   ...teamPage,
   ...venue,
