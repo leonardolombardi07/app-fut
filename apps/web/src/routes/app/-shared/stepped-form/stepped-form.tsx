@@ -57,9 +57,9 @@ function scrollerTop(element: HTMLElement): number {
   return 0
 }
 
-/** What depends on what holds the form: the padding the phone's chips bleed into, the bar the footer clears. */
+/** What depends on what holds the form: the padding the phone's chips bleed into, where the footer sits. */
 const hosts = {
-  /* A route's Screen: its padding, and the phone's navigation bar under it. */
+  /* A route's Screen: its padding. The phone's bar is gone while a form is on screen (`data-no-bar`), so `--nav-bar` is the safe area alone. */
   screen: {
     bleed: '-mx-4 px-4 @2xl/screen:-mx-8 @2xl/screen:px-8',
     footer: 'bottom-over-nav',
@@ -84,8 +84,13 @@ const hosts = {
  * route's `Screen` and in a full-screen surface opened over another screen
  * (`host`). It stays in `routes/app/-shared`, not `components/ui`, because it
  * is the app's frame, not a primitive: it knows the shell (the navigation
- * bar its footer clears, the Screen's padding its chips bleed into) and the
+ * bar it hides on a phone, the Screen's padding its chips bleed into) and the
  * app's own words for steps.
+ *
+ * A phone shows no navigation bar while it is on screen, wherever it is
+ * hosted (`data-no-bar`, styles.css): the flow's footer is the bar at the
+ * thumb, and a second one under it would compete with it. From tablet width
+ * up the rail stays.
  *
  * The form keeps its data; this keeps where the person is (`useSteppedForm`).
  */
@@ -131,7 +136,7 @@ export function SteppedForm<Id extends string>({
   const asItComes = step?.state === 'default'
 
   return (
-    <div ref={form.top} className="@container/stepped scroll-mt-4">
+    <div ref={form.top} className="@container/stepped scroll-mt-4" data-no-bar="">
       <div className="grid grid-cols-1 gap-6 @steps-beside/stepped:grid-cols-4 @steps-beside/stepped:items-start @steps-beside/stepped:gap-8 @steps-wide/stepped:grid-cols-12">
         {/*
          * Beside the form where there is room: the steps, and the summary until it
@@ -210,7 +215,7 @@ export function SteppedForm<Id extends string>({
             </div>
           ))}
 
-          {/* Always within reach: over the phone's bar, and at the foot of the window from there up. */}
+          {/* Always within reach: at the thumb above the safe area on a phone, at the foot of the window from there up. */}
           <div
             className={cn(
               'sticky z-10 flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3',
