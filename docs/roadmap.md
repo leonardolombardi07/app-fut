@@ -145,6 +145,7 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
 - Semantic spacing and type scales in tokens; final licensed display typefaces.
 
+  - The path-count test that the client's generate script runs (`@repo/api-client`) expects 200 paths and finds 220 (2026-12-09, after the named queries): fix the number once when the tests return.
 ### Seen and left open (screens)
 
 - A championship game started with no date keeps none: lists and the schedule still show it undated or postponed (stats count it by its start). Dating it at the start needs `startMatch` to set `scheduledAt` in the handler, as `planMatches` refuses a date outside the championship's dates.
