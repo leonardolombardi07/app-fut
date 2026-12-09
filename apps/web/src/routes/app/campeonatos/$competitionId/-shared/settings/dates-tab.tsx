@@ -59,7 +59,7 @@ export function DatesTab({ championship }: { championship: Championship }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <DatesField
         value={value}
         testId="championship-settings-dates"
@@ -133,8 +133,12 @@ export function DatesTab({ championship }: { championship: Championship }) {
                 )
               })}
           </ul>
-          {/* Stacked on a phone, the way back last, nearest the thumb; side by side from there. */}
-          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+          {/*
+            Stacked while narrow, the way back last, nearest the thumb; side by side once the
+            sheet's column fits both labels (by its width, not the window's: the sheet is narrow
+            on a wide screen).
+          */}
+          <div className="flex flex-col-reverse gap-2 pt-1 @lg:flex-row @lg:justify-end">
             <Button
               variant="ghost"
               disabled={saving}
