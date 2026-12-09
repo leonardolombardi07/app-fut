@@ -23,7 +23,7 @@ import { useChampionshipTeams } from './-shared/use-championship-teams'
 import { useChampionshipAdding } from './-index/adding'
 import { useCompetitionDrafts } from './-index/competition-drafts'
 import { TeamsSearch } from './-index/search'
-import { useOpenSignedUp } from './-index/signed-up-side'
+import { useOpenSignedUp } from '../-shared/players-side'
 import { TeamNamesProvider } from '../../../-shared/team-names'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/')({

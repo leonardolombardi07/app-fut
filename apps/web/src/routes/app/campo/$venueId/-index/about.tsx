@@ -1,5 +1,4 @@
-import { Amenity, Venue, VenueContact } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
+import { Amenity, VenueContact, type Venue } from '@repo/domain'
 import {
   Accessibility,
   AtSign,
@@ -25,11 +24,16 @@ import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, lazySheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { editVenue } from '@/lib/data'
 import { Section } from '../../../-shared/screen'
 import { instagramUrl, mapsUrl, phoneUrl, whatsappUrl } from '../-shared/links'
+
+/* Loaded when first opened, as the forms that pick a venue load it too. */
+const details = lazySheet(() =>
+  import('../../../-shared/places/venue-details-sheet').then((module) => module.VenueDetailsSheet),
+)
 
 /* ------------------------------- Where it is ------------------------------- */
 
@@ -53,6 +57,7 @@ export function Where({ venue, editable }: { venue: Venue; editable: boolean }) 
         {editable ? (
           <IconButton
             label={intl.formatMessage({ id: 'venue.details.edit' })}
+            {...details.intent}
             data-testid="details-edit"
             className="-mt-2 -mr-2"
             onClick={() => {
@@ -84,77 +89,8 @@ export function Where({ venue, editable }: { venue: Venue; editable: boolean }) 
           </p>
         )}
       </div>
-      {editing ? (
-        <DetailsSheet
-          venue={venue}
-          onClose={() => {
-            setEditing(false)
-          }}
-        />
-      ) : null}
+      <details.Sheet venue={venue} open={editing} onOpenChange={setEditing} />
     </Card>
-  )
-}
-
-type DetailField = 'name' | 'neighborhood' | 'city' | 'address'
-
-const detailLabel: Record<DetailField, MessageKey> = {
-  name: 'venue.field.name',
-  neighborhood: 'venue.field.neighborhood',
-  city: 'venue.field.city',
-  address: 'venue.field.address',
-}
-
-const detailSchema = {
-  name: Venue.shape.name,
-  neighborhood: Venue.shape.neighborhood,
-  city: Venue.shape.city,
-  address: Venue.shape.address.unwrap(),
-} as const
-
-function DetailsSheet({ venue, onClose }: { venue: Venue; onClose: () => void }) {
-  const intl = useIntl()
-  const fields: readonly DetailField[] = ['name', 'address', 'neighborhood', 'city']
-  return (
-    <Sheet
-      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
-      title={intl.formatMessage({ id: 'venue.details.edit' })}
-      help={intl.formatMessage({ id: 'venue.details.hint' })}
-    >
-      <div className="flex flex-col gap-4">
-        {fields.map((field) => {
-          const current = venue[field] ?? ''
-          return (
-            <TextField
-              key={`${field}:${current}`}
-              label={intl.formatMessage({ id: detailLabel[field] })}
-              required={field !== 'address'}
-              defaultValue={current}
-              maxLength={field === 'address' ? 120 : 60}
-              data-testid={`venue-${field}`}
-              onBlur={(event) => {
-                const text = event.target.value.trim()
-                if (text === current) return
-                if (field === 'address' && text === '') {
-                  void editVenue({ venueId: venue.id, address: null })
-                  return
-                }
-                const parsed = detailSchema[field].safeParse(text)
-                if (!parsed.success) {
-                  event.target.value = current
-                  return
-                }
-                void editVenue({ venueId: venue.id, [field]: parsed.data })
-              }}
-            />
-          )
-        })}
-      </div>
-    </Sheet>
   )
 }
 

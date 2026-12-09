@@ -13,6 +13,7 @@ import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { CourtSummary } from '../../../../-shared/places/court-format'
 import { Section } from '../../../../-shared/screen'
+import { GroupDefaultMark } from '../../../-shared/group-default-mark'
 import { SlotSheet } from './slot-sheet'
 
 type Editing = { kind: 'closed' } | { kind: 'new' } | { kind: 'slot'; slot: UsualSlot }
@@ -50,6 +51,7 @@ export function UsualDays({
     <Section
       title={title ?? intl.formatMessage({ id: 'group.slots.title' })}
       help={help ?? intl.formatMessage({ id: 'group.slots.hint' })}
+      mark={<GroupDefaultMark />}
       action={
         editable ? (
           <Button
