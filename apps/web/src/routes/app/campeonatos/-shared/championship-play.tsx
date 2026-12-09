@@ -203,24 +203,24 @@ export function TimingFields({
   return (
     <>
       <div className="flex flex-col">
-      <Stepper
-        label={intl.formatMessage({ id: 'championship.new.minutes' })}
-        help={intl.formatMessage({ id: 'championship.new.minutes.help' })}
-        required
-        decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
-        increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
-        min={5}
-        max={180}
-        step={5}
-        value={matchMinutes}
-        testId="championship-minutes"
-        onValueChange={onMatchMinutes}
-      />
-      {error === undefined ? null : (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+        <Stepper
+          label={intl.formatMessage({ id: 'championship.new.minutes' })}
+          help={intl.formatMessage({ id: 'championship.new.minutes.help' })}
+          required
+          decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
+          increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
+          min={5}
+          max={180}
+          step={5}
+          value={matchMinutes}
+          testId="championship-minutes"
+          onValueChange={onMatchMinutes}
+        />
+        {error === undefined ? null : (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
       </div>
       <Stepper
         label={intl.formatMessage({ id: 'championship.new.rest' })}

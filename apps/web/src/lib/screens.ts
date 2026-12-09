@@ -506,7 +506,7 @@ export const screenGroups: ScreenGroup[] = [
           ['Caixa of the championship', 'caixa'],
           ['Media of the championship', 'midia'],
           ['History', 'historico'],
-          ['Rules: timing, registration, availability, referees', 'regras'],
+          ['Rules, read-only (editing is in the settings sheet)', 'regras'],
           ['Format builder and rulings', 'formato'],
         ] as const
       ).map(([title, area]) => ({

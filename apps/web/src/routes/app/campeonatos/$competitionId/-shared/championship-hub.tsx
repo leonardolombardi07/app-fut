@@ -11,7 +11,7 @@ import {
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { ChevronDown, CornerUpLeft } from 'lucide-react'
-import { useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { Menu, MenuLink } from '@/components/ui/menu'
@@ -36,6 +36,8 @@ import {
   ShareChampionship,
 } from './hub-tools'
 import { HubFacts } from './hub-facts'
+import { OpenSettings, type SettingsOpener } from './settings/open-settings'
+import { type SettingsTab } from './settings/settings-tab'
 import {
   BracketIcon,
   FormatIcon,
@@ -51,8 +53,8 @@ import {
   TeamsIcon,
 } from '../../../-shared/destination-icons'
 
-const placesSheet = lazySheet(() =>
-  import('../../../-shared/places/places-sheet').then((module) => module.PlacesSheet),
+const settingsSheet = lazySheet(() =>
+  import('./settings/settings-sheet').then((module) => module.SettingsSheet),
 )
 
 export type ChampionshipArea =
@@ -315,8 +317,10 @@ export function ChampionshipHub({
         /* Files are kept by a group: a championship without one has no media. Its people see them. */
         return competition.groupId !== undefined && seesMedia
       case 'format':
-      case 'rules':
         return manages
+      /* The rules are read by everyone; editing them is in the settings sheet. */
+      case 'rules':
+        return true
       /* Jogadores is everyone's: someone from outside reads names and numbers, not attributes. */
       case 'overview':
       case 'games':
@@ -377,270 +381,296 @@ export function ChampionshipHub({
       }
     }),
   ]
-  const [placesOpen, setPlacesOpen] = useState(false)
+  /* One settings sheet, opened on the tab of whatever asked for it (the pelada's way). */
+  const [settings, setSettings] = useState<{ open: boolean; tab: SettingsTab }>({
+    open: false,
+    tab: 'general',
+  })
+  const opener = useMemo<SettingsOpener>(
+    () => ({
+      open: (tab) => {
+        setSettings({ open: true, tab })
+      },
+      preload: settingsSheet.preload,
+    }),
+    [],
+  )
   const toolsRef = useRef<HTMLDivElement>(null)
   /* The level reads the group's ratings: for its people only, by the pelada's rule. */
   const { standing } = useStanding(competition.groupId ?? GroupId.parse('none'), viewer.playerId)
   const member = competition.groupId !== undefined && standing !== 'outsider'
 
   return (
-    <div
-      className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}
-      /* A game is worked on from its back arrow: no bottom bar under it on a phone. */
-      {...(deep ? { 'data-no-bar': '' } : {})}
-    >
-      {/* Plain in every group, as the group's own header is: the group's colour stays in its mark. */}
-      <div className="z-20 shrink-0 border-b border-border bg-surface">
-        <header>
-          <div className="flex w-full flex-col md:gap-1 md:pb-2">
-            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
-              {deep ? (
-                <BackLink to={areaLinks[area].to} params={params} />
-              ) : (
-                <BackLink
-                  leave={`/app/campeonatos/${competition.id}`}
-                  {...(competition.groupId === undefined
-                    ? { to: '/app' as const }
-                    : {
-                        to: '/app/grupo/$groupId/campeonatos' as const,
-                        params: { groupId: competition.groupId },
-                      })}
-                />
-              )}
-              {/* A phone keeps the room for the title. */}
-              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-              <div className="hub-title @container/title min-w-0 flex-1">
-                <HubTitle
-                  text={competition.name}
-                  cut="lines"
-                  className="col-start-1 row-start-1 font-display text-xl leading-tight uppercase @lg/hub:text-2xl"
-                  testId="hub-title"
-                />
-                {/*
+    <OpenSettings value={manages ? opener : undefined}>
+      <div
+        className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}
+        /* A game is worked on from its back arrow: no bottom bar under it on a phone. */
+        {...(deep ? { 'data-no-bar': '' } : {})}
+      >
+        {/* Plain in every group, as the group's own header is: the group's colour stays in its mark. */}
+        <div className="z-20 shrink-0 border-b border-border bg-surface">
+          <header>
+            <div className="flex w-full flex-col md:gap-1 md:pb-2">
+              <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
+                {deep ? (
+                  <BackLink to={areaLinks[area].to} params={params} />
+                ) : (
+                  <BackLink
+                    leave={`/app/campeonatos/${competition.id}`}
+                    {...(competition.groupId === undefined
+                      ? { to: '/app' as const }
+                      : {
+                          to: '/app/grupo/$groupId/campeonatos' as const,
+                          params: { groupId: competition.groupId },
+                        })}
+                  />
+                )}
+                {/* A phone keeps the room for the title. */}
+                {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+                <div className="hub-title @container/title min-w-0 flex-1">
+                  <HubTitle
+                    text={competition.name}
+                    cut="lines"
+                    className="col-start-1 row-start-1 font-display text-xl leading-tight uppercase @lg/hub:text-2xl"
+                    testId="hub-title"
+                  />
+                  {/*
                   The pelada's tools, in its order and with its fold (`hub-fold.ts`);
                   a role only removes the ones it may not use.
                 */}
-                <div
-                  ref={toolsRef}
-                  className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
-                  data-testid="hub-tools"
-                >
-                  <ShareChampionship competition={competition} />
-                  {manages ? (
-                    <span {...foldAttribute('settings')} className={hubShownFrom.settings}>
-                      <SettingsButton competition={competition} />
-                    </span>
-                  ) : null}
-                  {manages ? (
-                    <span {...foldAttribute('review')} className={hubShownFrom.review}>
-                      <ChampionshipReview competition={competition} />
-                    </span>
-                  ) : null}
-                  {/* Someone from outside keeps who plays in sight: they have nothing else to fold. */}
-                  <span
-                    {...foldAttribute('participants')}
-                    className={member ? hubShownFrom.participants : 'flex'}
+                  <div
+                    ref={toolsRef}
+                    className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
+                    data-testid="hub-tools"
                   >
-                    <PlayersButton competition={competition} />
-                  </span>
-                  {manages ? (
-                    <span {...foldAttribute('places')} className={hubShownFrom.places}>
-                      <PlacesButton
-                        target={{ kind: 'competition', competition }}
-                        open={{
-                          onOpen: () => {
-                            setPlacesOpen(true)
-                          },
-                          onIntent: placesSheet.preload,
+                    <ShareChampionship competition={competition} />
+                    {manages ? (
+                      <span {...foldAttribute('settings')} className={hubShownFrom.settings}>
+                        <SettingsButton />
+                      </span>
+                    ) : null}
+                    {manages ? (
+                      <span {...foldAttribute('review')} className={hubShownFrom.review}>
+                        <ChampionshipReview competition={competition} />
+                      </span>
+                    ) : null}
+                    {/* Someone from outside keeps who plays in sight: they have nothing else to fold. */}
+                    <span
+                      {...foldAttribute('participants')}
+                      className={member ? hubShownFrom.participants : 'flex'}
+                    >
+                      <PlayersButton competition={competition} />
+                    </span>
+                    {manages ? (
+                      <span {...foldAttribute('places')} className={hubShownFrom.places}>
+                        <PlacesButton
+                          target={{ kind: 'competition', competition }}
+                          open={{
+                            onOpen: () => {
+                              opener.open('places')
+                            },
+                            onIntent: opener.preload,
+                          }}
+                        />
+                      </span>
+                    ) : null}
+                    {member && competition.groupId !== undefined ? (
+                      <span {...foldAttribute('level')} className={hubShownFrom.level}>
+                        <ChampionshipLevel
+                          competition={competition}
+                          groupId={competition.groupId}
+                        />
+                      </span>
+                    ) : null}
+                    {member && competition.groupId !== undefined ? (
+                      <MoreTools
+                        competition={competition}
+                        groupId={competition.groupId}
+                        manages={manages}
+                        member={member}
+                        tools={toolsRef}
+                        onPlaces={() => {
+                          opener.open('places')
                         }}
+                        /* Deleting is in an organizer's: it never folds away. */
+                        className={manages ? hubTool : hubMoreUntil(false, true)}
                       />
-                    </span>
-                  ) : null}
-                  {member && competition.groupId !== undefined ? (
-                    <span {...foldAttribute('level')} className={hubShownFrom.level}>
-                      <ChampionshipLevel competition={competition} groupId={competition.groupId} />
-                    </span>
-                  ) : null}
-                  {member && competition.groupId !== undefined ? (
-                    <MoreTools
-                      competition={competition}
-                      groupId={competition.groupId}
-                      manages={manages}
-                      member={member}
-                      tools={toolsRef}
-                      onPlaces={() => {
-                        setPlacesOpen(true)
-                      }}
-                      /* Deleting is in an organizer's: it never folds away. */
-                      className={manages ? hubTool : hubMoreUntil(false, true)}
-                    />
-                  ) : null}
+                    ) : null}
+                  </div>
+                  <HubFacts competition={competition} venues={venues} />
                 </div>
-                <HubFacts competition={competition} venues={venues} />
               </div>
-            </div>
-            <nav
-              aria-label={intl.formatMessage({ id: 'championship.areas' })}
-              /* On a phone the tabs are the bottom bar (`HubBar`); five tabs and "Mais" fit from a tablet up. */
-              /* A game's page has one header: its arrow back to the games, no tabs over it. */
-              className={cn(
-                'scroll-strip hidden gap-1.5 overflow-x-auto px-4 @2xl/hub:px-8',
-                !deep && 'md:flex',
-              )}
-            >
-              {shownTabs.map((item) => {
-                const active = item === currentTab
-                return (
-                  <Link
-                    key={item.tab}
-                    to={item.first.to}
-                    params={{ competitionId: competition.id }}
-                    /* A move between areas is not a step back: the header's arrow and the browser's leave the hub. */
-                    replace
-                    /* The router would call the overview current on every area under it. */
-                    activeOptions={{ exact: true }}
-                    aria-current={active ? (item.first.area === area ? 'page' : 'true') : undefined}
-                    ref={active ? revealInStrip : undefined}
-                    data-testid={`tab-${item.tab}`}
-                    className={chipClass(active)}
-                  >
-                    {iconOf(item, chipIconClass)}
-                    <FormattedMessage id={labelOf(item)} />
-                  </Link>
-                )
-              })}
-              {moreLinks.map((link, index) => {
-                const Icon = moreIcons[link.area]
-                return (
-                  <Link
-                    key={link.area}
-                    to={link.to}
-                    params={{ competitionId: competition.id }}
-                    replace
-                    activeOptions={{ exact: true }}
-                    aria-current={link.area === area ? 'page' : undefined}
-                    ref={link.area === area ? revealInStrip : undefined}
-                    data-testid={`tab-${link.area}`}
-                    className={cn(chipClass(link.area === area), chipFrom[index])}
-                  >
-                    <Icon aria-hidden="true" className={chipIconClass} />
-                    <FormattedMessage id={link.label} />
-                  </Link>
-                )
-              })}
-              {moreUntil.slice(0, moreLinks.length).map((range, from) => {
-                const folded = moreLinks.slice(from)
-                const current = folded.find((link) => link.area === area)
-                return (
-                  <Menu
-                    key={range}
-                    align="start"
-                    trigger={
-                      <button
-                        type="button"
-                        ref={current ? revealInStrip : undefined}
-                        data-testid="tab-more"
-                        aria-current={current ? 'true' : undefined}
-                        className={cn(chipClass(current !== undefined), range)}
-                      >
-                        {/* Inside "Mais", the area open now names the tab, so it is never lost. */}
-                        <FormattedMessage id={current?.label ?? 'championship.area.more'} />
-                        <ChevronDown aria-hidden="true" className="size-4" />
-                      </button>
-                    }
-                  >
-                    {folded.map((link) => {
-                      const Icon = moreIcons[link.area]
-                      return (
-                        <MenuLink
-                          key={link.area}
-                          testId={`area-${link.area}`}
-                          icon={<Icon className="size-4" />}
-                          link={
-                            <Link
-                              to={link.to}
-                              params={{ competitionId: competition.id }}
-                              replace
-                              activeOptions={{ exact: true }}
-                              aria-current={link.area === area ? 'page' : undefined}
-                            />
-                          }
-                        >
-                          <FormattedMessage id={link.label} />
-                        </MenuLink>
-                      )
-                    })}
-                  </Menu>
-                )
-              })}
-              <StripArrows />
-            </nav>
-            {/* The standings' views are its phases, named on the screen itself (`PhaseNav`). */}
-            {!deep &&
-            currentTab &&
-            currentTab.tab !== 'standings' &&
-            currentTab.links.length > 1 ? (
               <nav
-                aria-label={intl.formatMessage({ id: currentTab.label })}
-                className="scroll-strip flex gap-4 overflow-x-auto px-4 md:-mb-2 @2xl/hub:px-8"
+                aria-label={intl.formatMessage({ id: 'championship.areas' })}
+                /* On a phone the tabs are the bottom bar (`HubBar`); five tabs and "Mais" fit from a tablet up. */
+                /* A game's page has one header: its arrow back to the games, no tabs over it. */
+                className={cn(
+                  'scroll-strip hidden gap-1.5 overflow-x-auto px-4 @2xl/hub:px-8',
+                  !deep && 'md:flex',
+                )}
               >
-                {currentTab.links.map((link) => (
-                  <Link
-                    key={link.area}
-                    to={link.to}
-                    params={{ competitionId: competition.id }}
-                    replace
-                    activeOptions={{ exact: true }}
-                    aria-current={link.area === area ? 'page' : undefined}
-                    data-testid={`area-${link.area}`}
-                    className={cn(
-                      'inline-flex min-h-11 shrink-0 items-center border-b-2 text-sm font-semibold whitespace-nowrap md:min-h-9',
-                      link.area === area
-                        ? 'border-action text-text'
-                        : 'border-transparent text-text-muted hover:text-text',
-                    )}
-                  >
-                    <ViewIcon area={link.area} />
-                    <FormattedMessage id={link.label} />
-                  </Link>
-                ))}
+                {shownTabs.map((item) => {
+                  const active = item === currentTab
+                  return (
+                    <Link
+                      key={item.tab}
+                      to={item.first.to}
+                      params={{ competitionId: competition.id }}
+                      /* A move between areas is not a step back: the header's arrow and the browser's leave the hub. */
+                      replace
+                      /* The router would call the overview current on every area under it. */
+                      activeOptions={{ exact: true }}
+                      aria-current={
+                        active ? (item.first.area === area ? 'page' : 'true') : undefined
+                      }
+                      ref={active ? revealInStrip : undefined}
+                      data-testid={`tab-${item.tab}`}
+                      className={chipClass(active)}
+                    >
+                      {iconOf(item, chipIconClass)}
+                      <FormattedMessage id={labelOf(item)} />
+                    </Link>
+                  )
+                })}
+                {moreLinks.map((link, index) => {
+                  const Icon = moreIcons[link.area]
+                  return (
+                    <Link
+                      key={link.area}
+                      to={link.to}
+                      params={{ competitionId: competition.id }}
+                      replace
+                      activeOptions={{ exact: true }}
+                      aria-current={link.area === area ? 'page' : undefined}
+                      ref={link.area === area ? revealInStrip : undefined}
+                      data-testid={`tab-${link.area}`}
+                      className={cn(chipClass(link.area === area), chipFrom[index])}
+                    >
+                      <Icon aria-hidden="true" className={chipIconClass} />
+                      <FormattedMessage id={link.label} />
+                    </Link>
+                  )
+                })}
+                {moreUntil.slice(0, moreLinks.length).map((range, from) => {
+                  const folded = moreLinks.slice(from)
+                  const current = folded.find((link) => link.area === area)
+                  return (
+                    <Menu
+                      key={range}
+                      align="start"
+                      trigger={
+                        <button
+                          type="button"
+                          ref={current ? revealInStrip : undefined}
+                          data-testid="tab-more"
+                          aria-current={current ? 'true' : undefined}
+                          className={cn(chipClass(current !== undefined), range)}
+                        >
+                          {/* Inside "Mais", the area open now names the tab, so it is never lost. */}
+                          <FormattedMessage id={current?.label ?? 'championship.area.more'} />
+                          <ChevronDown aria-hidden="true" className="size-4" />
+                        </button>
+                      }
+                    >
+                      {folded.map((link) => {
+                        const Icon = moreIcons[link.area]
+                        return (
+                          <MenuLink
+                            key={link.area}
+                            testId={`area-${link.area}`}
+                            icon={<Icon className="size-4" />}
+                            link={
+                              <Link
+                                to={link.to}
+                                params={{ competitionId: competition.id }}
+                                replace
+                                activeOptions={{ exact: true }}
+                                aria-current={link.area === area ? 'page' : undefined}
+                              />
+                            }
+                          >
+                            <FormattedMessage id={link.label} />
+                          </MenuLink>
+                        )
+                      })}
+                    </Menu>
+                  )
+                })}
+                <StripArrows />
               </nav>
-            ) : null}
-          </div>
-        </header>
-      </div>
-      <main
-        data-hub-main=""
-        className={cn(
-          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
-          fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
+              {/* The standings' views are its phases, named on the screen itself (`PhaseNav`). */}
+              {!deep &&
+              currentTab &&
+              currentTab.tab !== 'standings' &&
+              currentTab.links.length > 1 ? (
+                <nav
+                  aria-label={intl.formatMessage({ id: currentTab.label })}
+                  className="scroll-strip flex gap-4 overflow-x-auto px-4 md:-mb-2 @2xl/hub:px-8"
+                >
+                  {currentTab.links.map((link) => (
+                    <Link
+                      key={link.area}
+                      to={link.to}
+                      params={{ competitionId: competition.id }}
+                      replace
+                      activeOptions={{ exact: true }}
+                      aria-current={link.area === area ? 'page' : undefined}
+                      data-testid={`area-${link.area}`}
+                      className={cn(
+                        'inline-flex min-h-11 shrink-0 items-center border-b-2 text-sm font-semibold whitespace-nowrap md:min-h-9',
+                        link.area === area
+                          ? 'border-action text-text'
+                          : 'border-transparent text-text-muted hover:text-text',
+                      )}
+                    >
+                      <ViewIcon area={link.area} />
+                      <FormattedMessage id={link.label} />
+                    </Link>
+                  ))}
+                </nav>
+              ) : null}
+            </div>
+          </header>
+        </div>
+        <main
+          data-hub-main=""
+          className={cn(
+            'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
+            fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
+          )}
+        >
+          {children}
+        </main>
+        {fill ? null : <ScrollTop />}
+        {deep ? null : (
+          <HubBar
+            label={intl.formatMessage({ id: 'championship.areas' })}
+            items={barItems}
+            leave={
+              inGroup && competition.groupId !== undefined
+                ? {
+                    label: intl.formatMessage({ id: 'championship.group.back' }),
+                    icon: <CornerUpLeft aria-hidden="true" className={hubIconClass} />,
+                    link: { to: '/app/grupo/$groupId', params: { groupId: competition.groupId } },
+                  }
+                : undefined
+            }
+          />
         )}
-      >
-        {children}
-      </main>
-      {fill ? null : <ScrollTop />}
-      {deep ? null : (
-        <HubBar
-          label={intl.formatMessage({ id: 'championship.areas' })}
-          items={barItems}
-          leave={
-            inGroup && competition.groupId !== undefined
-              ? {
-                  label: intl.formatMessage({ id: 'championship.group.back' }),
-                  icon: <CornerUpLeft aria-hidden="true" className={hubIconClass} />,
-                  link: { to: '/app/grupo/$groupId', params: { groupId: competition.groupId } },
-                }
-              : undefined
-          }
-        />
-      )}
-      {manages ? (
-        <placesSheet.Sheet
-          open={placesOpen}
-          onOpenChange={setPlacesOpen}
-          target={{ kind: 'competition', competition }}
-        />
-      ) : null}
-    </div>
+        {manages ? (
+          <settingsSheet.Sheet
+            open={settings.open}
+            onOpenChange={(open) => {
+              setSettings({ ...settings, open })
+            }}
+            competition={competition}
+            tab={settings.tab}
+            onTabChange={(tab) => {
+              setSettings({ ...settings, tab })
+            }}
+          />
+        ) : null}
+      </div>
+    </OpenSettings>
   )
 }

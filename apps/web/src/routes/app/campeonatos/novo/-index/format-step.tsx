@@ -73,7 +73,9 @@ export function FormatStep({
         choice: next,
         thirdPlace: undefined,
         custom:
-          stages !== undefined && stages.length > 0 ? stages : [newStage('league', [], names)],
+          stages !== undefined && stages.length > 0
+            ? stages
+            : [newStage('league', [], names, teams)],
       })
       return
     }
@@ -147,8 +149,7 @@ function Picked({
     stages !== undefined && stages.length > 0 && (choice.kind === 'preset' || check.ok)
       ? estimate(stages, teams)
       : undefined
-  const presetStages =
-    choice.kind === 'preset' ? presetFor(choice.preset, teams, names) : undefined
+  const presetStages = choice.kind === 'preset' ? presetFor(choice.preset, teams, names) : undefined
   const fitting = presetStages?.fits === true ? presetStages.stages : undefined
   const hasKnockout = Boolean(fitting?.some(isBracketStage))
   const defaultThird =
@@ -297,7 +298,11 @@ function Gallery({
     'flex min-h-32 w-full flex-col gap-2 rounded-2xl border-2 p-4 pr-12 text-left transition-colors'
 
   return (
-    <div id={id} className="@container flex flex-col gap-3" data-testid="championship-format-gallery">
+    <div
+      id={id}
+      className="@container flex flex-col gap-3"
+      data-testid="championship-format-gallery"
+    >
       <div className="flex flex-col gap-1">
         <p className="text-sm text-text-muted">
           <FormattedMessage id="create.championship.format.description" values={{ teams }} />

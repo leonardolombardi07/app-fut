@@ -1,5 +1,4 @@
 import {
-  GroupId,
   competitionPlaces,
   placeCourts,
   presetIds,
@@ -8,34 +7,20 @@ import {
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CalendarDays, ChevronDown, Globe, MapPin, Pencil, Workflow } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Popover } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
-import { useMemberships, useViewer } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
-import { DatesSheet } from './dates-sheet'
 import { useDatesText } from './dates-text'
+import { useOpenSettings } from './settings/open-settings'
 
 /* A finger gets the 44px it needs without the header's line growing. */
 const coarse =
   'relative pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:inset-x-0'
 const focus = 'rounded-sm focus-visible:outline-2 focus-visible:outline-action'
-
-/**
- * The same rule as the hub's `useManages`, read here so the hub passes nothing
- * more down (it imports this file).
- */
-function useMayEdit(competition: Competition): boolean {
-  const viewer = useViewer()
-  const memberships = useMemberships(competition.groupId ?? GroupId.parse('none'))
-  return (
-    competition.groupId !== undefined &&
-    memberships.some((row) => row.playerId === viewer.playerId && row.role === 'admin')
-  )
-}
 
 /** On a narrow header all but the status sits behind one "Detalhes" control, so nothing is cut. */
 export function HubFacts({
@@ -50,8 +35,8 @@ export function HubFacts({
   const places = competitionPlaces(competition)
   const listed = placeCourts(venues, places)
   const dates = useDatesText(competition).range
-  const mayEdit = useMayEdit(competition)
-  const [editingDates, setEditingDates] = useState(false)
+  /* Those who run it change the dates in the settings sheet, on its dates tab. */
+  const settings = useOpenSettings()
   const editLabel = intl.formatMessage({ id: 'championship.dates.edit' })
   const detailsLabel = intl.formatMessage({ id: 'championship.details' })
 
@@ -121,7 +106,7 @@ export function HubFacts({
             ) : null}
             <Fact icon={<CalendarDays />} term={intl.formatMessage({ id: 'championship.dates' })}>
               {dates}
-              {mayEdit ? (
+              {settings ? (
                 <button
                   type="button"
                   data-testid="hub-details-dates-edit"
@@ -129,8 +114,9 @@ export function HubFacts({
                     'mt-1 flex min-h-11 items-center gap-1 font-semibold text-action hover:underline',
                     focus,
                   )}
+                  onPointerEnter={settings.preload}
                   onClick={() => {
-                    setEditingDates(true)
+                    settings.open('dates')
                   }}
                 >
                   <Pencil aria-hidden="true" className="size-3.5" />
@@ -166,7 +152,7 @@ export function HubFacts({
           </>
         ) : null}
         <span className="whitespace-pre">{dot}</span>
-        {mayEdit ? (
+        {settings ? (
           <button
             type="button"
             data-testid="hub-dates"
@@ -175,8 +161,10 @@ export function HubFacts({
               coarse,
               focus,
             )}
+            onPointerEnter={settings.preload}
+            onFocus={settings.preload}
             onClick={() => {
-              setEditingDates(true)
+              settings.open('dates')
             }}
           >
             {dates}
@@ -189,9 +177,6 @@ export function HubFacts({
           </span>
         )}
       </span>
-      {mayEdit ? (
-        <DatesSheet open={editingDates} onOpenChange={setEditingDates} competition={competition} />
-      ) : null}
     </div>
   )
 }

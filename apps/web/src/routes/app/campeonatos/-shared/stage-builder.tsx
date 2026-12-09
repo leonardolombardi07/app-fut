@@ -56,12 +56,63 @@ function freshId(stages: readonly Stage[]): StageId {
   return StageId.parse(`fase-${String(index)}`)
 }
 
-function entriesAfter(previous: Stage | undefined): Entry[] {
+/**
+ * About how many teams play a stage, read from what feeds it: what a stage
+ * after it takes starts from. Winners of a knockout are counted as everyone,
+ * which only makes the guess larger.
+ */
+function teamsIn(stage: Stage, stages: readonly Stage[], teams: number): number {
+  let count = 0
+  for (const entry of stage.entries) {
+    switch (entry.kind) {
+      case 'registered':
+      case 'winners':
+        count += teams
+        break
+      case 'table':
+        count += entry.to - entry.from + 1
+        break
+      case 'groupPlaces': {
+        const source = stages.find((row) => row.id === entry.stageId)
+        count += entry.places.length * (source?.kind === 'groups' ? source.groupCount : 1)
+        break
+      }
+      case 'bestOfPlace':
+        count += entry.count
+        break
+    }
+  }
+  return Math.min(Math.max(count, 2), teams)
+}
+
+/**
+ * The top of a table a next stage takes: the largest power of two that is at
+ * most half of who played it (a semi-final from eight, a final from four),
+ * never fewer than two.
+ */
+function topOf(played: number): number {
+  let top = 2
+  while (top * 2 <= played / 2) top *= 2
+  return Math.min(top, played)
+}
+
+function entriesAfter(
+  previous: Stage | undefined,
+  stages: readonly Stage[],
+  teams: number,
+): Entry[] {
   if (!previous) return [{ kind: 'registered' }]
   switch (previous.kind) {
     case 'league':
     case 'swiss':
-      return [{ kind: 'table', stageId: previous.id, from: 1, to: 4 }]
+      return [
+        {
+          kind: 'table',
+          stageId: previous.id,
+          from: 1,
+          to: topOf(teamsIn(previous, stages, teams)),
+        },
+      ]
     case 'groups':
       return [{ kind: 'groupPlaces', stageId: previous.id, places: [1, 2] }]
     case 'knockout':
@@ -71,10 +122,15 @@ function entriesAfter(previous: Stage | undefined): Entry[] {
   }
 }
 
-export function newStage(kind: StageKind, stages: readonly Stage[], names: StageNames): Stage {
+export function newStage(
+  kind: StageKind,
+  stages: readonly Stage[],
+  names: StageNames,
+  teams: number,
+): Stage {
   const base = {
     id: freshId(stages),
-    entries: entriesAfter(stages.at(-1)),
+    entries: entriesAfter(stages.at(-1), stages, teams),
     seeding: order,
     walkover,
   }
@@ -284,15 +340,31 @@ export function StageBuilder({
   onChange: (stages: Stage[]) => void
 }) {
   const intl = useIntl()
-  function replace(index: number, stage: Stage): void {
-    onChange(stages.map((row, position) => (position === index ? stage : row)))
+  /* A move refused, said on the phase that was to move until anything else changes. */
+  const [refused, setRefused] = useState<{ stageId: StageId; fed: string; source: string }>()
+  function change(next: Stage[]): void {
+    setRefused(undefined)
+    onChange(next)
   }
+  function replace(index: number, stage: Stage): void {
+    change(stages.map((row, position) => (position === index ? stage : row)))
+  }
+  /**
+   * Refused, never repaired, when a phase would then take teams from one after
+   * it: rewriting its "Quem joga" behind the organizer's back would lose what
+   * they chose. They change it first, and the move goes through.
+   */
   function move(index: number, by: -1 | 1): void {
     const next = [...stages]
     const [stage] = next.splice(index, 1)
     if (!stage) return
     next.splice(index + by, 0, stage)
-    onChange(next)
+    const broken = laterFeed(next)
+    if (broken) {
+      setRefused({ stageId: stage.id, fed: broken.fed.name, source: broken.source.name })
+      return
+    }
+    change(next)
   }
   return (
     <div className="flex flex-col gap-3" data-testid="stage-builder">
@@ -306,13 +378,11 @@ export function StageBuilder({
             <div className="flex flex-wrap items-end gap-3">
               <FormatPreview stages={[stage]} teams={teams} className="pb-3" />
               <div className="min-w-48 flex-1">
-                <TextField
-                  label={intl.formatMessage({ id: 'builder.stage.name' })}
-                  value={stage.name}
-                  maxLength={40}
-                  data-testid={`stage-name-${String(index)}`}
-                  onChange={(event) => {
-                    replace(index, { ...stage, name: event.target.value || stage.name })
+                <StageName
+                  name={stage.name}
+                  testId={`stage-name-${String(index)}`}
+                  onChange={(name) => {
+                    replace(index, { ...stage, name })
                   }}
                 />
               </div>
@@ -343,16 +413,29 @@ export function StageBuilder({
                   disabled={stages.length === 1}
                   data-testid={`stage-remove-${String(index)}`}
                   onClick={() => {
-                    onChange(stages.filter((_, position) => position !== index))
+                    change(stages.filter((_, position) => position !== index))
                   }}
                 >
                   <Trash2 aria-hidden="true" className="size-4" />
                 </IconButton>
               </span>
             </div>
+            {refused?.stageId === stage.id ? (
+              <p
+                role="status"
+                className="text-sm text-danger"
+                data-testid={`stage-move-refused-${String(index)}`}
+              >
+                <FormattedMessage
+                  id="builder.stage.moveRefused"
+                  values={{ fed: refused.fed, source: refused.source }}
+                />
+              </p>
+            ) : null}
             <Entries
               stage={stage}
               earlier={stages.slice(0, index)}
+              teams={teams}
               onChange={(entries) => {
                 replace(index, { ...stage, entries })
               }}
@@ -366,8 +449,9 @@ export function StageBuilder({
           </li>
         ))}
       </ol>
+      {/* The button spans the column: its menu opens under its label, in the middle. */}
       <Menu
-        align="start"
+        align="center"
         trigger={
           <Button
             variant="secondary"
@@ -385,7 +469,7 @@ export function StageBuilder({
             key={kind}
             testId={`stage-add-${kind}`}
             onSelect={() => {
-              onChange([...stages, newStage(kind, stages, names)])
+              change([...stages, newStage(kind, stages, names, teams)])
             }}
           >
             <FormattedMessage id={`stage.kind.${kind}`} />
@@ -393,6 +477,53 @@ export function StageBuilder({
         ))}
       </Menu>
     </div>
+  )
+}
+
+/** The first phase that would take teams from itself or one after it, and that one. */
+function laterFeed(stages: readonly Stage[]): { fed: Stage; source: Stage } | undefined {
+  for (const [index, stage] of stages.entries()) {
+    for (const entry of stage.entries) {
+      if (entry.kind === 'registered') continue
+      const at = stages.findIndex((row) => row.id === entry.stageId)
+      const source = stages[at]
+      if (source && at >= index) return { fed: stage, source }
+    }
+  }
+  return undefined
+}
+
+/**
+ * A phase's name may be emptied and typed again: the box keeps what is typed,
+ * and the phase keeps its last name until there is a new one. Left empty, the
+ * box shows that name again.
+ */
+function StageName({
+  name,
+  testId,
+  onChange,
+}: {
+  name: string
+  testId: string
+  onChange: (name: string) => void
+}) {
+  const intl = useIntl()
+  const [typed, setTyped] = useState<string>()
+  return (
+    <TextField
+      label={intl.formatMessage({ id: 'builder.stage.name' })}
+      value={typed ?? name}
+      maxLength={40}
+      data-testid={testId}
+      onChange={(event) => {
+        const next = event.target.value
+        setTyped(next)
+        if (next.trim() !== '') onChange(next)
+      }}
+      onBlur={() => {
+        setTyped(undefined)
+      }}
+    />
   )
 }
 
@@ -428,7 +559,7 @@ const entryKinds: readonly Entry['kind'][] = [
   'winners',
 ]
 
-function entryOf(kind: Entry['kind'], earlier: readonly Stage[]): Entry | undefined {
+function entryOf(kind: Entry['kind'], earlier: readonly Stage[], teams: number): Entry | undefined {
   function source(test: (stage: Stage) => boolean) {
     return [...earlier].reverse().find(test)?.id
   }
@@ -436,8 +567,12 @@ function entryOf(kind: Entry['kind'], earlier: readonly Stage[]): Entry | undefi
     case 'registered':
       return { kind }
     case 'table': {
-      const stageId = source((stage) => stage.kind === 'league' || stage.kind === 'swiss')
-      return stageId ? { kind, stageId, from: 1, to: 4 } : undefined
+      const from = [...earlier]
+        .reverse()
+        .find((stage) => stage.kind === 'league' || stage.kind === 'swiss')
+      return from
+        ? { kind, stageId: from.id, from: 1, to: topOf(teamsIn(from, earlier, teams)) }
+        : undefined
     }
     case 'groupPlaces': {
       const stageId = source((stage) => stage.kind === 'groups')
@@ -457,10 +592,12 @@ function entryOf(kind: Entry['kind'], earlier: readonly Stage[]): Entry | undefi
 function Entries({
   stage,
   earlier,
+  teams,
   onChange,
 }: {
   stage: Stage
   earlier: readonly Stage[]
+  teams: number
   onChange: (entries: Entry[]) => void
 }) {
   const intl = useIntl()
@@ -500,10 +637,10 @@ function Entries({
               options={entryKinds.map((kind) => ({
                 value: kind,
                 label: intl.formatMessage({ id: `entry.${kind}` }),
-                disabled: kind !== entry.kind && entryOf(kind, earlier) === undefined,
+                disabled: kind !== entry.kind && entryOf(kind, earlier, teams) === undefined,
               }))}
               onValueChange={(kind) => {
-                const next = entryOf(kind, earlier)
+                const next = entryOf(kind, earlier, teams)
                 if (next) set(index, next)
               }}
             />
@@ -611,7 +748,7 @@ function Entries({
           size="sm"
           className="self-start"
           onClick={() => {
-            const next = entriesAfter(earlier.at(-1))[0]
+            const next = entriesAfter(earlier.at(-1), earlier, teams)[0]
             if (next) onChange([...stage.entries, next])
           }}
         >

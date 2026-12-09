@@ -6,7 +6,6 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/components/ui/menu'
 import { Sheet, lazySheet } from '@/components/ui/sheet'
-import { Tooltip } from '@/components/ui/tooltip'
 import { useGroupInsights } from '@/lib/data'
 import { MoreMenu } from '../../../-shared/confirm-delete'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
@@ -14,6 +13,7 @@ import { foldedTools, hubTool } from '../../../-shared/hub-fold'
 import { HubLevel, LevelCard, useLevel, useLevelTitle } from '../../../-shared/hub-level'
 import { useGroupSquad, type Squad } from '../../../-shared/use-squad'
 import { useOpenPlayers } from './players-side'
+import { useOpenSettings } from './settings/open-settings'
 import { ChampionshipReviewItem } from './review/championship-review'
 
 /*
@@ -69,43 +69,42 @@ export function ShareChampionship({ competition }: { competition: Competition })
   )
 }
 
-/*
- * The seam for C21.13: the championship's settings sheet opens from here and
- * from `SettingsItem`. Until it exists, "Config" goes to the Regras area,
- * where today's settings are.
- */
-const settingsLink = { to: '/app/campeonatos/$competitionId/regras' } as const
-
-/** Only for those who run it. */
-export function SettingsButton({ competition }: { competition: Competition }) {
+/** Only for those who run it: the settings sheet, on its first tab. */
+export function SettingsButton() {
   const intl = useIntl()
-  const label = intl.formatMessage({ id: 'championship.settings' })
+  const settings = useOpenSettings()
+  if (settings === undefined) return null
   return (
-    <Tooltip label={label}>
-      <Link
-        {...settingsLink}
-        params={{ competitionId: competition.id }}
-        replace
-        aria-label={label}
-        data-testid="competition-settings"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 [&>svg]:size-4.5"
-      >
-        <Settings aria-hidden="true" />
-      </Link>
-    </Tooltip>
+    <IconButton
+      label={intl.formatMessage({ id: 'championship.settings' })}
+      aria-haspopup="dialog"
+      data-testid="competition-settings"
+      className={hubTool}
+      onPointerEnter={settings.preload}
+      onFocus={settings.preload}
+      onClick={() => {
+        settings.open('general')
+      }}
+    >
+      <Settings aria-hidden="true" />
+    </IconButton>
   )
 }
 
-function SettingsItem({ competition }: { competition: Competition }) {
+function SettingsItem() {
   const intl = useIntl()
+  const settings = useOpenSettings()
+  if (settings === undefined) return null
   return (
-    <MenuLink
+    <MenuItem
       testId="competition-settings-item"
       icon={<Settings className="size-4" />}
-      link={<Link {...settingsLink} params={{ competitionId: competition.id }} replace />}
+      onSelect={() => {
+        settings.open('general')
+      }}
     >
       {intl.formatMessage({ id: 'championship.settings' })}
-    </MenuLink>
+    </MenuItem>
   )
 }
 
@@ -215,7 +214,7 @@ export function MoreTools({
   }
   const items = (
     <>
-      {manages && folded.has('settings') ? <SettingsItem competition={competition} /> : null}
+      {manages && folded.has('settings') ? <SettingsItem /> : null}
       {manages && folded.has('review') ? (
         <ChampionshipReviewItem competition={competition} />
       ) : null}

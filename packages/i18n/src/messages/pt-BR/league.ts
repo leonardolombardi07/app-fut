@@ -123,7 +123,6 @@ export const league = {
     '{player} ({team}): {games, number, ::sign-always} {games, plural, one {jogo} other {jogos}} de suspensão',
   'ruling.lateEntry': '{player} inscrito fora do prazo no {team}',
 
-  'rules.timing': 'Datas e tempo de jogo',
   'rules.timeZone': 'Fuso horário',
   'rules.timeZone.hint': 'Os horários de cada time e a agenda automática seguem este fuso.',
   'rules.discipline': 'Disciplina',
@@ -287,6 +286,8 @@ export const league = {
   'builder.stage.name': 'Nome da fase',
   'builder.stage.remove': 'Tirar a fase {name}',
   'builder.stage.up': 'Mover {name} para antes',
+  'builder.stage.moveRefused':
+    'Não dá para mover: {fed} recebe times de {source}, que viria depois. Mude o "Quem joga" de {fed} primeiro.',
   'builder.stage.down': 'Mover {name} para depois',
   'builder.entries': 'Quem joga esta fase',
   'builder.entry.kind': 'Origem',
