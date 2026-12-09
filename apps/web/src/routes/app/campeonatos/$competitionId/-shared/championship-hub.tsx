@@ -17,7 +17,7 @@ import { chipClass } from '@/components/ui/chip'
 import { Menu, MenuLink } from '@/components/ui/menu'
 import { lazySheet } from '@/components/ui/sheet'
 import { StripArrows } from '@/components/ui/strip-arrows'
-import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
+import { useGroups, useMemberships, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
@@ -379,8 +379,9 @@ export function ChampionshipHub({
   ]
   const [placesOpen, setPlacesOpen] = useState(false)
   const toolsRef = useRef<HTMLDivElement>(null)
-  /* The level reads the group's ratings: for its people only, as the Jogadores area. */
-  const member = inGroup && competition.groupId !== undefined
+  /* The level reads the group's ratings: for its people only, by the pelada's rule. */
+  const { standing } = useStanding(competition.groupId ?? GroupId.parse('none'), viewer.playerId)
+  const member = competition.groupId !== undefined && standing !== 'outsider'
 
   return (
     <div

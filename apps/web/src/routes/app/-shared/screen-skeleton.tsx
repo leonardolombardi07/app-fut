@@ -150,8 +150,13 @@ export function SkeletonFor({ pathname }: { pathname: string }) {
   if (pathname.startsWith('/app/pelada/') && !/\/(campo|placar)$/.test(pathname)) {
     return <HubSkeleton />
   }
-  /* A championship's areas, not its creation. */
-  if (/^\/app\/campeonatos\/(?!novo(\/|$))[^/]+/.test(pathname)) return <HubSkeleton areas={6} />
+  /* A championship's areas: not its creation, nor a game's page, which has no areas. */
+  if (
+    /^\/app\/campeonatos\/(?!novo(\/|$))[^/]+/.test(pathname) &&
+    !/\/jogos\/[^/]+/.test(pathname)
+  ) {
+    return <HubSkeleton areas={6} />
+  }
   return <ScreenSkeleton />
 }
 

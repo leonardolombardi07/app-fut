@@ -9,8 +9,9 @@ const coarse =
 /**
  * A hub's name, cut to fit its row. Cut short, it is a button that opens it
  * to its full text and closes it again (tap, click or keyboard); whole, it is
- * plain text. Only the cut state is measured: an open name always fits, and
- * must still close.
+ * plain text. An open name stays a control while it needs more room than the
+ * cut gives, so it can close; once it would fit cut (the row widened), it is
+ * plain text again.
  */
 export function HubTitle({
   text,
@@ -35,9 +36,16 @@ export function HubTitle({
 
   useLayoutEffect(() => {
     const element = ref.current
-    if (open || element === null) return
+    if (element === null) return
+    const lines = cut === 'line' ? 1 : 2
     function check(): void {
       if (element === null) return
+      if (open) {
+        /* Open, and as short as the cut allows (a side panel closed): it fits, so it is text again. */
+        const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight)
+        if (Math.round(element.scrollHeight / lineHeight) <= lines) setOpen(false)
+        return
+      }
       setOverflows(
         element.scrollWidth > element.clientWidth + 1 ||
           element.scrollHeight > element.clientHeight + 1,
@@ -50,7 +58,7 @@ export function HubTitle({
       observer.disconnect()
     }
     /* `control` moves the text into or out of the button: a new element to watch. */
-  }, [text, open, control])
+  }, [text, open, control, cut])
 
   return (
     <>
