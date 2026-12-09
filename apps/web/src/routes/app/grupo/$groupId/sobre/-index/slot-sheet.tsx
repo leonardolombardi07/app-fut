@@ -16,8 +16,8 @@ import { Sheet } from '@/components/ui/sheet'
 import { newSlotId, setGroupSlot, useVenues } from '@/lib/data'
 import { weekdays } from '@/lib/weekday'
 import { PlaceSelect, type Place } from '../../../../-shared/place-select'
-import { CourtSummary } from '../../../../-shared/places/court-format'
 import { NewVenueSheet } from '../../../../-shared/places/new-venue-sheet'
+import { DayCourt } from '../../../-shared/day-court'
 import { SlotDurationField, SlotSizeFields } from '../../../-shared/slot-fields'
 
 type Draft = Omit<UsualSlot, 'id'>
@@ -216,31 +216,11 @@ export function SlotSheet({
                 <FormattedMessage id="group.slot.newVenue" />
               </button>
             </div>
-            {court === undefined ? null : (
-              /* The court's facts, read only: they belong to the venue, not to the group. */
-              <div
-                className="flex flex-col gap-1 rounded-xl bg-surface-muted px-4 py-3"
-                data-testid="slot-court-facts"
-              >
-                <p className="text-sm font-semibold">
-                  {value.courtId === undefined ? (
-                    <FormattedMessage id="group.slot.court.first" values={{ court: court.name }} />
-                  ) : (
-                    <FormattedMessage id="group.slot.court.facts" values={{ court: court.name }} />
-                  )}
-                </p>
-                <CourtSummary court={court} />
-              </div>
-            )}
+            <DayCourt venues={venues} place={value} testId="slot" />
           </section>
 
-          <section
-            className="flex flex-col gap-3 border-t border-border pt-5"
-            aria-labelledby={`${formId}-size`}
-          >
-            <h3 id={`${formId}-size`} className="text-sm font-semibold text-text-muted">
-              <FormattedMessage id="group.slot.section.size" />
-            </h3>
+          {/* Titled by its own legend, as where a group is created. */}
+          <div className="border-t border-border pt-5">
             <SlotSizeFields
               playersPerTeam={value.playersPerTeam}
               courtSize={courtSize}
@@ -252,7 +232,7 @@ export function SlotSheet({
                 )
               }}
             />
-          </section>
+          </div>
         </form>
       </Sheet>
       <NewVenueSheet

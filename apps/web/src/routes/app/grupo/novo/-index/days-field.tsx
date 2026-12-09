@@ -6,10 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { RequiredMark, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { dot } from '@/lib/punctuation'
 import { weekdays } from '@/lib/weekday'
-import { CourtSummary } from '../../../-shared/places/court-format'
 import { PlaceSelect } from '../../../-shared/place-select'
+import { DayCourt } from '../../-shared/day-court'
 import { SlotDurationField, SlotSizeFields } from '../../-shared/slot-fields'
 import { placed, type DayDraft } from './draft'
 
@@ -18,13 +17,12 @@ export const maxDays = 14
 
 /**
  * One day, filled in where it stands: a first group is one day, and a sheet
- * per day would be taps for nothing. `full` adds what a quick start skips:
- * the length and the team size.
+ * per day would be taps for nothing. All of it, the length and the team size
+ * too, wherever a day is set: the first step included.
  */
 export function DayFields({
   day,
   venues,
-  full,
   showError,
   disabled,
   onChange,
@@ -33,7 +31,6 @@ export function DayFields({
   day: DayDraft
   /** Every venue in the app: a day may be at any of them. */
   venues: readonly Venue[]
-  full: boolean
   showError: boolean
   disabled: boolean
   onChange: (day: DayDraft) => void
@@ -56,7 +53,7 @@ export function DayFields({
               : { venueId: day.venueId, courtId: day.courtId }
           }
           onValueChange={(place) => {
-            onChange(placed(day, place))
+            onChange(placed(day, place, day.playersPerTeam))
           }}
         />
         <button
@@ -68,18 +65,7 @@ export function DayFields({
         >
           <FormattedMessage id="group.slot.newVenue" />
         </button>
-        {court === undefined ? null : (
-          <p
-            className="flex flex-wrap items-center gap-x-1 text-sm text-text-muted"
-            data-testid="group-day-court"
-          >
-            <span>
-              {court.name}
-              {dot}
-            </span>
-            <CourtSummary court={court} />
-          </p>
-        )}
+        <DayCourt venues={venues} place={day} testId="group-day" />
       </div>
       <fieldset className="flex min-w-0 flex-col" disabled={disabled}>
         <legend className="mb-2 text-sm font-semibold">
@@ -123,30 +109,24 @@ export function DayFields({
             ? { error: intl.formatMessage({ id: 'newGroup.days.time.error' }) }
             : {})}
         />
-        {full ? (
-          <SlotDurationField
-            minutes={day.durationMinutes}
-            disabled={disabled}
-            testId="group-day-duration"
-            onChange={(durationMinutes) => {
-              onChange({ ...day, durationMinutes })
-            }}
-          />
-        ) : null}
+        <SlotDurationField
+          minutes={day.durationMinutes}
+          disabled={disabled}
+          testId="group-day-duration"
+          onChange={(durationMinutes) => {
+            onChange({ ...day, durationMinutes })
+          }}
+        />
       </div>
-      {full ? (
-        <div className="flex flex-col gap-3">
-          <SlotSizeFields
-            playersPerTeam={day.playersPerTeam}
-            courtSize={court === undefined ? undefined : courtTeamSize(court)}
-            disabled={disabled}
-            testId="group-day-size"
-            onChange={(playersPerTeam) => {
-              onChange(placed(day, day, playersPerTeam))
-            }}
-          />
-        </div>
-      ) : null}
+      <SlotSizeFields
+        playersPerTeam={day.playersPerTeam}
+        courtSize={court === undefined ? undefined : courtTeamSize(court)}
+        disabled={disabled}
+        testId="group-day-size"
+        onChange={(playersPerTeam) => {
+          onChange(placed(day, day, playersPerTeam))
+        }}
+      />
     </div>
   )
 }
@@ -225,7 +205,6 @@ export function DaysList({
               <DayFields
                 day={day}
                 venues={venues}
-                full
                 showError={showError}
                 disabled={disabled}
                 onChange={(next) => {

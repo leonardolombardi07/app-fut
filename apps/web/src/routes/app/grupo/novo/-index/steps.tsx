@@ -154,7 +154,6 @@ export function BasicsStep({
             <DayFields
               day={main}
               venues={venues}
-              full={false}
               showError={showError}
               disabled={disabled}
               onChange={(day) => {
@@ -166,7 +165,7 @@ export function BasicsStep({
             />
           </Card>
         )}
-        {/* What else a day has, and more days, are one step on: said so, never hidden. */}
+        {/* More days are one step on: said so, never hidden. */}
         {main === undefined ? null : (
           <Button
             variant="ghost"

@@ -372,7 +372,7 @@ export const group = {
   'newGroup.when.help':
     'O local e o dia em que o grupo costuma jogar. É o mínimo para criar o grupo: o resto pode ficar como vem e ser mudado depois, em Sobre o grupo.',
   'newGroup.when.more':
-    '{count, plural, =0 {Duração, jogadores por time e mais dias} one {Ver o outro dia} other {Ver os outros # dias}}',
+    '{count, plural, =0 {Mais dias de pelada} one {Ver o outro dia} other {Ver os outros # dias}}',
   'newGroup.place.pick': 'Escolher local',
   'newGroup.place.empty': 'Escolha onde o grupo joga.',
   'newGroup.place.error': 'Escolha onde o grupo joga para poder criar o grupo.',
