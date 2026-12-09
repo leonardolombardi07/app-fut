@@ -1,5 +1,8 @@
 import {
+  agreedPrice,
   balances,
+  contactLookups,
+  contactRelation,
   billingOf,
   can,
   championshipOf,
@@ -36,6 +39,7 @@ import {
   teamRoster,
   timelineOf,
   topScorers,
+  visibleContact,
   type ApiError,
   type ApiErrorCode,
   type Competition,
@@ -927,7 +931,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       const groupHired = calls.reduce(
         (sum, row) =>
           row.kind === 'session' && row.groupId === groupId && finished.has(row.sessionId)
-            ? sum + row.applications.filter((application) => application.status === 'accepted').length
+            ? sum +
+              row.applications.filter((application) => application.status === 'accepted').length
             : sum,
         0,
       )
@@ -1034,10 +1039,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     /* A championship that only a booking names is told as the booking's own words are. */
     const competitions = ctx
       .rows('competitions')
-      .filter(
-        (row) =>
-          usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)),
-      )
+      .filter((row) => usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)))
       .map((row) => ({
         competitionId: row.id,
         ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
@@ -1204,6 +1206,48 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         going,
         ...(you === undefined ? {} : { you }),
       },
+    }
+  },
+
+  keeperJob(ctx, input) {
+    const actor = signedIn(ctx)
+    const call = ctx.rows('openCalls').find((row) => row.id === input.callId)
+    if (call?.kind !== 'session') return { state: 'none' as const }
+    const application = call.applications.find(
+      (row) => row.playerId === actor && row.status === 'accepted',
+    )
+    if (!application) return { state: 'none' as const }
+    const memberships = ctx.rows('memberships')
+    const organizerIds = memberships
+      .filter((row) => row.groupId === call.groupId && row.role === 'admin')
+      .map((row) => row.playerId)
+    const players = new Map(ctx.rows('players').map((player) => [player.id, player]))
+    /*
+     * The rule is `contactRelation` over the rows as they are, built by
+     * `contactLookups` as the screens build it: a booking counts while its
+     * pelada is scheduled or being played, so this contact ends by itself
+     * when the pelada does.
+     */
+    const asked = new Set<PlayerId>([actor, ...organizerIds])
+    const lookups = contactLookups({
+      memberships: memberships.filter((row) => asked.has(row.playerId)),
+      attendances: ctx.rows('attendances').filter((row) => asked.has(row.playerId)),
+      sessions: ctx.rows('sessions'),
+    })
+    const organizers = organizerIds.flatMap((id) => {
+      const player = players.get(id)
+      /* Nothing of a minor: not their name, not their contact. */
+      if (player?.ageBand !== 'adult') return []
+      const relation = contactRelation({ viewerId: actor, playerId: id, ...lookups })
+      return [{ name: displayName(player), contact: visibleContact(player, relation) }]
+    })
+    return {
+      state: 'booked' as const,
+      callId: call.id,
+      groupId: call.groupId,
+      sessionId: call.sessionId,
+      fee: agreedPrice(call, application) ?? null,
+      organizers,
     }
   },
 }

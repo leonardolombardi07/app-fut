@@ -15,7 +15,11 @@ import { closeCall, type CallCompetition, type CallSession } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, versus } from '@/lib/punctuation'
 import { sessionWhen } from '../../-shared/session-panel'
-import { OfferFacts, OrganizerContact } from '../../-shared/hiring/offer-facts'
+import {
+  OfferFacts,
+  OrganizerContact,
+  TeamOrganizerContact,
+} from '../../-shared/hiring/offer-facts'
 import { CallAction, Requirements } from './call-parts'
 import { Facts } from './post-card'
 import { ago, callWhere } from './words'
@@ -77,7 +81,13 @@ export function CallDetails({
           />
         </Block>
       ) : null}
-      {booked ? <OrganizerContact groupId={call.groupId} /> : null}
+      {booked ? (
+        call.kind === 'session' ? (
+          <OrganizerContact callId={call.id} />
+        ) : (
+          <TeamOrganizerContact groupId={call.groupId} />
+        )
+      ) : null}
       {subject.kind === 'competitionTeam' ? (
         <TeamFacts competition={subject.competition} teamId={subject.team.id} />
       ) : null}
@@ -196,7 +206,9 @@ function TeamFacts({ competition, teamId }: { competition: CallCompetition; team
               const other = match.homeTeamId === teamId ? match.awayTeamId : match.homeTeamId
               return (
                 <li key={match.matchId} className="flex justify-between gap-3">
-                  <span className="first-letter:uppercase">{format.shortDay(match.scheduledAt)}</span>
+                  <span className="first-letter:uppercase">
+                    {format.shortDay(match.scheduledAt)}
+                  </span>
                   <span className="truncate font-semibold">
                     {versus} {names.get(other) ?? ''}
                   </span>

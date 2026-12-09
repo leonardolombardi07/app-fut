@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type GroupId, type PlayerId } from './ids'
+import { type GroupId, type OpenCallId, type PlayerId, type SessionId } from './ids'
 
 /*
  * How to reach a player outside the app: WhatsApp, a phone call, Instagram.
@@ -40,9 +40,11 @@ export const PlayerContact = z.object({
 export type PlayerContact = z.infer<typeof PlayerContact>
 
 /** One channel as someone may use it. */
-export type ContactLink =
-  | { channel: 'whatsapp' | 'phone'; value: PhoneDigits; href: string }
-  | { channel: 'instagram'; value: InstagramHandle; href: string }
+export const ContactLink = z.discriminatedUnion('channel', [
+  z.object({ channel: z.enum(['whatsapp', 'phone']), value: PhoneDigits, href: z.string() }),
+  z.object({ channel: z.literal('instagram'), value: InstagramHandle, href: z.string() }),
+])
+export type ContactLink = z.infer<typeof ContactLink>
 
 /** The country code assumed for a number typed without one. */
 const homeCountry = '55'
@@ -145,6 +147,56 @@ export function contactRelation(input: {
   for (const group of input.bookedWith(playerId)) if (viewerGroups.has(group)) return 'groups'
   for (const group of input.bookedWith(viewerId)) if (playerGroups.has(group)) return 'groups'
   return 'network'
+}
+
+/** What `contactRelation` asks of each person, built once from the rows. */
+export type ContactLookups = {
+  groupsOf: (playerId: PlayerId) => ReadonlySet<GroupId>
+  bookedWith: (playerId: PlayerId) => ReadonlySet<GroupId>
+}
+
+/**
+ * The two lookups `contactRelation` takes, from the rows that decide them. A
+ * membership puts someone in its group. A booking counts only while it holds:
+ * set through a call (`booked`), answered "in", for a pelada scheduled or
+ * being played, so a past one never opens contact for good. Pass the rows of
+ * the people asked about; the rest are ignored.
+ */
+export function contactLookups(rows: {
+  memberships: readonly { playerId: PlayerId; groupId: GroupId }[]
+  attendances: readonly {
+    playerId: PlayerId
+    sessionId: SessionId
+    answer: string
+    booked?: OpenCallId | undefined
+  }[]
+  sessions: readonly { id: SessionId; groupId: GroupId; status: string }[]
+}): ContactLookups {
+  const groupOfSession = new Map<SessionId, GroupId>()
+  for (const session of rows.sessions) {
+    if (session.status === 'scheduled' || session.status === 'live') {
+      groupOfSession.set(session.id, session.groupId)
+    }
+  }
+  const groups = new Map<PlayerId, Set<GroupId>>()
+  const booked = new Map<PlayerId, Set<GroupId>>()
+  function add(map: Map<PlayerId, Set<GroupId>>, playerId: PlayerId, groupId: GroupId) {
+    const set = map.get(playerId) ?? new Set<GroupId>()
+    set.add(groupId)
+    map.set(playerId, set)
+  }
+  for (const row of rows.memberships) add(groups, row.playerId, row.groupId)
+  for (const row of rows.attendances) {
+    const groupId = groupOfSession.get(row.sessionId)
+    if (row.booked !== undefined && row.answer === 'in' && groupId !== undefined) {
+      add(booked, row.playerId, groupId)
+    }
+  }
+  const none: ReadonlySet<GroupId> = new Set()
+  return {
+    groupsOf: (playerId) => groups.get(playerId) ?? none,
+    bookedWith: (playerId) => booked.get(playerId) ?? none,
+  }
 }
 
 /** "+55 (21) 98765-4321" for a Brazilian number, else "+<digits>". */

@@ -18,6 +18,7 @@ import { Competition } from './competition'
 import { Session } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
+import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 
@@ -38,7 +39,9 @@ import { Foot, PersonName, Position } from './player'
  * use one too; the prototype's mock answers them with the same code.
  *
  * Outputs never hold a contact, a person code, an invite code, a birth date
- * or a token. Money is integer centavos.
+ * or a token, with one exception: `keeperJob`, a page's own query, gives a
+ * hired goalkeeper the organizers' contact through `visibleContact`, the same
+ * rule every screen uses. Money is integer centavos.
  */
 
 type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
@@ -467,7 +470,7 @@ export const queries = {
 
   networkCards: query({
     description:
-      "What anyone may learn of players outside their own groups before playing with them: position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor or an unknown id is left out alike. No contact, ratings or money.",
+      'What anyone may learn of players outside their own groups before playing with them: position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor or an unknown id is left out alike. No contact, ratings or money.',
     input: z.object({
       playerIds: z
         .array(PlayerId)
@@ -671,12 +674,40 @@ export const queries = {
             you: z
               .discriminatedUnion('status', [
                 z.object({ status: z.literal('confirmed') }),
-                z.object({ status: z.literal('waitlisted'), position: z.number().int().positive() }),
+                z.object({
+                  status: z.literal('waitlisted'),
+                  position: z.number().int().positive(),
+                }),
                 z.object({ status: z.literal('out') }),
               ])
               .optional(),
           })
           .nullable(),
+      }),
+    ]),
+    forPages: true,
+  }),
+
+  keeperJob: query({
+    description:
+      "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), and the agreed fee. Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
+    input: z.object({ callId: OpenCallId }),
+    output: z.discriminatedUnion('state', [
+      /** The caller is not hired through this call, or there is no such call. */
+      z.object({ state: z.literal('none') }),
+      z.object({
+        state: z.literal('booked'),
+        callId: OpenCallId,
+        groupId: GroupId,
+        sessionId: SessionId,
+        /** What the group agreed to pay: their own price, else the offer; `null` when unpaid. */
+        fee: Centavos.nullable(),
+        /**
+         * Every adult organizer by name. `contact` is empty when their
+         * settings show this goalkeeper nothing, so the page can still say
+         * who to look for.
+         */
+        organizers: z.array(z.object({ name: z.string(), contact: z.array(ContactLink) })),
       }),
     ]),
     forPages: true,

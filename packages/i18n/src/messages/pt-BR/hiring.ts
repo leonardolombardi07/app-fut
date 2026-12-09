@@ -81,6 +81,7 @@ export const hiring = {
 
   'hire.organizer.title': 'Falar com o organizador',
   'hire.organizer.none': 'O organizador não compartilha contato com você.',
+  'hire.organizer.noContact': 'Não compartilha contato com você',
 
   'hire.answer.accept': 'Aceitar por {price}',
   'hire.answer.acceptFree': 'Aceitar',
