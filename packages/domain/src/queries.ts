@@ -1,5 +1,16 @@
 import { z } from 'zod'
-import { CompetitionId, GroupId, MatchId, PhotoId, PlayerId, SessionId } from './ids'
+import {
+  CompetitionId,
+  CourtId,
+  GroupId,
+  Instant,
+  MatchId,
+  OpenCallId,
+  PhotoId,
+  PlayerId,
+  SessionId,
+  VenueId,
+} from './ids'
 import { Foot, PersonName, Position } from './player'
 
 /*
@@ -470,6 +481,36 @@ export const queries = {
           groups: z.number().int(),
           reliability: z.number().nullable(),
           booked: z.number().int(),
+        }),
+      ),
+    }),
+  }),
+
+  callSessions: query({
+    description:
+      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
+    input: z.object({
+      callIds: z
+        .array(OpenCallId)
+        .min(1)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once'),
+    }),
+    output: z.object({
+      sessions: z.array(
+        z.object({
+          callId: OpenCallId,
+          sessionId: SessionId,
+          groupId: GroupId,
+          startsAt: Instant,
+          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          venueId: VenueId,
+          courtId: CourtId.optional(),
+          playersPerTeam: z.number().int(),
+          /** `null`: matches without a set length. */
+          matchMinutes: z.number().int().nullable(),
+          /** Absent: no limit. */
+          capacity: z.number().int().optional(),
         }),
       ),
     }),
