@@ -94,8 +94,13 @@ const cache = {
  * is stored as `dropIn`, `storedBilling` in `group.ts`). The release that
  * raises `writes` to 4 stores it and ships the row upgrade that turns every
  * stored `dropIn` into `unset`.
+ *
+ * Shape 5 (reads): a removed membership's `leftAt`, when the person left the
+ * group (`ArchivedMembership`, C21.17). Nothing writes it yet. The release
+ * that raises `writes` to 5, after `writes` reaches 4, sets it in
+ * `removeMember` and clears it in `restoreMember`.
  */
-export const rowShape = { reads: 4, writes: 1 } as const
+export const rowShape = { reads: 5, writes: 1 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
