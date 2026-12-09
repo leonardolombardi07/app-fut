@@ -89,9 +89,7 @@ The open items above and below that an agent can build, each as one pull request
 
 ### Seen and left open (screens)
 
-- At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch.
-- An undated championship game can be started, as a secondary action.
-- To look at: on a championship, "Fim de jogo" after a decided shoot-out was seen to end the game without asking first, though a championship game cannot be reopened.
+- A championship game started with no date keeps none: lists and the schedule still show it undated or postponed (stats count it by its start). Dating it at the start needs `startMatch` to set `scheduledAt` in the handler, as `planMatches` refuses a date outside the championship's dates.
 - The icon sweep outside the navigation surfaces (backlog C15.3) was not done.
 - The Descobrir feed is neither windowed nor paged; it needs paging from the API before real volume.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.
