@@ -218,7 +218,8 @@ export function SteppedForm<Id extends string>({
             )}
           >
             {alert}
-            <div className="flex items-center gap-2">
+            {/* Wraps where the final action is more than one button and the room is a phone's. */}
+            <div className="flex flex-wrap items-center gap-2">
               {previous === undefined ? null : (
                 <IconButton
                   label={intl.formatMessage({ id: 'steps.back' })}

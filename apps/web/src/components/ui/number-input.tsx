@@ -9,7 +9,8 @@ function widthOf(max: number): string {
 /**
  * What is typed is kept on leaving the box (or on Enter), so a live setting
  * never receives the "2" on the way to "20"; an empty box goes back to the
- * value.
+ * value. With no value yet (`undefined`, a number the person must give) the
+ * box shows empty and outlined, so it reads as something to fill.
  */
 export function NumberInput({
   value,
@@ -23,7 +24,7 @@ export function NumberInput({
   className,
   testId,
 }: {
-  value: number
+  value: number | undefined
   onValueChange: (value: number) => void
   min: number
   max: number
@@ -58,18 +59,19 @@ export function NumberInput({
       pattern="[0-9]*"
       autoComplete="off"
       role="spinbutton"
-      aria-valuenow={value}
+      {...(value === undefined ? {} : { 'aria-valuenow': value })}
       aria-valuemin={min}
       aria-valuemax={max}
       {...(labelledBy === undefined ? {} : { 'aria-labelledby': labelledBy })}
       {...(label === undefined ? {} : { 'aria-label': label })}
       maxLength={String(max).length}
       disabled={disabled}
-      value={draft ?? String(value)}
+      value={draft ?? (value === undefined ? '' : String(value))}
       data-testid={testId}
       className={cn(
         widthOf(max),
-        'shrink-0 rounded-lg border-2 border-transparent bg-transparent py-1 text-center tabular-nums outline-none',
+        'shrink-0 rounded-lg border-2 bg-transparent py-1 text-center tabular-nums outline-none',
+        value === undefined && draft === null ? 'border-border' : 'border-transparent',
         'hover:border-border focus:border-action disabled:opacity-50 disabled:hover:border-transparent',
         className,
       )}
@@ -94,7 +96,7 @@ export function NumberInput({
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
           event.preventDefault()
           setDraft(null)
-          save(clamp(value + (event.key === 'ArrowUp' ? step : -step)))
+          save(value === undefined ? min : clamp(value + (event.key === 'ArrowUp' ? step : -step)))
         }
       }}
     />

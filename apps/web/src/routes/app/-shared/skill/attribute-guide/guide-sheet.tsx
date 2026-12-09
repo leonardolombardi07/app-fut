@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
+import { cn } from '@/lib/cn'
 import { colon } from '@/lib/punctuation'
 import { guideSections, type GuideSection, type GuideTarget } from './sections'
 
@@ -112,10 +113,13 @@ export function GuideSheet({
   open,
   onOpenChange,
   target,
+  full = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   target: GuideTarget | undefined
+  /** The whole window at every width, over a surface that fills it too. */
+  full?: boolean
 }) {
   const intl = useIntl()
   const places = useRef(new Map<GuideTarget, HTMLElement>())
@@ -164,12 +168,15 @@ export function GuideSheet({
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'ratingGuide.title' })}
       kicker={intl.formatMessage({ id: 'ratingGuide.kicker' })}
-      size="wide"
+      size={full ? 'full' : 'wide'}
       phone="full"
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="attribute-guide"
     >
-      <div className="@container flex flex-col gap-8 pb-4">
+      {/* Full screen, the text keeps a line length that reads. */}
+      <div
+        className={cn('@container flex flex-col gap-8 pb-4', full && 'mx-auto w-full max-w-3xl')}
+      >
         <nav
           aria-label={intl.formatMessage({ id: 'ratingGuide.jump' })}
           className="sticky top-0 z-10 -mx-5 -mt-4 border-b border-border bg-surface px-5 py-2 md:-mx-6 md:px-6"
