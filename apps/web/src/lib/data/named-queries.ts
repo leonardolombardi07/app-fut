@@ -38,6 +38,7 @@ const answeredFrom = {
   findPeople: ['players', 'memberships'],
   networkCards: ['players', 'attendances', 'sessions', 'vouches'],
   callSessions: ['openCalls', 'sessions'],
+  venueAgenda: ['sessions', 'competitions', 'matches', 'groups', 'bookings', 'memberships', 'clubs'],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom

@@ -244,6 +244,7 @@ import {
 import { z } from 'zod'
 import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden, visibleRows } from './deletions'
+import { venueUsed } from './venue-use'
 import { answerQuery, type QueryResponse } from './queries'
 import { standingIn } from './standing'
 
@@ -5004,41 +5005,12 @@ function mayDeleteVenue(ctx: Context, venue: Venue, actor: PlayerId): boolean {
   return mayEditVenue(venue, actor, reach.adminOf, reach.managerOf)
 }
 
-/** Whether anything still in sight points at the venue. */
+/** Whether anything still in sight points at the venue (`venue-use.ts`, the `venueAgenda` query's rule too). */
 function venueInUse(ctx: Context, venueId: VenueId): boolean {
   const hidden = hiddenOf(ctx.db)
-  function visible<Name extends ResourceName>(name: Name, row: Row<Name>): boolean {
-    return !isHidden(name, row, hidden)
-  }
-  return (
-    ctx.db
-      .rows('sessions')
-      .some(
-        (row) =>
-          (row.venueId === venueId || row.places?.some((use) => use.venueId === venueId)) &&
-          visible('sessions', row),
-      ) ||
-    ctx.db
-      .rows('matches')
-      .some(
-        (row) =>
-          row.context.kind === 'session' &&
-          row.context.place?.venueId === venueId &&
-          visible('matches', row),
-      ) ||
-    ctx.db
-      .rows('groups')
-      .some(
-        (row) => row.slots.some((slot) => slot.venueId === venueId) && visible('groups', row),
-      ) ||
-    ctx.db
-      .rows('competitions')
-      .some(
-        (row) =>
-          (row.venueId === venueId || row.places?.some((use) => use.venueId === venueId)) &&
-          visible('competitions', row),
-      ) ||
-    ctx.db.rows('bookings').some((row) => row.venueId === venueId && holdsCourt(row))
+  return venueUsed(
+    (name) => ctx.db.rows(name).filter((row) => !isHidden(name, row, hidden)),
+    venueId,
   )
 }
 

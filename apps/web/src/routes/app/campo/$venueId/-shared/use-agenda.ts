@@ -1,81 +1,77 @@
 import {
-  competitionPlaces,
-  placeList,
   occupancyOf,
-  slotsOf,
-  type Competition,
   type CompetitionId,
   type GameSpan,
-  type Group,
   type GroupId,
   type Occupied,
-  type Session,
+  type QueryResult,
   type SessionId,
   type SessionSpan,
   type Venue,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useAllSessions, useBookings, useCompetitions, useGroups, useMatches } from '@/lib/data'
+import { useBookings, useVenueAgenda } from '@/lib/data'
+
+type Answer = QueryResult<'venueAgenda'>
+
+/** A pelada here (or named by a booking here), as anyone may know it; `name` only to its people and the venue. */
+export type AgendaSession = Omit<Answer['sessions'][number], 'sessionId'> & { id: SessionId }
+export type AgendaCompetition = Omit<Answer['competitions'][number], 'competitionId'> & {
+  id: CompetitionId
+}
+/** Name and look, and its usual days here. */
+export type AgendaGroup = Omit<Answer['groups'][number], 'groupId'> & { id: GroupId }
 
 export type Agenda = {
   /** In order of time. */
   items: readonly Occupied[]
-  groups: ReadonlyMap<GroupId, Group>
-  sessions: ReadonlyMap<SessionId, Session>
-  competitions: ReadonlyMap<CompetitionId, Competition>
+  groups: ReadonlyMap<GroupId, AgendaGroup>
+  sessions: ReadonlyMap<SessionId, AgendaSession>
+  competitions: ReadonlyMap<CompetitionId, AgendaCompetition>
 }
 
-/** Computed once per screen. */
+/**
+ * Computed once per screen. The bookings are the live list (shared); the
+ * peladas, games and groups come from every group through `venueAgenda`.
+ */
 export function useAgenda(venue: Venue): Agenda {
   const bookings = useBookings(venue.id)
-  const allSessions = useAllSessions()
-  const allCompetitions = useCompetitions()
-  const matches = useMatches()
-  const groups = useGroups()
+  const answer = useVenueAgenda(venue.id)
 
   return useMemo(() => {
-    const here = allSessions.filter(
-      (session) => session.venueId === venue.id && session.status !== 'cancelled',
-    )
-    const sessions: SessionSpan[] = here.map((session) => ({
-      sessionId: session.id,
-      groupId: session.groupId,
-      courtId: session.courtId,
-      start: Date.parse(session.startsAt),
+    const sessions: SessionSpan[] = answer.sessions
+      .filter((session) => session.venueId === venue.id && session.status !== 'cancelled')
+      .map((session) => ({
+        sessionId: session.sessionId,
+        groupId: session.groupId,
+        courtId: session.courtId,
+        start: Date.parse(session.startsAt),
+      }))
+    const games: GameSpan[] = answer.games.map((game) => ({
+      matchId: game.matchId,
+      competitionId: game.competitionId,
+      courtId: game.courtId,
+      start: game.start,
+      end: game.end,
     }))
-    /* Any of its venues (architecture.md 18 "Places"). */
-    const competitions = allCompetitions.filter((row) =>
-      placeList(competitionPlaces(row)).some((use) => use.venueId === venue.id),
-    )
-    const courtsHere = new Set(venue.courts.map((court) => court.id))
-    const games: GameSpan[] = competitions.flatMap((competition) =>
-      slotsOf(
-        matches.filter(
-          (match) =>
-            match.context.kind === 'competition' && match.context.competitionId === competition.id,
-        ),
-        competition.matchMinutes,
-      )
-        /* A game's court names its venue; one with no court yet is at the main venue. */
-        .filter((slot) =>
-          slot.courtId === undefined
-            ? competition.venueId === venue.id
-            : courtsHere.has(slot.courtId),
-        )
-        .map((slot) => ({
-          matchId: slot.match.id,
-          competitionId: competition.id,
-          courtId: slot.courtId,
-          start: slot.start,
-          end: slot.end,
-        })),
-    )
     return {
       items: occupancyOf({ bookings, sessions, games }),
-      groups: new Map(groups.map((group) => [group.id, group])),
-      /* Every pelada, not only the ones here: a booking may point at one that moved away. */
-      sessions: new Map(allSessions.map((session) => [session.id, session])),
-      competitions: new Map(allCompetitions.map((row) => [row.id, row])),
+      groups: new Map(
+        answer.groups.map(({ groupId, ...group }) => [groupId, { ...group, id: groupId }]),
+      ),
+      /* Every pelada named here, not only the ones still here: a booking may point at one that moved away. */
+      sessions: new Map(
+        answer.sessions.map(({ sessionId, ...session }) => [
+          sessionId,
+          { ...session, id: sessionId },
+        ]),
+      ),
+      competitions: new Map(
+        answer.competitions.map(({ competitionId, ...competition }) => [
+          competitionId,
+          { ...competition, id: competitionId },
+        ]),
+      ),
     }
-  }, [venue.id, bookings, allSessions, allCompetitions, matches, groups])
+  }, [venue.id, bookings, answer])
 }
