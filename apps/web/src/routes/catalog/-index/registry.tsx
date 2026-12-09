@@ -486,6 +486,28 @@ function NarrowSegmentedDemo() {
   )
 }
 
+/** A choice with no default: nothing is picked until someone picks, and a try without it says so. */
+function UnchosenSegmentedDemo({ error = false }: { error?: boolean }) {
+  const [value, setValue] = useState<'member' | 'guest' | 'admin'>()
+  return (
+    <div className="w-80">
+      <Segmented
+        label="Papel no grupo"
+        showLabel
+        required
+        value={value}
+        onValueChange={setValue}
+        {...(error && value === undefined ? { error: 'Escolha o papel no grupo.' } : {})}
+        options={[
+          { value: 'member', label: 'Membro' },
+          { value: 'guest', label: 'Convidado' },
+          { value: 'admin', label: 'Organizador' },
+        ]}
+      />
+    </div>
+  )
+}
+
 function FieldControlsDemo({
   control,
   disabled = false,
@@ -576,14 +598,14 @@ function StepperDemo({
   step,
   label = 'Gols do Azul',
 }: {
-  initial: number
+  initial: number | undefined
   disabled?: boolean
   help?: string
   max?: number
   step?: number
   label?: string
 }) {
-  const [value, setValue] = useState(initial)
+  const [value, setValue] = useState<number | undefined>(initial)
   return (
     <div className="w-72">
       <Stepper
@@ -894,7 +916,7 @@ function SheetDemo({
   phone = 'sheet',
   variant = 'footer',
 }: {
-  size?: 'base' | 'wide'
+  size?: 'base' | 'wide' | 'full'
   phone?: 'sheet' | 'full'
   /**
    * `slot`: the actions come from inside the body, through `SheetFooter`.
@@ -1719,6 +1741,8 @@ export const catalog: CatalogEntry[] = [
         render: () => <FieldControlsDemo control="segmented" disabled />,
       },
       { name: 'labels that do not fit, wrapped', render: () => <NarrowSegmentedDemo /> },
+      { name: 'no default, nothing chosen', render: () => <UnchosenSegmentedDemo /> },
+      { name: 'no default, error after a try', render: () => <UnchosenSegmentedDemo error /> },
     ],
   },
   {
@@ -1736,6 +1760,10 @@ export const catalog: CatalogEntry[] = [
       {
         name: 'full screen on a phone (filters)',
         render: () => <SheetDemo phone="full" variant="long" />,
+      },
+      {
+        name: 'full screen at every width (a guide over a full-screen flow)',
+        render: () => <SheetDemo size="full" variant="long" />,
       },
     ],
   },
@@ -1767,6 +1795,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'in range', render: () => <StepperDemo initial={3} /> },
       { name: 'at minimum', render: () => <StepperDemo initial={0} /> },
       { name: 'at maximum', render: () => <StepperDemo initial={9} /> },
+      { name: 'empty (to be given)', render: () => <StepperDemo initial={undefined} /> },
       { name: 'disabled', render: () => <StepperDemo initial={3} disabled /> },
       {
         name: 'with help',

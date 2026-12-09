@@ -109,17 +109,10 @@ export function AboutBlock({
         <Fact
           icon={<ScrollText />}
           term={
-            manages ? (
-              <Link
-                to="/app/campeonatos/$competitionId/regras"
-                params={params}
-                className={linkClass}
-              >
-                <FormattedMessage id="championship.about.rules" />
-              </Link>
-            ) : (
+            /* The rules are everyone's to read. */
+            <Link to="/app/campeonatos/$competitionId/regras" params={params} className={linkClass}>
               <FormattedMessage id="championship.about.rules" />
-            )
+            </Link>
           }
         >
           <ul className="flex flex-col">

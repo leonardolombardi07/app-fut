@@ -338,13 +338,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     <Competitions
       groupId={groupId}
       competitions={competitions}
-      onCreate={
-        can('competition.manage')
-          ? () => {
-              quick.open('championship')
-            }
-          : undefined
-      }
+      canCreate={can('competition.manage')}
     />
   )
 

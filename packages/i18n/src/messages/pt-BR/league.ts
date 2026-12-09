@@ -123,7 +123,6 @@ export const league = {
     '{player} ({team}): {games, number, ::sign-always} {games, plural, one {jogo} other {jogos}} de suspensão',
   'ruling.lateEntry': '{player} inscrito fora do prazo no {team}',
 
-  'rules.timing': 'Datas e tempo de jogo',
   'rules.timeZone': 'Fuso horário',
   'rules.timeZone.hint': 'Os horários de cada time e a agenda automática seguem este fuso.',
   'rules.discipline': 'Disciplina',
@@ -287,6 +286,8 @@ export const league = {
   'builder.stage.name': 'Nome da fase',
   'builder.stage.remove': 'Tirar a fase {name}',
   'builder.stage.up': 'Mover {name} para antes',
+  'builder.stage.moveRefused':
+    'Não dá para mover: {fed} recebe times de {source}, que viria depois. Mude o "Quem joga" de {fed} primeiro.',
   'builder.stage.down': 'Mover {name} para depois',
   'builder.entries': 'Quem joga esta fase',
   'builder.entry.kind': 'Origem',
@@ -335,6 +336,8 @@ export const league = {
   'builder.thirdPlace': 'Disputa de 3º lugar',
   'builder.reset': 'Jogo extra se quem veio da repescagem vencer a grande final',
   'builder.seeding': 'Ordem dos times',
+  'builder.seeding.help':
+    'Como os times são distribuídos nesta fase. "Pela ordem em que entram" segue a ordem da lista de times, ou a classificação de quem veio da fase anterior: os primeiros são os cabeças de chave, que ficam com as folgas e só se cruzam no fim. "Sorteio" distribui ao acaso, e dá para sortear de novo.',
   'builder.seeding.order': 'Pela ordem em que entram',
   'builder.seeding.draw': 'Sorteio',
   'builder.seeding.redraw': 'Sortear de novo',

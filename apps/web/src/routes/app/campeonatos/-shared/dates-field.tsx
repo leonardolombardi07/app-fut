@@ -2,7 +2,6 @@ import {
   ClockTime,
   CompetitionDates,
   LocalDate,
-  addDays,
   dayEnd,
   dayStart,
   localClockOf,
@@ -23,9 +22,8 @@ import { localDay } from '@/lib/local-time'
 /** As typed: a half-typed value is kept until it is whole. */
 export type DatesDraft = { startDay: string; startTime: string; endDay: string; endTime: string }
 
-export function defaultDates(today: LocalDate): DatesDraft {
-  return { startDay: today, startTime: '', endDay: addDays(today, 7 * 8), endTime: '' }
-}
+/** Nothing assumed: when a championship is played is the organizer's to say. */
+export const blankDates: DatesDraft = { startDay: '', startTime: '', endDay: '', endTime: '' }
 
 /** A start at 00:00 and an end at 23:59 show no time. */
 export function draftOf(dates: CompetitionDates): DatesDraft {

@@ -20,9 +20,6 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 const sheets = {
   session: lazySheet(() => import('../schedule-sheet').then((module) => module.ScheduleSheet)),
   person: lazySheet(() => import('../add-person-sheet').then((module) => module.AddPersonSheet)),
-  championship: lazySheet(() =>
-    import('./championship-sheet').then((module) => module.QuickChampionshipSheet),
-  ),
 }
 
 export type QuickSheet = keyof typeof sheets
@@ -47,12 +44,13 @@ function definitions(groupId: GroupId): Record<QuickActionId, QuickAction> {
       sheet: 'session',
     },
     person: { id: 'person', label: 'quick.person', icon: UserPlus, kind: 'sheet', sheet: 'person' },
+    /* A championship is set up in steps, on a screen of its own. */
     championship: {
       id: 'championship',
       label: 'quick.championship',
       icon: Trophy,
-      kind: 'sheet',
-      sheet: 'championship',
+      kind: 'link',
+      link: { to: '/app/campeonatos/novo', search: { grupo: groupId } },
     },
     /* The caixa's own drawer, opened by its address: it needs the caixa's whole picture. */
     expense: {
@@ -116,11 +114,6 @@ export function useQuickActions(group: Group): QuickActions {
             groupId={group.id}
             open={opened === 'person'}
             onOpenChange={onOpenChange('person')}
-          />
-          <sheets.championship.Sheet
-            group={group}
-            open={opened === 'championship'}
-            onOpenChange={onOpenChange('championship')}
           />
         </>
       ),
