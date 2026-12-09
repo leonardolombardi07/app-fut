@@ -78556,7 +78556,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. A closed invite answers its state alone. For someone signed in, by invite id.",
+        "description": "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. Given the player this browser joined as, also their own place, with no name, if they joined through an invite of the same organizer. A closed invite answers its state alone. For someone signed in, by invite id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -78569,6 +78569,10 @@
                     "type": "object",
                     "properties": {
                       "inviteId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "playerId": {
                         "type": "string",
                         "minLength": 1
                       }
@@ -78695,6 +78699,55 @@
                                       "items": {
                                         "type": "string"
                                       }
+                                    },
+                                    "you": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "status": {
+                                              "type": "string",
+                                              "const": "confirmed"
+                                            }
+                                          },
+                                          "required": [
+                                            "status"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "status": {
+                                              "type": "string",
+                                              "const": "waitlisted"
+                                            },
+                                            "position": {
+                                              "type": "integer",
+                                              "exclusiveMinimum": 0,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "status",
+                                            "position"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "status": {
+                                              "type": "string",
+                                              "const": "out"
+                                            }
+                                          },
+                                          "required": [
+                                            "status"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      ]
                                     }
                                   },
                                   "required": [

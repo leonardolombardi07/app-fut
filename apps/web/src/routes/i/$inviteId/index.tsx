@@ -44,6 +44,7 @@ function GatedInvite() {
 
 type OpenView = Extract<QueryResult<'invite'>, { state: 'open' }>
 type InviteSession = NonNullable<OpenView['session']>
+type RosterPlace = NonNullable<InviteSession['you']>
 
 /**
  * Who joined through this link from this browser, and what they answered:
@@ -103,7 +104,8 @@ function Closed({ title, description }: { title: string; description?: string })
 function InviteScreen() {
   const intl = useIntl()
   const { inviteId } = Route.useParams()
-  const view = useInviteView(inviteId)
+  const [joined, rememberJoined] = useJoined(inviteId)
+  const view = useInviteView(inviteId, joined?.playerId)
 
   /* A closed link answers its state alone, even to whoever joined through it. */
   if (view.state !== 'open') {
@@ -123,22 +125,34 @@ function InviteScreen() {
       />
     )
   }
-  return <OpenInvite inviteId={inviteId} view={view} session={view.session} />
+  return (
+    <OpenInvite
+      inviteId={inviteId}
+      view={view}
+      session={view.session}
+      joined={joined}
+      rememberJoined={rememberJoined}
+    />
+  )
 }
 
 function OpenInvite({
   inviteId,
   view,
   session,
+  joined,
+  rememberJoined,
 }: {
   inviteId: InviteId
   view: OpenView
   session: InviteSession
+  /** Kept by this browser: once set, the join form never shows again for this link. */
+  joined: Joined | undefined
+  rememberJoined: (next: Joined) => void
 }) {
   const intl = useIntl()
   const format = useFormat()
   const venues = useVenues()
-  const [joined, rememberJoined] = useJoined(inviteId)
 
   const [name, setName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -155,6 +169,14 @@ function OpenInvite({
   const needsPhone = view.requires !== 'nothing' && phoneStep !== 'verified'
   const validName = name.trim().length >= 1
   const full = session.capacity !== undefined && session.confirmed >= session.capacity
+  /* The server's word on their place when it gives one, else what this browser sent. */
+  const place: RosterPlace =
+    session.you ??
+    (joined === undefined || joined.answer === 'out'
+      ? { status: 'out' }
+      : joined.waiting === undefined
+        ? { status: 'confirmed' }
+        : { status: 'waitlisted', position: joined.waiting })
 
   function join(answer: 'in' | 'out') {
     if (!validName) {
@@ -245,19 +267,19 @@ function OpenInvite({
       {joined ? (
         <section className="flex flex-col gap-3" data-testid="invite-done">
           <h2 className="text-2xl font-semibold">
-            {joined.answer === 'out' ? (
+            {place.status === 'out' ? (
               <FormattedMessage id="invite.done.declined" />
-            ) : joined.waiting === undefined ? (
+            ) : place.status === 'confirmed' ? (
               <FormattedMessage id="invite.done.confirmed" values={{ name: joined.name }} />
             ) : (
               <FormattedMessage
                 id="invite.done.waitlisted"
-                values={{ name: joined.name, position: joined.waiting }}
+                values={{ name: joined.name, position: place.position }}
               />
             )}
           </h2>
           <p className="text-text-muted">
-            {joined.answer === 'in' && joined.waiting !== undefined ? (
+            {place.status === 'waitlisted' ? (
               <FormattedMessage id="invite.done.waitlistedHint" />
             ) : (
               <FormattedMessage id="invite.done.hint" />
@@ -267,7 +289,7 @@ function OpenInvite({
             variant="secondary"
             data-testid="invite-change"
             onClick={() => {
-              const answer = joined.answer === 'out' ? 'in' : 'out'
+              const answer = place.status === 'out' ? 'in' : 'out'
               /* The link is this guest's only credential: no account, no actor. */
               void answerSession(
                 { sessionId: session.sessionId, playerId: joined.playerId, answer },
@@ -285,7 +307,7 @@ function OpenInvite({
               })
             }}
           >
-            {joined.answer === 'out' ? (
+            {place.status === 'out' ? (
               <FormattedMessage id="session.answer.change.in" />
             ) : (
               <FormattedMessage id="session.answer.change.out" />

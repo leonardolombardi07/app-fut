@@ -1166,6 +1166,32 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       const player = players.get(attendance.playerId)
       return player?.ageBand === 'adult' ? [displayName(player)] : []
     })
+    /*
+     * Their own place, for the player this browser joined as. Nothing ties a
+     * membership to the invite it came from, so the gate is the nearest
+     * stored mark: a membership in this group from the invite's creator, on a
+     * player made as `joinByInvite` makes one. Anyone else, a minor or a
+     * player that does not exist get the same answer: none.
+     */
+    const asked = input.playerId === undefined ? undefined : players.get(input.playerId)
+    const joinedHere =
+      asked?.ageBand === 'adult' &&
+      (asked.account.kind === 'guest' || !asked.account.identityVerified) &&
+      ctx
+        .rows('memberships')
+        .some(
+          (row) =>
+            row.playerId === asked.id &&
+            row.groupId === invite.groupId &&
+            row.invitedBy === invite.createdBy,
+        )
+    const place = joinedHere ? placeOf(roster, asked.id) : undefined
+    const you =
+      place === undefined || place.status === 'unanswered'
+        ? undefined
+        : place.status === 'waitlisted'
+          ? { status: place.status, position: place.position }
+          : { status: place.status }
     return {
       ...base,
       session: {
@@ -1176,6 +1202,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         confirmed: roster.confirmed.length,
         waitlisted: roster.waitlist.length,
         going,
+        ...(you === undefined ? {} : { you }),
       },
     }
   },

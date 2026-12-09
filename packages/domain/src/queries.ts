@@ -632,8 +632,15 @@ export const queries = {
 
   invite: query({
     description:
-      "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. A closed invite answers its state alone. For someone signed in, by invite id.",
-    input: z.object({ inviteId: InviteId }),
+      "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. Given the player this browser joined as, also their own place, with no name, if they joined through an invite of the same organizer. A closed invite answers its state alone. For someone signed in, by invite id.",
+    input: z.object({
+      inviteId: InviteId,
+      /**
+       * Who this browser joined as through the link: answered their own place
+       * in the pelada, if they joined as `joinByInvite` makes a player.
+       */
+      playerId: PlayerId.optional(),
+    }),
     output: z.discriminatedUnion('state', [
       /** No invite has this id. */
       z.object({ state: z.literal('missing') }),
@@ -656,6 +663,18 @@ export const queries = {
             waitlisted: z.number().int(),
             /** Display names only, no ids: the adults among the confirmed. */
             going: z.array(z.string()),
+            /**
+             * The place of the player asked about, with no name. Absent when
+             * they are not someone who joined through an invite of this
+             * group's organizer, are a minor, or never answered.
+             */
+            you: z
+              .discriminatedUnion('status', [
+                z.object({ status: z.literal('confirmed') }),
+                z.object({ status: z.literal('waitlisted'), position: z.number().int().positive() }),
+                z.object({ status: z.literal('out') }),
+              ])
+              .optional(),
           })
           .nullable(),
       }),
