@@ -8,7 +8,7 @@ import {
   type EntryDecision,
   type Group,
   type GroupId,
-  type NetworkCard,
+  type NetworkFacts,
   type OpenCall,
   type Player,
   type PlayerId,
@@ -104,7 +104,7 @@ export function isAhead(subject: Subject, now: string): boolean {
 export type Viewer = {
   playerId: PlayerId
   /** `undefined` for a minor, who never plays across groups. */
-  card: NetworkCard | undefined
+  card: NetworkFacts | undefined
   standingIn: (groupId: GroupId) => Standing
   /** Groups whose calls the viewer answers. */
   manages: ReadonlySet<GroupId>

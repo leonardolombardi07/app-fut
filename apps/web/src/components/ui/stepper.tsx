@@ -10,7 +10,8 @@ type StepperProps = {
   required?: boolean
   decreaseLabel: string
   increaseLabel: string
-  value: number
+  /** Absent: not given yet. The box shows empty and either button starts at `min`. */
+  value: number | undefined
   onValueChange: (value: number) => void
   min: number
   max: number
@@ -46,11 +47,11 @@ export function Stepper({
       <span className="flex shrink-0 items-center gap-1">
         <IconButton
           label={decreaseLabel}
-          disabled={disabled || value <= min}
+          disabled={disabled || value === undefined || value <= min}
           className="border border-border"
           data-testid={testId === undefined ? undefined : `${testId}-less`}
           onClick={() => {
-            onValueChange(Math.max(min, value - step))
+            if (value !== undefined) onValueChange(Math.max(min, value - step))
           }}
         >
           <Minus aria-hidden="true" />
@@ -68,11 +69,11 @@ export function Stepper({
         />
         <IconButton
           label={increaseLabel}
-          disabled={disabled || value >= max}
+          disabled={disabled || (value !== undefined && value >= max)}
           className="border border-border"
           data-testid={testId === undefined ? undefined : `${testId}-more`}
           onClick={() => {
-            onValueChange(Math.min(max, value + step))
+            onValueChange(value === undefined ? min : Math.min(max, value + step))
           }}
         >
           <Plus aria-hidden="true" />

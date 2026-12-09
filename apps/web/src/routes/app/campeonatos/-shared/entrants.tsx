@@ -3,13 +3,12 @@ import {
   freePaletteEntry,
   maxCompetitionTeams,
   paletteColour,
-  paletteColours,
   type GroupId,
   type Player,
   type PlayerId,
   type TeamColours,
 } from '@repo/domain'
-import { ChevronDown, Search, UserPlus, X } from 'lucide-react'
+import { ChevronDown, Pencil, Search, UserPlus, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -37,16 +36,13 @@ export function nextDraftTeam(): DraftTeam {
   return { key: newId(), name: '', colours: undefined }
 }
 
-/** More are added at the end in the next shirt nobody wears yet; fewer are taken from the end. */
+/**
+ * More are added at the end, unnamed and unpainted: no colour is made up, the
+ * badge stays neutral until one is picked. Fewer are taken from the end.
+ */
 export function teamsOfCount(teams: readonly DraftTeam[], count: number): DraftTeam[] {
   const next = teams.slice(0, count)
-  while (next.length < count) {
-    next.push({
-      key: newId(),
-      name: '',
-      colours: paletteColours(freePaletteEntry(next)),
-    })
-  }
+  while (next.length < count) next.push(nextDraftTeam())
   return next
 }
 
@@ -64,10 +60,10 @@ export function TeamsField({
   const intl = useIntl()
   const listId = useId()
   /*
-   * Behind one tap: sixteen rows would push the rest of the form off a phone.
-   * Open from the start when a copy brought names along.
+   * Open from the start, so the badges that open each team's colours are in
+   * sight; one tap folds sixteen rows away.
    */
-  const [naming, setNaming] = useState(() => teams.some((team) => team.name.trim() !== ''))
+  const [naming, setNaming] = useState(true)
 
   function update(key: string, next: Partial<DraftTeam>): void {
     onChange(teams.map((row) => (row.key === key ? { ...row, ...next } : row)))
@@ -191,7 +187,13 @@ function ColourChoice({
           data-testid={testId}
           className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-surface-muted"
         >
-          <TeamBadge name={team} colours={colours} />
+          {/* The pencil says the badge opens something: the colours can be changed here. */}
+          <span className="relative">
+            <TeamBadge name={team} colours={colours} />
+            <span className="absolute -right-1.5 -bottom-1.5 flex size-4 items-center justify-center rounded-full border border-border bg-surface text-text">
+              <Pencil aria-hidden="true" className="size-2.5" />
+            </span>
+          </span>
           <span className="sr-only">{label}</span>
         </button>
       }

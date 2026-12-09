@@ -9,7 +9,7 @@ import {
   ruleForStanding,
   spotsLeft,
   type GroupId,
-  type NetworkCard,
+  type NetworkFacts,
   type OpenCall,
   type Player,
   type PlayerAvailability,
@@ -43,7 +43,7 @@ export type InboxCall = ManagedCall & { subject: Subject }
 type Props = {
   calls: readonly InboxCall[]
   posts: readonly PlayerAvailability[]
-  cards: ReadonlyMap<PlayerId, NetworkCard>
+  cards: ReadonlyMap<PlayerId, NetworkFacts>
   players: ReadonlyMap<PlayerId, Player>
   standingOf: (groupId: GroupId, playerId: PlayerId) => Standing
   /** The group new calls are opened for. */
@@ -219,7 +219,7 @@ function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
 }
 
 /** As far as the network knows them. */
-function meets(call: OpenCall, card: NetworkCard, standing: Standing): boolean {
+function meets(call: OpenCall, card: NetworkFacts, standing: Standing): boolean {
   return evaluateEntry(
     ruleForStanding(call.policy, standing),
     outsiderProfile(card, { vouched: false, hasDebt: false }),
@@ -338,7 +338,7 @@ function PersonRow({
   children,
 }: {
   player: Player
-  card: NetworkCard
+  card: NetworkFacts
   selected: boolean
   onOpen: (playerId: PlayerId) => void
   onToggle: (playerId: PlayerId) => void

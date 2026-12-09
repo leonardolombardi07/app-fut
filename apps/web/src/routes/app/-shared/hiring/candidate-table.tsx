@@ -2,7 +2,7 @@ import {
   agreedPrice,
   displayName,
   takesPrice,
-  type NetworkCard,
+  type NetworkFacts,
   type OpenCall,
   type Player,
   type PlayerAvailability,
@@ -22,7 +22,7 @@ import { PlayerAvatar } from '../player-avatar'
 
 export type Candidate = {
   player: Player
-  card: NetworkCard
+  card: NetworkFacts
   post?: PlayerAvailability | undefined
 }
 
@@ -232,7 +232,7 @@ function Price({ call, playerId }: { call: OpenCall; playerId: PlayerId }) {
   )
 }
 
-export function Positions({ card }: { card: NetworkCard }) {
+export function Positions({ card }: { card: NetworkFacts }) {
   return (
     <>
       <FormattedMessage id={`position.${card.position ?? 'none'}`} />

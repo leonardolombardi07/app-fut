@@ -7,11 +7,11 @@ import {
   type SeriesId,
   type VenueId,
 } from '@repo/domain'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   useGroup,
@@ -36,15 +36,7 @@ import {
 } from '../-shared/use-competition-facts'
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
-import { lazySheet } from '@/components/ui/sheet'
 import { competitionTeamName } from '@/lib/team-label'
-
-/* A new championship is a drawer with the format builder: loaded as its button is neared. */
-const newChampionship = lazySheet(() =>
-  import('../../../campeonatos/-shared/new-championship-sheet').then(
-    (module) => module.NewChampionshipSheet,
-  ),
-)
 
 export const Route = createFileRoute('/app/grupo/$groupId/campeonatos/')({
   head: () => pageHead({ title: 'meta.group.competitions.title' }),
@@ -84,15 +76,6 @@ function Competitions({ groupId }: { groupId: GroupId }) {
   const competitions = useGroupCompetitions(groupId)
   const seriesList = useGroupSeries(groupId)
   const facts = useCompetitionFacts(competitions)
-  const [creating, setCreating] = useState(false)
-  /* What a new championship can start from: the latest first, by their first game. */
-  const newestFirst = useMemo(
-    () =>
-      [...competitions].sort((a, b) =>
-        (facts.get(b.id)?.span?.from ?? '').localeCompare(facts.get(a.id)?.span?.from ?? ''),
-      ),
-    [competitions, facts],
-  )
   const players = usePlayers()
   const venues = useVenues()
   const search = Route.useSearch()
@@ -187,25 +170,15 @@ function Competitions({ groupId }: { groupId: GroupId }) {
       title={intl.formatMessage({ id: 'competitions.title' })}
       actions={
         can('competition.manage') ? (
-          <>
-            <HeaderAction
-              icon={<Plus />}
-              label={intl.formatMessage({ id: 'competitions.new' })}
-              testId="competition-new"
-              onIntent={newChampionship.preload}
-              onClick={() => {
-                setCreating(true)
-              }}
-            />
-            {group ? (
-              <newChampionship.Sheet
-                group={group}
-                past={newestFirst}
-                open={creating}
-                onOpenChange={setCreating}
-              />
-            ) : null}
-          </>
+          /* Creating one is a screen of its own, in steps. */
+          <HeaderAction
+            icon={<Plus />}
+            label={intl.formatMessage({ id: 'competitions.new' })}
+            testId="competition-new"
+            onClick={() => {
+              void navigate({ to: '/app/campeonatos/novo', search: { grupo: groupId } })
+            }}
+          />
         ) : null
       }
     >
@@ -224,16 +197,14 @@ function Competitions({ groupId }: { groupId: GroupId }) {
           {...(can('competition.manage')
             ? {
                 action: (
-                  <Button
+                  <Link
+                    to="/app/campeonatos/novo"
+                    search={{ grupo: groupId }}
                     data-testid="competitions-empty-new"
-                    onPointerEnter={newChampionship.preload}
-                    onFocus={newChampionship.preload}
-                    onClick={() => {
-                      setCreating(true)
-                    }}
+                    className={buttonClass()}
                   >
                     <FormattedMessage id="competitions.new" />
-                  </Button>
+                  </Link>
                 ),
               }
             : {})}

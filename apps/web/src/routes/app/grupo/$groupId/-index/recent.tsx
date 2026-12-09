@@ -2,7 +2,7 @@ import { type Competition, type GroupId, type Session } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useGroupSeries, usePlayers, useVenues, type GroupInsights } from '@/lib/data'
 import { AboutIcon } from '../../../-shared/destination-icons'
@@ -136,12 +136,12 @@ export function Sessions({
 export function Competitions({
   groupId,
   competitions,
-  onCreate,
+  canCreate,
 }: {
   groupId: GroupId
   competitions: readonly Competition[]
-  /** Opens the drawer that sets one up, for whoever may. */
-  onCreate?: (() => void) | undefined
+  /** Whoever may set one up gets the way to the screen that does. */
+  canCreate: boolean
 }) {
   const intl = useIntl()
   const venues = useVenues()
@@ -170,16 +170,16 @@ export function Competitions({
         <EmptyBlock
           testId="home-competitions-empty"
           action={
-            onCreate === undefined ? undefined : (
-              <Button
-                variant="secondary"
-                size="sm"
+            canCreate ? (
+              <Link
+                to="/app/campeonatos/novo"
+                search={{ grupo: groupId }}
                 data-testid="home-competitions-create"
-                onClick={onCreate}
+                className={buttonClass({ variant: 'secondary', size: 'sm' })}
               >
                 <FormattedMessage id="quick.championship" />
-              </Button>
-            )
+              </Link>
+            ) : undefined
           }
         >
           <FormattedMessage id="home.competitions.empty" />
