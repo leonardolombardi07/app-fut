@@ -1,384 +1,362 @@
 import {
   estimate,
-  presetFor,
-  presetsInOrder,
-  type CourtId,
-  type GroupId,
-  type PlayerId,
-  type PresetId,
-  type Stage,
-  type VenueUse,
-  isBracketStage,
-  mainSlot,
   givenName,
   playsInUse,
+  presetFor,
+  type Competition,
+  type Group,
+  type GroupId,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Blocks, Check } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { FieldHelp, TextField } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
-import { cn } from '@/lib/cn'
+import { useStageNames } from '@/lib/competition/stage-names'
 import {
   createChampionship,
-  useNow,
   useGroup,
+  useGroupCompetitions,
   useGroupPlay,
   useHomeGroupId,
+  useMemberships,
   useStanding,
   useVenues,
   useViewer,
 } from '@/lib/data'
-import { NotFound } from '../../-shared/not-found'
-import { Screen, Section } from '../../-shared/screen'
-import { FormatCard } from '../-shared/format-card'
-import { type DraftTeam, TeamsField, teamsOfCount } from '../-shared/entrants'
-import { ParticipantsField } from '../-shared/participants-field'
-import {
-  DatesField,
-  defaultDates,
-  parsedDates,
-  todayOf,
-  type DatesDraft,
-} from '../-shared/dates-field'
-import { PlacesField } from '../-shared/places-field'
-import { adjusted } from '../-shared/new-championship-sheet'
-import {
-  FormatDisclosure,
-  FormatStatus,
-  StageBuilder,
-  newStage,
-  useFormatCheck,
-} from '../-shared/stage-builder'
-import { PlayField, TimingFields, pickPlay, pickedFacts } from '../-shared/championship-play'
-import { ChampionshipSummary, type Missing } from '../-shared/championship-summary'
-import { useStageNames } from '@/lib/competition/stage-names'
 import { pageHead } from '@/lib/head'
+import { NotFound } from '../../-shared/not-found'
+import { Screen } from '../../-shared/screen'
+import { SteppedForm, useSteppedForm, type Step } from '../../-shared/stepped-form/stepped-form'
+import { pickPlay, pickedFacts } from '../-shared/championship-play'
+import { parsedDates } from '../-shared/dates-field'
+import { useFormatCheck } from '../-shared/stage-builder'
+import {
+  adjusted,
+  blankDraft,
+  draftFrom,
+  fewestTeams,
+  freshFrom,
+  presetOf,
+  type Draft,
+  type Missing,
+} from './-index/draft'
+import { FormatStep } from './-index/format-step'
+import { NewChampionshipSearch } from './-index/search'
+import {
+  BasicsStep,
+  PlayersStep,
+  RulesStep,
+  WhenStep,
+  stepById,
+  stepIds,
+  type StepId,
+} from './-index/steps'
+import { Summary } from './-index/summary'
 
 export const Route = createFileRoute('/app/campeonatos/novo/')({
+  validateSearch: NewChampionshipSearch,
   head: () => pageHead({ title: 'meta.competition.create.title' }),
   component: NewChampionshipScreen,
 })
 
+/** The step that asks for what is missing. */
+const stepOf: Record<Missing, StepId> = {
+  name: 'basico',
+  teams: 'basico',
+  format: 'formato',
+  dates: 'quando',
+  minutes: 'regras',
+}
+
+/** How many past championships "Começar de" offers. */
+const sourcesShown = 4
+
 function NewChampionshipScreen() {
+  const { grupo } = Route.useSearch()
   const viewer = useViewer()
-  const groupId = useHomeGroupId(viewer.playerId)
+  const home = useHomeGroupId(viewer.playerId)
+  const groupId = grupo ?? home
   return groupId === undefined ? <NotFound /> : <Organizers groupId={groupId} />
 }
 
-/* A group's championships are created by its organizers. */
+/* A group's championships are created by whoever may manage them there. */
 function Organizers({ groupId }: { groupId: GroupId }) {
   const viewer = useViewer()
-  const { standing } = useStanding(groupId, viewer.playerId)
-  return standing === 'admin' ? <NewChampionship groupId={groupId} /> : <NotFound />
+  const group = useGroup(groupId)
+  const { can } = useStanding(groupId, viewer.playerId)
+  return group === undefined || !can('competition.manage') ? (
+    <NotFound />
+  ) : (
+    <NewChampionship group={group} />
+  )
 }
 
-function NewChampionship({ groupId }: { groupId: GroupId }) {
+/**
+ * One draft, one validation, one call: a name and a few teams, a format,
+ * when it is played and how long a game is are enough, and "Criar
+ * campeonato" works from any step once they are given. A form that creates
+ * something, so it submits (no live edits until the championship exists).
+ */
+function NewChampionship({ group }: { group: Group }) {
   const intl = useIntl()
   const navigate = useNavigate()
-  const group = useGroup(groupId)
   const names = useStageNames()
   const venues = useVenues()
-  const usual = useGroupPlay(groupId)
-  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>(() => teamsOfCount([], 4))
-  const [players, setPlayers] = useState<PlayerId[]>([])
-  const teamCount = draftTeams.length
-  const fewTeams = teamCount < 3
-  const [preset, setPreset] = useState<PresetId | 'custom'>('league')
-  const [custom, setCustom] = useState<Stage[]>([])
-  const [thirdPlace, setThirdPlace] = useState<boolean>()
-  const [twoLegs, setTwoLegs] = useState(false)
-  // No name is made up.
-  const [name, setName] = useState('')
-  const nameField = useRef<HTMLInputElement>(null)
-  /* Unfolded right after it is chosen. */
-  const [customOpen, setCustomOpen] = useState(true)
-  const [places, setPlaces] = useState<VenueUse[]>(() =>
-    group ? [{ venueId: mainSlot(group).venueId, courtIds: [] }] : [],
+  const usual = useGroupPlay(group.id)
+  const memberships = useMemberships(group.id)
+  const competitions = useGroupCompetitions(group.id)
+  const form = useSteppedForm<StepId>('basico')
+  const { go } = form
+
+  const [draft, setDraft] = useState<Draft>(() => blankDraft(group))
+  const [showError, setShowError] = useState(false)
+  const [sending, setSending] = useState(false)
+
+  /* What a new one can start from: the latest first, by when they start. */
+  const sources = useMemo(
+    () =>
+      [...competitions]
+        .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+        .slice(0, sourcesShown),
+    [competitions],
   )
-  const [playCourt, setPlayCourt] = useState<CourtId>()
-  /* Preferring the chosen court, else the group's usual one when it is among them. */
-  const play = pickPlay(playsInUse(places, venues), playCourt ?? usual.court?.id, usual)
-  const at = useNow()
-  const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))
-  const parsed = parsedDates(dates)
-  const [matchMinutes, setMatchMinutes] = useState(40)
-  const [restMinutes, setRestMinutes] = useState(0)
-  const [saving, setSaving] = useState(false)
-  const [showErrors, setShowErrors] = useState(false)
 
-  const fit = preset === 'custom' ? undefined : presetFor(preset, teamCount, names)
-  const hasKnockout = fit?.fits === true && fit.stages.some(isBracketStage)
+  function change(next: Partial<Draft>): void {
+    setDraft((current) => ({ ...current, ...next }))
+  }
+
+  function startFrom(source: Competition | undefined): void {
+    const members = new Set(memberships.map((row) => row.playerId))
+    /* Whoever was picked stays picked, whichever start is chosen. */
+    setDraft((current) =>
+      source === undefined
+        ? freshFrom(group, current)
+        : draftFrom(source, current, names, members, venues),
+    )
+  }
+
+  const { choice } = draft
+  const teamCount = draft.teams.length
+  const fit = choice?.kind === 'preset' ? presetFor(choice.preset, teamCount, names) : undefined
+  const presetStages = fit?.fits === true ? fit.stages : undefined
   const defaultThird =
-    fit?.fits === true && fit.stages.some((stage) => stage.kind === 'knockout' && stage.thirdPlace)
+    presetStages?.some((stage) => stage.kind === 'knockout' && stage.thirdPlace) ?? false
   const stages =
-    preset === 'custom'
-      ? custom
-      : fit?.fits
-        ? adjusted(fit.stages, { thirdPlace: thirdPlace ?? defaultThird, twoLegs })
-        : undefined
-  const check = useFormatCheck(stages ?? [], teamCount)
-  const usable = stages !== undefined && (preset !== 'custom' || check.ok)
-  const summary = stages && stages.length > 0 ? estimate(stages, teamCount) : undefined
-
-  const nameError = name.trim().length < 2
-  const missing: Missing[] = []
-  if (nameError) missing.push('name')
-  if (fewTeams) missing.push('teams')
-  /* While a format built by hand is being tested it is neither fine nor missing. */
+    choice === undefined
+      ? undefined
+      : choice.kind === 'copied'
+        ? choice.stages
+        : choice.kind === 'custom'
+          ? draft.custom
+          : presetStages &&
+            adjusted(presetStages, {
+              thirdPlace: draft.thirdPlace ?? defaultThird,
+              twoLegs: draft.twoLegs,
+            })
+  /* A preset is made to fit; a format built by hand or copied is tested for these teams. */
+  const check = useFormatCheck(choice?.kind === 'preset' ? [] : (stages ?? []), teamCount)
+  const usable =
+    stages !== undefined && stages.length > 0 && (choice?.kind === 'preset' || check.ok)
   const checking =
-    preset === 'custom' && check.problem === undefined && check.finishes === undefined
+    choice !== undefined &&
+    choice.kind !== 'preset' &&
+    check.problem === undefined &&
+    check.finishes === undefined
+  /* A past championship built by hand: its stages can be taken as they are. */
+  const handBuilt =
+    draft.copied !== undefined && presetOf(draft.copied.source, names) === undefined
+      ? draft.copied.source
+      : undefined
+  const dates = parsedDates(draft.dates)
+  /* Preferring the chosen court, else the group's usual one when it is among them. */
+  const play = pickPlay(playsInUse(draft.places, venues), draft.playCourt ?? usual.court?.id, usual)
+  const formatName =
+    choice === undefined
+      ? undefined
+      : choice.kind === 'preset'
+        ? intl.formatMessage({ id: `preset.${choice.preset}.name` })
+        : choice.kind === 'custom'
+          ? intl.formatMessage({ id: 'preset.custom.name' })
+          : intl.formatMessage({ id: 'create.championship.copied' }, { name: choice.from })
+
+  const missing: Missing[] = []
+  if (draft.name.trim().length < 2) missing.push('name')
+  if (teamCount < fewestTeams) missing.push('teams')
+  /* While a format is being tested it is neither fine nor missing. */
   if (!usable && !checking) missing.push('format')
-  if (parsed === undefined) missing.push('dates')
-  const formatName = intl.formatMessage({ id: `preset.${preset}.name` })
+  if (dates === undefined) missing.push('dates')
+  if (draft.matchMinutes === undefined) missing.push('minutes')
 
   async function create(): Promise<void> {
-    if (nameError || fewTeams || !stages || !usable || parsed === undefined) {
-      setShowErrors(true)
-      if (nameError) nameField.current?.focus()
+    const [first] = missing
+    if (
+      first !== undefined ||
+      !usable ||
+      dates === undefined ||
+      draft.matchMinutes === undefined
+    ) {
+      setShowError(true)
+      go(first === undefined ? 'formato' : stepOf[first])
       return
     }
-    const [main] = places
-    setSaving(true)
+    const [main] = draft.places
+    setSending(true)
+    form.setSummaryOpen(false)
     const competitionId = await createChampionship({
-      name: name.trim(),
+      name: draft.name.trim(),
       ...pickedFacts(play),
-      groupId,
+      groupId: group.id,
       ...(main === undefined
         ? {}
         : {
             venueId: main.venueId,
             /* The main venue's entry is kept only when it narrows its courts. */
-            places: places.filter((use) => use !== main || use.courtIds.length > 0),
+            places: draft.places.filter((use) => use !== main || use.courtIds.length > 0),
           }),
-      ...(preset === 'custom' ? {} : { preset }),
+      ...(choice?.kind === 'preset' ? { preset: choice.preset } : {}),
       stages,
-      ...parsed,
-      matchMinutes,
-      restMinutes,
-      teams: draftTeams.map((team) => {
-        /* A team left unnamed is sent without one: it is called by its place. */
+      ...dates,
+      matchMinutes: draft.matchMinutes,
+      restMinutes: draft.restMinutes,
+      ...(draft.copied === undefined
+        ? {}
+        : { discipline: draft.copied.discipline, timeZone: draft.copied.timeZone }),
+      teams: draft.teams.map((team) => {
+        /* A team left unnamed is sent without one: it is called by its place, "Time 2". */
         const name = givenName(team.name)
         return {
           ...(name === undefined ? {} : { name }),
+          /* Nor is a colour made up: a team nobody painted stays without one. */
           ...(team.colours === undefined ? {} : { colours: team.colours }),
         }
       }),
-      players,
+      players: draft.players,
     })
-    setSaving(false)
-    if (competitionId) {
-      void navigate({ to: '/app/campeonatos/$competitionId', params: { competitionId } })
+    if (competitionId === undefined) {
+      setSending(false)
+      return
+    }
+    void navigate({ to: '/app/campeonatos/$competitionId', params: { competitionId } })
+  }
+
+  const stepProps = { draft, change, showError }
+  const bodies: Record<StepId, ReactNode> = {
+    basico: <BasicsStep {...stepProps} sources={sources} onStartFrom={startFrom} />,
+    participantes: <PlayersStep {...stepProps} groupId={group.id} />,
+    formato: (
+      <FormatStep
+        draft={draft}
+        change={change}
+        teams={teamCount}
+        names={names}
+        stages={usable || checking ? stages : undefined}
+        check={check}
+        formatName={formatName}
+        showError={showError}
+        handBuilt={handBuilt}
+      />
+    ),
+    quando: <WhenStep {...stepProps} groupId={group.id} datesOk={dates !== undefined} />,
+    regras: <RulesStep {...stepProps} play={play} venues={venues} />,
+  }
+
+  function stateOf(id: StepId): Step<StepId>['state'] {
+    switch (id) {
+      case 'basico':
+        return missing.includes('name') || missing.includes('teams') ? 'required' : 'ready'
+      case 'participantes':
+        /* "Pronto", not the frame's "Personalizado": that word is a format's name here. */
+        return draft.players.length > 0 ? 'ready' : 'default'
+      case 'formato':
+        return missing.includes('format') ? 'required' : 'ready'
+      case 'quando':
+        return missing.includes('dates') ? 'required' : 'ready'
+      case 'regras':
+        return missing.includes('minutes') ? 'required' : 'ready'
     }
   }
+
+  const steps: Step<StepId>[] = stepIds.map((id) => ({
+    id,
+    label: intl.formatMessage({ id: stepById[id].label }),
+    icon: stepById[id].icon,
+    state: stateOf(id),
+    content: bodies[id],
+  }))
+
+  const submitLabel = <FormattedMessage id="championship.new.create" />
+  const missingText = intl.formatList(
+    missing.map((item) => intl.formatMessage({ id: `championship.new.missing.${item}` })),
+    { type: 'conjunction' },
+  )
 
   return (
     <Screen
       group={group}
       title={intl.formatMessage({ id: 'competitions.create.title' })}
-      back={{ to: '/app/grupo/$groupId/campeonatos', params: { groupId } }}
+      back={{ to: '/app/grupo/$groupId/campeonatos', params: { groupId: group.id } }}
     >
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          {/* First: the one thing that has no default. */}
-          <div className="max-w-xl">
-            <TextField
-              ref={nameField}
-              label={intl.formatMessage({ id: 'competitions.create.name' })}
-              placeholder={intl.formatMessage({ id: 'competitions.create.namePlaceholder' })}
-              required
-              value={name}
-              maxLength={60}
-              data-testid="championship-name"
-              {...(showErrors && nameError
-                ? { error: intl.formatMessage({ id: 'competitions.create.error' }) }
-                : {})}
-              onChange={(event) => {
-                setName(event.target.value)
-              }}
-            />
-          </div>
-          <Section
-            title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
-            help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
-          >
-            {/* Laid out by the width the section gets. */}
-            <div className="grid grid-cols-1 items-start gap-6 @3xl/screen:grid-cols-2">
-              <div className="@container min-w-0">
-                <TeamsField
-                  teams={draftTeams}
-                  min={3}
-                  onChange={setDraftTeams}
-                  {...(showErrors && fewTeams
-                    ? {
-                        error: intl.formatMessage(
-                          { id: 'championship.new.fewTeams' },
-                          { count: 3 },
-                        ),
-                      }
-                    : {})}
-                />
-              </div>
-              <ParticipantsField groupId={groupId} players={players} onChange={setPlayers} />
-            </div>
-          </Section>
-
-          <FormatDisclosure
-            foldable={preset === 'custom'}
-            title={intl.formatMessage({ id: 'championship.new.format' })}
-            name={formatName}
-            stages={custom}
-            check={check}
-            teams={teamCount}
-            {...(preset === 'custom' ? { help: intl.formatMessage({ id: 'builder.hint' }) } : {})}
-            open={customOpen}
-            onOpenChange={setCustomOpen}
-          >
-            <div
-              role="radiogroup"
-              aria-label={intl.formatMessage({ id: 'championship.new.format' })}
-              className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3"
-            >
-              {presetsInOrder.map((id) => (
-                <FormatCard
-                  key={id}
-                  preset={id}
-                  fit={presetFor(id, teamCount, names)}
-                  teams={teamCount}
-                  selected={id === preset}
-                  onSelect={() => {
-                    setPreset(id)
-                    setThirdPlace(undefined)
-                    if (id === 'lightning') setMatchMinutes(15)
-                  }}
-                />
-              ))}
-              <div className="relative flex">
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={preset === 'custom'}
-                  data-testid="preset-custom"
-                  onClick={() => {
-                    setPreset('custom')
-                    setCustomOpen(true)
-                    if (custom.length === 0) {
-                      setCustom(
-                        stages && stages.length > 0 ? stages : [newStage('league', [], names)],
-                      )
-                    }
-                  }}
-                  className={cn(
-                    'flex min-h-32 w-full flex-col gap-2 rounded-2xl border-2 p-4 pr-12 text-left transition-colors',
-                    preset === 'custom' ? 'border-text' : 'border-border hover:border-text-muted',
-                  )}
-                >
-                  <span className="flex items-center gap-3">
-                    <Blocks aria-hidden="true" className="size-5" />
-                    <span className="min-w-0 flex-1 font-semibold">
-                      <FormattedMessage id="preset.custom.name" />
-                    </span>
-                    {preset === 'custom' ? <Check aria-hidden="true" className="size-5" /> : null}
-                  </span>
-                </button>
-                <span className="absolute top-3 right-3 inline-flex size-8 items-center justify-center">
-                  <FieldHelp
-                    label={intl.formatMessage({ id: 'preset.custom.name' })}
-                    help={intl.formatMessage({ id: 'preset.custom.description' })}
-                  />
-                </span>
-              </div>
-            </div>
-            {preset === 'custom' ? (
-              <StageBuilder stages={custom} teams={teamCount} names={names} onChange={setCustom} />
-            ) : null}
-            {hasKnockout ? (
-              <div className="flex max-w-xl flex-col">
-                <Switch
-                  label={intl.formatMessage({ id: 'championship.new.thirdPlace' })}
-                  checked={thirdPlace ?? defaultThird}
-                  onCheckedChange={setThirdPlace}
-                />
-                <Switch
-                  label={intl.formatMessage({ id: 'championship.new.twoLegs' })}
-                  help={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
-                  checked={twoLegs}
-                  onCheckedChange={setTwoLegs}
-                />
-              </div>
-            ) : null}
-          </FormatDisclosure>
-
-          <Section
-            title={intl.formatMessage({ id: 'championship.new.details' })}
-            help={intl.formatMessage({ id: 'championship.new.later' })}
-          >
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="md:col-span-2">
-                <PlacesField groupId={groupId} value={places} onChange={setPlaces} />
-              </div>
-              <div className="md:col-span-2">
-                <DatesField
-                  value={dates}
-                  onChange={setDates}
-                  {...(showErrors && parsed === undefined
-                    ? { error: intl.formatMessage({ id: 'championship.dates.error' }) }
-                    : {})}
-                />
-              </div>
-              <div className="md:col-span-2">
-                <PlayField pick={play} venues={venues} onChoose={setPlayCourt} />
-              </div>
-              <TimingFields
-                matchMinutes={matchMinutes}
-                restMinutes={restMinutes}
-                onMatchMinutes={setMatchMinutes}
-                onRestMinutes={setRestMinutes}
+      <SteppedForm
+        form={form}
+        steps={steps}
+        showError={showError}
+        disabled={sending}
+        testId="new-championship"
+        alert={
+          showError && missing.length > 0 ? (
+            <p role="alert" className="text-sm text-danger" data-testid="championship-incomplete">
+              <FormattedMessage
+                id="championship.new.summary.missingList"
+                values={{ list: missingText }}
               />
-            </div>
-          </Section>
-        </div>
-
-        {/*
-         * Below xl the summary comes after the form: it floats at the bottom,
-         * over the bar, so "Criar campeonato" is always in reach.
-         */}
-        <aside className="z-10 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 max-xl:sticky max-xl:bottom-over-nav max-xl:shadow-lg xl:sticky xl:top-24">
-          <div className="flex items-center gap-2">
-            <h2 className="min-w-0 font-display text-2xl uppercase">{formatName}</h2>
-            {preset === 'custom' ? <FormatStatus check={check} teams={teamCount} /> : null}
-          </div>
-          <ChampionshipSummary
-            name={name}
-            formatName={formatName}
-            stages={usable || checking ? stages : undefined}
-            estimate={summary}
-            teams={teamCount}
-            players={players.length}
-            places={places}
-            venues={venues}
-            play={play}
-            dates={parsed}
-            matchMinutes={matchMinutes}
-            restMinutes={restMinutes}
-            missing={missing}
-            foldBelow="xl"
-          />
-          {/* Never disabled: a press shows what is missing, at the field that needs it. */}
+            </p>
+          ) : null
+        }
+        submit={
+          /* Never disabled: a press shows what is missing, at the step that asks for it. */
           <Button
-            fullWidth
-            pending={saving}
+            pending={sending}
             data-testid="championship-create"
             onClick={() => {
               void create()
             }}
           >
-            <FormattedMessage id="championship.new.create" />
+            {submitLabel}
           </Button>
-        </aside>
-      </div>
+        }
+        summary={{
+          title: intl.formatMessage({ id: 'championship.new.summary.title' }),
+          content: (
+            <Summary
+              name={draft.name}
+              formatName={formatName}
+              stages={usable || checking ? stages : undefined}
+              estimate={usable ? estimate(stages, teamCount) : undefined}
+              teams={teamCount}
+              players={draft.players.length}
+              places={draft.places}
+              venues={venues}
+              play={play}
+              dates={dates}
+              matchMinutes={draft.matchMinutes}
+              restMinutes={draft.restMinutes}
+              missing={missing}
+              onGo={go}
+            />
+          ),
+          footer: (
+            <Button
+              fullWidth
+              pending={sending}
+              onClick={() => {
+                void create()
+              }}
+            >
+              {submitLabel}
+            </Button>
+          ),
+        }}
+      />
     </Screen>
   )
 }

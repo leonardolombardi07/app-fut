@@ -44,7 +44,7 @@ export function StepsNav<Id extends string>({
           layout === 'row' && bleed,
         )}
       >
-        {steps.map(({ id, label, icon: Icon, state }, index) => {
+        {steps.map(({ id, label, icon: Icon, state, stateText }, index) => {
           const here = id === current
           const alert = alerting(state, showError)
           return (
@@ -101,7 +101,7 @@ export function StepsNav<Id extends string>({
                       alert ? 'text-danger' : 'text-text-muted',
                     )}
                   >
-                    <FormattedMessage id={stateLabel[state]} />
+                    {stateText ?? <FormattedMessage id={stateLabel[state]} />}
                   </span>
                 </span>
               </button>
