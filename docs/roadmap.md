@@ -79,7 +79,7 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
 
 ### Seen and left open (screens)
 
-- At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch; the pelada header cuts its place on a phone.
+- At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch.
 - An undated championship game can be started, as a secondary action.
 - To look at: on a championship, "Fim de jogo" after a decided shoot-out was seen to end the game without asking first, though a championship game cannot be reopened.
 - The icon sweep outside the navigation surfaces (backlog C15.3) was not done.

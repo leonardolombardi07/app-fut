@@ -1,12 +1,13 @@
 import { placeCourts, sessionPlaces, type Session } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CornerUpLeft, Ellipsis, Gauge, ListChecks, MapPin, Settings, Star } from 'lucide-react'
-import { Suspense, useState } from 'react'
+import { Suspense, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { useRoster, useVenues } from '@/lib/data'
+import { foldedTools } from '../../../-shared/hub-fold'
 import { useOpenSide } from '../../../-shared/player-peek'
 import { type Squad } from '../../../-shared/use-squad'
 import { useOpenParticipants } from './presence/participants-side'
@@ -14,9 +15,14 @@ import { openReview } from './review/session-review'
 import { useHeaderReview, useReviewable } from './review/use-session-review'
 import { LevelCard, useLevel } from './session-level'
 
+/** The header's tools that may fold, by their `data-fold` (`foldAttribute`). */
+export const sessionTools = ['settings', 'review', 'participants', 'places', 'level'] as const
+export type SessionTool = (typeof sessionTools)[number]
+
 /**
- * Where a narrow header keeps the day's tools, so it stays one row. The way
- * back to the group sits apart under a line because it leaves the pelada.
+ * Where a narrow header keeps the day's tools it has no room for, so it stays
+ * one row: exactly those, read as it opens. The way back to the group sits
+ * apart under a line because it leaves the pelada.
  */
 export function MoreTools({
   session,
@@ -24,6 +30,7 @@ export function MoreTools({
   manages,
   squad,
   member,
+  tools,
   onSettings,
   onPlaces,
   className,
@@ -36,15 +43,21 @@ export function MoreTools({
   /** Only the group's people see the level. */
   squad: Squad | undefined
   member: boolean
+  /** The header's tools, to see which of them are folded now. */
+  tools: RefObject<HTMLElement | null>
   onSettings: () => void
   onPlaces: () => void
   className?: string
 }) {
   const intl = useIntl()
   const [levelOpen, setLevelOpen] = useState(false)
+  const [folded, setFolded] = useState<ReadonlySet<SessionTool>>(new Set(sessionTools))
   return (
     <>
       <Menu
+        onOpenChange={(open) => {
+          if (open) setFolded(foldedTools(tools.current, sessionTools))
+        }}
         trigger={
           <IconButton
             label={intl.formatMessage({ id: 'hub.tools.more' })}
@@ -55,7 +68,7 @@ export function MoreTools({
           </IconButton>
         }
       >
-        {organizer ? (
+        {organizer && folded.has('settings') ? (
           <MenuItem
             testId="hub-tools-settings"
             icon={<Settings className="size-4" />}
@@ -65,14 +78,16 @@ export function MoreTools({
           </MenuItem>
         ) : null}
         {/* Its own reads never hold back the menu. */}
-        {organizer ? (
+        {organizer && folded.has('review') ? (
           <Suspense fallback={null}>
             <ReviewItem session={session} />
           </Suspense>
         ) : null}
-        <ParticipantsItem session={session} />
-        {manages ? <PlacesItem session={session} onPlaces={onPlaces} /> : null}
-        {squad !== undefined && member ? (
+        {folded.has('participants') ? <ParticipantsItem session={session} /> : null}
+        {manages && folded.has('places') ? (
+          <PlacesItem session={session} onPlaces={onPlaces} />
+        ) : null}
+        {squad !== undefined && member && folded.has('level') ? (
           <LevelItem
             squad={squad}
             onOpen={() => {
