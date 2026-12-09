@@ -3,51 +3,55 @@ import {
   evaluateEntry,
   outsiderProfile,
   ruleForStanding,
-  type Competition,
-  type CompetitionTeam,
   type EntryDecision,
   type Group,
   type GroupId,
   type NetworkFacts,
   type OpenCall,
+  type OpenCallId,
   type Player,
   type PlayerId,
-  type Session,
+  type SessionId,
   type Standing,
   type TrustProfile,
   type Venue,
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
-  useAllSessions,
-  useCompetitions,
+  useCallCompetitions,
+  useCallSessions,
   useGroups,
   useMembershipsOf,
   usePlayers,
   useVenues,
+  type CallCompetition,
+  type CallCompetitionTeam,
+  type CallSession,
 } from '@/lib/data'
 
 /* Read once for the whole screen instead of once per card. */
 export type World = {
   groups: ReadonlyMap<GroupId, Group>
-  sessions: ReadonlyMap<string, Session>
+  /** The peladas behind the calls, from every group (`callSessions`). */
+  sessions: ReadonlyMap<SessionId, CallSession>
   venues: ReadonlyMap<string, Venue>
-  competitions: ReadonlyMap<string, Competition>
+  /** The championships behind the calls, by call id, from every group (`callCompetitions`). */
+  competitions: ReadonlyMap<OpenCallId, CallCompetition>
   players: ReadonlyMap<PlayerId, Player>
 }
 
-export function useWorld(): World {
+export function useWorld(calls: readonly OpenCall[]): World {
   const groups = useGroups()
-  const sessions = useAllSessions()
+  const sessions = useCallSessions(calls)
   const venues = useVenues()
-  const competitions = useCompetitions()
+  const competitions = useCallCompetitions(calls)
   const players = usePlayers()
   return useMemo(
     () => ({
       groups: new Map(groups.map((row) => [row.id, row])),
-      sessions: new Map(sessions.map((row) => [row.id, row])),
+      sessions,
       venues: new Map(venues.map((row) => [row.id, row])),
-      competitions: new Map(competitions.map((row) => [row.id, row])),
+      competitions,
       players,
     }),
     [groups, sessions, venues, competitions, players],
@@ -56,15 +60,20 @@ export function useWorld(): World {
 
 /** `undefined` if a row it points at is gone. */
 export type Subject =
-  | { kind: 'session'; group: Group; session: Session; venue: Venue | undefined }
+  | { kind: 'session'; group: Group; session: CallSession; venue: Venue | undefined }
   | {
       kind: 'competitionTeam'
       group: Group
-      competition: Competition
-      team: CompetitionTeam
+      competition: CallCompetition
+      team: CallCompetitionTeam
       venue: Venue | undefined
     }
-  | { kind: 'competitionEntry'; group: Group; competition: Competition; venue: Venue | undefined }
+  | {
+      kind: 'competitionEntry'
+      group: Group
+      competition: CallCompetition
+      venue: Venue | undefined
+    }
 
 export function subjectOf(call: OpenCall, world: World): Subject | undefined {
   const group = world.groups.get(call.groupId)
@@ -77,7 +86,7 @@ export function subjectOf(call: OpenCall, world: World): Subject | undefined {
     }
     case 'competitionTeam':
     case 'competitionEntry': {
-      const competition = world.competitions.get(call.competitionId)
+      const competition = world.competitions.get(call.id)
       if (!competition) return undefined
       const venue =
         competition.venueId === undefined ? undefined : world.venues.get(competition.venueId)

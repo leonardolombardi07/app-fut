@@ -9,9 +9,14 @@ import {
   PhotoId,
   PlayerId,
   SessionId,
+  TeamId,
   VenueId,
 } from './ids'
 import { Slug } from './address'
+import { Competition } from './competition'
+import { Session } from './session'
+import { GameFormat } from './game-format'
+import { Centavos } from './money'
 import { GroupColour, GroupIcon, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 
@@ -490,7 +495,7 @@ export const queries = {
 
   callSessions: query({
     description:
-      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
+      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come), how many are confirmed, and the group's record (peladas finished, people hired for them). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
     input: z.object({
       callIds: z
         .array(OpenCallId)
@@ -505,7 +510,7 @@ export const queries = {
           sessionId: SessionId,
           groupId: GroupId,
           startsAt: Instant,
-          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          status: Session.shape.status,
           venueId: VenueId,
           courtId: CourtId.optional(),
           playersPerTeam: z.number().int(),
@@ -513,6 +518,13 @@ export const queries = {
           matchMinutes: z.number().int().nullable(),
           /** Absent: no limit. */
           capacity: z.number().int().optional(),
+          /** How many are confirmed now: a count, never who. */
+          confirmed: z.number().int(),
+          /** The group's record on the app: peladas it finished, and keepers or players it hired for them. */
+          groupDays: z.number().int(),
+          groupHired: z.number().int(),
+          /** The person asking is in this pelada (they answered "in"): about them alone. */
+          askerIn: z.boolean(),
         }),
       ),
     }),
@@ -530,7 +542,7 @@ export const queries = {
           venueId: VenueId,
           courtId: CourtId.optional(),
           startsAt: Instant,
-          status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
+          status: Session.shape.status,
           /** Only to the group's members and the venue's managers. */
           name: z.string().optional(),
         }),
@@ -541,7 +553,7 @@ export const queries = {
           groupId: GroupId.optional(),
           name: z.string(),
           slug: Slug.optional(),
-          status: z.enum(['running', 'finished']),
+          status: Competition.shape.status,
           /** It uses this venue; else only a booking here names it. */
           here: z.boolean(),
         }),
@@ -568,6 +580,52 @@ export const queries = {
       ),
       /** Anything still points at the venue, so it cannot be deleted (`deleteVenue` refuses the same). */
       inUse: z.boolean(),
+    }),
+  }),
+
+  callCompetitions: query({
+    description:
+      "The championship behind each open call for a team or for a team's players (as the open call names it), for someone outside its group deciding whether to answer: its name, format, players per team, minutes per match, status and venue (and the entry fee on a call for teams), every team by name with how many players it has, whether the person asking already plays in it, and the next games (up to three of the call's team, or the first of all for a call for teams). Ask by call ids (at most 100); a call for a pelada, or one whose championship is gone, is left out. Never who plays.",
+    input: z.object({
+      callIds: z
+        .array(OpenCallId)
+        .min(1)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once'),
+    }),
+    output: z.object({
+      competitions: z.array(
+        z.object({
+          callId: OpenCallId,
+          competitionId: CompetitionId,
+          groupId: GroupId.optional(),
+          name: z.string(),
+          status: Competition.shape.status,
+          format: GameFormat,
+          playersPerTeam: z.number().int(),
+          matchMinutes: z.number().int(),
+          /** What a team pays to enter, on a call for teams only. */
+          entryFee: Centavos.optional(),
+          venueId: VenueId.optional(),
+          /** `null`: no limit per team. */
+          maxPlayers: z.number().int().nullable(),
+          /** In registration order: the name it chose, if any, and how many play for it. */
+          teams: z.array(
+            z.object({ teamId: TeamId, name: z.string().optional(), players: z.number().int() }),
+          ),
+          /** The person asking is already on one of its teams. */
+          askerPlays: z.boolean(),
+          /** Soonest first. */
+          next: z.array(
+            z.object({
+              matchId: MatchId,
+              scheduledAt: Instant,
+              homeTeamId: TeamId,
+              awayTeamId: TeamId,
+            }),
+          ),
+        }),
+      ),
     }),
   }),
 } as const

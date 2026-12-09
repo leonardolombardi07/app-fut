@@ -905,14 +905,41 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   callSessions(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
     const wanted = new Set<string>(input.callIds)
-    const sessions = new Map(ctx.rows('sessions').map((session) => [session.id, session]))
-    /* Field by field: when, where and how, never who comes or what the group pays. */
-    const answered = ctx.rows('openCalls').flatMap((call) => {
+    const allSessions = ctx.rows('sessions')
+    const sessions = new Map(allSessions.map((session) => [session.id, session]))
+    const calls = ctx.rows('openCalls')
+    const attendances = ctx.rows('attendances')
+    /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
+    const records = new Map<GroupId, { groupDays: number; groupHired: number }>()
+    /* Once per group in the request, however many of its calls are asked for. */
+    function recordOf(groupId: GroupId): { groupDays: number; groupHired: number } {
+      const known = records.get(groupId)
+      if (known) return known
+      const finished = new Set(
+        allSessions
+          .filter((row) => row.groupId === groupId && row.status === 'finished')
+          .map((row) => row.id),
+      )
+      const groupHired = calls.reduce(
+        (sum, row) =>
+          row.kind === 'session' && row.groupId === groupId && finished.has(row.sessionId)
+            ? sum + row.applications.filter((application) => application.status === 'accepted').length
+            : sum,
+        0,
+      )
+      const record = { groupDays: finished.size, groupHired }
+      records.set(groupId, record)
+      return record
+    }
+    /* Field by field: when, where, how and how many, never who comes or what the group pays. */
+    const answered = calls.flatMap((call) => {
       if (!wanted.has(call.id) || call.kind !== 'session') return []
       const session = sessions.get(call.sessionId)
       if (!session) return []
+      const here = attendances.filter((row) => row.sessionId === session.id)
+      const roster = rosterOf(session.capacity, here)
       return [
         {
           callId: call.id,
@@ -925,6 +952,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           playersPerTeam: session.playersPerTeam,
           matchMinutes: session.matchMinutes,
           ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
+          confirmed: roster.confirmed.length,
+          ...recordOf(session.groupId),
+          askerIn: here.some((row) => row.playerId === actor && row.answer === 'in'),
         },
       ]
     })
@@ -1031,6 +1061,69 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         slots: row.slots.filter((slot) => slot.venueId === venue.id),
       }))
     return { sessions, competitions, games, groups, inUse: venueUsed(ctx.rows, venue.id) }
+  },
+
+  callCompetitions(ctx, input) {
+    const actor = signedIn(ctx)
+    const wanted = new Set<string>(input.callIds)
+    const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
+    const matches = ctx.rows('matches')
+    /* Field by field: team names and counts, never who plays for them. */
+    const answered = ctx.rows('openCalls').flatMap((call) => {
+      if (!wanted.has(call.id) || call.kind === 'session') return []
+      const competition = competitions.get(call.competitionId)
+      if (!competition) return []
+      const teamId = call.kind === 'competitionTeam' ? call.teamId : undefined
+      const upcoming = matches
+        .filter(
+          (match) =>
+            match.context.kind === 'competition' &&
+            match.context.competitionId === competition.id &&
+            match.status === 'scheduled' &&
+            match.scheduledAt !== undefined &&
+            match.scheduledAt > ctx.now &&
+            (teamId === undefined || match.homeTeamId === teamId || match.awayTeamId === teamId),
+        )
+        .flatMap((match) =>
+          match.scheduledAt === undefined
+            ? []
+            : [
+                {
+                  matchId: match.id,
+                  scheduledAt: match.scheduledAt,
+                  homeTeamId: match.homeTeamId,
+                  awayTeamId: match.awayTeamId,
+                },
+              ],
+        )
+        .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
+      return [
+        {
+          callId: call.id,
+          competitionId: competition.id,
+          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          name: competition.name,
+          status: competition.status,
+          format: competition.format,
+          playersPerTeam: competition.playersPerTeam,
+          matchMinutes: competition.matchMinutes,
+          /* What a team pays to enter: told only on a call for teams. */
+          ...(call.kind !== 'competitionEntry' || competition.entryFee === undefined
+            ? {}
+            : { entryFee: competition.entryFee }),
+          ...(competition.venueId === undefined ? {} : { venueId: competition.venueId }),
+          maxPlayers: competition.registration.maxPlayers,
+          teams: competition.teams.map((team) => ({
+            teamId: team.id,
+            ...(team.name === undefined ? {} : { name: team.name }),
+            players: teamRoster(team).length,
+          })),
+          askerPlays: competition.teams.some((team) => teamRoster(team).includes(actor)),
+          next: upcoming.slice(0, teamId === undefined ? 1 : 3),
+        },
+      ]
+    })
+    return { competitions: answered }
   },
 }
 
