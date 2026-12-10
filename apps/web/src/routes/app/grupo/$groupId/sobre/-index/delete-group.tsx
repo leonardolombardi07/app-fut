@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { deleteGroup, useMemberships } from '@/lib/data'
+import { bookingsShown } from '@/lib/unfinished'
 import { ConfirmDelete, DeleteItem, MoreMenu } from '../../../../-shared/confirm-delete'
 
 /** The group page's "more" menu, with deleting the group. For its organizers. */
@@ -27,7 +28,10 @@ export function DeleteGroup({ group }: { group: Group }) {
         open={asking}
         onOpenChange={setAsking}
         title={intl.formatMessage({ id: 'delete.group.title' }, { name: group.name })}
-        description={intl.formatMessage({ id: 'delete.group.description' }, { count: members })}
+        description={intl.formatMessage(
+          { id: 'delete.group.description' },
+          { count: members, bookings: String(bookingsShown) },
+        )}
         confirm={intl.formatMessage({ id: 'delete.group.action' })}
         testId="group-delete-dialog"
         onConfirm={async () => {

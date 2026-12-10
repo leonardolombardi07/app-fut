@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { deleteSession, useAttendances, useLedger, useViewer } from '@/lib/data'
+import { bookingsShown } from '@/lib/unfinished'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
 /** On its card in the list; the pelada's own screen has it in its settings. */
@@ -70,7 +71,10 @@ export function DeleteSession({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'delete.session.title' })}
-      description={intl.formatMessage({ id: 'delete.session.description' }, { told: String(told) })}
+      description={intl.formatMessage(
+        { id: 'delete.session.description' },
+        { told: String(told), bookings: String(bookingsShown) },
+      )}
       blocked={money ? intl.formatMessage({ id: 'delete.session.money' }) : undefined}
       confirm={intl.formatMessage({ id: 'delete.session.action' })}
       testId="session-delete-dialog"

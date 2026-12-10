@@ -11,7 +11,8 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Switch } from '@/components/ui/switch'
-import { usePlayers, useViewer } from '@/lib/data'
+import { prototypeEnabled, usePlayers, useViewer } from '@/lib/data'
+import { identityShown } from '@/lib/unfinished'
 import { aboutTabById } from '../../../-shared/about-tabs'
 import { PlayerRow } from '../../../-shared/player-row'
 import { RotationRulesFields } from '../../../-shared/rotation-rules-fields'
@@ -431,24 +432,27 @@ export function AccessStep({ draft, onChange, disabled }: StepProps) {
               onChange({ ...draft, invite: on ? 'phone' : undefined })
             }}
           />
-          {invite === undefined ? null : (
+          {/* Where sign-in is real every link asks for an account: there is nothing to choose. */}
+          {invite === undefined || !prototypeEnabled ? null : (
             <fieldset className="flex flex-col gap-2" disabled={disabled}>
               <legend className="mb-2 text-sm font-semibold">
                 <FormattedMessage id="newGroup.invite.requires" />
               </legend>
               <div className="flex flex-wrap gap-2">
-                {InviteRequirement.options.map((requires) => (
-                  <Chip
-                    key={requires}
-                    active={invite === requires}
-                    data-testid={`new-invite-${requires}`}
-                    onClick={() => {
-                      onChange({ ...draft, invite: requires })
-                    }}
-                  >
-                    <FormattedMessage id={`settings.invites.requires.${requires}`} />
-                  </Chip>
-                ))}
+                {InviteRequirement.options
+                  .filter((requires) => identityShown || requires !== 'identity')
+                  .map((requires) => (
+                    <Chip
+                      key={requires}
+                      active={invite === requires}
+                      data-testid={`new-invite-${requires}`}
+                      onClick={() => {
+                        onChange({ ...draft, invite: requires })
+                      }}
+                    >
+                      <FormattedMessage id={`settings.invites.requires.${requires}`} />
+                    </Chip>
+                  ))}
               </div>
             </fieldset>
           )}

@@ -35,6 +35,7 @@ import {
   type CallCompetitionTeam,
   type CallSession,
 } from '@/lib/data'
+import { shownPolicy } from '../../-shared/shown-policy'
 
 /* Read once for the whole screen instead of once per card. */
 export type World = {
@@ -271,7 +272,7 @@ export function useViewerStanding(playerId: PlayerId) {
 export function decisionFor(call: OpenCall, viewer: Viewer): EntryDecision | 'minor' {
   if (!viewer.card) return 'minor'
   const standing = viewer.standingIn(call.groupId)
-  const rule = ruleForStanding(call.policy, standing)
+  const rule = ruleForStanding(shownPolicy(call.policy), standing)
   const profile =
     viewer.home?.groupId === call.groupId
       ? viewer.home.profile

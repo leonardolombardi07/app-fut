@@ -5,18 +5,25 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { createInvite, useInvites, useNow } from '@/lib/data'
+import { createInvite, prototypeEnabled, useInvites, useNow } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { EntryPolicyEditor } from './entry-policy'
 import { OverridesLog } from './overrides-log'
 import { RevokeInvite } from './revoke-invite'
 import { type Can } from '../../../../-shared/group-tabs'
 
-const requirementLabel: Record<InviteRequirement, MessageKey> = {
-  nothing: 'settings.invites.requires.nothing',
-  phone: 'settings.invites.requires.phone',
-  identity: 'settings.invites.requires.identity',
-}
+/* Where sign-in is real, whoever opens a link signs in first, and nothing else is checked. */
+const requirementLabel: Record<InviteRequirement, MessageKey> = prototypeEnabled
+  ? {
+      nothing: 'settings.invites.requires.nothing',
+      phone: 'settings.invites.requires.phone',
+      identity: 'settings.invites.requires.identity',
+    }
+  : {
+      nothing: 'settings.invites.requires.account',
+      phone: 'settings.invites.requires.account',
+      identity: 'settings.invites.requires.account',
+    }
 
 /**
  * Who may come in, and how. The rules are shown to everyone; the invites and

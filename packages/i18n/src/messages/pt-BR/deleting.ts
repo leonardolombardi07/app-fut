@@ -1,4 +1,7 @@
-/* Deleting things: the header action, and the question asked before it is done. */
+/*
+ * Deleting things: the header action, and the question asked before it is done.
+ * `bookings` is `true` where court bookings are shown (C23.7): elsewhere they are not mentioned.
+ */
 export const deleting = {
   'delete.more': 'Mais ações',
   'delete.keep': 'Manter',
@@ -6,14 +9,14 @@ export const deleting = {
   'delete.session.action': 'Excluir pelada',
   'delete.session.title': 'Excluir esta pelada?',
   'delete.session.description':
-    '{told, select, true {Ela some para todos, com partidas, times, presenças, gols e mídia, e nada disso conta mais nas estatísticas. Quem respondeu vai saber que ela não existe mais, então não dá para desfazer.} other {Ela some para todos, com partidas, times, presenças, gols e mídia, e nada disso conta mais nas estatísticas. Uma quadra reservada para ela é liberada. Não dá para desfazer.}}',
+    '{told, select, true {Ela some para todos, com partidas, times, presenças, gols e mídia, e nada disso conta mais nas estatísticas. Quem respondeu vai saber que ela não existe mais, então não dá para desfazer.} other {Ela some para todos, com partidas, times, presenças, gols e mídia, e nada disso conta mais nas estatísticas.{bookings, select, true { Uma quadra reservada para ela é liberada.} other {}} Não dá para desfazer.}}',
   'delete.session.money':
     'Esta pelada tem lançamentos no caixa que ainda contam. Estorne-os no caixa antes de excluir: dinheiro nunca é apagado.',
 
   'delete.competition.action': 'Excluir campeonato',
   'delete.competition.title': 'Excluir {name}?',
   'delete.competition.description':
-    'Ele some para todos, com jogos, tabela, decisões, histórico e mídia, e nada disso conta mais nas estatísticas. Quadras reservadas para ele são liberadas. Não dá para desfazer.',
+    'Ele some para todos, com jogos, tabela, decisões, histórico e mídia, e nada disso conta mais nas estatísticas.{bookings, select, true { Quadras reservadas para ele são liberadas.} other {}} Não dá para desfazer.',
   'delete.competition.money':
     'Este campeonato tem lançamentos no caixa que ainda contam. Estorne-os no caixa antes de excluir: dinheiro nunca é apagado.',
   'delete.competition.series':
@@ -22,14 +25,14 @@ export const deleting = {
   'delete.group.action': 'Excluir grupo',
   'delete.group.title': 'Excluir o grupo {name}?',
   'delete.group.description':
-    'O grupo some para {count, plural, one {# membro} other {os # membros}}, com peladas, campeonatos e mídia. O caixa sai junto, com saldos em aberto e tudo, sem nenhum lançamento apagado. Quadras reservadas pelo grupo são liberadas. Os jogadores mantêm seus perfis. Não dá para desfazer.',
+    'O grupo some para {count, plural, one {# membro} other {os # membros}}, com peladas, campeonatos e mídia. O caixa sai junto, com saldos em aberto e tudo, sem nenhum lançamento apagado.{bookings, select, true { Quadras reservadas pelo grupo são liberadas.} other {}} Os jogadores mantêm seus perfis. Não dá para desfazer.',
 
   'delete.venue.action': 'Excluir local',
   'delete.venue.title': 'Excluir {name}?',
   'delete.venue.description':
-    'O local some da busca, do mapa e da agenda para todos. Não dá para desfazer.',
+    '{bookings, select, true {O local some da busca, do mapa e da agenda para todos.} other {O local some da busca e do mapa para todos.}} Não dá para desfazer.',
   'delete.venue.inUse':
-    'Peladas, dias fixos, campeonatos ou reservas usam este local. Só dá para excluir um local que ninguém usa.',
+    '{bookings, select, true {Peladas, dias fixos, campeonatos ou reservas usam este local.} other {Peladas, dias fixos ou campeonatos usam este local.}} Só dá para excluir um local que ninguém usa.',
 
   'delete.match.title': 'Descartar esta partida?',
   'delete.match.description':

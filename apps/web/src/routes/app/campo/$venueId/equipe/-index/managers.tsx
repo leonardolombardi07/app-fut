@@ -14,6 +14,7 @@ import {
   useViewer,
 } from '@/lib/data'
 import { space } from '@/lib/punctuation'
+import { bookingsShown } from '@/lib/unfinished'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { Section } from '../../../../-shared/screen'
 
@@ -69,7 +70,10 @@ export function Managers({
   return (
     <Section
       title={intl.formatMessage({ id: 'venue.managers' })}
-      help={intl.formatMessage({ id: 'venue.managers.hint' }, { club: club.name })}
+      help={intl.formatMessage(
+        { id: 'venue.managers.hint' },
+        { club: club.name, bookings: String(bookingsShown) },
+      )}
     >
       <Card className="py-1">
         <ul className="divide-y divide-border" data-testid="venue-managers">

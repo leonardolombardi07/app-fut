@@ -17,6 +17,7 @@ import {
   verifyIdentity,
 } from '@/lib/data'
 import { setAppTheme, useAppTheme } from '@/lib/theme'
+import { identityShown, notificationsShown } from '@/lib/unfinished'
 import { CompareLink } from '../-shared/compare-link'
 import { DetailsEditor } from '../-shared/details-editor'
 import { ContactEditor } from '../-shared/hiring/contact-editor'
@@ -38,10 +39,6 @@ function MeScreen() {
   const groupId = useHomeGroupId(viewer.playerId)
   const theme = useAppTheme()
   const [verifying, setVerifying] = useState(false)
-  /* Channel preferences are local for now; the notification router comes with the backend. */
-  const [push, setPush] = useState(true)
-  const [whatsapp, setWhatsapp] = useState(true)
-  const [sms, setSms] = useState(false)
 
   if (!player) return <NotFound />
   const claimed = player.account.kind === 'claimed'
@@ -97,36 +94,20 @@ function MeScreen() {
                       void claimProfile({ playerId: player.id })
                     }}
                   >
-                    <FormattedMessage id="me.verify.phone.action" />
+                    <FormattedMessage
+                      id={prototypeEnabled ? 'me.verify.phone.action' : 'me.verify.account.action'}
+                    />
                   </Button>
                 )}
               </div>
-              <div className="flex min-h-14 items-center justify-between gap-3 py-2">
-                <span className="font-semibold">
-                  <FormattedMessage id="me.verify.identity" />
-                </span>
-                {verified ? (
-                  <Badge tone="positive">
-                    <FormattedMessage id="me.verify.identity.done" />
-                  </Badge>
-                ) : !prototypeEnabled ? (
-                  /* No partner checks documents yet, and the real API refuses the simulated check. */
-                  <span className="text-sm text-text-muted" data-testid="me-verify-unavailable">
-                    <FormattedMessage id="me.verify.identity.unavailable" />
-                  </span>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    data-testid="me-verify"
-                    onClick={() => {
-                      setVerifying(true)
-                    }}
-                  >
-                    <FormattedMessage id="me.verify.identity.action" />
-                  </Button>
-                )}
-              </div>
+              {identityShown ? (
+                <IdentityRow
+                  verified={verified}
+                  onVerify={() => {
+                    setVerifying(true)
+                  }}
+                />
+              ) : null}
             </Card>
           </Section>
 
@@ -136,31 +117,7 @@ function MeScreen() {
           <ContactEditor player={player} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Section
-            title={intl.formatMessage({ id: 'me.notifications.title' })}
-            help={intl.formatMessage({ id: 'me.notifications.note' })}
-          >
-            <Card className="divide-y divide-border py-1">
-              <Switch
-                label={intl.formatMessage({ id: 'me.notifications.push' })}
-                help={intl.formatMessage({ id: 'me.notifications.push.hint' })}
-                checked={push}
-                onCheckedChange={setPush}
-              />
-              <Switch
-                label={intl.formatMessage({ id: 'me.notifications.whatsapp' })}
-                help={intl.formatMessage({ id: 'me.notifications.whatsapp.hint' })}
-                checked={whatsapp}
-                onCheckedChange={setWhatsapp}
-              />
-              <Switch
-                label={intl.formatMessage({ id: 'me.notifications.sms' })}
-                help={intl.formatMessage({ id: 'me.notifications.sms.hint' })}
-                checked={sms}
-                onCheckedChange={setSms}
-              />
-            </Card>
-          </Section>
+          {notificationsShown ? <Notifications /> : null}
 
           <Section title={intl.formatMessage({ id: 'me.appearance.title' })}>
             <Segmented
@@ -176,25 +133,88 @@ function MeScreen() {
         </div>
       </div>
 
-      <Sheet
-        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-        open={verifying}
-        onOpenChange={setVerifying}
-        title={intl.formatMessage({ id: 'me.verify.identity.action' })}
-        description={intl.formatMessage({ id: 'me.verify.identity.hint' })}
-        footer={
-          <Button
-            fullWidth
-            data-testid="me-verify-simulate"
-            onClick={() => {
-              void verifyIdentity({ playerId: player.id })
-              setVerifying(false)
-            }}
-          >
-            <FormattedMessage id="me.verify.identity.simulate" />
-          </Button>
-        }
-      />
+      {identityShown ? (
+        <Sheet
+          labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+          open={verifying}
+          onOpenChange={setVerifying}
+          title={intl.formatMessage({ id: 'me.verify.identity.action' })}
+          description={intl.formatMessage({ id: 'me.verify.identity.hint' })}
+          footer={
+            <Button
+              fullWidth
+              data-testid="me-verify-simulate"
+              onClick={() => {
+                void verifyIdentity({ playerId: player.id })
+                setVerifying(false)
+              }}
+            >
+              <FormattedMessage id="me.verify.identity.simulate" />
+            </Button>
+          }
+        />
+      ) : null}
     </Screen>
+  )
+}
+
+/** Shown with the identity area only (`identityShown`). */
+function IdentityRow({ verified, onVerify }: { verified: boolean; onVerify: () => void }) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+      <span className="font-semibold">
+        <FormattedMessage id="me.verify.identity" />
+      </span>
+      {verified ? (
+        <Badge tone="positive">
+          <FormattedMessage id="me.verify.identity.done" />
+        </Badge>
+      ) : !prototypeEnabled ? (
+        /* Turned on for a real preview: no partner checks documents yet, and the real API refuses the simulated check. */
+        <span className="text-sm text-text-muted" data-testid="me-verify-unavailable">
+          <FormattedMessage id="me.verify.identity.unavailable" />
+        </span>
+      ) : (
+        <Button size="sm" variant="secondary" data-testid="me-verify" onClick={onVerify}>
+          <FormattedMessage id="me.verify.identity.action" />
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/** Shown with the notifications area only (`notificationsShown`). */
+function Notifications() {
+  const intl = useIntl()
+  /* Channel preferences are local for now; the notification router comes with the backend. */
+  const [push, setPush] = useState(true)
+  const [whatsapp, setWhatsapp] = useState(true)
+  const [sms, setSms] = useState(false)
+  return (
+    <Section
+      title={intl.formatMessage({ id: 'me.notifications.title' })}
+      help={intl.formatMessage({ id: 'me.notifications.note' })}
+    >
+      <Card className="divide-y divide-border py-1">
+        <Switch
+          label={intl.formatMessage({ id: 'me.notifications.push' })}
+          help={intl.formatMessage({ id: 'me.notifications.push.hint' })}
+          checked={push}
+          onCheckedChange={setPush}
+        />
+        <Switch
+          label={intl.formatMessage({ id: 'me.notifications.whatsapp' })}
+          help={intl.formatMessage({ id: 'me.notifications.whatsapp.hint' })}
+          checked={whatsapp}
+          onCheckedChange={setWhatsapp}
+        />
+        <Switch
+          label={intl.formatMessage({ id: 'me.notifications.sms' })}
+          help={intl.formatMessage({ id: 'me.notifications.sms.hint' })}
+          checked={sms}
+          onCheckedChange={setSms}
+        />
+      </Card>
+    </Section>
   )
 }

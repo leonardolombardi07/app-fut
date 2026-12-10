@@ -22,6 +22,8 @@ import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
 import { useBookings, useMembershipsOf, useNow, useViewer } from '@/lib/data'
 import { pageHead } from '@/lib/head'
+import { bookingsShown } from '@/lib/unfinished'
+import { NotFound } from '../../../-shared/not-found'
 import { type VenueAccess } from '../-shared/access'
 import { VenueScreen } from '../-shared/venue-screen'
 import { BlockSheet } from './-index/block-sheet'
@@ -43,11 +45,17 @@ const AgendaSearch = z.object({
 
 export const Route = createFileRoute('/app/campo/$venueId/agenda/')({
   validateSearch: AgendaSearch,
-  head: () => pageHead({ title: 'meta.venue.agenda.title' }),
+  /* Hidden, the tab names only the venue: a build-time constant, so the first script keeps one id. */
+  head: () => pageHead({ title: bookingsShown ? 'meta.venue.agenda.title' : 'meta.venue.title' }),
   component: AgendaScreen,
 })
 
+/** Hidden with the bookings area: the address answers the app's not-found, as for anyone. */
 function AgendaScreen() {
+  return bookingsShown ? <AgendaShown /> : <NotFound />
+}
+
+function AgendaShown() {
   const { venueId } = Route.useParams()
   return (
     <VenueScreen venueId={venueId} area="agenda" fill>

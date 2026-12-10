@@ -33,6 +33,7 @@ import { dot, unknownValue } from '@/lib/punctuation'
 import { CompareIcon } from '../../-shared/compare-icon'
 import { ApplicantActions, InviteButton } from '../../-shared/hiring/applicant-actions'
 import { OpenCallSheet } from '../../-shared/hiring/open-call-sheet'
+import { shownPolicy } from '../../-shared/shown-policy'
 import { type ManagedCall } from './player-details'
 import { PostWhen } from './player-details'
 import { ago, callWhere } from './words'
@@ -221,7 +222,7 @@ function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
 /** As far as the network knows them. */
 function meets(call: OpenCall, card: NetworkFacts, standing: Standing): boolean {
   return evaluateEntry(
-    ruleForStanding(call.policy, standing),
+    ruleForStanding(shownPolicy(call.policy), standing),
     outsiderProfile(card, { vouched: false, hasDebt: false }),
   ).allowed
 }

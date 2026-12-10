@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { markPaid } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { notificationsShown } from '@/lib/unfinished'
 import { PlayerRow } from '../player-row'
 import { Section } from '../screen'
 import { type NameOf } from './parties'
@@ -229,7 +230,7 @@ export function Balances({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  /* Mock of the reminder intent: the app, not the organizer, nudges who owes. */
+  /* Mock of the reminder intent: the app, not the organizer, nudges who owes. Nothing sends yet outside the prototype. */
   const [reminded, setReminded] = useState(false)
 
   const sorted = [...balances]
@@ -255,7 +256,7 @@ export function Balances({
       {owing.length === 0 ? null : (
         <Section
           title={intl.formatMessage({ id: 'ledger.section.owingCount' }, { count: owing.length })}
-          {...(access.manage
+          {...(access.manage && notificationsShown
             ? {
                 action: (
                   <Button

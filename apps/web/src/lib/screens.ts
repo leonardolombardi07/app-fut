@@ -1,4 +1,5 @@
 import { macacosIds, seedIds, type Persona } from '@repo/mocks/ids'
+import { bookingsShown } from './unfinished'
 
 /*
  * Every screen of the app, by area of the product, for the dev screen
@@ -234,26 +235,31 @@ export const screenGroups: ScreenGroup[] = [
         path: `/app/campo/${macacosIds.venue}`,
         persona: 'macacos',
       },
-      {
-        title: 'Venue agenda: week, as its manager (requests to answer)',
-        path: `/app/campo/${macacosIds.venue}/agenda`,
-        persona: 'macacos',
-      },
-      {
-        title: 'Venue agenda: as an organizer asking for a court',
-        path: `/app/campo/${macacosIds.venue}/agenda`,
-        persona: 'organizer',
-      },
-      {
-        title: 'Venue agenda: unclaimed venue, booking for a pelada',
-        path: '/app/campo/venue-lagoa/agenda?sessao=session-domingo',
-        persona: 'organizer',
-      },
-      {
-        title: 'Venue agenda: read only',
-        path: '/app/campo/venue-aterro/agenda',
-        persona: 'player',
-      },
+      /* The bookings area's, listed only where it is shown (`@/lib/unfinished`). */
+      ...(bookingsShown
+        ? ([
+            {
+              title: 'Venue agenda: week, as its manager (requests to answer)',
+              path: `/app/campo/${macacosIds.venue}/agenda`,
+              persona: 'macacos',
+            },
+            {
+              title: 'Venue agenda: as an organizer asking for a court',
+              path: `/app/campo/${macacosIds.venue}/agenda`,
+              persona: 'organizer',
+            },
+            {
+              title: 'Venue agenda: unclaimed venue, booking for a pelada',
+              path: '/app/campo/venue-lagoa/agenda?sessao=session-domingo',
+              persona: 'organizer',
+            },
+            {
+              title: 'Venue agenda: read only',
+              path: '/app/campo/venue-aterro/agenda',
+              persona: 'player',
+            },
+          ] satisfies ScreenEntry[])
+        : []),
       {
         title: 'Venue courts and prices',
         path: `/app/campo/${macacosIds.venue}/campos`,

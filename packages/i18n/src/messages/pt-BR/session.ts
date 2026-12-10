@@ -70,6 +70,8 @@ export const session = {
   'session.blocked.title': 'Falta um passo para confirmar',
   'session.blocked.signal.phone': 'Confirmar seu celular',
   'session.blocked.signal.identity': 'Verificar sua identidade',
+  /** Where sign-in is real: the phone signal is the account. */
+  'session.blocked.signal.account': 'Entrar com sua conta',
   'session.blocked.signal.vouched': 'Alguém do grupo responder por você',
   'session.blocked.minGames': 'Ter pelo menos {games} jogos',
   'session.blocked.minReliability': 'Presença de pelo menos {percent}',

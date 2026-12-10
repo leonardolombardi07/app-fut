@@ -130,4 +130,10 @@ export const home = {
   'home.affinity.more': '{count, plural, one {e mais # dupla} other {e mais # duplas}}',
   'home.affinity.empty': 'Nenhuma afinidade marcada ainda.',
   'home.affinity.start': 'Marcar afinidades',
+
+  /**
+   * The profile's line on Voce where the notification switches are hidden (C23.7). Here, not in
+   * `common`, so the first script does not carry it: Voce loads this area already.
+   */
+  'you.profile.hint.noNotifications': 'Verificações e aparência',
 } as const

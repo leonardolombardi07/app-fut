@@ -7,6 +7,7 @@ import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useNow } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
+import { bookingsShown } from '@/lib/unfinished'
 import { Section } from '../../../-shared/screen'
 import { type Agenda } from '../-shared/use-agenda'
 
@@ -34,7 +35,8 @@ export function Today({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
     const purpose = item.kind === 'booking' ? item.booking.purpose : undefined
     return (
       (purpose?.kind === 'other' ? purpose.note : undefined) ??
-      intl.formatMessage({ id: 'venue.block.hold' })
+      /* With bookings hidden, a court a stored booking holds is still taken: said without naming the booking. */
+      intl.formatMessage({ id: bookingsShown ? 'venue.block.hold' : 'venue.block.taken' })
     )
   }
 
@@ -66,15 +68,18 @@ export function Today({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
     <Section
       title={intl.formatMessage({ id: 'venue.today' })}
       action={
-        <Link
-          to="/app/campo/$venueId/agenda"
-          params={{ venueId: venue.id }}
-          className={buttonClass({ variant: 'ghost', size: 'sm' })}
-          data-testid="today-agenda"
-        >
-          <FormattedMessage id="venue.today.agenda" />
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </Link>
+        /* The agenda is the bookings area's. */
+        bookingsShown ? (
+          <Link
+            to="/app/campo/$venueId/agenda"
+            params={{ venueId: venue.id }}
+            className={buttonClass({ variant: 'ghost', size: 'sm' })}
+            data-testid="today-agenda"
+          >
+            <FormattedMessage id="venue.today.agenda" />
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Link>
+        ) : undefined
       }
     >
       <Card className="py-1">
@@ -87,7 +92,13 @@ export function Today({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
                 {own.length === 0 ? (
                   <Badge tone={loose.length === 0 ? 'positive' : 'neutral'}>
                     <FormattedMessage
-                      id={loose.length === 0 ? 'venue.today.free' : 'venue.today.unbooked'}
+                      id={
+                        loose.length === 0
+                          ? 'venue.today.free'
+                          : bookingsShown
+                            ? 'venue.today.unbooked'
+                            : 'venue.today.maybe'
+                      }
                     />
                   </Badge>
                 ) : (

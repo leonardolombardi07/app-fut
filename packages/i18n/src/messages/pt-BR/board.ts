@@ -243,6 +243,8 @@ export const board = {
   'profile.trust.title': 'Confiança',
   'profile.trust.phone': 'Celular confirmado',
   'profile.trust.identity': 'Identidade verificada',
+  /** Where sign-in is real (email or Google): the phone signal is the account. */
+  'profile.trust.account': 'Conta confirmada',
   'profile.trust.vouched': 'Indicado por alguém do grupo',
   'profile.trust.yes': 'Sim',
   'profile.trust.no': 'Ainda não',

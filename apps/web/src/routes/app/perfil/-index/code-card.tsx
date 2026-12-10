@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { setPlayerCode, useToday } from '@/lib/data'
+import { prototypeEnabled, setPlayerCode, useToday } from '@/lib/data'
 import { Section } from '../../-shared/screen'
 
 /**
@@ -49,7 +49,9 @@ export function CodeCard({
       <Card className="flex flex-wrap items-center gap-3" data-testid="me-code">
         {player.account.kind !== 'claimed' ? (
           <p className="text-sm text-text-muted">
-            <FormattedMessage id="me.code.needsAccount" />
+            <FormattedMessage
+              id={prototypeEnabled ? 'me.code.needsAccount' : 'me.code.needsAccount.signIn'}
+            />
           </p>
         ) : shown === undefined ? (
           <>

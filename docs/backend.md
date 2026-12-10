@@ -853,6 +853,7 @@ its own app (built before 7).
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
+| `VITE_SHOW_NOTIFICATIONS`, `VITE_SHOW_IDENTITY`, `VITE_SHOW_BOOKINGS` | web build | Unfinished areas (C23.7, `apps/web/src/lib/unfinished.ts`): the profile's notification switches and the caixa's reminder; identity verification; court bookings and a venue's agenda. `1` = shown, `0` = hidden, unset = shown in the prototype and hidden with `VITE_PROTOTYPE=0`. Hidden, an area is absent for every group and its screens answer not-found. Shown on the real API, only the screens come back: nothing sends notifications, checks documents or takes a payment. `pnpm local` passes on whatever the shell has set. |
 | `VITE_SENTRY_DSN` | web build | The `app-fut-web` project's DSN: the browser's errors go to Sentry (`docs/operations.md`, "Errors to Sentry"). Unset = no SDK in the build and nothing sent. Read only by a production build on the real API; `pnpm dev` and `pnpm local` never report. Not a secret. |
 | `SENTRY_DSN` | API | The `app-fut-api` project's DSN: 5xx answers and the errors behind them go to Sentry. Unset = nothing loaded or sent. A development build (`pnpm local`) never reports. Not a secret. |
 | `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV`, `VERCEL` | builds and the API, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`); `VERCEL=1` lets `caller.ts` believe Vercel's `x-real-ip`. Off Vercel the commit comes from `git`. |
@@ -954,7 +955,7 @@ for minors is confirmed.
 PGlite folder (`apps/api/.data`), starts the API on 3301, seeds the sample data the first time
 and prints the organizer's claim link, opens a small window that shows the sign-in links the
 API "emails", and starts the web app on http://localhost:3300 with `API_URL` and
-`VITE_PROTOTYPE=0`. `-Scope` runs it with `READ_SCOPE=on`, `-Reset` throws the local data away
+`VITE_PROTOTYPE=0` (so the unfinished areas are hidden; set `VITE_SHOW_*` in the shell first to see one). `-Scope` runs it with `READ_SCOPE=on`, `-Reset` throws the local data away
 first, `-As <playerId>` prints a link that makes you that player. Ctrl+C stops everything.
 Sign-in there is by the emailed link, read from that window; there is no Google button unless
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set and the Google client lists that port's

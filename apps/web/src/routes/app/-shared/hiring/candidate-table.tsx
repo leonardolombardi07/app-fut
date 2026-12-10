@@ -12,10 +12,11 @@ import { Check, X } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { useContacts } from '@/lib/data'
+import { prototypeEnabled, useContacts } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
+import { identityShown } from '@/lib/unfinished'
 import { ApplicantActions } from './applicant-actions'
 import { ContactLinks } from './contact-links'
 import { PlayerAvatar } from '../player-avatar'
@@ -93,14 +94,21 @@ export function CandidateTable({
     },
     {
       id: 'phone',
-      label: intl.formatMessage({ id: 'discover.card.phone' }),
+      label: intl.formatMessage({
+        /* Where sign-in is real, what was confirmed is the account, not a phone. */
+        id: prototypeEnabled ? 'discover.card.phone' : 'discover.card.account',
+      }),
       cell: (person) => <YesNo ok={person.card.phone} />,
     },
-    {
-      id: 'identity',
-      label: intl.formatMessage({ id: 'discover.card.identity' }),
-      cell: (person) => <YesNo ok={person.card.identity} />,
-    },
+    ...(identityShown
+      ? [
+          {
+            id: 'identity',
+            label: intl.formatMessage({ id: 'discover.card.identity' }),
+            cell: (person: Candidate) => <YesNo ok={person.card.identity} />,
+          },
+        ]
+      : []),
     {
       id: 'vouches',
       label: intl.formatMessage({ id: 'discover.compare.vouches' }),

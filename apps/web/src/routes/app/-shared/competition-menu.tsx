@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { deleteCompetition, useLedger } from '@/lib/data'
+import { bookingsShown } from '@/lib/unfinished'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
 export function CompetitionMenu({
@@ -89,7 +90,10 @@ export function DeleteCompetition({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'delete.competition.title' }, { name: competition.name })}
-      description={intl.formatMessage({ id: 'delete.competition.description' })}
+      description={intl.formatMessage(
+        { id: 'delete.competition.description' },
+        { bookings: String(bookingsShown) },
+      )}
       blocked={blocked}
       confirm={intl.formatMessage({ id: 'delete.competition.action' })}
       testId="competition-delete-dialog"
