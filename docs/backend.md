@@ -467,7 +467,7 @@ person) and `createVenue` and `requestBooking` (a venue).
     `venueChanges`, `clubs`, `venueMedia`) and `bookings`, as before, because the agenda needs
     other groups' rows; `openCalls` only their groups' (C21.21: a call holds every applicant's
     id), a call of another group reaching them only by query, with their own answer alone
-    (`myCalls` for their agenda and to-do, `discoverFeed`, `keeperJob`); `availabilities` only their own, or all
+    (`myCalls` for their agenda and to-do, `discoverFeed`, `keeperJob`); a person's own days in a group they are not in (left, or played as a guest or hired goalkeeper) only by query (`careerOutside`, their own lines alone); `availabilities` only their own, or all
     if they may manage calls somewhere; `groupInvitations` their own, or their group's if they
     manage its roster; a file only if they see its row;
   - an **open championship or league** (no group: scope `k:<competition>` or `s:<series>`) is
