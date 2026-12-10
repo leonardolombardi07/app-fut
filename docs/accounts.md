@@ -15,8 +15,9 @@ Every service is on the owner's personal account (one personal Google address), 
 | Resend | Sign-in email; previews only, no domain yet | `RESEND_API_KEY`, `EMAIL_FROM` in `app-fut-api` (Preview) |
 | OpenFreeMap, Nominatim | Map tiles, place search | None (no account) |
 
-Not created yet: AWS (C22.4, C23.4, C23.5) and Sentry (C23.8). Create them directly under
-the project email below, not the personal one. No domain yet.
+Not created yet: AWS (C22.4, C23.4, C23.5) and Sentry (C23.8). The owner, 2026-12-10: both
+are created under the same personal address as the rest; their email is changed with the
+others when the move below happens. No domain yet.
 
 Recovery today: the personal Google account and its MFA.
 
@@ -29,9 +30,9 @@ Decided (2026-12-10) to do later, not now.
   with email and password, not social login.
 - Where a service has organizations, the project email owns it and the personal account is a
   member.
-- First: create AWS (root MFA, IAM user `app-fut-deploy` with no console access) and Sentry
-  (projects `app-fut-web`, `app-fut-api`) under it. These moves cannot break a release:
-  Google Cloud (add an owner, change the support email) and Resend.
+- First, the moves that cannot break a release: AWS (change the root email) and Sentry
+  (change the email, or invite the project email as owner), Google Cloud (add an owner,
+  change the support email) and Resend.
 - After a release is out, and one at a time: GitHub, Vercel, Neon. Check each afterwards with
   a workflow run on a branch or a preview, never a push to `main`.
 
