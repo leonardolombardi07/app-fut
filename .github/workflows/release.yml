@@ -86,6 +86,9 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm exec turbo run build typecheck
+      # The money and trust tests (AGENTS.md), before anything is migrated or
+      # deployed: a release that breaks one stops here. No secret: they need none.
+      - run: pnpm test:money-trust
 
       - name: What production runs now
         id: base

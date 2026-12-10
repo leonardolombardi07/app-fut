@@ -1,0 +1,256 @@
+import { resourceNames, type CommandName, type QueryName } from '@repo/domain'
+import { expect } from 'vitest'
+import { createMockBackend, type ApiResponse } from '../src/backend'
+import { createDb } from '../src/db'
+import { Seed } from '../src/seed'
+
+/*
+ * A small world of its own for the money and trust suite: one group with
+ * every kind of member, another group beside it, one pelada being played and
+ * one ahead. Written by hand, not taken from `createSeed`, so a change to the
+ * prototype's scenario never moves these tests. The clock is fixed and ids
+ * are counted, so a run is the same every time.
+ */
+
+export const start = '2026-12-10T23:30:00.000Z'
+
+export const ids = {
+  group: 'group-1',
+  otherGroup: 'group-2',
+  venue: 'venue-1',
+  /** Being played: who was there pays the court. */
+  live: 'session-live',
+  /** Ahead, free, with nobody answered yet. */
+  ahead: 'session-ahead',
+  otherLive: 'session-other',
+} as const
+
+/** Who is who in `ids.group`, by how they stand and how they pay. */
+export const people = {
+  admin: 'p-admin',
+  /** A member whose billing nobody set: pays the court like anyone not left out. */
+  member: 'p-member',
+  monthly: 'p-monthly',
+  hired: 'p-hired',
+  dropIn: 'p-drop-in',
+  /** Marked a guest; an unclaimed profile, as someone who came by a link. */
+  guest: 'p-guest',
+  /** A minor until 2027-03-01, a member. */
+  teen: 'p-teen',
+  /** In the app, in no group of ours. */
+  outsider: 'p-outsider',
+  /** The organizer of `ids.otherGroup`, and nothing in ours. */
+  otherAdmin: 'p-other-admin',
+} as const
+export type Person = keyof typeof people
+
+const joinedAt = '2026-01-01T12:00:00.000Z'
+
+function player(id: string, firstName: string, more: object = {}) {
+  return {
+    id,
+    firstName,
+    account: { kind: 'claimed', identityVerified: false },
+    ageBand: 'adult',
+    ...more,
+  }
+}
+
+function membership(playerId: string, role: string, billing: string, groupId: string = ids.group) {
+  return {
+    id: `m-${playerId}-${groupId}`,
+    groupId,
+    playerId,
+    role,
+    billing,
+    attributes: {},
+    joinedAt,
+  }
+}
+
+function group(id: string, name: string) {
+  return {
+    id,
+    name,
+    slots: [{ id: `slot-${id}`, weekday: 4, startTime: '20:00', venueId: ids.venue }],
+    monthlyFee: 12000,
+    dropInFee: 2500,
+    entryPolicy: { kind: 'open' },
+    ledger: { recording: 'organizers', visibility: 'spending' },
+    createdAt: joinedAt,
+  }
+}
+
+function session(id: string, groupId: string, more: object) {
+  return {
+    id,
+    groupId,
+    venueId: ids.venue,
+    startsAt: '2026-12-10T22:00:00.000Z',
+    playersPerTeam: 5,
+    matchMinutes: 10,
+    ...more,
+  }
+}
+
+/** Answered "in" a minute apart, in this order: the seventh waits for a place. */
+function answers(sessionId: string, inOrder: readonly string[], absent: readonly string[]) {
+  return inOrder.map((playerId, index) => ({
+    id: `a-${sessionId}-${playerId}`,
+    sessionId,
+    playerId,
+    answer: 'in',
+    answeredAt: `2026-12-09T12:${String(index).padStart(2, '0')}:00.000Z`,
+    present: absent.includes(playerId) ? false : null,
+  }))
+}
+
+function world(): Seed {
+  const empty = Object.fromEntries(resourceNames.map((name) => [name, []]))
+  const input: Record<string, unknown[]> = {
+    players: [
+      player(people.admin, 'Ada'),
+      player(people.member, 'Bruno'),
+      player(people.monthly, 'Caio'),
+      player(people.hired, 'Davi', { position: 'goalkeeper' }),
+      player(people.dropIn, 'Edu'),
+      player(people.guest, 'Fabio', { account: { kind: 'guest' } }),
+      player(people.teen, 'Gui', { ageBand: 'teen', adultFrom: '2027-03-01' }),
+      player(people.outsider, 'Hugo'),
+      player(people.otherAdmin, 'Iara'),
+    ],
+    groups: [group(ids.group, 'Quinta'), group(ids.otherGroup, 'Domingo')],
+    memberships: [
+      membership(people.admin, 'admin', 'unset'),
+      membership(people.member, 'member', 'unset'),
+      membership(people.monthly, 'member', 'monthly'),
+      membership(people.hired, 'member', 'hired'),
+      membership(people.dropIn, 'member', 'dropIn'),
+      membership(people.guest, 'guest', 'unset'),
+      membership(people.teen, 'member', 'unset'),
+      membership(people.otherAdmin, 'admin', 'unset', ids.otherGroup),
+    ],
+    sessions: [
+      session(ids.live, ids.group, { status: 'live', capacity: 6, courtCost: 12000 }),
+      session(ids.ahead, ids.group, {
+        status: 'scheduled',
+        startsAt: '2026-12-17T22:00:00.000Z',
+        courtCost: 0,
+      }),
+      session(ids.otherLive, ids.otherGroup, { status: 'live', courtCost: 8000 }),
+    ],
+    attendances: [
+      /* The admin answered but did not come; the teen is seventh and waits. */
+      ...answers(
+        ids.live,
+        [
+          people.member,
+          people.monthly,
+          people.hired,
+          people.dropIn,
+          people.guest,
+          people.admin,
+          people.teen,
+        ],
+        [people.admin],
+      ),
+      ...answers(ids.otherLive, [people.otherAdmin], []),
+    ],
+  }
+  return Seed.parse({ ...empty, ...input })
+}
+
+type Refusal = { status: number; code: string }
+
+/** The backend over a fresh copy of the world, with a clock the test moves. */
+export function harness(options: { simulatedChecks?: boolean } = {}) {
+  let clock = Date.parse(start)
+  let minted = 0
+  let sent = 0
+  const db = createDb({ seed: world })
+  const backend = createMockBackend({
+    db,
+    now: () => new Date(clock),
+    newId: () => `minted-${String(++minted)}`,
+    simulatedChecks: options.simulatedChecks === true,
+  })
+
+  /** Every table, as text: what "wrote nothing" compares. */
+  function snapshot(): string {
+    return JSON.stringify(resourceNames.map((name) => [name, db.rows(name)]))
+  }
+
+  function nextCommandId(): string {
+    return `command-${String(++sent)}`
+  }
+
+  function send(
+    name: CommandName,
+    input: object,
+    as: Person | null,
+    commandId: string = nextCommandId(),
+  ): ApiResponse {
+    return backend.execute(name, { commandId, input }, as === null ? null : people[as])
+  }
+
+  /** Send and expect it done. */
+  function ok(name: CommandName, input: object, as: Person | null, commandId?: string): void {
+    const response = send(name, input, as, commandId)
+    expect(response, `${name} as ${String(as)}`).toEqual({ status: 204 })
+  }
+
+  /**
+   * Send and expect it refused with `code`, having written nothing, and its
+   * command id not spent: sent again once allowed, it must still run.
+   */
+  function refused(name: CommandName, input: object, as: Person | null, code: string): void {
+    const before = snapshot()
+    const commandId = nextCommandId()
+    const response = send(name, input, as, commandId)
+    const answer: Refusal = {
+      status: response.status,
+      code: 'body' in response && 'error' in response.body ? response.body.error.code : '',
+    }
+    expect(answer, `${name} as ${String(as)}`).toMatchObject({ code })
+    expect(snapshot(), `${name} as ${String(as)} wrote something`).toBe(before)
+    expect(db.wasProcessed(commandId)).toBe(false)
+  }
+
+  function query(name: QueryName, input: object, as: Person | null) {
+    return backend.query(name, input, as === null ? null : people[as])
+  }
+
+  return {
+    db,
+    send,
+    ok,
+    refused,
+    query,
+    snapshot,
+    /** Move the clock to an instant. */
+    at(instant: string) {
+      clock = Date.parse(instant)
+    },
+    ledger: () => db.rows('ledger'),
+    player: (who: Person) => db.get('players', people[who]),
+  }
+}
+
+export type Harness = ReturnType<typeof harness>
+
+/**
+ * Run `act`, then check the ledger only grew: every row there before is still
+ * there, exactly as it was (architecture.md section 5: money rows are never
+ * edited). Returns the rows `act` added.
+ */
+export function appendsOnly(world: Harness, act: () => void) {
+  const before = new Map(world.ledger().map((row) => [row.id, JSON.stringify(row)]))
+  act()
+  const after = world.ledger()
+  for (const [id, row] of before) {
+    expect(JSON.stringify(after.find((entry) => entry.id === id)), `ledger row ${id} changed`).toBe(
+      row,
+    )
+  }
+  return after.filter((row) => !before.has(row.id))
+}

@@ -120,7 +120,8 @@ export default tseslint.config(
       '**/.vercel/**',
       '**/dist/**',
       '**/routeTree.gen.ts',
-      // Tests are parked while prototyping (AGENTS.md): not linted or type-checked.
+      // Parked tests (AGENTS.md): not linted or type-checked. The money and trust
+      // suite, `money-trust/*.spec.ts` in domain and mocks, is linted like code.
       '**/*.test.ts',
     ],
   },
