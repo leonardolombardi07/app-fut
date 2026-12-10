@@ -475,7 +475,8 @@ person) and `createVenue` and `requestBooking` (a venue).
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
     only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
     to its owner only, ballots, the caixa's `visibility`, booking prices and notes, call
-    applications. Each is a rule on a row already visible, added in `scope.ts`.
+    applications, and team drafts only to whoever may operate the board (C21.22: today every
+    member of the group reads them). Each is a rule on a row already visible, added in `scope.ts`.
 
 ### Moving the data, and going back
 
@@ -916,19 +917,6 @@ about 170 ms on `rows` (6 statements) and 240 ms on `typed` (10; next to the dat
 extra cost about 4 ms). Twenty writes at once across two groups are faster on `typed`, in one
 group slower. A cold instance loaded about 60,000 rows in about 3 s, and no request was refused
 meanwhile. The API bundle is about 13 MB.
-
-### Open, and not in the roadmap
-
-- The server ignores `?w=` on a photo; a visitor's `players` include whoever the championship's
-  rows name (names only).
-- A command that timed out on the client (20 s) shows no code.
-- A pelada's address belongs to one day, so a weekly pelada needs a new one each week.
-- The visitor's championship page reads the whitelisted lists, not the `championship` query
-  (one whitelist: a follow-up).
-- Bot protection on asking for a sign-in link (a challenge vendor is the owner's choice); a
-  minor turning 18 stays `teen`; `store_sessions` is no longer used and stays until its own
-  migration (the export still carries it).
-- The field-level read rules and loading per scope ("Typed store", "Reading").
 
 ### For the owner to confirm (OAuth for agents)
 
