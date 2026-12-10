@@ -23,8 +23,9 @@ the others when the move below happens):
 | AWS, account "App Fut" (paid plan, billed in BRL by Amazon AWS Servicos Brasil, root MFA, a zero-spend budget alert) | Files (C23.4), the nightly export (C23.5), the signals trial (C22.4); nothing created in it yet | IAM user `app-fut-deploy` (no console; S3 and AppSync, to be narrowed); its key is in the owner's AWS CLI profile `app-fut` on this machine, region sa-east-1, not yet in GitHub or Vercel |
 | Sentry, organization `app-fut` (Developer plan, data in the US, GitHub linked to the repository only) | Errors and the uptime check (C23.8); no SDK installed yet | Projects `app-fut-web` and `app-fut-api`; their DSNs are not secret and are in the backlog row C23.8 |
 
-To confirm with the owner: whether AWS's tax registration is their CPF or their company's
-CNPJ (the card is personal). No domain yet.
+AWS is registered to the owner as a person (their CPF, a personal card), not to their company,
+since 2026-12-10; it moves to the company when the app launches or charges money. Whoever
+/privacidade names as controller is the same owner. No domain yet.
 
 Recovery today: the personal Google account and its MFA.
 
