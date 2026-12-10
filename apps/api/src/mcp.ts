@@ -132,6 +132,8 @@ const nextStep: Record<ApiError['error']['code'], string> = {
     'The person may not do this (usually an organizer action, or a confirmation is missing): tell them, do not retry as is.',
   notFound: 'Check the id: who_am_i, group_overview and search give the ids the person can reach.',
   conflict: 'The data moved on: read it again with a query, then decide whether to retry.',
+  simulated:
+    'This check is not available yet (no provider is connected): tell the person, do not retry. A payment to the pot is recorded by an organizer.',
 }
 
 function ok(result: unknown): CallToolResult {

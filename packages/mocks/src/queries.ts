@@ -1502,6 +1502,7 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409> = {
   forbidden: 403,
   notFound: 404,
   conflict: 409,
+  simulated: 403,
 }
 
 function refusal(code: ApiErrorCode, message: string): QueryResponse {

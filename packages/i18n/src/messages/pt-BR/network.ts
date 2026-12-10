@@ -402,6 +402,11 @@ export const network = {
   'me.verify.identity.hint':
     'Documento e selfie, conferidos por um parceiro. Guardamos só o resultado, nunca o documento. Ninguém paga para ser verificado.',
   'me.verify.identity.simulate': 'Protótipo: simular verificação aprovada',
+  /** Where no partner checks documents yet: the row stays, saying so. */
+  'me.verify.identity.unavailable': 'Em breve',
+  /** Where sign-in is real (email or Google): what was confirmed is the account, not a phone. */
+  'me.verify.account': 'Conta',
+  'me.verify.account.done': 'Confirmada',
   'me.notifications.title': 'Avisos',
   'me.notifications.push': 'Notificações do app',
   'me.notifications.push.hint': 'Confirmações, vaga liberada, placar',

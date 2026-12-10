@@ -51,6 +51,21 @@
  *   node scripts/backend.mjs move --back              serve from store_rows again (only while it is
  *                                                     kept current: this release)
  *
+ * The checks the prototype only pretends to make (C23.6: refused by the real API since then):
+ *
+ *   node scripts/backend.mjs simulated                what they already wrote, reading only:
+ *       [--file <export>]                             players marked identity-verified, and Pix
+ *                                                     payments to the pot recorded by their own payer
+ *                                                     (the identity flag is cleared by the release's
+ *                                                     row upgrade, 20261210_identity_unverified);
+ *                                                     with --file, counted in an export instead,
+ *                                                     with no site or token
+ *   node scripts/backend.mjs reverse-pix <entryId> --as <playerId> [--apply]
+ *                                                     reverse one such payment as that organizer of
+ *                                                     its group: a new reversal row, the payment stays
+ *                                                     in the log; without --apply it only says what it
+ *                                                     would do
+ *
  * Finding out what happened (docs/operations.md):
  *
  *   node scripts/backend.mjs find <code>              everything about one request: the code a
@@ -78,7 +93,7 @@ import { URL, URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back'])
+const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back', 'apply'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -110,13 +125,18 @@ const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | page | setup | person <first> [last] | people | link <playerId> | seed
   export [--out <file>] | import <file> | upgrades | epoch | store | verify | move [--back]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
+  simulated [--file <export>] | reverse-pix <entryId> --as <playerId> [--apply]
   find <code> | commands [filters] | events [filters]
 Filters: --around <time> [--window <min>] | --since <time> --until <time>, --person <name|id>,
   --name <command>, --command <commandId>, --request <code>, --kind <kind>, --limit <n>, --json`
 
+/* Counting in an export file reads the file alone: no site, no token. */
+const offline = action === 'simulated' && typeof options.get('file') === 'string'
+
 if (action === undefined) stop(usage)
-if (site === '') stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
-if (token === '' && action !== 'health' && action !== 'page') {
+if (site === '' && !offline)
+  stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
+if (token === '' && action !== 'health' && action !== 'page' && !offline) {
   stop('Set ADMIN_TOKEN to the token the server was started with')
 }
 
@@ -409,6 +429,62 @@ async function* recordsOf(file) {
   const lines = createInterface({ input: createReadStream(file), crlfDelay: Infinity })
   for await (const line of lines) {
     if (line.trim() !== '') yield JSON.parse(line)
+  }
+}
+
+/**
+ * What the simulated checks wrote, counted in an export file as `GET
+ * simulated` counts it in the store (`apps/api/src/simulated.ts`): for the
+ * day the release that refuses them ships, whose row upgrade clears the
+ * identity flags, and on a build that does not have that path yet.
+ */
+async function simulatedInFile(file) {
+  const rows = { players: [], ledger: [], groups: [], memberships: [] }
+  for await (const record of recordsOf(file)) {
+    if (record.type === 'row' && record.resource in rows) {
+      rows[record.resource].push(JSON.parse(record.data))
+    }
+  }
+  const names = new Map(rows.players.map((player) => [player.id, player]))
+  function nameOf(id) {
+    const player = names.get(id)
+    return player === undefined ? id : (player.nickname ?? fullName(player))
+  }
+  const groups = new Map(rows.groups.map((group) => [group.id, group.name]))
+  const superseded = new Set()
+  for (const entry of rows.ledger) {
+    if (entry.kind === 'reversal') superseded.add(entry.reversesId)
+    if ((entry.kind === 'expense' || entry.kind === 'payment') && entry.replacesId !== undefined) {
+      superseded.add(entry.replacesId)
+    }
+  }
+  return {
+    identity: rows.players
+      .filter((player) => player.account?.kind === 'claimed' && player.account.identityVerified)
+      .map((player) => ({ playerId: player.id, name: nameOf(player.id) })),
+    payments: rows.ledger
+      .filter(
+        (entry) =>
+          entry.kind === 'payment' &&
+          entry.to === 'pot' &&
+          entry.method === 'pix' &&
+          entry.from === entry.recordedBy,
+      )
+      .map((entry) => ({
+        entryId: entry.id,
+        groupId: entry.groupId,
+        group: groups.get(entry.groupId) ?? entry.groupId,
+        payerId: entry.from,
+        payer: nameOf(entry.from),
+        amount: entry.amount,
+        at: entry.at,
+        settles: entry.settles ?? null,
+        payerIsOrganizer: rows.memberships.some(
+          (row) =>
+            row.groupId === entry.groupId && row.playerId === entry.from && row.role === 'admin',
+        ),
+        superseded: superseded.has(entry.id),
+      })),
   }
 }
 
@@ -763,6 +839,43 @@ if (action === 'health') {
       process.exitCode = 1
     } else stop(`Not moved: ${answer.reason} (an import is loading, or the store is not set up).`)
   }
+} else if (action === 'simulated') {
+  const answer = offline
+    ? await simulatedInFile(options.get('file'))
+    : await call('GET', 'simulated')
+  if (asJson) console.log(JSON.stringify(answer, null, 2))
+  else {
+    console.log(`Identity marked verified: ${String(answer.identity.length)}`)
+    for (const person of answer.identity) console.log(`  ${person.playerId}  ${person.name}`)
+    const open = answer.payments.filter((payment) => !payment.superseded)
+    console.log(
+      `Pix to the pot recorded by its own payer: ${String(answer.payments.length)} (${String(open.length)} still counting)`,
+    )
+    for (const payment of answer.payments) {
+      const reais = (payment.amount / 100).toFixed(2)
+      const notes = [
+        payment.superseded ? 'already reversed or replaced' : '',
+        payment.payerIsOrganizer ? 'payer is an organizer' : '',
+        payment.settles === null ? '' : `settles ${payment.settles}`,
+      ].filter((note) => note !== '')
+      console.log(
+        `  ${payment.entryId}  ${localTime(payment.at)}  R$ ${reais}  ${payment.payer} -> ${payment.group}${notes.length > 0 ? `  (${notes.join('; ')})` : ''}`,
+      )
+    }
+  }
+} else if (action === 'reverse-pix') {
+  const [entryId] = rest
+  const as = options.get('as')
+  if (entryId === undefined || typeof as !== 'string') {
+    stop('reverse-pix needs an entry id (see: simulated) and --as <playerId of an organizer>')
+  }
+  const apply = options.get('apply') === true
+  const answer = await call('POST', 'simulated/reverse', { entryId, as, dry: !apply })
+  const what = `R$ ${(answer.amount / 100).toFixed(2)} from ${answer.payer} in ${answer.group}, recorded as ${answer.as}`
+  if (!apply) console.log(`Would reverse ${answer.entryId}: ${what}. Run again with --apply.`)
+  else if (answer.done)
+    console.log(`Reversed ${answer.entryId} with ${answer.reversalId}: ${what}.`)
+  else stop(`Refused (${String(answer.status)}): ${JSON.stringify(answer.refusal)}`)
 } else if (action === 'import') {
   await importAction(rest[0])
 } else if (action === 'replay') {

@@ -13,6 +13,7 @@ import {
   claimProfile,
   DataGate,
   joinByInvite,
+  prototypeEnabled,
   useInviteView,
   useVenues,
 } from '@/lib/data'
@@ -168,7 +169,12 @@ function OpenInvite({
   const validPhone = phone.replace(/\D/g, '').length >= 10
 
   const venue = venues.find((row) => row.id === session.venueId)
-  const needsPhone = view.requires !== 'nothing' && phoneStep !== 'verified'
+  /*
+   * Only the prototype has a phone step. On the real API no code is sent: a
+   * visitor without a session is sent to sign in before this page reads
+   * anything (`sessionLost`), and the account is what the invite asks for.
+   */
+  const needsPhone = prototypeEnabled && view.requires !== 'nothing' && phoneStep !== 'verified'
   const validName = name.trim().length >= 1
   const full = session.capacity !== undefined && session.confirmed >= session.capacity
   /*
@@ -202,7 +208,8 @@ function OpenInvite({
       goalkeeper,
       answer,
       sessionId: session.sessionId,
-      phoneConfirmed: view.requires !== 'nothing',
+      /* Only the prototype's phone step is a confirmation, and only it trusts this. */
+      phoneConfirmed: prototypeEnabled && view.requires !== 'nothing',
     }).then((playerId) => {
       if (playerId === undefined) return
       rememberJoined({
@@ -325,7 +332,8 @@ function OpenInvite({
               <FormattedMessage id="session.answer.change.out" />
             )}
           </Button>
-          {joined.guest ? (
+          {/* A link guest's claim: only the prototype has link guests, the real API joins with a session. */}
+          {joined.guest && prototypeEnabled ? (
             <Card className="mt-2 flex flex-col gap-2">
               <p className="font-semibold">
                 <FormattedMessage id="invite.done.claim" />

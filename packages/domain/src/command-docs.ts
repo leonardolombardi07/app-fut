@@ -218,7 +218,7 @@ export const commandDocs = {
   },
   joinByInvite: {
     description:
-      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, or it asks for a phone not confirmed. New ids: playerId, membershipId, attendanceId.",
+      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, or it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId.",
     trust: true,
   },
   createSession: {
@@ -445,7 +445,7 @@ export const commandDocs = {
   },
   registerPayment: {
     description:
-      'Records a payment to or from the pot or between two players in the ledger (caixa); it only records, no money moves. Use settles to mark a charge paid, replacesId to edit a payment. Organizers; a member when the group lets members record, only their own payments to another player. New ids: entryId.',
+      'Records a payment to or from the pot or between two players in the ledger (caixa); it only records, no money moves. Use settles to mark a charge paid, replacesId to edit a payment. Organizers; a member when the group lets members record, only their own payments to another player. A player confirming their own Pix to the pot is simulated: the real API refuses it (code simulated); an organizer records what reached the pot. New ids: entryId.',
     money: true,
     undoneBy: 'reverseEntry',
   },
@@ -526,7 +526,7 @@ export const commandDocs = {
   },
   verifyIdentity: {
     description:
-      "Marks the signed-in player's own profile as claimed with identity verified, recording only the result of the check, never the document. The player themself only.",
+      "Marks the signed-in player's own profile as claimed with identity verified, recording only the result of the check, never the document. The player themself only. The check is simulated: the real API refuses it (code simulated) until a provider makes it.",
     trust: true,
   },
   openCall: {

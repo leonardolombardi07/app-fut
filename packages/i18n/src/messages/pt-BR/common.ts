@@ -13,6 +13,9 @@ export const common = {
   'failure.invalid': 'Confira os dados e tente de novo.',
   'failure.network': 'Sem conexão. Nada foi salvo; tente de novo.',
   'failure.unknown': 'Não deu certo. Tente de novo.',
+  /** A check only a partner can make (identity, a Pix) that is not connected yet. */
+  'failure.simulated':
+    'Isso ainda não está disponível no app. Um pagamento ao caixa é registrado por quem organiza.',
   'failure.dismiss': 'Fechar aviso',
   /** Under a failure: the start of the request's id, for the person to read out to whoever helps. */
   'failure.reference': 'Código {code}',
