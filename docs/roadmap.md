@@ -4,7 +4,7 @@ What is open. Rules and their reasons live in [architecture.md](architecture.md)
 
 Build order (architecture.md section 2): the whole-product UI on web against mocks (done), the backend (in production since 2026-12-08), then the native app.
 
-The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coordinating session. History is in git (`git log -p -- docs/roadmap.md`; last full versions at commits `c6d6e62` and `252f6e8`).
+The open rows of the screen backlog are in [backlog.csv](backlog.csv), edited by the coordinating session. The 182 rows built in waves 10 to 21 left the file on 2026-12-09: `git show 64aae206:docs/backlog.csv`. This file's history is in git too (`git log -p -- docs/roadmap.md`).
 
 ## 1. What exists
 
@@ -33,10 +33,8 @@ The item-by-item screen backlog is [backlog.csv](backlog.csv), edited by the coo
     4. A signed-in non-member on a public championship page hears nothing live and sees changes on the next load, as a signed-out visitor does today (the data-loading plan).
     5. Answers about other groups (calls in Descobrir, a venue's agenda, an invite, a keeper's job) refresh only when the tab regains focus or after 30 seconds. Accepted as it is.
     6. On a public page every player reads as a guest adult; pull request 27 confines those rows to that page (C21.19 marks them at the source).
-- [ ] **Everyone in Fut Macacos shows as "Avulso"**: decided on 2026-12-08 that a player added to a group is a member, never a guest by default, and nobody is charged a drop-in price (the app charges nobody by itself today). Built in C20.4 (wave 20, round 2), in two releases because the row shape allows no new stored value in one ([architecture.md](architecture.md) section 20, "Members and how they pay"): the first (its pull request) makes every way in a member with billing not set, reads the stored `dropIn` as not set, so nobody shows as "Avulso" and nobody is charged a fee they were not marked for, and learns `unset` (row shape 4). Still open: the second release, which stores `unset` (`writes` 4), converts the stored `dropIn` rows with a row upgrade and offers marking someone drop-in again. The 26 guests imported from the old app stay guests (its organizer made them so).
-- [ ] **The court split leaves monthly members out** (decided 2026-12-08): built in C20.5, the same pull request as C20.4. Everyone present counts for an equal part; monthly members and a hired goalkeeper leave theirs to the pot; the wrap step lists who is left out and why. Not tested by the owner.
-- [ ] A group address that does not exist renders a blank page instead of "not found".
-- [ ] The sign-in page's description still mentions email with only Google offered.
+- [ ] **Members and how they pay, release two**: release one (in production) makes every way in a member with billing not set. Still open: storing `unset` (`writes` 4), converting the stored `dropIn` rows with a row upgrade, and offering to mark someone drop-in again ([architecture.md](architecture.md) section 20). The 26 guests imported from the old app stay guests.
+- [ ] The court split that leaves monthly members out is in production, not tested by the owner.
 
 Vercel's own preview of each branch (the prototype with the Macacos seed) is behind Vercel Authentication: read back on 2026-12-08, the web project protects every deployment but the production address.
 
@@ -46,7 +44,6 @@ The findings, with file and line, are in [research/audit-2026-12-09.md](research
 
 Pull request 10 (C20.4, C20.5), in this order:
 
-- [x] Merged alone and released on 2026-12-09 on the owner's word, with no export: it changes no stored row (the API learns to read a billing of `unset`), which the backend coordinator confirmed before the merge.
 - [ ] Its second release (branch `claude/w20-billing-unset-store`, not a pull request yet) stores `unset` and converts every stored `dropIn`: another export by hand right before it, since it is the first release that rewrites stored rows and history is 6 hours.
 - [ ] Open from it: whether the 26 Macacos guests become members (one more row upgrade).
 
@@ -78,33 +75,26 @@ To do, decided by the owner on 2026-12-09:
 - [ ] The legal consultation, a terms page, LGPD erasure.
 - [ ] Before a second group or open sign-up: **how the app loads data**, one plan for three questions (lists by scope or page instead of whole, where projections run, and the real-time vendor in place of the 1.5 second poll). It gets a session of its own, from the brief in [design/data-loading.md](design/data-loading.md). The vendor waits for that plan (decided 2026-12-09): what a signal names depends on how lists are cut.
 
-### Wave 20 (organized 2026-12-08, rows C20.1 to C20.11 in [backlog.csv](backlog.csv))
+### Built on local `main` and the `staging` branch, not released
 
-The open items above and below that an agent can build, each as one pull request with its preview; merging is the owner's word, since it releases.
+Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in this order, health confirmed after each contract one:
 
-- **Round 1** (started): the hub header on desktop (C20.1); a missing group address and the sign-in text (C20.2, C20.3).
-- **Round 2**: members instead of "Avulso" and the court split (C20.4, C20.5); the privacy policy page (C20.6); match day details (C20.9).
-- **Round 3**: scoped reads, then the Descobrir paging (C20.7, C20.8).
-- **Round 4**: adult at 18 (C20.10); the "?" sweep, last and alone (C20.11).
-- **One writer at a time on the contract** (`contract.ts`, the handlers, the generated client): C20.4, then C20.7, then C20.10. The first pull request with a migration is watched alone.
-- **Two sessions at once, about four open pull requests**: memory is the limit on this machine, and each pull request holds a Neon branch (4 of 10 in use).
-- **The owner's, no session**: the Neon Launch plan and the export bucket; an export by hand before C20.4 merges; reading the privacy text, then publishing the Google client; `READ_SCOPE=on` in production after C20.7; a sending domain for email.
+1. Scoped reads (C20.7): pull requests 25 (the invite page), 28 (a keeper's job), 27 (a public championship for a signed-in non-member), 29 (`leftAt`, release one).
+2. The Descobrir feed paged from the API (`claude/w20-feed-paging-27a611`), alone.
+3. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.
+4. Pull request 26, the backend coordinator's workflow change, on the owner's word.
 
-### Wave 21 (organized 2026-12-09, rows C21.1 to C21.13 in [backlog.csv](backlog.csv))
+While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
 
-Asked by the owner after testing wave 20 on its previews. One pull request per stream.
+### For the owner to confirm
 
-- **Round 1** (from `main`, touches nothing wave 20 has open): small fixes (C21.1 to C21.3: group versus pelada wording, the contact switch, a new championship's players); the shared stepped form (C21.4).
-- **Round 2** (after wave 20 is released, or stacked on its branches): group setup (C21.5, C21.6); the headers (C21.12, on pull request 6); the contract additions (C21.8, after pull request 10).
-- **Round 3**: adding and editing a player (C21.9, C21.10, shown to the owner at a first cut); creating a championship (C21.11).
-- **Round 4**: the championship settings sheet (C21.13); the group wording (C21.7, once the owner picks the names).
-- **The contract queue** is now C20.4, C21.8, C20.7, C20.10: one writer at a time.
-- **Open with the owner**: releasing wave 20 first (names for C21.7 decided 2026-12-09); the request about championships with several phases, which was cut short ("Regras" becomes read-only, decided 2026-12-09); the step names of C21.9.
-
-### Decided on 2026-12-08, not built
-
-- Explanations go behind a "?" in every sheet and section; only warnings (money, trust, what cannot be undone) stay visible. About 88 `description`s to move.
-- A minor becomes an adult at 18 without anyone acting: needs a private "adult from" date, since a minor's birth date is not kept.
+- The six losses under "Scoped reads" above, before `READ_SCOPE` is turned on.
+- How invite links and invite-only sign-up fit together (C21.15, blocked on it).
+- A minor gets an empty Descobrir feed (the backend coordinator's choice; before, the same feed as an adult without answering).
+- The "?" sweep left three definitions about money in sight (`ledger.cash.hint`, `ledger.scope.balancesHint`, `venue.rates.hint`), and three sections have a section "?" beside older per-row ones.
+- Every stepped flow hides the bottom nav on phones, not only the full-screen ones.
+- The rating scale: `neutralScore` is 74 (it changes the Nota of unrated players in live groups), the band edges, the name "Regua", last write wins with a warning.
+- Championships with several phases: the request was cut short ("Regras" is read-only meanwhile).
 
 ### Never tried (later, not now)
 
@@ -140,6 +130,7 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 - Venues: the flow by which a club claims a venue; moving a booking; paying for a booking; a booking's price as the pelada's court cost; picking a venue from Google Maps; search by distance; times in the venue's time zone.
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
+- The app checking ratings against results (who wins with whom) and suggesting a correction.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
 - LGPD erasure as an anonymisation command (not in the contract). Until then `/privacidade` says erasure is asked for by email and done by hand.
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
@@ -149,8 +140,8 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 ### Seen and left open (screens)
 
 - A championship game started with no date keeps none: lists and the schedule still show it undated or postponed (stats count it by its start). Dating it at the start needs `startMatch` to set `scheduledAt` in the handler, as `planMatches` refuses a date outside the championship's dates.
-- The icon sweep outside the navigation surfaces (backlog C15.3) was not done.
-- The Descobrir feed is neither windowed nor paged; it needs paging from the API before real volume.
+- The icon sweep outside the navigation surfaces was not done.
+- `/app/voce/estatisticas` has no defence tile.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.
 
 ### Waiting for a product decision
@@ -160,17 +151,9 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 ### Not exercised
 
 - At a real pelada: the rotation proposals and the one-handed board.
-- Most screens of waves 12 to 16 were looked at only at 360 and 1280 wide, and none with a side panel open.
 - Days whose teams change: the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once, who leaves and who comes in with a team waiting.
 - Match deciders: extra time, golden goal, entering a decider afterwards, the settings, a pelada's shoot-out, `/placar`, brackets.
-- Wave 12 to 14 flows: the place picker's map and court choice, the reservation return, toasts at each viewport, adding an existing person, the rotation settings with a draw and the win limit, the court cost, the group avatar, creating and using a team draft, pausing through extra time and on the TV scoreboard, the assist step, a team colour change during a match, the scroll kept between profile tabs, bulk edits from the Elenco list, creating a group to the end.
-- From wave 16: typing a colour, the lineup faces toggle, using a championship draft, rescheduling a postponed round, the dates control in the header, the dates sheet with games outside, closing the awards vote, the pin moving after an address suggestion, 768 and 1920 wide.
-- From wave 18, round 1 (merged 2026-12-08, opened only at 1280 wide, nothing clicked): the usual-day sheet and scheduling a pelada from a usual day, the court pickers with several courts, the format colours in each theme, the group about tabs on a phone, the three Rankings views and their default per width, "Todos os numeros" in Voce, the Mano a mano groups, the affinity paint mode and filters, the team weights sliders and the bulb in a team column, media filters and tagging by match, the bracket arrows with a knockout phase, the conflicts popover and its fixes, the championship header chips folding into "Mais".
-- From wave 18, round 2 batch A (merged 2026-12-08, opened at 1280 wide only): every sheet whose intro moved behind a "?", the data assistant badge, the look-alike warning, picking a professional and copying from a goalkeeper, the participants add in a championship form, Salvar and Descartar with the leave question, the full-screen editor on a phone and from the three sheets, the Ver mais fold.
-- From wave 18, round 2 batch B (merged 2026-12-08, opened only at about 1024 wide, nothing clicked): the create-group steps past the first, its summary sheet on a phone and what each step sends after createGroup; the shield in Saira Condensed at every width and its spacing on phones; the scroll staying put when opening a player's Afinidade and Caixa tabs (the virtual list now reserves its height at once); the position chip by tap, hover and inside larger tap targets, and lineup drops with its tooltip; the sidebar quick-link cards by hover, keyboard and hold; group, team and brand marks opening enlarged (no seed group or team has a picture) and nested-button warnings where a mark sits in a control; the group home tiles as a guest.
-- From wave 18, round 3 (merged 2026-12-08): the shell column as the scroller (C18.37) was not exercised at 1920 wide, with a drag near the top or bottom edge, or on the TV placar; the championship parity pass (C18.35) was opened only at about 1024 wide: "Ver inscritos" in the next steps, the format icons in a new championship and in a game's court picker, the auto-schedule windows taking each usual day's duration, lineups filling a player's other positions first, knockout round names in media.
-- From wave 19 (C19.1 to C19.4, merged 2026-12-08, opened only at about 1024 wide): seen were the "Partida acaba por gols" field in the group's Rodizio tab, the new defence numbers listed in Rankings and the attribute guide opening from a player's Atributos tab. Not exercised: a match reaching its goal limit (horn, notice, pulsing "Fim de jogo", undo), the per-match picker and chip, the TV placar and strip clock with a target, the full-screen "Quem fez" and assist steps and shoot-out kicks on a phone, the defence numbers in Tabela, Lideres, Mano a mano and Voce with and without lineups, the guide over the add-player drawer and the table sheet, the first-time offer card, the distribution aid under a moved slider. Known and open: an older web client calling setGroupRotation clears the goal limit; neutralScore was 70, below the typical band of 72 to 76, until C19.5 made it 74; the seeded ratings may not fit the new band; /app/voce/estatisticas has no defence tile.
-- From wave 19, C19.5 and C19.6 (merged and released 2026-12-08): the rating scale ("Regua de notas", docs/rating-editor.md) was opened at 1280 on the Macacos seed, nothing moved or saved by the coordinator; its session exercised it at 360, 768, 1280 and 1920 but not the conflict warning with a second organizer, touch-hold drag, the guide from inside it, dark theme, or its speed on a production build (a one-point step took 217 to 542 ms with 55 players on the dev server). Owner decisions open: neutralScore is now 74 (it changes the Nota of unrated players in live groups), the band edges, the name "Regua", last-write-wins with a warning. The rail header with the brand (C19.6) was seen open and closed at 1280; a touch tablet, the skeleton on reload and a person with no group were not.
+- Most screens of waves 12 to 19 were opened at one or two widths and little was clicked; the lists per wave are in this file at commit `64aae206`.
 
 ### Tooling
 
@@ -185,31 +168,9 @@ Asked by the owner after testing wave 20 on its previews. One pull request per s
 - **Server-side jobs**: which of fixtures due after a championship command, `finishedAt` stamping, vote closing, booking and court give-back on cancel and notices stay in the command's transaction and which move to the worker.
 - **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), which the API runs: move it into `@repo/domain` beside the contract, or restate it in the API.
 
-## 4. Performance measurements
+## 4. Performance
 
-The `AGENTS.md` "Performance" rules come from these, measured on a production build on one desktop (a phone is several times slower), 2026-12-03.
-
-- **First script**: every page preloaded 2.6 MB in 102 files; after making the root layout skip the data barrel, reading personas from `@repo/mocks/ids`, moving route search schemas into small files and declaring the packages free of side effects, 0.9 MB in 15. Messages loaded by area took it from 974 to 725 kB (305 to 232 kB gzipped; messages in it from 4,160 to 509).
-- **Data with the code**: `/app`'s loader starts every collection while the screen's chunks arrive: first data on a warm cache from about 2.8 s to 0.6 s.
-- **Formatting**: `@/lib/intl` caches compiled messages: a label with values from 16 to 0.4 microseconds.
-- **Insights once per group**: eight player panels over the statistics, insights 8 passes (25 ms) to 0, `groupStats` 8 passes (31 ms) to 1 (5 ms). Board and presence taps cause no pass.
-- **React Compiler**: renders per tap: board pin 450 to 114, player panel open 885 to 428, close 451 to 1. Tables stay out of the compiler.
-- **Progressive loading**: the shell at about 1.25 s instead of 1.5 on uneven reads, with a 300 ms grace.
-- **Sheets mount when opened**; a preloaded drawer appears in 129 ms instead of 421. Heavy features on demand: 200-570 kB less JavaScript on every `/app` screen (home 997 to 578 kB).
-- **Long lists windowed**: on a 25x seed they had reached 15,000-24,000 DOM nodes.
-- **Avatars fetch their size**: the roster loads 33 kB of photos instead of 362.
-- **Tabs never block input**: statistics tab switch input delay from 78-435 ms to 11-50 ms.
-- **Tried and taken back**, because measuring said no: one shared tooltip for the whole app (no change); tables rendering their first rows first (the total doubled: a table's cost is its header, toolbar and sheets).
-- **Left**: the roster's rows (54 rows of 45 elements, no single cost dominating; windowing needs a way to keep a focused input mounted); each live-query hook compiles its query on mount (about 5% of a heavy screen).
-
-Second pass, 2026-12-07, from production builds and Node benches over the seed (not yet profiled in a browser):
-
-- **First script** 738 to 716 kB (238 to 229 kB gzipped): route schemas no longer pull the ledger, venue and lineup modules.
-- **Shell**: eight labels moved to `nav-cards.ts`; 26 of 59 routes load 24 kB less.
-- **Sheets on demand**: the day's settings sheet, the recording sheets (loaded when idle), the ties and playstyle sheets: partidas 329 kB less, pelada home about 245 kB less, times and campo about 180 kB less.
-- **Projections**: the whole-history statistics pass skips pairs, trios and rivalries (49-60 ms to 12-15 ms at 10x the seed); a group's bonds are derived once and shared (12 ms per screen to 0.2 ms at 10x).
-- **Re-renders**: no live query per row in championship lists and the affinity list; typing in a search no longer re-renders the shell; the match clock re-renders only its digits and an idle one not at all.
-- **Left, unproven**: the jogadores tabs share one 173 kB chunk; `useView` draws list and table before measuring; `useLiveQuery` without a `queryKey`; Zod (about 98 kB) and the ICU parser in the first script.
+The rules are in `AGENTS.md`, "Performance". The measurements behind them (2026-12-03 and 2026-12-07) are in this file's history, at commit `64aae206`. Left open: the roster's rows (54 rows of 45 elements; windowing needs a way to keep a focused input mounted); each live-query hook compiles its query on mount; the jogadores tabs share one 173 kB chunk; Zod (about 98 kB) and the ICU parser are in the first script.
 
 ## 5. Native app
 
