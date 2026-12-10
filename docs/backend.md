@@ -4,7 +4,7 @@ The design of the real backend and what is decided. `docs/architecture.md` stays
 truth for the app; running it day to day is `docs/operations.md`; what is open is
 `docs/roadmap.md`. A session that changes the backend updates this file in the same commit. The
 package logs, review notes and measurements that used to be here are in git
-(`git log -p -- docs/backend.md`; the last long version is at commit `9a899ae9`).
+(`git log -p -- docs/backend.md`; the last long version is at commit `06cb62e7`).
 
 ## What must hold (the owner's requirements)
 
@@ -899,12 +899,13 @@ says otherwise. What each package proved, its review fixes and the measurements 
 
 - A JSON parameter goes to Postgres as `($1::text)::json` (or `::jsonb`): the `postgres` driver
   JSON-encodes a parameter cast to `json`, and PGlite does not show it.
-- The web forward strips `sec-fetch-mode` on authorize: its server `fetch` says `cors`, and
-  the OAuth provider would answer a browser with JSON.
+- The API takes `sec-fetch-mode` off an authorize request (`oauth-http.ts`): the web forward's
+  server `fetch` says `cors`, and the OAuth provider would answer a browser with JSON.
 - A 413 says `connection: close`: one that left its body unread poisoned the web app's
   connection pool.
-- `refuseTakenIds`: no command may take an id that is already a row's, or a removed
-  membership's.
+- `refuseTakenIds` (`@repo/mocks`): a command that makes a player or a membership refuses an
+  id that is already a row's, or a removed membership's. `joinByInvite` could overwrite any
+  player's row by naming its id.
 - The typed migrations were edited in place before any shared database applied them; they are
   frozen now (rule 4). The `postgres` pool's `max` is 5.
 
