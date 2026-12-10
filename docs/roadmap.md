@@ -4,7 +4,7 @@ What is open. Rules and their reasons live in [architecture.md](architecture.md)
 
 Build order (architecture.md section 2): the whole-product UI on web against mocks (done), the backend (in production since 2026-12-08), then the native app.
 
-The open rows of the screen backlog are in [backlog.csv](backlog.csv), edited by the coordinating session. The 182 rows built in waves 10 to 21 left the file on 2026-12-09: `git show 64aae206:docs/backlog.csv`. This file's history is in git too (`git log -p -- docs/roadmap.md`).
+The work that is ready to be built is in [backlog.csv](backlog.csv), one row per task, edited by the coordinating session: waves 20 and 21 (scoped reads, invite links), 22 (how the app loads data) and 23 (hardening). An item below that names a row (C22.3) is tracked there; the rest waits for a decision or a date. The 182 rows built in waves 10 to 21 left the file on 2026-12-09: `git show 64aae206:docs/backlog.csv`. This file's history is in git too (`git log -p -- docs/roadmap.md`).
 
 ## 1. What exists
 
@@ -19,7 +19,7 @@ The open rows of the screen backlog are in [backlog.csv](backlog.csv), edited by
 ### Safety net
 
 - **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
-- [ ] **A bucket for the nightly export**: AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
+- [ ] **A bucket for the nightly export** (C23.5): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
 - Later, not now: an uptime check on `/api/health`; a rollback rehearsal (the release workflow's rollback steps have never run).
 
 ### Before inviting the group
@@ -49,24 +49,24 @@ Pull request 10 (C20.4, C20.5), in this order:
 
 To do, no decision needed:
 
-- [ ] Keep `apps/web/public/seed-photos`, `seed-media` and `mockServiceWorker.js` out of builds with `VITE_PROTOTYPE=0`: the 33 photos of the real group answer on the production address with no sign-in. The real names and photos stay in the prototype seed.
-- [ ] The row-shape check compares a build with itself when production's commit is unknown (`shape-check.mjs` falls back to `origin/main`): treat unknown as a database change, as the workflow's notice says.
+- [ ] (C23.1) Keep `apps/web/public/seed-photos`, `seed-media` and `mockServiceWorker.js` out of builds with `VITE_PROTOTYPE=0`: the 33 photos of the real group answer on the production address with no sign-in. The real names and photos stay in the prototype seed.
+- [ ] (C23.2, with the next four) The row-shape check compares a build with itself when production's commit is unknown (`shape-check.mjs` falls back to `origin/main`): treat unknown as a database change, as the workflow's notice says.
 - [ ] A release that skips for a missing secret passes: make it fail.
 - [ ] `ci.yml` has `NEON_API_KEY` in the environment while the pull request's own `migrate.mjs` runs: keep the key away from pull request code, as `preview.yml` does.
 - [ ] Run the pull request's migration checks (Squawk, the rehearsal, a migration file never changes) on a push to `main` too. This is what stands in for branch protection: the repository stays on GitHub's free plan (decided 2026-12-09), so nothing but the rule in `AGENTS.md` stops a direct push.
 - [ ] A check after deploy that loads a page, not only `/api/health`.
-- [ ] Rate limits on commands, lists, files and the change feed.
+- [ ] (C23.3) Rate limits on commands, lists, files and the change feed.
 
 To do, decided by the owner on 2026-12-09:
 
-- [ ] **File storage: AWS S3 in sa-east-1** (Sao Paulo, beside the database and the functions), behind the adapter, with signed direct uploads. Uploads pass through a function today, whose request body Vercel caps at 4.5 MB.
-- [ ] **Simulated checks are refused in production**: `verifyIdentity` and a player confirming their own Pix (`registerPayment`). An invite that asks for a phone asks for a signed-in account instead. The same pull request brings the way back, ready before anyone needs it: an operator command in `backend.mjs` that counts what these already wrote in production (`identityVerified: true`; a Pix payment to the pot recorded by its own payer), a row upgrade that clears the flag, and the reversal of such a payment (money rows are never edited). Run the count on the day it ships.
-- [ ] **Unfinished areas are hidden in production behind configuration**: the notification switches, identity verification, venue bookings.
+- [ ] **File storage: AWS S3 in sa-east-1** (C23.4) (Sao Paulo, beside the database and the functions), behind the adapter, with signed direct uploads. Uploads pass through a function today, whose request body Vercel caps at 4.5 MB.
+- [ ] **Simulated checks are refused in production** (C23.6): `verifyIdentity` and a player confirming their own Pix (`registerPayment`). An invite that asks for a phone asks for a signed-in account instead. The same pull request brings the way back, ready before anyone needs it: an operator command in `backend.mjs` that counts what these already wrote in production (`identityVerified: true`; a Pix payment to the pot recorded by its own payer), a row upgrade that clears the flag, and the reversal of such a payment (money rows are never edited). Run the count on the day it ships.
+- [ ] **Unfinished areas are hidden in production behind configuration** (C23.7): the notification switches, identity verification, venue bookings.
 - [ ] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today.
-- [ ] **An uptime check** from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
-- [ ] **The rules leave `@repo/mocks`**: the command-to-permission map to `@repo/domain` beside the contract, the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
-- [ ] **Tests come back for money and trust commands only**; everything else in `AGENTS.md`, "No tests for now", stands.
-- [ ] **Nobody under 18 makes an account** until a parent's consent is built.
+- [ ] **An uptime check** (C23.8) from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
+- [ ] **The rules leave `@repo/mocks`** (C22.8): the command-to-permission map to `@repo/domain` beside the contract, the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
+- [ ] **Tests come back for money and trust commands only** (C23.9); everything else in `AGENTS.md`, "No tests for now", stands.
+- [ ] **Nobody under 18 makes an account** (C23.10) until a parent's consent is built.
 
 ### Before leaving beta
 
@@ -74,20 +74,20 @@ To do, decided by the owner on 2026-12-09:
 - [ ] Neon's paid plan (history beyond 6 hours).
 - [ ] The legal consultation, a terms page, LGPD erasure.
 - [ ] Before a second group or open sign-up: **how the app loads data**. Planned on 2026-12-09 in [design/data-loading.md](design/data-loading.md) (its section 1 lists every decision and who made it; architecture.md section 9); nothing of it is built. Rows are read by subject (a group's core, one day, one championship) instead of 39 whole lists; history and anything across groups is served by the API as named queries; a signal is a subject and its version; the app keeps its last data on the device and the match day works offline, through the API alone. Made lean on the owner's word: each piece is built once in its final form, and the client is switched once. Six stages:
-  - [ ] Before stage B, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id). Can start now.
-  - [ ] A. The baseline measurements, then the client proof on a throwaway branch against the mock (TanStack DB on its latest release candidate; the subject adapter, optimistic transactions, device storage, the durable outbox after a restart), not merged. Can start now.
-  - [ ] B. The server, whole: subjects and versions (a migration: watched alone), the read API, the named queries with `ETag`s, contract tests of who may read what (contract queue, after C20.7).
-  - [ ] C. The signals: AWS AppSync Events tried for a day (Azure Web PubSub only if it fails), which needs an AWS account from the owner and can start now; then the port, tokens and publish after commit, on B's versions.
-  - [ ] D1. Screens move to served history, one area per pull request, as B's queries go live.
-  - [ ] D2. The switch of live reads and writes: subjects, optimistic transactions, the durable outbox, device storage, signals; built beside the old layer, then one pull request moves everything and deletes it.
-  - [ ] E. Offline: a service worker, the day held on the device, proven on real phones (PowerSync only if that proof fails); then the old lists leave the contract.
-  - [ ] F. Writes load per scope, with the handlers' move out of `@repo/mocks`: before a tenth group or a cold start over 5 s.
+  - [ ] (C22.1) Before stage B, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id). Can start now.
+  - [ ] A (C22.2). The baseline measurements, then the client proof on a throwaway branch against the mock (TanStack DB on its latest release candidate; the subject adapter, optimistic transactions, device storage, the durable outbox after a restart), not merged. Can start now.
+  - [ ] B (C22.3). The server, whole: subjects and versions (a migration: watched alone), the read API, the named queries with `ETag`s, contract tests of who may read what (contract queue, after C20.7).
+  - [ ] C (C22.4). The signals: AWS AppSync Events tried for a day (Azure Web PubSub only if it fails), which needs an AWS account from the owner and can start now; then the port, tokens and publish after commit, on B's versions.
+  - [ ] D1 (C22.5). Screens move to served history, one area per pull request, as B's queries go live.
+  - [ ] D2 (C22.6). The switch of live reads and writes: subjects, optimistic transactions, the durable outbox, device storage, signals; built beside the old layer, then one pull request moves everything and deletes it.
+  - [ ] E (C22.7). Offline: a service worker, the day held on the device, proven on real phones (PowerSync only if that proof fails); then the old lists leave the contract.
+  - [ ] F (C22.8). Writes load per scope, with the handlers' move out of `@repo/mocks`: before a tenth group or a cold start over 5 s.
   Stages A to D2 are what a second group and open sign-up need.
   Confirmed by the owner on 2026-12-09: contract tests back for the new reads only; no encryption of what a browser keeps. The flag back to whole lists was dropped by the owner the same day: production holds nothing that matters yet.
 
 ### Built on local `main` and the `staging` branch, not released
 
-Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
+Tracked as C21.23. Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
 
 1. Scoped reads (C20.7): pull requests 25 (the invite page), 28 (a keeper's job), 27 (a public championship for a signed-in non-member), 29 (`leftAt`, release one).
 2. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.
