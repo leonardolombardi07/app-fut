@@ -65,15 +65,20 @@ function publicVenue(venue: Venue): Venue {
   return { ...rest, contact: {}, staff: [], rates: [], claim: { kind: 'unclaimed' } }
 }
 
-/** A player as a stranger may see them: a name. No picture, contact, age or anything else. */
+/**
+ * A player as a stranger may see them: a name. No picture, contact, age or
+ * anything else; their account and age band are `withheld`, claimed neither
+ * way, so nothing offers to claim the profile or tells their age. Only for a
+ * row already let through by `namedInPublic`, which reads the stored one.
+ */
 function publicPlayer(player: Player): Player {
   return {
     id: player.id,
     firstName: player.firstName,
     ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
     ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
-    account: { kind: 'guest' },
-    ageBand: 'adult',
+    account: { kind: 'withheld' },
+    ageBand: 'withheld',
   }
 }
 

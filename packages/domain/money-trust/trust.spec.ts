@@ -16,6 +16,9 @@ import {
   inviteState,
   isMinorOn,
   mayHavePhoto,
+  presetFor,
+  publicRows,
+  trialCompetition,
   networkCardOf,
   playerForOthers,
   reachOf,
@@ -26,6 +29,8 @@ import {
   visibleContact,
   type EntryRule,
   type Player,
+  type ResourceName,
+  type Row,
   type TrustProfile,
 } from '../src/index'
 
@@ -272,6 +277,43 @@ describe('entry policy', () => {
     expect(evaluateEntry(rule, { ...profile, reliability: 50 }).allowed).toBe(false)
     expect(reliabilityOf([])).toBeNull()
     expect(reliabilityOf([{ showedUp: true }, { showedUp: true }, { showedUp: false }])).toBe(67)
+  })
+})
+
+describe("a public championship's page", () => {
+  /* Started 2026-12-01. */
+  const fit = presetFor('league', 4, {
+    league: 'Liga',
+    groups: 'Grupos',
+    knockout: 'Mata',
+    playoff: 'Play',
+    final: 'Final',
+    swiss: 'Suico',
+    doubleElimination: 'Dupla',
+  })
+  if (!fit.fits) throw new Error('A league of four fits')
+  /** A minor on its first day, an adult today: played it as a minor. */
+  const grownUp: Player = {
+    ...teen,
+    id: PlayerId.parse('grown-up'),
+    adultFrom: LocalDate.parse('2026-12-05'),
+  }
+  const competition = {
+    ...trialCompetition(fit.stages, 4),
+    players: [adult.id, teen.id, grownUp.id],
+  }
+  function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+    const rows: { [Key in ResourceName]?: Row<Key>[] } = {
+      competitions: [competition],
+      players: [adult, teen, grownUp],
+    }
+    return rows[name] ?? []
+  }
+
+  it('names only who was an adult from its first day, and claims no account or age', () => {
+    expect(publicRows(visible, competition.id, 'players', today)).toEqual([
+      { id: adult.id, firstName: 'Ana', account: { kind: 'withheld' }, ageBand: 'withheld' },
+    ])
   })
 })
 
