@@ -83,7 +83,7 @@ To do, decided by the owner on 2026-12-09:
   - [ ] E. Offline: a service worker, the day held on the device, proven on real phones (PowerSync only if that proof fails); then the old lists leave the contract.
   - [ ] F. Writes load per scope, with the handlers' move out of `@repo/mocks`: before a tenth group or a cold start over 5 s.
   Stages A to D2 are what a second group and open sign-up need.
-  Confirmed by the owner on 2026-12-09: contract tests back for the new reads only; no encryption of what a browser keeps. For the owner to confirm: dropping the flag back to whole lists (confirmed earlier that day) now that the switch is one pull request.
+  Confirmed by the owner on 2026-12-09: contract tests back for the new reads only; no encryption of what a browser keeps. The flag back to whole lists was dropped by the owner the same day: production holds nothing that matters yet.
 
 ### Built on local `main` and the `staging` branch, not released
 
