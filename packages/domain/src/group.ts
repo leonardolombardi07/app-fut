@@ -224,9 +224,14 @@ export type Membership = z.infer<typeof Membership>
  */
 export const ArchivedMembership = Membership.extend({
   /**
-   * When the person left the group. Nothing writes it yet: the release that
-   * raises the store's `writes` to 5 sets it in `removeMember` and clears it in
-   * `restoreMember`.
+   * When the person left the group: `removeMember` sets it, and `restoreMember`
+   * drops it with the rest of the archive. Only `removeMember` ends a
+   * membership: nobody leaves a group by themself, `deleteGroup` hides the
+   * group with its memberships in place (`restoreGroup` brings them back), and
+   * claiming a profile keeps its memberships.
+   *
+   * Nothing serves an archived membership to anyone yet: a read that does (a
+   * career's left groups, C21.18) gives it to the person themself only.
    *
    * A departure with no `leftAt` (every one before that release) is bounded by
    * the person's last answered day in that group: a read about their time
