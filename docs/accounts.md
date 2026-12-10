@@ -15,13 +15,16 @@ Every service is on the owner's personal account (one personal Google address), 
 | Resend | Sign-in email; previews only, no domain yet | `RESEND_API_KEY`, `EMAIL_FROM` in `app-fut-api` (Preview) |
 | OpenFreeMap, Nominatim | Map tiles, place search | None (no account) |
 
-Not created yet: AWS (C22.4, C23.4, C23.5) and Sentry (C23.8). The owner, 2026-12-10: both
-are created under the same personal address as the rest; their email is changed with the
-others when the move below happens. No domain yet.
+Created 2026-12-10, under the same personal address as the rest (their email is changed with
+the others when the move below happens):
 
-AWS is registered to the owner's company (a Business account, its CNPJ as the tax
-registration number), so its invoices are the company's. Any paid service after it uses the
-same company.
+| Service | For | Secrets live in |
+| --- | --- | --- |
+| AWS, account "App Fut" (paid plan, billed in BRL by Amazon AWS Servicos Brasil, root MFA, a zero-spend budget alert) | Files (C23.4), the nightly export (C23.5), the signals trial (C22.4); nothing created in it yet | IAM user `app-fut-deploy` (no console; S3 and AppSync, to be narrowed); its key is in the owner's AWS CLI profile `app-fut` on this machine, region sa-east-1, not yet in GitHub or Vercel |
+| Sentry, organization `app-fut` (Developer plan, data in the US, GitHub linked to the repository only) | Errors and the uptime check (C23.8); no SDK installed yet | Projects `app-fut-web` and `app-fut-api`; their DSNs are not secret and are in the backlog row C23.8 |
+
+To confirm with the owner: whether AWS's tax registration is their CPF or their company's
+CNPJ (the card is personal). No domain yet.
 
 Recovery today: the personal Google account and its MFA.
 
