@@ -6,6 +6,7 @@ import {
   PlayerId,
   can,
   Instant,
+  isMinorOn,
   signUpAgeOf,
   type Membership,
 } from '@repo/domain'
@@ -190,7 +191,7 @@ function homeGroups(memberships: readonly Membership[], playerId: string): Set<s
 /** Why a player cannot be claimed now, or `null`: asked when a link is made and again when used. */
 function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Refusal | null {
   /* Nobody signs in as a minor: their accounts and guardian links are not built. */
-  if (player.ageBand === 'teen') return 'minor'
+  if (isMinorOn(player, Instant.parse(new Date().toISOString()))) return 'minor'
   /*
    * An organizer hands out only a guest's profile. The operator may also
    * hand out one marked claimed that has no account yet (the sample data's,

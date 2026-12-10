@@ -1,5 +1,12 @@
 import { timingSafeEqual } from 'node:crypto'
-import { PersonName, Player, resourceNames, type ResourceName } from '@repo/domain'
+import {
+  Instant,
+  PersonName,
+  Player,
+  isMinorOn,
+  resourceNames,
+  type ResourceName,
+} from '@repo/domain'
 import { z } from 'zod'
 import { accountOfPlayer, createClaim } from './account'
 import { note } from './context'
@@ -375,7 +382,9 @@ async function answer(request: Request): Promise<Response> {
     const { result: known } = await read((_backend, db) => db.get('players', input.data.playerId))
     if (!known) return json(404, { error: 'No such player' })
     /* Nobody signs in as a minor, the operator's links included: checked again when used. */
-    if (known.ageBand === 'teen') return json(403, { error: "A minor's profile cannot be claimed" })
+    if (isMinorOn(known, Instant.parse(new Date().toISOString()))) {
+      return json(403, { error: "A minor's profile cannot be claimed" })
+    }
     const rebind = input.data.rebind === true
     if (!rebind && (await accountOfPlayer(input.data.playerId))) {
       /* Moving a player away from the account that has it is said out loud. */

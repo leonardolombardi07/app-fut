@@ -8,6 +8,7 @@ import {
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
+import { useToday } from './clock'
 import { useReady } from './ready'
 import { useViewer } from './persona'
 import { useAllSessions, usePlayers } from './queries'
@@ -29,6 +30,7 @@ export function useContacts(playerIds: readonly PlayerId[]): ReadonlyMap<PlayerI
   ).data
   const sessions = useAllSessions()
   const players = usePlayers()
+  const today = useToday()
 
   return useMemo(() => {
     const lookups = contactLookups({ memberships, attendances, sessions })
@@ -36,8 +38,11 @@ export function useContacts(playerIds: readonly PlayerId[]): ReadonlyMap<PlayerI
     for (const id of ids) {
       const player = players.get(id)
       if (!player) continue
-      links.set(id, visibleContact(player, contactRelation({ viewerId, playerId: id, ...lookups })))
+      links.set(
+        id,
+        visibleContact(player, contactRelation({ viewerId, playerId: id, ...lookups }), today),
+      )
     }
     return links
-  }, [ids, memberships, attendances, sessions, players, viewerId])
+  }, [ids, memberships, attendances, sessions, players, viewerId, today])
 }

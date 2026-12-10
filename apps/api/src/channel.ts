@@ -1,3 +1,4 @@
+import { Instant, isMinorOn } from '@repo/domain'
 import { auth, authConfig } from './auth'
 import { agentScopes, type AgentScope } from './oauth'
 import { resourceFor } from './oauth-http'
@@ -100,11 +101,14 @@ export async function agentGrantOf(
   )
   const playerId = found === undefined ? null : textOrNull(found, 'player_id')
   if (found === undefined || playerId === null) return { ok: false, reason: 'noPlayer' }
-  const { result: band } = await read(
-    (_backend, db) => db.rows('players').find((player) => player.id === playerId)?.ageBand,
-  )
-  if (band === undefined) return { ok: false, reason: 'noPlayer' }
-  if (band === 'teen') return { ok: false, reason: 'minor' }
+  const { result: minor } = await read((_backend, db) => {
+    const player = db.rows('players').find((row) => row.id === playerId)
+    return player === undefined
+      ? undefined
+      : isMinorOn(player, Instant.parse(new Date().toISOString()))
+  })
+  if (minor === undefined) return { ok: false, reason: 'noPlayer' }
+  if (minor) return { ok: false, reason: 'minor' }
   return {
     ok: true,
     grant: {

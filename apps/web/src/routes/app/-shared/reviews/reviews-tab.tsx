@@ -62,10 +62,12 @@ export function ReviewsTab({
   const trend = useMemo(() => reviewTrend(reviews), [reviews])
   const { standing } = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, player.id)
+  const at = useNow()
   const access = reviewAccess({
     viewer: standing,
     player,
     reviewers: summary.current.length,
+    at,
   })
   const mine = useMemo(
     () =>

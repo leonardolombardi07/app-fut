@@ -2,6 +2,7 @@ import {
   billingOf,
   fullName,
   displayName,
+  isMinorOn,
   otherPositionsOf,
   shownAge,
   type GroupId,
@@ -75,7 +76,8 @@ function Stars({ count }: { count: number }) {
 
 function Facts({ player, membership }: { player: Player; membership: Membership | undefined }) {
   const intl = useIntl()
-  const age = shownAge(player, useNow())
+  const at = useNow()
+  const age = shownAge(player, at)
   const others = otherPositionsOf(player)
   return (
     <Card>
@@ -131,7 +133,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
           <span className="truncate">{player.club ?? unknownValue}</span>
         </Fact>
         {/* A minor's body is nobody's business here: shown only for adults, as age is. */}
-        {player.ageBand === 'teen' ? null : (
+        {isMinorOn(player, at) ? null : (
           <>
             <Fact label={intl.formatMessage({ id: 'profile.fact.height' })}>
               {player.heightCm === undefined ? (

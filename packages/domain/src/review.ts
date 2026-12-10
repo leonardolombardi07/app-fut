@@ -22,6 +22,7 @@ import { participantsOf, type Match, type MatchEvent } from './match'
 import { type Attendance, type Session } from './session'
 import { zoned } from './zoned-time'
 import { can, type Standing } from './permissions'
+import { isMinorOn } from './minor'
 import { type Player } from './player'
 import { trimmedMean } from './rating'
 import { SkillScore, skillScore } from './score'
@@ -242,7 +243,8 @@ export type ReviewRefusal =
 
 export type ReviewCheck = {
   reviewer: { id: PlayerId; standing: Standing }
-  player: { id: PlayerId; standing: Standing; ageBand: Player['ageBand'] }
+  /** `minor`: whether they are one today (`isMinorOn`). */
+  player: { id: PlayerId; standing: Standing; minor: boolean }
   /** Finished peladas of the group both were at. */
   sharedSessions: number
   /**
@@ -263,7 +265,7 @@ export function reviewRefusal(check: ReviewCheck): ReviewRefusal | null {
   if (reviewer.standing === 'outsider') return 'outsider'
   if (player.standing === 'outsider') return 'notInGroup'
   const organizer = reviewer.standing === 'admin'
-  if (player.ageBand === 'teen' && !organizer) return 'minor'
+  if (player.minor && !organizer) return 'minor'
   if (about === null) return 'otherGroup'
   if (about !== undefined) {
     /* Taking part in it is playing together: the same pelada, game or championship. */
@@ -288,12 +290,13 @@ export type ReviewAccess =
 
 export function reviewAccess(input: {
   viewer: Standing
-  player: { ageBand: Player['ageBand'] }
+  player: Pick<Player, 'ageBand' | 'adultFrom'>
   reviewers: number
+  at: Instant
 }): ReviewAccess {
   if (can(input.viewer, 'reviews.view')) return { kind: 'everything' }
   /* A minor's reviews stay with the organizers: no peer verdict about a child goes round. */
-  if (input.viewer === 'outsider' || input.player.ageBand === 'teen') return { kind: 'none' }
+  if (input.viewer === 'outsider' || isMinorOn(input.player, input.at)) return { kind: 'none' }
   if (input.reviewers < minReviewersShown) return { kind: 'tooFew', reviewers: input.reviewers }
   return { kind: 'consensus' }
 }

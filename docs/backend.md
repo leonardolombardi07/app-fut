@@ -480,6 +480,9 @@ person) and `createVenue` and `requestBooking` (a venue).
     a member tells that person, though they are no longer in the group. Every scope
     but a group's and a `to:` is told to everyone, by resource name only. A write by the previous build has
     none and is told to everyone.
+  - One field-level rule is enforced already, on or off: a minor's `adultFrom` (their birthday,
+    in effect) reaches only themself; every other reader of `players` gets `playerForOthers`,
+    with `ageBand` answered for the day (`playersAsRead`, C20.10).
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
     only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
     to its owner only, ballots, the caixa's `visibility`, booking prices and notes, call

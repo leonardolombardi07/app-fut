@@ -9,7 +9,14 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
-import { useAttendances, useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
+import {
+  useAttendances,
+  useMemberships,
+  usePlayers,
+  useStanding,
+  useToday,
+  useViewer,
+} from '@/lib/data'
 import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
 import { type SessionPlay } from './use-session-play'
 import { sideName } from '@/lib/team-label'
@@ -22,6 +29,7 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
   const players = usePlayers()
   const memberships = useMemberships(session.groupId)
   const attendances = useAttendances(session.id)
+  const today = useToday()
 
   return useMemo(() => {
     function nameOf(id: PlayerId): string {
@@ -74,7 +82,7 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
     const ids = came.size > 0 ? came : new Set(memberships.map((row) => row.playerId))
     const people = [...ids].filter((id) => {
       const player = players.get(id)
-      return player !== undefined && mayBeTagged(player)
+      return player !== undefined && mayBeTagged(player, today)
     })
     return {
       groupId: session.groupId,
@@ -85,5 +93,5 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
       viewerId: viewer.playerId,
       standing,
     }
-  }, [intl, players, memberships, attendances, play, session, viewer.playerId, standing])
+  }, [intl, players, memberships, attendances, play, session, viewer.playerId, standing, today])
 }

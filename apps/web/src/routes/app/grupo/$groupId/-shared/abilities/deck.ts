@@ -2,7 +2,9 @@ import {
   Playstyle,
   displayName,
   isCustomPlaystyle,
+  isMinorOn,
   type CustomPlaystyle,
+  type Instant,
   type Membership,
   type Player,
   type PlayerId,
@@ -59,6 +61,8 @@ function byName(a: Player, b: Player): number {
 export function deckOf(
   memberships: readonly Membership[],
   players: ReadonlyMap<PlayerId, Player>,
+  /** Today: who is a minor on it (isMinorOn). */
+  at: Instant,
 ): Deck {
   const found = new Map<string, { ability: Ability; holders: Player[] }>()
   for (const style of Playstyle.options) {
@@ -68,7 +72,7 @@ export function deckOf(
   for (const membership of memberships) {
     const player = players.get(membership.playerId)
     /* A minor is kept off the celebration surfaces: the deck and the game are one. */
-    if (player === undefined || player.ageBand === 'teen') continue
+    if (player === undefined || isMinorOn(player, at)) continue
     for (const style of membership.playstyles ?? []) {
       const key = isCustomPlaystyle(style) ? customKey(style) : style
       const entry = found.get(key) ?? {

@@ -200,7 +200,7 @@ This list is a backend requirement list. Everything here is crude or missing in 
   - **The caixa**: ledger rows and attachments by `LedgerSettings.visibility` (own, the pot's spending, everything).
   - **Reviews**: a review's `reviewerId` (and its row, with `about`) only to its author and to `reviews.view` in its group; to the rest of the group only the projections (`reviewSummary`, `reviewTrend` without points of fewer than three reviewers); nothing outside the group; nothing about a minor to anyone but organizers.
   - **Ballots**: a person their own ballot, everyone the projection (`bestOf`), never who ranked whom.
-  - **Personal data**: birth dates scoped to the groups someone shares, never a minor's; height, weight, country likewise; attributes and their edit log to the group.
+  - **Personal data**: birth dates scoped to the groups someone shares, never a minor's; a minor's `adultFrom` to themself only (enforced by the API today, `playersAsRead` in `scope.ts`); height, weight, country likewise; attributes and their edit log to the group.
   - **Contact**: each channel (WhatsApp, phone, Instagram) only to its audience (`nobody`, `groups`, `network`) as `contactRelation` defines (shared groups, plus the people of a group the player is booked to play for while that session is scheduled or live). A minor's contact is never stored (`setContact` refuses it). A contact phone is what the player typed, not the verified phone.
   - **The network card**: an outsider applying to a call is judged on `networkCardOf` (days played, show-up, groups, verifications, vouches). The API serves the card, never the rows behind it, never another group's attributes, ratings, ties or money, nothing about a minor. For an outsider, "games" in a policy are days played.
   - **"Free to play" posts**: only to organizers (`call.manage` somewhere); refused for minors.
@@ -377,6 +377,7 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 | `Attachment` | A file attached to a ledger entry: a receipt, a Pix comprovante |
 | `Pool` | Rateio: a named set of people who share expenses apart from the pot |
 | `Player` | The person in the game; global; may have no account (`account: guest`) |
+| `adultFrom` | A minor's first day as an adult, kept instead of their birth date; whether someone is a minor on a day is `isMinorOn` |
 | `Group` | A set of people who play together. It has no format or team size: those are its court's (`Play`) |
 | `Membership` | A player's role, billing, attributes and playstyles within a group |
 | `EntryRule` | An entry policy: a rule tree of trust requirements for a context |
@@ -646,6 +647,7 @@ Rejected: a score or slider; a fourth level splitting "avoid" from "never".
 - A first name, an optional last name and an optional display name (`nickname`). Nothing stores a joined name: `fullName`, `displayName` derive it.
 - The player's own facts are all optional; organizers may fill them in (`updatePlayerDetails`).
 - **A birth date is as precise as it is known** (`BirthDate`: year, month or full date). An age from a partial date assumes the latest possible birthday, so nobody is taken for an adult early (`ageOn`).
+- **A minor becomes an adult at 18 by the date alone** (C20.10, decided 2026-12-08). `ageBand: teen` is what someone was when registered; a minor's row keeps `adultFrom`, their first day as an adult, derived once from the birth date (`adultFromOf`, read as `ageOn` reads it), and never the birth date itself. Every rule and screen asks `isMinorOn(player, at)`, with the clock (`useNow`, `useToday` in the web app): from that day the person is an adult everywhere, with no command, no job and no row rewritten. A minor without `adultFrom` (registered before it was kept) stays one. It is private: only the person reads it; every other reader of a players list gets the row through `playerForOthers` (no `adultFrom`, `ageBand` answered for the day), whether `READ_SCOPE` is on or not, and public pages never had it. What a minor's past holds does not unlock with them: a championship they played as a minor never names them on its public page (`publicRows`).
 - `addPlayers` takes all of it, attributes needing `ratings.edit` besides `roster.edit`, and the role (absent: `member`); billing starts not set (section 20, "Members and how they pay").
 - **A position is optional and never assumed**: a player with none is an outfield player of no line (`lineOf` gives none, the overall is the mean of the outfield groups, sorts put them last). `updateMember` clears it with `position: null`.
 

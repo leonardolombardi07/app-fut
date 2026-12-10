@@ -235,6 +235,7 @@ import {
   invitationBlock,
   joinWayOf,
   reachOf as personReach,
+  isMinorOn,
   type PlayerCode,
   deciderOf,
   extraTimeOf,
@@ -617,6 +618,7 @@ function reachedPerson(
     playerGroups,
     player,
     code: input.code,
+    at: ctx.now,
   })
   /* The same answer whether they do not exist or may not be reached: nothing is learnt by asking. */
   if (reach === undefined) refuse('notFound', 'Player not found')
@@ -1281,11 +1283,15 @@ function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
     return evaluateEntry(rule, trustProfile(ctx, call.groupId, playerId))
   }
   const player = found(ctx.db.get('players', playerId), 'Player')
-  const card = networkCardOf(player, {
-    attendances: ctx.db.rows('attendances'),
-    sessions: ctx.db.rows('sessions'),
-    vouches: ctx.db.rows('vouches'),
-  })
+  const card = networkCardOf(
+    player,
+    {
+      attendances: ctx.db.rows('attendances'),
+      sessions: ctx.db.rows('sessions'),
+      vouches: ctx.db.rows('vouches'),
+    },
+    ctx.now,
+  )
   if (!card) refuse('forbidden', 'Minors are never matched across groups')
   /* An outsider has no vouch and no debt in a group they are not in. */
   return evaluateEntry(rule, outsiderProfile(card, { vouched: false, hasDebt: false }))
@@ -1538,7 +1544,7 @@ function mediaMatchOf(ctx: Context, context: MediaContext, link: MediaMatch): vo
 function mediaPlayersOf(ctx: Context, players: readonly PlayerId[]): void {
   for (const id of players) {
     const player = found(ctx.db.get('players', id), 'Player')
-    if (!mayBeTagged(player)) refuse('invalid', 'A minor is never named in media')
+    if (!mayBeTagged(player, ctx.now)) refuse('invalid', 'A minor is never named in media')
   }
 }
 
@@ -1778,7 +1784,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const player = found(ctx.db.get('players', input.playerId), 'Player')
     if (!mayEditPlayer(ctx, player)) refuse('forbidden', 'Not your profile')
     if (typeof input.photo === 'string') {
-      if (!mayHavePhoto(player)) refuse('invalid', 'No photos of a minor')
+      if (!mayHavePhoto(player, ctx.now)) refuse('invalid', 'No photos of a minor')
       playerPhoto(ctx, player.id, input.photo)
     }
     if (typeof input.birthDate === 'string') {
@@ -1787,7 +1793,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (years < 5 || years > 110) refuse('invalid', 'Not a plausible birth date')
     }
     /* A minor's body measurements are not asked for, as their birth date is not. */
-    if (player.ageBand === 'teen' && (Boolean(input.heightCm) || Boolean(input.weightKg))) {
+    if (isMinorOn(player, ctx.now) && (Boolean(input.heightCm) || Boolean(input.weightKg))) {
       refuse('invalid', 'Not asked of a minor')
     }
     /* The rule holds on the result: the main position as it will be, against the list as it will be. */
@@ -3731,7 +3737,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       player: {
         id: player.id,
         standing: standingOf(ctx, input.groupId, player.id),
-        ageBand: player.ageBand,
+        minor: isMinorOn(player, ctx.now),
       },
       /*
        * Only a player reviewer of an overall impression needs it, and it reads
@@ -3936,7 +3942,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
     if (call.status !== 'open') refuse('conflict', 'This call is closed')
     const player = found(ctx.db.get('players', input.playerId), 'Player')
-    if (player.ageBand === 'teen') refuse('forbidden', 'Minors are never matched across groups')
+    if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Minors are never matched across groups')
     /* Being found is opt-in: only someone who said they are free can be asked. */
     const posted = ctx.db
       .rows('availabilities')
@@ -4012,7 +4018,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setContact(ctx, input) {
     const actor = signedIn(ctx)
     const player = found(ctx.db.get('players', actor), 'Player')
-    if (player.ageBand === 'teen') refuse('forbidden', 'Not asked of a minor')
+    if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Not asked of a minor')
     const { contact: before, ...rest } = player
     const contact = { ...before, [input.channel]: input.entry ?? undefined }
     const filled = Object.values(contact).some((entry) => entry !== undefined)
@@ -4022,7 +4028,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   postAvailability(ctx, input) {
     const actor = signedIn(ctx)
     const player = found(ctx.db.get('players', actor), 'Player')
-    if (player.ageBand === 'teen') refuse('forbidden', 'Minors are never shown to the network')
+    if (isMinorOn(player, ctx.now)) refuse('forbidden', 'Minors are never shown to the network')
     if (ctx.db.get('availabilities', input.availabilityId)) {
       refuse('conflict', 'This post id is taken')
     }
@@ -4877,7 +4883,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setPlayerCode(ctx, input) {
     const actor = signedIn(ctx)
     const player = found(ctx.db.get('players', actor), 'Player')
-    if (player.ageBand === 'teen') refuse('forbidden', 'A minor is never found by a code')
+    if (isMinorOn(player, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
     if (player.account.kind !== 'claimed') refuse('forbidden', 'A code needs an account')
     // Mock only: the real API mints the code itself instead of taking the client's.
     const rest = Object.fromEntries(Object.entries(player).filter(([key]) => key !== 'code'))
@@ -5790,7 +5796,7 @@ export function createMockBackend(options: {
           simulatedChecks,
         }
         if (!mayEditPlayer(ctx, player)) return refusal('forbidden', 'Not your profile')
-        if (!mayHavePhoto(player)) return refusal('invalid', 'No photos of a minor')
+        if (!mayHavePhoto(player, ctx.now)) return refusal('invalid', 'No photos of a minor')
       }
       /* Idempotent on the id, like a command: the same upload twice is one photo. */
       const existing = db.get('photos', id.data)

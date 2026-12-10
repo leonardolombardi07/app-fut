@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { PlayerContact } from './contact'
 import { CountryCode } from './country'
-import { PhotoId, PlayerId, type Instant } from './ids'
+import { LocalDate, PhotoId, PlayerId, type Instant } from './ids'
+import { isMinorOn } from './minor'
 
 /**
  * Where on the pitch someone plays, as Brazilian football names it, in pitch order:
@@ -168,9 +169,18 @@ export const Player = z.object({
   account: PlayerAccount,
   /**
    * A teen is never found or matched across groups, and their photo, age, height, weight
-   * and code are never asked or shown.
+   * and code are never asked or shown. `teen` is what they were when registered: whether
+   * they are a minor on a given day is `isMinorOn`, never this alone.
    */
   ageBand: z.enum(['adult', 'teen']),
+  /**
+   * A minor's first day as an adult, derived from the birth date when they were
+   * registered (`adultFromOf`); the birth date itself is not kept. From that day
+   * on they are an adult everywhere, with nobody acting (`isMinorOn`). Absent on
+   * a minor: they stay one. Private: only the person reads it; everyone else
+   * gets the row through `playerForOthers`.
+   */
+  adultFrom: LocalDate.optional(),
   /** Optional, and personal data: read it through `shownAge`, never on public pages. */
   birthDate: BirthDate.optional(),
   country: CountryCode.optional(),
@@ -258,16 +268,46 @@ export function ageOn(birthDate: string, at: Instant): number {
 
 /** The age others may see. A minor's is never shown, whatever the birth date says. */
 export function shownAge(
-  player: Pick<Player, 'birthDate' | 'ageBand'>,
+  player: Pick<Player, 'birthDate' | 'ageBand' | 'adultFrom'>,
   at: Instant,
 ): number | null {
-  if (player.birthDate === undefined || player.ageBand === 'teen') return null
+  if (player.birthDate === undefined || isMinorOn(player, at)) return null
   const age = ageOn(player.birthDate, at)
   return age >= adultAge ? age : null
 }
 
 /** From this age someone is an adult; younger, a minor (`ageBand` `teen`). */
 export const adultAge = 18
+
+/**
+ * The first day someone born then is an adult (`adultFrom`), read as `ageOn`
+ * reads a birth date: a year or a month alone is taken at its last possible
+ * day, so nobody is an adult early, and the 29th of February turns 18 on the
+ * 1st of March of a common year.
+ */
+export function adultFromOf(birthDate: BirthDate): LocalDate {
+  const { year, month = 12, day = daysInMonth(year, month) } = birthDateParts(birthDate)
+  const adultYear = year + adultAge
+  const leapDay = day > daysInMonth(adultYear, month)
+  return LocalDate.parse(
+    birthDateOf(
+      leapDay ? { year: adultYear, month: month + 1, day: 1 } : { year: adultYear, month, day },
+    ),
+  )
+}
+
+/**
+ * A player's row as anyone but themself reads it on the day of `at`: without
+ * `adultFrom`, which tells their birthday, and with `ageBand` already answered
+ * for that day, so the reader's `isMinorOn` agrees with the row's own. The API
+ * hands every list of players through this.
+ */
+export function playerForOthers(player: Player, at: Instant): Player {
+  if (player.adultFrom === undefined) return player
+  const rest = { ...player }
+  delete rest.adultFrom
+  return { ...rest, ageBand: isMinorOn(player, at) ? 'teen' : 'adult' }
+}
 
 /**
  * The youngest age at which someone signs up alone. A child's data needs a

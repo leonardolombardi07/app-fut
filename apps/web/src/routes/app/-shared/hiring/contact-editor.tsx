@@ -1,6 +1,7 @@
 import {
   ContactAudience,
   formatPhone,
+  isMinorOn,
   parseInstagram,
   parsePhone,
   type ContactChannel,
@@ -11,7 +12,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
-import { setContact, type ContactChange } from '@/lib/data'
+import { setContact, useToday, type ContactChange } from '@/lib/data'
 import { Section } from '../screen'
 
 const channels = ['whatsapp', 'phone', 'instagram'] as const satisfies readonly ContactChannel[]
@@ -43,16 +44,15 @@ function changeFor(
  */
 export function ContactEditor({ player }: { player: Player }) {
   const intl = useIntl()
+  const minor = isMinorOn(player, useToday())
   return (
     <Section
       title={intl.formatMessage({ id: 'contact.edit.title' })}
-      {...(player.ageBand === 'teen'
-        ? {}
-        : { help: intl.formatMessage({ id: 'contact.edit.hint' }) })}
+      {...(minor ? {} : { help: intl.formatMessage({ id: 'contact.edit.hint' }) })}
     >
       {/* The card is the container: beside other cards it gets far less than the screen. */}
       <Card className="@container flex flex-col gap-5" data-testid="contact-editor">
-        {player.ageBand === 'teen' ? (
+        {minor ? (
           <p className="text-sm text-text-muted">
             <FormattedMessage id="contact.edit.minor" />
           </p>

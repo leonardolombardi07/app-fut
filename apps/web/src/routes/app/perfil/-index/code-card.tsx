@@ -1,21 +1,26 @@
-import { formatPlayerCode, type Player } from '@repo/domain'
+import { formatPlayerCode, isMinorOn, type Player } from '@repo/domain'
 import { Check, Copy, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { setPlayerCode } from '@/lib/data'
+import { setPlayerCode, useToday } from '@/lib/data'
 import { Section } from '../../-shared/screen'
 
 /**
  * Replacing the code ends the old one. Only for an adult with an account: a
  * profile nobody claimed has nobody to hand it out, and a minor is never found.
  */
-export function CodeCard({ player }: { player: Pick<Player, 'code' | 'account' | 'ageBand'> }) {
+export function CodeCard({
+  player,
+}: {
+  player: Pick<Player, 'code' | 'account' | 'ageBand' | 'adultFrom'>
+}) {
   const intl = useIntl()
   const [copied, setCopied] = useState(false)
   const [saving, setSaving] = useState(false)
-  if (player.ageBand !== 'adult') return null
+  const today = useToday()
+  if (isMinorOn(player, today)) return null
   const code = player.code
   const shown = code === undefined ? undefined : formatPlayerCode(code)
 

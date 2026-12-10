@@ -1,6 +1,9 @@
 import { rowAt } from './address'
 import { type Competition } from './competition'
+import { localDayOf } from './competition-dates'
 import { type ResourceName, type Row } from './contract'
+import { type Instant } from './ids'
+import { isMinorOn } from './minor'
 import { type Player } from './player'
 import { type Venue } from './venue'
 
@@ -74,8 +77,23 @@ function publicPlayer(player: Player): Player {
   }
 }
 
-/** The rows of `resource` a visitor to this championship's page gets. */
-export function publicRows(visible: Visible, address: string, resource: PublicResource): unknown[] {
+/**
+ * Whether a stranger may read someone's name on a championship's page: an
+ * adult today who was an adult from its first day. Someone who played it as a
+ * minor stays unnamed there after turning 18, as they were when they played.
+ */
+function namedInPublic(player: Player, competition: Competition, at: Instant): boolean {
+  if (isMinorOn(player, at)) return false
+  return player.adultFrom === undefined || player.adultFrom <= localDayOf(competition.startsAt)
+}
+
+/** The rows of `resource` a visitor to this championship's page gets, on the day of `at`. */
+export function publicRows(
+  visible: Visible,
+  address: string,
+  resource: PublicResource,
+  at: Instant,
+): unknown[] {
   const competition = competitionAt(visible, address)
   if (!competition) return []
   if (resource === 'competitions') return [competition]
@@ -103,6 +121,6 @@ export function publicRows(visible: Visible, address: string, resource: PublicRe
   }
   /* A minor is never named to a stranger. */
   return visible('players')
-    .filter((row) => named.has(row.id) && row.ageBand === 'adult')
+    .filter((row) => named.has(row.id) && namedInPublic(row, competition, at))
     .map(publicPlayer)
 }

@@ -6,6 +6,7 @@ import {
   type Foot,
   HeightCm,
   Line,
+  isMinorOn,
   PersonName,
   Position,
   WeightKg,
@@ -26,7 +27,7 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
 import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
-import { updatePlayerDetails } from '@/lib/data'
+import { updatePlayerDetails, useToday } from '@/lib/data'
 import { BirthDateField } from './birth-date-field'
 import { Flag, useCountryOptions } from './country'
 import { PlayerPhotoField } from './photo/player-photo-field'
@@ -52,6 +53,7 @@ export type Details = Pick<
   Player,
   | 'position'
   | 'ageBand'
+  | 'adultFrom'
   | 'birthDate'
   | 'country'
   | 'foot'
@@ -140,7 +142,7 @@ export function DetailsFields({
 }) {
   const intl = useIntl()
   const countries = useCountryOptions()
-  const teen = details.ageBand === 'teen'
+  const teen = isMinorOn(details, useToday())
   const others = new Set(otherPositionsOf(details))
   const full = others.size >= otherPositionLimit
   const footOptions = footOrder.map((value) => ({

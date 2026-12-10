@@ -2,7 +2,7 @@ import { fullName, initials, mayHavePhoto, type PhotoId, type Player } from '@re
 import { useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { type Crop } from '@/components/ui/image-cropper'
-import { photoUrl, setPlayerPhoto, updatePlayerDetails } from '@/lib/data'
+import { photoUrl, setPlayerPhoto, updatePlayerDetails, useToday } from '@/lib/data'
 import { PhotoField } from './photo-field'
 
 /** Saved as soon as it is framed. A minor has none: the field says so instead. */
@@ -14,8 +14,9 @@ export function PlayerPhotoField({ player }: { player: Player }) {
     picture: ImageBitmap
     crop: Crop
   }>()
+  const today = useToday()
 
-  if (!mayHavePhoto(player)) {
+  if (!mayHavePhoto(player, today)) {
     return (
       <p className="text-sm text-text-muted" data-testid="details-photo-minor">
         <FormattedMessage id="photo.field.minor" />

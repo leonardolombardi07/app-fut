@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MemberRole, type Membership } from './group'
 import { GroupId, GroupInvitationId, Instant, MembershipId, PlayerId } from './ids'
+import { isMinorOn } from './minor'
 import { shownPhoto } from './photo'
 import { PlayerCode, fullName, playerCodeAlphabet, playerCodeLength, type Player } from './player'
 
@@ -29,11 +30,13 @@ export function reachOf(input: {
   viewerGroups: ReadonlySet<GroupId>
   /** Groups the person is in. */
   playerGroups: ReadonlySet<GroupId>
-  player: Pick<Player, 'ageBand' | 'code'>
+  player: Pick<Player, 'ageBand' | 'adultFrom' | 'code'>
   /** The code typed, if one was. */
   code?: PlayerCode | undefined
+  /** Now: whoever is a minor today is not found. */
+  at: Instant
 }): Reach | undefined {
-  if (input.player.ageBand === 'teen') return undefined
+  if (isMinorOn(input.player, input.at)) return undefined
   for (const group of input.playerGroups) if (input.viewerGroups.has(group)) return 'groups'
   if (input.code !== undefined && input.player.code === input.code) return 'code'
   return undefined
@@ -66,8 +69,13 @@ export type PersonCard = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'p
   groupsInCommon: GroupId[]
 }
 
-function personCardOf(player: Player, reach: Reach, groupsInCommon: GroupId[]): PersonCard {
-  const photo = shownPhoto(player)
+function personCardOf(
+  player: Player,
+  reach: Reach,
+  groupsInCommon: GroupId[],
+  at: Instant,
+): PersonCard {
+  const photo = shownPhoto(player, at)
   return {
     playerId: player.id,
     firstName: player.firstName,
@@ -146,6 +154,7 @@ export function findPeople(input: {
   groupId: GroupId
   players: Iterable<Player>
   memberships: readonly Pick<Membership, 'groupId' | 'playerId'>[]
+  at: Instant
 }): PersonCard[] {
   const text = folded(input.query)
   if (text.length < peopleQueryMin) return []
@@ -166,7 +175,7 @@ export function findPeople(input: {
     if (player.id === input.viewerId) continue
     const playerGroups = groupsOf.get(player.id) ?? none
     if (playerGroups.has(input.groupId)) continue
-    const reach = reachOf({ viewerGroups, playerGroups, player, code })
+    const reach = reachOf({ viewerGroups, playerGroups, player, code, at: input.at })
     if (reach === undefined) continue
     const byCode = code !== undefined && player.code === code
     if (!byCode) {
@@ -178,6 +187,7 @@ export function findPeople(input: {
         player,
         reach,
         [...playerGroups].filter((group) => viewerGroups.has(group)),
+        input.at,
       ),
     )
   }

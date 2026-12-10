@@ -1,5 +1,6 @@
 import { visibleContact, type ContactLink } from './contact'
-import { type GroupId, type PlayerId, type SessionId } from './ids'
+import { type GroupId, type Instant, type PlayerId, type SessionId } from './ids'
+import { isMinorOn } from './minor'
 import { otherPositionsOf, type Foot, type Player, type Position } from './player'
 import { type Attendance, type Session } from './session'
 import { reliabilityOf, type TrustProfile, type Vouch } from './trust'
@@ -44,9 +45,16 @@ type NetworkData = {
   vouches: readonly Pick<Vouch, 'playerId' | 'groupId'>[]
 }
 
-/** The card, or `undefined` for a minor, who is never shown to the network. */
-export function networkCardOf(player: Player, data: NetworkData): NetworkCard | undefined {
-  if (player.ageBand === 'teen') return undefined
+/**
+ * The card, or `undefined` for someone who is a minor on the day of `at`, who
+ * is never shown to the network.
+ */
+export function networkCardOf(
+  player: Player,
+  data: NetworkData,
+  at: Instant,
+): NetworkCard | undefined {
+  if (isMinorOn(player, at)) return undefined
   const finished = new Map<SessionId, GroupId>()
   for (const session of data.sessions) {
     if (session.status === 'finished') finished.set(session.id, session.groupId)
@@ -71,7 +79,7 @@ export function networkCardOf(player: Player, data: NetworkData): NetworkCard | 
     groups: groups.size,
     reliability: reliabilityOf(said.map((row) => ({ showedUp: row.present !== false }))),
     booked: played.filter((row) => row.booked !== undefined).length,
-    contact: visibleContact(player, 'network'),
+    contact: visibleContact(player, 'network', at),
   }
 }
 

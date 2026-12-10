@@ -1,4 +1,5 @@
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider'
+import { Instant, isMinorOn } from '@repo/domain'
 import { auth, authConfig } from './auth'
 import { describeError, note, writeLine } from './context'
 import { addressKey, countOne, overCount } from './limit'
@@ -288,11 +289,14 @@ export async function consentRefusalOf(request: Request): Promise<ConsentRefusal
   if (account === null) return 'signedOut'
   const playerId = account.playerId
   if (playerId === null) return 'noPlayer'
-  const { result: band } = await read(
-    (_backend, db) => db.rows('players').find((player) => player.id === playerId)?.ageBand,
-  )
-  if (band === undefined) return 'noPlayer'
-  return band === 'teen' ? 'minor' : null
+  const { result: minor } = await read((_backend, db) => {
+    const player = db.rows('players').find((row) => row.id === playerId)
+    return player === undefined
+      ? undefined
+      : isMinorOn(player, Instant.parse(new Date().toISOString()))
+  })
+  if (minor === undefined) return 'noPlayer'
+  return minor ? 'minor' : null
 }
 
 /**

@@ -1,4 +1,4 @@
-import { type GroupId, type PlayerId } from '@repo/domain'
+import { isMinorOn, type GroupId, type PlayerId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { createFileRoute } from '@tanstack/react-router'
 import { Dices, RotateCcw } from 'lucide-react'
@@ -14,6 +14,7 @@ import {
   useMemberships,
   usePlayers,
   useStanding,
+  useToday,
   useViewer,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -72,15 +73,16 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
   const insights = useGroupInsights(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers()
-  const deck = useMemo(() => deckOf(memberships, players), [memberships, players])
+  const today = useToday()
+  const deck = useMemo(() => deckOf(memberships, players, today), [memberships, players, today])
   const members = useMemo(
     /* The game's faces, minors left out as in the deck. */
     () =>
       memberships.flatMap((membership) => {
         const player = players.get(membership.playerId)
-        return player === undefined || player.ageBand === 'teen' ? [] : [player]
+        return player === undefined || isMinorOn(player, today) ? [] : [player]
       }),
-    [memberships, players],
+    [memberships, players, today],
   )
   const collection = useDiscovered(groupId, viewerId)
   const { discovered } = collection

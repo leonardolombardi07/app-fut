@@ -1,5 +1,6 @@
 import {
   ApiError,
+  Instant,
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
@@ -288,13 +289,23 @@ async function answer(request: Request): Promise<Response> {
 
   if (second === undefined && method === 'GET') {
     const { visibleRows } = await import('@repo/mocks')
+    /* The day every minor's row is read for (`isMinorOn`): today. */
+    const at = Instant.parse(new Date().toISOString())
     if (actor !== null && !readScoped()) {
       note({ reader: 'member' })
-      const { result, seq } = await read((backend) => backend.list(first))
+      const { playersAsRead } = await import('./scope')
+      const { result, seq } = await read((backend, db): ApiResponse => {
+        const listed = backend.list(first)
+        if (listed.status !== 200 || first !== 'players') return listed
+        return {
+          status: 200,
+          body: { rows: playersAsRead(visibleRows(db, 'players'), actor, at) },
+        }
+      })
       return toResponse(result, { [changeSeqHeader]: String(seq) })
     }
     if (actor !== null) {
-      const { readerOf, visibleTo } = await import('./scope')
+      const { playersAsRead, readerOf, visibleTo } = await import('./scope')
       const { result, seq } = await read((backend, db): ApiResponse => {
         const listed = backend.list(first)
         if (listed.status !== 200 || !isResource(first)) return listed
@@ -303,7 +314,8 @@ async function answer(request: Request): Promise<Response> {
         function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
           return visibleTo(reader, db, name, visibleRows(db, name))
         }
-        const own = rowsOf(first)
+        const own: unknown[] =
+          first === 'players' ? playersAsRead(rowsOf('players'), actor, at) : rowsOf(first)
         /*
          * Who is a visitor: on a public championship's page (`/c/$address`),
          * someone signed in also reads what a signed-out visitor reads there,
@@ -320,9 +332,7 @@ async function answer(request: Request): Promise<Response> {
           return visibleRows(db, name)
         }
         const held = new Set<string>(own.map(idOf))
-        const added = publicRows(visible, address, first).filter(
-          (row) => !held.has(idOf(row)),
-        )
+        const added = publicRows(visible, address, first, at).filter((row) => !held.has(idOf(row)))
         note({ reader: `member:${String(reader.groups.size)}+visitor` })
         return { status: 200, body: { rows: [...own, ...added] } }
       })
@@ -339,7 +349,7 @@ async function answer(request: Request): Promise<Response> {
       function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
         return visibleRows(db, name)
       }
-      return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
+      return { status: 200, body: { rows: publicRows(visible, visiting, first, at) } }
     })
     return toResponse(result, { [changeSeqHeader]: String(seq) })
   }
