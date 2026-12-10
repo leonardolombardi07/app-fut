@@ -4,7 +4,11 @@ import { useOpenCalls } from '@/lib/data'
 
 export type KeeperCall = Extract<OpenCall, { kind: 'session' }>
 
-/** The session's calls for a hired goalkeeper, newest first; closed ones last. */
+/**
+ * The session's calls for a hired goalkeeper, newest first; closed ones last.
+ * From the list, which holds the reader's own groups' calls: for the group's
+ * members. A keeper from outside reads theirs by query (`OutsideKeeper`).
+ */
 export function useKeeperCalls(sessionId: SessionId): KeeperCall[] {
   const calls = useOpenCalls()
   return useMemo(

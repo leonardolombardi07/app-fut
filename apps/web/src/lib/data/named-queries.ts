@@ -52,6 +52,7 @@ const answeredFrom = {
   ],
   invite: ['invites', 'groups', 'sessions', 'attendances', 'players'],
   keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances'],
+  myCalls: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'groups'],
   venueAgenda: [
     'sessions',
     'competitions',

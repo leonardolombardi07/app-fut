@@ -1,38 +1,67 @@
-import { type SessionId } from '@repo/domain'
+import { takesPrice, type SessionId } from '@repo/domain'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { type CallSession, useCallSessions, useGroup, useVenues, useViewer } from '@/lib/data'
+import {
+  type CallGroup,
+  type CallSession,
+  useCallSessions,
+  useMyCalls,
+  useVenues,
+  useViewer,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
-import { type KeeperCall, useKeeperCalls } from '../../-shared/use-keeper-calls'
+import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { KeeperJob } from './keeper-view'
 
 /**
- * A keeper from outside the group, who reads none of its rows: the pelada
- * from `callSessions`, the organizers' contact from `keeperJob`, the offer
- * from the shared open calls. Anyone the calls never named finds nothing.
+ * A keeper from outside the group, who reads none of its rows: their own
+ * offers for this pelada and the group's name from `myCalls`, the pelada from
+ * `callSessions`, the organizers' contact from `keeperJob`. Anyone the calls
+ * never named finds nothing.
  */
 export function OutsideKeeper({ sessionId }: { sessionId: SessionId }) {
-  const viewer = useViewer()
-  const calls = useKeeperCalls(sessionId)
+  const { calls, groups } = useMyCalls()
+  /* Newest first, closed ones last, as the group's own page lists them. */
   const mine = useMemo(
-    () => calls.filter((call) => call.applications.some((row) => row.playerId === viewer.playerId)),
-    [calls, viewer.playerId],
+    () =>
+      calls
+        .flatMap((call) =>
+          call.kind === 'session' &&
+          call.sessionId === sessionId &&
+          takesPrice(call) &&
+          call.applications.length > 0
+            ? [call]
+            : [],
+        )
+        .sort(
+          (a, b) =>
+            Number(a.status === 'closed') - Number(b.status === 'closed') ||
+            b.openedAt.localeCompare(a.openedAt),
+        ),
+    [calls, sessionId],
   )
   const day = useCallSessions(mine).get(sessionId)
   if (day === undefined) return <NotFound />
-  return <OutsidePage day={day} calls={mine} />
+  return <OutsidePage day={day} calls={mine} group={groups.get(day.groupId)} />
 }
 
-function OutsidePage({ day, calls }: { day: CallSession; calls: readonly KeeperCall[] }) {
+function OutsidePage({
+  day,
+  calls,
+  group,
+}: {
+  day: CallSession
+  calls: readonly KeeperCall[]
+  group: CallGroup | undefined
+}) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
-  const group = useGroup(day.groupId)
   const venue = useVenues().find((row) => row.id === day.venueId)
   return (
     /* The pelada's areas are its group's: the way back is the keeper's own agenda. */

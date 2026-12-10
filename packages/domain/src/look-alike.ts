@@ -13,7 +13,7 @@ type Names = Pick<Player, 'firstName' | 'lastName' | 'nickname'>
 /** The typed names, as the form holds them: empty is not given. */
 export type TypedName = { firstName: string; lastName: string; nickname: string }
 
-/** Below this length a name must match exactly: one letter off "Rui" is "Ru", "Ruy", "Lui". */
+/** Below this length a name must match exactly: one letter off "Xis" is "Xi", "Xiz", "Kis". */
 const typoMinLength = 4
 
 /** How sure the match is, strongest first. */
@@ -21,7 +21,7 @@ export type LookAlikeReason = 'name' | 'nickname' | 'firstName'
 
 export type LookAlike<Person> = { person: Person; reason: LookAlikeReason }
 
-/** Without case, accents or extra spaces: "  João " is "joao". */
+/** Without case, accents or extra spaces: "  Zóio " is "zoio". */
 function folded(text: string | undefined): string {
   return (text ?? '')
     .normalize('NFD')
@@ -68,8 +68,8 @@ function joined(first: string, last: string): string {
  *
  * - `name`: the whole name, or the name shown, is the same give or take a typo;
  *   or first and last names each are.
- * - `nickname`: a nickname is someone's first name or nickname ("Gui" typed as
- *   the name to show, and a Gui already in the group), either way round.
+ * - `nickname`: a nickname is someone's first name or nickname ("Tatu" typed as
+ *   the name to show, and a Tatu already in the group), either way round.
  * - `firstName`: only a first name was typed, and someone has it. Weaker, as
  *   first names repeat, but nothing else was given to tell them apart.
  *

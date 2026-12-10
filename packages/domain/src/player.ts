@@ -73,7 +73,7 @@ export type WeakFoot = z.infer<typeof WeakFoot>
 /** A first or last name as the person writes it. */
 export const PersonName = z.string().trim().min(1).max(40)
 
-/** The name the group calls someone by, e.g. "Rafa". Absent: their full name (`displayName`). */
+/** The name the group calls someone by, e.g. "Tatu". Absent: their full name (`displayName`). */
 export const DisplayName = z.string().trim().min(1).max(24)
 
 /** The letters and digits a person's code is made of: none that reads as another (no 0, O, 1 or I). */
@@ -354,7 +354,7 @@ const particles = new Set(['da', 'das', 'de', 'do', 'dos', 'e', 'di', 'du', 'van
 
 /**
  * Up to two initials, for generated avatars: the first and last real words.
- * Anything in brackets is an aside ("Felipe Souza (Santos)" is FS), and
+ * Anything in brackets is an aside ("Xisto Pipoca (Bigode)" is XP), and
  * punctuation never becomes an initial.
  */
 export function initials(name: string): string {

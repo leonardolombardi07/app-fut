@@ -12,12 +12,12 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   useCallSessions,
+  type CallGroup,
   type CallSession,
-  useGroups,
   useMembershipsOf,
+  useMyCalls,
   useNetworkCards,
   useNow,
-  useOpenCalls,
   usePlayer,
   useVenues,
   useViewer,
@@ -44,14 +44,20 @@ type Row = {
   application: PlayerApplication | undefined
   /** The keeper is in the calling group: its pelada page is theirs to open. */
   member: boolean
+  /** The calling group's name and look, as the query gives them to someone outside it. */
+  group: CallGroup | undefined
 }
 
-/* A hired keeper often has no group of their own, so nothing here reads a home group. */
+/*
+ * A hired keeper often has no group of their own, so nothing here reads a
+ * home group, nor the list of calls, which holds their own groups' alone: the
+ * calls come by query (`myCalls`), with only the keeper's own answers.
+ */
 function KeeperScreen() {
   const intl = useIntl()
   const viewer = useViewer()
   const player = usePlayer(viewer.playerId)
-  const calls = useOpenCalls()
+  const { calls } = useMyCalls()
   if (!player) return <NotFound />
   const involved = calls.some(
     (call) => takesPrice(call) && call.applications.some((row) => row.playerId === player.id),
@@ -80,7 +86,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 function Keeper({ playerId }: { playerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()
-  const calls = useOpenCalls()
+  const { calls, groups } = useMyCalls()
   /* Calls come from every group: their peladas are read by query, not from the lists. */
   const byId = useCallSessions(calls)
   const memberships = useMembershipsOf(playerId)
@@ -96,7 +102,15 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
       const session = byId.get(call.sessionId)
       if (session?.status !== 'scheduled' || session.startsAt <= at) return []
       const application = call.applications.find((row) => row.playerId === playerId)
-      return [{ call, session, application, member: mine.has(call.groupId) }]
+      return [
+        {
+          call,
+          session,
+          application,
+          member: mine.has(call.groupId),
+          group: groups.get(call.groupId),
+        },
+      ]
     })
     rows.sort((a, b) => a.session.startsAt.localeCompare(b.session.startsAt))
     function status(row: Row) {
@@ -114,7 +128,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
       waiting: rows.filter((row) => status(row) === 'pending'),
       booked: rows.filter((row) => status(row) === 'accepted'),
     }
-  }, [calls, byId, memberships, playerId, at])
+  }, [calls, groups, byId, memberships, playerId, at])
 
   return (
     <Screen
@@ -237,9 +251,8 @@ function OfferRow({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const groups = useGroups()
   const venues = useVenues()
-  const group = groups.find((item) => item.id === row.call.groupId)
+  const group = row.group
   const venue = venues.find((item) => item.id === row.session.venueId)
   const price =
     row.application === undefined ? row.call.pays : agreedPrice(row.call, row.application)

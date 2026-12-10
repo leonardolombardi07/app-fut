@@ -17,7 +17,8 @@ import { scopeOfRow } from './typed-store'
  *
  * Field-level rules (architecture.md section 10) are not here yet, but for
  * one (`playersAsRead`): otherwise a row that is visible is visible whole, as
- * it was before this module.
+ * it was before this module. Two rules hold with `READ_SCOPE` off too:
+ * `playersAsRead` and team drafts (`draftsAsRead`).
  */
 
 /** What a signed-in person may read, worked out once per request. */
@@ -32,6 +33,10 @@ export type Reader = {
   roster: ReadonlySet<string>
   /** They manage calls somewhere: they see every availability, to answer an open call. */
   calls: boolean
+  /** Groups whose board they may operate: they read a day's team drafts there. */
+  board: ReadonlySet<string>
+  /** Groups whose championships they manage: they read a championship's team drafts there. */
+  championships: ReadonlySet<string>
   /** Everyone in one of their groups, themselves included. */
   teammates: ReadonlySet<string>
 }
@@ -40,19 +45,23 @@ export function readerOf(db: Db, actor: string): Reader {
   const groups = new Set<string>()
   const ties = new Set<string>()
   const roster = new Set<string>()
+  const board = new Set<string>()
+  const championships = new Set<string>()
   let calls = false
   for (const membership of visibleRows(db, 'memberships')) {
     if (membership.playerId !== actor) continue
     groups.add(membership.groupId)
     if (can(membership.role, 'ties.view')) ties.add(membership.groupId)
     if (can(membership.role, 'roster.edit')) roster.add(membership.groupId)
+    if (can(membership.role, 'board.operate')) board.add(membership.groupId)
+    if (can(membership.role, 'competition.manage')) championships.add(membership.groupId)
     if (can(membership.role, 'call.manage')) calls = true
   }
   const teammates = new Set<string>([actor])
   for (const membership of db.rows('memberships')) {
     if (groups.has(membership.groupId)) teammates.add(membership.playerId)
   }
-  return { actor, groups, ties, roster, calls, teammates }
+  return { actor, groups, ties, roster, calls, board, championships, teammates }
 }
 
 /**
@@ -94,6 +103,21 @@ function seesGroupRow(reader: Reader, db: Db, resource: ResourceName, row: unkno
   return reader.groups.has(group)
 }
 
+/**
+ * A team draft (architecture.md section 10) is read only by whoever may make
+ * it: a day's by who may operate that group's board, a championship's by who
+ * manages that group's championships, as `draftsAllowed` in `@repo/mocks`
+ * checks the writes. A plain member reads none.
+ */
+function seesDraft(reader: Reader, db: Db, row: unknown): boolean {
+  const scope = scopeOf(db, 'teamDrafts', row)
+  if (!scope?.startsWith('g:')) return false
+  const group = scope.slice(2)
+  return fieldOf(fieldOf(row, 'context'), 'kind') === 'competition'
+    ? reader.championships.has(group)
+    : reader.board.has(group)
+}
+
 /** Every string a row holds, at any depth: the ids it names. */
 function idsIn(value: unknown, into: Set<string>): void {
   if (typeof value === 'string') into.add(value)
@@ -106,7 +130,7 @@ function idsIn(value: unknown, into: Set<string>): void {
 /**
  * The ids named by the rows a reader sees outside `players`, `groups` and
  * `photos`: teammates, removed members of past matches, an opponent, the
- * group of an open call or of an invitation. A person or group named nowhere
+ * group of an invitation. A person or group named nowhere
  * the reader looks is not theirs to list.
  */
 function namedIds(reader: Reader, db: Db): Set<string> {
@@ -136,8 +160,8 @@ function fieldOf(row: unknown, name: string): unknown {
 }
 
 /**
- * One rule per resource: `shared` rows (the venue directory, the agenda and
- * the network) are every signed-in person's; `group` rows their group's. `named` is computed only when a list of people,
+ * One rule per resource: `shared` rows (the venue directory and the agenda)
+ * are every signed-in person's; `group` rows their group's. `named` is computed only when a list of people,
  * groups or photos is asked for, and at most once per request.
  */
 const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
@@ -158,7 +182,12 @@ const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   clubs: 'shared',
   venueMedia: 'shared',
   bookings: 'shared',
-  openCalls: 'shared',
+  /*
+   * A call is its group's (C21.21): every applicant's id is on it. Whoever
+   * answers one from outside reads it by query (`myCalls`, `discoverFeed`,
+   * `keeperJob`), with their own answer alone.
+   */
+  openCalls: 'group',
   memberships: 'group',
   attributeChanges: 'group',
   invites: 'group',
@@ -166,7 +195,7 @@ const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   attendances: 'group',
   teams: 'group',
   nextMatches: 'group',
-  teamDrafts: 'group',
+  teamDrafts: (reader, db, row) => seesDraft(reader, db, row),
   tallies: 'group',
   ties: 'group',
   matches: 'group',
@@ -207,8 +236,18 @@ export function visibleTo<Name extends ResourceName>(
 }
 
 /**
- * The one field-level rule so far, applied to every list of players whether
- * `READ_SCOPE` is on or not: a minor's `adultFrom` tells their birthday, so
+ * The team drafts a person reads with `READ_SCOPE` off, where every other list
+ * is still whole: drafts are only ever read by who may make them (`seesDraft`),
+ * so this rule holds on both paths, and no screen of this release or the one
+ * before reads drafts anywhere else.
+ */
+export function draftsAsRead(db: Db, actor: string): Row<'teamDrafts'>[] {
+  return visibleTo(readerOf(db, actor), db, 'teamDrafts', visibleRows(db, 'teamDrafts'))
+}
+
+/**
+ * A field-level rule, applied to every list of players whether `READ_SCOPE`
+ * is on or not: a minor's `adultFrom` tells their birthday, so
  * only they read it; everyone else gets the row as `playerForOthers` makes it,
  * already an adult's from that day. A visitor's rows (`publicRows`) never had
  * the field.

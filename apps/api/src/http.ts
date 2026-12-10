@@ -293,10 +293,14 @@ async function answer(request: Request): Promise<Response> {
     const at = Instant.parse(new Date().toISOString())
     if (actor !== null && !readScoped()) {
       note({ reader: 'member' })
-      const { playersAsRead } = await import('./scope')
+      const { draftsAsRead, playersAsRead } = await import('./scope')
       const { result, seq } = await read((backend, db): ApiResponse => {
         const listed = backend.list(first)
-        if (listed.status !== 200 || first !== 'players') return listed
+        if (listed.status !== 200) return listed
+        if (first === 'teamDrafts') {
+          return { status: 200, body: { rows: draftsAsRead(db, actor) } }
+        }
+        if (first !== 'players') return listed
         return {
           status: 200,
           body: { rows: playersAsRead(visibleRows(db, 'players'), actor, at) },

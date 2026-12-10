@@ -89,7 +89,7 @@ function personCardOf(
   }
 }
 
-/** Without case or accents: "João" is found by "joao". */
+/** Without case or accents: "Zóio" is found by "zoio". */
 function folded(text: string): string {
   return text
     .normalize('NFD')

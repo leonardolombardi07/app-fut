@@ -140,26 +140,32 @@ const feedCallBase = {
   left: z.number().int().nonnegative(),
 }
 
+/** A call for a player for one pelada, as a card shows it. */
+const sessionFeedCall = z.object({
+  ...feedCallBase,
+  kind: z.literal('session'),
+  sessionId: SessionId,
+  role: CallRole,
+  /** What the group pays a hired goalkeeper, as the call says. */
+  pays: Centavos.optional(),
+  mine: ownPlayerApplication.optional(),
+})
+
+/** A call for a player for one of a championship's teams, as a card shows it. */
+const teamFeedCall = z.object({
+  ...feedCallBase,
+  kind: z.literal('competitionTeam'),
+  competitionId: CompetitionId,
+  teamId: TeamId,
+  role: CallRole,
+  mine: ownPlayerApplication.optional(),
+})
+
 /** One card of the network feed: the call, and the labels of what it is for. */
 const feedItem = z.object({
   call: z.discriminatedUnion('kind', [
-    z.object({
-      ...feedCallBase,
-      kind: z.literal('session'),
-      sessionId: SessionId,
-      role: CallRole,
-      /** What the group pays a hired goalkeeper, as the call says. */
-      pays: Centavos.optional(),
-      mine: ownPlayerApplication.optional(),
-    }),
-    z.object({
-      ...feedCallBase,
-      kind: z.literal('competitionTeam'),
-      competitionId: CompetitionId,
-      teamId: TeamId,
-      role: CallRole,
-      mine: ownPlayerApplication.optional(),
-    }),
+    sessionFeedCall,
+    teamFeedCall,
     z.object({
       ...feedCallBase,
       kind: z.literal('competitionEntry'),
@@ -805,6 +811,24 @@ export const queries = {
         organizers: z.array(z.object({ name: z.string(), contact: z.array(ContactLink) })),
       }),
     ]),
+    forPages: true,
+  }),
+
+  myCalls: query({
+    description:
+      "The calls for a player or a goalkeeper that concern the asker, from any group, for their own agenda and to-do list: every one they asked to join, were invited to, were booked through or took back (whatever its state), and every open call for a goalkeeper that the network feed offers them (`offeredInFeed`: never to a minor, nor a pelada of their own group). Each with what a feed card says of the call (what it is for, its state, places left, what it pays) and only the asker's own answer, absent on an offer they have not answered; and the name and look of each group named (no picture). Never who else answered, nor which organizer asked them. Calls for whole teams are answered in the feed. Oldest first.",
+    input: z.object({}),
+    output: z.object({
+      calls: z.array(z.discriminatedUnion('kind', [sessionFeedCall, teamFeedCall])),
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          icon: GroupIcon.optional(),
+          colour: GroupColour.optional(),
+        }),
+      ),
+    }),
     forPages: true,
   }),
 } as const

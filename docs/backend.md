@@ -463,8 +463,10 @@ person) and `createVenue` and `requestBooking` (a venue).
     `ties.view` there); `players` and `groups` that a row they see names (teammates, removed
     members of past matches, an opponent, the group of an open call or of an invitation to
     them), themselves, and the photos of the players they see; the venue directory (`venues`,
-    `venueChanges`, `clubs`, `venueMedia`), `bookings` and `openCalls`, as before, because
-    the agenda and the network need other groups' rows; `availabilities` only their own, or all
+    `venueChanges`, `clubs`, `venueMedia`) and `bookings`, as before, because the agenda needs
+    other groups' rows; `openCalls` only their groups' (C21.21: a call holds every applicant's
+    id), a call of another group reaching them only by query, with their own answer alone
+    (`myCalls` for their agenda and to-do, `discoverFeed`, `keeperJob`); `availabilities` only their own, or all
     if they may manage calls somewhere; `groupInvitations` their own, or their group's if they
     manage its roster; a file only if they see its row;
   - an **open championship or league** (no group: scope `k:<competition>` or `s:<series>`) is
@@ -474,7 +476,7 @@ person) and `createVenue` and `requestBooking` (a venue).
   - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
   - The change feed tells a person only of writes to their groups or to rows others read
     (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
-    people outside the group read, and `to:<player>` for a `groupInvitations` or `memberships`
+    people outside the group read or ask about through the queries, and `to:<player>` for a `groupInvitations` or `memberships`
     row, told to that person only, so the invitee and the member hear of it). A removal is told to the same audience as
     the row had before it went: deleting a group tells everyone (`*`, its former members included; names of resources only), removing
     a member tells that person, though they are no longer in the group. Every scope
@@ -483,11 +485,15 @@ person) and `createVenue` and `requestBooking` (a venue).
   - One field-level rule is enforced already, on or off: a minor's `adultFrom` (their birthday,
     in effect) reaches only themself; every other reader of `players` gets `playerForOthers`,
     with `ageBand` answered for the day (`playersAsRead`, C20.10).
+  - So is one row rule, on or off: a team draft reaches only whoever may make it, a day's
+    whoever may operate that group's board (`board.operate`), a championship's whoever manages
+    that group's championships (`competition.manage`); a plain member reads none (`seesDraft`,
+    and `draftsAsRead` with the switch off; C21.22). Only the Times tab reads drafts, and only
+    for those people, so no screen of this release or the one before loses anything.
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
     only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
-    to its owner only, ballots, the caixa's `visibility`, booking prices and notes, call
-    applications, and team drafts only to whoever may operate the board (C21.22: today every
-    member of the group reads them). Each is a rule on a row already visible, added in `scope.ts`.
+    to its owner only, ballots, the caixa's `visibility`, booking prices and notes, and call
+    applications. Each is a rule on a row already visible, added in `scope.ts`.
 
 ### Moving the data, and going back
 
