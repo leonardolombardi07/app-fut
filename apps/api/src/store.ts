@@ -99,8 +99,14 @@ const cache = {
  * group (`ArchivedMembership`, C21.17). Nothing writes it yet. The release
  * that raises `writes` to 5 sets it in `removeMember` and clears it in
  * `restoreMember`.
+ *
+ * Shape 6 (reads): a player's `adultFrom`, a minor's first day as an adult
+ * (C20.10). Nothing writes it yet. The release that raises `writes` to 6
+ * derives it from the birth date in `createProfile` and `updatePlayerDetails`;
+ * it needs no row upgrade, since older minors' rows hold no birth date to
+ * derive it from.
  */
-export const rowShape = { reads: 5, writes: 4 } as const
+export const rowShape = { reads: 6, writes: 4 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

@@ -17,6 +17,16 @@ export function useNow(): Instant {
   return now()
 }
 
+/**
+ * Today, as the start of its UTC day: for rules that change by the date alone
+ * (`isMinorOn`). The same value all day, so a memo that depends on it keeps,
+ * and a screen still learns of the new day on its next render.
+ */
+export function useToday(): Instant {
+  'use no memo'
+  return Instant.parse(`${useNow().slice(0, 10)}T00:00:00.000Z`)
+}
+
 /** A new entity's id: time-ordered (architecture.md section 5). */
 export function newId(): string {
   return timeOrderedId(Date.now(), [

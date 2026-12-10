@@ -43,7 +43,7 @@ export * from './competition-awards'
 export { useContacts } from './contact'
 export * from './ready'
 export { resetMockData } from './backend'
-export { newId, now, useNow } from './clock'
+export { newId, now, useNow, useToday } from './clock'
 export { prototypeEnabled } from './prototype'
 export { useVisitorRowsLeaveWithPage } from './public-page'
 export {

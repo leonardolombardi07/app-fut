@@ -1,4 +1,11 @@
-import { can, type ResourceName, type Row } from '@repo/domain'
+import {
+  can,
+  playerForOthers,
+  type Instant,
+  type Player,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
 import { visibleRows, type Db } from '@repo/mocks'
 import { scopeOfRow } from './typed-store'
 
@@ -8,8 +15,9 @@ import { scopeOfRow } from './typed-store'
  * change feed pass through here. The named queries scope themselves in
  * `@repo/mocks` `queries.ts`; a visitor's reads are `publicRows`.
  *
- * Field-level rules (architecture.md section 10) are not here yet: a row that
- * is visible is visible whole, as it was before this module.
+ * Field-level rules (architecture.md section 10) are not here yet, but for
+ * one (`playersAsRead`): otherwise a row that is visible is visible whole, as
+ * it was before this module.
  */
 
 /** What a signed-in person may read, worked out once per request. */
@@ -196,6 +204,17 @@ export function visibleTo<Name extends ResourceName>(
     return memo
   }
   return rows.filter((row) => rule(reader, db, row, named))
+}
+
+/**
+ * The one field-level rule so far, applied to every list of players whether
+ * `READ_SCOPE` is on or not: a minor's `adultFrom` tells their birthday, so
+ * only they read it; everyone else gets the row as `playerForOthers` makes it,
+ * already an adult's from that day. A visitor's rows (`publicRows`) never had
+ * the field.
+ */
+export function playersAsRead(rows: readonly Player[], actor: string, at: Instant): Player[] {
+  return rows.map((row) => (row.id === actor ? row : playerForOthers(row, at)))
 }
 
 /** The resource whose row describes a stored file, by the path it is read under. */

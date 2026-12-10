@@ -1,6 +1,7 @@
 import {
   defaultLedgerSettings,
   displayName,
+  isMinorOn,
   ledgerAccess,
   overallOf,
   type AttributeRef,
@@ -26,7 +27,14 @@ import { useTabsInView } from './tabs-in-view'
 import { ClaimLink } from './claim-link'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
+import {
+  useGroup,
+  useGroupInsights,
+  useStanding,
+  useToday,
+  useViewer,
+  type GroupInsights,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { useFormat } from '@/lib/format'
@@ -91,6 +99,7 @@ function Heading({
   const viewerId = useViewer().playerId
   const { can: viewerCan } = useStanding(groupId, viewerId)
   const overall = membership ? overallOf(membership.attributes, player.position) : null
+  const today = useToday()
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-3 @xl:gap-4">
       <div className="flex min-w-0 flex-col gap-1.5 @xl:gap-2">
@@ -126,7 +135,7 @@ function Heading({
           {!prototypeEnabled &&
           membership !== undefined &&
           player.account.kind === 'guest' &&
-          player.ageBand === 'adult' &&
+          !isMinorOn(player, today) &&
           viewerCan('roster.edit') ? (
             <ClaimLink player={player} />
           ) : null}

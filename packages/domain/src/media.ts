@@ -17,6 +17,7 @@ import {
 import { Markdown } from './markdown'
 import { MatchMinute, effectiveEvents, type Match, type MatchEvent, type PlayEvent } from './match'
 import { can, type Standing } from './permissions'
+import { isMinorOn } from './minor'
 import { type Player } from './player'
 
 /*
@@ -204,8 +205,8 @@ export type Media = z.infer<typeof Media>
  * may have no photo (`mayHavePhoto`): a picture of a group can still show
  * one, but nothing links it to them or puts it on their page.
  */
-export function mayBeTagged(player: Pick<Player, 'ageBand'>): boolean {
-  return player.ageBand === 'adult'
+export function mayBeTagged(player: Pick<Player, 'ageBand' | 'adultFrom'>, at: Instant): boolean {
+  return !isMinorOn(player, at)
 }
 
 /** Whether someone may change or take down a media item: who added it, and the organizers. */

@@ -2,10 +2,10 @@ import { displayName, fullName, initials, shownPhoto, type Player } from '@repo/
 import { type ComponentProps } from 'react'
 import { useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
-import { photoSrcSet, photoUrl } from '@/lib/data'
+import { photoSrcSet, photoUrl, useToday } from '@/lib/data'
 
 type Props = Omit<ComponentProps<typeof Avatar>, 'initials' | 'src' | 'srcSet' | 'zoom'> & {
-  player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'photo'>
+  player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'adultFrom' | 'photo'>
   /**
    * Off only where clicking the avatar already does something (a link, a
    * button, a combobox option, a draggable card): a button of its own would be
@@ -17,7 +17,7 @@ type Props = Omit<ComponentProps<typeof Avatar>, 'initials' | 'src' | 'srcSet' |
 /** Never a minor's photo. */
 export function PlayerAvatar({ player, zoomable = true, ...props }: Props) {
   const intl = useIntl()
-  const photo = shownPhoto(player)
+  const photo = shownPhoto(player, useToday())
   const name = displayName(player)
   return (
     <Avatar

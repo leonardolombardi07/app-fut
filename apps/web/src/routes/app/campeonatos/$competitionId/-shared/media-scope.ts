@@ -9,7 +9,7 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
-import { useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
+import { useMemberships, usePlayers, useStanding, useToday, useViewer } from '@/lib/data'
 import { gameRoundText } from '@/lib/competition/round-name'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot } from '@/lib/punctuation'
@@ -25,6 +25,7 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
   const { standing } = useStanding(groupId, viewer.playerId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
+  const today = useToday()
 
   return useMemo(() => {
     if (competition.groupId === undefined) return undefined
@@ -94,7 +95,7 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
     const ids = inIt.size > 0 ? inIt : new Set(memberships.map((row) => row.playerId))
     const people = [...ids].filter((id) => {
       const player = players.get(id)
-      return player !== undefined && mayBeTagged(player)
+      return player !== undefined && mayBeTagged(player, today)
     })
     return {
       groupId: competition.groupId,
@@ -105,5 +106,5 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
       viewerId: viewer.playerId,
       standing,
     }
-  }, [intl, championship, competition, players, memberships, viewer.playerId, standing])
+  }, [intl, championship, competition, players, memberships, viewer.playerId, standing, today])
 }

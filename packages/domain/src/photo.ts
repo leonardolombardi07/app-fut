@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Instant, PhotoId, PlayerId } from './ids'
+import { isMinorOn } from './minor'
 import { type Player } from './player'
 
 /*
@@ -50,11 +51,14 @@ export type PhotoUpload = z.infer<typeof PhotoUpload>
  * Whether a player may have a photo at all. Minors may not: the spec allows no
  * photos of them, so they keep a generated avatar, whoever looks.
  */
-export function mayHavePhoto(player: Pick<Player, 'ageBand'>): boolean {
-  return player.ageBand === 'adult'
+export function mayHavePhoto(player: Pick<Player, 'ageBand' | 'adultFrom'>, at: Instant): boolean {
+  return !isMinorOn(player, at)
 }
 
 /** The photo to show for a player, if any. A minor's is never shown, whatever is stored. */
-export function shownPhoto(player: Pick<Player, 'ageBand' | 'photo'>): PhotoId | undefined {
-  return mayHavePhoto(player) ? player.photo : undefined
+export function shownPhoto(
+  player: Pick<Player, 'ageBand' | 'adultFrom' | 'photo'>,
+  at: Instant,
+): PhotoId | undefined {
+  return mayHavePhoto(player, at) ? player.photo : undefined
 }

@@ -1,6 +1,7 @@
 import {
   aboutFacts,
   aboutKey,
+  isMinorOn,
   type AboutFacts,
   presentBySession,
   reviewRefusal,
@@ -22,6 +23,7 @@ import {
   useMemberships,
   usePlayers,
   useSessions,
+  useToday,
   useViewer,
 } from '@/lib/data'
 
@@ -85,6 +87,7 @@ export function useReviewRefusal(
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const peladas = usePeladaHistory(groupId, insights)
+  const today = useToday()
   const known = history ?? peladas
   return useMemo(() => {
     const standings = new Map<PlayerId, Standing>(
@@ -103,13 +106,13 @@ export function useReviewRefusal(
         player: {
           id: playerId,
           standing: standings.get(playerId) ?? 'outsider',
-          ageBand: players.get(playerId)?.ageBand ?? 'adult',
+          minor: isMinorOn(players.get(playerId) ?? { ageBand: 'adult' }, today),
         },
         sharedSessions: sessionsTogether(known.present, viewer.playerId, playerId),
         ...(about === undefined ? {} : { about: factsOf(about) }),
       })
     }
-  }, [groupId, known, memberships, players, viewer.playerId])
+  }, [groupId, known, memberships, players, today, viewer.playerId])
 }
 
 /** Who the viewer may review from a players table's rows, about what the table is of or at all. */

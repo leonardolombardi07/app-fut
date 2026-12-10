@@ -14,7 +14,7 @@ import { CardMark } from '@/components/ui/card-mark'
 import { teamSurface } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
-import { photoSrcSet, photoUrl } from '@/lib/data'
+import { photoSrcSet, photoUrl, useToday } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
 import { Flag } from './country'
@@ -181,7 +181,8 @@ export function PlayerMarker({
   mark?: ReactNode
 }) {
   const faces = useLineupFaces()
-  const photo = faces ? shownPhoto(person.player) : undefined
+  const today = useToday()
+  const photo = faces ? shownPhoto(person.player, today) : undefined
   return (
     <span className="flex w-full max-w-24 min-w-0 flex-col items-center gap-2.5">
       <span className="relative">

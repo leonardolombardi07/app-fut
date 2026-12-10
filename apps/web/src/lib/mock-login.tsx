@@ -13,6 +13,7 @@ import {
   setPersona,
   useMemberships,
   usePlayers,
+  useToday,
   useViewer,
 } from '@/lib/data'
 
@@ -90,6 +91,7 @@ export function MacacosLogin({ switching }: { switching?: Switch }) {
   const viewer = useViewer()
   const memberships = useMemberships(groupId)
   const players = usePlayers()
+  const today = useToday()
   const [query, setQuery] = useState('')
 
   const people = useMemo(
@@ -133,7 +135,7 @@ export function MacacosLogin({ switching }: { switching?: Switch }) {
           {/* One column: every place this shows is narrow, and two cut names short. */}
           {shown.map(({ player, role, name, full }) => {
             const current = player.id === viewer.playerId
-            const photo = shownPhoto(player)
+            const photo = shownPhoto(player, today)
             return (
               <li key={player.id}>
                 <Link

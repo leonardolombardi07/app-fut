@@ -1,6 +1,7 @@
 import { awaiting, type CallRole, type OpenCall } from './community'
 import { teamRoster, type Competition } from './competition'
-import { type PlayerId } from './ids'
+import { type Instant, type PlayerId } from './ids'
+import { isMinorOn } from './minor'
 import { type Player } from './player'
 import { can, type Standing } from './permissions'
 import { type Session } from './session'
@@ -16,11 +17,11 @@ import { type Session } from './session'
 export type FeedCallFacts = {
   call: OpenCall
   asker: PlayerId
-  /** Only an adult is offered anything here. */
-  askerAgeBand: Player['ageBand']
+  /** The asker as a row: only someone who is an adult on `now` is offered anything here. */
+  askerRow: Pick<Player, 'ageBand' | 'adultFrom'>
   /** The asker's standing in the call's group. */
   standing: Standing
-  now: string
+  now: Instant
   /** The pelada behind a call for a pelada; `undefined` when it is gone. */
   session: Pick<Session, 'status' | 'startsAt'> | undefined
   /** The asker answered "in" for that pelada, in whatever group. */
@@ -40,7 +41,7 @@ export type FeedCallFacts = {
  */
 export function offeredInFeed(facts: FeedCallFacts): boolean {
   const { call, asker, standing } = facts
-  if (facts.askerAgeBand !== 'adult') return false
+  if (isMinorOn(facts.askerRow, facts.now)) return false
   if (can(standing, 'call.manage')) return false
   const mine = call.applications.some((row) => row.playerId === asker)
   if (call.status !== 'open' && !mine) return false

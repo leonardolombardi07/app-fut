@@ -20,6 +20,7 @@ import {
   effectiveEntries,
   findPeople,
   groupStats,
+  isMinorOn,
   isPublicResource,
   networkCardOf,
   ledgerAccess,
@@ -111,7 +112,7 @@ type Context = {
   /** Reads a resource without what was deleted, once per query. */
   rows: <Name extends ResourceName>(name: Name) => Row<Name>[]
   actor: PlayerId | undefined
-  now: string
+  now: Instant
 }
 
 type Resolver<Name extends QueryName> = (ctx: Context, input: QueryData<Name>) => QueryResult<Name>
@@ -290,7 +291,9 @@ function championshipRows(ctx: Context, address: string): ChampionshipRows {
   }
   function visitor<Name extends ResourceName>(name: Name): Row<Name>[] {
     /* The whitelist decides, resource by resource: what it does not list is empty. */
-    return isPublicResource(name) ? (publicRows(ctx.rows, address, name) as Row<Name>[]) : []
+    return isPublicResource(name)
+      ? (publicRows(ctx.rows, address, name, ctx.now) as Row<Name>[])
+      : []
   }
   const [competition] = visitor('competitions')
   if (!competition) return refuse('notFound', 'No such championship')
@@ -840,7 +843,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         if (!where || !player || seen.has(player.id)) continue
         /* A minor is found only by the organizers of a group they are in. */
         if (
-          player.ageBand !== 'adult' &&
+          isMinorOn(player, ctx.now) &&
           player.id !== actor &&
           !can(standingIn(ctx.db, membership.groupId, actor), 'roster.edit')
         ) {
@@ -897,6 +900,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       groupId: group.id,
       players: ctx.rows('players'),
       memberships: ctx.rows('memberships'),
+      at: ctx.now,
     })
     return { people }
   },
@@ -911,7 +915,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
     const cards = ctx.rows('players').flatMap((player) => {
       if (!wanted.has(player.id)) return []
-      const card = networkCardOf(player, data)
+      const card = networkCardOf(player, data, ctx.now)
       if (!card) return []
       /* Field by field: what a player shares with the network (`contact`) is not given to whoever asks by id. */
       return [
@@ -1204,7 +1208,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
 
     /* Unknown is not adult: only an adult is offered anything (`offeredInFeed`). */
-    const askerAgeBand = ctx.rows('players').find((row) => row.id === actor)?.ageBand ?? 'teen'
+    const askerRow = ctx.rows('players').find((row) => row.id === actor) ?? {
+      ageBand: 'teen' as const,
+    }
     /** One card, if the feed offers the call to the asker (`offeredInFeed`): field by field. */
     function itemOf(call: OpenCall): DiscoverFeedItem | undefined {
       const group = groups.get(call.groupId)
@@ -1214,7 +1220,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       const offered = offeredInFeed({
         call,
         asker: actor,
-        askerAgeBand,
+        askerRow,
         standing: roles.get(call.groupId) ?? 'outsider',
         now: ctx.now,
         session,
@@ -1406,7 +1412,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     /* Names, never ids; a minor is in the count and nowhere else. */
     const going = roster.confirmed.flatMap((attendance) => {
       const player = players.get(attendance.playerId)
-      return player?.ageBand === 'adult' ? [displayName(player)] : []
+      return player !== undefined && !isMinorOn(player, ctx.now) ? [displayName(player)] : []
     })
     /*
      * Their own place, for the player this browser joined as. Nothing ties a
@@ -1417,7 +1423,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
      */
     const asked = input.playerId === undefined ? undefined : players.get(input.playerId)
     const joinedHere =
-      asked?.ageBand === 'adult' &&
+      asked !== undefined &&
+      !isMinorOn(asked, ctx.now) &&
       (asked.account.kind === 'guest' || !asked.account.identityVerified) &&
       ctx
         .rows('memberships')
@@ -1477,9 +1484,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const organizers = organizerIds.flatMap((id) => {
       const player = players.get(id)
       /* Nothing of a minor: not their name, not their contact. */
-      if (player?.ageBand !== 'adult') return []
+      if (player === undefined || isMinorOn(player, ctx.now)) return []
       const relation = contactRelation({ viewerId: actor, playerId: id, ...lookups })
-      return [{ name: displayName(player), contact: visibleContact(player, relation) }]
+      return [{ name: displayName(player), contact: visibleContact(player, relation, ctx.now) }]
     })
     return {
       state: 'booked' as const,
@@ -1553,7 +1560,7 @@ export function answerQuery(
       return rows as Row<Resource>[]
     },
     actor,
-    now: now.toISOString(),
+    now: Instant.parse(now.toISOString()),
   }
   try {
     const resolver = resolvers[name] as (ctx: Context, input: unknown) => unknown

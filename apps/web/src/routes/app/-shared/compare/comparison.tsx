@@ -3,6 +3,7 @@ import {
   attributesIn,
   detailValue,
   groupValue,
+  isMinorOn,
   otherPositionsOf,
   shownAge,
   type AttributeGroup,
@@ -278,8 +279,8 @@ function useFacts(): readonly Fact[] {
     return count === undefined ? null : <Stars count={count} />
   }
   /* A minor's body is nobody's business here: shown only for adults, as on the profile. */
-  function adult(player: Player, value: ReactNode): ReactNode {
-    return player.ageBand === 'teen' ? null : value
+  function adult(player: Player, at: Instant, value: ReactNode): ReactNode {
+    return isMinorOn(player, at) ? null : value
   }
   return [
     {
@@ -342,22 +343,24 @@ function useFacts(): readonly Fact[] {
     {
       id: 'height',
       label: <FormattedMessage id="profile.fact.height" />,
-      value: ({ player }) =>
+      value: ({ player }, at) =>
         player.heightCm === undefined
           ? null
           : adult(
               player,
+              at,
               <FormattedMessage id="profile.fact.heightValue" values={{ cm: player.heightCm }} />,
             ),
     },
     {
       id: 'weight',
       label: <FormattedMessage id="profile.fact.weight" />,
-      value: ({ player }) =>
+      value: ({ player }, at) =>
         player.weightKg === undefined
           ? null
           : adult(
               player,
+              at,
               <FormattedMessage id="profile.fact.weightValue" values={{ kg: player.weightKg }} />,
             ),
     },

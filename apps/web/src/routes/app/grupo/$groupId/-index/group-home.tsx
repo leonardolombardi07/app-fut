@@ -27,6 +27,7 @@ import {
   useAttendancesOfSessions,
   useRoster,
   useStanding,
+  useToday,
   useVenues,
   type GroupInsights,
 } from '@/lib/data'
@@ -282,7 +283,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     )
 
   /* Only the cards someone holds are a game: with none, the block says so. */
-  const held = useMemo(() => deckOf(memberships, players).held, [memberships, players])
+  const today = useToday()
+  const held = useMemo(
+    () => deckOf(memberships, players, today).held,
+    [memberships, players, today],
+  )
 
   const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
   const members = useMemo(

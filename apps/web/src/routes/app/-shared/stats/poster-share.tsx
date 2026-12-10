@@ -4,7 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { fullName, initials, shownPhoto, type Player } from '@repo/domain'
-import { photoUrl } from '@/lib/data'
+import { now, photoUrl } from '@/lib/data'
 import { type Poster, type PosterFace } from './poster'
 
 /** On demand: most cards are never shared. Fetched on intent. */
@@ -16,11 +16,14 @@ function preloadPoster(): void {
   void loadPoster()
 }
 
-/** The photo the app would show (never a minor's), else initials. */
+/**
+ * The photo the app would show (never a minor's), else initials. Called when a
+ * poster is made, never while rendering, so it reads the clock itself.
+ */
 export function posterFace(
-  player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'photo'>,
+  player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'adultFrom' | 'photo'>,
 ): PosterFace {
-  const photo = shownPhoto(player)
+  const photo = shownPhoto(player, now())
   return {
     initials: initials(fullName(player)),
     ...(photo === undefined ? {} : { photo: photoUrl(photo) }),

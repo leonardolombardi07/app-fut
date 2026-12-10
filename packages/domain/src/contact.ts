@@ -1,5 +1,7 @@
 import { z } from 'zod'
-import { type GroupId, type OpenCallId, type PlayerId, type SessionId } from './ids'
+import { type GroupId, type Instant, type OpenCallId, type PlayerId, type SessionId } from './ids'
+import { isMinorOn } from './minor'
+import type { Player } from './player'
 
 /*
  * How to reach a player outside the app: WhatsApp, a phone call, Instagram.
@@ -102,12 +104,13 @@ const reach: Record<ContactRelation, ContactAudience> = {
  * shows nothing to anyone else, even if something was stored.
  */
 export function visibleContact(
-  player: { ageBand: 'adult' | 'teen'; contact?: PlayerContact | undefined },
+  player: Pick<Player, 'ageBand' | 'adultFrom'> & { contact?: PlayerContact | undefined },
   relation: ContactRelation,
+  at: Instant,
 ): ContactLink[] {
   const contact = player.contact
   if (contact === undefined) return []
-  if (player.ageBand === 'teen' && relation !== 'self') return []
+  if (relation !== 'self' && isMinorOn(player, at)) return []
   function shown(audience: ContactAudience): boolean {
     return (
       relation === 'self' || (audience !== 'nobody' && order[audience] >= order[reach[relation]])
