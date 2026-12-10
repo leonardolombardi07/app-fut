@@ -10,7 +10,9 @@ import {
   TeamId,
   type CommandInput,
   GroupId,
-  InviteId,
+  type InviteId,
+  inviteCodeBytes,
+  inviteCodeFrom,
   LedgerEntryId,
   MatchId,
   MembershipId,
@@ -345,7 +347,7 @@ export async function createInvite(input: {
   sessionId?: string
   requires: InviteRequirement
 }): Promise<InviteId | undefined> {
-  const inviteId = InviteId.parse(newId().slice(0, 8))
+  const inviteId = inviteCodeFrom([...crypto.getRandomValues(new Uint8Array(inviteCodeBytes))])
   const applied = await send('createInvite', { ...input, inviteId })
   return applied ? inviteId : undefined
 }

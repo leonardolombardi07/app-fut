@@ -1,4 +1,4 @@
-import { Instant } from '@repo/domain'
+import { Instant, timeOrderedId, timeOrderedIdRandomBytes } from '@repo/domain'
 
 /** The only place the app reads the clock for data. */
 export function now(): Instant {
@@ -17,6 +17,14 @@ export function useNow(): Instant {
   return now()
 }
 
+/** A new entity's id: time-ordered (architecture.md section 5). */
 export function newId(): string {
+  return timeOrderedId(Date.now(), [
+    ...crypto.getRandomValues(new Uint8Array(timeOrderedIdRandomBytes)),
+  ])
+}
+
+/** A command's id, which stays random: it names a try, not a row. */
+export function newCommandId(): string {
   return crypto.randomUUID()
 }

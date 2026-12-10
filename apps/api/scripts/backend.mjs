@@ -248,7 +248,7 @@ async function searchQuery() {
 async function who(actor) {
   if (actor === null || actor === undefined) return '-'
   const person = (await people()).find((candidate) => candidate.id === actor)
-  return person ? fullName(person) : actor.slice(0, 8)
+  return person ? fullName(person) : actor.slice(-8)
 }
 
 function code(requestId) {

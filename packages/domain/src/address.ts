@@ -97,7 +97,7 @@ export const reservedSlugs: ReadonlySet<string> = new Set([
   'undefined',
 ])
 
-/** The shape of the ids the app makes (`crypto.randomUUID`), in any case. */
+/** The shape of the ids the app makes (any UUID version: older rows are random, new ones time-ordered), in any case. */
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** An address as the person typed it, made into the one form it is stored in. */

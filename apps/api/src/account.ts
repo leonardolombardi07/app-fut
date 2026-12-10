@@ -23,6 +23,7 @@ import {
 import { auth, authConfig, signInWays } from './auth'
 import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'
+import { newEntityId } from './entity-id'
 import { recordEvent } from './events'
 import { signUpWay } from './invite'
 import { Behind, ensureNotBehind } from './migrations'
@@ -381,7 +382,7 @@ async function createProfile(account: Account, body: unknown, request: Request):
   if (age === 'implausible') throw new Refused('invalid')
   if (age === 'child') throw new Refused('child')
   const player = Player.parse({
-    id: randomUUID(),
+    id: newEntityId(),
     ...name,
     /* They sign in, so the profile is theirs: nobody has to claim it. */
     account: { kind: 'claimed', identityVerified: false },

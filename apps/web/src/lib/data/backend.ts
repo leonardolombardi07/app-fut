@@ -1,7 +1,7 @@
 import { createApiClient, type ApiClientOptions } from '@repo/api-client'
 import { type FileStore } from '@repo/mocks'
 import { z } from 'zod'
-import { newId } from './clock'
+import { newCommandId, newId } from './clock'
 import { currentPlayerId } from './persona'
 import { prototypeEnabled } from './prototype'
 import { apiFetch } from './real-api'
@@ -127,11 +127,11 @@ export function ensureBackend(): Promise<void> {
 
 /** How this client reaches the API: the lists and commands here, the named queries in `named-query.ts`. */
 export const apiOptions: ApiClientOptions = prototypeEnabled
-  ? { actor: currentPlayerId, newCommandId: newId }
+  ? { actor: currentPlayerId, newCommandId }
   : {
       /* The real API takes the actor from the session cookie and from nothing else. */
       actor: () => undefined,
-      newCommandId: newId,
+      newCommandId,
       /* The client only ever asks for a path. */
       fetch: (input, init) =>
         apiFetch(typeof input === 'string' ? input : new Request(input).url, init),

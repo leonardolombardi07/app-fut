@@ -255,6 +255,23 @@ export const Invite = z.object({
 })
 export type Invite = z.infer<typeof Invite>
 
+/** Random bytes in an invite's code: two lowercase hex characters each. */
+export const inviteCodeBytes = 4
+
+/**
+ * An invite's code, which is its id and the public slug of its link. Its own
+ * random bytes, never a piece of another id: the start of a time-ordered id is
+ * the clock, shared by every id made in the same minute and easy to guess. The
+ * caller brings `inviteCodeBytes` bytes from a cryptographic source.
+ */
+export function inviteCodeFrom(random: readonly number[]): InviteId {
+  let code = ''
+  for (let index = 0; index < inviteCodeBytes; index++) {
+    code += (Math.trunc(random[index] ?? 0) & 0xff).toString(16).padStart(2, '0')
+  }
+  return InviteId.parse(code)
+}
+
 export type InviteState = 'open' | 'expired' | 'exhausted'
 
 export function inviteState(

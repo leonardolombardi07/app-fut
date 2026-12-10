@@ -1,8 +1,9 @@
-import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import { PersonName, Player, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { accountOfPlayer, createClaim } from './account'
 import { note } from './context'
+import { newEntityId } from './entity-id'
 import { listCommands, listEvents, pruneEvents, type Search } from './events'
 import { type Channel } from './channel'
 import { observe } from './observe'
@@ -332,7 +333,7 @@ async function answer(request: Request): Promise<Response> {
     const input = NewPerson.safeParse(await body(request))
     if (!input.success) return json(400, { error: input.error.message })
     const player = Player.parse({
-      id: randomUUID(),
+      id: newEntityId(),
       ...input.data,
       /* Nobody's until its claim link is opened by someone signed in. */
       account: { kind: 'guest' },
