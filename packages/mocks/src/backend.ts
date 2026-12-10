@@ -464,6 +464,15 @@ function presentAt(ctx: Context, session: Session): Attendance[] {
 }
 
 /**
+ * An id the caller made for a new row: one in use would write over that row,
+ * of this group or another (C23.12). A resent command never gets here, as its
+ * command id is acknowledged before any handler runs.
+ */
+function refuseTakenId(ctx: Context, resource: ResourceName, id: string): void {
+  if (ctx.db.get(resource, id) !== undefined) refuse('conflict', 'This id is taken')
+}
+
+/**
  * The session's court price as an expense paid by the pot, an equal part for
  * each one present in the order they answered: members billed monthly and a
  * hired goalkeeper leave theirs to the pot (`courtSplit`). With nobody left to
@@ -484,6 +493,8 @@ function recordCourt(
   if (already) return 'already'
   const present = presentAt(ctx, session)
   if (present.length === 0) return 'nobody'
+  /* Checked only when it would be written: a day with nothing to split ignores the id. */
+  refuseTakenId(ctx, 'ledger', entryId)
   const members = new Map(
     ctx.db
       .rows('memberships')
@@ -1170,6 +1181,7 @@ function settleClaim(
     operatesBoard,
   })
   if (!allowed[type]) refuse('forbidden', `Not allowed to ${type} this claim`)
+  refuseTakenId(ctx, 'matchEvents', input.eventId)
   ctx.db.put('matchEvents', {
     id: input.eventId,
     matchId: match.id,
@@ -1371,6 +1383,7 @@ function admitPlayer(
       const existing = ctx.db
         .rows('attendances')
         .find((row) => row.sessionId === call.sessionId && row.playerId === playerId)
+      if (existing === undefined) refuseTakenId(ctx, 'attendances', ids.attendanceId)
       /* A promised place: outside the waiting line, so a full day does not send them to wait. */
       ctx.db.put('attendances', {
         id: existing?.id ?? ids.attendanceId,
@@ -1852,6 +1865,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const actor = signedIn(ctx)
     const membership = found(ctx.db.get('memberships', input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'ratings.edit')
+    refuseTakenId(ctx, 'attributeChanges', input.changeId)
     ctx.db.put('memberships', { ...membership, attributes: input.attributes })
     /* Append-only: what it was and what it is now, so the overall's rise or fall can be read. */
     ctx.db.put('attributeChanges', {
@@ -1874,8 +1888,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (membership.groupId !== input.groupId) {
         refuse('invalid', 'Every member must be of the group')
       }
+      refuseTakenId(ctx, 'attributeChanges', entry.changeId)
       return membership
     })
+    if (new Set(input.entries.map((entry) => entry.changeId)).size !== input.entries.length) {
+      refuse('conflict', 'This id is taken')
+    }
     input.entries.forEach((entry, index) => {
       const membership = memberships[index]
       if (!membership) return
@@ -1992,6 +2010,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   createVenue(ctx, input) {
     const actor = signedIn(ctx)
     if (ctx.db.get('venues', input.venueId)) refuse('conflict', 'Venue exists')
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     ctx.db.put('venues', {
       id: input.venueId,
       name: input.name,
@@ -2014,6 +2033,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   editVenue(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     const next: Venue = { ...venue }
     if (input.name !== undefined) next.name = input.name
     if (input.neighborhood !== undefined) next.neighborhood = input.neighborhood
@@ -2043,6 +2063,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   setCourt(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     const known = venue.courts.some((court) => court.id === input.court.id)
     const courts = known
       ? venue.courts.map((court) => (court.id === input.court.id ? input.court : court))
@@ -2053,6 +2074,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   removeCourt(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     found(
       venue.courts.find((court) => court.id === input.courtId),
       'Court',
@@ -2098,6 +2120,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   setVenueStaff(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     const known = venue.staff.some((row) => row.id === input.staff.id)
     if (!known && venue.staff.length >= maxStaff) refuse('conflict', 'Too many people')
     const staff = known
@@ -2109,6 +2132,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   removeVenueStaff(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     found(
       venue.staff.find((row) => row.id === input.staffId),
       'Staff',
@@ -2122,6 +2146,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   setCourtRate(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     const { rate } = input
     if (rate.courtId !== undefined && !venue.courts.some((court) => court.id === rate.courtId)) {
       refuse('invalid', 'Not a court of this venue')
@@ -2137,6 +2162,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   removeCourtRate(ctx, input) {
     const { actor, venue } = editableVenue(ctx, input.venueId)
+    refuseTakenId(ctx, 'venueChanges', input.changeId)
     found(
       venue.rates.find((row) => row.id === input.rateId),
       'Rate',
@@ -2317,6 +2343,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       else if (!phoneConfirmed) refuse('forbidden', 'This invite asks for a confirmed phone')
     }
     refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
+    /* An invite is an explicit exception to the entry policy, so no policy check here. */
+    const sessionId = invite.sessionId ?? input.sessionId
+    if (sessionId !== undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
     ctx.db.put('players', {
       id: input.playerId,
       firstName: input.firstName,
@@ -2337,8 +2366,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       joinedAt: ctx.now,
     })
     ctx.db.put('invites', { ...invite, uses: invite.uses + 1 })
-    /* An invite is an explicit exception to the entry policy, so no policy check here. */
-    const sessionId = invite.sessionId ?? input.sessionId
     if (sessionId !== undefined) {
       ctx.db.put('attendances', {
         id: input.attendanceId,
@@ -2353,6 +2380,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createSession(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
+    refuseTakenId(ctx, 'sessions', input.sessionId)
     refuseIdThatIsAnAddress(ctx, input.sessionId)
     const { sessionId, courtId, places: asked, ...session } = input
     checkPlace(ctx, input.venueId, courtId)
@@ -2577,6 +2605,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .rows('attendances')
       .find((row) => row.sessionId === session.id && row.playerId === input.playerId)
     if (existing?.answer === input.answer) return
+    /* Their own row keeps its id; a first answer may not take another row's. */
+    if (existing === undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
     /* "Out" from a booked place gives the booking up, and the call's spot opens again. */
     const booking =
       existing?.booked === undefined ? undefined : ctx.db.get('openCalls', existing.booked)
@@ -2645,18 +2675,20 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           match.context.sessionId === session.id,
       )
     if (playing) refuse('conflict', 'End the match before the session')
+    /* Every id is checked before the first write: the court's in `recordCourt`, its only write. */
+    const hasPoll = ctx.db.rows('polls').some((poll) => poll.sessionId === session.id)
+    if (!hasPoll) refuseTakenId(ctx, 'polls', input.pollId)
+    /* The price set when the pelada was marked becomes its court expense, among those present. */
+    const actor = signedIn(ctx)
+    if (can(standingOf(ctx, session.groupId, actor), 'ledger.edit')) {
+      recordCourt(ctx, session, actor, input.courtEntryId)
+    }
     ctx.db.put('sessions', {
       ...session,
       status: 'finished',
       startedAt: session.startedAt ?? ctx.now,
       endedAt: session.endedAt ?? ctx.now,
     })
-    /* The price set when the pelada was marked becomes its court expense, among those present. */
-    const actor = signedIn(ctx)
-    if (can(standingOf(ctx, session.groupId, actor), 'ledger.edit')) {
-      recordCourt(ctx, session, actor, input.courtEntryId)
-    }
-    const hasPoll = ctx.db.rows('polls').some((poll) => poll.sessionId === session.id)
     if (!hasPoll) {
       ctx.db.put('polls', {
         id: input.pollId,
@@ -3422,6 +3454,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       (claim) => claim.event.targetId === goal.id && claim.state !== 'rejected',
     )
     if (open) refuse('conflict', 'This goal is already claimed')
+    refuseTakenId(ctx, 'matchEvents', input.eventId)
     ctx.db.put('matchEvents', {
       id: input.eventId,
       matchId: match.id,
@@ -3488,6 +3521,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         refuse('simulated', 'A payer cannot confirm their own Pix here: an organizer records it')
       }
     }
+    refuseTakenId(ctx, 'ledger', input.entryId)
     knownParties(ctx, input.groupId, [input.from, input.to])
     if (input.settles !== undefined) {
       const charge = found(ctx.db.get('ledger', input.settles), 'Charge')
@@ -3535,6 +3569,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   addCharge(ctx, input) {
     const actor = allow(ctx, input.groupId, 'ledger.edit')
+    refuseTakenId(ctx, 'ledger', input.entryId)
     knownParties(ctx, input.groupId, [input.playerId])
     if (input.sessionId !== undefined) groupSession(ctx, input.groupId, input.sessionId)
     if (input.competitionId !== undefined) {
@@ -3558,6 +3593,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (!mayRecordExpense(access, actor, { paidBy: input.paidBy, shares: resolved.shares })) {
       refuse('forbidden', 'Not allowed to record this expense')
     }
+    refuseTakenId(ctx, 'ledger', input.entryId)
     knownParties(ctx, input.groupId, [input.paidBy, ...resolved.shares.map((share) => share.party)])
     if (input.poolId !== undefined) {
       inPool(ctx, input.groupId, input.poolId, [
@@ -3597,6 +3633,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const target = found(ctx.db.get('ledger', input.targetId), 'Entry')
     const { actor, access } = ledgerActor(ctx, target.groupId)
     if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to reverse this entry')
+    refuseTakenId(ctx, 'ledger', input.entryId)
     if (target.kind === 'reversal') refuse('conflict', 'A reversal cannot be reversed')
     if (supersededIds(groupLedger(ctx, target.groupId)).has(target.id)) {
       refuse('conflict', 'This entry was already reversed or replaced')
@@ -3712,6 +3749,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (existing !== undefined && existing.id !== input.pollId) {
       refuse('conflict', 'The session already has a poll')
     }
+    if (existing === undefined) refuseTakenId(ctx, 'polls', input.pollId)
     const poll =
       existing?.kind === 'bestPlayer'
         ? existing
@@ -3802,6 +3840,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .rows('vouches')
       .some((vouch) => vouch.groupId === input.groupId && vouch.playerId === input.playerId)
     if (already) return
+    refuseTakenId(ctx, 'vouches', input.vouchId)
     ctx.db.put('vouches', {
       id: input.vouchId,
       groupId: input.groupId,

@@ -381,20 +381,18 @@ describe('minors', () => {
 })
 
 /*
- * KNOWN FAILURES, a real bug (found 2026-12-10, C23.9). These commands write
- * a row under an id the caller sends without checking it is free: an
- * attendance (`joinByInvite`, `answerSession`, both callable with no account)
- * or a vouch replaces the row that has that id, of another person or another
- * group. Attendances decide who pays the court and who may review whom; a
- * vouch is a trust signal of the entry policy. Neither table has an
- * append-only trigger in production, so there the overwrite would go through
- * too (read from the store's code, not run against a database). When a
- * handler refuses a taken id with `conflict`, its case turns red: make it `it`.
+ * These commands write a row under an id the caller sends: an attendance
+ * (`joinByInvite`, `answerSession`, both callable with no account, and an
+ * accepted call) or a vouch. Attendances decide who pays the court and who
+ * may review whom; a vouch is a trust signal of the entry policy. An id that
+ * names another person's, session's or group's row is refused with
+ * `conflict` (C23.12, found by this suite in C23.9); someone's own
+ * attendance keeps its id whatever id the caller sends.
  */
 describe('ids the caller sends', () => {
   const taken = `a-${ids.live}-${people.member}`
 
-  it.fails("never let a link's newcomer write over someone's attendance", () => {
+  it("never let a link's newcomer write over someone's attendance", () => {
     const world = harness()
     world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
     world.refused(
@@ -415,7 +413,7 @@ describe('ids the caller sends', () => {
     )
   })
 
-  it.fails("never let an answer write over someone else's attendance", () => {
+  it("never let an answer write over someone else's attendance", () => {
     const world = harness()
     world.refused(
       'answerSession',
@@ -425,7 +423,60 @@ describe('ids the caller sends', () => {
     )
   })
 
-  it.fails("never let a vouch write over another group's vouch", () => {
+  it("never let an accepted call write over someone's attendance", () => {
+    const world = harness()
+    world.ok(
+      'openCall',
+      {
+        kind: 'session',
+        callId: 'call-1',
+        groupId: group,
+        sessionId: ids.ahead,
+        role: 'outfield',
+        spots: 1,
+        policy: { kind: 'open' },
+      },
+      'admin',
+    )
+    world.ok('applyToCall', { callId: 'call-1' }, 'outsider')
+    const accept = {
+      callId: 'call-1',
+      playerId: people.outsider,
+      decision: 'accepted',
+      membershipId: 'm-call',
+      teamId: 't-call',
+    }
+    world.refused('decideApplication', { ...accept, attendanceId: taken }, 'admin', 'conflict')
+    world.ok('decideApplication', { ...accept, attendanceId: 'a-call' }, 'admin')
+    expect(world.db.get('attendances', taken)).toMatchObject({
+      sessionId: ids.live,
+      playerId: people.member,
+    })
+    expect(world.db.get('attendances', 'a-call')).toMatchObject({
+      sessionId: ids.ahead,
+      playerId: people.outsider,
+    })
+  })
+
+  it("never let a new day write over another group's session and its court price", () => {
+    const world = harness()
+    world.refused(
+      'createSession',
+      {
+        sessionId: ids.otherLive,
+        groupId: group,
+        venueId: ids.venue,
+        playersPerTeam: 5,
+        matchMinutes: 10,
+        startsAt: '2026-12-24T22:00:00.000Z',
+        courtCost: 0,
+      },
+      'admin',
+      'conflict',
+    )
+  })
+
+  it("never let a vouch write over another group's vouch", () => {
     const world = harness()
     world.ok('vouchFor', { vouchId: 'v1', groupId: group, playerId: people.guest }, 'member')
     world.refused(

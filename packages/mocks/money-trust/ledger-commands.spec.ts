@@ -287,16 +287,13 @@ describe('correcting money', () => {
   })
 
   /*
-   * KNOWN FAILURES, a real bug (found 2026-12-10, C23.9). The caixa's
-   * commands write their row under the id the caller sends and never check it
-   * is free, unlike `createPool` or `reviewPlayer`: a new command with an
-   * entry id already used replaces that row, of this group or of another. In
-   * production the typed store turns a known key into an UPDATE, which the
-   * ledger's append-only trigger refuses (migration
-   * 20261208060405_typed_store_keys), so the caller gets a server error rather
-   * than a refusal; the prototype overwrites. Each case is `it.fails`: when a
-   * handler refuses a taken id with `conflict`, its case turns red here, and
-   * it becomes `it` again.
+   * The caixa's commands write their row under the id the caller sends. An
+   * id already used, of this group or another, is refused with `conflict`
+   * before anything is written (C23.12, found by this suite in C23.9): before
+   * that the prototype overwrote the entry, and production's typed store
+   * turned the known key into an UPDATE that the ledger's append-only trigger
+   * refused, a server error. A resent command id is still acknowledged, as
+   * the envelope checks it before any handler runs.
    */
   const taken = { entryId: 'taken' }
   const overwrites: [string, CommandName, object, 'admin' | 'otherAdmin'][] = [
@@ -329,7 +326,7 @@ describe('correcting money', () => {
     ],
   ]
   for (const [what, name, input, as] of overwrites) {
-    it.fails(`never lets ${what} write over an entry whose id is taken`, () => {
+    it(`never lets ${what} write over an entry whose id is taken`, () => {
       const world = harness()
       world.ok('addCharge', charge('taken', people.member, 2500), 'admin')
       world.ok('addCharge', charge('other', people.member, 100), 'admin')
