@@ -1,6 +1,6 @@
 # How the app loads data: the plan
 
-Planned on 2026-12-09 from the brief this file held before and [../research/audit-2026-12-09.md](../research/audit-2026-12-09.md) items 4 and 8. The owner answered questions A to E, then delegated the rest ("the best stack and the best experience, never what is convenient; the hard path if needed"). Section 1 says who decided what. `docs/architecture.md` sections 5, 9, 10, 17 and 19 carry the outcome; where they differ from this file, architecture.md wins.
+Planned on 2026-12-09 from the brief this file held before and the audit of 2026-12-09 (its items 4 and 8; the file is gone, its decisions are in the roadmap). The owner answered questions A to E, then delegated the rest ("the best stack and the best experience, never what is convenient; the hard path if needed"). Section 1 says who decided what. `docs/architecture.md` sections 5, 9, 10, 17 and 19 carry the outcome; where they differ from this file, architecture.md wins.
 
 Needed before a second group or open sign-up. Nothing here is built. Scoped reads with the first field-level rules (C20.7) are planned apart and come first; this plan builds on them.
 

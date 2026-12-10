@@ -41,7 +41,6 @@ Vercel's own preview of each branch (the prototype with the Macacos seed) is beh
 
 ### From the audit of 2026-12-09
 
-The findings, with file and line, are in [research/audit-2026-12-09.md](research/audit-2026-12-09.md); the owner's decisions are at its end.
 
 Pull request 10 (C20.4, C20.5), in this order:
 
