@@ -83,7 +83,7 @@ function withSeedPhotos(
 }
 
 async function startMockServer(): Promise<void> {
-  /* Loaded on demand, so a build with the prototype off ships none of this. */
+  /* Loaded on demand; a build with the prototype off drops it (`ensureBackend`). */
   const [{ setupWorker }, mocks, { resizePhoto }] = await Promise.all([
     import('msw/browser'),
     import('@repo/mocks'),
@@ -120,7 +120,14 @@ async function startMockServer(): Promise<void> {
 
 /** Safe to call many times. */
 export function ensureBackend(): Promise<void> {
-  if (!prototypeEnabled) return Promise.resolve()
+  /*
+   * The flag is read as the literal the build replaces, not as
+   * `prototypeEnabled`: only then does a real build drop `startMockServer`,
+   * and with it the chunks of the mock server and its seed, which holds the
+   * real group's data. Through the imported constant they stayed in the
+   * output, served to anyone who guessed the address.
+   */
+  if (import.meta.env.VITE_PROTOTYPE === '0') return Promise.resolve()
   starting ??= startMockServer()
   return starting
 }
