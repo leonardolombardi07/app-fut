@@ -11,6 +11,7 @@ import {
 } from './context'
 import { buildCommit } from './build'
 import { recordEvent } from './events'
+import { reportFailure } from './report'
 
 /*
  * Every request to the server's own routes goes through `observe`. Its stdout
@@ -226,6 +227,21 @@ export async function observe(
     const { status } = response
     await keepIfFailed(context, status)
     const { facts } = context
+    /*
+     * To Sentry: a server failure, never a refusal (4xx is normal). `behind` is
+     * the window between "migrate" and "deploy" of a release, not a failure.
+     */
+    if ((status >= 500 || facts.outcome === 'error') && facts.outcome !== 'behind') {
+      reportFailure({
+        requestId: context.requestId,
+        method: context.method,
+        route: context.route,
+        status,
+        outcome: facts.outcome ?? 'error',
+        error: facts.error === undefined ? undefined : describeError(facts.error),
+        ...deployment(),
+      })
+    }
     const total = elapsed(context)
     writeLine({
       /* A failure answered inside a 200 (an MCP tool's) is still a failure. */
