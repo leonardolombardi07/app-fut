@@ -79,7 +79,9 @@ function MeScreen() {
             <Card className="divide-y divide-border py-1">
               <div className="flex min-h-14 items-center justify-between gap-3 py-2">
                 <span className="font-semibold">
-                  <FormattedMessage id={prototypeEnabled ? 'me.verify.phone' : 'me.verify.account'} />
+                  <FormattedMessage
+                    id={prototypeEnabled ? 'me.verify.phone' : 'me.verify.account'}
+                  />
                 </span>
                 {claimed ? (
                   <Badge tone="positive">

@@ -2296,9 +2296,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.lastName === undefined ? {} : { lastName: input.lastName }),
       /* Only a goalkeeper says where they play here: anyone else has no position yet. */
       ...(input.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-      account: phoneConfirmed
-        ? { kind: 'claimed', identityVerified: false }
-        : { kind: 'guest' },
+      account: phoneConfirmed ? { kind: 'claimed', identityVerified: false } : { kind: 'guest' },
       ageBand: 'adult',
     })
     ctx.db.put('memberships', {

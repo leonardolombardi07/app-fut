@@ -130,7 +130,8 @@ Filters: --around <time> [--window <min>] | --since <time> --until <time>, --per
 const offline = action === 'simulated' && typeof options.get('file') === 'string'
 
 if (action === undefined) stop(usage)
-if (site === '' && !offline) stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
+if (site === '' && !offline)
+  stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
 if (token === '' && action !== 'health' && !offline) {
   stop('Set ADMIN_TOKEN to the token the server was started with')
 }
@@ -475,7 +476,8 @@ async function simulatedInFile(file) {
         at: entry.at,
         settles: entry.settles ?? null,
         payerIsOrganizer: rows.memberships.some(
-          (row) => row.groupId === entry.groupId && row.playerId === entry.from && row.role === 'admin',
+          (row) =>
+            row.groupId === entry.groupId && row.playerId === entry.from && row.role === 'admin',
         ),
         superseded: superseded.has(entry.id),
       })),
@@ -735,7 +737,9 @@ if (action === 'health') {
       )
     }
     if (answer.scopes.count > 0) {
-      console.log(`scopes   ${String(answer.scopes.count)} rows stored under another scope than their body gives:`)
+      console.log(
+        `scopes   ${String(answer.scopes.count)} rows stored under another scope than their body gives:`,
+      )
       for (const line of answer.scopes.first) console.log(`  ${line}`)
     }
     console.log(answer.same ? 'The same.' : 'NOT the same.')
@@ -775,7 +779,9 @@ if (action === 'health') {
     } else stop(`Not moved: ${answer.reason} (an import is loading, or the store is not set up).`)
   }
 } else if (action === 'simulated') {
-  const answer = offline ? await simulatedInFile(options.get('file')) : await call('GET', 'simulated')
+  const answer = offline
+    ? await simulatedInFile(options.get('file'))
+    : await call('GET', 'simulated')
   if (asJson) console.log(JSON.stringify(answer, null, 2))
   else {
     console.log(`Identity marked verified: ${String(answer.identity.length)}`)
@@ -806,7 +812,8 @@ if (action === 'health') {
   const answer = await call('POST', 'simulated/reverse', { entryId, as, dry: !apply })
   const what = `R$ ${(answer.amount / 100).toFixed(2)} from ${answer.payer} in ${answer.group}, recorded as ${answer.as}`
   if (!apply) console.log(`Would reverse ${answer.entryId}: ${what}. Run again with --apply.`)
-  else if (answer.done) console.log(`Reversed ${answer.entryId} with ${answer.reversalId}: ${what}.`)
+  else if (answer.done)
+    console.log(`Reversed ${answer.entryId} with ${answer.reversalId}: ${what}.`)
   else stop(`Refused (${String(answer.status)}): ${JSON.stringify(answer.refusal)}`)
 } else if (action === 'import') {
   await importAction(rest[0])
