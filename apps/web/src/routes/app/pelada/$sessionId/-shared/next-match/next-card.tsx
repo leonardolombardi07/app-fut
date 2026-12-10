@@ -36,8 +36,7 @@ export function NextSide({
 
 /**
  * With nothing owed, the start is the big button: the default path stays one
- * tap. With something owed, the step is the big one, named by what it asks
- * (design/day-teams.md 2.2).
+ * tap. With something owed, the step is the big one, named by what it asks.
  */
 export function NextCard({
   matchUp,

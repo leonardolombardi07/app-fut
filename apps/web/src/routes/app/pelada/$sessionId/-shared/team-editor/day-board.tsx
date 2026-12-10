@@ -19,8 +19,7 @@ import { NextStep } from '../next-match/next-step'
 import { type SessionDay } from '../use-session-day'
 
 /*
- * A pelada's board while its day is being played (design/dynamic-teams.md 4.1
- * and 4.2). Mounted only once the day has a match, so a day whose teams are
+ * A pelada's board while its day is being played. Mounted only once the day has a match, so a day whose teams are
  * still being made is the plain board.
  */
 

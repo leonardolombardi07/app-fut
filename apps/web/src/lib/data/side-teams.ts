@@ -13,7 +13,7 @@ import { useReady } from './ready'
 /*
  * The team a side of a match plays for, as it stands now: a pelada's board
  * team or a championship's roster. A reforco is stamped on the event
- * (design/day-teams.md 3.1), so nothing here is read again for the past.
+ * (architecture.md section 18, "Reforcos"), so nothing here is read again for the past.
  */
 
 export type SideTeam = {

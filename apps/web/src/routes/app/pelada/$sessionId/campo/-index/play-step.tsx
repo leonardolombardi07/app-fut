@@ -142,7 +142,7 @@ function GoalPicker({
 
 /**
  * Between matches the screen is the next match itself, one tap from the
- * whistle (design/day-teams.md 2). Two cells of the step's grid: the next
+ * whistle. Two cells of the step's grid: the next
  * match and the line.
  */
 function NextMatchSetup({
@@ -498,7 +498,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
     </Button>
   ) : null
 
-  /* Where there is room, the three columns of design/dynamic-teams.md 4.4. */
+  /* Where there is room, three columns side by side. */
   return (
     <div className="@container/play">
       <div className="mx-auto grid w-full max-w-xl grid-cols-1 gap-6 @4xl/play:max-w-none @4xl/play:grid-cols-12">

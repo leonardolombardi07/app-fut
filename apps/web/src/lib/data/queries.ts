@@ -206,7 +206,7 @@ export function useNextMatch(sessionId: SessionId) {
 
 /**
  * The drafts of a day's or a championship's teams, oldest first
- * (design/day-teams.md section 7). Only who may edit the teams is shown them.
+ * (architecture.md section 18, "Team drafts"). Only who may edit the teams is shown them.
  * Drafts are few, so the context is matched here rather than in the query;
  * the caller keeps `context` stable (the compiler memoizes its literal).
  */

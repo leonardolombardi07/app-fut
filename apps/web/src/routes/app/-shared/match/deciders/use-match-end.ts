@@ -11,8 +11,7 @@ import { useState } from 'react'
 import { finishMatch } from '@/lib/data'
 
 /**
- * What an end button calls instead of `finishMatch` (design/match-deciders.md
- * 3.1): on a level score that the rule may settle it opens the question at
+ * What an end button calls instead of `finishMatch` (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): on a level score that the rule may settle it opens the question at
  * the whistle, which writes nothing by being opened; otherwise it ends,
  * through `onEnd` when the screen asks first.
  */

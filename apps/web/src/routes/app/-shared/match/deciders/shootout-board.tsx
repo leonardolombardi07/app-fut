@@ -80,7 +80,7 @@ export function ShootoutWon({
 }
 
 /**
- * The shoot-out (design/match-deciders.md 3.2). The same board writes
+ * The shoot-out. The same board writes
  * live or into a draft (`model`); read-only, it is the columns alone.
  */
 export function ShootoutBoard({

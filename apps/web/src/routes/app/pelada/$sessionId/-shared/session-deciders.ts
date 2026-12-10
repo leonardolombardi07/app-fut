@@ -2,7 +2,7 @@ import { sessionDeciderRule, type DeciderRule, type Session } from '@repo/domain
 import { useRotationRules, useSessionPlay } from '@/lib/data'
 import { type ShootoutDefaults } from '../../../-shared/match/deciders/shootout-flow'
 
-/** A pelada's shoot-out is best of three unless someone says otherwise (design/match-deciders.md 2.5). */
+/** A pelada's shoot-out is best of three unless someone says otherwise. */
 const peladaBestOf = 3
 
 /**

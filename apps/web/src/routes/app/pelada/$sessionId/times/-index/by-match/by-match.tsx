@@ -78,7 +78,7 @@ export function LiveByMatch({
 }
 
 /**
- * Every team of the day, as the matches kept them (design/day-teams.md 1.3):
+ * Every team of the day, as the matches kept them (architecture.md section 18, "The day's line"):
  * drawn from the matches' own sides, never from the board.
  */
 export function ByMatch({

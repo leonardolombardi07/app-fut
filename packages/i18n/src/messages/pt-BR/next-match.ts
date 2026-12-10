@@ -115,7 +115,7 @@ export const nextMatch = {
   'dayStrip.cards.games': 'Jogos hoje',
   'dayStrip.waiting.order': 'Ordem da fila',
 
-  /* Rules, Sai and Entra (design/next-match-rules.md). */
+  /* Rules, Sai and Entra (architecture.md section 18, "Rotation rules"). */
   'nextMatch.leaves': 'Sai',
   'nextMatch.leaves.count': 'Sai ({count})',
   'nextMatch.enters': 'Entra',

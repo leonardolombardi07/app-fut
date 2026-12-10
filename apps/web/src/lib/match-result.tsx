@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn'
 import { comma, parens, scoreText, space } from '@/lib/punctuation'
 
 /*
- * How a result reads beyond its score (design/match-deciders.md section 3.5):
+ * How a result reads beyond its score (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"):
  * one helper says it, so no screen words "pror." or "4-3 pen." by itself. The
  * big score never changes; the shoot-out's numbers are never added to it.
  */

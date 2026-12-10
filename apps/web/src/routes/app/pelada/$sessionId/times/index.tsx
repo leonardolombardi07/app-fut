@@ -39,7 +39,7 @@ function GuardedTeams({ session }: { session: Session }) {
 
 /**
  * Before the day's first match there is only the board and no switch; once
- * the day is over the tab opens on the matches (design/day-teams.md 1.3).
+ * the day is over the tab opens on the matches.
  */
 function useTeamsView(day: SessionDay): { view: TeamsView; lead: ReactNode } {
   const { ver } = Route.useSearch()
@@ -93,7 +93,7 @@ function Teams({ session }: { session: Session }) {
   const navigate = useNavigate()
   const { view, lead: viewSwitch } = useTeamsView(day)
   const operates = day.can('board.operate') && session.status !== 'cancelled'
-  /* An open draft (design/day-teams.md 7) is named in the address, so Back leaves it. */
+  /* An open draft is named in the address, so Back leaves it. */
   const { rascunho } = Route.useSearch()
   const drafts = useTeamDrafts({ kind: 'session', sessionId: session.id })
   const sketch = useSessionDrafts(day)

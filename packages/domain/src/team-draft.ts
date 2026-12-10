@@ -14,7 +14,7 @@ import { type Match } from './match'
 import { BoardTeam, maxBoardTeams, sameBoardTeam, type TeamChange } from './session'
 
 /*
- * A team draft (design/day-teams.md section 7): a free sketch of how a
+ * A team draft (architecture.md section 18, "Team drafts"): a free sketch of how a
  * pelada day's teams, or a championship's, could be, kept until someone uses
  * it or deletes it. It is only teams. A match, a statistic and the next match
  * never read it: it becomes the teams through the same command as any board

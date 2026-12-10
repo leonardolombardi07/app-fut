@@ -1,5 +1,5 @@
 /*
- * How a level game is settled beyond normal time (design/match-deciders.md):
+ * How a level game is settled beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"):
  * the question at the whistle, extra time and golden goal, the shoot-out
  * board, the fields to write it down afterwards, and the note that says it
  * after the score everywhere.

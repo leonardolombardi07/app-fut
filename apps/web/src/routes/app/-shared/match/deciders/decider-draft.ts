@@ -11,8 +11,7 @@ import {
 import { type DeciderInput } from '@/lib/data'
 
 /*
- * What settled a level game, as a screen holds it before saving
- * (design/match-deciders.md 3.4). The data layer never knows this draft.
+ * What settled a level game, as a screen holds it before saving. The data layer never knows this draft.
  */
 
 export type DraftKick = {

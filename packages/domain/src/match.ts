@@ -238,8 +238,8 @@ const reinforcement = z.boolean().optional()
 
 /**
  * A change to a side while its match is played, carried by a `substitution`
- * event and replayed over `sideStart` by `sideNow` (design/day-teams.md
- * section 3). It never touches a session's teams or a championship's roster.
+ * event and replayed over `sideStart` by `sideNow` (architecture.md section
+ * 18, "Teams now and lineups then are different data"). It never touches a session's teams or a championship's roster.
  */
 export const LineupChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('swap'), outId: PlayerId, inId: PlayerId, reinforcement }),
@@ -403,7 +403,7 @@ const momentContent = {
 }
 
 /*
- * What settles a level game beyond normal time (design/match-deciders.md).
+ * What settles a level game beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal").
  * None of it is play: extra time is a `period` line, a shoot-out a `shootout`
  * line and its `kick` lines, apart from the score.
  */

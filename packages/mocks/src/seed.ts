@@ -1046,7 +1046,7 @@ export function createSeed(now: Date): Seed {
 
         /*
          * One match of the latest night ends level and a quick shoot-out says
-         * who stays, written down as its score (design/match-deciders.md).
+         * who stays, written down as its score (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal").
          */
         if (week === 1 && number === 4) {
           const count = { home: 0, away: 0 }

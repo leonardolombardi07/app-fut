@@ -256,7 +256,7 @@ export type DayPlayerRow = {
   ownGoals: number
   saves: number
   woodwork: number
-  /** Shoot-out kicks: never goals (design/match-deciders.md). */
+  /** Shoot-out kicks: never goals (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"). */
   kicksScored: number
   kicksMissed: number
   /** Shoot-out kicks saved in goal. */
@@ -621,7 +621,7 @@ export type DayTable = {
   /**
    * Every team kept at least half its people from one of its matches to the
    * next, so a shirt still means a team. False after a redraw or when people
-   * rotate one by one: the players' table then leads (dynamic-teams.md 3.4).
+   * rotate one by one: the players' table then leads (architecture.md section 18, "The day's line").
    */
   stable: boolean
 }

@@ -51,7 +51,7 @@ function TeamsScreen() {
 
 /**
  * Moving someone never changes a game already played: each game kept who
- * played when it started. One open draft (design/day-teams.md section 7) takes
+ * played when it started. One open draft (architecture.md section 18, "Team drafts") takes
  * the board's place, named in the address so it can be reopened and left with Back.
  */
 function Teams({

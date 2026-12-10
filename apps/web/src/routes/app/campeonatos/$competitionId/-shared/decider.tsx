@@ -57,7 +57,7 @@ function draftOf(match: Match, events: readonly MatchEvent[]): DeciderDraft {
 }
 
 /**
- * design/match-deciders.md section 3.4. Saved together, confirmed; a new
+ * Saved together, confirmed; a new
  * shoot-out replaces the earlier one.
  */
 export function Decider({ championship, match }: { championship: Championship; match: Match }) {

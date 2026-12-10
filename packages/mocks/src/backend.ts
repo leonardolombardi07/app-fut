@@ -2707,7 +2707,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     else ctx.db.put('nextMatches', after)
   },
 
-  /* Team drafts (design/day-teams.md section 7): sketches, so only who is named is checked. */
+  /* Team drafts (architecture.md section 18, "Team drafts"): sketches, so only who is named is checked. */
   createTeamDraft(ctx, input) {
     newDraft(ctx, { kind: 'session', sessionId: input.sessionId }, input)
   },
