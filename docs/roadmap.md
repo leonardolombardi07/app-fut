@@ -49,7 +49,7 @@ Pull request 10 (C20.4, C20.5), in this order:
 
 To do, no decision needed:
 
-- [ ] (C23.1) Keep `apps/web/public/seed-photos`, `seed-media` and `mockServiceWorker.js` out of builds with `VITE_PROTOTYPE=0`: the 33 photos of the real group answer on the production address with no sign-in. The real names and photos stay in the prototype seed.
+- [ ] (C23.11) A real build still writes the mock backend and its seed as a file under `public/assets`; no page loads it, but only its address protects it. (The seed photos and the mock worker are out of real builds: C23.1, on local `main`.)
 - [ ] (C23.2, with the next four) The row-shape check compares a build with itself when production's commit is unknown (`shape-check.mjs` falls back to `origin/main`): treat unknown as a database change, as the workflow's notice says.
 - [ ] A release that skips for a missing secret passes: make it fail.
 - [ ] `ci.yml` has `NEON_API_KEY` in the environment while the pull request's own `migrate.mjs` runs: keep the key away from pull request code, as `preview.yml` does.
@@ -74,7 +74,7 @@ To do, decided by the owner on 2026-12-09:
 - [ ] Neon's paid plan (history beyond 6 hours).
 - [ ] The legal consultation, a terms page, LGPD erasure.
 - [ ] Before a second group or open sign-up: **how the app loads data**. Planned on 2026-12-09 in [design/data-loading.md](design/data-loading.md) (its section 1 lists every decision and who made it; architecture.md section 9); nothing of it is built. Rows are read by subject (a group's core, one day, one championship) instead of 39 whole lists; history and anything across groups is served by the API as named queries; a signal is a subject and its version; the app keeps its last data on the device and the match day works offline, through the API alone. Made lean on the owner's word: each piece is built once in its final form, and the client is switched once. Six stages:
-  - [ ] (C22.1) Before stage B, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id). Can start now.
+  - [x] (C22.1, on local `main`, not released) Before stage B, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id). Can start now.
   - [ ] A (C22.2). The baseline measurements, then the client proof on a throwaway branch against the mock (TanStack DB on its latest release candidate; the subject adapter, optimistic transactions, device storage, the durable outbox after a restart), not merged. Can start now.
   - [ ] B (C22.3). The server, whole: subjects and versions (a migration: watched alone), the read API, the named queries with `ETag`s, contract tests of who may read what (contract queue, after C20.7).
   - [ ] C (C22.4). The signals: AWS AppSync Events tried for a day (Azure Web PubSub only if it fails), which needs an AWS account from the owner and can start now; then the port, tokens and publish after commit, on B's versions.
@@ -94,6 +94,7 @@ Tracked as C21.23. Nothing more goes to `main` until the owner has tested on thi
 3. The Descobrir feed paged from the API (`claude/w20-feed-paging-27a611`, two merge commits), alone.
 4. Pull request 26, the backend coordinator's workflow change (merged on local `main`).
 5. Members and how they pay, release two (`claude/w20-billing-unset-store`), alone: it rewrites stored rows, and the release job runs its row upgrade.
+6. From the unattended run of 2026-12-10, each its own merge commit, in this order: C23.1 (the seed photos out of real builds), C22.1 (time-ordered ids, an invite's code).
 
 While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
 
