@@ -1,7 +1,6 @@
 import {
   cardColours,
   type CardColour,
-  type Group,
   type GroupId,
   type MatchTeam,
   type PlayResult,
@@ -21,7 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, space, unknownValue } from '@/lib/punctuation'
-import { GroupMark } from '../group-mark'
+import { GroupMark, type GroupLook } from '../group-mark'
 import { ResultDisc, ResultRecord } from '../result-disc'
 import { occasionLink } from './occasion'
 import { useVirtualList } from '../virtual-list'
@@ -72,15 +71,24 @@ function groupIdOf(day: PlayerHistoryDay): GroupId | undefined {
   return day.session?.groupId ?? day.competition?.groupId
 }
 
+/** Whether a day's pages are the viewer's to open: not those of a group they are not in. */
+function opensDay(day: PlayerHistoryDay, closed: ReadonlySet<GroupId> | undefined): boolean {
+  const groupId = groupIdOf(day)
+  return groupId === undefined || closed?.has(groupId) !== true
+}
+
 export function MatchHistory({
   days,
   groups,
+  closed,
   initialFilter = 'all',
 }: {
   /** Oldest first, as `playerHistory` gives them. */
   days: readonly PlayerHistoryDay[]
   /** Names each day's group, on a list that crosses groups. */
-  groups?: ReadonlyMap<GroupId, Group> | undefined
+  groups?: ReadonlyMap<GroupId, GroupLook> | undefined
+  /** Groups the viewer is not in: their days show, and lead nowhere they could not open. */
+  closed?: ReadonlySet<GroupId> | undefined
   initialFilter?: Filter
 }) {
   const intl = useIntl()
@@ -155,7 +163,7 @@ export function MatchHistory({
           }
         />
       ) : (
-        <Days listed={listed} groups={groups} />
+        <Days listed={listed} groups={groups} closed={closed} />
       )}
     </div>
   )
@@ -165,9 +173,11 @@ export function MatchHistory({
 function Days({
   listed,
   groups,
+  closed,
 }: {
   listed: readonly { day: PlayerHistoryDay; matches: readonly PlayerMatch[] }[]
-  groups: ReadonlyMap<GroupId, Group> | undefined
+  groups: ReadonlyMap<GroupId, GroupLook> | undefined
+  closed: ReadonlySet<GroupId> | undefined
 }) {
   const { ref, start, end } = useVirtualList({ count: listed.length, estimate: dayHeight })
   const cards = useMemo(
@@ -180,11 +190,12 @@ function Days({
               day={day}
               matches={matches}
               group={groupId === undefined ? undefined : groups?.get(groupId)}
+              opens={opensDay(day, closed)}
             />
           </li>
         )
       }),
-    [listed, start, end, groups],
+    [listed, start, end, groups, closed],
   )
   return (
     <ul ref={ref} className="grid grid-cols-1 gap-4 @4xl:grid-cols-2 @7xl:grid-cols-3">
@@ -211,10 +222,13 @@ function DayCard({
   day,
   matches,
   group,
+  opens,
 }: {
   day: PlayerHistoryDay
   matches: readonly PlayerMatch[]
-  group: Group | undefined
+  group: GroupLook | undefined
+  /** Whether the day's own page is one the viewer may open. */
+  opens: boolean
 }) {
   const intl = useIntl()
   const dayLabel = useDayLabel()
@@ -259,30 +273,43 @@ function DayCard({
       : totals.goals > 0
         ? 'matchHistory.day.totalOnly'
         : 'matchHistory.day.noMatches'
+  const heading = (
+    <>
+      {group === undefined ? null : <GroupMark group={group} size="sm" zoomable={false} />}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
+          {when}
+        </span>
+        <span className="truncate font-semibold">{title}</span>
+        {facts.length === 0 && totals.games === 0 ? null : (
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
+            {facts.length === 0 ? null : <span>{facts.join(dot)}</span>}
+            {totals.games === 0 ? null : <ResultRecord record={totals} />}
+          </span>
+        )}
+      </span>
+    </>
+  )
+  const headClass = 'flex min-h-16 items-center gap-3 rounded-t-2xl px-4 py-3'
   return (
     <Card className="flex flex-col gap-1 p-0" data-testid="history-day">
-      <Link
-        {...occasionLink(day.occasion)}
-        className="flex min-h-16 items-center gap-3 rounded-t-2xl px-4 py-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
-      >
-        {group === undefined ? null : <GroupMark group={group} size="sm" zoomable={false} />}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
-            {when}
-          </span>
-          <span className="truncate font-semibold">{title}</span>
-          {facts.length === 0 && totals.games === 0 ? null : (
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
-              {facts.length === 0 ? null : <span>{facts.join(dot)}</span>}
-              {totals.games === 0 ? null : <ResultRecord record={totals} />}
-            </span>
+      {opens ? (
+        <Link
+          {...occasionLink(day.occasion)}
+          className={cn(
+            headClass,
+            'hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action',
           )}
-        </span>
-        <span className="sr-only">
-          <FormattedMessage id={`matchHistory.day.open.${day.occasion.kind}`} />
-        </span>
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-      </Link>
+        >
+          {heading}
+          <span className="sr-only">
+            <FormattedMessage id={`matchHistory.day.open.${day.occasion.kind}`} />
+          </span>
+          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+        </Link>
+      ) : (
+        <div className={headClass}>{heading}</div>
+      )}
       {note === undefined ? null : (
         <p className="border-t border-border px-4 py-3 text-sm text-text-muted">
           <FormattedMessage id={note} />
@@ -292,7 +319,7 @@ function DayCard({
         <ul className="divide-y divide-border border-t border-border">
           {matches.map((item) => (
             <li key={lineKey(item)}>
-              <MatchLine item={item} />
+              <MatchLine item={item} opens={opens} />
             </li>
           ))}
         </ul>
@@ -346,15 +373,18 @@ function TeamName({
 function MatchLine({
   item,
   kicker,
+  opens = true,
 }: {
   item: PlayerMatch
   /** A line above the teams, such as the date on a list that mixes days. */
   kicker?: string | undefined
+  /** Whether the match's own page is one the viewer may open. */
+  opens?: boolean
 }) {
   const intl = useIntl()
   const format = useFormat()
   const { match, teams, score, side, result } = item
-  const linked = match.context.kind === 'session'
+  const linked = opens && match.context.kind === 'session'
   /** The mark beside it is decorative. */
   function cardWords(colour: CardColour, count: number): string {
     const named = intl.formatMessage({ id: 'event.card.named' }, { card: colour })
@@ -436,7 +466,7 @@ function MatchLine({
     </>
   )
   const rowClass = 'flex min-h-14 items-center gap-3 px-4 py-2'
-  if (match.context.kind !== 'session') {
+  if (!linked || match.context.kind !== 'session') {
     return (
       <span className={rowClass} data-testid="history-match">
         {body}
@@ -476,11 +506,14 @@ const fewestRecent = 3
  */
 export function RecentMatches({
   days,
+  closed,
   onSeeAll,
   count = 5,
   fill = false,
 }: {
   days: readonly PlayerHistoryDay[]
+  /** Groups the viewer is not in: their matches lead nowhere. */
+  closed?: ReadonlySet<GroupId> | undefined
   onSeeAll: () => void
   count?: number
   fill?: boolean
@@ -531,7 +564,7 @@ export function RecentMatches({
     >
       {shown.map(({ day, item }) => (
         <li key={lineKey(item)}>
-          <MatchLine item={item} kicker={dayLabel(day)} />
+          <MatchLine item={item} kicker={dayLabel(day)} opens={opensDay(day, closed)} />
         </li>
       ))}
     </ul>

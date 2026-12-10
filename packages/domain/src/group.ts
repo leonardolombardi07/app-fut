@@ -230,8 +230,8 @@ export const ArchivedMembership = Membership.extend({
    * group with its memberships in place (`restoreGroup` brings them back), and
    * claiming a profile keeps its memberships.
    *
-   * Nothing serves an archived membership to anyone yet: a read that does (a
-   * career's left groups, C21.18) gives it to the person themself only.
+   * Only the person themself reads their archived memberships, as the groups
+   * they left with their dates (`careerOutside`), never the rows.
    *
    * A departure with no `leftAt` (every one before that release) is bounded by
    * the person's last answered day in that group: a read about their time

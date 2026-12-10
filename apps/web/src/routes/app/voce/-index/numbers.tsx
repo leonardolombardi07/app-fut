@@ -48,7 +48,7 @@ export function Numbers({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const { row, input } = useCareer(viewerId, everything, undefined)
+  const { row, input, closed } = useCareer(viewerId, everything, undefined)
   const rate = row === undefined ? null : pointsRate(row)
   const openSide = useOpenSide()
 
@@ -66,6 +66,7 @@ export function Numbers({
           <GamesPanel
             title={label}
             days={playerHistory(input, row)}
+            closed={closed}
             filter={filter}
             onClose={close}
           />

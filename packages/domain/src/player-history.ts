@@ -1,4 +1,3 @@
-import { type Competition } from './competition'
 import { statOutcomeOf } from './decider'
 import { competitionTeamOrdinal } from './team-label'
 import {
@@ -9,6 +8,7 @@ import {
   type PlayResult,
   type PlayerDay,
   type PlayerStats,
+  type StatsCompetition,
 } from './group-stats'
 import { type PlayerId } from './ids'
 import {
@@ -83,7 +83,7 @@ export type PlayerHistoryDay = {
   /** The pelada itself, on a pelada's day. */
   session: Session | undefined
   /** The championship, on a championship's day. */
-  competition: Competition | undefined
+  competition: StatsCompetition | undefined
   /** The day as the statistics count it: goals are the larger of matches and the day's total. */
   totals: PlayerDay
   /**
@@ -120,7 +120,7 @@ function loggedSide(
 function teamOf(
   match: Match,
   side: Side,
-  competition: Competition | undefined,
+  competition: StatsCompetition | undefined,
 ): MatchTeam | undefined {
   const worn = match.context.sides?.[side]
   if (worn) return worn
