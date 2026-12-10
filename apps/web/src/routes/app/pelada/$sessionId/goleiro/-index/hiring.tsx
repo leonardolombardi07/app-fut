@@ -50,7 +50,6 @@ import {
 } from '../../../../-shared/hiring/candidate-table'
 import { ContactLinks } from '../../../../-shared/hiring/contact-links'
 import { PriceLine } from '../../../../-shared/hiring/offer-facts'
-import { asksHiddenIdentity } from '../../../../-shared/shown-policy'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
@@ -88,6 +87,32 @@ const callPolicyLabel: Record<CallPolicyKey, MessageKey> = {
     ? 'discover.open.policy.reliable'
     : 'discover.open.policy.reliable.account',
   identity: 'discover.open.policy.identity',
+}
+
+/**
+ * Whether a stored rule asks for identity that nothing else can stand in for,
+ * where verification is hidden. The same answer as `asksHiddenIdentity` in
+ * `-shared/shown-policy.ts`, kept here so this screen preloads no new chunk.
+ */
+function asksHiddenIdentity(rule: EntryRule): boolean {
+  if (identityShown) return false
+  switch (rule.kind) {
+    case 'signal':
+      return rule.signal === 'identity'
+    case 'all':
+      return rule.rules.some(asksHiddenIdentity)
+    case 'any': {
+      const rest = rule.rules.filter(
+        (inner) => !(inner.kind === 'signal' && inner.signal === 'identity'),
+      )
+      return rest.length === 0 || rest.some(asksHiddenIdentity)
+    }
+    case 'open':
+    case 'minGames':
+    case 'minReliability':
+    case 'noDebt':
+      return false
+  }
 }
 
 export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
