@@ -31,7 +31,7 @@ import { useViewer } from './persona'
  */
 const namedQueryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true },
+    queries: { staleTime: 30_000, retry: retryOnce, refetchOnWindowFocus: true },
   },
 })
 
@@ -144,6 +144,14 @@ function refusedAsInvalid(error: unknown): boolean {
 }
 
 /**
+ * A read failed: try once more, unless the API said this caller is over its
+ * budget (`limited`), when asking again at once only spends more of it.
+ */
+export function retryOnce(count: number, error: unknown): boolean {
+  return count < 1 && !(error instanceof Error && 'code' in error && error.code === 'limited')
+}
+
+/**
  * A paged query read one page after another, in order. Waits for the first
  * page as a list read waits for its rows; `more` asks for the next. A page
  * that fails leaves the ones already read on screen and says so (`failed`),
@@ -163,7 +171,7 @@ export function useNamedQueryPages(
         ask(name, pageParam === null ? input : { ...input, cursor: pageParam }),
       initialPageParam: firstPage,
       /* A refused cursor stays refused: start again (below) rather than ask twice. */
-      retry: (count, error) => count < 1 && !refusedAsInvalid(error),
+      retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
       getNextPageParam: (last: QueryResult<PagedQuery>) => last.nextCursor,
     },
     namedQueryClient,

@@ -2317,10 +2317,20 @@ export type CommandEnvelope = z.infer<typeof CommandEnvelope>
  * `simulated`: a check the prototype only pretends to make (identity
  * verification, a payer confirming their own Pix), refused by the real API
  * until a provider makes it for real (docs/architecture.md section 10).
+ * `limited`: too many requests of one kind from one account or address in a
+ * minute (status 429, with `Retry-After` in seconds); nothing was done.
  */
 export const ApiError = z.object({
   error: z.object({
-    code: z.enum(['invalid', 'unauthenticated', 'forbidden', 'notFound', 'conflict', 'simulated']),
+    code: z.enum([
+      'invalid',
+      'unauthenticated',
+      'forbidden',
+      'notFound',
+      'conflict',
+      'simulated',
+      'limited',
+    ]),
     message: z.string(),
   }),
 })

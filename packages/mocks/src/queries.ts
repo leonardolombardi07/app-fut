@@ -1593,15 +1593,17 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
 export type QueryResponse =
   | { status: 200; body: { result: unknown } }
-  | { status: 400 | 401 | 403 | 404 | 409; body: ApiError }
+  | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
 
-const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409> = {
+const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   invalid: 400,
   unauthenticated: 401,
   forbidden: 403,
   notFound: 404,
   conflict: 409,
   simulated: 403,
+  // Only the real API counts requests (`apps/api/src/limit.ts`).
+  limited: 429,
 }
 
 function refusal(code: ApiErrorCode, message: string): QueryResponse {

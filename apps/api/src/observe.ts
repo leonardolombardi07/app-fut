@@ -264,6 +264,7 @@ export async function observe(
       retried: facts.retried,
       syncedRows: facts.syncedRows,
       reader: facts.reader,
+      limit: facts.limit,
       vercelId: saneId(vercelId) ?? undefined,
       ...deployment(),
       error: facts.error === undefined ? undefined : describeError(facts.error),

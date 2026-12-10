@@ -183,11 +183,11 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `http.unobserved` (`error`) for an error no handler caught (a module that failed to load; Hono's route pattern, no other fields); `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
+| `event` | `http.request`; `http.unobserved` (`error`) for an error no handler caught (a module that failed to load; Hono's route pattern, no other fields); `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed; `limit.failed` (`error`, at most one a minute per instance, with `kind`) when the rate limiter could not count and let requests through; `limit.config` (`warn`) when a `RATE_LIMIT_*` value is malformed and its default is used; `limit.sweep` (`warn`) when clearing old counts failed |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
 | `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/api/account/landing` (what `/entrar/pronto` passes on), `/api/account/sign-out` (`/sair`); anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
-| `outcome` | `ok`, a contract code (`invalid`, `unauthenticated`, `forbidden`, `notFound`, `conflict`), `error` (5xx), `unavailable` (no store, or the store did not answer), `limited` (too many reports), `noSignIn` (no `AUTH_SECRET`, or the email way asked for without an email provider) |
+| `outcome` | `ok`, a contract code (`invalid`, `unauthenticated`, `forbidden`, `notFound`, `conflict`), `error` (5xx), `unavailable` (no store, or the store did not answer), `limited` (429: over a budget, `docs/backend.md` "Rate limits", with the kind in `limit`; or too many reports), `noSignIn` (no `AUTH_SECRET`, or the email way asked for without an email provider) |
 | `signIn`, `provider` | On `/api/auth/*`: `asked`, `succeeded` or `failed`, and the way (`email`, `google`, an OpenID Connect provider's id). Never the address or the link |
 | `caller` | `member` (signed in), `visitor` (a public championship), `anonymous`, `operator` |
 | `actor`, `clientId` | The player id, and the page's id |
@@ -201,6 +201,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | `attempts`, `retried` | For a typed write: how many times it ran, and why it ran again: `scope` (it wrote outside what it held), `version` (a row changed meanwhile), `unique`, `deadlock`, `behind` |
 | `syncedRows` | Rows the typed tables took in from `store_rows` before answering (after an import, or writes by a build on `rows`) |
 | `reader` | For a list: `member:<groups>` (how many groups the person reads, with `READ_SCOPE=on`), `member` (unscoped, `READ_SCOPE` unset), `visitor` |
+| `limit` | On a 429: the budget it was over (`commands`, `lists`, `feed`, `uploads`, `queries`, `pages`, `mcp`, `claims`; `docs/backend.md`, "Rate limits") |
 | `vercelId` | Vercel's own request id (`x-vercel-id`), to find the same request in Vercel's request logs |
 | `commit`, `deployment`, `region`, `environment` | From `VERCEL_GIT_COMMIT_SHA` (else the build's commit), `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` (else `local`) |
 | `error` | For a 5xx or a store that failed: `name`, `message`, `stack`. Never the error object itself |
@@ -702,8 +703,13 @@ without review.
   `x-visitor-address`, believed with `FORWARD_SECRET`; without that secret on both sides every
   visitor through the web app shares one limit (`docs/backend.md`, "The caller's address"); the
   gate refuses a release in that state. The named queries the web app asks while rendering a
-  page count apart (`page:`, 300 a minute per caller), so a chat app's crawler keeps getting
+  page count apart (`pages:`, 300 a minute per caller), so a chat app's crawler keeps getting
   previews.
+- Rate limits (`docs/backend.md`, "Rate limits") count in Postgres and let requests through
+  when they cannot count: a `limit.failed` line means nothing is limited until it stops. Many
+  visitors behind one address share its budgets; members never do. To lift one kind at once,
+  set `RATE_LIMIT_<KIND>` higher (or `RATE_LIMITS=off`, which leaves OAuth's and sign-in's
+  limits on) on the API project and redeploy.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
 - Vercel's Hobby plan takes 5,000 uploaded files a day, and a release that meets the limit
