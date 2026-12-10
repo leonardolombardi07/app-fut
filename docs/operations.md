@@ -1,17 +1,105 @@
 # Operations
 
-Two halves, for the real API (a web build with `VITE_PROTOTYPE=0`, and the API beside it):
-**finding out what happened** (written 2026-12-07 with work package 2 of `docs/backend.md`), and
-**changing production and coming back from a mistake** (package 3, the same day): deploy, roll
-back, restore, export, the previews, and what is set up where (at the end). Why it is built this
-way is in `docs/backend.md`, "Migrations and rollback". Production has run on the real API since
-2026-12-08; the owner's short version is `docs/owner-guide.md`.
+Running the real API: **the API** (`apps/api`, all server code, the only app with a database or
+a secret) and **the web app** (`apps/web`, the pages), two Vercel projects. The browser only
+ever calls the web app's address; the web app's server passes `/api/*`, `/sair` and
+`/entrar/pronto` on to the API and asks it itself for the public pages' data. Why it is built
+this way is in `docs/backend.md`. Three parts: the owner's short guide, finding out what
+happened, and changing production and coming back from a mistake (deploy, roll back, restore,
+export, the previews, and what is set up where).
 
-Since package 8 there are two apps and two Vercel projects: **the API** (`apps/api`, all server
-code, the only one with a database or a secret) and **the web app** (`apps/web`, the pages). The
-browser only ever calls the web app's address; the web app's server passes `/api/*`, `/sair`
-and `/entrar/pronto` on to the API and asks it itself for the public pages' data
-(`docs/backend.md`, "The backend as its own app").
+## For the owner: getting in, and letting people in
+
+Production is `https://app-fut-beta.vercel.app` since 2026-12-08: the real app, on real data.
+Sign-in is by Google only, and by invitation only.
+
+### How sign-in works, in one paragraph
+
+Signing in with Google makes an **account**. An account sees nothing until it is tied to a
+**profile** (a player). The tie is made once, by opening a **claim link** while signed in and
+answering "Sim, sou eu". After that, signing in with the same Google account is all it takes:
+the link is never needed again on any device.
+
+### You, on a new device or after signing out
+
+1. Open `https://app-fut-beta.vercel.app/entrar`.
+2. "Entrar com Google", with the same Google account as the first time.
+
+No link needed: your account is already tied to your profile (Leonardo Lombardi, id
+`pLkl1reQXfAEZhAaqb3f`, the admin of Fut Macacos and the only one who may create groups).
+
+### Signing out
+
+- This device: "Sair da conta", the icon at the foot of the side menu on a computer, or the button at the top of "Você" on a phone (or open `https://app-fut-beta.vercel.app/sair`).
+- Another device: open `https://app-fut-beta.vercel.app/entrar` while signed in; it lists
+  every device signed in to your account, each with a way to end it.
+
+### Inviting someone (two steps, both needed for now)
+
+1. **Google**: add their Gmail address as a test user. console.cloud.google.com, project
+   "App Fut", Google Auth Platform, "Público-alvo", "Usuários de teste", "Adicionar usuários".
+   Without this Google refuses them before the app is reached. (This step goes away when the
+   Google app is published, which needs a privacy policy page.)
+2. **A claim link** for their profile, then send it to them (WhatsApp is fine: it works once
+   and for 7 days). Two ways to make one:
+   - In the app, as an organizer of their group: the player's page has the action to make
+     their link.
+   - From a terminal, as the operator (see "Operator commands" below):
+     `node scripts/backend.mjs people` to find their id, then
+     `node scripts/backend.mjs link <playerId>`.
+
+They open the link, sign in with Google, and answer "Sim, sou eu". If they sign in first,
+without a link, they see "Por enquanto, só com convite": that is expected; the link is the
+way in.
+
+Someone who is not in the group yet: add them as a player in the app first (Jogadores,
+"Adicionar jogador"), or `node scripts/backend.mjs person <first> [last]`, which makes the
+profile and prints its claim link.
+
+### If something goes wrong
+
+| What happened | What to do |
+| --- | --- |
+| A claim link expired or was already used | Make a new one (`link <playerId>`); the old ones stop working |
+| Someone claimed with the wrong Google account, or lost theirs | `node scripts/backend.mjs link <playerId> --rebind`: the old account loses the profile and is signed out; send the new link |
+| Google says the app is blocked or "access denied" | Their address is not a test user yet (step 1 above) |
+| A blank page right after signing in | Open `https://app-fut-beta.vercel.app/app` (an old address remembered by the browser) |
+| You lost access yourself | Operator: `link pLkl1reQXfAEZhAaqb3f --rebind`, open the link, sign in |
+
+### Operator commands
+
+They talk to the API with the operator token, kept in your password manager and as
+`PRODUCTION_ADMIN_TOKEN` in `C:\software\personal\app-fut\.env.local` (git-ignored;
+`vercel env pull` can overwrite that file). Never paste it in a chat or commit it.
+
+In PowerShell, from `C:\software\personal\app-fut\apps\api`:
+
+```powershell
+$env:APP_URL = 'https://app-fut-api.vercel.app'
+$env:ADMIN_TOKEN = (Select-String -Path ..\..\.env.local -Pattern '^PRODUCTION_ADMIN_TOKEN=(.+)$').Matches[0].Groups[1].Value
+node scripts/backend.mjs people
+node scripts/backend.mjs link <playerId>
+```
+
+A link is printed with the API's address. It only works on the web address: replace
+`https://app-fut-api.vercel.app` with `https://app-fut-beta.vercel.app` before sending it.
+
+If the token is lost: make a new long random value, set it as `ADMIN_TOKEN` in the Vercel
+project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then push to
+`main` so a release picks it up.
+
+### Where things are
+
+| Thing | Where |
+| --- | --- |
+| The app | `https://app-fut-beta.vercel.app` |
+| The API (health: `/api/health`) | `https://app-fut-api.vercel.app` |
+| Database | Neon, project `raspy-fog-38365807`, branch `production` (Free plan: 6 hours of history) |
+| Hosting | Vercel, projects `app-fut` (web) and `app-fut-api` (API) |
+| Google sign-in | console.cloud.google.com, project "App Fut", client "Joga Bonito web" (status "Testing") |
+| Releases | Every push to `main` runs the "Release" workflow on GitHub |
+| What is still open | `docs/roadmap.md`, "Open items" |
+| Who may sign up and create groups | `SIGN_UP=invite` and `FOUNDERS` on `app-fut-api` ("Sign-in", step 8, below) |
 
 ## The short version
 
@@ -133,8 +221,8 @@ The sign-in tables (`auth_user`, `auth_session`, `auth_account`, `auth_verificat
 read them, never write them by hand. In the database an email address lives only in
 `auth_user`; an export file holds them too (below), so it is kept like the database itself.
 
-`store_commands` gained `request_id` and `duration_ms` (from the request's arrival until the
-command was written, its commit excluded). Rows applied before package 2 have neither.
+Rows of `store_commands` applied before package 2 have no `request_id` or `duration_ms` (from
+the request's arrival until the command was written, its commit excluded).
 
 The tables are made and changed only by the migrations (`apps/api/migrations`, applied by
 `apps/api/scripts/migrate.mjs`). `setup` makes sure of the store's one row and clears old events; it
@@ -142,20 +230,13 @@ is run once on a new database, after the first migration.
 
 ## The browser's reports
 
-`lib/telemetry/index.ts` is in the first script and only listens: uncaught errors, unhandled
-rejections, and what the error boundaries catch (`RouteError`, the data boundary). It loads
-`reporter.ts` when the browser is idle after the page is interactive. The reporter sends to
-`POST /api/v1/telemetry` in batches after 2 s, by `sendBeacon` when the page is hidden or
-closed; at most 20 errors a page load, the same error counted instead of sent again; it never
-throws and never reports its own failures. Web vitals (LCP, INP, CLS) go once per page load,
-when the page is first hidden, as one `client.vitals` event.
-
-The server accepts a visitor too, and bounds everything: 32 KB and 10 reports a batch, capped
-text, 30 reports per client and 1000 from everyone per ten minutes (counted in the database, so
-across instances), and 300 a minute per instance before the database is asked. The route is the
-router's pattern (`/app/$groupId/`), never the address.
-
-A prototype build (the default) reports nothing: there is no API.
+`lib/telemetry` only listens in the first script (uncaught errors, unhandled rejections, what
+the error boundaries catch) and loads its reporter when the browser is idle; reports go to
+`POST /api/v1/telemetry` in batches, and web vitals once per page load. The server accepts a
+visitor too and bounds everything: 32 KB and 10 reports a batch, 30 reports per client and 1000
+from everyone per ten minutes (counted in the database), 300 a minute per instance. The route
+is the router's pattern (`/app/$groupId/`), never the address. A prototype build reports
+nothing: there is no API.
 
 ## Health
 
@@ -232,12 +313,10 @@ first and the web app after it:
 10. On a failure after a promotion: the web app is rolled back first, then the API, each to the
     deployment before. The database stays migrated (rule 1 makes that safe).
 
-**The version-skew rule.** Between steps 7 and 9, and for any visitor whose page was loaded
-before step 9, the API of release N serves the web app of release N-1 (and after a web rollback,
-for as long as it lasts). So the API only adds: a release never removes or renames a path,
-query, command, response field, cookie or header that the web app before it uses, and a new
-input is optional. Something the web app stopped using is removed one release later. The
-reverse never happens: a web app is never promoted before its API, and is rolled back first.
+**The version-skew rule** (`docs/backend.md`, "The backend as its own app"): between steps 7
+and 9, for any page loaded before step 9, and after a web rollback, the API of release N serves
+the web app of release N-1. So the API only adds, and a web app is never promoted before its
+API and is rolled back first.
 
 By hand, from `apps/api` (the same steps, when the job cannot run): set
 `DATABASE_URL_UNPOOLED` and run `node scripts/migrate.mjs status`, then `node scripts/migrate.mjs`;
@@ -365,44 +444,25 @@ and lets the store take writes again. A different file is refused until one of t
 
 ## Moving to the typed store
 
-**Production started on `typed`** (it was set up empty), so there was no move. Neon `dev` was not
-looked at (a store that existed before the typed migrations stays on `rows`; `backend.mjs store`
-tells): the move steps below are for such a store. `move --back`, the catch-up and the rule
-for N+1 apply to production.
-
-Release N (package 7, docs/backend.md "Typed store") serves from either of two stores, named in
-`store_meta.engine` and shown by health (`engine`) and every request line: `rows`, the one table
-`store_rows`, and `typed`, a table per resource. N keeps `store_rows` current on both, so going
-back loses nothing. A store set up empty (a preview, a local folder) starts on `typed`; an
-existing one stays on `rows` until moved. The move is one transaction under the write lock:
-nothing is written meanwhile (about half a second for 1,500 rows on PGlite, 2.8 s with the
-round trips from a laptop to Neon); writes wait, none is refused.
+**Production started on `typed`** (it was set up empty), so there was no move. A store that
+existed before the typed migrations stays on `rows` until moved (`backend.mjs store` tells;
+Neon `dev` was not looked at). The engine is named in `store_meta.engine` and shown by health
+(`engine`) and every request line. Release N keeps `store_rows` current on both engines, so
+going back loses nothing (`docs/backend.md`, "Typed store").
 
 To move a store that is on `rows`, with `APP_URL` and `ADMIN_TOKEN` set for the environment:
+`health --expect current`, `export --out before-move.ndjson` (the copy outside the database),
+`move`, then `verify`, which must say `The same.`, and again after a day of writes. The move is
+one transaction under the write lock: writes wait, none is refused. A copy that does not match,
+or that the database refuses, stores nothing and says why (exit 1): the store is still on
+`rows`; keep the output and stop. Afterwards the request lines should show `engine: typed`,
+`attempts` mostly 1, and never a `store.guardTimeout` line (an instance's cache held past 15 s
+by something other than a load, a sync or a move: a bug, report it).
 
-1. `node scripts/backend.mjs health --expect current --commit <N's commit>`: N is deployed,
-   migrated (`typed_store`, `typed_store_keys`, `command_id_unique`,
-   `open_championship_scopes`, `typed_generation`, `validate_typed_checks`) and writable.
-2. `node scripts/backend.mjs export --out before-move.ndjson`: the copy outside the database.
-3. `node scripts/backend.mjs store`: `engine rows`.
-4. `node scripts/backend.mjs move`. It answers `Moved at seq <n>: <rows> rows, digest <d>.`
-   A mismatch (`The copy did not match; nothing changed.`, with the resources whose counts
-   differ, exit 1) stores nothing: the store is still on `rows`; keep the output and stop. So
-   does a copy the database refuses (`The database refused the copy; nothing changed.`, with
-   the error code and the constraint, exit 1).
-5. `node scripts/backend.mjs verify`: `The same.` (both digests, one snapshot, and no row stored
-   under another scope than its body gives; any such are listed under `scopes`).
-6. Use the app; watch the request lines: `engine: typed`, `attempts` mostly 1, `retried`
-   rare, `lockWaitScopesMs` near 0 except for writes to one group at the same moment,
-   `db.slow` only where a write waited on a lock another held, never a `store.guardTimeout`
-   line (an instance's cache held past 15 s, `STORE_GUARD_TIMEOUT_MS`, by something other than
-   a load, a sync or a move: a bug, report it). Health: `engine.behind` 0.
-7. Run `verify` again after a day of writes: still `The same.` (the mirror kept up).
-
-Scoped reads are separate from the move: leave `READ_SCOPE` unset until the screens listed in
-`docs/backend.md` ("Typed store", "Reading") read another way. Turning it on (`READ_SCOPE=on`
-on the API project, then a redeploy) needs no data change and is undone by unsetting it; the
-request line then says `reader: member:<groups>` instead of `reader: member`.
+Scoped reads are separate from the move, and the owner's switch: leave `READ_SCOPE` unset until
+the owner says so (`docs/roadmap.md`, "Scoped reads"). Turning it on (`READ_SCOPE=on` on the
+API project, then a redeploy) needs no data change and is undone by unsetting it; the request
+line then says `reader: member:<groups>` instead of `reader: member`.
 
 Going back while on N: `node scripts/backend.mjs move --back` (`Served from store_rows again.`),
 then `verify` shows the typed side as it was; `move` again later copies afresh. An Instant
@@ -473,24 +533,17 @@ which prints their claim link.
 
 ## Plugging in a vendor
 
-No vendor is chosen. Everything above is built so one plugs in at one place:
-
-| Vendor kind | Plug in at | Notes |
-| --- | --- | --- |
-| Log sink (Axiom, Better Stack, Datadog logs...) | A Vercel log drain: no code | The lines are already JSON with stable field names; index `requestId`, `actor`, `route`, `outcome`, `commandId` |
-| Errors, server (Sentry...) | `keepIfFailed` in `apps/api/src/observe.ts` | It already has the error, request id, trace id, actor, route and command. Keep `store_events` as the copy that outlives the vendor's plan |
-| Errors, browser | `report` in `lib/telemetry/reporter.ts` | Or replace the reporter with the vendor's SDK, loaded the same way (on demand, after interactive), and keep the request id as a tag |
-| Traces (OpenTelemetry, Honeycomb...) | `observe` (a span per request), `timed` in `apps/api/src/sql.ts` (a span per statement), `write` in `apps/api/src/store.ts` (lock wait); the web app's forward (`lib/api-link/forward.ts`) for the hop | The trace id already comes from `traceparent`; make the browser send one from `apiFetch` |
-| Metrics | The request line | Counts and timings by `route` and `outcome` are derived from the lines in the sink |
-| Session replay | Loaded like the reporter, from `startTelemetry` | Mask every input; never on screens with money or minors without review |
-| Uptime | `/api/health` | |
+No vendor is chosen. Each plugs in at one place: a log sink as a Vercel log drain (the lines
+are JSON with stable field names); server errors at `keepIfFailed` in `apps/api/src/observe.ts`
+(keep `store_events` as the copy that outlives the vendor's plan); browser errors at `report`
+in `lib/telemetry/reporter.ts`; traces at `observe`, `timed` in `apps/api/src/sql.ts` and the
+forward (the trace id already comes from `traceparent`); uptime at `/api/health`. Session
+replay masks every input, and never runs on screens with money or minors without review.
 
 ## Limits worth knowing
 
 - A refused command's message is the contract's English text from the handlers; the person saw
   the Portuguese notice for its code.
-- The `postgres` driver path was run on a Neon branch on 2026-12-07: the request lines carry
-  `dbMs`, `dbQueries`, `lockWaitMs` and `changeSeq` there as on PGlite.
 - A request refused because the database is behind its build (503 `behind`) is on stdout only:
   `store_events` lives in the database that is not ready.
 - A preview's database address is passed to its API preview with `vercel deploy --env`, so it
@@ -511,10 +564,9 @@ No vendor is chosen. Everything above is built so one plugs in at one place:
   previews.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
-- Vercel's Hobby plan takes 5,000 uploaded files a day. On 2026-12-08 three pull requests in one
-  evening used them up and every preview failed ("api-upload-free", "try again in 1 day"); a
-  release that day would have stopped at its deploy, after its migrations. The four deploys now
-  upload one archive (`--archive=tgz`), which counts as one file.
+- Vercel's Hobby plan takes 5,000 uploaded files a day, and a release that meets the limit
+  stops at its deploy, after its migrations. The four deploys upload one archive
+  (`--archive=tgz`), which counts as one file.
 
 ## Sign-in
 
@@ -543,9 +595,9 @@ address: people sign in there, and every return address is on it (the web app pa
      domains"; scopes `openid`, `email`, `profile` only (no review needed). Publish it ("In
      production"), or only test users can sign in.
    - An OAuth client ID, type "Web application", with these redirect URIs exactly:
-     `<site>/api/auth/callback/google`, and for local development
-     `http://localhost:3000/api/auth/callback/google`. Google accepts no wildcards, so Google is
-     off on previews unless one preview's address is added by hand.
+     `<site>/api/auth/callback/google`, and for local development the same path on the local
+     web address (`http://localhost:3300` with `pnpm local`). Google accepts no wildcards, so
+     Google is off on previews unless one preview's address is added by hand.
    - Production: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Without both, no button.
 5. **Another provider** (none): any OpenID Connect provider is the five `OIDC_*` variables
    (`.env.example`); redirect URI `<site>/api/auth/callback/<OIDC_ID>`. A second one is one more
@@ -575,19 +627,20 @@ whether Google is offered on previews, accounts for children under 12, another p
 
 ## Switch-over and what is set up where
 
-The switch-over to the real API was done on 2026-12-08. Names, never values. The GitHub names
-were read back that day; the Neon and Vercel settings are as the switch-over set them down, not
-read back:
+Names, never values. The GitHub names were read back on 2026-12-08; the Neon and Vercel
+settings are as the switch-over set them down that day, except where a date says otherwise.
 
 - **Neon**: `production` (Free plan: 6 hours of history), `preview` (sample data only, the parent
   of every preview branch), `dev`.
 - **Vercel**, two projects, both meant for `gru1` (the builds write it; seen on a preview, not
-  read back for production). The API's, `app-fut-api`: no Git link (only the
-  workflows deploy it), Root Directory empty (the workflows upload `apps/api/.vercel/output` with `--cwd apps/api`, and a
-  Root Directory of `apps/api` might be applied on top: do not "fix" it), Vercel Authentication on previews, one Protection
-  Bypass secret; Production has `DATABASE_URL` (pooled), `ADMIN_TOKEN`, `FORWARD_SECRET` and the
-  sign-in variables, never `SEED_ALLOWED`; Preview has `FORWARD_SECRET` and `AUTH_SECRET`. The
-  web's, `app-fut`: Production has `VITE_PROTOTYPE=0`, `VITE_SITE_URL`, `API_URL`,
+  read back for production). The API's, `app-fut-api`: no Git link (only the workflows deploy
+  it), Root Directory empty (the workflows upload `apps/api/.vercel/output` with
+  `--cwd apps/api`, and a Root Directory of `apps/api` might be applied on top: do not "fix"
+  it), Vercel Authentication on previews, one Protection Bypass secret; Production has
+  `DATABASE_URL` (pooled), `ADMIN_TOKEN`, `FORWARD_SECRET` and the sign-in variables, never
+  `SEED_ALLOWED`; Preview has `FORWARD_SECRET`, `AUTH_SECRET`, `RESEND_API_KEY` and
+  `EMAIL_FROM` (names read on 2026-12-09; sending an email from a preview was never tried).
+  The web's, `app-fut`: Production has `VITE_PROTOTYPE=0`, `VITE_SITE_URL`, `API_URL`,
   `FORWARD_SECRET`; Preview has `FORWARD_SECRET` and `API_BYPASS_SECRET`. The web project holds
   no database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
 - **GitHub Actions** secrets: `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` (the direct address of
@@ -598,11 +651,11 @@ read back:
 - **On Windows**, `vercel link` rewrites `.gitignore` and writes a `VERCEL_OIDC_TOKEN` into
   `.env.local`: undo the first. In Git Bash, `vercel api /v9/...` needs `MSYS_NO_PATHCONV=1`.
 
-Not done yet:
+Not done yet (`docs/roadmap.md`, "Safety net"):
 
-1. **Neon Launch plan** (Console: Billing): up to 7 days of history instead of 6 hours.
-2. **A bucket for the nightly export** (any S3-compatible one: private, with a lifecycle rule).
+1. **A bucket for the nightly export** (any S3-compatible one: private, with a lifecycle rule).
    Secrets `EXPORT_ACCESS_KEY_ID`, `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for
    anything but S3, `EXPORT_ENDPOINT`. Run "Export" once by hand and download the file.
+2. Neon stays on Free for the beta (6 hours of history; Launch keeps up to 7 days).
 3. Later, not now: **an uptime check** on `<site>/api/health` (status code): it passes through
    both apps.
