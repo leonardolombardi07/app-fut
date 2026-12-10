@@ -284,7 +284,7 @@ import"). 200 answers carry
 
 `node scripts/backend.mjs health --expect current --commit <sha>` exits 1 unless the deployment
 is that build, `current`, with no upgrade pending and writable: what the release job asks.
-`node scripts/backend.mjs page --path / --marker <text>` loads a page of the web app the way a
+`node scripts/backend.mjs page --marker <text>` (`--path` another page than `/`) loads a page of the web app the way a
 browser does first (no redirect followed, so a login in front of it fails), and exits 1 unless
 it is 200, HTML, contains the text, and every script and style of its own answers 200: health
 says nothing of whether the web app draws a page. The release and preview jobs run it on `/`.
@@ -352,8 +352,8 @@ A pull request that adds a migration is linted (Squawk) and rehearsed on a one-d
 release does both again for what production has not applied (step 1). Writing
 one: change `apps/api/src/schema.ts`, `pnpm db:generate`, read the SQL, and say in
 the pull request how it is undone. A migration only adds (expand, then contract); a file never
-changes once on `main` (`ci.yml` compares each by name and content, so the move to `apps/api`
-was not a change); what cannot run in a transaction goes in a file of its own that starts
+changes once on `main` (`scripts/new-migrations.mjs`, in `ci.yml` and the release, compares each
+by name and content, so the move to `apps/api` was not a change); what cannot run in a transaction goes in a file of its own that starts
 with `-- migrate:no-transaction` (`pnpm --filter @repo/api exec drizzle-kit generate --custom`).
 If such a file fails while building an index, Postgres leaves the index behind, invalid. The
 migrator then refuses to go on and names it (`pnpm db:status` lists `invalidIndexes`): drop it

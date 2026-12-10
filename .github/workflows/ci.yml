@@ -133,6 +133,8 @@ jobs:
         run: |
           # Real data, real sizes, real timings: the same migrator production gets.
           # Its lines go to a file and only a summary of them is shown or posted.
+          # The migrator does nothing without a database: an empty address would pass.
+          if [ -z "$DATABASE_URL_UNPOOLED" ]; then echo "::error::The copy's address is empty."; exit 1; fi
           set +e
           node apps/api/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
           code=$?

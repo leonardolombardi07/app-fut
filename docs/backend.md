@@ -191,8 +191,8 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
   fails instead of blocking the app, runs one transaction per file, refuses to go on when a
   file already applied has changed, and does nothing when no database is configured. `status`
   changes nothing; `upgrade` asks the deployed build to run its row upgrades (rule 3).
-- **Squawk** (`.squawk.toml`) lints every new migration file in CI for what locks or rewrites a
-  table. **Neon** gives a copy of production to rehearse on, a branch per preview and restore
+- **Squawk** (`.squawk.toml`) lints every new migration file in CI, and again in the release,
+  for what locks or rewrites a table. **Neon** gives a copy of production to rehearse on, a branch per preview and restore
   of a branch to a moment. **GitHub Actions** is the only thing that migrates production, in a
   concurrency group that is never cancelled.
 - **No down files.** A down script is code that runs only in an emergency and was never run
