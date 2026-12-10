@@ -297,8 +297,12 @@ function OfferRow({
     <Card className="flex flex-col gap-3">
       {body}
       <div className="flex flex-wrap gap-2">
-        {/* Outside the group, the offer is told in Descobrir: the pelada's page is its members'. */}
-        {row.member ? (
+        {/*
+          A booked keeper opens their job on the pelada's page, from any group
+          (read by query outside it); an offer still being answered from
+          outside is told in Descobrir.
+        */}
+        {row.member || row.application?.status === 'accepted' ? (
           <Link
             to="/app/pelada/$sessionId/goleiro"
             params={{ sessionId: row.session.sessionId }}

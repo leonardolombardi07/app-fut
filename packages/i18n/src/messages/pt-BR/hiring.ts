@@ -60,6 +60,7 @@ export const hiring = {
   'hire.candidates.emptyHint': 'Convide um goleiro livre ou espere quem vê a oferta em Descobrir.',
 
   'hire.booked.title': 'Goleiro contratado',
+  'hire.booked.groupOnly': 'Só quem é do grupo vê quem foi contratado.',
   'hire.booked.cancel': 'Cancelar contratação',
   'hire.booked.cancelSure': 'A vaga reabre na oferta. Avise o goleiro.',
 
