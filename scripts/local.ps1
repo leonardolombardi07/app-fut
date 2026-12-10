@@ -61,6 +61,10 @@ $names = 'DATABASE_URL', 'PORT', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL', 'FORW
 $before = @{}
 foreach ($name in $names) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
 $startedIn = Get-Location
+$apiProcess = $null
+$linksProcess = $null
+
+try {
 
 $env:DATABASE_URL = 'pglite://./.data/pglite'
 $env:PORT = '3301'
@@ -100,7 +104,6 @@ $watchFile = Join-Path $data 'watch-links.ps1'
 Set-Content -Path $watchFile -Value $watch -Encoding ascii
 $linksProcess = Start-Process powershell -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $watchFile)
 
-try {
   $up = $false
   foreach ($try in 1..40) {
     Start-Sleep -Milliseconds 500
@@ -137,8 +140,8 @@ try {
   Set-Location $root
   pnpm --filter '@repo/web' dev --port 3300 --strictPort
 } finally {
-  Stop-Process -Id $apiProcess.Id -Force -ErrorAction SilentlyContinue
-  Stop-Process -Id $linksProcess.Id -Force -ErrorAction SilentlyContinue
+  if ($apiProcess) { Stop-Process -Id $apiProcess.Id -Force -ErrorAction SilentlyContinue }
+  if ($linksProcess) { Stop-Process -Id $linksProcess.Id -Force -ErrorAction SilentlyContinue }
   foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $before[$name]) }
   Set-Location $startedIn
 }

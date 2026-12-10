@@ -1,7 +1,7 @@
 import { macacosIds, seedIds, type Persona } from '@repo/mocks/ids'
 
 /*
- * Every screen of the app, by slice of the product spec, for the dev screen
+ * Every screen of the app, by area of the product, for the dev screen
  * index. A new screen is listed here.
  */
 

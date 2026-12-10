@@ -26,7 +26,7 @@ The open rows of the screen backlog are in [backlog.csv](backlog.csv), edited by
 
 - [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. The privacy policy is at `/privacidade` (C20.6), a draft with two placeholders (the controller's name and contact email) for the owner to fill in and sign off; the entry page `/` links it, as Google asks of the home page. Still the owner's: the policy's text, the consent screen's home page and policy addresses, and whether Google accepts a `*.vercel.app` address as the authorized domain (a domain of our own is the safe way).
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
-  - Where the nine screens stand: person search and network cards, the keeper agenda and home card, a venue's agenda, the invite page, a keeper's job, contact lookups, a public championship for a signed-in non-member and the Descobrir feed read by named query (the last four built, not released). Not done: the career of someone who left a group (C21.17, C21.18), the pelada page for a keeper hired from outside (C21.20), open calls read from the shared list (C21.21).
+  - Where the nine screens stand. Reading by named query in production (pull requests 19 to 24): person search and network cards, the keeper agenda and home card, a venue's agenda. Built, not released: the invite page, a keeper's job, a public championship for a signed-in non-member, the Descobrir feed. Not done: the career of someone who left a group (C21.17, C21.18), the pelada page for a keeper hired from outside (C21.20), open calls read from the shared list (C21.21).
   - What a reader still loses with `READ_SCOPE` on, to read before turning the switch (the owner accepts each loss or holds the switch for it):
     1. A person who left a group no longer sees their history there in the career (C21.17 stores the day they left, C21.18 is the query and the screen).
     2. Likely, to verify first: the career also loses the days played as a guest or a hired keeper in a group the person is not in (C21.18).
@@ -66,7 +66,7 @@ To do, decided by the owner on 2026-12-09:
 - [ ] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today.
 - [ ] **An uptime check** from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
 - [ ] **The rules leave `@repo/mocks`**: the command-to-permission map to `@repo/domain` beside the contract, the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
-- [ ] **Tests come back for money and trust commands only**; everything else in `AGENTS.md`, "Prototyping: no tests for now", stands.
+- [ ] **Tests come back for money and trust commands only**; everything else in `AGENTS.md`, "No tests for now", stands.
 - [ ] **Nobody under 18 makes an account** until a parent's consent is built.
 
 ### Before leaving beta
@@ -96,11 +96,11 @@ To do, decided by the owner on 2026-12-09:
 
 ### Built on local `main` and the `staging` branch, not released
 
-Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in this order, health confirmed after each contract one:
+Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
 
 1. Scoped reads (C20.7): pull requests 25 (the invite page), 28 (a keeper's job), 27 (a public championship for a signed-in non-member), 29 (`leftAt`, release one).
-2. The Descobrir feed paged from the API (`claude/w20-feed-paging-27a611`), alone.
-3. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.
+2. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.
+3. The Descobrir feed paged from the API (`claude/w20-feed-paging-27a611`, two merge commits), alone.
 4. Pull request 26, the backend coordinator's workflow change, on the owner's word.
 
 While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
@@ -114,6 +114,10 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 - Every stepped flow hides the bottom nav on phones, not only the full-screen ones.
 - The rating scale: `neutralScore` is 74 (it changes the Nota of unrated players in live groups), the band edges, the name "Regua", last write wins with a warning.
 - Championships with several phases: the request was cut short ("Regras" is read-only meanwhile).
+- Adding a player as a stepped flow: built to a first cut for the owner to review together, the step names included. Creating a championship: the format now starts unpicked.
+- The Descobrir feed: a page that fails shows a retry in the list, not a toast; invitations come on the first page only and ignore the chips.
+- Segmented switches are no longer equal in width when their labels differ in length ("Em casa" / "Fora").
+- Where the code differs from what the design notes intended (the architecture record now says what the code does): a deleted team draft's number is handed out again; a golden goal makes "Fim de jogo" pulse but does not make it the main button; a goalkeeper is only the last proposed to leave, and can still be sent out for an outfield player.
 
 ### Never tried (later, not now)
 

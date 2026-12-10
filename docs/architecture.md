@@ -547,7 +547,7 @@ Rejected: a rotation engine that starts matches or moves people by itself; the n
 
 ### Rotation rules
 
-- **Six rules** (`rotation-rules.ts`, `RotationRules`): `rule`, `draw`, `winLimit`, `leaves`, `enters`, `goalLimit`.
+- **Six rules** (`rotation-rules.ts`, `RotationRules`): `rule`, `draw`, `winLimit`, `leaves`, `enters`, `goalLimit`. Defaults: on a draw under winner stays the team on longer leaves (`longerLeaves`), who leaves is picked by hand (`byHand`), who enters follows the line (`line`).
 - **Stored on the group and optionally the session** (`Group.rotation`, `Session.rotation`); one reader, `rotationRulesOf(session, group)`: the day's, else the group's, else `defaultRotationRules`. Nothing is copied into a session, so a day left alone follows its group. Written by `setGroupRotation` and `setSessionRules({ rotation })` (`null` follows the group again).
 - **Rules only prepare**: `resolveNext` returns the sides plus `needs`, `notes` and `changes`; every tap is still a plan override for one match. Only an undecided draw and people who must still leave hold the start (`holdsStart`, `startable`); free places and a side with no keeper do not.
 - **Who leaves is owed, never a side over its size**: entrants who do not fit are queued and the side owes as many leavers. A coin toss is made on the tapping device and stored, so every device agrees. A tie in a criterion is drawn by lot, seeded by the last match, and said.
