@@ -112,6 +112,13 @@ $linksProcess = Start-Process powershell -PassThru -ArgumentList @('-NoProfile',
   }
   if (-not $up) { Stop-With 'The API did not answer on 3301: read apps/api/.data/api.err.log.' }
 
+  # Row upgrades of this build (a release runs them; here nothing else would).
+  $upgraded = Invoke-Quiet 'node scripts/migrate.mjs upgrade'
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host 'A row upgrade failed. It said:' -ForegroundColor Red
+    $upgraded | ForEach-Object { Write-Host "  $_" }
+  }
+
   $seeded = Invoke-Quiet 'node scripts/backend.mjs seed'
   Write-Host ''
   if ($LASTEXITCODE -eq 0) {
