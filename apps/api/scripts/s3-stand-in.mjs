@@ -229,13 +229,24 @@ function authenticate(request, rawPath, pairs, body) {
   return payloadHash
 }
 
+const exposed = 'ETag, Content-Range, Accept-Ranges, Content-Length'
+
+/*
+ * Two rules, as the bucket's: writes from the app's origins only; reads from
+ * any origin, since a read is a signed URL anyway and a CORS request that
+ * followed the API's redirect arrives with `Origin: null`.
+ */
 function corsFor(request) {
   const origin = request.headers.origin
-  return origin !== undefined && origins.has(origin)
+  if (origin === undefined) return {}
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    return { 'access-control-allow-origin': '*', 'access-control-expose-headers': exposed }
+  }
+  return origins.has(origin)
     ? {
         'access-control-allow-origin': origin,
         vary: 'Origin',
-        'access-control-expose-headers': 'ETag',
+        'access-control-expose-headers': exposed,
       }
     : {}
 }
@@ -301,9 +312,10 @@ const server = createServer(async (request, response) => {
         .split(',')
         .map((name) => name.trim().toLowerCase())
         .filter(Boolean)
+      const reading = method === 'GET' || method === 'HEAD'
       if (
         !origin ||
-        !origins.has(origin) ||
+        (!reading && !origins.has(origin)) ||
         !['GET', 'PUT', 'HEAD'].includes(method) ||
         !asked.every((name) => corsHeaders.has(name))
       ) {
@@ -315,8 +327,8 @@ const server = createServer(async (request, response) => {
         )
       }
       return send(200, {
-        'access-control-allow-origin': origin,
-        'access-control-allow-methods': 'GET, PUT, HEAD',
+        'access-control-allow-origin': reading ? '*' : origin,
+        'access-control-allow-methods': reading ? 'GET, HEAD' : 'PUT',
         'access-control-allow-headers': asked.join(', '),
         'access-control-max-age': '3000',
         vary: 'Origin',

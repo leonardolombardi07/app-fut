@@ -1008,8 +1008,12 @@ not, the answer is a **302 to a presigned GET** (`redirectToStored`).
 No CDN for now. A private CloudFront distribution with signed cookies is the next step, if
 transfer costs or latency call for it.
 
-The poster share draws photos on a canvas with `crossOrigin='anonymous'`. The bucket's CORS
-therefore allows `GET` from the app's origins.
+The poster share reads photos with `fetch` and draws them from a blob (`poster.ts`), so the
+canvas can be exported. Such a request follows the API's redirect to S3 with `Origin: null`,
+because it crossed origins. The bucket's CORS therefore allows `GET` and `HEAD` from **any**
+origin. That opens nothing: a read still needs a signed URL. Writes (`PUT`) are allowed only
+from the app's origins. The poster asks with `cache: 'reload'`, because a copy an `<img>` left
+in the browser's cache carries no CORS headers.
 
 ### Bucket settings (the owner's; nothing here has been run)
 
@@ -1024,7 +1028,8 @@ Bucket `app-fut-files` (any free name; it goes in `FILES_S3_BUCKET`), region `sa
 5. **Lifecycle**:
    - expire current objects tagged `pending` = `1` after 1 day;
    - abort incomplete multipart uploads after 1 day.
-6. **CORS**: the JSON below, with the production origin and any custom domain.
+6. **CORS**: the JSON below. Reads are open to any origin; uploads only from the production
+   origin and any custom domain.
 
 ```sh
 B=app-fut-files; R=sa-east-1
@@ -1042,12 +1047,17 @@ aws s3api put-bucket-lifecycle-configuration --bucket $B --lifecycle-configurati
   {"ID":"housekeeping","Status":"Enabled","Filter":{"Prefix":""},
    "AbortIncompleteMultipartUpload":{"DaysAfterInitiation":1},
    "NoncurrentVersionExpiration":{"NoncurrentDays":30}}]}'
-aws s3api put-bucket-cors --bucket $B --cors-configuration '{"CORSRules":[{
-  "AllowedOrigins":["https://app-fut-beta.vercel.app"],
-  "AllowedMethods":["PUT","GET","HEAD"],
-  "AllowedHeaders":["content-type","if-none-match","x-amz-meta-uploader","x-amz-tagging","range"],
-  "ExposeHeaders":["ETag","Content-Range","Accept-Ranges","Content-Length"],
-  "MaxAgeSeconds":3600}]}'
+aws s3api put-bucket-cors --bucket $B --cors-configuration '{"CORSRules":[
+  {"AllowedOrigins":["https://app-fut-beta.vercel.app"],
+   "AllowedMethods":["PUT"],
+   "AllowedHeaders":["content-type","if-none-match","x-amz-meta-uploader","x-amz-tagging"],
+   "ExposeHeaders":["ETag"],
+   "MaxAgeSeconds":3600},
+  {"AllowedOrigins":["*"],
+   "AllowedMethods":["GET","HEAD"],
+   "AllowedHeaders":["range"],
+   "ExposeHeaders":["ETag","Content-Range","Accept-Ranges","Content-Length"],
+   "MaxAgeSeconds":3600}]}'
 ```
 
 ### IAM policy (least privilege)
@@ -1056,7 +1066,10 @@ The API's user (or role) gets only the policy below.
 
 - It has **no `s3:DeleteObject`**: the API never deletes a file's bytes.
 - `s3:ListBucket` is there so a HEAD on a missing object answers 404 and not 403. The API
-  treats a 403 as a fault, not as a missing file. The grant is limited to the `objects/` prefix.
+  treats a 403 as a fault, not as a missing file, and `files copy` HEADs every file first. It
+  has **no prefix condition**: a HEAD carries no `s3:prefix`, so a condition could withhold
+  the 404. Listing reveals only object keys, which are file ids, in a bucket that holds
+  nothing else.
 
 ```json
 {
@@ -1072,8 +1085,7 @@ The API's user (or role) gets only the policy below.
       "Sid": "MissingIs404",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::app-fut-files",
-      "Condition": { "StringLike": { "s3:prefix": "objects/*" } }
+      "Resource": "arn:aws:s3:::app-fut-files"
     }
   ]
 }
@@ -1093,6 +1105,15 @@ The variables use their own names. Vercel reserves `AWS_*` names and would refus
 | `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` | The IAM user's key. These are secrets. |
 | `FILES_S3_SESSION_TOKEN` | Only for temporary credentials. |
 | `FILES_S3_ENDPOINT` | Another address, path-style, for the stand-in (`http://localhost:3399`). Ignored when `VERCEL_ENV=production`. |
+
+**Credentials and the read window.** A presigned URL stops working when the credentials that
+signed it expire. With an IAM user's keys, that does not happen. With a role's temporary
+credentials, it is at most the session's length, which is shorter than the 2-day read window.
+Moving to a role means shortening the window to match, or presigning with a user's key.
+
+**Rolling back** to an API older than this one makes files that are only in S3 answer 404, as
+unsetting the variables does. Roll forward instead, or run `files copy` and keep the
+Postgres bytes until a rollback is no longer possible.
 
 **When the file store fails** (a network error, a timeout, or a 5xx or 403 from S3), the request
 answers 503 `unavailable` and the request line has `error`. **Turning S3 off after files are in
@@ -1156,6 +1177,10 @@ Nothing has to be released on its own.
     - at the ticket: a 600 KB photo, a 260 MB video, an unknown group.
   - The lifecycle call removed only objects that were still pending.
   - The old `PUT` with S3 on stored in the stand-in.
+  - With the stand-in stopped, the media sheet showed the failure toast and kept the file. The
+    same tap went through once the stand-in was back.
+  - The poster's read (`fetch` with `cache: 'reload'`, then a blob) followed the redirect to the
+    stand-in, and the canvas exported.
 - **Fallback.** With no `FILES_S3_*`, the ticket answers `{direct: null}` and the app's
   upload went through the old `PUT` as before.
 - **Move.** A dry `copy`, then `--apply` ("copied"), then `--apply` again ("already there").
@@ -1168,7 +1193,13 @@ Nothing has to be released on its own.
 
 - that real S3 enforces the signed headers and `If-None-Match` on a presigned PUT;
 - the real CORS, lifecycle, IAM, SSE and versioning;
+- that a missing object answers 404 to the API's HEAD (it needs `s3:ListBucket`; a 403 there
+  stops `files copy` at the first file);
+- that cached `<img>` copies would have blocked the poster share. This is reasoned from how
+  browsers cache and was not reproduced; `cache: 'reload'` avoids it either way;
 - the time a phone takes to upload over real networks.
+- the media sheet's progress text (`media.upload.progressSent`): uploads to the stand-in
+  finish too fast for it to show, and the sheet was looked at only at 800 and 360 wide.
 
 ### For the owner to confirm
 
