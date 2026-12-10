@@ -10,6 +10,7 @@ const failureOf: Record<(Shown & { kind: 'failure' })['code'], MessageKey> = {
   notFound: 'failure.notFound',
   invalid: 'failure.invalid',
   simulated: 'failure.simulated',
+  limited: 'failure.limited',
   network: 'failure.network',
   contract: 'failure.unknown',
   unknown: 'failure.unknown',

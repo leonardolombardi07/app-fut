@@ -3,7 +3,7 @@ import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { QueryClient } from '@tanstack/react-query'
 import { api, ensureBackend } from './backend'
-import { askAgain } from './named-queries'
+import { askAgain, retryOnce } from './named-queries'
 import { readSettled } from './write-queue'
 
 /* Browser only: created lazily on first use, by routes rendered with `ssr: false`. */
@@ -11,7 +11,7 @@ import { readSettled } from './write-queue'
 const queryClient = new QueryClient({
   defaultOptions: {
     /* Never read again by age or focus: only through `refresh` or a retry. */
-    queries: { staleTime: Infinity, retry: 1, refetchOnWindowFocus: false },
+    queries: { staleTime: Infinity, retry: retryOnce, refetchOnWindowFocus: false },
   },
 })
 

@@ -27,6 +27,7 @@ import { recordStep, returnStep } from './auth-http'
 import { currentRequest, note } from './context'
 import { newEntityId } from './entity-id'
 import { recordEvent } from './events'
+import { limitedResponse, overLimit } from './limit'
 import { signUpWay } from './invite'
 import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
@@ -697,6 +698,9 @@ async function answer(request: Request): Promise<Response> {
   if (method !== 'GET' && !sameOrigin(request)) throw new Refused('forbidden')
 
   if (action === 'verify' && method === 'POST') {
+    /* A guessed link costs a try: counted by address, before the secret is looked up. */
+    const wait = await overLimit(request, null, 'claims')
+    if (wait !== null) return limitedResponse(wait)
     const input = ClaimSecret.safeParse(await bodyOf(request))
     return await verifyLink(input.success ? input.data.token : '', request)
   }
@@ -715,6 +719,8 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (action === 'claim' && (method === 'POST' || method === 'PUT')) {
+    const wait = await overLimit(request, signedIn.playerId ?? `user:${signedIn.userId}`, 'claims')
+    if (wait !== null) return limitedResponse(wait)
     /* The secret comes in the body, never in an address: `POST` looks, `PUT` takes. */
     const input = ClaimSecret.safeParse(await bodyOf(request))
     if (!input.success) throw new Refused('badLink')

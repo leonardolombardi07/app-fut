@@ -23,8 +23,6 @@ export type Outcome =
   | 'behind'
   /** A write refused by a build older than the store's rows (`rowShape` in `store.ts`). */
   | 'outdated'
-  /** Too many reports from one client. */
-  | 'limited'
   /** Sign-in is not configured here (`auth.ts`). */
   | 'noSignIn'
 
@@ -73,6 +71,8 @@ export type Facts = {
   syncedRows?: number
   /** Who read: `member` with how many groups, `visitor`, `operator`. */
   reader?: string
+  /** The budget a request was counted against when it was over it (`limit.ts`). */
+  limit?: string
 }
 
 export type RequestContext = {

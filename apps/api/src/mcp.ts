@@ -134,6 +134,7 @@ const nextStep: Record<ApiError['error']['code'], string> = {
   conflict: 'The data moved on: read it again with a query, then decide whether to retry.',
   simulated:
     'This check is not available yet (no provider is connected): tell the person, do not retry. A payment to the pot is recorded by an organizer.',
+  limited: 'Too many requests this minute: wait the seconds the answer gives, then retry once.',
 }
 
 function ok(result: unknown): CallToolResult {
@@ -569,7 +570,7 @@ async function answer(request: Request): Promise<Response> {
     note({ outcome: 'unauthenticated' })
     return rpcError(401, 'Sign-in required', challenge(request, challengeScopes))
   }
-  const wait = await overLimit(request, actor)
+  const wait = await overLimit(request, actor, 'mcp')
   if (wait !== null) {
     note({ outcome: 'limited' })
     return rpcError(429, `Too many requests: retry in ${String(wait)} s`, {

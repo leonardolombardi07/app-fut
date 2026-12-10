@@ -37,6 +37,17 @@ const signedInEvery = 1_500
 const visitorEvery = 5_000
 
 /**
+ * The seconds a 429 asks to wait (`Retry-After`), between one and five
+ * minutes: the feed is silent meanwhile, with no notice, and what changed is
+ * heard at the first ask after, since the cursor has not moved.
+ */
+function waitAsked(response: Response): number {
+  const header = response.headers.get('retry-after')
+  const asked = header === null ? Number.NaN : Number(header)
+  return Number.isFinite(asked) ? Math.min(300, Math.max(1, asked)) : 60
+}
+
+/**
  * It never names what this page wrote itself (the server leaves out changes
  * by the same client id), so an optimistic command is not read back.
  */
@@ -49,14 +60,18 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
    * gone, whatever the cursor says, so everything is read again.
    */
   let epoch: string | undefined
+  /** Over the API's budget for the feed (429): no asking before this moment. */
+  let quietUntil = 0
   async function ask(): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
     if (asking || stopped || document.hidden || since === undefined) return
+    if (Date.now() < quietUntil) return
     asking = true
     let again = false
     try {
       const response = await apiFetch(`${changesPath}?since=${String(since)}`)
+      if (response.status === 429) quietUntil = Date.now() + waitAsked(response) * 1000
       const feed = response.ok ? Feed.safeParse(await response.json()) : undefined
       if (feed?.success === true) {
         /* A list lowered the cursor meanwhile: this answer starts too late to be used. */

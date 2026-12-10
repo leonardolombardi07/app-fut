@@ -15,6 +15,7 @@ import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
+import { knownOver, limitedResponse, overLimit, type LimitKind } from './limit'
 import { observe } from './observe'
 import { callerOf } from './channel'
 import { NotConfigured, database } from './sql'
@@ -116,17 +117,33 @@ function fileResponse(file: StoredFile, request: Request, ranged: boolean): Resp
   })
 }
 
-/** Over the caller's minute (`limit.ts`): a 429 to answer, else undefined. */
-async function limited(request: Request, actor: string | null): Promise<Response | undefined> {
-  const { overLimit } = await import('./limit')
-  const seconds = await overLimit(request, actor)
-  if (seconds === null) return undefined
-  note({ outcome: 'limited' })
-  return json(
-    429,
-    { error: { code: 'conflict', message: `Too many requests: retry in ${String(seconds)} s` } },
-    { 'retry-after': String(seconds) },
-  )
+/** Over the caller's minute for `kind` (`limit.ts`): a 429 to answer, else undefined. */
+async function limited(
+  request: Request,
+  actor: string | null,
+  kind: LimitKind,
+): Promise<Response | undefined> {
+  const seconds = await overLimit(request, actor, kind)
+  return seconds === null ? undefined : limitedResponse(seconds)
+}
+
+/**
+ * A read counted while it runs, so the count adds no wait: over the budget,
+ * the read's answer is dropped and the 429 sent instead. The count never
+ * throws (`overLimit`); a read that throws is answered as it would be.
+ */
+async function countedRead(
+  request: Request,
+  actor: string | null,
+  kind: LimitKind,
+  work: () => Promise<Response>,
+): Promise<Response> {
+  /* Refused here a moment ago: neither counted again nor read. */
+  const known = knownOver(request, actor, kind)
+  if (known !== null) return limitedResponse(known)
+  const counting = limited(request, actor, kind)
+  const response = await work()
+  return (await counting) ?? response
 }
 
 const Envelope = z.object({ commandId: z.string() })
@@ -157,23 +174,7 @@ async function answer(request: Request): Promise<Response> {
 
   if (first === 'changes' && second === undefined && method === 'GET') {
     if (actor === null && visiting === null) return signedOut()
-    const asked = url.searchParams.get('since')
-    const since = asked === null ? undefined : Number(asked)
-    if (since !== undefined && !Number.isSafeInteger(since)) {
-      return refusal(400, 'invalid', 'since is not a number')
-    }
-    /* A member hears of writes to their groups and to shared rows; a visitor, of every one, filtered by name below. */
-    let groups: string[] | null = null
-    if (actor !== null && readScoped()) {
-      const { feedScopes, readerOf } = await import('./scope')
-      groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
-    }
-    const changes = await changesSince(since, origin, groups)
-    return json(200, {
-      seq: changes.seq,
-      epoch: changes.epoch,
-      changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
-    })
+    return await countedRead(request, actor, 'feed', () => feed(url, actor, visiting, origin))
   }
 
   if (first === 'commands' && second !== undefined && method === 'POST') {
@@ -182,30 +183,80 @@ async function answer(request: Request): Promise<Response> {
       note({ command: second, durable: true })
       return signedOut()
     }
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
-      body = undefined
-    }
-    const envelope = Envelope.safeParse(body)
-    const { applyCommand, dryRun } = await import('./agent')
-    if (url.searchParams.get(dryRunParam) === '1') {
-      /* Stores nothing, so not durable. */
-      note({ command: second, dryRun: true })
-      const wait = await limited(request, actor)
-      if (wait !== undefined) return wait
-      return json(200, await dryRun(second, body, actor))
-    }
-    note({ command: second, durable: true })
-    if (envelope.success) note({ commandId: envelope.data.commandId.slice(0, 100) })
-    const confirmation = request.headers.get(confirmationHeader) ?? undefined
-    return toResponse(await applyCommand(second, body, actor, origin, channel, confirmation))
+    const dry = url.searchParams.get(dryRunParam) === '1'
+    note({ command: second, ...(dry ? { dryRun: true } : { durable: true }) })
+    /* Before the body is read: a refused request costs no parsing. A dry run is a read. */
+    const wait = await limited(request, actor, dry ? 'queries' : 'commands')
+    if (wait !== undefined) return wait
+    return await command(request, second, actor, origin, channel, dry)
   }
+  return await rest(request, url, first, second, actor, visiting, origin)
+}
 
+/** `GET /changes`: what changed after `since` (`signals.ts` in the web app polls it). */
+async function feed(
+  url: URL,
+  actor: string | null,
+  visiting: string | null,
+  origin: string | null,
+): Promise<Response> {
+  const asked = url.searchParams.get('since')
+  const since = asked === null ? undefined : Number(asked)
+  if (since !== undefined && !Number.isSafeInteger(since)) {
+    return refusal(400, 'invalid', 'since is not a number')
+  }
+  /* A member hears of writes to their groups and to shared rows; a visitor, of every one, filtered by name below. */
+  let groups: string[] | null = null
+  if (actor !== null && readScoped()) {
+    const { feedScopes, readerOf } = await import('./scope')
+    groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
+  }
+  const changes = await changesSince(since, origin, groups)
+  return json(200, {
+    seq: changes.seq,
+    epoch: changes.epoch,
+    changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+  })
+}
+
+/** `POST /commands/{name}`, counted already: applied, or only tried (`dry`). */
+async function command(
+  request: Request,
+  second: string,
+  actor: string,
+  origin: string | null,
+  channel: Awaited<ReturnType<typeof callerOf>>['channel'],
+  dry: boolean,
+): Promise<Response> {
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    body = undefined
+  }
+  const envelope = Envelope.safeParse(body)
+  const { applyCommand, dryRun } = await import('./agent')
+  /* Stores nothing, so not durable. */
+  if (dry) return json(200, await dryRun(second, body, actor))
+  if (envelope.success) note({ commandId: envelope.data.commandId.slice(0, 100) })
+  const confirmation = request.headers.get(confirmationHeader) ?? undefined
+  return toResponse(await applyCommand(second, body, actor, origin, channel, confirmation))
+}
+
+/** Named queries, files and lists. */
+async function rest(
+  request: Request,
+  url: URL,
+  first: string,
+  second: string | undefined,
+  actor: string | null,
+  visiting: string | null,
+  origin: string | null,
+): Promise<Response> {
+  const { method } = request
   if (first === 'queries' && second !== undefined && (method === 'GET' || method === 'POST')) {
     note({ query: second })
-    const wait = await limited(request, actor)
+    const wait = await limited(request, actor, 'queries')
     if (wait !== undefined) return wait
     let input: unknown
     try {
@@ -243,6 +294,9 @@ async function answer(request: Request): Promise<Response> {
     if (method === 'PUT') {
       /* An upload is a write: a refused one is kept, as a refused command is. */
       note({ durable: true })
+      /* Before the bytes are read. */
+      const wait = await limited(request, actor, 'uploads')
+      if (wait !== undefined) return wait
       const contentType = request.headers.get('content-type')
       const bytes = await request.arrayBuffer()
       const query = url.searchParams
@@ -288,77 +342,88 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (second === undefined && method === 'GET') {
-    const { visibleRows } = await import('@repo/mocks')
-    /* The day every minor's row is read for (`isMinorOn`): today. */
-    const at = Instant.parse(new Date().toISOString())
-    if (actor !== null && !readScoped()) {
-      note({ reader: 'member' })
-      const { draftsAsRead, playersAsRead } = await import('./scope')
-      const { result, seq } = await read((backend, db): ApiResponse => {
-        const listed = backend.list(first)
-        if (listed.status !== 200) return listed
-        if (first === 'teamDrafts') {
-          return { status: 200, body: { rows: draftsAsRead(db, actor) } }
-        }
-        if (first !== 'players') return listed
-        return {
-          status: 200,
-          body: { rows: playersAsRead(visibleRows(db, 'players'), actor, at) },
-        }
-      })
-      return toResponse(result, { [changeSeqHeader]: String(seq) })
-    }
-    if (actor !== null) {
-      const { playersAsRead, readerOf, visibleTo } = await import('./scope')
-      const { result, seq } = await read((backend, db): ApiResponse => {
-        const listed = backend.list(first)
-        if (listed.status !== 200 || !isResource(first)) return listed
-        const reader = readerOf(db, actor)
-        note({ reader: `member:${reader.groups.size}` })
-        function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
-          return visibleTo(reader, db, name, visibleRows(db, name))
-        }
-        const own: unknown[] =
-          first === 'players' ? playersAsRead(rowsOf('players'), actor, at) : rowsOf(first)
-        /*
-         * Who is a visitor: on a public championship's page (`/c/$address`),
-         * someone signed in also reads what a signed-out visitor reads there,
-         * on top of their own rows, never instead of them (their own groups
-         * stay whole when they go on into the app). Their own copy of a row
-         * wins: the visitor's is stripped. The rules in `scope.ts` are not
-         * touched.
-         */
-        const address = request.headers.get(publicCompetitionHeader)
-        if (address === null || !isPublicResource(first)) {
-          return { status: 200, body: { rows: own } }
-        }
-        function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
-          return visibleRows(db, name)
-        }
-        const held = new Set<string>(own.map(idOf))
-        const added = publicRows(visible, address, first, at).filter((row) => !held.has(idOf(row)))
-        note({ reader: `member:${String(reader.groups.size)}+visitor` })
-        return { status: 200, body: { rows: [...own, ...added] } }
-      })
-      return toResponse(result, { [changeSeqHeader]: String(seq) })
-    }
-    if (visiting === null) return signedOut()
-    note({ reader: 'visitor' })
+    if (actor === null && visiting === null) return signedOut()
+    return await countedRead(request, actor, 'lists', () => list(request, first, actor, visiting))
+  }
+
+  return refusal(404, 'notFound', 'No such path')
+}
+
+/** `GET /{resource}`: the rows the caller may read. */
+async function list(
+  request: Request,
+  first: string,
+  actor: string | null,
+  visiting: string | null,
+): Promise<Response> {
+  const { visibleRows } = await import('@repo/mocks')
+  /* The day every minor's row is read for (`isMinorOn`): today. */
+  const at = Instant.parse(new Date().toISOString())
+  if (actor !== null && !readScoped()) {
+    note({ reader: 'member' })
+    const { draftsAsRead, playersAsRead } = await import('./scope')
     const { result, seq } = await read((backend, db): ApiResponse => {
-      /* An unknown resource is refused as for anyone else. */
       const listed = backend.list(first)
-      if (listed.status !== 200 || !isPublicResource(first)) {
-        return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
+      if (listed.status !== 200) return listed
+      if (first === 'teamDrafts') {
+        return { status: 200, body: { rows: draftsAsRead(db, actor) } }
+      }
+      if (first !== 'players') return listed
+      return {
+        status: 200,
+        body: { rows: playersAsRead(visibleRows(db, 'players'), actor, at) },
+      }
+    })
+    return toResponse(result, { [changeSeqHeader]: String(seq) })
+  }
+  if (actor !== null) {
+    const { playersAsRead, readerOf, visibleTo } = await import('./scope')
+    const { result, seq } = await read((backend, db): ApiResponse => {
+      const listed = backend.list(first)
+      if (listed.status !== 200 || !isResource(first)) return listed
+      const reader = readerOf(db, actor)
+      note({ reader: `member:${reader.groups.size}` })
+      function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
+        return visibleTo(reader, db, name, visibleRows(db, name))
+      }
+      const own: unknown[] =
+        first === 'players' ? playersAsRead(rowsOf('players'), actor, at) : rowsOf(first)
+      /*
+       * Who is a visitor: on a public championship's page (`/c/$address`),
+       * someone signed in also reads what a signed-out visitor reads there,
+       * on top of their own rows, never instead of them (their own groups
+       * stay whole when they go on into the app). Their own copy of a row
+       * wins: the visitor's is stripped. The rules in `scope.ts` are not
+       * touched.
+       */
+      const address = request.headers.get(publicCompetitionHeader)
+      if (address === null || !isPublicResource(first)) {
+        return { status: 200, body: { rows: own } }
       }
       function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
         return visibleRows(db, name)
       }
-      return { status: 200, body: { rows: publicRows(visible, visiting, first, at) } }
+      const held = new Set<string>(own.map(idOf))
+      const added = publicRows(visible, address, first, at).filter((row) => !held.has(idOf(row)))
+      note({ reader: `member:${String(reader.groups.size)}+visitor` })
+      return { status: 200, body: { rows: [...own, ...added] } }
     })
     return toResponse(result, { [changeSeqHeader]: String(seq) })
   }
-
-  return refusal(404, 'notFound', 'No such path')
+  if (visiting === null) return signedOut()
+  note({ reader: 'visitor' })
+  const { result, seq } = await read((backend, db): ApiResponse => {
+    /* An unknown resource is refused as for anyone else. */
+    const listed = backend.list(first)
+    if (listed.status !== 200 || !isPublicResource(first)) {
+      return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
+    }
+    function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+      return visibleRows(db, name)
+    }
+    return { status: 200, body: { rows: publicRows(visible, visiting, first, at) } }
+  })
+  return toResponse(result, { [changeSeqHeader]: String(seq) })
 }
 
 /** A row's id; every row the visitor path gives has one. */
