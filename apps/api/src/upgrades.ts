@@ -1,4 +1,4 @@
-import { type ResourceName } from '@repo/domain'
+import { type Membership, type ResourceName } from '@repo/domain'
 import { type Db } from '@repo/mocks'
 
 /*
@@ -39,4 +39,22 @@ export type Upgrade = {
   run: (db: Db) => readonly ResourceName[]
 }
 
-export const upgrades: readonly Upgrade[] = []
+export const upgrades: readonly Upgrade[] = [
+  {
+    /*
+     * C20.4: the release before stored a billing nobody set as `dropIn` and
+     * offered no way to mark drop-in on purpose, so every stored `dropIn` is
+     * one nobody set. A second run finds none left.
+     */
+    name: '20261209_billing_unset',
+    run(db) {
+      for (const row of db.rows('memberships')) {
+        if (row.billing === 'dropIn') {
+          const next: Membership = { ...row, billing: 'unset' }
+          db.put('memberships', next)
+        }
+      }
+      return ['memberships']
+    },
+  },
+]

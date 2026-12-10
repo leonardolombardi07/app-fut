@@ -89,18 +89,17 @@ const cache = {
  * match's `context.goalLimit`. `writes` rises to 3 one release after it
  * reaches 2.
  *
- * Shape 4 (reads): a membership's `billing` may be `unset` (wave 20, C20.4):
- * how the person pays is not set. Nothing writes it yet (a not-set billing
- * is stored as `dropIn`, `storedBilling` in `group.ts`). The release that
- * raises `writes` to 4 stores it and ships the row upgrade that turns every
- * stored `dropIn` into `unset`.
+ * Shape 4: a membership's `billing` may be `unset` (wave 20, C20.4): how the
+ * person pays is not set. Learned one release, written from the next, which
+ * raised `writes` to 4 (and so to 2 and 3, all read since) and ships the row
+ * upgrade `20261209_billing_unset`.
  *
  * Shape 5 (reads): a removed membership's `leftAt`, when the person left the
  * group (`ArchivedMembership`, C21.17). Nothing writes it yet. The release
- * that raises `writes` to 5, after `writes` reaches 4, sets it in
- * `removeMember` and clears it in `restoreMember`.
+ * that raises `writes` to 5 sets it in `removeMember` and clears it in
+ * `restoreMember`.
  */
-export const rowShape = { reads: 5, writes: 1 } as const
+export const rowShape = { reads: 5, writes: 4 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
