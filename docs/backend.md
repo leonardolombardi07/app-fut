@@ -483,11 +483,15 @@ person) and `createVenue` and `requestBooking` (a venue).
   - One field-level rule is enforced already, on or off: a minor's `adultFrom` (their birthday,
     in effect) reaches only themself; every other reader of `players` gets `playerForOthers`,
     with `ageBand` answered for the day (`playersAsRead`, C20.10).
+  - So is one row rule, on or off: a team draft reaches only whoever may make it, a day's
+    whoever may operate that group's board (`board.operate`), a championship's whoever manages
+    that group's championships (`competition.manage`); a plain member reads none (`seesDraft`,
+    and `draftsAsRead` with the switch off; C21.22). Only the Times tab reads drafts, and only
+    for those people, so no screen of this release or the one before loses anything.
   - Left for later (field-level rules of architecture.md section 10, today enforced by screens
     only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
-    to its owner only, ballots, the caixa's `visibility`, booking prices and notes, call
-    applications, and team drafts only to whoever may operate the board (C21.22: today every
-    member of the group reads them). Each is a rule on a row already visible, added in `scope.ts`.
+    to its owner only, ballots, the caixa's `visibility`, booking prices and notes, and call
+    applications. Each is a rule on a row already visible, added in `scope.ts`.
 
 ### Moving the data, and going back
 

@@ -17,7 +17,8 @@ import { scopeOfRow } from './typed-store'
  *
  * Field-level rules (architecture.md section 10) are not here yet, but for
  * one (`playersAsRead`): otherwise a row that is visible is visible whole, as
- * it was before this module.
+ * it was before this module. Two rules hold with `READ_SCOPE` off too:
+ * `playersAsRead` and team drafts (`draftsAsRead`).
  */
 
 /** What a signed-in person may read, worked out once per request. */
@@ -32,6 +33,10 @@ export type Reader = {
   roster: ReadonlySet<string>
   /** They manage calls somewhere: they see every availability, to answer an open call. */
   calls: boolean
+  /** Groups whose board they may operate: they read a day's team drafts there. */
+  board: ReadonlySet<string>
+  /** Groups whose championships they manage: they read a championship's team drafts there. */
+  championships: ReadonlySet<string>
   /** Everyone in one of their groups, themselves included. */
   teammates: ReadonlySet<string>
 }
@@ -40,19 +45,23 @@ export function readerOf(db: Db, actor: string): Reader {
   const groups = new Set<string>()
   const ties = new Set<string>()
   const roster = new Set<string>()
+  const board = new Set<string>()
+  const championships = new Set<string>()
   let calls = false
   for (const membership of visibleRows(db, 'memberships')) {
     if (membership.playerId !== actor) continue
     groups.add(membership.groupId)
     if (can(membership.role, 'ties.view')) ties.add(membership.groupId)
     if (can(membership.role, 'roster.edit')) roster.add(membership.groupId)
+    if (can(membership.role, 'board.operate')) board.add(membership.groupId)
+    if (can(membership.role, 'competition.manage')) championships.add(membership.groupId)
     if (can(membership.role, 'call.manage')) calls = true
   }
   const teammates = new Set<string>([actor])
   for (const membership of db.rows('memberships')) {
     if (groups.has(membership.groupId)) teammates.add(membership.playerId)
   }
-  return { actor, groups, ties, roster, calls, teammates }
+  return { actor, groups, ties, roster, calls, board, championships, teammates }
 }
 
 /**
@@ -92,6 +101,21 @@ function seesGroupRow(reader: Reader, db: Db, resource: ResourceName, row: unkno
   const group = scope.slice(2)
   if (resource === 'ties') return reader.ties.has(group)
   return reader.groups.has(group)
+}
+
+/**
+ * A team draft (architecture.md section 10) is read only by whoever may make
+ * it: a day's by who may operate that group's board, a championship's by who
+ * manages that group's championships, as `draftsAllowed` in `@repo/mocks`
+ * checks the writes. A plain member reads none.
+ */
+function seesDraft(reader: Reader, db: Db, row: unknown): boolean {
+  const scope = scopeOf(db, 'teamDrafts', row)
+  if (!scope?.startsWith('g:')) return false
+  const group = scope.slice(2)
+  return fieldOf(fieldOf(row, 'context'), 'kind') === 'competition'
+    ? reader.championships.has(group)
+    : reader.board.has(group)
 }
 
 /** Every string a row holds, at any depth: the ids it names. */
@@ -166,7 +190,7 @@ const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   attendances: 'group',
   teams: 'group',
   nextMatches: 'group',
-  teamDrafts: 'group',
+  teamDrafts: (reader, db, row) => seesDraft(reader, db, row),
   tallies: 'group',
   ties: 'group',
   matches: 'group',
@@ -207,8 +231,18 @@ export function visibleTo<Name extends ResourceName>(
 }
 
 /**
- * The one field-level rule so far, applied to every list of players whether
- * `READ_SCOPE` is on or not: a minor's `adultFrom` tells their birthday, so
+ * The team drafts a person reads with `READ_SCOPE` off, where every other list
+ * is still whole: drafts are only ever read by who may make them (`seesDraft`),
+ * so this rule holds on both paths, and no screen of this release or the one
+ * before reads drafts anywhere else.
+ */
+export function draftsAsRead(db: Db, actor: string): Row<'teamDrafts'>[] {
+  return visibleTo(readerOf(db, actor), db, 'teamDrafts', visibleRows(db, 'teamDrafts'))
+}
+
+/**
+ * A field-level rule, applied to every list of players whether `READ_SCOPE`
+ * is on or not: a minor's `adultFrom` tells their birthday, so
  * only they read it; everyone else gets the row as `playerForOthers` makes it,
  * already an adult's from that day. A visitor's rows (`publicRows`) never had
  * the field.

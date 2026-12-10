@@ -207,7 +207,7 @@ This list is a backend requirement list. Everything here is crude or missing in 
   - **A person's history across groups** (`/app/voce/estatisticas`): the API serves a person their own history and never another group's rows or another person's cross-group history.
   - **Finding people**: the search runs on the server (by name or code, rate-limited, the same answer for "does not exist" and "may not be reached") and returns `PersonCard`s only. An invitation goes to its group's organizers and the person invited. A `code` is returned only to its owner and minted by the server.
   - **Media**: a pelada's to the group and whoever played it; a championship's to its group and its teams' players. A team's picture is a group media file that whoever may see the team must be able to read, without opening the group's other files.
-  - **Team drafts**: only to whoever may operate the board.
+  - **Team drafts**: only to whoever may operate the board (a championship's: whoever manages it). Enforced by the API, with `READ_SCOPE` on or off (`seesDraft` in `scope.ts`).
   - **The invite page**: anyone holding a link sees the names of who is confirmed for its session, and nothing else (no profiles, history or money).
   - **An outsider playing a session** (a hired keeper, someone from a call): its overview, matches and plain team lists; never the group's players' attributes, ratings or its list of sessions.
   - **Bookings**: a pelada's name and a booking's note only to that group's people and the venue's managers; the price and who asked only to managers and the group's organizers (`seesBookingPrice`).
