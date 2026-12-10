@@ -104,6 +104,9 @@ export const WeightKg = z.number().int().min(30).max(200)
 /**
  * A Player is the person in the game. It can exist with no account at all
  * (a guest added by an admin or created from an invite link) and be claimed later.
+ * `withheld` is never stored: it is how a row served to a stranger (a public
+ * championship's page, `publicRows`) says the account is not theirs to know,
+ * so it claims nothing: no account, no profile to claim, no trust.
  */
 export const PlayerAccount = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('guest') }),
@@ -112,6 +115,7 @@ export const PlayerAccount = z.discriminatedUnion('kind', [
     /** Document plus liveness check passed. We store the result, never the document. */
     identityVerified: z.boolean(),
   }),
+  z.object({ kind: z.literal('withheld') }),
 ])
 export type PlayerAccount = z.infer<typeof PlayerAccount>
 
@@ -171,8 +175,10 @@ export const Player = z.object({
    * A teen is never found or matched across groups, and their photo, age, height, weight
    * and code are never asked or shown. `teen` is what they were when registered: whether
    * they are a minor on a given day is `isMinorOn`, never this alone.
+   * `withheld`, never stored, is a row served to a stranger (`publicRows`),
+   * claiming neither: with no `adultFrom`, `isMinorOn` treats it as a minor.
    */
-  ageBand: z.enum(['adult', 'teen']),
+  ageBand: z.enum(['adult', 'teen', 'withheld']),
   /**
    * A minor's first day as an adult, derived from the birth date when they were
    * registered (`adultFromOf`); the birth date itself is not kept. From that day
