@@ -161,11 +161,12 @@ export function EntryPolicyFields({
                 const next = new Set(active)
                 if (checked) next.add(toggle)
                 else next.delete(toggle)
-                /* The other switches keep their stored rule, an identity-only one included. */
+                /* Flipping another switch keeps a stored identity-only rule as it is. */
                 const kept: Partial<Record<Toggle, EntryRule>> = {}
-                for (const rule of value.kind === 'all' ? value.rules : [value]) {
-                  const at = toggleOf(rule)
-                  if (at !== undefined && at !== toggle) kept[at] = rule
+                if (identityOnly && toggle !== 'trusted') {
+                  for (const rule of value.kind === 'all' ? value.rules : [value]) {
+                    if (toggleOf(rule) === 'trusted') kept.trusted = rule
+                  }
                 }
                 onChange(policyFrom(next, kept))
               }}

@@ -32,7 +32,8 @@ export function shownPolicy(rule: EntryRule): EntryRule {
  * Whether a stored rule still asks for identity with nothing to take its place
  * where verification is hidden: written before the option was hidden, it shuts
  * out everyone it binds. Its organizers are told so and shown the way to
- * change it; nothing stored changes.
+ * change it; nothing stored changes. Local copies, so their screens preload no
+ * new chunk: `goleiro/-index/hiring.tsx`, `grupo/-shared/entry-policy-fields.tsx`.
  */
 export function asksHiddenIdentity(rule: EntryRule): boolean {
   if (identityShown) return false
