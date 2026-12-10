@@ -1,0 +1,438 @@
+import { describe, expect, it } from 'vitest'
+import { harness, ids, people } from './fixture'
+
+/*
+ * Trust, run through the real handlers: what only a provider can check is
+ * refused where checks are not simulated (production, C23.6) and passes only
+ * in the prototype; who may claim a profile; invite links; the entry policy
+ * and its logged overrides; ties for organizers only; and what is never
+ * asked of or shown about a minor, until the day they turn 18 (`isMinorOn`).
+ */
+
+const group = ids.group
+/** The teen of the fixture turns 18 on 2027-03-01. */
+const eve = '2027-02-28T23:59:59.000Z'
+const birthday = '2027-03-01T00:00:00.000Z'
+
+describe('checks only a provider can make', () => {
+  it('refuses identity verification in production, writing nothing', () => {
+    const world = harness()
+    world.refused('verifyIdentity', { playerId: people.member }, 'member', 'simulated')
+    world.refused('verifyIdentity', { playerId: people.member }, 'admin', 'forbidden')
+    expect(world.player('member')?.account).toEqual({ kind: 'claimed', identityVerified: false })
+  })
+
+  it('lets the prototype pretend to verify, and only the person themself', () => {
+    const world = harness({ simulatedChecks: true })
+    world.refused('verifyIdentity', { playerId: people.member }, 'admin', 'forbidden')
+    world.ok('verifyIdentity', { playerId: people.member }, 'member')
+    expect(world.player('member')?.account).toEqual({ kind: 'claimed', identityVerified: true })
+  })
+
+  it("refuses a payer's word for their own Pix in production; an organizer records it", () => {
+    const world = harness()
+    const ownPix = {
+      entryId: 'pix',
+      groupId: group,
+      from: people.member,
+      to: 'pot',
+      amount: 2500,
+      method: 'pix',
+    }
+    world.refused('registerPayment', ownPix, 'member', 'simulated')
+    world.refused('registerPayment', { ...ownPix, from: people.guest }, 'guest', 'simulated')
+    /* Not their own Pix to the pot at all: plainly not theirs to record. */
+    world.refused('registerPayment', { ...ownPix, method: 'cash' }, 'member', 'forbidden')
+    world.refused('registerPayment', { ...ownPix, from: people.dropIn }, 'member', 'forbidden')
+    world.ok('registerPayment', ownPix, 'admin')
+    expect(world.ledger()).toMatchObject([{ id: 'pix', recordedBy: people.admin }])
+  })
+
+  it("takes a payer's own Pix in the prototype only, recorded as theirs", () => {
+    const world = harness({ simulatedChecks: true })
+    world.ok(
+      'registerPayment',
+      {
+        entryId: 'pix',
+        groupId: group,
+        from: people.member,
+        to: 'pot',
+        amount: 2500,
+        method: 'pix',
+      },
+      'member',
+    )
+    expect(world.ledger()).toMatchObject([
+      { id: 'pix', from: people.member, recordedBy: people.member },
+    ])
+    world.refused(
+      'registerPayment',
+      {
+        entryId: 'cash',
+        groupId: group,
+        from: people.member,
+        to: 'pot',
+        amount: 2500,
+        method: 'cash',
+      },
+      'member',
+      'forbidden',
+    )
+  })
+})
+
+describe('invite links', () => {
+  function join(code: string, playerId: string, more: object = {}) {
+    return {
+      inviteId: code,
+      playerId,
+      membershipId: `m-${playerId}`,
+      attendanceId: `a-${playerId}`,
+      firstName: 'Novo',
+      goalkeeper: false,
+      answer: 'in',
+      sessionId: ids.ahead,
+      phoneConfirmed: false,
+      ...more,
+    }
+  }
+
+  it('are made by organizers only', () => {
+    const world = harness()
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0001', groupId: group, requires: 'nothing' },
+      'member',
+      'forbidden',
+    )
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0001', groupId: group, requires: 'nothing' },
+      'otherAdmin',
+      'forbidden',
+    )
+    world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
+    /* A code is never taken over, by this group or another. */
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0001', groupId: ids.otherGroup, requires: 'nothing' },
+      'otherAdmin',
+      'conflict',
+    )
+  })
+
+  it('make a member with nothing to pay, and close when they expire or are revoked', () => {
+    const world = harness()
+    world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
+    world.ok('joinByInvite', join('abcd0001', 'p-new'), null)
+    expect(world.db.get('memberships', 'm-p-new')).toMatchObject({
+      groupId: group,
+      role: 'member',
+      billing: 'unset',
+    })
+    expect(world.db.get('players', 'p-new')?.account).toEqual({ kind: 'guest' })
+    /* Its ids are the caller's: one already used is refused, not written over. */
+    world.refused('joinByInvite', join('abcd0001', people.member), null, 'conflict')
+
+    world.at('2026-12-17T23:30:00.000Z')
+    world.refused('joinByInvite', join('abcd0001', 'p-late'), null, 'conflict')
+
+    const fresh = harness()
+    fresh.ok('createInvite', { inviteId: 'abcd0002', groupId: group, requires: 'nothing' }, 'admin')
+    fresh.ok('revokeInvite', { inviteId: 'abcd0002' }, 'admin')
+    fresh.refused('joinByInvite', join('abcd0002', 'p-new'), null, 'conflict')
+  })
+
+  it('that ask for a phone take a signed-in account in production, never the word of the page', () => {
+    const world = harness()
+    world.ok('createInvite', { inviteId: 'abcd0003', groupId: group, requires: 'phone' }, 'admin')
+    world.refused(
+      'joinByInvite',
+      join('abcd0003', 'p-new', { phoneConfirmed: true }),
+      null,
+      'unauthenticated',
+    )
+    world.ok('joinByInvite', join('abcd0003', 'p-new', { phoneConfirmed: true }), 'outsider')
+    /* Nobody is marked as having confirmed a phone: no code was ever sent. */
+    expect(world.db.get('players', 'p-new')?.account).toEqual({ kind: 'guest' })
+  })
+
+  it('that ask for a phone pass in the prototype only once its code step is done', () => {
+    const world = harness({ simulatedChecks: true })
+    world.ok('createInvite', { inviteId: 'abcd0004', groupId: group, requires: 'phone' }, 'admin')
+    world.refused('joinByInvite', join('abcd0004', 'p-new'), null, 'forbidden')
+    world.ok('joinByInvite', join('abcd0004', 'p-new', { phoneConfirmed: true }), null)
+    expect(world.db.get('players', 'p-new')?.account).toEqual({
+      kind: 'claimed',
+      identityVerified: false,
+    })
+  })
+})
+
+describe('claiming a profile', () => {
+  it('is for the person themself, and never undoes what a claimed account has', () => {
+    const world = harness({ simulatedChecks: true })
+    world.refused('claimProfile', { playerId: people.guest }, 'member', 'forbidden')
+    world.ok('claimProfile', { playerId: people.guest }, 'guest')
+    expect(world.player('guest')?.account).toEqual({ kind: 'claimed', identityVerified: false })
+    world.ok('verifyIdentity', { playerId: people.guest }, 'guest')
+    world.ok('claimProfile', { playerId: people.guest }, 'guest')
+    expect(world.player('guest')?.account).toEqual({ kind: 'claimed', identityVerified: true })
+  })
+})
+
+describe('the entry policy', () => {
+  const identity = { kind: 'signal', signal: 'identity' }
+
+  it('binds a guest, lets an organizer override it, and logs the override', () => {
+    const world = harness()
+    world.refused('setEntryPolicy', { groupId: group, policy: identity }, 'member', 'forbidden')
+    world.ok('setEntryPolicy', { groupId: group, policy: identity }, 'admin')
+    const answer = {
+      attendanceId: 'a-guest',
+      sessionId: ids.ahead,
+      playerId: people.guest,
+      answer: 'in',
+    }
+    world.refused('answerSession', answer, 'guest', 'forbidden')
+    /* Members answer only to the debt rule. */
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-member', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect(world.db.rows('overrides')).toEqual([])
+    world.ok('answerSession', answer, 'admin')
+    expect(world.db.rows('overrides')).toMatchObject([
+      {
+        groupId: group,
+        sessionId: ids.ahead,
+        playerId: people.guest,
+        by: people.admin,
+        unmet: ['signal'],
+      },
+    ])
+  })
+
+  it('keeps a member who owes the group out while the policy asks for no debt', () => {
+    const world = harness()
+    world.ok('setEntryPolicy', { groupId: group, policy: { kind: 'noDebt' } }, 'admin')
+    world.ok(
+      'addCharge',
+      { entryId: 'fee', groupId: group, playerId: people.member, amount: 2500, reason: 'other' },
+      'admin',
+    )
+    const answer = {
+      attendanceId: 'a-member',
+      sessionId: ids.ahead,
+      playerId: people.member,
+      answer: 'in',
+    }
+    world.refused('answerSession', answer, 'member', 'forbidden')
+    world.ok(
+      'registerPayment',
+      {
+        entryId: 'paid',
+        groupId: group,
+        from: people.member,
+        to: 'pot',
+        amount: 2500,
+        settles: 'fee',
+      },
+      'admin',
+    )
+    world.ok('answerSession', answer, 'member')
+  })
+})
+
+describe('vouching', () => {
+  it('is for members, for someone else, and lets a vouched guest past a vouch policy', () => {
+    const world = harness()
+    const vouch = { vouchId: 'v1', groupId: group, playerId: people.guest }
+    world.refused('vouchFor', vouch, 'guest', 'forbidden')
+    world.refused('vouchFor', vouch, 'outsider', 'forbidden')
+    world.refused('vouchFor', { ...vouch, playerId: people.member }, 'member', 'forbidden')
+    world.ok(
+      'setEntryPolicy',
+      { groupId: group, policy: { kind: 'signal', signal: 'vouched' } },
+      'admin',
+    )
+    const answer = {
+      attendanceId: 'a-guest',
+      sessionId: ids.ahead,
+      playerId: people.guest,
+      answer: 'in',
+    }
+    world.refused('answerSession', answer, 'guest', 'forbidden')
+    world.ok('vouchFor', vouch, 'member')
+    world.ok('answerSession', answer, 'guest')
+  })
+})
+
+describe('ties', () => {
+  it('are read and written by organizers only', () => {
+    const world = harness()
+    const tie = { groupId: group, a: people.member, b: people.dropIn, kind: 'apart' }
+    world.refused('setTie', tie, 'member', 'forbidden')
+    world.refused('setTie', tie, 'otherAdmin', 'forbidden')
+    world.ok('setTie', tie, 'admin')
+    expect(world.query('groupTies', { groupId: group }, 'admin')).toMatchObject({
+      status: 200,
+      body: { result: { ties: [{ kind: 'apart' }] } },
+    })
+    for (const as of ['member', 'guest', 'teen'] as const) {
+      expect(world.query('groupTies', { groupId: group }, as)).toMatchObject({
+        body: { error: { code: 'forbidden' } },
+      })
+    }
+    expect(world.query('groupTies', { groupId: group }, 'otherAdmin')).toMatchObject({
+      body: { error: { code: 'notFound' } },
+    })
+  })
+})
+
+describe('minors', () => {
+  const whatsapp = { channel: 'whatsapp', entry: { value: '5521987654321', audience: 'groups' } }
+  const availability = {
+    availabilityId: 'free',
+    role: 'outfield',
+    weekdays: [4],
+    periods: ['evening'],
+    area: 'Tijuca',
+  }
+
+  it('are never asked for contact, a code, a post to the network or their measurements', () => {
+    const world = harness()
+    world.at(eve)
+    world.refused('setContact', whatsapp, 'teen', 'forbidden')
+    world.refused('setPlayerCode', { code: 'ABCD2345' }, 'teen', 'forbidden')
+    world.refused('postAvailability', availability, 'teen', 'forbidden')
+    world.refused(
+      'updatePlayerDetails',
+      { playerId: people.teen, heightCm: 170 },
+      'teen',
+      'invalid',
+    )
+    world.refused(
+      'updatePlayerDetails',
+      { playerId: people.teen, weightKg: 60 },
+      'admin',
+      'invalid',
+    )
+  })
+
+  it('become adults on the day by the date alone, and the same commands pass', () => {
+    const world = harness()
+    world.at(birthday)
+    world.ok('setContact', whatsapp, 'teen')
+    world.ok('setPlayerCode', { code: 'ABCD2345' }, 'teen')
+    world.ok('postAvailability', availability, 'teen')
+    world.ok('updatePlayerDetails', { playerId: people.teen, heightCm: 170 }, 'teen')
+  })
+
+  it('never come of age sooner by an edit of the birth date', () => {
+    const world = harness()
+    world.at(eve)
+    /* A date that makes them an adult already, or sooner than the day kept. */
+    world.refused(
+      'updatePlayerDetails',
+      { playerId: people.teen, birthDate: '2008-01-01' },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'updatePlayerDetails',
+      { playerId: people.teen, birthDate: '2009-02-27' },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'updatePlayerDetails',
+      { playerId: people.teen, birthDate: null },
+      'teen',
+      'invalid',
+    )
+    /* Later is allowed, and only the day they turn 18 is kept, never the birth date. */
+    world.ok('updatePlayerDetails', { playerId: people.teen, birthDate: '2009-06-15' }, 'admin')
+    const teen = world.player('teen')
+    expect(teen?.adultFrom).toBe('2027-06-15')
+    expect(teen?.birthDate).toBeUndefined()
+  })
+
+  it('are reviewed by organizers only, until the day they turn 18', () => {
+    const world = harness()
+    /* The member and the teen both answered for this day: once it ends, they played together. */
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    function review(reviewId: string, playerId: string) {
+      return { reviewId, groupId: group, playerId, overall: 70, attributes: {} }
+    }
+    world.at(eve)
+    /* Played together is enough for an adult: only the minor rule refuses below. */
+    world.ok('reviewPlayer', review('of-adult', people.dropIn), 'member')
+    world.refused('reviewPlayer', review('of-teen', people.teen), 'member', 'forbidden')
+    world.ok('reviewPlayer', review('by-organizer', people.teen), 'admin')
+    world.at(birthday)
+    world.ok('reviewPlayer', review('of-adult-now', people.teen), 'member')
+  })
+})
+
+/*
+ * KNOWN FAILURES, a real bug (found 2026-12-10, C23.9). These commands write
+ * a row under an id the caller sends without checking it is free: an
+ * attendance (`joinByInvite`, `answerSession`, both callable with no account)
+ * or a vouch replaces the row that has that id, of another person or another
+ * group. Attendances decide who pays the court and who may review whom; a
+ * vouch is a trust signal of the entry policy. Neither table has an
+ * append-only trigger in production, so there the overwrite would go through
+ * too (read from the store's code, not run against a database). When a
+ * handler refuses a taken id with `conflict`, its case turns red: make it `it`.
+ */
+describe('ids the caller sends', () => {
+  const taken = `a-${ids.live}-${people.member}`
+
+  it.fails("never let a link's newcomer write over someone's attendance", () => {
+    const world = harness()
+    world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
+    world.refused(
+      'joinByInvite',
+      {
+        inviteId: 'abcd0001',
+        playerId: 'p-new',
+        membershipId: 'm-new',
+        attendanceId: taken,
+        firstName: 'Novo',
+        goalkeeper: false,
+        answer: 'in',
+        sessionId: ids.ahead,
+        phoneConfirmed: false,
+      },
+      null,
+      'conflict',
+    )
+  })
+
+  it.fails("never let an answer write over someone else's attendance", () => {
+    const world = harness()
+    world.refused(
+      'answerSession',
+      { attendanceId: taken, sessionId: ids.ahead, playerId: people.guest, answer: 'in' },
+      null,
+      'conflict',
+    )
+  })
+
+  it.fails("never let a vouch write over another group's vouch", () => {
+    const world = harness()
+    world.ok('vouchFor', { vouchId: 'v1', groupId: group, playerId: people.guest }, 'member')
+    world.refused(
+      'vouchFor',
+      { vouchId: 'v1', groupId: ids.otherGroup, playerId: people.outsider },
+      'otherAdmin',
+      'conflict',
+    )
+  })
+})

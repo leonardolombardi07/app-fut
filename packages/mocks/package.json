@@ -9,8 +9,9 @@
     "./ids": "./src/ids.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p money-trust",
+    "test": "vitest run",
+    "test:money-trust": "vitest run --dir money-trust"
   },
   "devDependencies": {
     "@repo/config": "workspace:*",

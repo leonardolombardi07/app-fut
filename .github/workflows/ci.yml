@@ -37,10 +37,10 @@ jobs:
       - run: pnpm lint
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-      # Tests are off while the app is a prototype (AGENTS.md, "Prototyping:
-      # no tests for now"). Add `test` back here, and restore the browser
-      # suite from commit 1ef24ab, before a real release.
       - run: pnpm exec turbo run build typecheck
+      # Only the money and trust tests run (AGENTS.md, "Tests: money and trust
+      # only"): seconds, no browser, no database. The other tests stay parked.
+      - run: pnpm test:money-trust
       # Two branches whose migrations do not commute are refused here, and so is
       # a release that writes a row shape the one before it does not read.
       - run: pnpm db:check

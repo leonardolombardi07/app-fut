@@ -1,0 +1,482 @@
+import { PlayerId, balances, positions, type CommandName } from '@repo/domain'
+import { describe, expect, it } from 'vitest'
+import { appendsOnly, harness, ids, people, start, type Harness } from './fixture'
+
+/*
+ * The caixa's commands, run through the real handlers (the ones the API runs)
+ * as production runs them: `simulatedChecks` off. Who may move money, what
+ * rows are written, that a money row is never edited, that a refused command
+ * writes nothing, and that a resent command id is applied once
+ * (architecture.md sections 5 and 20).
+ */
+
+const group = ids.group
+
+function payment(entryId: string, from: string, to: string, amount: number, more: object = {}) {
+  return { entryId, groupId: group, from, to, amount, method: 'cash', ...more }
+}
+
+function charge(entryId: string, playerId: string, amount: number) {
+  return { entryId, groupId: group, playerId, amount, reason: 'other' }
+}
+
+function expense(entryId: string, paidBy: string, amount: number, among: string[], more = {}) {
+  return {
+    entryId,
+    groupId: group,
+    category: 'equipment',
+    amount,
+    paidBy,
+    date: '2026-12-10',
+    split: { method: 'equal', among },
+    ...more,
+  }
+}
+
+function row(world: Harness, id: string) {
+  return world.ledger().find((entry) => entry.id === id)
+}
+
+function sumOf(values: Iterable<number>): number {
+  let total = 0
+  for (const value of values) total += value
+  return total
+}
+
+describe('recording money', () => {
+  it('appends what an organizer records, stamped by the server, once per command id', () => {
+    const world = harness()
+    const added = appendsOnly(world, () => {
+      world.ok('registerPayment', payment('pay-1', people.member, 'pot', 2400), 'admin', 'same')
+      /* The same command again, even with another body, is acknowledged and not applied. */
+      world.ok('registerPayment', payment('pay-1', people.member, 'pot', 9999), 'admin', 'same')
+      world.ok('registerPayment', payment('pay-2', people.member, 'pot', 9999), 'admin', 'same')
+    })
+    expect(added).toEqual([
+      {
+        id: 'pay-1',
+        groupId: group,
+        at: start,
+        recordedBy: people.admin,
+        kind: 'payment',
+        from: people.member,
+        to: 'pot',
+        amount: 2400,
+        method: 'cash',
+        attachments: [],
+      },
+    ])
+  })
+
+  it('refuses, writing nothing, whoever may not move this money', () => {
+    const world = harness()
+    world.ok('addCharge', charge('fee', people.member, 2500), 'admin')
+    /* Recording is the organizers' in this group (the default). */
+    world.refused('registerPayment', payment('p', people.member, 'pot', 100), 'member', 'forbidden')
+    world.refused(
+      'registerPayment',
+      payment('p', people.member, people.dropIn, 100),
+      'member',
+      'forbidden',
+    )
+    world.refused(
+      'recordExpense',
+      expense('e', people.member, 100, [people.member, people.dropIn]),
+      'member',
+      'forbidden',
+    )
+    world.refused('registerPayment', payment('p', people.guest, 'pot', 100), 'guest', 'forbidden')
+    world.refused('addCharge', charge('c', people.member, 100), 'member', 'forbidden')
+    world.refused('reverseEntry', { entryId: 'r', targetId: 'fee' }, 'member', 'forbidden')
+    world.refused('splitCourt', { entryId: 'e', sessionId: ids.live }, 'member', 'forbidden')
+    world.refused('chargeMonthly', { groupId: group, period: '2026-12' }, 'member', 'forbidden')
+    world.refused('chargeDropIns', { sessionId: ids.live }, 'guest', 'forbidden')
+    /* Someone outside the group, an organizer of another included. */
+    world.refused(
+      'registerPayment',
+      payment('p', people.outsider, 'pot', 100),
+      'outsider',
+      'forbidden',
+    )
+    world.refused('addCharge', charge('c', people.member, 100), 'otherAdmin', 'forbidden')
+    world.refused('reverseEntry', { entryId: 'r', targetId: 'fee' }, 'otherAdmin', 'forbidden')
+    world.refused(
+      'registerPayment',
+      payment('p', people.member, 'pot', 100),
+      null,
+      'unauthenticated',
+    )
+  })
+
+  it('refuses, writing nothing, money that does not add up or names someone outside', () => {
+    const world = harness()
+    world.refused('registerPayment', payment('p', people.member, 'pot', 0), 'admin', 'invalid')
+    world.refused('registerPayment', payment('p', people.member, 'pot', 10.5), 'admin', 'invalid')
+    world.refused('registerPayment', payment('p', 'pot', 'pot', 100), 'admin', 'invalid')
+    world.refused(
+      'registerPayment',
+      payment('p', people.otherAdmin, 'pot', 100),
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'recordExpense',
+      expense('e', 'pot', 100, [people.member, people.outsider]),
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'recordExpense',
+      {
+        ...expense('e', 'pot', 100, []),
+        split: { method: 'amounts', shares: [{ party: people.member, amount: 60 }] },
+      },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'recordExpense',
+      expense('e', 'pot', 100, [people.member, people.member]),
+      'admin',
+      'invalid',
+    )
+  })
+
+  it('lets a member record their own when the group allows it, never the pot', () => {
+    const world = harness()
+    world.ok(
+      'setLedgerSettings',
+      { groupId: group, settings: { recording: 'members', visibility: 'spending' } },
+      'admin',
+    )
+    world.ok('registerPayment', payment('own-pay', people.member, people.dropIn, 500), 'member')
+    world.ok(
+      'recordExpense',
+      expense('own-ball', people.member, 9000, [people.member, people.dropIn, people.guest]),
+      'member',
+    )
+    world.refused('registerPayment', payment('p', people.member, 'pot', 100), 'member', 'forbidden')
+    world.refused(
+      'registerPayment',
+      payment('p', people.dropIn, people.member, 100),
+      'member',
+      'forbidden',
+    )
+    world.refused(
+      'recordExpense',
+      expense('e', 'pot', 100, [people.member, people.dropIn]),
+      'member',
+      'forbidden',
+    )
+    world.refused(
+      'recordExpense',
+      expense('e', people.member, 100, [people.member, 'pot']),
+      'member',
+      'forbidden',
+    )
+    /* Members correct what they recorded, never someone else's, never a charge. */
+    world.ok('addCharge', charge('fee', people.member, 2500), 'admin')
+    world.refused('reverseEntry', { entryId: 'r', targetId: 'fee' }, 'member', 'forbidden')
+    world.refused('reverseEntry', { entryId: 'r', targetId: 'own-pay' }, 'dropIn', 'forbidden')
+    world.ok('reverseEntry', { entryId: 'r-own', targetId: 'own-pay' }, 'member')
+    /* A guest settles what they owe and records nothing, whatever the settings. */
+    world.refused(
+      'registerPayment',
+      payment('p', people.guest, people.member, 100),
+      'guest',
+      'forbidden',
+    )
+  })
+})
+
+describe('correcting money', () => {
+  it('reverses by appending, once, and a reversal is never reversed', () => {
+    const world = harness()
+    world.ok('addCharge', charge('fee', people.member, 3000), 'admin')
+    expect(balances(world.ledger()).get(PlayerId.parse(people.member))).toBe(3000)
+    const added = appendsOnly(world, () => {
+      world.ok('reverseEntry', { entryId: 'undo', targetId: 'fee' }, 'admin')
+    })
+    expect(added).toMatchObject([{ id: 'undo', kind: 'reversal', reversesId: 'fee' }])
+    expect(balances(world.ledger()).size).toBe(0)
+    world.refused('reverseEntry', { entryId: 'again', targetId: 'fee' }, 'admin', 'conflict')
+    world.refused('reverseEntry', { entryId: 'back', targetId: 'undo' }, 'admin', 'conflict')
+  })
+
+  it('edits by appending a replacement, and refuses an edit of a version already replaced', () => {
+    const world = harness()
+    const among = [people.member, people.dropIn, people.guest]
+    world.ok('recordExpense', expense('ball', people.admin, 9000, among), 'admin')
+    appendsOnly(world, () => {
+      world.ok(
+        'recordExpense',
+        expense('ball-2', people.admin, 6000, among, { replacesId: 'ball' }),
+        'admin',
+      )
+    })
+    expect(balances(world.ledger()).get(PlayerId.parse(people.member))).toBe(2000)
+    world.refused(
+      'recordExpense',
+      expense('ball-3', people.admin, 3000, among, { replacesId: 'ball' }),
+      'admin',
+      'conflict',
+    )
+    /* An edit stays what it edits: a payment does not replace an expense. */
+    world.refused(
+      'registerPayment',
+      payment('p', people.member, 'pot', 100, { replacesId: 'ball-2' }),
+      'admin',
+      'invalid',
+    )
+    world.ok('registerPayment', payment('pay', people.member, people.admin, 1000), 'admin')
+    world.ok(
+      'registerPayment',
+      payment('pay-2', people.member, people.admin, 1500, { replacesId: 'pay' }),
+      'admin',
+    )
+    world.refused(
+      'registerPayment',
+      payment('pay-3', people.member, people.admin, 2000, { replacesId: 'pay' }),
+      'admin',
+      'conflict',
+    )
+    expect(sumOf(positions(world.ledger()).values())).toBe(0)
+  })
+
+  it('marks a fee paid once, in full, and again only once that payment is reversed', () => {
+    const world = harness()
+    world.ok('addCharge', charge('fee', people.member, 2500), 'admin')
+    const settles = { settles: 'fee' }
+    world.ok('registerPayment', payment('paid', people.member, 'pot', 2500, settles), 'admin')
+    world.refused(
+      'registerPayment',
+      payment('twice', people.member, 'pot', 2500, settles),
+      'admin',
+      'conflict',
+    )
+    world.ok('reverseEntry', { entryId: 'unpaid', targetId: 'paid' }, 'admin')
+    world.refused(
+      'registerPayment',
+      payment('part', people.member, 'pot', 2000, settles),
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'registerPayment',
+      payment('other-payer', people.dropIn, 'pot', 2500, settles),
+      'admin',
+      'invalid',
+    )
+    world.ok('registerPayment', payment('paid-again', people.member, 'pot', 2500, settles), 'admin')
+    /* A payment that marks a fee paid is not edited: the fee is unmarked instead. */
+    world.refused(
+      'registerPayment',
+      payment('edit', people.member, 'pot', 2500, { replacesId: 'paid-again' }),
+      'admin',
+      'invalid',
+    )
+    /* A reversed fee is not paid. */
+    world.ok('addCharge', charge('fee-2', people.member, 2500), 'admin')
+    world.ok('reverseEntry', { entryId: 'no-fee', targetId: 'fee-2' }, 'admin')
+    world.refused(
+      'registerPayment',
+      payment('late', people.member, 'pot', 2500, { settles: 'fee-2' }),
+      'admin',
+      'conflict',
+    )
+  })
+
+  /*
+   * KNOWN FAILURES, a real bug (found 2026-12-10, C23.9). The caixa's
+   * commands write their row under the id the caller sends and never check it
+   * is free, unlike `createPool` or `reviewPlayer`: a new command with an
+   * entry id already used replaces that row, of this group or of another. In
+   * production the typed store turns a known key into an UPDATE, which the
+   * ledger's append-only trigger refuses (migration
+   * 20261208060405_typed_store_keys), so the caller gets a server error rather
+   * than a refusal; the prototype overwrites. Each case is `it.fails`: when a
+   * handler refuses a taken id with `conflict`, its case turns red here, and
+   * it becomes `it` again.
+   */
+  const taken = { entryId: 'taken' }
+  const overwrites: [string, CommandName, object, 'admin' | 'otherAdmin'][] = [
+    [
+      'a payment',
+      'registerPayment',
+      { ...payment('x', people.member, 'pot', 100), ...taken },
+      'admin',
+    ],
+    ['a charge', 'addCharge', { ...charge('x', people.dropIn, 100), ...taken }, 'admin'],
+    [
+      'an expense',
+      'recordExpense',
+      { ...expense('x', 'pot', 100, [people.member]), ...taken },
+      'admin',
+    ],
+    ['a court split', 'splitCourt', { sessionId: ids.live, ...taken }, 'admin'],
+    [
+      'the court split of a day that ends',
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'taken' },
+      'admin',
+    ],
+    ['a reversal', 'reverseEntry', { targetId: 'other', ...taken }, 'admin'],
+    [
+      "another group's payment",
+      'registerPayment',
+      { ...payment('x', people.otherAdmin, 'pot', 100), groupId: ids.otherGroup, ...taken },
+      'otherAdmin',
+    ],
+  ]
+  for (const [what, name, input, as] of overwrites) {
+    it.fails(`never lets ${what} write over an entry whose id is taken`, () => {
+      const world = harness()
+      world.ok('addCharge', charge('taken', people.member, 2500), 'admin')
+      world.ok('addCharge', charge('other', people.member, 100), 'admin')
+      world.refused(name, input, as, 'conflict')
+      expect(row(world, 'taken')).toMatchObject({ kind: 'charge', groupId: group, amount: 2500 })
+    })
+  }
+})
+
+describe('fees', () => {
+  it('charges a month once, only to those billed monthly, and again only after a reversal', () => {
+    const world = harness()
+    const month = { groupId: group, period: '2026-12' }
+    const first = appendsOnly(world, () => {
+      world.ok('chargeMonthly', month, 'admin')
+      world.ok('chargeMonthly', month, 'admin')
+    })
+    expect(first).toMatchObject([
+      {
+        kind: 'charge',
+        playerId: people.monthly,
+        amount: 12000,
+        reason: 'monthly',
+        period: '2026-12',
+      },
+    ])
+    const [fee] = first
+    if (fee === undefined) throw new Error('No fee')
+    world.ok('reverseEntry', { entryId: 'undo', targetId: fee.id }, 'admin')
+    const again = appendsOnly(world, () => {
+      world.ok('chargeMonthly', month, 'admin')
+    })
+    expect(again).toMatchObject([{ kind: 'charge', playerId: people.monthly, amount: 12000 }])
+  })
+
+  it('charges the day fee to drop-ins who had a place, never the waiting list, once', () => {
+    const world = harness()
+    /* The seventh to answer waits for a place: marked drop-in, still not charged. */
+    world.ok(
+      'updateMember',
+      { membershipId: `m-${people.teen}-${group}`, billing: 'dropIn' },
+      'admin',
+    )
+    const charged = appendsOnly(world, () => {
+      world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')
+      world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')
+    })
+    expect(charged).toMatchObject([
+      {
+        kind: 'charge',
+        playerId: people.dropIn,
+        amount: 2500,
+        reason: 'dropIn',
+        sessionId: ids.live,
+      },
+    ])
+  })
+})
+
+describe('the court split', () => {
+  it('is recorded when the day ends, among who was there, monthly and hired parts to the pot', () => {
+    const world = harness()
+    const added = appendsOnly(world, () => {
+      world.ok(
+        'finishSession',
+        { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
+        'admin',
+      )
+    })
+    const court = added.find((entry) => entry.id === 'court')
+    /*
+     * Six had a place; the admin did not come and the seventh waited. Of the
+     * five there, the monthly member and the hired keeper are left out: the
+     * other three pay a fifth each, and the pot the two fifths left.
+     */
+    expect(court).toMatchObject({
+      kind: 'expense',
+      category: 'court',
+      paidBy: 'pot',
+      amount: 12000,
+      sessionId: ids.live,
+      recordedBy: people.admin,
+      shares: [
+        { party: people.member, amount: 2400 },
+        { party: people.dropIn, amount: 2400 },
+        { party: people.guest, amount: 2400 },
+        { party: 'pot', amount: 4800 },
+      ],
+    })
+    if (court?.kind !== 'expense') throw new Error('No court expense')
+    expect(sumOf(court.shares.map((share) => share.amount))).toBe(court.amount)
+    expect(sumOf(positions(world.ledger()).values())).toBe(0)
+
+    /* Once it stands it is not recorded again, and its price is changed in the caixa. */
+    world.refused('splitCourt', { entryId: 'court-2', sessionId: ids.live }, 'admin', 'conflict')
+    world.refused(
+      'setSessionCourtCost',
+      { sessionId: ids.live, courtCost: 15000 },
+      'admin',
+      'conflict',
+    )
+    world.ok('reverseEntry', { entryId: 'undo', targetId: 'court' }, 'admin')
+    world.ok('setSessionCourtCost', { sessionId: ids.live, courtCost: 15000 }, 'admin')
+    const again = appendsOnly(world, () => {
+      world.ok('splitCourt', { entryId: 'court-2', sessionId: ids.live }, 'admin')
+    })
+    expect(again).toMatchObject([{ id: 'court-2', amount: 15000 }])
+    expect(balances(world.ledger()).get(PlayerId.parse(people.member))).toBe(3000)
+  })
+
+  it('is refused with nobody there, and records nothing for a free day', () => {
+    const world = harness()
+    world.ok('splitCourt', { entryId: 'free', sessionId: ids.ahead }, 'admin')
+    expect(world.ledger()).toEqual([])
+    world.ok('setSessionCourtCost', { sessionId: ids.ahead, courtCost: 5000 }, 'admin')
+    world.refused('splitCourt', { entryId: 'none', sessionId: ids.ahead }, 'admin', 'conflict')
+  })
+})
+
+describe('reading the caixa', () => {
+  it('shows each standing what the group lets it see, and nothing to an outsider', () => {
+    const world = harness()
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    function read(as: 'admin' | 'member' | 'guest' | 'outsider') {
+      return world.query('groupMoney', { groupId: group }, as)
+    }
+
+    const admin = read('admin')
+    expect(admin).toMatchObject({ status: 200, body: { result: { sees: 'everything' } } })
+    expect(JSON.stringify(admin)).toContain('"balances"')
+
+    const member = read('member')
+    expect(member).toMatchObject({
+      status: 200,
+      body: { result: { sees: 'spending', myBalance: 2400, pot: { spent: 12000 } } },
+    })
+    expect(JSON.stringify(member)).not.toContain('"balances"')
+
+    const guest = read('guest')
+    expect(guest).toMatchObject({ status: 200, body: { result: { sees: 'own', myBalance: 2400 } } })
+    expect(JSON.stringify(guest)).not.toContain('"pot"')
+    expect(JSON.stringify(guest)).not.toContain('"balances"')
+
+    expect(read('outsider')).toMatchObject({ body: { error: { code: 'notFound' } } })
+  })
+})
