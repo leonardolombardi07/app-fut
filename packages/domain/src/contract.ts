@@ -477,6 +477,12 @@ export const commands = {
       firstName: PersonName.optional(),
       lastName: PersonName.nullable().optional(),
       nickname: DisplayName.nullable().optional(),
+      /**
+       * For someone who is a minor today it is not kept: it sets the day they
+       * turn 18 (`adultFrom`). An edit never brings that day closer: a date
+       * that makes them an adult already or sooner than the day kept, or
+       * `null` while one is kept, is refused.
+       */
       birthDate: BirthDate.nullable().optional(),
       country: CountryCode.nullable().optional(),
       foot: Foot.nullable().optional(),

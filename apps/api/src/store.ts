@@ -100,13 +100,14 @@ const cache = {
  * that raises `writes` to 5 sets it in `removeMember` and clears it in
  * `restoreMember`.
  *
- * Shape 6 (reads): a player's `adultFrom`, a minor's first day as an adult
- * (C20.10). Nothing writes it yet. The release that raises `writes` to 6
- * derives it from the birth date in `createProfile` and `updatePlayerDetails`;
- * it needs no row upgrade, since older minors' rows hold no birth date to
- * derive it from.
+ * Shape 6: a player's `adultFrom`, a minor's first day as an adult (C20.10).
+ * Learned one release, written from the next, which raised `writes` to 6: it
+ * derives it from the birth date in `createProfile` and `updatePlayerDetails`.
+ * No row upgrade: older minors' rows hold no birth date to derive it from.
+ * `writes` passes 5 while nothing writes `leftAt` yet: the number says what a
+ * build may write, and every build since shape 5 reads it.
  */
-export const rowShape = { reads: 6, writes: 4 } as const
+export const rowShape = { reads: 6, writes: 6 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
