@@ -102,7 +102,8 @@ function Booked({ calls }: { calls: readonly KeeperCall[] }) {
     call.applications.filter((row) => row.status === 'accepted').map((row) => row.playerId),
   )
   const contacts = useContacts(booked)
-  if (booked.length === 0) return <EmptyState title={intl.formatMessage({ id: 'hire.card.none' })} />
+  if (booked.length === 0)
+    return <EmptyState title={intl.formatMessage({ id: 'hire.card.none' })} />
   return (
     <Card className="flex flex-col divide-y divide-border py-1">
       {booked.map((id) => {

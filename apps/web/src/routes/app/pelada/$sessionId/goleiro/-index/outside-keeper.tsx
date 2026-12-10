@@ -20,8 +20,7 @@ export function OutsideKeeper({ sessionId }: { sessionId: SessionId }) {
   const viewer = useViewer()
   const calls = useKeeperCalls(sessionId)
   const mine = useMemo(
-    () =>
-      calls.filter((call) => call.applications.some((row) => row.playerId === viewer.playerId)),
+    () => calls.filter((call) => call.applications.some((row) => row.playerId === viewer.playerId)),
     [calls, viewer.playerId],
   )
   const day = useCallSessions(mine).get(sessionId)
@@ -45,7 +44,11 @@ function OutsidePage({ day, calls }: { day: CallSession; calls: readonly KeeperC
         {day.status === 'scheduled' ? null : (
           <Badge
             tone={
-              day.status === 'live' ? 'positive' : day.status === 'cancelled' ? 'warning' : 'neutral'
+              day.status === 'live'
+                ? 'positive'
+                : day.status === 'cancelled'
+                  ? 'warning'
+                  : 'neutral'
             }
             className="mr-2 shrink-0"
           >
