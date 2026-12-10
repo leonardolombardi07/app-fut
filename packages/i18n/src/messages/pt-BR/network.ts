@@ -213,6 +213,10 @@ export const network = {
   'discover.requires.open': 'Aberto a todos',
   'discover.rule.phone': 'Celular confirmado',
   'discover.rule.identity': 'Identidade verificada',
+  /** Where identity verification is hidden: a call stored with it before cannot be met. */
+  'discover.rule.identity.hidden': 'Identidade verificada (o app ainda não confere)',
+  'discover.rule.identity.hidden.organizer':
+    'Ninguém consegue atender a esta vaga: ela pede identidade verificada, que o app ainda não confere. Feche e abra outra.',
   /** Where sign-in is real (email or Google): the phone signal is the account. */
   'discover.rule.account': 'Conta confirmada',
   'discover.rule.vouched': 'Indicado por alguém do grupo',

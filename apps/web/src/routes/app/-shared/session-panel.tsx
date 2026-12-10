@@ -24,6 +24,7 @@ import {
 } from '@/lib/data'
 import { useFormat, type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { identityShown } from '@/lib/unfinished'
 import { shownPolicy } from './shown-policy'
 
 export function sessionWhen(intl: IntlShape, format: Format, session: Pick<Session, 'startsAt'>) {
@@ -111,12 +112,17 @@ export function ruleLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
     case 'open':
       return intl.formatMessage({ id: 'session.blocked.open' })
     case 'signal':
-      /* Where sign-in is real, the phone signal is an account. */
+      /*
+       * Where sign-in is real, the phone signal is an account. Where identity
+       * verification is hidden, a rule that still asks for it is no step to take.
+       */
       return intl.formatMessage({
         id:
           rule.signal === 'phone' && !prototypeEnabled
             ? 'session.blocked.signal.account'
-            : `session.blocked.signal.${rule.signal}`,
+            : rule.signal === 'identity' && !identityShown
+              ? 'session.blocked.signal.identity.hidden'
+              : `session.blocked.signal.${rule.signal}`,
       })
     case 'minGames':
       return intl.formatMessage({ id: 'session.blocked.minGames' }, { games: rule.games })

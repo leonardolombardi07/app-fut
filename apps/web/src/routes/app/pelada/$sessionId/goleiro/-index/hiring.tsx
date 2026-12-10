@@ -11,6 +11,7 @@ import {
   type PlayerId,
   type Session,
 } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -34,10 +35,12 @@ import {
   useNow,
   usePlayers,
   useStanding,
+  prototypeEnabled,
   useViewer,
   withdrawApplication,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { identityShown } from '@/lib/unfinished'
 import { Section } from '../../../../-shared/screen'
 import { InviteButton } from '../../../../-shared/hiring/applicant-actions'
 import {
@@ -51,8 +54,13 @@ import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
 
-/* From lightest to strictest. */
-const policies = {
+/*
+ * Who may ask for a spot. The same choices, words and gates as Descobrir's
+ * sheet (`open-call-sheet.tsx`): change both together.
+ */
+
+/** From lightest to strictest. */
+const callPolicies = {
   open: { kind: 'open' },
   phone: { kind: 'signal', signal: 'phone' },
   reliable: {
@@ -64,8 +72,48 @@ const policies = {
   },
   identity: { kind: 'signal', signal: 'identity' },
 } as const satisfies Record<string, EntryRule>
-type PolicyKey = keyof typeof policies
-const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies PolicyKey[]
+type CallPolicyKey = keyof typeof callPolicies
+
+/** Identity is offered only where the area is shown: nobody can be verified elsewhere. */
+const callPolicyKeys: readonly CallPolicyKey[] = identityShown
+  ? ['open', 'phone', 'reliable', 'identity']
+  : ['open', 'phone', 'reliable']
+
+/** Where sign-in is real, the phone signal is an account. */
+const callPolicyLabel: Record<CallPolicyKey, MessageKey> = {
+  open: 'discover.open.policy.open',
+  phone: prototypeEnabled ? 'discover.open.policy.phone' : 'discover.open.policy.account',
+  reliable: prototypeEnabled
+    ? 'discover.open.policy.reliable'
+    : 'discover.open.policy.reliable.account',
+  identity: 'discover.open.policy.identity',
+}
+
+/**
+ * Whether a stored rule asks for identity that nothing else can stand in for,
+ * where verification is hidden. The same answer as `asksHiddenIdentity` in
+ * `-shared/shown-policy.ts`, kept here so this screen preloads no new chunk.
+ */
+function asksHiddenIdentity(rule: EntryRule): boolean {
+  if (identityShown) return false
+  switch (rule.kind) {
+    case 'signal':
+      return rule.signal === 'identity'
+    case 'all':
+      return rule.rules.some(asksHiddenIdentity)
+    case 'any': {
+      const rest = rule.rules.filter(
+        (inner) => !(inner.kind === 'signal' && inner.signal === 'identity'),
+      )
+      return rest.length === 0 || rest.some(asksHiddenIdentity)
+    }
+    case 'open':
+    case 'minGames':
+    case 'minReliability':
+    case 'noDebt':
+      return false
+  }
+}
 
 export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
@@ -114,7 +162,7 @@ function OpenOffer({ session }: { session: Session }) {
   const format = useFormat()
   const [price, setPrice] = useState('50')
   const [spots, setSpots] = useState(1)
-  const [policy, setPolicy] = useState<PolicyKey>('phone')
+  const [policy, setPolicy] = useState<CallPolicyKey>('phone')
   const [note, setNote] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [pending, setPending] = useState(false)
@@ -144,7 +192,7 @@ function OpenOffer({ session }: { session: Session }) {
               sessionId: session.id,
               role: 'goalkeeper',
               spots,
-              policy: policies[policy],
+              policy: callPolicies[policy],
               ...(pays > 0 ? { pays } : {}),
               ...(trimmed === '' ? {} : { note: trimmed }),
             }).finally(() => {
@@ -188,9 +236,9 @@ function OpenOffer({ session }: { session: Session }) {
             help={intl.formatMessage({ id: 'discover.open.policy.hint' })}
             value={policy}
             onValueChange={setPolicy}
-            options={policyKeys.map((key) => ({
+            options={callPolicyKeys.map((key) => ({
               value: key,
-              label: intl.formatMessage({ id: `discover.open.policy.${key}` }),
+              label: intl.formatMessage({ id: callPolicyLabel[key] }),
             }))}
           />
           <TextArea
@@ -243,6 +291,15 @@ function OfferSummary({ call }: { call: KeeperCall }) {
       {call.note === undefined ? null : (
         <blockquote className="border-l-2 border-border pl-3 text-sm">{call.note}</blockquote>
       )}
+      {/* Opened asking for identity before it was hidden: nobody can ask, and closing it is the way out. */}
+      {call.status === 'open' && asksHiddenIdentity(call.policy) ? (
+        <p
+          className="text-sm text-text-muted"
+          data-testid={`keeper-offer-identity-hidden-${call.id}`}
+        >
+          <FormattedMessage id="discover.rule.identity.hidden.organizer" />
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Link
           to="/app/descobrir"

@@ -22,7 +22,10 @@ import { identityShown } from '@/lib/unfinished'
 import { sessionWhen } from '../session-panel'
 import { competitionTeamName } from '@/lib/team-label'
 
-/* From lightest to strictest. */
+/*
+ * From lightest to strictest. The goalkeeper page keeps the same list
+ * (`goleiro/-index/hiring.tsx`): change both together.
+ */
 const policies = {
   open: { kind: 'open' },
   phone: { kind: 'signal', signal: 'phone' },

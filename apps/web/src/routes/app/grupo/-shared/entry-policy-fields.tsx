@@ -44,6 +44,38 @@ const toggleLabel: Record<Toggle, { label: MessageKey; hint: MessageKey }> = {
   reliable: { label: 'settings.entry.reliable', hint: 'settings.entry.reliable.hint' },
 }
 
+/** The trusted switch where the stored policy asks for identity alone and identity is hidden. */
+const identityOnlyLabel: { label: MessageKey; hint: MessageKey } = {
+  label: 'settings.entry.identityOnly',
+  hint: 'settings.entry.identityOnly.hint',
+}
+
+/**
+ * Whether a stored rule asks for identity that nothing else can stand in for,
+ * where verification is hidden. The same answer as `asksHiddenIdentity` in
+ * `-shared/shown-policy.ts`, kept here so this screen preloads no new chunk.
+ */
+function asksHiddenIdentity(rule: EntryRule): boolean {
+  if (identityShown) return false
+  switch (rule.kind) {
+    case 'signal':
+      return rule.signal === 'identity'
+    case 'all':
+      return rule.rules.some(asksHiddenIdentity)
+    case 'any': {
+      const rest = rule.rules.filter(
+        (inner) => !(inner.kind === 'signal' && inner.signal === 'identity'),
+      )
+      return rest.length === 0 || rest.some(asksHiddenIdentity)
+    }
+    case 'open':
+    case 'minGames':
+    case 'minReliability':
+    case 'noDebt':
+      return false
+  }
+}
+
 function toggleOf(rule: EntryRule): Toggle | undefined {
   switch (rule.kind) {
     case 'signal':
@@ -67,8 +99,14 @@ export function activeToggles(policy: EntryRule): Set<Toggle> {
   return new Set(rules.flatMap((rule) => toggleOf(rule) ?? []))
 }
 
-function policyFrom(active: ReadonlySet<Toggle>): EntryRule {
-  const rules = toggles.filter((toggle) => active.has(toggle)).map((toggle) => toggleRule[toggle])
+/** `kept` is a stored rule to write back as it was for a switch nobody flipped. */
+function policyFrom(
+  active: ReadonlySet<Toggle>,
+  kept: Partial<Record<Toggle, EntryRule>>,
+): EntryRule {
+  const rules = toggles
+    .filter((toggle) => active.has(toggle))
+    .map((toggle) => kept[toggle] ?? toggleRule[toggle])
   return rules.length === 0 ? { kind: 'open' } : { kind: 'all', rules }
 }
 
@@ -100,26 +138,51 @@ export function EntryPolicyFields({
 }) {
   const intl = useIntl()
   const active = activeToggles(value)
+  /*
+   * A policy stored with identity alone, before that option was hidden: its
+   * switch says so rather than "vouched", and turning it off and on again is
+   * the way to ask for a vouch instead.
+   */
+  const identityOnly = asksHiddenIdentity(value)
   return (
     <>
       <Card className="divide-y divide-border py-1" data-testid="entry-policy">
-        {toggles.map((toggle) => (
-          <Switch
-            key={toggle}
-            label={intl.formatMessage({ id: toggleLabel[toggle].label })}
-            help={intl.formatMessage({ id: toggleLabel[toggle].hint })}
-            checked={active.has(toggle)}
-            disabled={disabled}
-            onCheckedChange={(checked) => {
-              const next = new Set(active)
-              if (checked) next.add(toggle)
-              else next.delete(toggle)
-              onChange(policyFrom(next))
-            }}
-          />
-        ))}
+        {toggles.map((toggle) => {
+          const said =
+            toggle === 'trusted' && identityOnly ? identityOnlyLabel : toggleLabel[toggle]
+          return (
+            <Switch
+              key={toggle}
+              label={intl.formatMessage({ id: said.label })}
+              help={intl.formatMessage({ id: said.hint })}
+              checked={active.has(toggle)}
+              disabled={disabled}
+              onCheckedChange={(checked) => {
+                const next = new Set(active)
+                if (checked) next.add(toggle)
+                else next.delete(toggle)
+                /* Flipping another switch keeps a stored identity-only rule as it is. */
+                const kept: Partial<Record<Toggle, EntryRule>> = {}
+                if (identityOnly && toggle !== 'trusted') {
+                  for (const rule of value.kind === 'all' ? value.rules : [value]) {
+                    if (toggleOf(rule) === 'trusted') kept.trusted = rule
+                  }
+                }
+                onChange(policyFrom(next, kept))
+              }}
+            />
+          )
+        })}
       </Card>
       <Summary count={active.size} />
+      {identityOnly ? (
+        <p className="text-sm text-text-muted" data-testid="entry-policy-identity-hidden">
+          <FormattedMessage
+            id="settings.entry.identityOnly.note"
+            values={{ edits: String(!disabled) }}
+          />
+        </p>
+      ) : null}
     </>
   )
 }
