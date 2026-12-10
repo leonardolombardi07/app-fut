@@ -19,7 +19,7 @@ The work that is ready to be built is in [backlog.csv](backlog.csv), one row per
 ### Safety net
 
 - **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
-- [ ] **A bucket for the nightly export** (C23.5): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
+- [ ] **A bucket for the nightly export** (C23.5; the bucket exists since 2026-12-10, the owner sets two variables and two secrets in GitHub, backlog.csv): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
 - Later, not now: an uptime check on `/api/health`; a rollback rehearsal (the release workflow's rollback steps have never run).
 
 ### Before inviting the group
@@ -50,11 +50,7 @@ Pull request 10 (C20.4, C20.5), in this order:
 To do, no decision needed:
 
 - [ ] (C23.11) A real build still writes the mock backend and its seed as a file under `public/assets`; no page loads it, but only its address protects it. (The seed photos and the mock worker are out of real builds: C23.1, on local `main`.)
-- [ ] (C23.2, with the next four) The row-shape check compares a build with itself when production's commit is unknown (`shape-check.mjs` falls back to `origin/main`): treat unknown as a database change, as the workflow's notice says.
-- [ ] A release that skips for a missing secret passes: make it fail.
-- [ ] `ci.yml` has `NEON_API_KEY` in the environment while the pull request's own `migrate.mjs` runs: keep the key away from pull request code, as `preview.yml` does.
-- [ ] Run the pull request's migration checks (Squawk, the rehearsal, a migration file never changes) on a push to `main` too. This is what stands in for branch protection: the repository stays on GitHub's free plan (decided 2026-12-09), so nothing but the rule in `AGENTS.md` stops a direct push.
-- [ ] A check after deploy that loads a page, not only `/api/health`.
+- [x] (C23.2, on local `main`, not released) The release pipeline refuses what it cannot check: an unknown production commit, a missing secret, the Neon key near pull request code, migrations pushed straight to `main`, a web app that does not draw its home page. None of it has run on GitHub yet.
 - [ ] (C23.3) Rate limits on commands, lists, files and the change feed.
 
 To do, decided by the owner on 2026-12-09:
@@ -94,7 +90,7 @@ Tracked as C21.23. Nothing more goes to `main` until the owner has tested on thi
 3. The Descobrir feed paged from the API (`claude/w20-feed-paging-27a611`, two merge commits), alone.
 4. Pull request 26, the backend coordinator's workflow change (merged on local `main`).
 5. Members and how they pay, release two (`claude/w20-billing-unset-store`), alone: it rewrites stored rows, and the release job runs its row upgrade.
-6. From the unattended run of 2026-12-10, each its own merge commit, in this order: C23.1 (the seed photos out of real builds), C22.1 (time-ordered ids, an invite's code).
+6. From the unattended run of 2026-12-10, each its own merge commit, in this order: C23.1 (the seed photos out of real builds), C22.1 (time-ordered ids, an invite's code), C23.2 (the release pipeline refuses what it cannot check: watch its first run, which is the release itself).
 
 While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
 

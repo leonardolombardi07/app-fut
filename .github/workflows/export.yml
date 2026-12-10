@@ -28,7 +28,8 @@ jobs:
       # Any S3-compatible bucket (S3, R2, Backblaze): private, versioned or with a lifecycle rule.
       EXPORT_BUCKET: ${{ vars.EXPORT_BUCKET }}
       EXPORT_ENDPOINT: ${{ vars.EXPORT_ENDPOINT }}
-      AWS_DEFAULT_REGION: auto
+      # AWS S3 needs the bucket's region (sa-east-1); "auto" suits R2 and the like.
+      AWS_DEFAULT_REGION: ${{ vars.EXPORT_REGION || 'auto' }}
     steps:
       - name: Can it run
         id: gate
