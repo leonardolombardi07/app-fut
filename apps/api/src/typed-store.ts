@@ -298,7 +298,8 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup)
     case 'group': {
       const group = field(row, 'groupId')
       /* An open championship or league belongs to no group: it is its own scope. */
-      if (group === undefined && resource === 'competitions') return `k:${must(field(row, 'id'), 'id')}`
+      if (group === undefined && resource === 'competitions')
+        return `k:${must(field(row, 'id'), 'id')}`
       if (group === undefined && resource === 'series') return `s:${must(field(row, 'id'), 'id')}`
       return `g:${must(group, 'groupId')}`
     }
@@ -512,7 +513,8 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
    * A write with no keys (the rows engine's, before a sync) cannot be read
    * again row by row: take everything in again, as after a change of generation.
    */
-  const unkeyed = cache.seq > 0 && records.some((record) => record.seq !== null && record.keys === null)
+  const unkeyed =
+    cache.seq > 0 && records.some((record) => record.seq !== null && record.keys === null)
   if (
     (cache.generation !== undefined && cache.generation !== head.generation) ||
     unkeyed ||
@@ -615,6 +617,11 @@ class Overlay {
         this.own(removedName).set(membership.id, { row: membership })
       },
       archivedMembership: (id) => this.get(removedName, id) as ReturnType<Db['archivedMembership']>,
+      /* A scan of the archived rows alone: removals are few next to any list. */
+      archivedMembershipsOf: (playerId) =>
+        (this.rows(removedName) as ReturnType<Db['archivedMembershipsOf']>).filter(
+          (membership) => membership.playerId === playerId,
+        ),
       deletions: () => {
         const all: Deletion[] = []
         for (const [kind, resource] of Object.entries(deletionTables)) {
@@ -1413,29 +1420,32 @@ export async function syncTyped(): Promise<{ from: number; to: number; rows: num
 async function syncOnce(): Promise<{ from: number; to: number; rows: number }> {
   return await database().transaction(async (tx) => {
     await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
-    return await guarded(async () => await asLongWork(async () => {
-      const head = await catchUp(tx, true)
-      if (head.typedSeq >= head.seq) return { from: head.typedSeq, to: head.seq, rows: 0 }
-      const records = await tx.query(
-        `SELECT resource, key, data FROM store_rows WHERE seq > $1::bigint ORDER BY seq`,
-        [head.typedSeq],
-      )
-      await tx.query(`SET LOCAL app.rewrite = 'sync'`)
-      const rows = await ingest(
-        tx,
-        records.map((record) => ({
-          resource: text(record, 'resource'),
-          key: text(record, 'key'),
-          data: textOrNull(record, 'data'),
-        })),
-      )
-      await tx.query(
-        'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1',
-      )
-      dropCache()
-      note({ engine: 'typed', syncedRows: rows })
-      return { from: head.typedSeq, to: head.seq, rows }
-    }))
+    return await guarded(
+      async () =>
+        await asLongWork(async () => {
+          const head = await catchUp(tx, true)
+          if (head.typedSeq >= head.seq) return { from: head.typedSeq, to: head.seq, rows: 0 }
+          const records = await tx.query(
+            `SELECT resource, key, data FROM store_rows WHERE seq > $1::bigint ORDER BY seq`,
+            [head.typedSeq],
+          )
+          await tx.query(`SET LOCAL app.rewrite = 'sync'`)
+          const rows = await ingest(
+            tx,
+            records.map((record) => ({
+              resource: text(record, 'resource'),
+              key: text(record, 'key'),
+              data: textOrNull(record, 'data'),
+            })),
+          )
+          await tx.query(
+            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1',
+          )
+          dropCache()
+          note({ engine: 'typed', syncedRows: rows })
+          return { from: head.typedSeq, to: head.seq, rows }
+        }),
+    )
   })
 }
 
@@ -1576,33 +1586,36 @@ export async function moveToTyped(): Promise<MoveResult> {
         await tx.query(`DELETE FROM ${tableName(resource)}`)
       await tx.query(`DELETE FROM ${removedTable}`)
       await tx.query(`DELETE FROM ${processedTable}`)
-      return await guarded(async (): Promise<MoveResult> => await asLongWork(async () => {
-        dropCache()
-        const records = await tx.query(
-          'SELECT resource, key, data FROM store_rows WHERE NOT gone ORDER BY resource, key',
-        )
-        const rows = await ingest(
-          tx,
-          records.map((record) => ({
-            resource: text(record, 'resource'),
-            key: text(record, 'key'),
-            data: textOrNull(record, 'data'),
-          })),
-        )
-        const before = await rowsDigest(tx)
-        const after = await typedDigest(tx)
-        if (before.digest !== after.digest) {
-          dropCache()
-          /* Thrown, so the transaction stores nothing; the answer is built from the error. */
-          throw new MoveMismatch(before, after)
-        }
-        const seq = whole(meta, 'seq')
-        await tx.query(
-          `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1`,
-        )
-        dropCache()
-        return { moved: true, seq, rows, digest: after.digest, counts: after.counts }
-      }))
+      return await guarded(
+        async (): Promise<MoveResult> =>
+          await asLongWork(async () => {
+            dropCache()
+            const records = await tx.query(
+              'SELECT resource, key, data FROM store_rows WHERE NOT gone ORDER BY resource, key',
+            )
+            const rows = await ingest(
+              tx,
+              records.map((record) => ({
+                resource: text(record, 'resource'),
+                key: text(record, 'key'),
+                data: textOrNull(record, 'data'),
+              })),
+            )
+            const before = await rowsDigest(tx)
+            const after = await typedDigest(tx)
+            if (before.digest !== after.digest) {
+              dropCache()
+              /* Thrown, so the transaction stores nothing; the answer is built from the error. */
+              throw new MoveMismatch(before, after)
+            }
+            const seq = whole(meta, 'seq')
+            await tx.query(
+              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1`,
+            )
+            dropCache()
+            return { moved: true, seq, rows, digest: after.digest, counts: after.counts }
+          }),
+      )
     })
     .catch((error: unknown) => {
       if (error instanceof MoveMismatch) {

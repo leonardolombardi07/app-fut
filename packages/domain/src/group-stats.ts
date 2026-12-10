@@ -301,6 +301,13 @@ export type GroupStats = {
   records: GroupRecords
 }
 
+/**
+ * What the statistics read of a championship: where its days fall and how its
+ * teams are named. A career's championships of a group the person is no
+ * longer in are served with no more (`careerOutsideInput`).
+ */
+export type StatsCompetition = Pick<Competition, 'id' | 'name' | 'groupId' | 'timeZone' | 'teams'>
+
 export type GroupStatsInput = {
   /**
    * The peladas to read, as the caller picks them: the group's screen passes
@@ -313,7 +320,7 @@ export type GroupStatsInput = {
    * (`goalsCount`: never a W.O., an award or a replayed game), each date of
    * games one occasion. Pass only those whose games fall in the period.
    */
-  competitions: readonly Competition[]
+  competitions: readonly StatsCompetition[]
   /**
    * Matches of any pelada or championship; the others and unfinished ones are
    * skipped. A period cuts a championship by date, so the caller leaves out

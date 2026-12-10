@@ -28,7 +28,9 @@ import {
   paidCharges,
   placeList,
   placeOf,
+  playerHistory,
   playsAt,
+  pollWinner,
   protagonistOf,
   publicRows,
   queries,
@@ -59,6 +61,8 @@ import {
   type MatchId,
   type OpenCall,
   type PlayerCall,
+  type PlayerMatch,
+  type ServedMatch,
   type Player,
   type PlayerId,
   type QueryData,
@@ -1589,6 +1593,255 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       }))
     return { calls, groups }
   },
+
+  /*
+   * The projection runs here over the real rows of those groups, and only the
+   * asker's own row of it leaves, field by field (`servedOf`): the work is one
+   * pass over each list this query reads, then `groupStats` over the finished
+   * days of the groups the asker is not in that name them, or of a group they
+   * left up to the day they left.
+   */
+  careerOutside(ctx) {
+    const actor = signedIn(ctx)
+    const mine = myGroupIds(ctx)
+    const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+    function outside(groupId: GroupId | undefined): groupId is GroupId {
+      return groupId !== undefined && !mine.has(groupId) && groups.has(groupId)
+    }
+
+    /*
+     * The groups they left. Left more than once (removed, added again, removed
+     * again): one stretch, from the first day they joined to the end of the
+     * latest. A group they are in again is theirs to read whole: not here.
+     */
+    type Stretch = { joinedAt: Instant; lastJoined: Instant; leftAt: Instant | undefined }
+    const left = new Map<GroupId, Stretch>()
+    for (const row of ctx.db.archivedMembershipsOf(actor)) {
+      if (!outside(row.groupId)) continue
+      const known = left.get(row.groupId)
+      const latest = known === undefined || row.joinedAt >= known.lastJoined
+      left.set(row.groupId, {
+        joinedAt:
+          known === undefined || row.joinedAt < known.joinedAt ? row.joinedAt : known.joinedAt,
+        lastJoined: latest ? row.joinedAt : known.lastJoined,
+        leftAt: latest ? row.leftAt : known.leftAt,
+      })
+    }
+
+    const sessions = ctx
+      .rows('sessions')
+      .filter((row) => row.status === 'finished' && outside(row.groupId))
+    const sessionById = new Map(sessions.map((row) => [row.id, row]))
+    const answered = ctx.rows('attendances').filter((row) => row.playerId === actor)
+    const answeredIds = new Set<string>(answered.map((row) => row.sessionId))
+    /* A departure with no `leftAt` ends on their last answered day there (`ArchivedMembership`). */
+    const lastAnswered = new Map<GroupId, Instant>()
+    for (const row of answered) {
+      const session = sessionById.get(row.sessionId)
+      if (!session) continue
+      const last = lastAnswered.get(session.groupId)
+      if (last === undefined || session.startsAt > last) {
+        lastAnswered.set(session.groupId, session.startsAt)
+      }
+    }
+    function before(groupId: GroupId, at: string | undefined): boolean {
+      const stretch = left.get(groupId)
+      const end = stretch?.leftAt ?? lastAnswered.get(groupId)
+      return stretch !== undefined && end !== undefined && at !== undefined && at <= end
+    }
+
+    const finished = ctx.rows('matches').filter((row) => row.status === 'finished')
+    /* Matches a lineup names them in: theirs, whenever and wherever. */
+    const named = new Set<string>(
+      finished
+        .filter((match) => {
+          const worn = match.context.sides
+          return (
+            worn !== undefined &&
+            (squadOf(worn.home.lineup).includes(actor) || squadOf(worn.away.lineup).includes(actor))
+          )
+        })
+        .map((match) => match.id),
+    )
+    const namedSessions = new Set<string>()
+    const namedCompetitions = new Set<string>()
+    for (const match of finished) {
+      if (!named.has(match.id)) continue
+      if (match.context.kind === 'session') namedSessions.add(match.context.sessionId)
+      else namedCompetitions.add(match.context.competitionId)
+    }
+    const ownSessions = sessions.filter(
+      (row) =>
+        answeredIds.has(row.id) || namedSessions.has(row.id) || before(row.groupId, row.startsAt),
+    )
+    const ownCompetitions = ctx
+      .rows('competitions')
+      .filter(
+        (row) =>
+          outside(row.groupId) &&
+          (namedCompetitions.has(row.id) ||
+            left.has(row.groupId) ||
+            row.teams.some((team) => teamRoster(team).includes(actor))),
+      )
+    const sessionIds = new Set<string>(ownSessions.map((row) => row.id))
+    const competitionGroup = new Map<string, GroupId | undefined>(
+      ownCompetitions.map((row) => [row.id, row.groupId]),
+    )
+    const matches = finished.filter((match) => {
+      if (match.context.kind === 'session') return sessionIds.has(match.context.sessionId)
+      if (!competitionGroup.has(match.context.competitionId)) return false
+      const groupId = competitionGroup.get(match.context.competitionId)
+      const at = match.startedAt ?? match.scheduledAt ?? match.endedAt
+      return named.has(match.id) || (groupId !== undefined && before(groupId, at))
+    })
+    const attendances = ctx.rows('attendances').filter((row) => sessionIds.has(row.sessionId))
+    const polls = ctx.rows('polls').filter((row) => sessionIds.has(row.sessionId))
+    const input = {
+      sessions: ownSessions,
+      competitions: ownCompetitions,
+      matches,
+      eventsByMatch: eventsOf(ctx, new Set<string>(matches.map((row) => row.id))),
+      tallies: currentTallies(ctx.rows('tallies').filter((row) => sessionIds.has(row.sessionId))),
+      attendances,
+      polls,
+      detail: 'players' as const,
+    }
+    const days = playerHistory(input, groupStats(input).players.get(actor))
+
+    /* Presence as the statistics read it: once the pass is done, an "in" not marked absent. */
+    const passDone = new Set<string>(
+      attendances.filter((row) => row.present !== null).map((row) => row.sessionId),
+    )
+    const present = new Set<string>(
+      attendances
+        .filter(
+          (row) =>
+            row.playerId === actor &&
+            passDone.has(row.sessionId) &&
+            row.answer === 'in' &&
+            row.present !== false,
+        )
+        .map((row) => row.sessionId),
+    )
+    function won(sessionId: string, kind: 'bestPlayer' | 'bestGoal'): number {
+      return polls.filter(
+        (poll) => poll.sessionId === sessionId && poll.kind === kind && pollWinner(poll) === actor,
+      ).length
+    }
+
+    const peladas: QueryResult<'careerOutside'>['peladas'] = []
+    const championships = new Map<string, QueryResult<'careerOutside'>['championships'][number]>()
+    for (const day of days) {
+      const served = servedOf(day.matches)
+      if (day.session) {
+        const session = day.session
+        peladas.push({
+          sessionId: session.id,
+          groupId: session.groupId,
+          startsAt: session.startsAt,
+          ...(session.name === undefined ? {} : { name: session.name }),
+          venueId: session.venueId,
+          playersPerTeam: session.playersPerTeam,
+          matchMinutes: session.matchMinutes,
+          present: present.has(session.id),
+          dayGoals: day.totals.goals,
+          crowns: won(session.id, 'bestPlayer'),
+          bestGoals: won(session.id, 'bestGoal'),
+          matches: served,
+        })
+        continue
+      }
+      const competition = day.competition
+      if (competition?.groupId === undefined) continue
+      const entry = championships.get(competition.id) ?? {
+        competitionId: competition.id,
+        groupId: competition.groupId,
+        name: competition.name,
+        timeZone: competition.timeZone,
+        matches: [],
+      }
+      championships.set(competition.id, entry)
+      for (const match of served) {
+        const context = day.matches.find((line) => line.match.id === match.matchId)?.match.context
+        if (context?.kind !== 'competition') continue
+        entry.matches.push({ ...match, stageId: context.stageId, round: context.round })
+      }
+    }
+
+    /* Name and look only: no picture, which is the group's file. */
+    const shown = new Set<GroupId>([
+      ...left.keys(),
+      ...peladas.map((day) => day.groupId),
+      ...[...championships.values()].map((entry) => entry.groupId),
+    ])
+    const labels = [...shown].flatMap((groupId) => {
+      const group = groups.get(groupId)
+      if (!group) return []
+      const stretch = left.get(groupId)
+      return [
+        {
+          groupId: group.id,
+          name: group.name,
+          ...(group.icon === undefined ? {} : { icon: group.icon }),
+          ...(group.colour === undefined ? {} : { colour: group.colour }),
+          ...(stretch === undefined ? {} : { joinedAt: stretch.joinedAt }),
+          ...(stretch?.leftAt === undefined ? {} : { leftAt: stretch.leftAt }),
+        },
+      ]
+    })
+    return { groups: labels, peladas, championships: [...championships.values()] }
+  },
+}
+
+/**
+ * A day's matches of one person's history, field by field: one entry per
+ * match (two lines are one person in goal for both sides), its score and
+ * labels, and what they did. Never a lineup, a scorer or anyone's id.
+ */
+function servedOf(lines: readonly PlayerMatch[]): ServedMatch[] {
+  const byMatch = new Map<MatchId, PlayerMatch[]>()
+  for (const line of lines) {
+    const known = byMatch.get(line.match.id)
+    if (known) known.push(line)
+    else byMatch.set(line.match.id, [line])
+  }
+  return [...byMatch.values()].flatMap((group) => {
+    const [first] = group
+    if (first === undefined) return []
+    const { match } = first
+    function label(side: 'home' | 'away') {
+      const team = first?.teams[side]
+      return {
+        ...(team?.name === undefined ? {} : { name: team.name }),
+        ...(team?.ordinal === undefined ? {} : { ordinal: team.ordinal }),
+        ...(team?.colours === undefined ? {} : { colours: team.colours }),
+      }
+    }
+    const lineups = group.flatMap((line) =>
+      line.result === null || line.side === undefined
+        ? []
+        : [{ side: line.side, keeper: line.keeper }],
+    )
+    return [
+      {
+        matchId: match.id,
+        homeTeamId: match.homeTeamId,
+        awayTeamId: match.awayTeamId,
+        ...(match.scheduledAt === undefined ? {} : { scheduledAt: match.scheduledAt }),
+        ...(match.startedAt === undefined ? {} : { startedAt: match.startedAt }),
+        ...(match.endedAt === undefined ? {} : { endedAt: match.endedAt }),
+        home: label('home'),
+        away: label('away'),
+        score: { home: first.score.home, away: first.score.away },
+        lineups,
+        ...(lineups.length === 0 && first.side !== undefined ? { loggedSide: first.side } : {}),
+        goals: first.goals,
+        assists: first.assists,
+        ownGoals: first.ownGoals,
+        cards: { ...first.cards },
+      },
+    ]
+  })
 }
 
 export type QueryResponse =

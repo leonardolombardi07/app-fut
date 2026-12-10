@@ -1,4 +1,4 @@
-import { GroupId, displayName, playerHistory, type Group } from '@repo/domain'
+import { GroupId, displayName, playerHistory } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { CalendarRange, LayoutDashboard, ListOrdered } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { now, useGroups, useMembershipsOf, useNow, usePlayer, useViewer } from '@/lib/data'
+import { now, useMembershipsOf, useNow, usePlayer, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -66,7 +66,6 @@ function CareerScreen() {
   const viewer = useViewer()
   const player = usePlayer(viewer.playerId)
   const memberships = useMembershipsOf(viewer.playerId)
-  const allGroups = useGroups()
   /* Stable while the address is, so the statistics are not recomputed on every render. */
   const period = useMemo(
     () => (periodo === undefined ? everything : periodOf(periodo, new Date(now()))),
@@ -75,14 +74,12 @@ function CareerScreen() {
   const career = useCareer(viewer.playerId, period, grupo)
   const { stats, row, input } = career
   const days = useMemo(() => playerHistory(input, row), [input, row])
-  const groupById = useMemo(
-    () => new Map<GroupId, Group>(allGroups.map((group) => [group.id, group])),
-    [allGroups],
-  )
+  const { groupById, closed } = career
   const memberOf = useMemo(
     () => new Set(memberships.map((membership) => membership.groupId)),
     [memberships],
   )
+
   const [choosing, setChoosing] = useState(false)
   const firstDay = stats.days.find((day) => day.startsAt !== null)?.startsAt ?? undefined
   const range = useMemo(
@@ -293,6 +290,7 @@ function CareerScreen() {
                   playerId={viewer.playerId}
                   groups={groupById}
                   memberOf={memberOf}
+                  closed={closed}
                   byGroup={grupo === undefined}
                   range={range}
                   onSeeGames={() => {
@@ -304,6 +302,7 @@ function CareerScreen() {
                 <MatchHistory
                   days={days}
                   groups={career.groups.length > 1 ? groupById : undefined}
+                  closed={closed}
                 />
               </TabPanel>
             </>

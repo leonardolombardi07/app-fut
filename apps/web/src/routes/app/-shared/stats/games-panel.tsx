@@ -1,4 +1,5 @@
-import { type Group, type GroupId, type PlayerHistoryDay } from '@repo/domain'
+import { type GroupId, type PlayerHistoryDay } from '@repo/domain'
+import { type GroupLook } from '../group-mark'
 import { SideView } from '../side-view'
 import { type Back } from './back-to-player'
 import { MatchHistory, type HistoryFilter } from './match-history'
@@ -9,6 +10,7 @@ export function GamesPanel({
   kicker,
   days,
   groups,
+  closed,
   filter,
   back,
   onClose,
@@ -17,7 +19,9 @@ export function GamesPanel({
   kicker?: string
   /** Oldest first, as `playerHistory` gives them. */
   days: readonly PlayerHistoryDay[]
-  groups?: ReadonlyMap<GroupId, Group> | undefined
+  groups?: ReadonlyMap<GroupId, GroupLook> | undefined
+  /** Groups the viewer is not in: their days lead nowhere (`MatchHistory`). */
+  closed?: ReadonlySet<GroupId> | undefined
   filter: HistoryFilter
   /** Opened from a player's panel: the way back to them. */
   back?: Back | undefined
@@ -32,7 +36,7 @@ export function GamesPanel({
       testId="stats-games-panel"
     >
       <div className="@container">
-        <MatchHistory days={days} groups={groups} initialFilter={filter} />
+        <MatchHistory days={days} groups={groups} closed={closed} initialFilter={filter} />
       </div>
     </SideView>
   )

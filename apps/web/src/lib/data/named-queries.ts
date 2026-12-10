@@ -41,6 +41,12 @@ const answeredFrom = {
   networkCards: ['players', 'attendances', 'sessions', 'vouches'],
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
+  /*
+   * Not the days' own lists: a group one is not in is told to nobody here,
+   * and a goal logged anywhere would ask it again. A removal is told to the
+   * person removed (`memberships`).
+   */
+  careerOutside: ['memberships', 'groups'],
   discoverFeed: [
     'openCalls',
     'sessions',

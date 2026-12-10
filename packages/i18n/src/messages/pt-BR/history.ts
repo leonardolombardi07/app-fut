@@ -63,6 +63,9 @@ export const history = {
   'career.byGroup.other': 'Campeonatos sem grupo',
   'career.byGroup.days': '{count, plural, one {# dia de pelada} other {# dias de pelada}}',
   'career.byGroup.open': 'Abrir no grupo',
+  'career.byGroup.left': 'Você saiu em {date}',
+  'career.byGroup.leftUndated': 'Você saiu deste grupo',
+  'career.byGroup.guest': 'Você jogou como convidado',
   'career.tile.noGames': 'Sem jogos com escalação',
   'career.tile.days':
     '{sessions, plural, one {# pelada} other {# peladas}}{competitions, plural, =0 {} one { e # campeonato} other { e # campeonatos}}',

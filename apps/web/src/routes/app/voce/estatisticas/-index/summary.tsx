@@ -3,7 +3,6 @@ import {
   pointsRate,
   recordRate,
   resultPoints,
-  type Group,
   type GroupId,
   type GroupStats,
   type PlayerHistoryDay,
@@ -30,6 +29,7 @@ import { metrics, type MetricId } from '../../../-shared/stats/metrics'
 import { type DayRange } from '../../../-shared/stats/overview'
 import { PlayerDays } from '../../../-shared/stats/player-days'
 import { PointsHelp, usePointsText } from '../../../-shared/stats/points'
+import { type CareerGroup } from '../../-shared/use-career'
 
 type Tile = { id: string; label: string; value: string; note: ReactNode }
 
@@ -46,7 +46,7 @@ const scoredTiles: ReadonlySet<string> = new Set([
 
 type GroupShare = {
   key: string
-  group: Group | undefined
+  group: CareerGroup | undefined
   days: number
   games: number
   won: number
@@ -58,7 +58,7 @@ type GroupShare = {
 
 function sharesOf(
   days: readonly PlayerHistoryDay[],
-  groups: ReadonlyMap<GroupId, Group>,
+  groups: ReadonlyMap<GroupId, CareerGroup>,
 ): GroupShare[] {
   const shares = new Map<string, GroupShare>()
   for (const day of days) {
@@ -103,6 +103,7 @@ export function Summary({
   playerId,
   groups,
   memberOf,
+  closed,
   byGroup,
   range,
   onSeeGames,
@@ -113,9 +114,11 @@ export function Summary({
   row: PlayerStats
   days: readonly PlayerHistoryDay[]
   playerId: PlayerId
-  groups: ReadonlyMap<GroupId, Group>
+  groups: ReadonlyMap<GroupId, CareerGroup>
   /** The groups whose own statistics the person may open. */
   memberOf: ReadonlySet<GroupId>
+  /** The groups they are not in now: their days lead nowhere. */
+  closed: ReadonlySet<GroupId>
   /** Not when one group is picked. */
   byGroup: boolean
   range: DayRange
@@ -147,6 +150,7 @@ export function Summary({
           kicker={kicker}
           days={days}
           groups={byGroup ? groups : undefined}
+          closed={closed}
           filter={scoredTiles.has(tile.id) ? 'scored' : tile.id === 'assists' ? 'assisted' : 'all'}
           onClose={close}
         />
@@ -330,6 +334,15 @@ function Figure({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** How the person stands with a group they are not in now: left (when, if known), or a guest. */
+function OutsideNote({ outside }: { outside: NonNullable<CareerGroup['outside']> }) {
+  const format = useFormat()
+  const left = outside.left
+  if (left === undefined) return <FormattedMessage id="career.byGroup.guest" />
+  if (left.leftAt === undefined) return <FormattedMessage id="career.byGroup.leftUndated" />
+  return <FormattedMessage id="career.byGroup.left" values={{ date: format.date(left.leftAt) }} />
+}
+
 function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
   const intl = useIntl()
   const format = useFormat()
@@ -345,6 +358,11 @@ function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
           <span className="text-sm text-text-muted">
             <FormattedMessage id="career.byGroup.days" values={{ count: share.days }} />
           </span>
+          {group?.outside === undefined ? null : (
+            <span className="text-sm text-text-muted" data-testid="career-share-outside">
+              <OutsideNote outside={group.outside} />
+            </span>
+          )}
         </span>
         {open ? (
           <>

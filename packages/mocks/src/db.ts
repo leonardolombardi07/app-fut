@@ -65,6 +65,11 @@ export type Db = {
   markProcessed: (commandId: string) => void
   archiveMembership: (membership: ArchivedMembership) => void
   archivedMembership: (id: string) => ArchivedMembership | undefined
+  /**
+   * One person's archived memberships, of every group they were removed from.
+   * A restored membership keeps its archived row too: its live row wins.
+   */
+  archivedMembershipsOf: (playerId: string) => ArchivedMembership[]
   /** Every tombstone, for reads to skip what they cover. */
   deletions: () => Deletion[]
   deletion: (kind: DeletionKind, id: string) => Deletion | undefined
@@ -268,6 +273,8 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
       removed.set(membership.id, membership)
     },
     archivedMembership: (id) => removed.get(id),
+    archivedMembershipsOf: (playerId) =>
+      [...removed.values()].filter((membership) => membership.playerId === playerId),
     deletions: () => [...deleted.values()],
     deletion: (kind, id) => deleted.get(deletionKey(kind, id)),
     markDeleted(deletion) {

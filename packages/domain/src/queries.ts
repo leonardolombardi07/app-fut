@@ -10,12 +10,13 @@ import {
   PhotoId,
   PlayerId,
   SessionId,
+  StageId,
   TeamId,
   VenueId,
 } from './ids'
 import { Slug } from './address'
 import { Competition } from './competition'
-import { Session } from './session'
+import { Session, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
 import { ContactLink } from './contact'
@@ -108,6 +109,45 @@ const matchBrief = z.object({
   goalLimit: z.number().int().optional(),
 })
 export type MatchBrief = z.infer<typeof matchBrief>
+
+/** A side of a served match as the match remembers it: its label, never its picture or anyone in it. */
+const servedTeam = z.object({
+  name: z.string().optional(),
+  ordinal: z.number().int().optional(),
+  colours: TeamColours.optional(),
+})
+
+const count = z.number().int().nonnegative()
+
+/**
+ * One match of the asker's in a group they are not in, as their own history
+ * reads it (`playerHistory`): the score and what they did, never who else
+ * played or scored.
+ */
+const servedMatch = z.object({
+  matchId: MatchId,
+  homeTeamId: TeamId,
+  awayTeamId: TeamId,
+  scheduledAt: Instant.optional(),
+  startedAt: Instant.optional(),
+  endedAt: Instant.optional(),
+  home: servedTeam,
+  away: servedTeam,
+  score: z.object({ home: count, away: count }),
+  /**
+   * Each side a lineup puts the asker on (two: in goal for both), and whether
+   * they started in goal there. Empty: no lineup names them, and the match is
+   * not one of their games.
+   */
+  lineups: z.array(z.object({ side: z.enum(['home', 'away']), keeper: z.boolean() })).max(2),
+  /** With no lineup: the side their own lines were logged for, when the log says. */
+  loggedSide: z.enum(['home', 'away']).optional(),
+  goals: count,
+  assists: count,
+  ownGoals: count,
+  cards: z.object({ yellow: count, red: count, blue: count, green: count, white: count }),
+})
+export type ServedMatch = z.infer<typeof servedMatch>
 
 /** What the caller sees of a group's caixa: `none` is someone outside the group. */
 const moneyVisibility = z.enum(['everything', 'spending', 'own', 'none'])
@@ -826,6 +866,54 @@ export const queries = {
           name: z.string(),
           icon: GroupIcon.optional(),
           colour: GroupColour.optional(),
+        }),
+      ),
+    }),
+    forPages: true,
+  }),
+
+  careerOutside: query({
+    description:
+      "The asker's own career in the groups they are not in now: groups they left, and those they played in as a guest or a hired goalkeeper. Per group its name and look (no picture) and, for one they left, when they joined and left (`leftAt` absent: not known, a departure from before the day was kept). Per pelada and championship day they played, the day and their own matches: the score, the team labels, their side, and their own goals, assists, own goals and cards, whether they started in goal, their goals in the day's total and the day's polls they won. Never anyone else's name or id, nor ratings, notes, ties, the caixa or anything of the group beyond its label. Days of a group they left are served up to the day they left (else their last answered day there), and after it only those they played. A group they are in again is not here: its rows are theirs again. Nothing of a deleted group.",
+    input: z.object({}),
+    output: z.object({
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          icon: GroupIcon.optional(),
+          colour: GroupColour.optional(),
+          joinedAt: Instant.optional(),
+          leftAt: Instant.optional(),
+        }),
+      ),
+      peladas: z.array(
+        z.object({
+          sessionId: SessionId,
+          groupId: GroupId,
+          startsAt: Instant,
+          name: Session.shape.name,
+          venueId: VenueId,
+          playersPerTeam: Session.shape.playersPerTeam,
+          matchMinutes: Session.shape.matchMinutes,
+          /** Marked there by the presence pass: a day played without a match. */
+          present: z.boolean(),
+          /** Their goals of the day as the statistics count them: the larger of its matches and its total. */
+          dayGoals: count,
+          /** The day's best-player and best-goal polls they won. */
+          crowns: count,
+          bestGoals: count,
+          matches: z.array(servedMatch),
+        }),
+      ),
+      championships: z.array(
+        z.object({
+          competitionId: CompetitionId,
+          groupId: GroupId,
+          name: z.string(),
+          /** What a game's date is read in, as the championship's own pages read it. */
+          timeZone: z.string(),
+          matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
         }),
       ),
     }),

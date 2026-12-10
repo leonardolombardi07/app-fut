@@ -281,6 +281,10 @@ function dbOver(tables: Tables): Db {
     },
     archivedMembership: (id) =>
       tableOf(tables, removedTable).get(id) as ReturnType<Db['archivedMembership']>,
+    archivedMembershipsOf: (playerId) =>
+      (
+        [...tableOf(tables, removedTable).values()] as ReturnType<Db['archivedMembershipsOf']>
+      ).filter((membership) => membership.playerId === playerId),
     deletions: () => [...tableOf(tables, deletedTable).values()] as ReturnType<Db['deletions']>,
     deletion: (kind, id) =>
       tableOf(tables, deletedTable).get(`${kind}:${id}`) as ReturnType<Db['deletion']>,
