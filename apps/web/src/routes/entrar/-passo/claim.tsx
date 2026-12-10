@@ -13,7 +13,7 @@ import { Frame, Notice } from '../-shared/frame'
 import { SignedInAs } from '../-shared/signed-in-as'
 import { forgetSecret, keepSecret, useClaimSecret } from './claim-secret'
 
-type Refusal = 'bad' | 'hasPlayer' | 'taken' | 'minor' | 'failed'
+type Refusal = 'bad' | 'hasPlayer' | 'taken' | 'minor' | 'limited' | 'failed'
 
 type Step =
   | { kind: 'loading' }
@@ -26,12 +26,16 @@ const refusalMessage = {
   hasPlayer: 'signIn.claim.hasPlayer',
   taken: 'signIn.claim.taken',
   minor: 'signIn.claim.minor',
+  /* Too many links tried this minute (429): the same link works once the minute is over. */
+  limited: 'failure.limited',
   failed: 'signIn.failed',
 } as const
 
 function refusalOf(code: string | undefined): Refusal {
   if (code === 'badLink' || code === 'invalid') return 'bad'
-  if (code === 'hasPlayer' || code === 'taken' || code === 'minor') return code
+  if (code === 'hasPlayer' || code === 'taken' || code === 'minor' || code === 'limited') {
+    return code
+  }
   return 'failed'
 }
 

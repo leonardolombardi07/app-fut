@@ -573,6 +573,9 @@ async function answer(request: Request): Promise<Response> {
   const wait = await overLimit(request, actor, 'mcp')
   if (wait !== null) {
     note({ outcome: 'limited' })
+    /* Read and dropped first, as `limitedAnswer` does: an unread body resets the connection. */
+    if (request.body !== null && !request.bodyUsed)
+      await request.arrayBuffer().catch(() => undefined)
     return rpcError(429, `Too many requests: retry in ${String(wait)} s`, {
       'retry-after': String(wait),
     })

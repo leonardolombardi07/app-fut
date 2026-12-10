@@ -38,7 +38,7 @@ export const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
   lists: { person: 600, address: 2400 },
   feed: { person: 300, address: 1200 },
   uploads: { person: 30, address: 10 },
-  queries: { person: 120, address: 120 },
+  queries: { person: 600, address: 300 },
   pages: { person: 300, address: 300 },
   mcp: { person: 120, address: 30 },
   claims: { person: 10, address: 10 },
@@ -180,6 +180,18 @@ export async function overLimit(
   }
 }
 
+/**
+ * The answer to a request over its budget, once its body is read and
+ * dropped: a Node server that answers before reading the body resets the
+ * connection, and the web app's forward then loses the next request on it
+ * (seen locally with a 1.5 MB upload). On Vercel the body has already
+ * arrived whole (4.5 MB at most), so reading it costs little.
+ */
+export async function limitedAnswer(request: Request, seconds: number): Promise<Response> {
+  if (request.body !== null && !request.bodyUsed) await request.arrayBuffer().catch(() => undefined)
+  return limitedResponse(seconds)
+}
+
 /** The answer to a request over its budget: 429, `limited`, and when to try again. */
 export function limitedResponse(seconds: number): Response {
   /* Never kept in `store_events`: a flood would write a row per request it sends. */
@@ -258,7 +270,7 @@ export async function overCount(
   max: number,
   unit: 'minute' | 'hour' | 'day',
 ): Promise<number | null> {
-  if (!limitsOn()) return null
+  /* Not under `RATE_LIMITS=off`: lifting the app's budgets must not open OAuth's to guessing. */
   try {
     const { count, leftSeconds } = await countOne(name, who, unit)
     return count > max ? leftSeconds : null

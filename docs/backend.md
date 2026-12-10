@@ -818,20 +818,26 @@ Rejected:
 - **An in-memory count per instance.** Every instance would allow the whole budget, and
   instances come and go: no limit at all under load, which is when it matters.
 - **Vercel's firewall rate-limit rules alone.** Configuration, not code, and blocked requests
-  are not billed, but on our plans a rule counts only by IP or JA4 (a header or cookie key is
-  Enterprise, or Pro with a priority project), so it cannot count by account; it cannot tell a
-  scorer's commands from a feed poll beyond the path; its counters are per region; and only the
+  are not billed, but a dashboard rule counts only by IP or JA4 on Hobby and Pro (header keys
+  are Enterprise, or Pro with a priority project); Hobby has **one** rate-limit rule per project;
+  counters are per region ("traffic ... in multiple regions can exceed the limit"); and only the
   web project's edge sees the visitor (the API project sees the web function's address). Kept
   as the coarse outer layer it is good at, by address on the web project, set by the owner if
   ever needed (below). Vercel's automatic DDoS mitigation already stands in front of both
   projects on every plan; nothing here repeats it.
+- **Vercel's Rate Limiting SDK** (`@vercel/firewall`, `checkRateLimit(id, { rateLimitKey })`).
+  It does count by a key chosen in code (an account id), but each kind needs its own published
+  dashboard rule (Hobby: one rule per project, so one kind), its counters are per region, it
+  checks against the calling project's rules (calls from the API project to its own firewall
+  are not documented), and its price is usage-based per region on Pro. Worth another look on a
+  paid plan with a single region; not now.
 - **Redis (Upstash, from the Vercel Marketplace).** The usual tool: an atomic increment in
   about a millisecond, no table to sweep. It is a new account and a new failure to watch; the
   owner's rule is no new account without asking. The limiter is one function (`overLimit`), so
   moving the count there later changes one file. Worth it once the upsert shows in
   `db.slow` or Neon's compute, not before.
-- **Vercel's Runtime Cache.** Per region and without an atomic increment: two instances would
-  both read 41 and both write 42.
+- **Vercel's Runtime Cache.** Per region, evicted when full, and its API is `get`, `set` and
+  tag expiry, with no increment: two instances would both read 41 and both write 42.
 - **Folding the count into the write transaction of a command.** It would count only after the
   write lock was taken (a flood would still queue on the lock), a refused command would roll
   its count back, and it means editing the write path of both engines (`store.ts`,
@@ -860,17 +866,19 @@ a card in a few seconds, and every phone watching hears of it.
 | `lists` | `GET /{resource}` | 600 | 2400 | A load reads up to 39 lists (every resource). A confirmed match command reads back up to 4 (`matchEvents`, `matches`, `competitions`, `competitionLog`): a scorer at 30 commands a minute reads 120. Each other tab or device of the same account hears each change on its 1.5 s poll and reads the same 4: up to 160 a minute each. Phone, tablet and a scoreboard: 120 + 2 x 160 + a reload (39) = about 480. A visitor reads only the 7 public lists; 50 spectators behind one carrier NAT or a field's Wi-Fi, 10 changes a minute, 3 lists each, plus a load each: about 1850. |
 | `feed` | `GET /changes` | 300 | 1200 | A signed-in tab asks every 1.5 s (40 a minute), only while visible: four tabs, 160. A visitor's tab every 5 s (12): 50 behind one address, 600. |
 | `uploads` | `PUT /files`, `/photos`, `/media` | 30 | 10 | A batch of photos picked at once. Signed-out uploads are refused anyway. |
-| `queries` | named queries, dry runs | 120 | 120 | About ten a screen, kept 30 s; a dry run is an agent's or a script's. The address budget was 30, too low for spectators sharing one address. |
+| `queries` | named queries, dry runs | 600 | 300 | A mounted named query is asked again whenever a list it is answered from changes (`answeredFrom` in `named-queries.ts`): on a match day `attendances`, `sessions` and `matches` change and up to 3 mounted queries a screen depend on them. 40 feed batches a minute x 3 queries x 3 devices = 360, plus about ten a screen opened. A dry run is an agent's or a script's. The old address budget, 30, was too low for spectators sharing one address. |
 | `pages` | named queries the web app's server asks while rendering a page (`isPageQuery`) | 300 | 300 | A chat app's crawler fetches many previews from few addresses. |
 | `mcp` | `/api/mcp` | 120 | 30 | An agent's calls; an anonymous one is refused when sign-in is configured. |
-| `claims` | claim links looked at or taken, emailed links spent (`/api/account/claim`, `/verify`) | 10 | 10 | A person opens one link; a secret has about 190 bits, so this only stops a script. |
+| `claims` | claim links looked at or taken, emailed links spent (`/api/account/claim`, `/verify`) | 10 | 10 | A person opens one link; a secret has about 190 bits, so this only stops a script. The pages say `failure.limited`. |
+| sign-in | asking for an emailed link, a provider's start and callback | | | Better Auth's own limits and the email caps (above, "Sign-in"), closed when they cannot count, and not under `RATE_LIMITS`. |
 
 Not counted: reading a file's bytes (`GET /files|photos|media/{id}`): a roster shows dozens of
 faces at once, an `<img>` that fails shows nothing and says nothing, and the answer is
 `immutable` for a year, so the browser asks once. Telemetry has its own limits
 (`telemetry.ts`). OAuth's endpoints count per address with `overCount` (above, "Agents").
 
-**Configuration** (read per request): `RATE_LIMITS=off` counts nothing; `RATE_LIMIT_<KIND>` =
+**Configuration** (read per request): `RATE_LIMITS=off` counts nothing of the kinds above (OAuth's
+per-address counts and sign-in's stay on); `RATE_LIMIT_<KIND>` =
 `<account>,<address>` overrides one kind (`RATE_LIMIT_FEED=300,1200`). A malformed value is
 ignored with one `limit.config` warning per instance. On by default everywhere, `pnpm local`
 included, with the same budgets: they are generous enough that a person never meets them.
@@ -881,7 +889,8 @@ query a person asked for; it is never retried (`send.ts` retries only a lost ans
 touched, not every list as a `conflict` does. The change feed goes quiet for `Retry-After`
 seconds (at most 5 minutes) with no notice and hears what changed at its next ask, since its
 cursor did not move. A list that fails to load the first time shows the usual "could not load"
-page.
+page. A refresh that is limited keeps what is on screen, which then waits for the next signal
+or command to be read again: the feed's cursor has already moved past the change it missed.
 
 **If one address ever floods** (no account, so only the address counts): a Vercel firewall
 rule on the **web** project, by IP, on `/api/v1/*`, logged first, at ten times the address
@@ -926,7 +935,7 @@ its own app (built before 7).
 | `READ_SCOPE` | API | `on` scopes lists, files and the change feed to what the person may see ("Typed store", "Reading"). Unset = every row to any signed-in person. Off until the screens listed there read another way; turning it on is the owner's. |
 | `SIGN_UP` | API | `invite` = an account becomes a player only through a claim link (`invite.ts`, read per request). Unset = anyone who signs in may make a player. Production runs with `invite` while `READ_SCOPE` is off. |
 | `FOUNDERS` | API | With `SIGN_UP=invite`: the player ids, comma-separated, that may create a group. Unset = nobody. |
-| `RATE_LIMITS` | API | `off` counts no request ("Rate limits"). Unset = on. Read per request. |
+| `RATE_LIMITS` | API | `off` counts none of the kinds in "Rate limits" (OAuth's and sign-in's limits stay). Unset = on. Read per request. |
 | `RATE_LIMIT_COMMANDS`, `RATE_LIMIT_LISTS`, `RATE_LIMIT_FEED`, `RATE_LIMIT_UPLOADS`, `RATE_LIMIT_QUERIES`, `RATE_LIMIT_PAGES`, `RATE_LIMIT_MCP`, `RATE_LIMIT_CLAIMS` | API | One kind's budget a minute, `<per account>,<per address>` (`300,1200`). Unset or malformed = the default in "Rate limits". |
 | `STORE_GUARD_TIMEOUT_MS` | API | How long a request waits for an instance's cache before answering 503 `unavailable` (`store.guardTimeout`). Unset = 15000. Time spent waiting for long work (a cold load, a sync, a move) does not count. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |

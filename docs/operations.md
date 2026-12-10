@@ -708,7 +708,8 @@ without review.
 - Rate limits (`docs/backend.md`, "Rate limits") count in Postgres and let requests through
   when they cannot count: a `limit.failed` line means nothing is limited until it stops. Many
   visitors behind one address share its budgets; members never do. To lift one kind at once,
-  set `RATE_LIMIT_<KIND>` higher (or `RATE_LIMITS=off`) on the API project and redeploy.
+  set `RATE_LIMIT_<KIND>` higher (or `RATE_LIMITS=off`, which leaves OAuth's and sign-in's
+  limits on) on the API project and redeploy.
 - A request that never reached the server (offline) has a code in the notice and nothing on the
   server: `find` says so.
 - Vercel's Hobby plan takes 5,000 uploaded files a day, and a release that meets the limit

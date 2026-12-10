@@ -16,7 +16,8 @@ import { useFragment } from './fragment'
 export function Confirm() {
   const secret = useFragment()
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  /** Why the last try failed: over the minute's budget (429), or anything else. */
+  const [failed, setFailed] = useState<'limited' | 'other' | undefined>(undefined)
   if (!/^[A-Za-z0-9]{20,100}$/.test(secret)) {
     return (
       <Frame
@@ -37,11 +38,11 @@ export function Confirm() {
       <p className="text-lg text-text-muted">
         <FormattedMessage id="signIn.confirm.body" />
       </p>
-      {failed ? (
+      {failed === undefined ? null : (
         <Notice tone="danger">
-          <FormattedMessage id="signIn.failed" />
+          <FormattedMessage id={failed === 'limited' ? 'failure.limited' : 'signIn.failed'} />
         </Notice>
-      ) : null}
+      )}
       <Button
         size="court"
         fullWidth
@@ -49,7 +50,7 @@ export function Confirm() {
         data-testid="sign-in-confirm-go"
         onClick={() => {
           setBusy(true)
-          setFailed(false)
+          setFailed(undefined)
           void verifyLink(secret).then((answer) => {
             if (answer.ok) {
               /* The secret leaves the address bar once it is spent. */
@@ -58,7 +59,7 @@ export function Confirm() {
               return
             }
             setBusy(false)
-            setFailed(true)
+            setFailed(answer.code === 'limited' ? 'limited' : 'other')
           })
         }}
       >

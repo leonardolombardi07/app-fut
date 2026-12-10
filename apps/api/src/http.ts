@@ -15,7 +15,7 @@ import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
-import { knownOver, limitedResponse, overLimit, type LimitKind } from './limit'
+import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
 import { observe } from './observe'
 import { callerOf } from './channel'
 import { NotConfigured, database } from './sql'
@@ -124,7 +124,7 @@ async function limited(
   kind: LimitKind,
 ): Promise<Response | undefined> {
   const seconds = await overLimit(request, actor, kind)
-  return seconds === null ? undefined : limitedResponse(seconds)
+  return seconds === null ? undefined : await limitedAnswer(request, seconds)
 }
 
 /**
