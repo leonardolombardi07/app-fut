@@ -50,6 +50,11 @@
  *                                                     one transaction; a mismatch changes nothing)
  *   node scripts/backend.mjs move --back              serve from store_rows again (only while it is
  *                                                     kept current: this release)
+ *   node scripts/backend.mjs files copy [--apply]     copy the files Postgres holds to the S3 file
+ *                                                     store (FILES_S3_*), never over one there;
+ *                                                     without --apply it only says what it would do
+ *   node scripts/backend.mjs files prune [--apply]    delete from Postgres the files the store holds
+ *                                                     at the same size; reads find them there
  *
  * The checks the prototype only pretends to make (C23.6: refused by the real API since then):
  *
@@ -124,6 +129,7 @@ function stop(message) {
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | page | setup | person <first> [last] | people | link <playerId> | seed
   export [--out <file>] | import <file> | upgrades | epoch | store | verify | move [--back]
+  files copy|prune [--apply]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   simulated [--file <export>] | reverse-pix <entryId> --as <playerId> [--apply]
   find <code> | commands [filters] | events [filters]
@@ -806,6 +812,30 @@ if (action === 'health') {
     console.log(answer.same ? 'The same.' : 'NOT the same.')
   }
   if (!answer.same) process.exitCode = 1
+} else if (action === 'files') {
+  /* Postgres's files to the file store (docs/operations.md, "Files in S3"). */
+  const step = rest[0] ?? 'copy'
+  if (step !== 'copy' && step !== 'prune') stop('files copy | files prune, with --apply to do it')
+  const apply = options.get('apply') === true
+  const counts = new Map()
+  let after = ''
+  for (;;) {
+    const query = new URLSearchParams({
+      after,
+      ...(apply ? { apply: '1' } : {}),
+      ...(step === 'prune' ? { prune: '1' } : {}),
+    })
+    const answer = await call('POST', `files/move?${query.toString()}`)
+    for (const file of answer.files) {
+      counts.set(file.outcome, (counts.get(file.outcome) ?? 0) + 1)
+      if (asJson) console.log(JSON.stringify(file))
+      else console.log(`${file.id}  ${String(file.size).padStart(10)}  ${file.outcome}`)
+    }
+    if (answer.next === null) break
+    after = answer.next
+  }
+  for (const [outcome, count] of counts) console.log(`${String(count).padStart(6)}  ${outcome}`)
+  if (!apply) console.log('Nothing was changed: run again with --apply to do it.')
 } else if (action === 'move') {
   if (options.get('back') === true) {
     const answer = await call('POST', 'store/back')

@@ -330,6 +330,22 @@ async function answer(request: Request): Promise<Response> {
     return json(200, { stored: 1 })
   }
 
+  if (action === 'files/move' && method === 'POST') {
+    /* Postgres's files to the file store, a page at a time (`files.ts`, `moveFiles`). */
+    const { s3Place } = await import('./s3')
+    const place = s3Place()
+    if (!place) return json(409, { error: 'No file store is configured (FILES_S3_BUCKET)' })
+    const { moveFiles } = await import('./files')
+    return json(
+      200,
+      await moveFiles(place, {
+        after: url.searchParams.get('after') ?? '',
+        apply: url.searchParams.get('apply') === '1',
+        prune: url.searchParams.get('prune') === '1',
+      }),
+    )
+  }
+
   if (action === 'import' && method === 'POST') {
     const input = ImportBody.safeParse(await body(request))
     if (!input.success) return json(400, { error: input.error.message })

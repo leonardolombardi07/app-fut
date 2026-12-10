@@ -4,6 +4,8 @@ import {
   CommandEnvelope,
   CommandPreview,
   PhotoType,
+  UploadDeclaration,
+  UploadTicket,
   MediaImageType,
   MediaVideoType,
   actorHeader,
@@ -163,7 +165,7 @@ export function buildOpenApi(): JsonSchema {
       operationId: 'uploadFile',
       tags: ['files'],
       description:
-        'Stores the bytes and creates the attachments row. Idempotent on the id. Mock-phase stand-in for a signed upload URL.',
+        'Stores the bytes and creates the attachments row. Idempotent on the id. Where the API offers direct uploads (declareUpload), those are preferred: this PUT is capped by the request size of the host.',
       parameters: [
         { name: 'groupId', in: 'query', required: true, schema: { type: 'string' } },
         {
@@ -269,7 +271,7 @@ export function buildOpenApi(): JsonSchema {
       operationId: 'uploadMediaFile',
       tags: ['media'],
       description:
-        'Stores a photo, video or poster frame and creates the mediaFiles row. Exactly one of groupId (a pelada or championship of that group) and venueId (the venue itself) says whose it is. Idempotent on the id. Mock-phase stand-in for a signed upload URL.',
+        'Stores a photo, video or poster frame and creates the mediaFiles row. Exactly one of groupId (a pelada or championship of that group) and venueId (the venue itself) says whose it is. Idempotent on the id. Where the API offers direct uploads (declareUpload), those are preferred: this PUT is capped by the request size of the host.',
       parameters: [
         { name: 'groupId', in: 'query', required: false, schema: { type: 'string' } },
         { name: 'venueId', in: 'query', required: false, schema: { type: 'string' } },
@@ -316,6 +318,54 @@ export function buildOpenApi(): JsonSchema {
         206: { description: 'The part asked for, with its content range' },
         404: errorResponse,
         416: { description: 'The range is outside the file' },
+      },
+    },
+  }
+
+  paths[apiPaths.uploads] = {
+    post: {
+      operationId: 'declareUpload',
+      tags: ['files'],
+      description:
+        "Declares a file before its bytes: an attachment, a player's photo or a media file, with its exact size. Runs the upload's checks and answers where to send the bytes: one PUT straight to the file store, made with exactly the headers given (the body's length is the declared size), valid for some minutes; or direct null, when the bytes go through the PUT of files, photos or media instead. Writes nothing; the file is stored only by the confirmation.",
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaOf(UploadDeclaration) } },
+      },
+      responses: {
+        200: {
+          description: 'Where to send the bytes',
+          content: { 'application/json': { schema: schemaOf(UploadTicket) } },
+        },
+        400: errorResponse,
+        401: errorResponse,
+        403: errorResponse,
+        404: errorResponse,
+        409: errorResponse,
+        429: errorResponse,
+      },
+    },
+  }
+
+  paths[apiPaths.uploadConfirm] = {
+    post: {
+      operationId: 'confirmUpload',
+      tags: ['files'],
+      description:
+        'After a direct upload: the same declaration again. The API checks the stored file (its size, type, first bytes and uploader) and the upload rules, then creates the row. Idempotent on the id.',
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaOf(UploadDeclaration) } },
+      },
+      responses: {
+        204: { description: 'Stored, or already stored under the same id' },
+        400: errorResponse,
+        401: errorResponse,
+        403: errorResponse,
+        404: errorResponse,
+        409: errorResponse,
+        429: errorResponse,
+        503: { description: 'The file store did not answer; nothing was stored' },
       },
     },
   }

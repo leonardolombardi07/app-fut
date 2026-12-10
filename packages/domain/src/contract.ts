@@ -2348,8 +2348,9 @@ export const apiPaths = {
   /**
    * A file's bytes. `PUT` uploads them (body: the bytes; `content-type`; the
    * file name in `x-file-name`, URI-encoded; `groupId` as a query parameter)
-   * and creates the `attachments` row; `GET` reads them back. The real API
-   * will hand out a signed upload URL instead; the row stays the same.
+   * and creates the `attachments` row; `GET` reads them back, or redirects
+   * to them in the file store. Where the API offers it, the bytes go to the
+   * file store directly instead (`uploads`); the row stays the same.
    */
   file: (id: string) => `/api/v1/files/${encodeURIComponent(id)}`,
   /**
@@ -2367,6 +2368,13 @@ export const apiPaths = {
    * `Range` request with the part asked for, so a video can be scrubbed.
    */
   mediaFile: (id: string) => `/api/v1/media/${encodeURIComponent(id)}`,
+  /**
+   * `POST` an `UploadDeclaration`: answers an `UploadTicket`, a direct upload
+   * to the file store, or `{ direct: null }` to use the `PUT` above.
+   */
+  uploads: '/api/v1/uploads',
+  /** `POST` the same declaration once the bytes are sent directly: 204 when its row is written. */
+  uploadConfirm: '/api/v1/uploads/confirm',
 } as const
 
 /**

@@ -163,6 +163,7 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
 | `migrate.mjs` + `apps/api/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
 | `upgrades.ts` | the only way stored rows are reshaped | same |
 | the export format (`transfer.ts`, `exportFormat`) | NDJSON: meta, rows, commands, sessions, files | the way data moves into the typed store |
+| `s3.ts` (`s3Place`, `presign`, `credentials`) and `files.ts` | files in S3 when `FILES_S3_*` is set, signed by hand; else bytes in Postgres ("Files") | credentials from a role through OIDC; a CDN in front |
 
 ## Migrations and rollback
 
@@ -896,6 +897,293 @@ or command to be read again: the feed's cursor has already moved past the change
 rule on the **web** project, by IP, on `/api/v1/*`, logged first, at ten times the address
 budgets above (Vercel's guidance), is the owner's to add.
 
+## Files
+
+Decided 2026-12-10 (C23.4). Files go to **AWS S3 in sa-east-1** (the owner, 2026-12-09), behind
+configuration: with no `FILES_S3_*` variables everything works as before, with the bytes in
+Postgres (`store_files`). Uploads go **straight from the browser to S3**, so the 4.5 MB request
+limit of a Vercel function no longer applies. Before this, a video or a 5 MB attachment could
+not be uploaded in production.
+
+### What there is
+
+Three kinds, each with its own checks in `@repo/mocks` (`backend.ts`):
+
+- `attachments`, under `/files`: 5 MB at most; jpeg, png, webp or pdf; a group's file.
+- `photos`, under `/photos`: 512 KB at most; webp or jpeg; a minor's photo is refused.
+- `mediaFiles`, under `/media`: images up to 8 MB, videos up to 250 MB.
+
+A file is read with `GET /api/v1/{files|photos|media}/{id}`. It needs a session, and with
+`READ_SCOPE=on` also `mayReadFile`. The answer is cached `private, max-age=31536000, immutable`,
+and media answers `Range`. The old upload is a `PUT` of the bytes to the same path. It stays
+(see "Version skew").
+
+### Signing: SigV4 by hand, not the AWS SDK
+
+`apps/api/src/s3.ts` signs with `node:crypto` in about 350 lines. It handles a presigned PUT and
+GET, and the header-signed HEAD, ranged GET, PUT and `DELETE ?tagging`. Why not the SDK:
+
+- **Bundle and cold start.** Measured on 2026-12-10: `@aws-sdk/client-s3` with
+  `@aws-sdk/s3-request-presigner` bundles to 599,287 bytes minified (177,814 gzip). Importing
+  it takes 70 to 124 ms, and the first signature 14 to 23 ms. The API is one function that
+  starts cold, so every cold start would pay that, uploads or not.
+- **Defaults to work around.** The SDK's presigner adds `x-amz-checksum-crc32` to a presigned
+  PUT by default, which breaks a browser's upload unless it is turned off. It also leaves
+  `content-type` unsigned unless told otherwise. Our design needs the type and the size signed.
+- **What we need is small**: four operations on one bucket.
+
+The signer is checked against two references, so it cannot drift on its own:
+
+- the AWS SigV4 test suite (botocore's copy): canonical request, string to sign and signature;
+- the SDK's own `S3RequestPresigner` and `SignatureV4`, which give identical signatures for the
+  same requests.
+
+This proof runs from a scratch folder (see "Proof"). The SDK is not a dependency.
+
+Credentials sit behind a seam, `credentials: () => Promise<S3Credentials>`. Static keys come
+from the environment today; a role through OIDC can replace them without changing a caller.
+
+### Uploading
+
+The object key is `objects/{id}`, where the id is the file's id. Ids are UUIDv7 made by the
+caller, so the three kinds never collide.
+
+1. **Ask for a ticket.** `POST /api/v1/uploads` takes an `UploadDeclaration`. That is a
+   discriminated union on `kind`:
+   - `file`: id, groupId, name, contentType, size;
+   - `photo`: id, playerId, contentType, size;
+   - `media`: id, owner, contentType, size.
+
+   The API runs `admitUpload`, which applies the same checks and order as the old `PUT` and
+   writes nothing. It answers `{direct: {method: 'PUT', url, headers}}`: a URL signed for
+   **15 minutes**. The signature covers the exact `content-length`, the `content-type`,
+   `if-none-match: *` (never overwrite), `x-amz-meta-uploader: <account's player>` and
+   `x-amz-tagging: pending=1`. Change any of them and S3 refuses the upload with 403. The ticket
+   counts as `uploads` in "Rate limits".
+2. **Send the bytes.** The browser PUTs the bytes to S3 with those headers. It uses XHR for
+   the progress bar (`apps/web/src/lib/data/direct-upload.ts`) and retries twice on a network
+   failure or a 5xx. A 412 means the object is already there, which counts as sent.
+3. **Confirm.** `POST /api/v1/uploads/confirm` takes the same declaration and counts as
+   `commands`. The API, in order:
+   - runs `admitUpload` again, because a membership may have changed meanwhile;
+   - sends a HEAD: the object must exist (404 `notFound` "did not arrive");
+   - checks the object's `uploader` is the actor (403 `forbidden`);
+   - checks its size and type equal the declaration (400 `invalid`);
+   - reads the first 16 bytes and checks them against the type's magic number: jpeg, png,
+     webp, pdf, webm, mp4 or quicktime (400 `invalid`);
+   - removes the `pending` tag;
+   - and only then calls `recordUpload`, which writes the row. Answering the same confirm
+     twice writes nothing new.
+
+   Because of that order, a failure anywhere can leave only an object without a row, and the
+   lifecycle rule removes it. It can never leave a row whose object will expire.
+4. **Orphans.** A lifecycle rule expires objects tagged `pending=1` after **1 day**: tickets
+   that were never sent, uploads that were never confirmed, and refused confirms.
+
+With S3 off, the ticket answers `{direct: null}` and counts nothing. The client
+(`@repo/api-client`, `put`) then sends the old `PUT`, and does the same on a 404 from an API too
+old to know `/uploads`. The mock (`@repo/mocks/http.ts`) always answers `{direct: null}`.
+
+**The old `PUT` with S3 on** (`putThrough`) runs the same checks, then writes the object
+server-side with the pending tag, then follows the same keep-then-row path. It still meets the
+4.5 MB limit, so only an old browser tab uses it.
+
+Not built: multipart or resumable uploads. A 250 MB video goes in one PUT, retried whole.
+
+### Reading
+
+The route and its checks do not change. Postgres is looked at first: a file whose bytes are
+still in `store_files` is served from there, as before. When the row exists and the bytes do
+not, the answer is a **302 to a presigned GET** (`redirectToStored`).
+
+- The URL's signing time is the start of the current UTC day and it lasts 2 days. Everyone
+  asking on the same day gets the same URL, so the browser's cache works.
+- The redirect itself is cached `private, max-age=<time left minus one hour>`.
+- The URL asks S3 to answer with `response-cache-control=private, max-age=31536000, immutable`,
+  the same as today.
+- S3 answers `Range` requests itself, so video seeking works.
+- The bucket stays private. Anyone holding a URL can read the file until it expires, which is
+  at most 2 days. Sharing a URL is the same kind of leak as sharing the bytes.
+
+No CDN for now. A private CloudFront distribution with signed cookies is the next step, if
+transfer costs or latency call for it.
+
+The poster share draws photos on a canvas with `crossOrigin='anonymous'`. The bucket's CORS
+therefore allows `GET` from the app's origins.
+
+### Bucket settings (the owner's; nothing here has been run)
+
+Bucket `app-fut-files` (any free name; it goes in `FILES_S3_BUCKET`), region `sa-east-1`:
+
+1. **Block all public access**: all four settings on.
+2. **Object ownership**: bucket owner enforced (ACLs off).
+3. **Default encryption**: SSE-S3 (AES256).
+4. **Versioning**: on. Add a lifecycle rule that expires noncurrent versions after 30 days.
+   This is the only backup of what is in S3, since the export does not carry S3 objects
+   (see "Moving").
+5. **Lifecycle**:
+   - expire current objects tagged `pending` = `1` after 1 day;
+   - abort incomplete multipart uploads after 1 day.
+6. **CORS**: the JSON below, with the production origin and any custom domain.
+
+```sh
+B=app-fut-files; R=sa-east-1
+aws s3api create-bucket --bucket $B --region $R --create-bucket-configuration LocationConstraint=$R
+aws s3api put-public-access-block --bucket $B --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-ownership-controls --bucket $B \
+  --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
+aws s3api put-bucket-encryption --bucket $B --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+aws s3api put-bucket-versioning --bucket $B --versioning-configuration Status=Enabled
+aws s3api put-bucket-lifecycle-configuration --bucket $B --lifecycle-configuration '{"Rules":[
+  {"ID":"pending","Status":"Enabled","Filter":{"Tag":{"Key":"pending","Value":"1"}},
+   "Expiration":{"Days":1}},
+  {"ID":"housekeeping","Status":"Enabled","Filter":{"Prefix":""},
+   "AbortIncompleteMultipartUpload":{"DaysAfterInitiation":1},
+   "NoncurrentVersionExpiration":{"NoncurrentDays":30}}]}'
+aws s3api put-bucket-cors --bucket $B --cors-configuration '{"CORSRules":[{
+  "AllowedOrigins":["https://app-fut-beta.vercel.app"],
+  "AllowedMethods":["PUT","GET","HEAD"],
+  "AllowedHeaders":["content-type","if-none-match","x-amz-meta-uploader","x-amz-tagging","range"],
+  "ExposeHeaders":["ETag","Content-Range","Accept-Ranges","Content-Length"],
+  "MaxAgeSeconds":3600}]}'
+```
+
+### IAM policy (least privilege)
+
+The API's user (or role) gets only the policy below.
+
+- It has **no `s3:DeleteObject`**: the API never deletes a file's bytes.
+- `s3:ListBucket` is there so a HEAD on a missing object answers 404 and not 403. The API
+  treats a 403 as a fault, not as a missing file. The grant is limited to the `objects/` prefix.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Objects",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:PutObjectTagging", "s3:DeleteObjectTagging"],
+      "Resource": "arn:aws:s3:::app-fut-files/objects/*"
+    },
+    {
+      "Sid": "MissingIs404",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::app-fut-files",
+      "Condition": { "StringLike": { "s3:prefix": "objects/*" } }
+    }
+  ]
+}
+```
+
+Presigned URLs carry the signer's rights, so the browser's PUT and GET are bound by this policy
+as well as by the signed headers.
+
+### Configuration
+
+The variables use their own names. Vercel reserves `AWS_*` names and would refuse them.
+
+| Variable | Meaning |
+| --- | --- |
+| `FILES_S3_BUCKET` | The bucket. It, the access key id and the secret key all set = S3 on. Any of them unset = bytes in Postgres, as before. |
+| `FILES_S3_REGION` | Unset = `sa-east-1`. |
+| `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` | The IAM user's key. These are secrets. |
+| `FILES_S3_SESSION_TOKEN` | Only for temporary credentials. |
+| `FILES_S3_ENDPOINT` | Another address, path-style, for the stand-in (`http://localhost:3399`). Ignored when `VERCEL_ENV=production`. |
+
+**When the file store fails** (a network error, a timeout, or a 5xx or 403 from S3), the request
+answers 503 `unavailable` and the request line has `error`. **Turning S3 off after files are in
+it** makes those files answer 404 until it is turned back on, so do not do that.
+
+### Moving the existing files
+
+The command is `node scripts/backend.mjs files copy|prune [--apply]`. It calls
+`POST /api/admin/files/move` 20 files at a time. Both modes are **dry runs** unless `--apply`
+is given, and print what they would do.
+
+- **`copy`** writes each `store_files` row's bytes to `objects/{id}`, with
+  `If-None-Match: *` (it never overwrites) and the uploader `moved`. It then reads the object
+  back (HEAD). Running it again says "already there". Reads are still served from Postgres,
+  so nothing changes for people.
+- **`prune`** deletes a `store_files` row only when the store holds an object of the same
+  size. After that, reads of that file go through the redirect.
+
+During the move, reads look in both stores: Postgres first, then S3. Each file is in one or
+both, and is never missing from both.
+
+**Export.** `transfer.ts` exports only `store_files`, so files already in S3 are not in an
+export. Their backup is the bucket's versioning. Taking a copy of the bucket nightly is the
+owner's to decide.
+
+### Version skew
+
+All changes are additions: two new paths, the `UploadDeclaration` and `UploadTicket` schemas,
+and nothing removed.
+
+- A **new web app with an old API** gets 404 on `/uploads` and falls back to the `PUT`.
+- An **old web app with a new API** keeps using the `PUT`. With S3 on, that goes through
+  `putThrough`.
+- `GET` answers either the bytes or a redirect, and a browser follows a redirect without being
+  told to.
+
+Nothing has to be released on its own.
+
+### Proof (2026-12-10, without AWS)
+
+**AWS was never contacted.** These were run:
+
+- **Signing.** 39 of 39 checks pass:
+  - 10 cases of the AWS SigV4 suite (canonical request, string to sign, signature). The
+    repeated-header case is skipped, since S3 requests never repeat a header.
+  - The SDK's `S3RequestPresigner` and `SignatureV4` give identical signatures for the
+    presigned PUT, the presigned GET (an encoded key with a response override), HEAD,
+    `DELETE ?tagging`, a ranged GET, and a PUT with a body.
+- **The whole flow** on `pnpm local`'s real API (PGlite) against
+  `apps/api/scripts/s3-stand-in.mjs`. The stand-in checks SigV4 by its own code, written apart
+  from `s3.ts`, so one checks the other.
+  - In the app: a 4.8 MB PDF through the expense sheet, and a photo through the media sheet.
+    Each went ticket, then PUT to the stand-in, then confirm, then the tag cleared and the file
+    read back through the redirect.
+  - Read back, the PDF's SHA-256 is identical.
+  - A 20 MB mp4 sent directly: PUT 200, PUT again 412, confirm 204 twice, a ranged read 206.
+  - Refused as they should be:
+    - by the store: a changed type, one byte more, no tag, another uploader, an expired URL;
+    - at confirm: nothing sent, random bytes declared as png, a size that differs, an object
+      left by another account;
+    - at the ticket: a 600 KB photo, a 260 MB video, an unknown group.
+  - The lifecycle call removed only objects that were still pending.
+  - The old `PUT` with S3 on stored in the stand-in.
+- **Fallback.** With no `FILES_S3_*`, the ticket answers `{direct: null}` and the app's
+  upload went through the old `PUT` as before.
+- **Move.** A dry `copy`, then `--apply` ("copied"), then `--apply` again ("already there").
+  Then `prune` dry, then `--apply`, after which the file is served by the redirect.
+- **Money and trust tests.** "photos sent straight to the file store": a minor's photo is
+  refused at the ticket and at confirm; outsiders are refused; a repeated confirm writes
+  nothing; another uploader is refused.
+
+**Not proven** until the owner's first run against the real bucket:
+
+- that real S3 enforces the signed headers and `If-None-Match` on a presigned PUT;
+- the real CORS, lifecycle, IAM, SSE and versioning;
+- the time a phone takes to upload over real networks.
+
+### For the owner to confirm
+
+- **Keys.** Static keys for an IAM user (simplest, and what is documented here), or a role
+  assumed through Vercel's OIDC (no long-lived secret; the seam is ready, the code is not).
+- **Read URLs live 2 days.** Shorter means fewer cache hits; longer means a leaked link works
+  for longer.
+- **Pending uploads expire after 1 day.**
+- **Versioning on**, with noncurrent versions kept for 30 days, and the cost that comes with it.
+- **The export no longer carries files that are in S3.**
+- **Files are not re-encoded, scanned or transcoded yet**, and posters are not made
+  (architecture.md section 10). Only the magic number is checked. Removing objects nothing
+  refers to is not built.
+- **No multipart uploads.** A 250 MB video on a weak connection may need several tries.
+
 ## Work packages
 
 All built; code comments cite them by number. 1 core wiring (the client of the real API),
@@ -937,6 +1225,8 @@ its own app (built before 7).
 | `FOUNDERS` | API | With `SIGN_UP=invite`: the player ids, comma-separated, that may create a group. Unset = nobody. |
 | `RATE_LIMITS` | API | `off` counts none of the kinds in "Rate limits" (OAuth's and sign-in's limits stay). Unset = on. Read per request. |
 | `RATE_LIMIT_COMMANDS`, `RATE_LIMIT_LISTS`, `RATE_LIMIT_FEED`, `RATE_LIMIT_UPLOADS`, `RATE_LIMIT_QUERIES`, `RATE_LIMIT_PAGES`, `RATE_LIMIT_MCP`, `RATE_LIMIT_CLAIMS` | API | One kind's budget a minute, `<per account>,<per address>` (`300,1200`). Unset or malformed = the default in "Rate limits". |
+| `FILES_S3_BUCKET`, `FILES_S3_REGION`, `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY`, `FILES_S3_SESSION_TOKEN` | API | The file store ("Files"). Bucket and both keys set = uploads go straight to S3 and files are read from there; any unset = bytes in Postgres. Region unset = `sa-east-1`. The secret key is a secret. |
+| `FILES_S3_ENDPOINT` | API | Another address for the file store, path-style: the stand-in (`scripts/s3-stand-in.mjs`). Ignored when `VERCEL_ENV=production`. |
 | `STORE_GUARD_TIMEOUT_MS` | API | How long a request waits for an instance's cache before answering 503 `unavailable` (`store.guardTimeout`). Unset = 15000. Time spent waiting for long work (a cold load, a sync, a move) does not count. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `SIMULATED_CHECKS` | API | `1` lets the checks the prototype only pretends to make pass as they do there: `verifyIdentity`, a payer confirming their own Pix to the pot, an invite's phone step (C23.6). Unset = refused with the code `simulated`, and an invite that asks for a phone asks for a signed-in account. Read per write. Never in production or previews; set it locally only to make such rows on purpose. |

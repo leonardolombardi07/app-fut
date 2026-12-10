@@ -247,24 +247,34 @@ export async function prepareMedia(file: File): Promise<PreparedMedia | MediaPro
   return 'type'
 }
 
-async function uploadFile(owner: MediaFileOwner, bytes: Blob, contentType: MediaFileType) {
+async function uploadFile(
+  owner: MediaFileOwner,
+  bytes: Blob,
+  contentType: MediaFileType,
+  progress?: (sent: number) => void,
+) {
   const id = MediaFileId.parse(newId())
   await ensureBackend()
   /*
    * Outside the write queue: a long video must not hold up every edit made
    * meanwhile. The command that uses the file waits for it anyway.
    */
-  await api.uploadMedia({ id, owner, contentType, bytes })
+  await api.uploadMedia({ id, owner, contentType, bytes, ...(progress ? { progress } : {}) })
   return id
 }
 
-/** Resolves to the source to put on the media, or `undefined`. */
+/**
+ * Resolves to the source to put on the media, or `undefined`. `progress`
+ * hears how much of the photo or video has gone (0 to 1), where the upload
+ * goes straight to the file store; the poster frame after it is small.
+ */
 export async function uploadMedia(
   owner: MediaFileOwner,
   prepared: PreparedMedia,
+  progress?: (sent: number) => void,
 ): Promise<MediaSource | undefined> {
   try {
-    const fileId = await uploadFile(owner, prepared.bytes, prepared.contentType)
+    const fileId = await uploadFile(owner, prepared.bytes, prepared.contentType, progress)
     const { width, height } = prepared
     if (prepared.kind === 'image') return { kind: 'image', fileId, width, height }
     const posterId = await uploadFile(owner, prepared.poster, 'image/jpeg')

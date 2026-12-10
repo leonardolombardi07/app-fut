@@ -222,6 +222,8 @@ export function harness(options: { simulatedChecks?: boolean } = {}) {
 
   return {
     db,
+    /** The handlers behind the paths that are not commands (uploads). */
+    backend,
     send,
     ok,
     refused,

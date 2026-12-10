@@ -1,5 +1,6 @@
+import { UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { harness, ids, people } from './fixture'
+import { harness, ids, people, type Harness, type Person } from './fixture'
 
 /*
  * Trust, run through the real handlers: what only a provider can check is
@@ -377,6 +378,70 @@ describe('minors', () => {
     world.ok('reviewPlayer', review('by-organizer', people.teen), 'admin')
     world.at(birthday)
     world.ok('reviewPlayer', review('of-adult-now', people.teen), 'member')
+  })
+})
+
+/*
+ * A direct upload (C23.4): the API asks `admitUpload` before it signs, and
+ * `recordUpload` writes the row once the file store holds the bytes. Both run
+ * the upload's own checks, so a minor's photo, or a stranger's photo of
+ * someone, is refused at either step and writes nothing.
+ */
+describe('photos sent straight to the file store', () => {
+  function photo(id: string, playerId: string) {
+    return UploadDeclaration.parse({
+      kind: 'photo',
+      id,
+      playerId,
+      contentType: 'image/webp',
+      size: 40_000,
+    })
+  }
+
+  function code(response: ReturnType<Harness['backend']['admitUpload']>): string {
+    return 'body' in response && 'error' in response.body ? response.body.error.code : ''
+  }
+
+  function refusedBoth(world: Harness, declared: UploadDeclaration, as: Person, expected: string) {
+    const before = world.snapshot()
+    expect(code(world.backend.admitUpload(declared, people[as]))).toBe(expected)
+    expect(code(world.backend.recordUpload(declared, people[as]))).toBe(expected)
+    expect(world.snapshot(), `a refused upload as ${as} wrote something`).toBe(before)
+  }
+
+  it("never take a minor's photo, by anyone, until the day they turn 18", () => {
+    const world = harness()
+    world.at(eve)
+    refusedBoth(world, photo('teen-1', people.teen), 'admin', 'invalid')
+    refusedBoth(world, photo('teen-2', people.teen), 'teen', 'invalid')
+    world.at(birthday)
+    expect(world.backend.admitUpload(photo('teen-3', people.teen), people.teen)).toEqual({
+      status: 204,
+    })
+    expect(world.backend.recordUpload(photo('teen-3', people.teen), people.teen)).toEqual({
+      status: 204,
+    })
+    expect(world.db.get('photos', 'teen-3')).toMatchObject({
+      playerId: people.teen,
+      size: 40_000,
+      uploadedBy: people.teen,
+    })
+  })
+
+  it('let only the person or an organizer picture them, and keep an id to its uploader', () => {
+    const world = harness()
+    refusedBoth(world, photo('of-member', people.member), 'outsider', 'forbidden')
+    refusedBoth(world, photo('of-member', people.member), 'dropIn', 'forbidden')
+    expect(world.backend.recordUpload(photo('of-member', people.member), people.admin)).toEqual({
+      status: 204,
+    })
+    /* The same upload confirmed again is one photo; someone else's id is not theirs to take. */
+    const kept = world.snapshot()
+    expect(world.backend.recordUpload(photo('of-member', people.member), people.admin)).toEqual({
+      status: 204,
+    })
+    expect(world.snapshot()).toBe(kept)
+    refusedBoth(world, photo('of-member', people.member), 'member', 'conflict')
   })
 })
 
