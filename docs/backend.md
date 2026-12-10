@@ -849,6 +849,8 @@ its own app (built before 7).
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
+| `VITE_SENTRY_DSN` | web build | The `app-fut-web` project's DSN: the browser's errors go to Sentry (`docs/operations.md`, "Errors to Sentry"). Unset = no SDK in the build and nothing sent. Read only by a production build on the real API; `pnpm dev` and `pnpm local` never report. Not a secret. |
+| `SENTRY_DSN` | API | The `app-fut-api` project's DSN: 5xx answers and the errors behind them go to Sentry. Unset = nothing loaded or sent. A development build (`pnpm local`) never reports. Not a secret. |
 | `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV`, `VERCEL` | builds and the API, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`); `VERCEL=1` lets `caller.ts` believe Vercel's `x-real-ip`. Off Vercel the commit comes from `git`. |
 
 `.env.example` at the root names every one, with the secrets and variables GitHub Actions needs.

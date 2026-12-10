@@ -183,7 +183,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
+| `event` | `http.request`; `http.unobserved` (`error`) for an error no handler caught (a module that failed to load; Hono's route pattern, no other fields); `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
 | `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/api/account/landing` (what `/entrar/pronto` passes on), `/api/account/sign-out` (`/sair`); anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
@@ -582,14 +582,61 @@ has migrated it, `APP_URL=<API address> node scripts/backend.mjs setup` (which i
 starts it on `typed`), then `import` a file or `person <first> [last]` for the first organizer,
 which prints their claim link.
 
+## Errors to Sentry
+
+Organization `app-fut` (data in the US), projects `app-fut-web` and `app-fut-api`. Errors only:
+no tracing, no session replay, no logs, no profiling, no feedback widget. `store_events` stays
+the copy that outlives the vendor's plan; Sentry is where an error is noticed and grouped.
+
+- **Off unless its DSN is set**, with no error: `VITE_SENTRY_DSN` in the web project (build
+  time: a change needs a new build) and `SENTRY_DSN` in the API project. A DSN is not a secret.
+  The prototype (`pnpm dev`), `pnpm local` (a dev server and a development build of the API)
+  and a build without the DSN report nothing: without it the web build holds no SDK at all.
+- **Browser** (`lib/telemetry/sentry.ts`): what `report` in `lib/telemetry/reporter.ts` keeps
+  (uncaught errors, unhandled rejections, what the error boundaries catch), each error once per
+  page load and at most 20, except a screen's data that could not be loaded (`DataLoadFailed`,
+  a network's story). The SDK is loaded only after the first error, never in the first script.
+- **API** (`apps/api/src/report.ts`, `sentry.ts`): every answer of 500 or more, and a failure
+  answered inside a 200 (an MCP tool's), from `observe`; never a 4xx, never 503 `behind` (the
+  window between "migrate" and "deploy") or `noSignIn` (a way in not configured). An error that
+  escapes `observe` (a handler's module that failed to load) is answered 500 by `app.onError`
+  in `src/app.ts`, written as an `http.unobserved` line and sent with Hono's route pattern
+  (`/api/v1/*`). The same failure on the same route is sent once a minute per instance. The
+  SDK is loaded at the first failure; the send is never awaited by the request and gives up
+  after 5 s; on Vercel the function is kept alive for it (`waitUntil`, `src/vercel.ts`). A
+  failure outside a request (a crash on start) is not sent.
+- **An event carries**: the error's type, message and stack (frames: file, function, line,
+  column; no source lines, no variables); level, time, event id; `release` (the commit, 12
+  characters) and `environment` (the API: `VERCEL_ENV`; the browser: `production` on
+  `VITE_SITE_URL`'s host, else `preview`); the SDK's name and version. Tags, browser: `route`
+  (the router's pattern), `source` (`error`, `rejection`, `boundary`), `clientId` (the page's
+  id) and `lastRequestId`; API: `requestId`, `method`, `route` (the pattern of the request
+  line), `status`, `outcome`, `region`, `deployment`. From a request id, `backend.mjs find`
+  gives the line, and the person's id is there, not in Sentry.
+- **Never in an event**: an address as visited (frames in the page itself say `{page}`), a
+  body, a cookie, a header, the person's id, breadcrumbs, local variables, source lines.
+  `infer_ip` is `never`. An error's message is scrubbed of a link's query and fragment, an
+  invite's code (`/i/{inviteId}`), email addresses (`{email}`) and runs of eight or more digits
+  (`{number}`: phones, documents, addresses); what else a message holds is what the code (or
+  Postgres) wrote in it, so a message must never be built from what a person typed. The
+  browser's own request to Sentry still carries its user agent and the page's origin, as any
+  request does.
+- **Ad blockers** drop many browsers' events: the browser's errors are complete only in
+  `store_events`.
+- **Source maps are not uploaded**: browser stacks point into minified files. Uploading them
+  needs a Sentry auth token in the build (`SENTRY_AUTH_TOKEN`, Sentry's Vite plugin or
+  `sentry-cli sourcemaps upload` after `vite build`, with `release` = the commit), and the maps
+  kept off the public site.
+
 ## Plugging in a vendor
 
-No vendor is chosen. Each plugs in at one place: a log sink as a Vercel log drain (the lines
-are JSON with stable field names); server errors at `keepIfFailed` in `apps/api/src/observe.ts`
-(keep `store_events` as the copy that outlives the vendor's plan); browser errors at `report`
-in `lib/telemetry/reporter.ts`; traces at `observe`, `timed` in `apps/api/src/sql.ts` and the
-forward (the trace id already comes from `traceparent`); uptime at `/api/health`. Session
-replay masks every input, and never runs on screens with money or minors without review.
+Each plugs in at one place: a log sink as a Vercel log drain (the lines are JSON with stable
+field names); server errors at `observe` in `apps/api/src/observe.ts` (Sentry is there,
+`report.ts`; keep `store_events` as the copy that outlives the vendor's plan); browser errors at
+`report` in `lib/telemetry/reporter.ts` (Sentry is there); traces at `observe`, `timed` in
+`apps/api/src/sql.ts` and the forward (the trace id already comes from `traceparent`); uptime at
+`/api/health`. Session replay masks every input, and never runs on screens with money or minors
+without review.
 
 ## Limits worth knowing
 
@@ -715,3 +762,8 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
 2. Neon stays on Free for the beta (6 hours of history; Launch keeps up to 7 days).
 3. Later, not now: **an uptime check** on `<site>/api/health` (status code): it passes through
    both apps.
+4. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
+   `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the
+   `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each
+   Sentry project, Settings, Security and Privacy: "Prevent Storing of IP Addresses" on, and
+   "Data Scrubber" on.

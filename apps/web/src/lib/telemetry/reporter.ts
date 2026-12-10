@@ -1,6 +1,7 @@
 import { buildCommit } from '@/lib/build'
 import { currentClientId, lastRequestId } from '@/lib/data/real-api'
 import type { Caught } from './index'
+import type * as Sentry from './sentry'
 
 /*
  * Nothing here may throw or report itself: a failed send is dropped, and every
@@ -88,6 +89,32 @@ function flush(leaving: boolean): void {
   }
 }
 
+/*
+ * Sentry gets what we keep ourselves, each error once per page load. Only a
+ * production build with a DSN loads it (`pnpm dev` and `pnpm local` are dev
+ * servers), and only after something failed. A screen's data that could not
+ * be loaded is a network's story, not a bug: it stays ours.
+ */
+const sentryDsn: unknown = import.meta.env.PROD ? import.meta.env.VITE_SENTRY_DSN : undefined
+let sentry: Promise<typeof Sentry> | undefined
+
+function toSentry(caught: Caught, entry: ErrorReport): void {
+  if (typeof sentryDsn !== 'string' || sentryDsn === '' || entry.name === 'DataLoadFailed') return
+  sentry ??= import('./sentry')
+  sentry.then(
+    (module) => {
+      module.capture(sentryDsn, {
+        error: caught.error,
+        source: caught.source,
+        route: entry.route,
+        lastRequestId: entry.lastRequestId,
+        clientId: currentClientId(),
+      })
+    },
+    () => undefined,
+  )
+}
+
 function later(): void {
   timer ??= setTimeout(() => {
     flush(false)
@@ -123,6 +150,7 @@ export function report(caught: Caught): void {
     seen.set(key, entry)
     queue.push(entry)
     later()
+    toSentry(caught, entry)
   } catch {
     /* Reporting must never become the error. */
   }

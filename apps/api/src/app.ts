@@ -1,5 +1,8 @@
 import { Hono } from 'hono'
+import { routePath } from 'hono/route'
 import { withCaller } from './caller'
+import { describeError, writeLine } from './context'
+import { reportFailure } from './report'
 
 /*
  * The API: one Hono app, a `fetch` handler, served under `/api` itself so
@@ -67,6 +70,33 @@ app.on(
   '/api/mcp',
   serve(async () => (await import('./mcp')).handleMcp),
 )
+/*
+ * What escapes `observe`: a handler's module that failed to load (a broken
+ * deploy). The route is Hono's pattern (`/api/v1/*`), never the address.
+ */
+app.onError((error, c) => {
+  const requestId = crypto.randomUUID()
+  const route = routePath(c)
+  const described = describeError(error)
+  writeLine({
+    level: 'error',
+    event: 'http.unobserved',
+    requestId,
+    method: c.req.method,
+    route,
+    status: 500,
+    error: described,
+  })
+  reportFailure({
+    requestId,
+    method: c.req.method,
+    route,
+    status: 500,
+    outcome: 'error',
+    error: described,
+  })
+  return c.json({ failed: true }, 500, { 'cache-control': 'no-store' })
+})
 /* OAuth for agents: the metadata a connector discovers, at the origin's root (`oauth-http.ts`). */
 app.get(
   '/.well-known/*',

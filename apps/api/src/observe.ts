@@ -9,8 +9,9 @@ import {
   type Caller,
   type RequestContext,
 } from './context'
-import { buildCommit } from './build'
+import { deployment } from './build'
 import { recordEvent } from './events'
+import { reportFailure } from './report'
 
 /*
  * Every request to the server's own routes goes through `observe`. Its stdout
@@ -129,24 +130,6 @@ export function routePattern(pathname: string): string {
   return ':other'
 }
 
-/** `local` off Vercel. */
-export function deployment(): {
-  commit: string
-  deployment: string | undefined
-  region: string | undefined
-  environment: string
-} {
-  const env = process.env
-  /* Set but empty for a deployment made from a build on another machine: then the build knows. */
-  const vercelCommit = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12)
-  return {
-    commit: vercelCommit === undefined || vercelCommit === '' ? buildCommit : vercelCommit,
-    deployment: env.VERCEL_DEPLOYMENT_ID,
-    region: env.VERCEL_REGION,
-    environment: env.VERCEL_ENV ?? 'local',
-  }
-}
-
 function levelOf(status: number): 'info' | 'warn' | 'error' {
   if (status >= 500) return 'error'
   return status >= 400 ? 'warn' : 'info'
@@ -226,6 +209,22 @@ export async function observe(
     const { status } = response
     await keepIfFailed(context, status)
     const { facts } = context
+    /*
+     * To Sentry: a server failure, never a refusal (4xx is normal). Not a
+     * failure either: `behind`, the window between "migrate" and "deploy" of a
+     * release, and `noSignIn`, a way in this deployment does not offer.
+     */
+    const failed = status >= 500 || facts.outcome === 'error'
+    if (failed && facts.outcome !== 'behind' && facts.outcome !== 'noSignIn') {
+      reportFailure({
+        requestId: context.requestId,
+        method: context.method,
+        route: context.route,
+        status,
+        outcome: facts.outcome ?? 'error',
+        error: facts.error === undefined ? undefined : describeError(facts.error),
+      })
+    }
     const total = elapsed(context)
     writeLine({
       /* A failure answered inside a 200 (an MCP tool's) is still a failure. */
