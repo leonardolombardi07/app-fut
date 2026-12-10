@@ -73,7 +73,25 @@ To do, decided by the owner on 2026-12-09:
 - [ ] **Its own domain**: the move changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. Do it once, at the launch, with a sending domain for email.
 - [ ] Neon's paid plan (history beyond 6 hours).
 - [ ] The legal consultation, a terms page, LGPD erasure.
-- [ ] Before a second group or open sign-up: **how the app loads data**, one plan for three questions (lists by scope or page instead of whole, where projections run, and the real-time vendor in place of the 1.5 second poll). It gets a session of its own, from the brief in [design/data-loading.md](design/data-loading.md). The vendor waits for that plan (decided 2026-12-09): what a signal names depends on how lists are cut.
+- [ ] Before a second group or open sign-up: **how the app loads data**. Planned on 2026-12-09 in [design/data-loading.md](design/data-loading.md) (its section 1 lists every decision and who made it; architecture.md section 9); nothing of it is built. Rows are read by subject (a group's core, one day, one championship) instead of 39 whole lists; history and anything across groups is served by the API as named queries; a signal is a subject and its version; the app keeps its last data on the device and the match day works offline, through the API alone. Fifteen steps, in this order:
+  - [ ] 1. The baseline measurements; the poll's session lookup cached and its errors backed off (nothing a person sees; no contract change: can start now).
+  - [ ] Before step 4, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id).
+  - [ ] 2. The client proof (after moving TanStack DB to its latest release candidate): a throwaway branch against the mock (the subject adapter, optimistic transactions, device storage, the outbox after a restart), not merged; it confirms or corrects the plan's wire shapes before the contract is touched.
+  - [ ] 3. The poll's pace: 1.5 s on a day's or a championship's screens, 15 s elsewhere.
+  - [ ] 4. Subjects and a version per subject on the server (a migration: watched alone).
+  - [ ] 5. The read API: subject snapshots, the "since" read, history pages, a command's answer naming what it wrote, rate limits (contract queue, after C20.7).
+  - [ ] 6. History as named queries, with `ETag`s (contract queue).
+  - [ ] 7. Screens move to served history, one area per pull request.
+  - [ ] 8. The write path: optimistic transactions and one ordered outbox, in place of rows written as confirmed and the read barrier.
+  - [ ] 9. The collections are cut to subjects; signals by subject and version through the poll; the match day proven on two devices.
+  - [ ] 10. The signal vendor: AWS AppSync Events and Azure Web PubSub tried behind the port, one chosen.
+  - [ ] 11. Kept on the device: the app opens on its last data.
+  - [ ] 12. The app starts offline: a service worker for the shell and an opened day's code, messages and photos.
+  - [ ] 13. The offline day: the durable outbox, proven offline on phones (PowerSync only if that proof fails).
+  - [ ] 14. The old whole lists refused, then removed, with the flag that leads back to them (contract queue).
+  - [ ] 15. Writes load per scope, with the handlers' move out of `@repo/mocks`: before a tenth group or a cold start over 5 s.
+  Steps 1 to 9 are what a second group needs; 10 what open sign-up needs.
+  Confirmed by the owner on 2026-12-09 (the plan's decisions 19 to 21): a server flag that leads back to whole lists until step 14; contract tests back for the new reads only; no encryption of what a browser keeps.
 
 ### Built on local `main` and the `staging` branch, not released
 
@@ -110,7 +128,7 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 
 - Bot protection on asking for a sign-in link; children's accounts with a parent's consent and guardian links.
 - A person's approval per sensitive agent action (elicitation); the OAuth decisions listed for the owner in [backend.md](backend.md), "Status".
-- Field-level read rules (architecture.md section 10) and loading per scope instead of every row per instance; the decisions under backend.md, "Typed store", "For the owner to confirm" (among them, `search` cuts its list before sorting it).
+- Field-level read rules (architecture.md section 10; the first ones are C20.7). Loading per scope instead of every row per instance is now planned in two steps ([design/data-loading.md](design/data-loading.md), section 6). The decisions under backend.md, "Typed store", "For the owner to confirm" (among them, `search` cuts its list before sorting it).
 - A worker (queue, scheduled jobs, the OAuth sweep), and with it the move from Vercel functions to containers.
 - An address for a group's weekly pelada (today each day needs its own).
 - The first script grew by about 1.2 KB gzip with sign-in.
@@ -118,6 +136,7 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 ### Tests (before they are needed again)
 
 - [ ] **Bring the tests back.** Restore the Playwright suite (flows, route walk, accessibility, catalog visual baselines in four themes) from git history up to commit `1ef24ab` plus the local branch `parked/e2e-browser-test-edits`; put the Vitest unit and contract tests (`packages/*/src/*.test.ts`) back into lint, type-check and CI and bring them up to date (they still name removed commands such as `setGroupDefaults`); add Linux visual baselines so CI compares screenshots. The black-box HTTP contract suite is parked and stale too.
+  - The path-count test that the client's generate script runs (`@repo/api-client`) expects 200 paths and finds 220 (2026-12-09, after the named queries): fix the number once when the tests return.
 
 ### Not built (product)
 
@@ -136,7 +155,6 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 - Page metadata per entity (titles are per screen, a championship's public page aside); signed-in screens get their title only after hydration.
 - Semantic spacing and type scales in tokens; final licensed display typefaces.
 
-  - The path-count test that the client's generate script runs (`@repo/api-client`) expects 200 paths and finds 220 (2026-12-09, after the named queries): fix the number once when the tests return.
 ### Seen and left open (screens)
 
 - A championship game started with no date keeps none: lists and the schedule still show it undated or postponed (stats count it by its start). Dating it at the start needs `startMatch` to set `scheduledAt` in the handler, as `planMatches` refuses a date outside the championship's dates.
@@ -162,9 +180,9 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 
 ## 3. Architecture decisions still open
 
-- **Offline scope of the session day**: local-first with PowerSync is the intent (architecture.md section 9); the app is online-only with a 20-second lost-connection failure.
-- **Real-time vendor** (the client polls the change feed), **file storage provider**, **Postgres queue library**, **infrastructure-as-code tool** (section 17).
-- **Where projections run**: clients project from raw rows today; whether the API serves projections, and with what caching, is not decided.
+- **Offline scope of the session day**: decided 2026-12-09 as local-first through the API alone (persisted collections, a durable outbox, a version per subject), with PowerSync as the named fallback (architecture.md section 9); not built or proven, and the app is online-only with a 20-second lost-connection failure.
+- **Real-time vendor**: AWS AppSync Events or Azure Web PubSub, chosen by trial at the signals step ([design/data-loading.md](design/data-loading.md), section 7); the client polls the change feed until then. **Postgres queue library**, **infrastructure-as-code tool** (section 17).
+- **Where projections run**: decided 2026-12-09 (section 9): a live day and a championship in the browser, history and anything across groups in the API on request, remembered by a version per subject, the reader's rules applied on every request; no stored tables. Not built: clients project from raw rows today.
 - **Server-side jobs**: which of fixtures due after a championship command, `finishedAt` stamping, vote closing, booking and court give-back on cancel and notices stay in the command's transaction and which move to the worker.
 - **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), which the API runs: move it into `@repo/domain` beside the contract, or restate it in the API.
 

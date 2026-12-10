@@ -1,0 +1,380 @@
+# How the app loads data: the plan
+
+Planned on 2026-12-09 from the brief this file held before and [../research/audit-2026-12-09.md](../research/audit-2026-12-09.md) items 4 and 8. The owner answered questions A to E, then delegated the rest ("the best stack and the best experience, never what is convenient; the hard path if needed"). Section 1 says who decided what. `docs/architecture.md` sections 5, 9, 10, 17 and 19 carry the outcome; where they differ from this file, architecture.md wins.
+
+Needed before a second group or open sign-up. Nothing here is built. Scoped reads with the first field-level rules (C20.7) are planned apart and come first; this plan builds on them.
+
+## 1. The decisions and the stack, for review
+
+"Owner": answered by the owner in the session. "Session": decided by the planning session under the owner's delegation, open to a veto. "Changed": differs from what the owner answered, with the reason.
+
+| # | Decision | Choice | Why | Who | Proven? |
+|---|---|---|---|---|---|
+| 1 | How rows are sorted | By subject (what a screen opens): a group's core, one day, one championship, a group's history, the directory, a person | Match events are live tonight and history every other night; a resource has no single cut | Owner | Design only |
+| 2 | Ways to read | Three: a subject's snapshot, a page of history, a named query | Raw rows only where the browser must compute at once; small answers everywhere else | Owner | Design only |
+| 3 | A subject's first read | **One request for the whole subject at one version** (`/api/v1/subjects`), not one list per resource | One round trip on a phone, and nine lists read at nine moments can disagree | **Changed** (owner agreed to "the list endpoint with a scope") | To prove (step 2) |
+| 4 | Where projections run | A live or opened day and a championship in the browser; everything over history or across groups in the API, on request | Instant taps need raw rows; history and other groups' rows must not travel | Owner | The split exists in code today |
+| 5 | Remembering served answers | The reader-free result is remembered until the history version moves; the reader's rules run on every request; the browser revalidates with an `ETag` | A cache keyed on version alone would hand an organizer's answer to a member | Session | Design only |
+| 6 | Stored projection tables | Rejected, reopened by name only past 300 ms cold at real volume | "Never stored" (architecture.md section 5) holds; no worker exists | Owner | - |
+| 7 | The rating | Split: the API serves results and the peer mean and count, the browser finishes with the live overall | A live attribute edit must move the rating at once; raw peer scores may not travel | Owner (split), Session (mean and count) | Design only |
+| 8 | A signal | A subject and its version, nothing else; the browser asks the API what changed since | Reconnect, tab return and a returning visit are one question; nothing passes through the vendor | Owner | Design only |
+| 9 | Signal vendor | Chosen by a one-day trial of two behind the `signals` port: AWS AppSync Events first, Azure Web PubSub the runner-up (section 7) | In Sao Paulo, tokens our API signs alone, no SDK to carry, and the lowest cost at every size | Owner (a trial of two); **Changed**: Azure replaces Pusher, whose tokens need a call per channel and native modules on React Native | To prove (step 10) |
+| 10 | The poll | Kept for good as the fallback; fast only on a day's or a championship's screens until the vendor is in | The database was awake 7.9 of its first 38.6 hours | Owner | Measured need |
+| 11 | Server memory | Reads leave the in-memory copy with the cut; writes when the handlers move | The new reads are SQL by subject anyway; handlers do not yet say what they read | Owner | Design only |
+| 12 | Client store | TanStack DB stays, with a **collection adapter of our own** on its documented sync interface, fed by subject snapshots | Live queries over local rows, optimistic state and device storage in one library shared with the native app; no other library offers all three on our own API | Session | To prove (step 2) |
+| 13 | The write path | **The library's optimistic transactions and one ordered outbox**, replacing rows written as if confirmed and the read barrier | Kept on a device, a row the server never got must not look confirmed; a re-read must not erase a tap | Session (**changes** architecture.md section 9's wording) | To prove (step 2) |
+| 14 | Kept on the device | The core and opened subjects, per account, in SQLite; the app opens on its last data | Opening must not wait for the network | Session | To prove (step 2) |
+| 15 | The offline match day | Through the API alone: device storage, the durable outbox, the "since" read. No sync engine | The only option with read rules in one place, nothing irreversible on Neon, a database that sleeps, and Sao Paulo today (section 9) | Session (**changes** the PowerSync intent; the owner agreed on 2026-12-09) | To prove (steps 2, 12 and 13) |
+| 16 | An early proof | A throwaway branch proves decisions 3, 12, 13 and 14 against the mock **before** the contract is touched | The wire shapes must come from a client that ran, not from a guess | Session | - |
+| 17 | The order | Fifteen steps (section 11); the first changes nothing a person sees | The API only adds between releases; one writer at a time on the contract | Session | - |
+| 18 | Starting with no connection | A service worker caches the app's shell and an opened day's code, messages and photos | Rows on the device are useless if a reload shows the browser's error page | Session (found on review) | To prove (step 12) |
+| 19 | A way back | Until the old lists are removed, a server flag sends every client back to whole lists and resource signals | Steps 8 and 9 rewrite the write path on real people's data | Session; confirmed by the owner on 2026-12-09 | - |
+| 20 | Tests for the new reads | The contract tests return for the subjects endpoint, history pages and new named queries only: who may read what | A wrong reader rule there is a leak; the no-tests rule (`AGENTS.md`) otherwise stands | Session; confirmed by the owner on 2026-12-09 (**changes a standing rule**: `AGENTS.md` is edited with step 5) | - |
+| 21 | Encryption of what a device keeps | None on the web; sign-out and a lost membership remove it | The browser offers no key store that survives the threat (a person holding the unlocked phone) | Session; confirmed by the owner on 2026-12-09 | - |
+| 22 | TanStack DB version | The proof (step 2) first moves the pin from rc.1.5 to the latest release candidate | The storage and outbox packages are released against the newer one; proving on an old pin proves little | Owner, 2026-12-09 | - |
+| 23 | Ids | New entity ids become time-ordered (UUID version 7), under the conditions below the stack table | Compact indexes and a stable creation order for ties; makes architecture.md section 5 true | Owner, 2026-12-09, after an evaluation | - |
+
+The stack this ends with:
+
+| Layer | Choice | Status |
+|---|---|---|
+| Client store | TanStack DB (release candidate), our subject adapter, live queries | In use today with whole lists |
+| Device storage | TanStack DB's SQLite persistence: OPFS in the browser, `expo-sqlite` in the native app; memory alone where the browser has none | Shipped by the library; not installed or tried here |
+| App offline | A service worker for the shell and an opened day's code and photos | Not in the repo today |
+| Writes | TanStack DB optimistic transactions; `@tanstack/offline-transactions` as the durable outbox, or our own behind the same interface if the proof says so | Shipped by the library; not installed or tried here |
+| Read API | Hono, Postgres on Neon: subject snapshots, "since" reads, history pages, named queries with `ETag` | Named queries exist; the rest is new |
+| Projections | `@repo/domain`, the same functions in the browser, the API and the mock | In use |
+| Signals | AWS AppSync Events (first choice, by trial) behind the `signals` port; the poll as fallback | Poll only today |
+| Sync engine | None. Neon Realtime is the one to look at again (section 9) | - |
+
+Time-ordered ids (decision 23), evaluated in code on 2026-12-09:
+
+- **Safe to switch**: every id is an opaque string to the contract (`z.string().min(1)`, `packages/domain/src/ids.ts`) and to the store (a `text` key), so old random ids, the imported group's ids and new ones mix freely. No migration. The few sorts that end in `a.id.localeCompare(b.id)` only break ties, which then fall in creation order.
+- **One thing breaks, and must be fixed in the same change**: an invite's id is `newId().slice(0, 8)` (`apps/web/src/lib/data/commands.ts`). The first eight characters of a version 7 id are the clock, the same for about a minute: two invites would collide and the link would be guessable. An invite's code gets its own random generator. Any id that is also a secret stays random.
+- **What switches**: entity ids made in the browser (`newId`, `apps/web/src/lib/data/clock.ts`) and those the API mints (`typed-store.ts`, `store.ts`), through one small generator in `@repo/domain` that is handed the time and the random bytes, so the package stays pure. **What stays random**: command ids, request ids, a page's client id, invite codes.
+- **What it must never be used for**: order between devices. A phone's clock can be wrong and an offline goal keeps the id it was given, so history pages still page on the row's own date (section 4) and the order of a match's events stays the event's own time and sequence.
+- **What it gives away**: an id says when its row was made, to anyone who sees it (a player's id on a public championship page says about when they joined). Accepted: the same pages already show dates.
+- A change of its own, before step 4; it touches no contract.
+
+## 2. What was found
+
+Read from code:
+
+| Fact | Where |
+|---|---|
+| Every page, public ones included, preloads all 39 lists whole; nothing is kept between visits | `apps/web/src/lib/data/warm.ts`, `ready.ts`, `data-gate.tsx` |
+| Waiting for data (`useReady`), the read barrier and the refresh after a command are keyed by resource name | `ready.ts`, `write-queue.ts`, `send.ts` |
+| An optimistic row is written into the collection as if the server had confirmed it (`utils.writeInsert`, `writeUpsert`); the read barrier exists so a re-read does not erase it | `match-log.ts`, `commands.ts`, `write-queue.ts` |
+| `useGroupInsights` reads a group's whole finished history (10 resources) and feeds the group home, statistics, the player profile, championship overviews and the whole pelada day; it leaves the live match out on purpose | `insights.ts` |
+| 16 hooks read a whole list across groups (`useMatches`, `useAllSessions`, `usePlayers`, `useGroups`, ...); the shell reads every session and the group's ledger on every screen; commands scan whole lists too (`eventsOf` in `match-log.ts`) | `queries.ts`, `routes/app/-shared/my-groups.ts` |
+| The server gives every row a scope (`g:`, `k:`, `s:`, `p:`, `v:`, `c:`), a `version` and a `gone` mark, and records per write the keys and scopes it changed (`store_changes`); the feed answers resource names only | `apps/api/src/typed-schema.ts`, `typed-store.ts`, `store.ts` |
+| The 12 named queries, the lists and "who may read" all run over each instance's in-memory copy of every row | `packages/mocks/src/queries.ts`, `apps/api/src/scope.ts` |
+| A rating combines the overall (attributes, edited live), results (history) and peer scores (one per reviewer, raw) | `packages/domain/src/rating.ts`, `review.ts` |
+| TanStack DB's sync interface (`begin`, `write`, `commit`, `markReady`, `loadSubset`, `unloadSubset`, a `snapshot` transaction) is in the installed version | `@tanstack/db` 1.0.0-rc.1.5, `types.d.ts` |
+
+Measured in production (read-only SQL, 2026-12-09):
+
+| What | Number |
+|---|---|
+| All 39 lists | about 224 KB of JSON; 21 are empty (no ledger, reviews or media rows yet) |
+| Largest | match events 123 rows (41 KB), attribute changes 63 (40 KB), memberships 56 (35 KB), attendances 113 (25 KB) |
+| One pelada as logged today | 11 to 20 events, 14 to 20 attendances, 1 to 8 matches: about 45 rows, 10 to 15 KB |
+| Database awake | 7.9 of its first 38.6 hours |
+
+By arithmetic, not measured: a weekly group adds 0.6 to 1 MB and 2,500 to 4,000 rows a year once the caixa, reviews and media are used; 100 groups for a year is about 100 MB of raw rows, 1,000 about 1 GB, held by every API instance and loaded on every cold start. One visible tab makes 2,400 polls an hour, two function calls each. So the first things to break are the server's memory and cold start, a change re-downloading a whole list, and the screens that cross groups; a member's own download breaks later.
+
+Release status (each product's own pages, 2026-12-09): TanStack DB is a release candidate (latest 1.0.0-rc.1.7; the repo pins rc.1.5), with no stable 1.0. Loading by the query asked, paged live queries, SQLite persistence (browser, Expo, React Native) and `@tanstack/offline-transactions` (1.2.1) are shipped. None of the last three is installed here: what is said of them below comes from their docs and is **to prove**.
+
+Not measured: download and first-screen time on a phone; database time per poll. Step 1 takes them.
+
+## 3. Subjects
+
+Rows are sorted by **subject**, the thing a screen opens.
+
+| Subject | Key | Rows | Size |
+|---|---|---|---|
+| Group core | `core:<group>` | the group, memberships, invites, groupInvitations, ties (with `ties.view`), pools, series, vouches, the competitions' rows, the sessions not yet finished | Bounded by the roster |
+| One day | `day:<session>` | its session, attendances, teams, nextMatches, teamDrafts, matches, matchEvents, tallies, polls, its media rows | Bounded by one evening |
+| One championship | `cup:<competition>` | its competition, matches, matchEvents, rulings, competitionLog, noticesSeen, competitionPolls, teamDrafts, its media rows | Bounded by its games |
+| Group history | `history:<group>`, paged per resource | past sessions, ledger, attachments, attributeChanges, reviews, overrides, media, mediaNotes, mediaFiles | Grows without end |
+| Directory | named queries | venues, venueChanges, clubs, venueMedia, bookings, openCalls, availabilities | Grows with the country |
+| A person | `me` | the reader's own player row, their memberships, invitations and availabilities | Crosses groups |
+
+Rules:
+
+- **A subject is a key added beside a row's stored scope, not a new scope.** The stored scope (`g:<group>`, `k:` for an open championship, `p:`, `v:`, `c:`) keeps deciding who may read, which lock a write takes and who hears of it (`scope.ts`, docs/backend.md "Locks"). The subject says which rows travel together.
+- **A row may sit in two subjects**: a session's own row is in its day and in the core or the history; a championship's row is in the core and in its own subject. A write to it moves both versions.
+- **Past sessions and the ledger are history.** A balance needs the whole ledger, and nobody needs the raw rows to see a balance.
+- **Reviews and ties** never travel raw to anyone but organizers (C20.7's field rules).
+- **A row belongs to a subject by its own fields only** (its group, session, championship or player), so one write moves a known, small set of versions and "since" sees every change.
+- **Rows a subject only names travel beside it, not in it**: the people and photos its rows name, and the venues, bookings and calls a group or a day names (the day's places and the group's usual days compute from venue rows). Each stored row keeps the sequence number of its last write; a snapshot carries the named rows the reader may see, cut by the field rules, and a "since" answer carries those written after `since` or named for the first time by a changed row. A person editing their name therefore moves no day's version, yet every open subject that names them picks the change up at its next read.
+- **Nothing in a subject slides with time.** The core holds the sessions not yet finished; "the latest finished days" on the home and what the shell shows of a person's other groups (name, picture, next session) are named queries (`groupFacts`, `myGroups`).
+- **The directory has no subject**: a venue page, the agenda, Descobrir and the calls are named queries, paged, since nobody holds the country's venues.
+
+Who may open a subject (architecture.md section 10, applied in `scope.ts`):
+
+| Reader | Core | Day | Championship |
+|---|---|---|---|
+| A member of the group | Yes, by role and field rules | Yes | Yes |
+| An outsider playing that session (a hired keeper, someone from a call) | No | Reduced: its overview, matches and plain team lists; no attributes, ratings or other sessions. Signals reach them on a channel of that day alone, named in their token | - |
+| A signed-in person, not a member, on an open championship (`k:`) | - | - | What its public page shows, kept fresh by the poll (no channel) |
+| A visitor, or the holder of an invite link | No subject: the named queries `championship`, `sessionAt` and the invite page's query | | |
+
+A subject a person may no longer open answers as a missing one, and the browser drops its rows.
+
+## 4. Reads
+
+### A subject's snapshot and what changed since
+
+```
+POST /api/v1/subjects
+  { "subjects": [ { "key": "core:G" },
+                  { "key": "day:S", "since": 1841, "access": "a3f9" } ] }
+
+200 [ { "key": "core:G", "version": 1902, "access": "a3f9",
+        "rows": { "groups": [...], "memberships": [...], "players": [...] } },
+      { "key": "day:S", "version": 1907, "access": "a3f9",
+        "changed": { "matchEvents": [...] },
+        "gone": { "teams": ["T7"] } } ]
+```
+
+- **One request for any number of subjects**, each read at one version inside one database snapshot. Opening the app is one request: the person's subject, their group's core and the subjects last open, each "since" what the device holds.
+- **Without `since`**: every row of the subject the reader may see, and the rows it names. **With `since`**: rows changed after that version and keys removed, from a new `subject_changes` table the write transaction fills (subject, sequence, resource, key, gone), and the named rows as section 3 says.
+- **A match event knows only its match**, and the store's generated columns derive from the row itself, so every table gets stored `session_id` and `competition_id` columns where they apply, filled by the write path as `group_id` is and backfilled by the migration. A snapshot is then one indexed query per resource, with no joins.
+- **A full snapshot comes back instead** when `since` is older than what `subject_changes` keeps (30 days), or when `access` differs. `access` is a short digest of what this reader may see in the subject (their role, `ties.view`, the caixa's visibility); it changes with a role or a setting, which is not a row change the "since" read would show.
+- **A version** is the latest sequence number (`store_meta.seq`, already ordered by commit) of a write that touched the subject, kept in a new `subject_heads` table by the same transaction. It is a cursor, not a projection.
+- **Versions stand on one fact: writes commit in sequence order.** The store takes the number with `UPDATE store_meta SET seq = seq + 1` inside the write's transaction (`apps/api/src/store.ts`), so every write in the app waits for the one before it to commit, and a reader that has seen 1907 can never later be handed 1905. That is also a ceiling: all groups' writes run one at a time. It is measured (how long a write waits for that row, step 1) and reopened by name when the wait passes 50 ms at the 95th percentile. The replacement is then a sequence per stored scope under the scope's own lock, with a subject's version taken from it; never a plain database sequence, whose numbers commit out of order.
+- **Every answer carries the store's `epoch`** (it changes when the database is restored to another timeline). A device holding another epoch drops what it knows of versions, reads its subjects whole, and holds its outbox until then; its queued commands are then sent as usual, safe because each carries its own id.
+- **`subject_changes` is pruned** past 30 days by a daily scheduled call to the API (Vercel's scheduler until the worker exists), in batches; never inside a person's write.
+- `POST` because the keys and versions are a body, not an address; it is a read and is never retried as a write.
+
+### A page of history
+
+`GET /api/v1/{resource}?subject=history:<group>&before=<cursor>&limit=50` answers `{ rows, next }`, newest first. The cursor is the row's own date (a session's start, an entry's date, a change's time) with the id as tie-break, on an indexed column added at step 4. Not the id alone: `newId` makes random ids (`apps/web/src/lib/data/clock.ts`) and the imported group's are not UUIDs at all, though architecture.md section 5 calls ids time-ordered (a follow-up of its own). Used where a screen lists raw history: past sessions, the ledger's entries, the attribute log, media, reviews (organizers). Opening a past session opens its `day:` subject, exactly as a live one.
+
+### A named query
+
+As today (`packages/domain/src/queries.ts`, `GET/POST /api/v1/queries/{name}`), plus:
+
+- every answer carries an `ETag` made of the version it was computed at and the reader's `access`; the browser asks again with `If-None-Match` and gets `304` without anything being computed;
+- the browser keeps the last answer per query and input and shows it at once while it asks (and keeps it on the device, section 8).
+
+### In the browser
+
+- **One collection per resource stays** (the native app shares them, architecture.md section 15). They are fed by one adapter of ours on TanStack DB's sync interface. **A screen names the subjects it opens** (`useReady('day', sessionId)`, the route's loader, a prefetch); a shared subject store makes the snapshot request, writes each resource's rows into its collection in one transaction, and releases a subject nothing holds (least recently used first, after a grace). Live queries then filter local rows, as today. A subject cannot be inferred from a query's `where`, since a match event's row does not say its session; whether the library's `loadSubset` is of use at all is one of step 2's checks.
+- **"Is it loaded" is per subject.** `useReady` takes subjects; a screen suspends on the subject it opens, not on 39 lists. `preloadAll`, `warm` and `useLoadGrace` go; the `/app` loader starts the person's subject and the core.
+- **A row that fails the contract is dropped and reported** (`/api/v1/telemetry`); its subject still loads.
+- **Several named queries opened together travel as one request** (the profile opens five): the queries endpoint takes a list and answers each with its own `ETag`.
+- **Commands stop scanning whole lists**: `eventsOf` and the like read the day's rows through the subject.
+
+## 5. Projections
+
+| Projection | Runs | Why |
+|---|---|---|
+| Score, day table, leaders, roster, rotation, who is on the pitch, a day's own statistics | Browser, from the day's rows | Instant with optimistic writes; works offline |
+| Championship table, scorers, suspensions, bracket | Browser, from the championship's rows; the public page keeps its named query | Bounded by its games |
+| Records, show-up rate, the peer mean, bonds, statistics and rankings, recaps and facts, the trust profile | API | Whole history |
+| Balances, the shell's debt badge | API | Money is confirmed first; the caixa's visibility rule runs on the server |
+| Review summaries and trends | API | Raw reviews do not reach non-organizers |
+| A person's career, network cards, contact, people search, Descobrir, a venue's agenda, addresses in use | API | Cross groups (architecture.md section 10) |
+
+- **On request, never stored.** A named query runs the same `@repo/domain` function over its subject's rows, read from Postgres.
+- **What moves a group's history version**: a day finished, reopened or corrected after finishing; a ledger entry; a review; an attribute change; a membership change. A goal moves its day's version only, so a night of taps never discards the served history.
+- **What is remembered** (per API instance, in memory) is the reader-free reduction, keyed on the history version: every player's records, every balance. **The reader's rules run on every request.** An answer is never remembered per version alone.
+- **The rating is split.** The API serves each player's results and their peer part as a trimmed mean and a count; the browser applies `computeRating` with the overall from the core rows, so a live attribute edit moves the rating at once. `RatingInput.peerScores` (one raw score per reviewer) becomes `peer: { mean, count }`: with one reviewer the raw array is the review itself, which section 10 gives to organizers only. The rule for any number a live edit feeds: the API serves the reduced history, the browser finishes it.
+- **A day becomes history when it is marked finished.** Until then it is not in the served history, as `useGroupInsights` behaves today.
+- **The mock answers every named query with the same code**, so the prototype keeps working.
+
+The named queries to add (inputs are ids; answers name people by id and what the reader may see of them). Those C20.7 already adds are not repeated.
+
+| Query | Answers | Replaces |
+|---|---|---|
+| `groupForm` | per player: results, peer mean and count, show-up rate, records, the last overall move and attribute diff | `useGroupInsights` (ratings, reliability, records, changes) |
+| `groupStats` | the statistics tables for a group and a period or one championship; sorting and tabs run in the browser over one answer | `useStats`, `groupStats` over raw history |
+| `groupBonds` | pairs that play well together, and ties' effect for who has `ties.view` | `useBonds` |
+| `groupFacts` | recaps and facts of recent days and finished championships, for the home and the lists | `useSessionFacts`, `useCompetitionFacts`, `useRecent` |
+| `groupMoney` (exists, grows) | balances, the pot, unpaid charges, and the reader's own balance for the shell's badge | `balances` over the raw ledger, `NavDebt` |
+| `playerReviews` | a player's review summary and trend, by section 10's rules | `usePlayerReviews` over raw reviews |
+| `trustProfile` | a player's trust profile and network card | `useTrustProfile`, `useNetworkCards` |
+| `career` | a person's own history in every group | `useCareer` |
+| `addressFree` | whether an address is free | `useSlugsInUse` |
+| `myGroups` | for the shell: each of the reader's groups with its name, picture and next session | `useMyGroups`, `useNextSessions` over every session |
+| `seriesTable` | a league's seasons and tables | `ligas/$seriesId` over every match |
+
+## 6. Writes
+
+Today an optimistic row is written as if the server had confirmed it, and a read barrier keeps re-reads from erasing it. Kept on a device that is wrong (after a restart a goal the server never got would look saved), and with a "since" read it is unnecessary.
+
+- **An optimistic command is a TanStack DB optimistic transaction.** Its rows live in the optimistic layer over the confirmed rows; a re-read never erases them; a refusal removes exactly them. The read barrier (`write-queue.ts`, `readSettled`) goes.
+- **One ordered outbox per device** sends commands in the order they were made, each under its one command id, as today. It is durable from step 13 (`@tanstack/offline-transactions`, or our own behind the same interface if the proof says so): what was not sent survives a closed tab and a restart, and is shown as waiting until sent.
+- **A command's answer names what it wrote**: `{ "wrote": [ { "subject": "day:S", "from": 1906, "version": 1907 } ] }` in place of the empty answer. If the device holds the subject at `from`, nobody wrote in between: for a command whose local row is exactly the stored row (match events, presence), the optimistic rows are confirmed in place and the device is at `version` with no further request. Otherwise it asks "since". This replaces refreshing a command's `touches` by resource name.
+- **What may wait offline**: the optimistic commands of architecture.md section 9 only (match events, presence, team management, live attribute edits). **Confirmed-first commands never queue**: they wait for the outbox to drain, then need the connection, and fail at once with a clear message without one. Money and trust are never optimistic and never queued.
+- **A refusal on replay** (the day was closed by someone else, a team changed underneath): the command leaves the outbox, its optimistic rows are removed, the subject is read again, and one toast says how many actions could not be saved. Later commands that built on it are refused by the API in turn and fall the same way. Match events are appends with ids made on the device, so two phones offline never refuse each other; compare-and-set commands (teams, the next match) can be refused, and the second person reads the truth back, as online.
+- **A conflict no longer reloads all 39 lists**: it reads the subjects on screen again.
+- **A queued command outlives the release it was made under.** It is stored with the contract version it was written for; the API keeps accepting that shape for as long as a device may hold one (the contract only adds, and a command's input is never narrowed without a new command name). A command the API can no longer read is refused like any other: removed, reported, the subject read again.
+- **The way back.** Until the old lists are removed, one server flag (`SUBJECT_READS=off`, told to clients in the session answer) puts every client back on whole lists and resource signals at its next load; unsent commands are sent first. It is tried on a preview before step 8 ships.
+
+## 7. Signals
+
+**A signal is `{ subject, version, origin }`, nothing else.** A browser that holds that subject at a lower version asks the subjects endpoint "since"; one that does not hold it does nothing. `origin` is the page's client id, so a page ignores its own writes.
+
+- A reconnect, a tab coming back and a returning visit ask the same question, so the vendor needs no message history, and no data or resource name passes through it.
+- **Channels**: one per group (its days and championships are named in the message), one per person. A short-lived token signed by the API names exactly the channels of the reader's groups, subscribe only; it is refreshed before it ends and after a membership change.
+- **Published after commit** by the API over HTTP, from the request that wrote (and from the outbox once the worker exists, architecture.md section 4). A lost publish costs at most one turn of the fallback poll.
+- **The poll stays for good as the fallback**: `GET /api/v1/changes?since=` answers the subjects and versions that moved. Until the vendor: every 1.5 s on any screen of a day or a championship (organizers edit a day together before it is live, architecture.md section 19), every 15 s elsewhere, with backoff on errors and a cached session lookup. After: about 60 s, and at once on reconnect.
+
+The vendor is chosen at step 10 by a one-day trial of the first choice and the runner-up behind the `signals` port. Criteria, in order: a region in Sao Paulo; short-lived per-channel tokens the API signs without calling the vendor; publishing over HTTP after commit; a price that tolerates many idle connections; a light client for the browser and Expo; swappable behind the port.
+
+Checked on 2026-12-09 on each vendor's own pages (docs, price lists); nothing was tried. Costs are arithmetic from those price lists for 200, 5,000 and 50,000 connections at peak (2,000, 50,000 and 500,000 people a month), with assumed message volumes.
+
+| Candidate | Sao Paulo | A token the API signs alone, subscribe only, per channel | Client | Cost a month at the three sizes | Verdict |
+|---|---|---|---|---|---|
+| **AWS AppSync Events** | Yes: priced in sa-east-1 | Yes by its docs: our API as an OIDC issuer, a per-channel check in a subscribe handler. Whether our token's claims reach that handler is not documented: the trial's first check (a Lambda authorizer if not) | A documented plain WebSocket protocol: no SDK to carry, in the browser or Expo | About $0, $15 to $27, $200 to $320 | **First choice** |
+| **Azure Web PubSub** | Yes: Brazil South | Yes, exactly: a signed token names the groups a client is in and it can join no other | A plain WebSocket subprotocol | $49, $245, $2,450 | **Runner-up** |
+| Centrifugo, self-hosted on ECS | Ours | Yes, exactly | A small client, no native modules | About $120, $185, $650, plus running it | The fallback once the API is on ECS; not before (no servers of ours today) |
+| Pusher Channels | Yes (`sa1`) | No: each channel joined costs a call to our API, with the live socket's id | Needs native modules on React Native | $49, $299, then a sales contract | Dropped |
+| Supabase Broadcast | Yes | Partly (rules in its own database) | Not checked | $25, $85, then a sales contract | Dropped: a second database platform |
+| AWS IoT Core | Yes | Only through a Lambda | Not checked | About $1, $18, $260 | Dropped: AppSync Events does the same with less |
+| Ably | Not shown on its status page | Yes | Not checked | $79, $1,150, about $23,600 | Dropped: no Sao Paulo, priced per person |
+| PubNub | Not listed | No: tokens come from its API | Not checked | $248, then a sales contract | Dropped |
+
+What the one-day trial at step 10 must answer: whether our token's claims reach AppSync's subscribe handler; what happens to an open connection when its token ends; whether keep-alives and handler runs are billed; the time from a publish on Vercel in Sao Paulo to a phone in Brazil on 4G; whether React Native's WebSocket accepts AppSync's connection header on iOS and Android and how it reconnects from the background; and that an Azure resource can be made in Brazil South.
+
+Ruled out: Neon Realtime (a sync engine in beta, no South America), Cloudflare Durable Objects (none in South America), Momento (no Sao Paulo), Vercel WebSockets (fan-out and tokens would be ours: the rejected own endpoint under another name).
+
+## 8. Kept on the device, and offline
+
+- **Per account, in SQLite** (TanStack DB's persistence: OPFS in the browser, `expo-sqlite` in the native app): the person's subject, the core, the subjects last opened, the last answer of each named query. Signing out or losing a membership removes them.
+- **Opening the app** shows what the device holds at once, then one subjects request catches everything up.
+- **The match day offline**: the day's subject is loaded whole when the day is opened and again before kick-off, and is held against eviction while the day is not finished. The board reads and writes those rows; the outbox holds what was not sent; a queue indicator says so. The UI is the same online and offline.
+
+What the proof (step 2) and step 13 must show, from TanStack DB's own caveats:
+
+- **The library's persistence wraps an adapter of ours**, restores its rows and lets it resume from the stored version. If it does not, the adapter keeps its own rows in the same SQLite file.
+- **A subject is a covered read**: loaded whole while online; a query that never ran online does not work offline, which is why subjects are snapshots and not queries.
+- **Restored rows do not prove the reader may still see them**: `access` is checked on the first request, and a subject that answers as missing is dropped.
+- **A change of the row shape resets the device's copy** (the library has no migrations of it): the app loads again. The outbox is stored apart, so no unsent command is lost with it.
+- **Several tabs**: one tab leads the outbox (Web Locks); the others hand it their commands.
+- **The native app** needs its own storage adapter for the outbox (the package ships browser storage only).
+- **Where the browser has no storage for it** (private browsing, no OPFS, a full disk, storage cleared underneath): the app runs from memory exactly as before this plan, says nothing, and reports it once. Offline then lasts as long as the tab.
+- **The app itself must be on the device**: rows are no use if a reload shows the browser's error page. Step 12's service worker keeps the shell and, for an opened day, the code, message areas and photos its screens load on demand.
+- **What a device keeps is not encrypted** in the browser: a person holding the unlocked phone could read what its owner could. So nothing is kept that the reader could not already see, sign-out and a lost membership remove it, and the account screen says what is kept and offers to clear it. The native app uses the platform's protected storage.
+- **iOS Safari may clear a site's storage after seven days without a visit** unless the app is on the home screen: fine for an evening, and the reason unsent commands stay visible until sent.
+
+## 9. Why no sync engine
+
+Researched on 2026-12-09 from each product's own pages. Every engine below syncs reads only, or sends writes through our own endpoints, so the outbox is ours to build with any of them; what an engine adds is streaming rows to the device, which for one evening (about 45 rows today) the "since" read does.
+
+| | The API alone | ElectricSQL | Neon Realtime | PowerSync | Zero |
+|---|---|---|---|---|---|
+| Status | TanStack DB persistence 1.0 rc; the outbox package 1.2.1 | Its team joined Neon (Databricks) on 2026-08-11; Electric Cloud is winding down; last service release 1.8.1, 2026-09 | Beta since 2026-10; "the protocol isn't stable"; called Electric's successor | Service generally available; its TanStack DB collection Alpha | Generally available |
+| Logical replication on Neon (cannot be undone) | No | Yes; keeps the database awake | Yes; keeps scale-to-zero | Yes; keeps the database awake | Yes; keeps the database awake |
+| Sao Paulo | Ours | Self-hosted only | No (four regions, none in South America) | Yes | Self-hosted |
+| Where read rules live | The API | A proxy of ours that sets each shape | SQL our backend seals | Its Sync Streams SQL | A query endpoint of ours |
+| Offline writes | Our outbox | Our outbox | Our outbox | Its upload queue, calling our endpoints | None: refused a minute after the connection drops |
+| Offline reads | Subjects loaded while online | Through the same TanStack persistence | Not documented; its adapter loads eagerly only | Yes, local SQLite | Read-only |
+
+Not checked: Convex, InstantDB and Triplit, left out on the assumption that each owns its database.
+
+What would change the decision, by name:
+
+- **Neon Realtime** in sa-east-1, generally available, with on-demand loading and persistence in its TanStack DB adapter: move the read half to it (rules stay in SQL our backend seals; scale-to-zero is kept). Looked at again at step 13 and before the native app.
+- **PowerSync** (Sao Paulo, offline complete): if step 13's proof fails, once its TanStack DB collection leaves Alpha.
+- ElectricSQL and Zero are not candidates: the first has no future apart from Neon Realtime, the second has no offline writes.
+
+Moving later is cheap: the commands, the outbox and the device storage are the same under any of them.
+
+## 10. What a person must feel
+
+Today everything is in memory, so moving between screens is instant once the app has loaded. Cutting the lists must not trade that away. These are requirements, not polish:
+
+| Moment | Requirement | How |
+|---|---|---|
+| Opening the app again | The last screen's data at once, no skeleton, then caught up | Section 8 |
+| Opening a day or championship the first time | One request, started before the tap lands | Prefetch on intent (hover, touch start) and when idle: the live or next day, the latest finished day, running championships, right after the core |
+| Going back to a screen | Never a skeleton twice | Subjects stay in memory and on the device |
+| Statistics, rankings, balances | The last answer at once; a newer one replaces it in place | Answers kept per query, revalidated by `ETag`; tabs, sorting and filters in the browser |
+| A tap on the board | Never waits for the network | Optimistic over the day's rows |
+| A goal on another phone | Under one second with the vendor; within the poll's turn without it | Signal, then a "since" read of a few rows |
+| At the pitch with a bad connection | The day keeps working and sends when it can | Section 8 |
+| Every group | The same screens and blocks; a block still loading keeps its place | `AGENTS.md`, "One experience in every group"; skeletons shaped per block |
+
+## 11. The way there
+
+Rules:
+
+- **The API only adds between releases.** The subjects endpoint, history pages, versions, `ETag`s, a command's `wrote` and new named queries are additions; the whole lists stay until every screen has moved, are refused for members in a later release and removed in the one after.
+- **The mock moves with each step** (`@repo/mocks` answers subjects, "since", history pages, `wrote` and the new queries with the same domain code; its `BroadcastChannel` carries subject and version), so the web app has one read path in both builds.
+- **One writer at a time on the contract.** The queue is C20.4, C21.8, C20.7, C20.10; steps 5, 6 and 14 join it after C20.7. Steps 1 to 4 touch no contract and can start now.
+- **Each step is a pull request with its preview**, measured before and after (section 12), except step 2. Merging is the owner's word, since it releases.
+
+| Step | What | Where | Done when | A person sees |
+|---|---|---|---|---|
+| 1 | **The baseline.** Section 12's measurements taken and written into the roadmap (the wait for a write's sequence number among them); the poll's session lookup cached; its errors backed off | `apps/web/src/lib/data/signals.ts`, `apps/api/src/session.ts`, `docs/roadmap.md` | The numbers are in the roadmap; a poll is one query | Nothing |
+| 2 | **The client proof**, a throwaway branch against the mock, not merged: the subject adapter on TanStack DB's sync interface, two subjects and a row both name, five optimistic commands in flight with latency and one refusal, restore from the device, the outbox after a restart, two tabs | A branch; findings written into this file | Decisions 3, 12, 13 and 14 are marked proven or replaced, and the wire shapes of section 4 are confirmed or corrected | Nothing |
+| 3 | **The poll's pace**: 1.5 s on a day's or a championship's screens, 15 s elsewhere | `signals.ts` | Polls per tab-hour measured again | Outside a day or a championship, someone else's change shows up to 15 s later, until step 10 |
+| 4 | **Subjects and versions on the server**: `subject_heads` and `subject_changes`, filled by every write's transaction and pruned daily; the epoch in every answer; stored session and championship columns, a last-write sequence and a paging date on the rows, backfilled; the migration, watched alone | `apps/api/src/typed-store.ts`, `typed-tables.ts`, a migration | Every write moves the right versions (a goal: its day only; finishing a day: the day, the core, the history) | Nothing |
+| 5 | **The read API**: the subjects endpoint (snapshot, "since", `access`), history pages, `wrote` in a command's answer, subjects in the feed, all from Postgres; rate limits on reads, the feed and commands, above a busy board's burst; the client library drops and reports a bad row | `packages/domain` (contract, wire), `packages/mocks`, `apps/api/src/http.ts`, `scope.ts`, `packages/api-client` | The mock and the API answer alike; no screen uses it yet | Nothing |
+| 6 | **History as named queries** (section 5's table) with `ETag`s; `RatingInput` takes the peer mean and count | `packages/domain/src/queries.ts`, `rating.ts`, `packages/mocks/src/queries.ts`, `apps/api` | Each answers cold under 300 ms on a seed of ten times today's data | Nothing |
+| 7 | **Screens move to served history**, one area per pull request: the shell, group home, statistics and players, the profile, the caixa, the pelada day (the split rating), championships, Voce, venues and Descobrir | `apps/web/src/routes/app/**`, `apps/web/src/lib/data` | Nothing calls `useGroupInsights` or a whole-list hook over history | The same screens, equal or faster |
+| 8 | **The match day on subjects**: the subject adapter and store; the day and the core read as subjects; its commands as optimistic transactions through the ordered outbox (in memory for now), confirmed by `wrote` or a "since" read; signals by subject and version through the poll. The rest of the app still reads whole lists | `apps/web/src/lib/data/collections.ts`, `ready.ts`, `send.ts`, `write-queue.ts`, `match-log.ts`, `commands.ts`, `signals.ts`, the pelada routes; `AGENTS.md` (the rules on `send`, the read barrier and `useReady`) | The match day with several commands in flight and a refusal behaves as section 6 says, on two devices | A failed tap undoes exactly itself; a goal arrives without a list reloading |
+| 9 | **Everything else is cut**: every remaining screen and command on subjects, history pages and named queries; prefetch on intent and when idle; public pages on named queries only; the read barrier, `preloadAll` and `warm` removed | `apps/web/src/lib/data/**`, `data-gate.tsx`, the route loaders; `AGENTS.md`, `docs/backend.md` ("Reading") | No screen reads a whole list | A faster first load |
+| 10 | **The vendor**: both candidates behind the `signals` port for a day, the choice by section 7's criteria, then the adapter and channel tokens; the poll drops to its fallback pace | `apps/api` (a `signals` port), `apps/web/src/lib/data/signals.ts` | A goal reaches another phone in under a second | Changes in under a second, on every screen |
+| 11 | **Kept on the device**: the person's subject, the core, opened subjects and named answers persisted per account and caught up by version | `apps/web/src/lib/data` | A returning visit shows its last screen with no skeleton | The app opens at once |
+| 12 | **The app starts offline**: a service worker keeps the app's shell and, once a day is opened, that day's screens, sheets, message areas and the faces it shows; a new release is taken on the next open, never in the middle of a day with unsent commands | `apps/web` (a service worker, the build's asset list), `apps/web/vite` | With the network off, a reload on the board opens the board, with its sheets and photos | Nothing online |
+| 13 | **The offline day**: the durable outbox, the day held on the device, the queue indicator; proven offline, across two devices and after a restart | `apps/web/src/lib/data`, the board's screens | Section 8's list holds on real phones | The day survives a bad connection |
+| 14 | **The old lists go**: the flag that sends clients back to whole lists is removed; lists refused for members, `touches` removed, then deleted a release later | `packages/domain`, `apps/api`, `packages/mocks` | No list request in production's logs for a week before removal | Nothing |
+| 15 | **Writes load per scope**, as the handlers move out of `@repo/mocks` (the owner's decision 11, after C20.10): each declares the scope it reads; a per-group copy checked against the group's version; reaching outside fails loudly | `apps/api` | Before a tenth group exists or a cold start passes 5 s, whichever is first | Nothing |
+
+Steps 1 to 9 are what a second group needs; 10 what open sign-up needs; 11 to 13 the product's promise for the match day; 14 and 15 close it.
+
+Where each screen reads after step 9:
+
+| Area | Subjects | Named queries |
+|---|---|---|
+| Shell | `me`, the core | `myGroups`, `groupMoney` (the badge) |
+| Group home, peladas and championships lists | the core; history pages of past sessions | `groupFacts`, `groupForm`, `groupMoney` |
+| Statistics, players, skills, compare, affinity | the core | `groupStats`, `groupForm`, `groupBonds` |
+| Pelada day, board, scoreboard, resenha | the core, `day:` | `groupForm`, `groupBonds` (for making teams) |
+| A past pelada | the core, `day:` | - |
+| Championship | the core, `cup:` | `groupForm` where a player's numbers show |
+| Player profile | the core | `groupForm`, `groupStats`, `playerReviews`, `trustProfile`, `groupMoney` |
+| Caixa | the core; history pages of the ledger | `groupMoney` |
+| Evolucao | the core; history pages of the attribute log | - |
+| Media | history pages of media | - |
+| Voce | `me` | `career` |
+| Venues, Descobrir, goleiro, people search, invite and public pages | `me` | C20.7's queries, `championship`, `sessionAt` |
+| League | - | `seriesTable` |
+
+## 12. What is measured, before and after
+
+A baseline at step 1, then at steps 7 (per area), 9, 10, 11, 12 and 13, on a production build or a preview, never the dev server (`AGENTS.md`, "Performance"). The build runs in CI or on the preview: this machine is short on memory.
+
+| Measure | Today | Target |
+|---|---|---|
+| Requests and bytes to the first screen, signed in, on a phone | Not measured (39 lists, about 224 KB raw) | One subjects request |
+| Time to the first screen, first visit and returning | Not measured | Returning: from the device, no skeleton |
+| Opening a day: first time, and again | In memory after the full load | One request, prefetched; again: instant |
+| A goal reaching another phone | Up to the poll's 1.5 s plus a whole list | Under 1 s with the vendor |
+| Polls and database-awake hours a day | 2,400 polls per tab-hour; 7.9 h awake of 38.6 | The database sleeps when nobody plays |
+| A named query, cold, remembered and unchanged | Not measured | Cold under 300 ms; remembered under 50 ms; unchanged: a `304` |
+| How long a write waits for its sequence number | Not measured | Under 50 ms at the 95th percentile, or the rule in section 4 is reopened |
+| In production, through `/api/v1/telemetry`, from steps 8 and 10 | Nothing | Counted: unsent commands and their age, commands refused on replay, whole re-reads forced (and why), time from a write to its signal arriving, devices running from memory |
+| API cold start and memory per instance | Every row; about 3 s from a laptop to Neon for the seed (docs/backend.md), not measured in production | No load for reads; per group for writes after step 15 |
+
+## 13. What this plan reopened or changed, by name
+
+| Record | Before | Now |
+|---|---|---|
+| architecture.md sections 9 and 19, "signals carry resource names" | "resource X changed" | A subject and its version |
+| Section 9, "the row is written locally at once"; section 19, "a read barrier per resource" | Rows written as confirmed, guarded by a barrier | Optimistic transactions over confirmed rows; no barrier |
+| Section 9, "the intended engine is PowerSync" | Intended, not built | The API alone; PowerSync the named fallback, Neon Realtime the one to look at again |
+| Sections 5 and 9, a command's `touches` | Resource names to refresh | The subjects and versions in the command's answer |
+| Section 10, "the `/app` loader starts every read" | Preload all | The person's subject and the core, then subjects on intent |
+| `RatingInput.peerScores` (`@repo/domain`) | One raw score per reviewer | A mean and a count |
+| `AGENTS.md`: writes through `send` or `sendOptimistic` with the read barrier; "an optimistic command never refetches"; `useReady` with every resource | The rules of today's data layer | Rewritten at steps 8 and 9: optimistic transactions, confirmation by `wrote`, readiness per subject |
+| architecture.md section 5, "ids are time-ordered UUIDs" | Stated | Made true by decision 23 (a change of its own, before step 4); paging still does not rely on it |
+| Section 5, "projections are never stored" | Held | Held |
+| `AGENTS.md`, "do not run tests and do not write new ones" | No tests | An exception, confirmed 2026-12-09: contract tests for who may read what through the new reads (decision 20) |
+| architecture.md section 4, agents and the admin read the API's in-memory rows | Every row in memory | They read through the same three reads, as a reader with their own rules, before the old lists go (step 14) |
+| Section 9, rejected "own Server-Sent Events endpoint", "a sync engine for all data" | Rejected | Still rejected |
