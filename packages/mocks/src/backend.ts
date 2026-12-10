@@ -172,6 +172,7 @@ import {
   type Attendance,
   type AttendanceId,
   type Centavos,
+  Membership,
   type MembershipId,
   type OpenCall,
   type PlayerCall,
@@ -1780,8 +1781,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (membership.role === 'admin' && adminCount(ctx, membership.groupId) === 1) {
       refuse('conflict', 'A group needs at least one organizer')
     }
-    /* The Player and their history stay: only the membership ends, and it can be put back. */
-    ctx.db.archiveMembership(membership)
+    /*
+     * The Player and their history stay: only the membership ends, on this
+     * day, and it can be put back.
+     */
+    ctx.db.archiveMembership({ ...membership, leftAt: ctx.now })
     ctx.db.remove('memberships', membership.id)
   },
 
@@ -1791,7 +1795,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (standingOf(ctx, membership.groupId, membership.playerId) !== 'outsider') {
       refuse('conflict', 'Already in this group')
     }
-    ctx.db.put('memberships', membership)
+    /* Back as it was before it ended: the day it ended leaves with the parse. */
+    ctx.db.put('memberships', Membership.parse(membership))
   },
 
   updatePlayerDetails(ctx, input) {

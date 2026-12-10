@@ -95,17 +95,16 @@ const cache = {
  * raised `writes` to 4 (and so to 2 and 3, all read since) and ships the row
  * upgrade `20261209_billing_unset`.
  *
- * Shape 5 (reads): a removed membership's `leftAt`, when the person left the
- * group (`ArchivedMembership`, C21.17). Nothing writes it yet. The release
- * that raises `writes` to 5 sets it in `removeMember` and clears it in
- * `restoreMember`.
+ * Shape 5: a removed membership's `leftAt`, when the person left the group
+ * (`ArchivedMembership`, C21.17). Learned one release; written from a release
+ * whose `writes` is already past 5 (shape 6 raised it): `removeMember` sets
+ * it and `restoreMember` drops it. No row upgrade: an older removal holds
+ * nothing to derive the day from, and stays valid without one.
  *
  * Shape 6: a player's `adultFrom`, a minor's first day as an adult (C20.10).
  * Learned one release, written from the next, which raised `writes` to 6: it
  * derives it from the birth date in `createProfile` and `updatePlayerDetails`.
  * No row upgrade: older minors' rows hold no birth date to derive it from.
- * `writes` passes 5 while nothing writes `leftAt` yet: the number says what a
- * build may write, and every build since shape 5 reads it.
  */
 export const rowShape = { reads: 6, writes: 6 } as const
 
