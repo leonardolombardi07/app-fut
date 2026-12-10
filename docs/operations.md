@@ -822,3 +822,21 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each
    Sentry project, Settings, Security and Privacy: "Prevent Storing of IP Addresses" on, and
    "Data Scrubber" on.
+5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
+   (videos, large receipts) fail in production as before.
+   1. In AWS, `sa-east-1`: create the bucket with the settings and CLI commands in "Bucket
+      settings". The CORS rule's origins are `PRODUCTION_URL` and any custom domain.
+   2. Create an IAM user with only the policy in "IAM policy", and an access key for it.
+   3. In the Vercel project `app-fut-api`, Production only: `FILES_S3_BUCKET`,
+      `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` (a secret), and optionally
+      `FILES_S3_REGION`. Never `FILES_S3_ENDPOINT`. A release, or a redeploy of the API,
+      picks them up.
+   4. Upload a photo and a video in the app. The video is the first proof that real S3 enforces
+      the signed upload.
+   5. Take an export (`backend.mjs export`). Then, from `apps/api` with the operator variables:
+      `node scripts/backend.mjs files copy`, then the same with `--apply`, then
+      `node scripts/backend.mjs files prune`, then the same with `--apply`. Each line says
+      what it did, per file. Reads work throughout.
+   Afterwards the nightly export no longer holds files that are in S3. The bucket's versioning
+   is their backup. Never unset these variables once files are in S3: those files would
+   answer 404.

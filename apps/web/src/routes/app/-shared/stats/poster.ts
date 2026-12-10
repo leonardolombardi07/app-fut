@@ -137,12 +137,23 @@ async function loadPhotos(poster: Poster): Promise<Map<string, HTMLImageElement>
   ]
   const loaded = await Promise.all(
     addresses.map(async (address) => {
-      const image = new Image()
-      /* Lent to the canvas, or the picture could not be exported at all. */
-      image.crossOrigin = 'anonymous'
-      image.src = address
+      /*
+       * Read as bytes and drawn from a blob, or the canvas is tainted and the
+       * picture cannot be exported. A fresh copy: a photo in the file store is
+       * on another origin, and the copy an <img> left in the cache has no CORS
+       * headers (docs/backend.md, "Files", "Reading").
+       */
       try {
-        await image.decode()
+        const response = await fetch(address, { cache: 'reload' })
+        if (!response.ok) return []
+        const blob = URL.createObjectURL(await response.blob())
+        const image = new Image()
+        image.src = blob
+        try {
+          await image.decode()
+        } finally {
+          URL.revokeObjectURL(blob)
+        }
         return [[address, image] as const]
       } catch {
         return []

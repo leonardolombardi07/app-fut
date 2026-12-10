@@ -58,6 +58,11 @@ export type Facts = {
   provider?: string
   /** Which store served (docs/backend.md, "Typed store"). */
   engine?: 'rows' | 'typed'
+  /** A file declared for a direct upload, or sent through the API (`files.ts`), and its size in bytes. */
+  upload?: 'file' | 'photo' | 'media'
+  size?: number
+  /** A file read from the file store: answered with a redirect to it. */
+  file?: 'redirect'
   /** The scopes a write held (`*`: every write), or a reader saw. */
   scopes?: readonly string[]
   lockWaitGlobalMs?: number

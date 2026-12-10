@@ -204,6 +204,7 @@ import {
   type PlayerId,
   type ResourceName,
   type Row,
+  type UploadDeclaration,
   type SessionId,
   type Session,
   type Standing,
@@ -5747,7 +5748,22 @@ export type MockBackend = {
   ) => Promise<ApiResponse>
   /** `GET /api/v1/media/{id}`, whole: the HTTP layer answers a range from it. */
   downloadMedia: (id: string) => Promise<StoredFile | undefined>
+  /**
+   * `POST /api/v1/uploads`: whether this file, of the size declared, may be
+   * uploaded directly (204), or why not. Writes nothing; a repeat of a file
+   * this person already uploaded is let through, its confirmation is a no-op.
+   */
+  admitUpload: (declared: UploadDeclaration, actorId: string | null) => ApiResponse
+  /**
+   * `POST /api/v1/uploads/confirm`: the row of a file whose bytes the API's
+   * file store already holds, `declared.size` being the size it holds. The
+   * same checks again: what was allowed when it was signed may not be now.
+   */
+  recordUpload: (declared: UploadDeclaration, actorId: string | null) => ApiResponse
 }
+
+/** What an upload's checks found: why not, a repeat of the same upload, or the row to write. */
+type Admitted<Row> = { refused: ApiResponse } | { repeated: true } | { row: Row }
 
 export type StoredFile = { bytes: ArrayBuffer; contentType: string }
 
@@ -5793,139 +5809,255 @@ export function createMockBackend(options: {
   const { db } = options
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
+
+  function at(): Instant {
+    return Instant.parse(options.now().toISOString())
+  }
+
+  function signedIn(actorId: string | null): PlayerId | undefined {
+    return actorId === null ? undefined : db.get('players', actorId)?.id
+  }
+
+  /** Stores a file's row: the bytes are already kept, in `files` or in the API's file store. */
+  function record(changed: readonly ResourceName[], put: () => void): ApiResponse {
+    put()
+    db.commit()
+    options.signals?.publish(changed)
+    return { status: 204 }
+  }
+
+  /*
+   * Whether a file may be kept, and its row if so: the checks of an upload,
+   * shared by the `PUT` (the size is its bytes'), a direct upload's ticket
+   * (the size declared) and its confirmation (the size the file store holds).
+   * Writes nothing.
+   */
+
+  function admitAttachment(
+    file: { id: string; groupId: string | null; name: string | null; contentType: string | null },
+    size: number,
+    actorId: string | null,
+  ): Admitted<Row<'attachments'>> {
+    const actor = signedIn(actorId)
+    if (actor === undefined) {
+      return { refused: refusal('unauthenticated', 'Uploading needs a signed-in player') }
+    }
+    const declared = AttachmentUpload.safeParse({
+      groupId: file.groupId,
+      name: file.name,
+      contentType: file.contentType,
+    })
+    const id = AttachmentId.safeParse(file.id)
+    if (!declared.success || !id.success) {
+      return { refused: refusal('invalid', 'Not a file we accept') }
+    }
+    if (size === 0 || size > maxAttachmentBytes) {
+      return { refused: refusal('invalid', 'The file is too big') }
+    }
+    const group = db.get('groups', declared.data.groupId)
+    if (!group) return { refused: refusal('notFound', 'Group not found') }
+    const standing = db
+      .rows('memberships')
+      .find((row) => row.groupId === group.id && row.playerId === actor)?.role
+    if (standing === undefined) {
+      return { refused: refusal('forbidden', 'Not a member of this group') }
+    }
+    /* Idempotent on the id, like a command: the same upload twice is one file. */
+    const existing = db.get('attachments', id.data)
+    if (existing) {
+      return existing.uploadedBy === actor
+        ? { repeated: true }
+        : { refused: refusal('conflict', 'This file id is taken') }
+    }
+    return { row: { ...declared.data, id: id.data, size, uploadedBy: actor, at: at() } }
+  }
+
+  function admitPhoto(
+    photo: { id: string; playerId: string | null; contentType: string | null },
+    size: number,
+    actorId: string | null,
+  ): Admitted<Row<'photos'>> {
+    const actor = signedIn(actorId)
+    if (actor === undefined) {
+      return { refused: refusal('unauthenticated', 'Uploading needs a signed-in player') }
+    }
+    const declared = PhotoUpload.safeParse({
+      playerId: photo.playerId,
+      contentType: photo.contentType,
+    })
+    const id = PhotoId.safeParse(photo.id)
+    if (!declared.success || !id.success) {
+      return { refused: refusal('invalid', 'Not a photo we accept') }
+    }
+    if (size === 0 || size > maxPhotoBytes) {
+      return { refused: refusal('invalid', 'The photo is too big') }
+    }
+    /*
+     * A player about to be added has no row yet: `addPlayers` checks the photo
+     * is theirs. One who exists may be pictured by themself or an organizer.
+     */
+    const player = db.get('players', declared.data.playerId)
+    if (player) {
+      const ctx: Context = { db, actor, now: at(), newId: options.newId, simulatedChecks }
+      if (!mayEditPlayer(ctx, player)) return { refused: refusal('forbidden', 'Not your profile') }
+      if (!mayHavePhoto(player, ctx.now)) {
+        return { refused: refusal('invalid', 'No photos of a minor') }
+      }
+    }
+    /* Idempotent on the id, like a command: the same upload twice is one photo. */
+    const existing = db.get('photos', id.data)
+    if (existing) {
+      return existing.uploadedBy === actor
+        ? { repeated: true }
+        : { refused: refusal('conflict', 'This photo id is taken') }
+    }
+    return { row: { ...declared.data, id: id.data, size, uploadedBy: actor, at: at() } }
+  }
+
+  function admitMedia(
+    file: {
+      id: string
+      groupId: string | null
+      venueId: string | null
+      contentType: string | null
+    },
+    size: number,
+    actorId: string | null,
+  ): Admitted<Row<'mediaFiles'>> {
+    const actor = signedIn(actorId)
+    if (actor === undefined) {
+      return { refused: refusal('unauthenticated', 'Uploading needs a signed-in player') }
+    }
+    /* Exactly one of the two says whose file it is. */
+    const owner: unknown =
+      file.groupId !== null && file.venueId === null
+        ? { kind: 'group', groupId: file.groupId }
+        : file.venueId !== null && file.groupId === null
+          ? { kind: 'venue', venueId: file.venueId }
+          : undefined
+    const declared = MediaFileUpload.safeParse({ owner, contentType: file.contentType })
+    const id = MediaFileIdSchema.safeParse(file.id)
+    if (!declared.success || !id.success) {
+      return { refused: refusal('invalid', 'Not a file we accept') }
+    }
+    if (size === 0 || size > maxMediaBytes(declared.data.contentType)) {
+      return { refused: refusal('invalid', 'The file is too big') }
+    }
+    const refused = mayUpload(db, declared.data.owner, actor)
+    if (refused) return { refused }
+    /* Idempotent on the id, like a command: the same upload twice is one file. */
+    const existing = db.get('mediaFiles', id.data)
+    if (existing) {
+      return existing.uploadedBy === actor
+        ? { repeated: true }
+        : { refused: refusal('conflict', 'This file id is taken') }
+    }
+    return { row: { ...declared.data, id: id.data, size, uploadedBy: actor, at: at() } }
+  }
+
+  /** The same checks for a file declared by a direct upload, of the size given. */
+  function admitDeclared(
+    declared: UploadDeclaration,
+    actorId: string | null,
+  ): Admitted<
+    | { kind: 'file'; row: Row<'attachments'> }
+    | { kind: 'photo'; row: Row<'photos'> }
+    | { kind: 'media'; row: Row<'mediaFiles'> }
+  > {
+    if (declared.kind === 'file') {
+      const admitted = admitAttachment(declared, declared.size, actorId)
+      return 'row' in admitted ? { row: { kind: 'file', row: admitted.row } } : admitted
+    }
+    if (declared.kind === 'photo') {
+      const admitted = admitPhoto(declared, declared.size, actorId)
+      return 'row' in admitted ? { row: { kind: 'photo', row: admitted.row } } : admitted
+    }
+    const { owner } = declared
+    const admitted = admitMedia(
+      {
+        id: declared.id,
+        groupId: owner.kind === 'group' ? owner.groupId : null,
+        venueId: owner.kind === 'venue' ? owner.venueId : null,
+        contentType: declared.contentType,
+      },
+      declared.size,
+      actorId,
+    )
+    return 'row' in admitted ? { row: { kind: 'media', row: admitted.row } } : admitted
+  }
+
   return {
     async upload(file, actorId) {
       db.sync()
-      const actor = actorId === null ? undefined : db.get('players', actorId)?.id
-      if (actor === undefined)
-        return refusal('unauthenticated', 'Uploading needs a signed-in player')
-      const declared = AttachmentUpload.safeParse({
-        groupId: file.groupId,
-        name: file.name,
-        contentType: file.contentType,
+      const admitted = admitAttachment(file, file.bytes.byteLength, actorId)
+      if ('refused' in admitted) return admitted.refused
+      if ('repeated' in admitted) return { status: 204 }
+      await files.put(admitted.row.id, {
+        bytes: file.bytes,
+        contentType: admitted.row.contentType,
       })
-      const id = AttachmentId.safeParse(file.id)
-      if (!declared.success || !id.success) return refusal('invalid', 'Not a file we accept')
-      const size = file.bytes.byteLength
-      if (size === 0 || size > maxAttachmentBytes) return refusal('invalid', 'The file is too big')
-      const group = db.get('groups', declared.data.groupId)
-      if (!group) return refusal('notFound', 'Group not found')
-      const standing = db
-        .rows('memberships')
-        .find((row) => row.groupId === group.id && row.playerId === actor)?.role
-      if (standing === undefined) return refusal('forbidden', 'Not a member of this group')
-      /* Idempotent on the id, like a command: the same upload twice is one file. */
-      const existing = db.get('attachments', id.data)
-      if (existing) {
-        return existing.uploadedBy === actor
-          ? { status: 204 }
-          : refusal('conflict', 'This file id is taken')
-      }
-      await files.put(id.data, { bytes: file.bytes, contentType: declared.data.contentType })
-      db.put('attachments', {
-        ...declared.data,
-        id: id.data,
-        size,
-        uploadedBy: actor,
-        at: Instant.parse(options.now().toISOString()),
+      return record(['attachments'], () => {
+        db.put('attachments', admitted.row)
       })
-      db.commit()
-      options.signals?.publish(['attachments'])
-      return { status: 204 }
     },
 
     download: (id) => files.get(id),
 
     async uploadPhoto(photo, actorId) {
       db.sync()
-      const actor = actorId === null ? undefined : db.get('players', actorId)?.id
-      if (actor === undefined)
-        return refusal('unauthenticated', 'Uploading needs a signed-in player')
-      const declared = PhotoUpload.safeParse({
-        playerId: photo.playerId,
-        contentType: photo.contentType,
+      const admitted = admitPhoto(photo, photo.bytes.byteLength, actorId)
+      if ('refused' in admitted) return admitted.refused
+      if ('repeated' in admitted) return { status: 204 }
+      await files.put(admitted.row.id, {
+        bytes: photo.bytes,
+        contentType: admitted.row.contentType,
       })
-      const id = PhotoId.safeParse(photo.id)
-      if (!declared.success || !id.success) return refusal('invalid', 'Not a photo we accept')
-      const size = photo.bytes.byteLength
-      if (size === 0 || size > maxPhotoBytes) return refusal('invalid', 'The photo is too big')
-      /*
-       * A player about to be added has no row yet: `addPlayers` checks the photo
-       * is theirs. One who exists may be pictured by themself or an organizer.
-       */
-      const player = db.get('players', declared.data.playerId)
-      if (player) {
-        const ctx: Context = {
-          db,
-          actor,
-          now: Instant.parse(options.now().toISOString()),
-          newId: options.newId,
-          simulatedChecks,
-        }
-        if (!mayEditPlayer(ctx, player)) return refusal('forbidden', 'Not your profile')
-        if (!mayHavePhoto(player, ctx.now)) return refusal('invalid', 'No photos of a minor')
-      }
-      /* Idempotent on the id, like a command: the same upload twice is one photo. */
-      const existing = db.get('photos', id.data)
-      if (existing) {
-        return existing.uploadedBy === actor
-          ? { status: 204 }
-          : refusal('conflict', 'This photo id is taken')
-      }
-      await files.put(id.data, { bytes: photo.bytes, contentType: declared.data.contentType })
-      db.put('photos', {
-        ...declared.data,
-        id: id.data,
-        size,
-        uploadedBy: actor,
-        at: Instant.parse(options.now().toISOString()),
+      return record(['photos'], () => {
+        db.put('photos', admitted.row)
       })
-      db.commit()
-      options.signals?.publish(['photos'])
-      return { status: 204 }
     },
 
     downloadPhoto: (id) => files.get(id),
 
     async uploadMedia(file, actorId) {
       db.sync()
-      const actor = actorId === null ? undefined : db.get('players', actorId)?.id
-      if (actor === undefined)
-        return refusal('unauthenticated', 'Uploading needs a signed-in player')
-      /* Exactly one of the two says whose file it is. */
-      const owner: unknown =
-        file.groupId !== null && file.venueId === null
-          ? { kind: 'group', groupId: file.groupId }
-          : file.venueId !== null && file.groupId === null
-            ? { kind: 'venue', venueId: file.venueId }
-            : undefined
-      const declared = MediaFileUpload.safeParse({ owner, contentType: file.contentType })
-      const id = MediaFileIdSchema.safeParse(file.id)
-      if (!declared.success || !id.success) return refusal('invalid', 'Not a file we accept')
-      const size = file.bytes.byteLength
-      if (size === 0 || size > maxMediaBytes(declared.data.contentType)) {
-        return refusal('invalid', 'The file is too big')
-      }
-      const refused = mayUpload(db, declared.data.owner, actor)
-      if (refused) return refused
-      /* Idempotent on the id, like a command: the same upload twice is one file. */
-      const existing = db.get('mediaFiles', id.data)
-      if (existing) {
-        return existing.uploadedBy === actor
-          ? { status: 204 }
-          : refusal('conflict', 'This file id is taken')
-      }
-      await files.put(id.data, { bytes: file.bytes, contentType: declared.data.contentType })
-      db.put('mediaFiles', {
-        ...declared.data,
-        id: id.data,
-        size,
-        uploadedBy: actor,
-        at: Instant.parse(options.now().toISOString()),
+      const admitted = admitMedia(file, file.bytes.byteLength, actorId)
+      if ('refused' in admitted) return admitted.refused
+      if ('repeated' in admitted) return { status: 204 }
+      await files.put(admitted.row.id, {
+        bytes: file.bytes,
+        contentType: admitted.row.contentType,
       })
-      db.commit()
-      options.signals?.publish(['mediaFiles'])
-      return { status: 204 }
+      return record(['mediaFiles'], () => {
+        db.put('mediaFiles', admitted.row)
+      })
+    },
+
+    admitUpload(declared, actorId) {
+      db.sync()
+      const admitted = admitDeclared(declared, actorId)
+      return 'refused' in admitted ? admitted.refused : { status: 204 }
+    },
+
+    recordUpload(declared, actorId) {
+      db.sync()
+      const admitted = admitDeclared(declared, actorId)
+      if ('refused' in admitted) return admitted.refused
+      if ('repeated' in admitted) return { status: 204 }
+      const { row } = admitted
+      if (row.kind === 'file') {
+        return record(['attachments'], () => {
+          db.put('attachments', row.row)
+        })
+      }
+      if (row.kind === 'photo') {
+        return record(['photos'], () => {
+          db.put('photos', row.row)
+        })
+      }
+      return record(['mediaFiles'], () => {
+        db.put('mediaFiles', row.row)
+      })
     },
 
     downloadMedia: (id) => files.get(id),

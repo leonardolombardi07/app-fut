@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { newCommandId, newId } from './clock'
 import { currentPlayerId } from './persona'
 import { prototypeEnabled } from './prototype'
+import { sendDirect } from './direct-upload'
 import { apiFetch } from './real-api'
 import { publishSignal } from './signals'
 
@@ -144,6 +145,7 @@ export const apiOptions: ApiClientOptions = prototypeEnabled
       /* The client only ever asks for a path. */
       fetch: (input, init) =>
         apiFetch(typeof input === 'string' ? input : new Request(input).url, init),
+      sendDirect,
     }
 
 export const api = createApiClient(apiOptions)

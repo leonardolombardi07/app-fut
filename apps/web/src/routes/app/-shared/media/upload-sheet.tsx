@@ -69,7 +69,8 @@ export function UploadSheet({
   const [people, setPeople] = useState<readonly PlayerId[]>([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [progress, setProgress] = useState<{ done: number; total: number }>()
+  /* `sent` is how much of the file being sent has gone, where the upload can tell. */
+  const [progress, setProgress] = useState<{ done: number; total: number; sent?: number }>()
   const picker = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const sequence = useRef(0)
@@ -164,7 +165,13 @@ export function UploadSheet({
             : item,
         ),
       )
-      const source = await uploadMedia({ kind: 'group', groupId: scope.groupId }, entry.prepared)
+      const source = await uploadMedia(
+        { kind: 'group', groupId: scope.groupId },
+        entry.prepared,
+        (sent) => {
+          setProgress((current) => (current === undefined ? current : { ...current, sent }))
+        },
+      )
       const mediaId =
         source === undefined
           ? undefined
@@ -375,10 +382,15 @@ export function UploadSheet({
           role="status"
           className={cn('text-sm text-text-muted', progress === undefined && 'sr-only')}
         >
-          {progress === undefined ? null : (
+          {progress === undefined ? null : progress.sent === undefined ? (
             <FormattedMessage
               id="media.upload.progress"
               values={{ done: progress.done + 1, total: progress.total }}
+            />
+          ) : (
+            <FormattedMessage
+              id="media.upload.progressSent"
+              values={{ done: progress.done + 1, total: progress.total, sent: progress.sent }}
             />
           )}
         </p>

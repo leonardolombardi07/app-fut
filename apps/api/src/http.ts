@@ -18,6 +18,7 @@ import { Behind, ensureNotBehind } from './migrations'
 import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
 import { observe } from './observe'
 import { callerOf } from './channel'
+import { FileStoreFailed, s3Place } from './s3'
 import { NotConfigured, database } from './sql'
 import {
   Importing,
@@ -288,8 +289,15 @@ async function rest(
         if (!allowed) return refusal(404, 'notFound', 'File not found')
       }
       const file = await readFile(id)
-      if (!file) return refusal(404, 'notFound', 'File not found')
-      return fileResponse(file, request, first === 'media')
+      if (file) return fileResponse(file, request, first === 'media')
+      /* Not in Postgres: in the file store, once one is configured (`files.ts`). */
+      const place = s3Place()
+      if (place) {
+        const { redirectToStored } = await import('./files')
+        const redirect = await redirectToStored(place, first, id)
+        if (redirect) return redirect
+      }
+      return refusal(404, 'notFound', 'File not found')
     }
     if (method === 'PUT') {
       /* An upload is a write: a refused one is kept, as a refused command is. */
@@ -300,6 +308,27 @@ async function rest(
       const contentType = request.headers.get('content-type')
       const bytes = await request.arrayBuffer()
       const query = url.searchParams
+      const place = s3Place()
+      if (place) {
+        const { putThrough } = await import('./files')
+        const name = request.headers.get(fileNameHeader)
+        const stored = await putThrough(
+          place,
+          first,
+          {
+            id,
+            groupId: query.get('groupId'),
+            venueId: query.get('venueId'),
+            playerId: query.get('playerId'),
+            name: name === null ? null : decodeURIComponent(name),
+            contentType,
+          },
+          bytes,
+          actor,
+          origin,
+        )
+        if (stored) return stored
+      }
       if (first === 'files') {
         const name = request.headers.get(fileNameHeader)
         return toResponse(
@@ -339,6 +368,26 @@ async function rest(
         ),
       )
     }
+  }
+
+  if (first === 'uploads' && method === 'POST' && (second === undefined || second === 'confirm')) {
+    if (actor === null) return signedOut()
+    const place = s3Place()
+    if (second === undefined) {
+      /* No file store: the client sends the bytes through the `PUT`, which is what counts. */
+      if (!place) return json(200, { direct: null })
+      const wait = await limited(request, actor, 'uploads')
+      if (wait !== undefined) return wait
+      const { ticket } = await import('./files')
+      return await ticket(request, place, actor)
+    }
+    note({ durable: true })
+    if (!place) return refusal(404, 'notFound', 'This API takes no direct uploads')
+    /* A write like a command; the upload was counted when it was signed. */
+    const wait = await limited(request, actor, 'commands')
+    if (wait !== undefined) return wait
+    const { confirm } = await import('./files')
+    return await confirm(request, place, actor, origin)
   }
 
   if (second === undefined && method === 'GET') {
@@ -453,6 +502,11 @@ async function answerSafely(request: Request): Promise<Response> {
       /* The cache stuck, or the typed tables failing to catch up: health says which. */
       note({ outcome: 'unavailable', error })
       return json(503, { error: { code: 'unavailable', message: error.message } })
+    }
+    if (error instanceof FileStoreFailed) {
+      /* S3 could not be reached or refused the API's own request: nothing was written. */
+      note({ outcome: 'unavailable', error })
+      return json(503, { error: { code: 'unavailable', message: 'The file store did not answer' } })
     }
     if (error instanceof Outdated) {
       /* Loud instead of lossy: this build would strip fields a newer one wrote. */

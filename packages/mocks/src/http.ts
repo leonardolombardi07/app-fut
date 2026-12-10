@@ -186,6 +186,14 @@ export function createHttpHandlers(
         },
       })
     }),
+    /* The prototype keeps bytes in the browser: it offers no direct upload, so the `PUT`s above are used. */
+    http.post('*/api/v1/uploads', () => HttpResponse.json({ direct: null })),
+    http.post('*/api/v1/uploads/confirm', () =>
+      toResponse({
+        status: 404,
+        body: { error: { code: 'notFound', message: 'The prototype takes no direct uploads' } },
+      }),
+    ),
     http.get('*/api/v1/:resource', ({ params }) => {
       return toResponse(backend.list(String(params.resource)))
     }),
