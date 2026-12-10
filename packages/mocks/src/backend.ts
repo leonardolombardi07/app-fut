@@ -278,6 +278,12 @@ type Context = {
   actor: PlayerId | undefined
   now: Instant
   newId: () => string
+  /**
+   * Whether checks that only a provider can make are simulated here: identity
+   * verification passes at once and a payer confirms their own Pix. The
+   * prototype only; the real API refuses them (`simulated`).
+   */
+  simulatedChecks: boolean
 }
 
 type Handler<Name extends CommandName> = (ctx: Context, input: CommandData<Name>) => void
@@ -2273,8 +2279,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   joinByInvite(ctx, input) {
     const invite = found(ctx.db.get('invites', input.inviteId), 'Invite')
     if (inviteState(invite, ctx.now) !== 'open') refuse('conflict', 'This invite is closed')
-    if (invite.requires !== 'nothing' && !input.phoneConfirmed) {
-      refuse('forbidden', 'This invite asks for a confirmed phone')
+    /*
+     * The prototype's phone step takes any four digits, so only it trusts
+     * `phoneConfirmed`. Elsewhere no code is ever sent: a signed-in account
+     * is what such an invite asks for, and nobody is marked as confirmed.
+     */
+    const phoneConfirmed = ctx.simulatedChecks && input.phoneConfirmed
+    if (invite.requires !== 'nothing') {
+      if (!ctx.simulatedChecks) signedIn(ctx)
+      else if (!phoneConfirmed) refuse('forbidden', 'This invite asks for a confirmed phone')
     }
     refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
     ctx.db.put('players', {
@@ -2283,7 +2296,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.lastName === undefined ? {} : { lastName: input.lastName }),
       /* Only a goalkeeper says where they play here: anyone else has no position yet. */
       ...(input.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-      account: input.phoneConfirmed
+      account: phoneConfirmed
         ? { kind: 'claimed', identityVerified: false }
         : { kind: 'guest' },
       ageBand: 'adult',
@@ -3439,11 +3452,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const { actor, access } = ledgerActor(ctx, input.groupId)
     /*
      * Mock of the provider's webhook: a player "paying by Pix" confirms their own
-     * payment to the pot. With a real provider only the webhook can do this.
+     * payment to the pot. With a real provider only the webhook can do this, so
+     * where checks are not simulated (the real API) the payer's word is refused
+     * and an organizer records what reached the pot.
      */
     const paysOwnPix = input.from === actor && input.to === 'pot' && input.method === 'pix'
-    if (!paysOwnPix && !mayRecordPayment(access, actor, input)) {
-      refuse('forbidden', 'Not allowed to record this payment')
+    if (!mayRecordPayment(access, actor, input)) {
+      if (!paysOwnPix) refuse('forbidden', 'Not allowed to record this payment')
+      if (!ctx.simulatedChecks) {
+        refuse('simulated', 'A payer cannot confirm their own Pix here: an organizer records it')
+      }
     }
     knownParties(ctx, input.groupId, [input.from, input.to])
     if (input.settles !== undefined) {
@@ -3779,6 +3797,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const actor = signedIn(ctx)
     if (actor !== input.playerId) refuse('forbidden', 'Not your profile')
     const player = found(ctx.db.get('players', input.playerId), 'Player')
+    /* It verifies nothing: no provider is connected, so only the prototype pretends. */
+    if (!ctx.simulatedChecks) refuse('simulated', 'Identity verification is not available yet')
     /* We store the result of the check, never the document. */
     ctx.db.put('players', { ...player, account: { kind: 'claimed', identityVerified: true } })
   },
@@ -5539,6 +5559,7 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409> = {
   forbidden: 403,
   notFound: 404,
   conflict: 409,
+  simulated: 403,
 }
 
 function refusal(code: ApiErrorCode, message: string): ApiResponse {
@@ -5691,9 +5712,16 @@ export function createMockBackend(options: {
   newId: () => string
   signals?: SignalPublisher
   files?: FileStore
+  /**
+   * Let identity verification and a payer's own Pix pass as the prototype
+   * fakes them (`Context.simulatedChecks`). Off unless asked for: only the
+   * prototype in the browser turns it on.
+   */
+  simulatedChecks?: boolean
 }): MockBackend {
   const { db } = options
   const files = options.files ?? memoryFileStore()
+  const simulatedChecks = options.simulatedChecks === true
   return {
     async upload(file, actorId) {
       db.sync()
@@ -5761,6 +5789,7 @@ export function createMockBackend(options: {
           actor,
           now: Instant.parse(options.now().toISOString()),
           newId: options.newId,
+          simulatedChecks,
         }
         if (!mayEditPlayer(ctx, player)) return refusal('forbidden', 'Not your profile')
         if (!mayHavePhoto(player)) return refusal('invalid', 'No photos of a minor')
@@ -5874,6 +5903,7 @@ export function createMockBackend(options: {
             actor,
             now: Instant.parse(options.now().toISOString()),
             newId: options.newId,
+            simulatedChecks,
           },
           input.data,
         )

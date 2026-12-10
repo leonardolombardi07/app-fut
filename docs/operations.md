@@ -84,6 +84,23 @@ node scripts/backend.mjs link <playerId>
 A link is printed with the API's address. It only works on the web address: replace
 `https://app-fut-api.vercel.app` with `https://app-fut-beta.vercel.app` before sending it.
 
+**The release that refuses simulated checks (C23.6)** goes alone, with an export first: its
+row upgrade (`20261210_identity_unverified`) sets every stored "identity verified" back to
+false, and the release job runs it before the new API is promoted. Before pushing it, from
+`apps/api` with the variables above:
+
+```powershell
+node scripts/backend.mjs export --out "$HOME\before-c23-6.ndjson"
+node scripts/backend.mjs simulated --file "$HOME\before-c23-6.ndjson"
+```
+
+The second line reads the file only and prints who was marked identity-verified and every Pix
+to the pot recorded by its own payer. After the release, `node scripts/backend.mjs simulated`
+asks the live store (identity: none left; the payments as before). Each payment that should not
+count is reversed as an organizer of its group, never edited:
+`node scripts/backend.mjs reverse-pix <entryId> --as <organizer playerId>` says what it would
+do, and the same with `--apply` does it.
+
 If the token is lost: make a new long random value, set it as `ADMIN_TOKEN` in the Vercel
 project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`), then push to
 `main` so a release picks it up.

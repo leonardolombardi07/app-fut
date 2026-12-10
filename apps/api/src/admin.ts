@@ -172,6 +172,29 @@ async function answer(request: Request): Promise<Response> {
     })
   }
 
+  /* What the simulated checks wrote before the API refused them (C23.6, `simulated.ts`). */
+  if (action === 'simulated' && method === 'GET') {
+    const { countSimulated } = await import('./simulated')
+    return json(200, await countSimulated())
+  }
+
+  if (action === 'simulated/reverse' && method === 'POST') {
+    const { ReverseOwnPix, reverseOwnPix } = await import('./simulated')
+    const input = ReverseOwnPix.safeParse(await body(request))
+    if (!input.success) return json(400, { error: input.error.message })
+    const answer = await reverseOwnPix(input.data)
+    if ('reason' in answer) {
+      const said = {
+        notFound: 'No such ledger entry',
+        notOwnPix: 'Not a Pix payment to the pot recorded by its own payer',
+        superseded: 'Already reversed or replaced: it counts for nothing',
+        notOrganizer: 'The one named with --as is not an organizer of its group',
+      }[answer.reason]
+      return json(409, { error: said, reason: answer.reason })
+    }
+    return json(200, answer)
+  }
+
   /* The typed store (docs/operations.md, "Moving to the typed store"). */
   if (action === 'store' && method === 'GET') {
     const typed = await import('./typed-store')

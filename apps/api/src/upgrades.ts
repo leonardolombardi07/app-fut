@@ -1,4 +1,4 @@
-import { type Membership, type ResourceName } from '@repo/domain'
+import { type Membership, type Player, type ResourceName } from '@repo/domain'
 import { type Db } from '@repo/mocks'
 
 /*
@@ -55,6 +55,25 @@ export const upgrades: readonly Upgrade[] = [
         }
       }
       return ['memberships']
+    },
+  },
+  {
+    /*
+     * C23.6: until this release `verifyIdentity` passed at once on the real
+     * API, so no stored "identity verified" was ever checked by anyone. The
+     * flag goes back to false (the account stays claimed); the release that
+     * ships this refuses the command (`simulated`). Count them first with
+     * `backend.mjs simulated`. A second run finds none left.
+     */
+    name: '20261210_identity_unverified',
+    run(db) {
+      for (const row of db.rows('players')) {
+        if (row.account.kind === 'claimed' && row.account.identityVerified) {
+          const next: Player = { ...row, account: { kind: 'claimed', identityVerified: false } }
+          db.put('players', next)
+        }
+      }
+      return ['players']
     },
   },
 ]

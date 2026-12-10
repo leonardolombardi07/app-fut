@@ -183,7 +183,7 @@ Rejected: own Server-Sent Events endpoint (Vercel's WebSockets were ruled out as
 - **Signed-in routes render client-side** in the prototype; public pages are server-rendered from seed data there, and in the real build from the API's named queries (`api-link/ask.ts`).
 - **Seed and personas**: named seed scenarios and an "act as" switcher (organizer, player, guest, goalkeeper), plus any member of a real group imported from an earlier app (`packages/mocks/src/macacos`, with real names and photos, so the prototype must not be public). The organizer persona is an admin of every seeded group.
 - **AI inside the app is not built.** What exists is agent access: an MCP endpoint with OAuth where an agent acts as the person through the same commands (docs/backend.md, "Agents"). A model only ever proposes or sends commands, validated like any other.
-- **External providers are simulated** inside the mock (a player confirms their own Pix; `verifyIdentity` passes at once). The backend puts each provider behind a port of its own (payments, identity verification, messaging, signals); none exists in code yet.
+- **External providers are simulated** inside the mock (a player confirms their own Pix; `verifyIdentity` passes at once; an invite's phone step takes any code). Only the prototype simulates them (`simulatedChecks` on `createMockBackend`, on in the browser only): the real API refuses both commands with the code `simulated` (C23.6, unless `SIMULATED_CHECKS=1`, never in production), takes a signed-in account where an invite asks for a phone, and the screens there do not offer them; an organizer records what reached the pot. The backend puts each provider behind a port of its own (payments, identity verification, messaging, signals); none exists in code yet.
 - **One switch**, `VITE_PROTOTYPE` (on by default): off, the mock server does not start and `/dev` answers 404. The app imports `@repo/mocks` by value only as `@repo/mocks/ids`; the server and seed load through one dynamic import in `@/lib/data/backend`.
 
 ### Handoff to the backend build
@@ -213,7 +213,7 @@ This list is a backend requirement list. Everything here is crude or missing in 
   - **Bookings**: a pelada's name and a booking's note only to that group's people and the venue's managers; the price and who asked only to managers and the group's organizers (`seesBookingPrice`).
 - **Authentication and sessions.** The actor is a header the client sets. No login, OTP delivery or guest session.
 - **Link-in guests.** A request with no actor may answer for, or claim, any unclaimed profile. The real API binds a guest to the browser that joined and never accepts this.
-- **Payments.** A player confirms their own Pix to the pot, standing in for the provider's webhook. No splits, settlement or refunds.
+- **Payments.** A player confirms their own Pix to the pot, standing in for the provider's webhook (the prototype only: the real API refuses it, `simulated`). No splits, settlement or refunds.
 - **Files.** Uploads are a `PUT` of the bytes, kept in browser storage. The real API hands out signed upload URLs, checks and re-encodes what the bytes claim to be, scans them, transcodes videos to one playable format and makes posters itself, derives photo sizes, and removes uploads nothing refers to.
 - **Multi-device sync, offline and conflict detection.**
 - **Outbox, background jobs and notification delivery.** Reminders are a button.

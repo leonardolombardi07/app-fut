@@ -8,7 +8,14 @@ import { Card } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { claimProfile, useHomeGroupId, usePlayer, useViewer, verifyIdentity } from '@/lib/data'
+import {
+  claimProfile,
+  prototypeEnabled,
+  useHomeGroupId,
+  usePlayer,
+  useViewer,
+  verifyIdentity,
+} from '@/lib/data'
 import { setAppTheme, useAppTheme } from '@/lib/theme'
 import { CompareLink } from '../-shared/compare-link'
 import { DetailsEditor } from '../-shared/details-editor'
@@ -72,11 +79,13 @@ function MeScreen() {
             <Card className="divide-y divide-border py-1">
               <div className="flex min-h-14 items-center justify-between gap-3 py-2">
                 <span className="font-semibold">
-                  <FormattedMessage id="me.verify.phone" />
+                  <FormattedMessage id={prototypeEnabled ? 'me.verify.phone' : 'me.verify.account'} />
                 </span>
                 {claimed ? (
                   <Badge tone="positive">
-                    <FormattedMessage id="me.verify.phone.done" />
+                    <FormattedMessage
+                      id={prototypeEnabled ? 'me.verify.phone.done' : 'me.verify.account.done'}
+                    />
                   </Badge>
                 ) : (
                   <Button
@@ -98,6 +107,11 @@ function MeScreen() {
                   <Badge tone="positive">
                     <FormattedMessage id="me.verify.identity.done" />
                   </Badge>
+                ) : !prototypeEnabled ? (
+                  /* No partner checks documents yet, and the real API refuses the simulated check. */
+                  <span className="text-sm text-text-muted" data-testid="me-verify-unavailable">
+                    <FormattedMessage id="me.verify.identity.unavailable" />
+                  </span>
                 ) : (
                   <Button
                     size="sm"

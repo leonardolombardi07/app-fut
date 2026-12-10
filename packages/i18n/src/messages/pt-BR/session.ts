@@ -142,6 +142,10 @@ export const session = {
   'invite.phone.verify': 'Confirmar código',
   'invite.phone.error': 'Digite os 4 dígitos do código.',
   'invite.phone.invalid': 'Digite o celular com DDD.',
+  /* Where sign-in is real, an invite that asks for a phone asks for an account: no code is sent. */
+  'invite.account.title': 'Este grupo pede uma conta',
+  'invite.account.description': 'Entre com seu e-mail ou Google e volte para este convite.',
+  'invite.account.action': 'Entrar',
   'invite.done.confirmed': 'Tá confirmado, {name}!',
   'invite.done.waitlisted': 'Você é o {position}º na espera, {name}',
   'invite.done.waitlistedHint': 'Lotou, mas se alguém sair a vaga é sua. A gente avisa.',

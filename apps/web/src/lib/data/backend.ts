@@ -103,6 +103,8 @@ async function startMockServer(): Promise<void> {
     now: () => new Date(),
     newId,
     signals: { publish: publishSignal },
+    /* The prototype pretends what only a provider can check; the real API refuses it. */
+    simulatedChecks: true,
     files: withSeedPhotos(
       indexedDbFiles(),
       (id) => mocks.seedPhotoPath(id) ?? mocks.seedMediaPath(id),

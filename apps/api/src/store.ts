@@ -638,6 +638,7 @@ async function rowsWrite(
         },
         signals: { publish },
         files: filesIn(tx),
+        simulatedChecks: simulatedChecks(),
       })
       const response = await work(backend, db, publish)
       if (response.status !== 204) return response
@@ -858,6 +859,16 @@ export async function upload(
   work: (backend: MockBackend) => Promise<ApiResponse>,
 ): Promise<ApiResponse> {
   return (await write(origin, {}, work)).response
+}
+
+/**
+ * Whether the checks the prototype only pretends to make pass here as they do
+ * there (`simulatedChecks` in `@repo/mocks`): identity verification and a payer
+ * confirming their own Pix. Unset, they are refused with `simulated`; never set
+ * where real people's rows are. Read per write, like `READ_SCOPE`.
+ */
+export function simulatedChecks(): boolean {
+  return process.env.SIMULATED_CHECKS === '1'
 }
 
 /** A change made by the operator, outside any command. `work` returns the resources it changed. */

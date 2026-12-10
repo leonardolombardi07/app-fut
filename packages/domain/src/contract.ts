@@ -2306,10 +2306,15 @@ export const CommandEnvelope = z.object({
 })
 export type CommandEnvelope = z.infer<typeof CommandEnvelope>
 
-/** Why a request was refused, in a shape every client can show or act on. */
+/**
+ * Why a request was refused, in a shape every client can show or act on.
+ * `simulated`: a check the prototype only pretends to make (identity
+ * verification, a payer confirming their own Pix), refused by the real API
+ * until a provider makes it for real (docs/architecture.md section 10).
+ */
 export const ApiError = z.object({
   error: z.object({
-    code: z.enum(['invalid', 'unauthenticated', 'forbidden', 'notFound', 'conflict']),
+    code: z.enum(['invalid', 'unauthenticated', 'forbidden', 'notFound', 'conflict', 'simulated']),
     message: z.string(),
   }),
 })
