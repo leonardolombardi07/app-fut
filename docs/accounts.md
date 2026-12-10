@@ -19,6 +19,10 @@ Not created yet: AWS (C22.4, C23.4, C23.5) and Sentry (C23.8). The owner, 2026-1
 are created under the same personal address as the rest; their email is changed with the
 others when the move below happens. No domain yet.
 
+AWS is registered to the owner's company (a Business account, its CNPJ as the tax
+registration number), so its invoices are the company's. Any paid service after it uses the
+same company.
+
 Recovery today: the personal Google account and its MFA.
 
 ## Later: move to a project-owned account
