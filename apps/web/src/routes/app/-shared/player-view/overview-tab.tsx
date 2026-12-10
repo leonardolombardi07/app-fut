@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
   type GroupInsights,
+  prototypeEnabled,
   useNow,
   useStanding,
   useTrustProfile,
@@ -28,6 +29,7 @@ import {
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
+import { identityShown } from '@/lib/unfinished'
 import { Flag } from '../country'
 import { DetailsEditor } from '../details-editor'
 import { ContactCard } from '../hiring/contact-card'
@@ -283,13 +285,18 @@ export function OverviewTab({
             <Card>
               <ul className="divide-y divide-border">
                 <Signal
-                  label={intl.formatMessage({ id: 'profile.trust.phone' })}
+                  label={intl.formatMessage({
+                    /* Where sign-in is real, what was confirmed is the account, not a phone. */
+                    id: prototypeEnabled ? 'profile.trust.phone' : 'profile.trust.account',
+                  })}
                   value={trust.phone}
                 />
-                <Signal
-                  label={intl.formatMessage({ id: 'profile.trust.identity' })}
-                  value={trust.identity}
-                />
+                {identityShown ? (
+                  <Signal
+                    label={intl.formatMessage({ id: 'profile.trust.identity' })}
+                    value={trust.identity}
+                  />
+                ) : null}
                 <Signal
                   label={intl.formatMessage({ id: 'profile.trust.vouched' })}
                   value={trust.vouched}

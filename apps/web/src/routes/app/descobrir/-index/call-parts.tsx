@@ -14,8 +14,9 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { answerInvitation, applyToCall } from '@/lib/data'
+import { answerInvitation, applyToCall, prototypeEnabled } from '@/lib/data'
 import { MyApplication, OfferAnswer } from '../../-shared/hiring/offer-answer'
+import { shownPolicy } from '../../-shared/shown-policy'
 import { cn } from '@/lib/cn'
 import { useFormat, type Format } from '@/lib/format'
 
@@ -25,7 +26,13 @@ function requirementLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
     case 'open':
       return intl.formatMessage({ id: 'discover.requires.open' })
     case 'signal':
-      return intl.formatMessage({ id: `discover.rule.${rule.signal}` })
+      /* Where sign-in is real, the phone signal is an account. */
+      return intl.formatMessage({
+        id:
+          rule.signal === 'phone' && !prototypeEnabled
+            ? 'discover.rule.account'
+            : `discover.rule.${rule.signal}`,
+      })
     case 'minGames':
       return intl.formatMessage({ id: 'discover.rule.minGames' }, { games: rule.games })
     case 'minReliability':
@@ -51,7 +58,7 @@ export function Requirements({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const rules = leafRules(call.policy).filter((rule) => rule.kind !== 'open')
+  const rules = leafRules(shownPolicy(call.policy)).filter((rule) => rule.kind !== 'open')
   const unmet = new Set(
     decision !== undefined && decision !== 'minor' && !decision.allowed
       ? decision.unmet.map((rule) => JSON.stringify(rule))

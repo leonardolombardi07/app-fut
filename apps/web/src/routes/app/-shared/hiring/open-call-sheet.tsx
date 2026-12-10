@@ -7,6 +7,7 @@ import {
   type EntryRule,
   type GroupId,
 } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
 import { useMemo, useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -15,8 +16,9 @@ import { TextArea } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { openCall, useGroupCompetitions, useSessions } from '@/lib/data'
+import { openCall, prototypeEnabled, useGroupCompetitions, useSessions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { identityShown } from '@/lib/unfinished'
 import { sessionWhen } from '../session-panel'
 import { competitionTeamName } from '@/lib/team-label'
 
@@ -34,7 +36,20 @@ const policies = {
   identity: { kind: 'signal', signal: 'identity' },
 } as const satisfies Record<string, EntryRule>
 type PolicyKey = keyof typeof policies
-const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies PolicyKey[]
+/* Identity is offered only where the area is shown: nobody can be verified elsewhere. */
+const policyKeys: readonly PolicyKey[] = identityShown
+  ? ['open', 'phone', 'reliable', 'identity']
+  : ['open', 'phone', 'reliable']
+
+/** Where sign-in is real, the phone signal is an account. */
+const policyLabel: Record<PolicyKey, MessageKey> = {
+  open: 'discover.open.policy.open',
+  phone: prototypeEnabled ? 'discover.open.policy.phone' : 'discover.open.policy.account',
+  reliable: prototypeEnabled
+    ? 'discover.open.policy.reliable'
+    : 'discover.open.policy.reliable.account',
+  identity: 'discover.open.policy.identity',
+}
 
 /** Integer centavos. */
 const payOptions = [0, 2000, 3000, 4000, 5000, 6000]
@@ -300,7 +315,7 @@ export function OpenCallSheet({
           value={policy}
           options={policyKeys.map((key) => ({
             value: key,
-            label: intl.formatMessage({ id: `discover.open.policy.${key}` }),
+            label: intl.formatMessage({ id: policyLabel[key] }),
           }))}
           onValueChange={setPolicy}
         />

@@ -137,7 +137,7 @@ export const network = {
   'venue.claim.official': 'Página oficial',
   'venue.claim.title': 'Este local é seu?',
   'venue.claim.description':
-    'Em breve: assumir a página, mostrar horários livres e receber pelo app.',
+    '{bookings, select, true {Em breve: assumir a página, mostrar horários livres e receber pelo app.} other {Em breve: assumir a página.}}',
   'competition.tab.table': 'Tabela',
   'competition.tab.matches': 'Jogos',
   'competition.tab.scorers': 'Artilharia',
@@ -213,6 +213,8 @@ export const network = {
   'discover.requires.open': 'Aberto a todos',
   'discover.rule.phone': 'Celular confirmado',
   'discover.rule.identity': 'Identidade verificada',
+  /** Where sign-in is real (email or Google): the phone signal is the account. */
+  'discover.rule.account': 'Conta confirmada',
   'discover.rule.vouched': 'Indicado por alguém do grupo',
   'discover.rule.minGames': '{games, plural, one {# pelada jogada} other {# peladas jogadas}}',
   'discover.rule.minReliability': 'Presença de {percent} ou mais',
@@ -330,6 +332,8 @@ export const network = {
   'discover.card.trust': 'Verificações',
   'discover.card.phone': 'Celular confirmado',
   'discover.card.identity': 'Identidade verificada',
+  /** Where sign-in is real: the phone signal is the account. */
+  'discover.card.account': 'Conta confirmada',
   'discover.card.vouches':
     '{count, plural, =0 {Ninguém indicou ainda} one {Indicado por # grupo} other {Indicado por # grupos}}',
   'discover.card.yes': 'Sim',
@@ -371,6 +375,9 @@ export const network = {
   'discover.open.policy.phone': 'Celular confirmado',
   'discover.open.policy.reliable': 'Celular confirmado e 85% de presença',
   'discover.open.policy.identity': 'Identidade verificada',
+  /** Where sign-in is real: the phone signal is the account. */
+  'discover.open.policy.account': 'Conta confirmada',
+  'discover.open.policy.reliable.account': 'Conta confirmada e 85% de presença',
   'discover.open.note': 'Recado (opcional)',
   'discover.open.note.hint': 'O nível do jogo, o que levar, como se paga.',
   'discover.open.submit': 'Publicar vaga',
@@ -392,6 +399,8 @@ export const network = {
   'me.code.copied': 'Copiado',
   'me.code.renew': 'Gerar novo',
   'me.code.needsAccount': 'Confirme seu celular para ter um código.',
+  /** Where sign-in is real: a profile nobody signed in to yet. */
+  'me.code.needsAccount.signIn': 'Entre com sua conta para ter um código.',
   'me.verify.title': 'Verificações',
   'me.verify.phone': 'Celular',
   'me.verify.phone.done': 'Confirmado',
@@ -407,6 +416,7 @@ export const network = {
   /** Where sign-in is real (email or Google): what was confirmed is the account, not a phone. */
   'me.verify.account': 'Conta',
   'me.verify.account.done': 'Confirmada',
+  'me.verify.account.action': 'Confirmar conta',
   'me.notifications.title': 'Avisos',
   'me.notifications.push': 'Notificações do app',
   'me.notifications.push.hint': 'Confirmações, vaga liberada, placar',

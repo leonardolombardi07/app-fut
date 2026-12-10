@@ -18,6 +18,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { finishSession, useLedger, useNow, useOpenCalls } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { bookingsShown } from '@/lib/unfinished'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
 import { NewMatchWay } from '../-shared/recording/ways'
@@ -299,7 +300,10 @@ export function QuickActions({
         </div>
       ) : null}
       {/* Changing the day and calling it off are in its settings, from the header. */}
-      {manages && session.status === 'scheduled' ? <CourtBooking session={session} /> : null}
+      {/* Booking the court is the bookings area's, hidden with it. */}
+      {bookingsShown && manages && session.status === 'scheduled' ? (
+        <CourtBooking session={session} />
+      ) : null}
       {manages && open && inviteId !== undefined ? (
         <Link
           to="/i/$inviteId"

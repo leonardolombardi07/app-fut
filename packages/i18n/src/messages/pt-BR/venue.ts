@@ -1,4 +1,7 @@
-/* A venue as an app of its own: its areas, agenda and bookings, prices, people, map and photos. */
+/*
+ * A venue as an app of its own: its areas, agenda and bookings, prices, people, map and photos.
+ * `bookings` is `true` where court bookings are shown (C23.7): elsewhere they are not mentioned.
+ */
 export const venue = {
   'session.court.book': 'Reservar campo em {venue}',
   'session.court.booked': 'Campo reservado',
@@ -28,6 +31,8 @@ export const venue = {
   'venue.today.agenda': 'Ver agenda',
   'venue.today.free': 'Livre',
   'venue.today.unbooked': 'Sem reserva',
+  /** Where bookings are hidden: a pelada today names no court, so this one may be taken. */
+  'venue.today.maybe': 'Pode estar em uso',
 
   'venue.agenda.today': 'Hoje',
   'venue.agenda.previous.day': 'Dia anterior',
@@ -114,7 +119,7 @@ export const venue = {
   'venue.rates': 'Preços',
   'venue.rates.unknown': 'O local ainda não informou preços.',
   'venue.rates.hint':
-    'O preço de um campo vale mais que o de todos os campos. Mudar a tabela não muda reservas já feitas.',
+    'O preço de um campo vale mais que o de todos os campos.{bookings, select, true { Mudar a tabela não muda reservas já feitas.} other {}}',
   'venue.rate.add': 'Adicionar preço',
   'venue.rate.edit': 'Editar preço',
   'venue.rate.remove': 'Remover preço',
@@ -145,7 +150,7 @@ export const venue = {
 
   'venue.managers': 'Quem gerencia no app',
   'venue.managers.hint':
-    'Gestores de {club} editam a página, cuidam dos preços e respondem aos pedidos de reserva.',
+    'Gestores de {club} editam a página{bookings, select, true {, cuidam dos preços e respondem aos pedidos de reserva} other { e cuidam dos preços}}.',
   'venue.managers.unclaimed':
     'Enquanto o local não assume a página, quem organiza os grupos que jogam aqui cuida dela, e cada mudança fica registrada.',
   'venue.managers.you': '(você)',

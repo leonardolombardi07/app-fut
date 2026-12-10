@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/cn'
 import { useBookings, useNow } from '@/lib/data'
+import { bookingsShown } from '@/lib/unfinished'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { ScrollTop } from '../../../-shared/scroll-top'
@@ -16,13 +17,16 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 
 export type VenueArea = 'overview' | 'agenda' | 'courts' | 'team' | 'media'
 
-const areas = [
+const allAreas = [
   { area: 'overview', label: 'venue.area.overview', to: '/app/campo/$venueId' },
   { area: 'agenda', label: 'venue.area.agenda', to: '/app/campo/$venueId/agenda' },
   { area: 'courts', label: 'venue.area.courts', to: '/app/campo/$venueId/campos' },
   { area: 'team', label: 'venue.area.team', to: '/app/campo/$venueId/equipe' },
   { area: 'media', label: 'venue.area.media', to: '/app/campo/$venueId/midia' },
 ] as const satisfies readonly { area: VenueArea; label: MessageKey; to: string }[]
+
+/* The agenda is the bookings area's: hidden with it, for everyone. */
+const areas = bookingsShown ? allAreas : allAreas.filter((item) => item.area !== 'agenda')
 
 /** A venue belongs to no group, so it wears none. */
 export function VenueHub({
@@ -40,12 +44,6 @@ export function VenueHub({
   children: ReactNode
 }) {
   const intl = useIntl()
-  const bookings = useBookings(venue.id)
-  const from = useNow()
-  /* A manager sees what waits for an answer from any area. */
-  const waiting = access.manages
-    ? bookings.filter((booking) => booking.status === 'requested' && booking.endsAt > from).length
-    : 0
 
   return (
     <div className={cn('@container/hub', fill && 'flex h-dvh flex-col')}>
@@ -89,14 +87,7 @@ export function VenueHub({
                 className={cn(chipClass(item.area === area), 'max-md:px-3')}
               >
                 <FormattedMessage id={item.label} />
-                {item.area === 'agenda' && waiting > 0 ? (
-                  <Badge tone="warning">
-                    <span aria-hidden="true">{waiting}</span>
-                    <span className="sr-only">
-                      <FormattedMessage id="venue.agenda.waiting" values={{ count: waiting }} />
-                    </span>
-                  </Badge>
-                ) : null}
+                {item.area === 'agenda' && access.manages ? <Waiting venue={venue} /> : null}
               </Link>
             ))}
             <StripArrows />
@@ -113,5 +104,23 @@ export function VenueHub({
       </main>
       {fill ? null : <ScrollTop />}
     </div>
+  )
+}
+
+/** A manager sees what waits for an answer from any area. */
+function Waiting({ venue }: { venue: Venue }) {
+  const bookings = useBookings(venue.id)
+  const from = useNow()
+  const waiting = bookings.filter(
+    (booking) => booking.status === 'requested' && booking.endsAt > from,
+  ).length
+  if (waiting === 0) return null
+  return (
+    <Badge tone="warning">
+      <span aria-hidden="true">{waiting}</span>
+      <span className="sr-only">
+        <FormattedMessage id="venue.agenda.waiting" values={{ count: waiting }} />
+      </span>
+    </Badge>
   )
 }

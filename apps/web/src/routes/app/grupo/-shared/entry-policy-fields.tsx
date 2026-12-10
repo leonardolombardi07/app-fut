@@ -1,7 +1,10 @@
 import { type EntryRule } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
+import { prototypeEnabled } from '@/lib/data'
+import { identityShown } from '@/lib/unfinished'
 
 /*
  * The entry policy is stored as a rule tree. It is edited and shown through
@@ -22,6 +25,23 @@ const toggleRule: Record<Toggle, EntryRule> = {
   noDebt: { kind: 'noDebt' },
   minGames: { kind: 'minGames', games: 10 },
   reliable: { kind: 'minReliability', percent: 85 },
+}
+
+/*
+ * What each switch says. Where sign-in is real the phone signal is an account;
+ * where identity verification is hidden, "trusted" is passed by a vouch alone
+ * (the stored rule keeps its identity branch, which nobody meets there).
+ */
+const toggleLabel: Record<Toggle, { label: MessageKey; hint: MessageKey }> = {
+  phone: prototypeEnabled
+    ? { label: 'settings.entry.phone', hint: 'settings.entry.phone.hint' }
+    : { label: 'settings.entry.account', hint: 'settings.entry.account.hint' },
+  trusted: identityShown
+    ? { label: 'settings.entry.trusted', hint: 'settings.entry.trusted.hint' }
+    : { label: 'settings.entry.vouched', hint: 'settings.entry.vouched.hint' },
+  noDebt: { label: 'settings.entry.noDebt', hint: 'settings.entry.noDebt.hint' },
+  minGames: { label: 'settings.entry.minGames', hint: 'settings.entry.minGames.hint' },
+  reliable: { label: 'settings.entry.reliable', hint: 'settings.entry.reliable.hint' },
 }
 
 function toggleOf(rule: EntryRule): Toggle | undefined {
@@ -86,8 +106,8 @@ export function EntryPolicyFields({
         {toggles.map((toggle) => (
           <Switch
             key={toggle}
-            label={intl.formatMessage({ id: `settings.entry.${toggle}` })}
-            help={intl.formatMessage({ id: `settings.entry.${toggle}.hint` })}
+            label={intl.formatMessage({ id: toggleLabel[toggle].label })}
+            help={intl.formatMessage({ id: toggleLabel[toggle].hint })}
             checked={active.has(toggle)}
             disabled={disabled}
             onCheckedChange={(checked) => {

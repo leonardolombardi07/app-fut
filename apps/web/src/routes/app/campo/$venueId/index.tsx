@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { pageHead } from '@/lib/head'
+import { bookingsShown } from '@/lib/unfinished'
 import { type VenueAccess } from './-shared/access'
 import { useAgenda } from './-shared/use-agenda'
 import { VenueScreen } from './-shared/venue-screen'
@@ -58,7 +59,10 @@ function Overview({ venue, access }: { venue: Venue; access: VenueAccess }) {
               <FormattedMessage id="venue.claim.title" />
             </p>
             <p className="text-sm text-text-muted">
-              <FormattedMessage id="venue.claim.description" />
+              <FormattedMessage
+                id="venue.claim.description"
+                values={{ bookings: String(bookingsShown) }}
+              />
             </p>
           </Card>
         ) : null}

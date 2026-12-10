@@ -342,6 +342,12 @@ export const group = {
   'settings.entry.phone.hint': 'Uma pessoa de verdade, que dá para contatar',
   'settings.entry.trusted': 'Identidade verificada ou indicação',
   'settings.entry.trusted.hint': 'Documento conferido, ou alguém do grupo responde por ela',
+  /** Where sign-in is real: the phone switch is the account. */
+  'settings.entry.account': 'Conta confirmada',
+  'settings.entry.account.hint': 'Entrou com e-mail ou Google: uma pessoa que dá para contatar',
+  /** Where identity verification is hidden: the trusted switch is a vouch alone. */
+  'settings.entry.vouched': 'Indicação de alguém do grupo',
+  'settings.entry.vouched.hint': 'Alguém do grupo responde por ela',
   'settings.entry.noDebt': 'Sem dívida em aberto',
   'settings.entry.noDebt.hint': 'Quem deve não confirma até acertar',
   'settings.entry.minGames': 'Pelo menos 10 jogos',
@@ -359,6 +365,8 @@ export const group = {
   'settings.invites.requires.nothing': 'Só o nome',
   'settings.invites.requires.phone': 'Pede celular',
   'settings.invites.requires.identity': 'Pede identidade',
+  /** Where sign-in is real: whoever opens a link signs in first. */
+  'settings.invites.requires.account': 'Pede conta',
   'settings.invites.uses': '{uses} de {max} usos',
   'settings.invites.usesUnlimited': '{uses} usos',
   'settings.invites.state.open': 'Ativo',

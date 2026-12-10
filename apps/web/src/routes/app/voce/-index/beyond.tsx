@@ -3,6 +3,7 @@ import { Link, type LinkProps } from '@tanstack/react-router'
 import { ChevronRight, Hand, LayoutGrid, UserRound, type LucideIcon } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { prototypeEnabled } from '@/lib/data'
+import { notificationsShown } from '@/lib/unfinished'
 import { Section } from '../../-shared/screen'
 
 type Entry = {
@@ -34,7 +35,7 @@ export function Beyond({ keeper }: { keeper: boolean }) {
     {
       icon: UserRound,
       title: 'you.profile',
-      hint: 'you.profile.hint',
+      hint: notificationsShown ? 'you.profile.hint' : 'you.profile.hint.noNotifications',
       testId: 'you-profile',
       link: { to: '/app/perfil' },
     },

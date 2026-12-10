@@ -740,7 +740,12 @@ settings are as the switch-over set them down that day, except where a date says
   `SEED_ALLOWED`; Preview has `FORWARD_SECRET`, `AUTH_SECRET`, `RESEND_API_KEY` and
   `EMAIL_FROM` (names read on 2026-12-09; sending an email from a preview was never tried).
   The web's, `app-fut`: Production has `VITE_PROTOTYPE=0`, `VITE_SITE_URL`, `API_URL`,
-  `FORWARD_SECRET`; Preview has `FORWARD_SECRET` and `API_BYPASS_SECRET`. The web project holds
+  `FORWARD_SECRET`; Preview has `FORWARD_SECRET` and `API_BYPASS_SECRET`. Neither sets a
+  `VITE_SHOW_*` variable, so the unfinished areas (notification switches, identity
+  verification, court bookings; `docs/backend.md`, "Configuration") are hidden in both; to show
+  one on previews, add it as `1` to the web project's Preview variables (`vercel pull` hands them
+  to the build, as it does `VITE_PROTOTYPE`'s production value) or to `preview.yml`'s build step,
+  and build again. The web project holds
   no database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
 - **GitHub Actions** secrets: `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` (the direct address of
   `production`), `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,

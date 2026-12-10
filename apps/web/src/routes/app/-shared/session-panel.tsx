@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Meter } from '@/components/ui/meter'
 import {
   answerSession,
+  prototypeEnabled,
   usePlayer,
   useStanding,
   useTrustProfile,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/data'
 import { useFormat, type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { shownPolicy } from './shown-policy'
 
 export function sessionWhen(intl: IntlShape, format: Format, session: Pick<Session, 'startsAt'>) {
   return intl.formatMessage(
@@ -109,7 +111,13 @@ export function ruleLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
     case 'open':
       return intl.formatMessage({ id: 'session.blocked.open' })
     case 'signal':
-      return intl.formatMessage({ id: `session.blocked.signal.${rule.signal}` })
+      /* Where sign-in is real, the phone signal is an account. */
+      return intl.formatMessage({
+        id:
+          rule.signal === 'phone' && !prototypeEnabled
+            ? 'session.blocked.signal.account'
+            : `session.blocked.signal.${rule.signal}`,
+      })
     case 'minGames':
       return intl.formatMessage({ id: 'session.blocked.minGames' }, { games: rule.games })
     case 'minReliability':
@@ -186,7 +194,7 @@ export function AnswerPanel({
   const decision =
     profile === undefined
       ? ({ allowed: true } as const)
-      : evaluateEntry(ruleForStanding(group.entryPolicy, standing), profile)
+      : evaluateEntry(ruleForStanding(shownPolicy(group.entryPolicy), standing), profile)
 
   if (!decision.allowed) {
     return (

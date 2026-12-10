@@ -2,13 +2,8 @@ import { holdsCourt, type Venue } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
-import {
-  deleteVenue,
-  useBookings,
-  useVenueAgenda,
-  useVenueChanges,
-  useViewer,
-} from '@/lib/data'
+import { deleteVenue, useBookings, useVenueAgenda, useVenueChanges, useViewer } from '@/lib/data'
+import { bookingsShown } from '@/lib/unfinished'
 import { ConfirmDelete, DeleteItem, MoreMenu } from '../../../-shared/confirm-delete'
 import { type VenueAccess } from './access'
 
@@ -46,8 +41,15 @@ function Delete({ venue }: { venue: Venue }) {
         open={asking}
         onOpenChange={setAsking}
         title={intl.formatMessage({ id: 'delete.venue.title' }, { name: venue.name })}
-        description={intl.formatMessage({ id: 'delete.venue.description' })}
-        blocked={inUse ? intl.formatMessage({ id: 'delete.venue.inUse' }) : undefined}
+        description={intl.formatMessage(
+          { id: 'delete.venue.description' },
+          { bookings: String(bookingsShown) },
+        )}
+        blocked={
+          inUse
+            ? intl.formatMessage({ id: 'delete.venue.inUse' }, { bookings: String(bookingsShown) })
+            : undefined
+        }
         confirm={intl.formatMessage({ id: 'delete.venue.action' })}
         testId="venue-delete-dialog"
         onConfirm={async () => {

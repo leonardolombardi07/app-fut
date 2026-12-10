@@ -11,6 +11,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { newRateId, removeCourtRate, setCourtRate } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { bookingsShown } from '@/lib/unfinished'
 import { asWeekday, weekdays } from '@/lib/weekday'
 import { Section } from '../../../../-shared/screen'
 
@@ -121,7 +122,7 @@ export function Rates({ venue, editable }: { venue: Venue; editable: boolean }) 
       )}
       {venue.rates.length > 0 ? (
         <p className="text-sm text-text-muted">
-          <FormattedMessage id="venue.rates.hint" />
+          <FormattedMessage id="venue.rates.hint" values={{ bookings: String(bookingsShown) }} />
         </p>
       ) : null}
       {editing.kind === 'closed' || (editing.kind === 'rate' && open === undefined) ? null : (

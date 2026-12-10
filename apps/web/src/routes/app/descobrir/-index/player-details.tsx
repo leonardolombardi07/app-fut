@@ -10,9 +10,10 @@ import {
 import { Check, Minus, X } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useContacts } from '@/lib/data'
+import { prototypeEnabled, useContacts } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
+import { identityShown } from '@/lib/unfinished'
 import { ApplicantActions, InviteButton } from '../../-shared/hiring/applicant-actions'
 import {
   CandidateTable,
@@ -115,8 +116,11 @@ function OnePlayer({
           <FormattedMessage id="discover.card.trust" />
         </h3>
         <ul className="flex flex-col gap-1.5 text-sm">
-          <Signal ok={card.phone} id="discover.card.phone" />
-          <Signal ok={card.identity} id="discover.card.identity" />
+          <Signal
+            ok={card.phone}
+            id={prototypeEnabled ? 'discover.card.phone' : 'discover.card.account'}
+          />
+          {identityShown ? <Signal ok={card.identity} id="discover.card.identity" /> : null}
           <li className="flex items-center gap-2">
             {card.vouches > 0 ? (
               <Check aria-hidden="true" className="size-4 text-positive" />
@@ -202,7 +206,13 @@ function Tile({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
-function Signal({ ok, id }: { ok: boolean; id: 'discover.card.phone' | 'discover.card.identity' }) {
+function Signal({
+  ok,
+  id,
+}: {
+  ok: boolean
+  id: 'discover.card.phone' | 'discover.card.account' | 'discover.card.identity'
+}) {
   return (
     <li className="flex items-center gap-2">
       {ok ? (

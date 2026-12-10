@@ -1,0 +1,29 @@
+import { type EntryRule } from '@repo/domain'
+import { identityShown } from '@/lib/unfinished'
+
+/**
+ * A policy as this build shows and weighs it. Where identity verification is
+ * hidden nobody is verified, so an `any` that offers identity or something
+ * else passes only by the something else: that branch is dropped, and a
+ * blocked person is told what they can still do. A rule that asks for
+ * identity alone stays, as stored: it is true that it cannot be met.
+ */
+export function shownPolicy(rule: EntryRule): EntryRule {
+  if (identityShown) return rule
+  switch (rule.kind) {
+    case 'all':
+      return { kind: 'all', rules: rule.rules.map(shownPolicy) }
+    case 'any': {
+      const rest = rule.rules.filter(
+        (inner) => !(inner.kind === 'signal' && inner.signal === 'identity'),
+      )
+      return rest.length === 0 ? rule : { kind: 'any', rules: rest.map(shownPolicy) }
+    }
+    case 'open':
+    case 'signal':
+    case 'minGames':
+    case 'minReliability':
+    case 'noDebt':
+      return rule
+  }
+}
