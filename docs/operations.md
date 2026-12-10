@@ -262,8 +262,8 @@ expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writ
 engine: { engine, seq, typedSeq, behind, rowsCurrent, sync? }, forward, commit, deployment, region, environment }`. No secret is in it.
 `engine` is `null` on a database migrated and not yet set up. When the typed tables are behind,
 health catches them up as any request would and says how it went (`engine.sync`: `{ ok, rows }`
-or `{ ok: false, error }`); `rows.writable` is false while they stay behind. Point an uptime check at its
-status code, through the web app's address: that one request proves both apps.
+or `{ ok: false, error }`); `rows.writable` is false while they stay behind. An uptime check looks at its
+status code, through the web app's address: that one request proves both apps ("Uptime").
 
 The web app has no health of its own (it has no state). Every answer it passes on carries
 `x-web-commit`, its own build's commit, so `/api/health` asked through the web app says which
@@ -305,6 +305,41 @@ is that build, `current`, with no upgrade pending and writable: what the release
 browser does first (no redirect followed, so a login in front of it fails), and exits 1 unless
 it is 200, HTML, contains the text, and every script and style of its own answers 200: health
 says nothing of whether the web app draws a page. The release and preview jobs run it on `/`.
+
+## Uptime
+
+`.github/workflows/uptime.yml` looks at production from outside, every hour at :17 (and by hand,
+"Run workflow"): `backend.mjs health` on the API's address (`API_PRODUCTION_URL`), the same
+through the web app's address (`PRODUCTION_URL`), and `backend.mjs page --marker
+'data-testid="landing-open"'` on the web app's `/`. Each is a plain status check: `ahead` is a
+200 and passes; anything not 200 (`behind`, `unreachable`, a 404 or a login in front) fails. A
+check that fails is tried once more a minute later, each try cut at 30 s (90 s for the page),
+so one blip does not page. When both tries fail the run fails, and GitHub emails **the person who last changed its
+`cron` line** (their notification settings decide whether it arrives). It uses the release's
+two variables and no secret (the public addresses need no bypass), checks out only
+`apps/api/scripts` and installs nothing. While either variable is unset it is skipped with a
+notice.
+
+What it cannot do, honestly:
+
+- **Not every 15 minutes.** The repository is private on GitHub Free: Actions has a $12
+  allowance a month, about 2,000 Linux minutes (GitHub's billing page, read 2026-12-10), for CI,
+  previews, releases and this. GitHub has long billed each job as at least a whole minute (that
+  page does not say so; check before relying on it): then hourly is about 720 minutes a month
+  and every 15 minutes about 2,900, more than all of it, and releases would stop when it ran
+  out. Billed by the second it would still be a large share. A failing run costs a few minutes
+  more. Change the `cron` line only with that sum in mind.
+- **Scheduled runs are late or dropped** when GitHub is busy (most at the top of the hour,
+  hence :17): an outage can go unseen for more than an hour, and a run can be skipped.
+- **In a public repository** GitHub disables scheduled workflows after 60 days without activity
+  in it (a push, an issue); re-enable it on the Actions tab. Today the repository is private,
+  where GitHub states no such rule.
+- It starts only once the file is on `main`: GitHub runs schedules from the default branch.
+- **The alternative is Sentry's uptime monitor** (Alerts, Create Alert, Uptime Monitor, in the
+  `app-fut` organization; the plan's quota of monitors and the intervals it offers are Sentry's
+  to say): it can check far more often, costs no Actions minutes and alerts from Sentry. Point it
+  at `<site>/api/health`, expecting 200. It cannot run the page check. With it in place this
+  workflow can run less often or be removed.
 
 ## Deploying
 
@@ -635,7 +670,7 @@ field names); server errors at `observe` in `apps/api/src/observe.ts` (Sentry is
 `report.ts`; keep `store_events` as the copy that outlives the vendor's plan); browser errors at
 `report` in `lib/telemetry/reporter.ts` (Sentry is there); traces at `observe`, `timed` in
 `apps/api/src/sql.ts` and the forward (the trace id already comes from `traceparent`); uptime at
-`/api/health`. Session replay masks every input, and never runs on screens with money or minors
+`/api/health` (`uptime.yml` today, Sentry's monitor as the alternative: "Uptime"). Session replay masks every input, and never runs on screens with money or minors
 without review.
 
 ## Limits worth knowing
@@ -650,8 +685,8 @@ without review.
   branch-scoped Preview variable set by the workflow would keep it secret, at the price of one
   more Vercel API call per push.
 - Never run: the release's rollback steps, Squawk and the migration rehearsal (in a pull request
-  or in the release), the page check after a deploy, the export to a bucket (`docs/backend.md`,
-  "Status", "Never run"). Watch the first pull request with a migration, and the first release
+  or in the release), the page check after a deploy, the export to a bucket, the scheduled
+  uptime check (`docs/backend.md`, "Status", "Never run"). Watch the first pull request with a migration, and the first release
   after these checks were added.
 - The client rate limit trusts the client id a browser sends; the global and per-instance caps are
   what stop a flood.
@@ -760,8 +795,9 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    Secrets `EXPORT_ACCESS_KEY_ID`, `EXPORT_SECRET_ACCESS_KEY`; variables `EXPORT_BUCKET` and, for
    anything but S3, `EXPORT_ENDPOINT`. Run "Export" once by hand and download the file.
 2. Neon stays on Free for the beta (6 hours of history; Launch keeps up to 7 days).
-3. Later, not now: **an uptime check** on `<site>/api/health` (status code): it passes through
-   both apps.
+3. **The uptime check** (`uptime.yml`, "Uptime") needs nothing set beyond `PRODUCTION_URL` and
+   `API_PRODUCTION_URL`, and runs once it is on `main`. Optional: Sentry's uptime monitor on
+   `<site>/api/health`, set in Sentry's interface.
 4. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
    `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the
    `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each

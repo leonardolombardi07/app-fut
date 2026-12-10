@@ -1,0 +1,103 @@
+name: Uptime
+
+# A look from outside at production, on a schedule (docs/operations.md,
+# "Uptime"): the API's `/api/health`, the same through the web app's address
+# (which proves both apps and the forward), and the web app's home page as a
+# browser loads it first (`backend.mjs page`, the release's own check). A
+# failure fails the run, and GitHub emails whoever last changed the `cron`
+# line below. Each check is tried again once, a minute later, before it fails:
+# one blip does not page.
+#
+# Hourly, not every 15 minutes: the repository is private on GitHub Free, whose
+# Actions allowance ($12 a month, about 2,000 Linux minutes; GitHub's billing
+# page, read 2026-12-10) is shared with CI, previews and releases. If each run
+# is billed as a whole minute (GitHub's long-standing rounding; that page does
+# not state it), hourly is about 720 minutes a month and every 15 minutes about
+# 2,900, more than the whole allowance; billed by the second it would still be
+# a large share. Sentry's uptime monitor checks more often and costs no
+# minutes (docs/operations.md, "Uptime").
+#
+# Plain status checks: `ahead` is a 200 (normal between a release's migration
+# and its deploy, and after a rollback) and passes; `behind`, `unreachable`
+# and the rest are 503 and fail. No secret: both public addresses answer
+# without one, as the release's last look reaches them.
+#
+# Skipped, with a notice, while the variables are unset.
+on:
+  schedule:
+    # Off the top of the hour, when GitHub's scheduled runs are most delayed.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    runs-on: ubuntu-latest
+    # Three checks down at once: three minutes of waiting, plus each try's limit.
+    timeout-minutes: 10
+    env:
+      # None is secret: the same variables the release uses.
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      API_PRODUCTION_URL: ${{ vars.API_PRODUCTION_URL }}
+      # What the page check looks for on `/`, as in release.yml.
+      PAGE_MARKER: 'data-testid="landing-open"'
+    steps:
+      - name: Is there anything to check
+        id: gate
+        run: |
+          missing=""
+          for name in PRODUCTION_URL API_PRODUCTION_URL; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Uptime check skipped: not set:$missing (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The script is plain Node with no package: no install, only its folder.
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          sparse-checkout: apps/api/scripts
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24
+
+      - name: Production answers
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          failed=""
+          # Each check once, and once more a minute later before it counts as down.
+          # Each try is cut (seconds, the second argument): the script's requests have no
+          # time limit of their own. The page loads its scripts one after another: 90 s.
+          check() {
+            local label="$1"
+            local limit="$2"
+            shift 2
+            if timeout "$limit" "$@"; then return 0; fi
+            echo "::warning::$label failed; trying again in 60 s."
+            sleep 60
+            if timeout "$limit" "$@"; then return 0; fi
+            echo "::error::$label failed twice, a minute apart."
+            failed="$failed; $label"
+          }
+          check "The API's health ($API_PRODUCTION_URL)" 30 \
+            env APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health
+          check "The health through the web app ($PRODUCTION_URL)" 30 \
+            env APP_URL="$PRODUCTION_URL" node apps/api/scripts/backend.mjs health
+          check "The web app's home page ($PRODUCTION_URL/)" 90 \
+            env APP_URL="$PRODUCTION_URL" node apps/api/scripts/backend.mjs page --path / --marker "$PAGE_MARKER"
+          if [ -n "$failed" ]; then
+            echo "::error::Production is not answering as it should:${failed#;} (docs/operations.md, \"Uptime\")."
+            exit 1
+          fi

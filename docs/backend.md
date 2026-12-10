@@ -889,7 +889,8 @@ says otherwise. What each package proved, its review fixes and the measurements 
   request or in the release: watch the first.
 - The page check after a deploy (`backend.mjs page`) on Vercel; it was run only against a local
   production build.
-- The nightly export (no bucket) and an uptime check.
+- The nightly export (no bucket), and the hourly uptime check (`uptime.yml`, written
+  2026-12-10; never run on GitHub, it starts once on `main`).
 - A real Claude or ChatGPT connector on `/api/mcp` (only the MCP SDK's client).
 - Email sign-in with a real Resend account (no sending domain).
 - The typed store's releases N+1 and N+2, and `move` on real data.
