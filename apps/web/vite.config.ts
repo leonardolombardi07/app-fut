@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { messagesByArea } from './vite/messages-by-area.ts'
 import { serverBytes } from './vite/server-bytes.ts'
 
@@ -48,7 +48,22 @@ function vercelFunctionEnvironment(): Record<string, string> {
  */
 const vercelRegions = ['gru1']
 
-export default defineConfig({
+/**
+ * `public`, as Nitro copies it into the deployment. Its seed folders and the
+ * mock server's worker serve only the prototype, and the seed photos are the
+ * real group's: a build that talks to the real API (`VITE_PROTOTYPE=0`) leaves
+ * them out, so no one reaches them by guessing the address. The dev server
+ * serves `public` whole.
+ */
+function publicFiles(mode: string): { dir: string; ignore?: string[] } {
+  if (loadEnv(mode, process.cwd(), 'VITE_').VITE_PROTOTYPE !== '0') return { dir: 'public' }
+  return {
+    dir: 'public',
+    ignore: ['**/mockServiceWorker.js', '**/seed-photos/**', '**/seed-media/**'],
+  }
+}
+
+export default defineConfig(({ mode }) => ({
   server: { port: 3000 },
   define: {
     'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(commitOf()),
@@ -60,6 +75,7 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart(),
     nitro({
+      publicAssets: [publicFiles(mode)],
       vercel: {
         functions: { environment: vercelFunctionEnvironment(), regions: vercelRegions },
       },
@@ -70,4 +86,4 @@ export default defineConfig({
     messagesByArea(),
     serverBytes(),
   ],
-})
+}))
