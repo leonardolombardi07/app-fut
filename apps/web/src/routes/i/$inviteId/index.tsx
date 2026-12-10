@@ -1,7 +1,6 @@
 import { InviteId, PlayerId, SessionId, displayName, type QueryResult } from '@repo/domain'
-import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState, useSyncExternalStore } from 'react'
+import { createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -83,50 +82,6 @@ function useJoined(inviteId: InviteId) {
     setJoined(next)
   }
   return [joined, remember] as const
-}
-
-/* A cookie changes only by loading a page, so there is nothing to listen to. */
-function never(): () => void {
-  return function unsubscribe() {
-    /* Nothing was subscribed to. */
-  }
-}
-
-function hasSession(): boolean {
-  return cookieValue(document.cookie, viewerCookie) !== undefined
-}
-
-/**
- * Where sign-in is real no code is ever sent, so an invite that asks for a
- * phone asks for an account: sign in, then come back to this link.
- */
-function SignInToJoin({ inviteId }: { inviteId: InviteId }) {
-  const navigate = useNavigate()
-  return (
-    <Card className="flex flex-col gap-3" data-testid="invite-sign-in">
-      <div>
-        <h2 className="text-xl font-semibold">
-          <FormattedMessage id="invite.account.title" />
-        </h2>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="invite.account.description" />
-        </p>
-      </div>
-      <Button
-        fullWidth
-        size="court"
-        onClick={() => {
-          const path = returnPath(`/i/${inviteId}`)
-          if (path !== undefined) {
-            document.cookie = returnCookieText(path, window.location.protocol === 'https:')
-          }
-          void navigate({ to: '/entrar' })
-        }}
-      >
-        <FormattedMessage id="invite.account.action" />
-      </Button>
-    </Card>
-  )
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
@@ -213,11 +168,12 @@ function OpenInvite({
   /* With its area code, however it is punctuated. */
   const validPhone = phone.replace(/\D/g, '').length >= 10
 
-  /* Read in the browser only: the page is not rendered on the server. */
-  const signedIn = useSyncExternalStore(never, hasSession, () => false)
   const venue = venues.find((row) => row.id === session.venueId)
-  /* Only the prototype has a phone step; the real API takes a signed-in account instead. */
-  const needsAccount = !prototypeEnabled && view.requires !== 'nothing' && !signedIn
+  /*
+   * Only the prototype has a phone step. On the real API no code is sent: a
+   * visitor without a session is sent to sign in before this page reads
+   * anything (`sessionLost`), and the account is what the invite asks for.
+   */
   const needsPhone = prototypeEnabled && view.requires !== 'nothing' && phoneStep !== 'verified'
   const validName = name.trim().length >= 1
   const full = session.capacity !== undefined && session.confirmed >= session.capacity
@@ -401,8 +357,6 @@ function OpenInvite({
             </Card>
           ) : null}
         </section>
-      ) : needsAccount ? (
-        <SignInToJoin inviteId={inviteId} />
       ) : needsPhone ? (
         <form
           className="flex flex-col gap-4"
