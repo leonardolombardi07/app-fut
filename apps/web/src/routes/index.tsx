@@ -25,6 +25,7 @@ function Landing() {
         <FormattedMessage id="landing.subtitle" />
       </p>
       <div className="flex flex-col gap-3">
+        {/* The release and preview workflows look for this test id after a deploy: keep it. */}
         <Link to="/app" data-testid="landing-open" className={buttonClass({ size: 'court' })}>
           <FormattedMessage id="landing.open" />
         </Link>

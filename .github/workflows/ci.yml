@@ -2,7 +2,9 @@ name: CI
 
 # Every pull request: the checks, and for one that carries a migration the
 # lint and the rehearsal (docs/backend.md, "Migrations and rollback").
-# `main` is checked by the release job (release.yml), which is never cancelled.
+# `main` is checked by the release job (release.yml), which is never cancelled,
+# and which runs the migration checks below again before it migrates: nothing
+# on GitHub's free plan stops a push to `main` that skipped a pull request.
 #
 # Secrets are given to the steps that use them and to no other: installing
 # packages and building run code from the registry, and never see one.
@@ -62,28 +64,14 @@ jobs:
           fetch-depth: 0
       - name: Which migrations are new
         id: new
+        # The same script runs in the release, against what production runs (release.yml).
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          # By name and content, not by path: the folder moved once (apps/web/migrations
-          # to apps/api/migrations, package 8), and a move is not a change.
-          here=apps/api/migrations
-          files=""
-          changed=""
-          for path in $(git ls-tree -r --name-only "$base" -- apps/web/migrations apps/api/migrations | grep -E '/[^/]+/(migration\.sql|snapshot\.json)$'); do
-            name=$(basename "$(dirname "$path")")/$(basename "$path")
-            if ! git show "$base:$path" | cmp -s - "$here/$name"; then changed="$changed $name"; fi
-          done
-          for file in "$here"/*/migration.sql; do
-            name=$(basename "$(dirname "$file")")
-            if ! git ls-tree -r --name-only "$base" -- apps/web/migrations apps/api/migrations | grep -q "/$name/migration.sql$"; then
-              files="$files $file"
-            fi
-          done
-          echo "files=$files" >> "$GITHUB_OUTPUT"
-          if [ -n "$changed" ]; then
-            echo "::error::A migration never changes once written (rule 4); a mistake is a new file. Changed: $changed"
+          if ! node apps/api/scripts/new-migrations.mjs "${{ github.event.pull_request.base.sha }}" > new-migrations.txt 2> refused.txt; then
+            echo "::error::$(cat refused.txt)"
             exit 1
           fi
+          files=$(tr '\n' ' ' < new-migrations.txt)
+          echo "files=$files" >> "$GITHUB_OUTPUT"
           if [ -z "$files" ]; then echo "::notice::No new migration in this pull request: nothing to lint or rehearse."; fi
       - uses: pnpm/action-setup@v4
         if: steps.new.outputs.files != ''
@@ -118,29 +106,45 @@ jobs:
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Rehearse on a copy of production
-        id: rehearse
+      - name: A copy of production to rehearse on
+        id: copy
         if: steps.gate.outputs.ready == 'true'
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          # A failure's text may quote a row of the copy, and this job's log and
-          # its comment are read by more people than production's data is: the
-          # migrator leaves the text out and keeps the SQLSTATE code.
-          MIGRATE_REDACT: '1'
         run: |
           expires=$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
           npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
             --name "$REHEARSAL" --parent production --expires-at "$expires" --no-secrets --output json > /dev/null
           url=$(npx --yes neonctl@9.15.0 connection-string "$REHEARSAL" --project-id "$NEON_PROJECT_ID")
           echo "::add-mask::$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      # The pull request's own migrate.mjs and migrate-summary.mjs run here, so this
+      # step holds the copy's address and not NEON_API_KEY, which reaches every
+      # branch of the project (as in preview.yml).
+      - name: Rehearse on it
+        id: rehearse
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ steps.copy.outputs.url }}
+          # A failure's text may quote a row of the copy, and this job's log and
+          # its comment are read by more people than production's data is: the
+          # migrator leaves the text out and keeps the SQLSTATE code.
+          MIGRATE_REDACT: '1'
+        run: |
           # Real data, real sizes, real timings: the same migrator production gets.
           # Its lines go to a file and only a summary of them is shown or posted.
           set +e
-          DATABASE_URL_UNPOOLED="$url" node apps/api/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
+          node apps/api/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
           code=$?
           set -e
           node apps/api/scripts/migrate-summary.mjs rehearsal.ndjson "$code" > summary.md
           cat summary.md
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: The schema diff, for the comment
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
           {
             echo '### Migration rehearsal on a copy of `production`'
             echo
@@ -154,7 +158,6 @@ jobs:
             echo
             echo '</details>'
           } > comment.md
-          echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: Post the result on the pull request
         if: always() && steps.gate.outputs.ready == 'true' && hashFiles('comment.md') != ''
         env:
