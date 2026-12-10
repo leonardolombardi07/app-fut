@@ -302,6 +302,23 @@ jobs:
           NITRO_PRESET: vercel
         run: npx --yes vercel@68.7.0 build --prod
 
+      # What `deploy --prebuilt` uploads (.vercel/output, its `static` served to anyone)
+      # must hold no seed photo, no mock worker, no chunk of the mock backend or its seed:
+      # the seed is the real group's data (docs/operations.md, "Deploying", step 8).
+      - name: The web build holds nothing of the prototype
+        # Where `vercel build` leaves it depends on the project's Root Directory (the root,
+        # or apps/web): both are checked, and neither existing fails. Never apps/api's: the
+        # API holds the mock backend on purpose.
+        run: |
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node scripts/prototype-left-out.mjs "$output"
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
+
       - name: Deploy the web app, without its address yet
         id: web
         env:

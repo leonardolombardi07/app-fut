@@ -179,6 +179,21 @@ jobs:
         # web project's own Preview variables, read when it runs.
         run: npx --yes vercel@68.7.0 build
 
+      # The same check as the release's, so a pull request that brings the prototype
+      # back into a real build fails here first.
+      - name: The web build holds nothing of the prototype
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        # Both places `vercel build` may leave it, as in release.yml; never apps/api's.
+        run: |
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node scripts/prototype-left-out.mjs "$output"
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
+
       - name: Deploy the web preview, at its address
         id: web
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'

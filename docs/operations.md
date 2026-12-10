@@ -376,7 +376,14 @@ release at once, naming it.
 7. Promote the API, and its public address must say the same within a minute. From here the
    web app of the release before runs on the new API (the version-skew rule below).
 8. **The web app**: build it with the web project's production variables (its `API_URL` is the
-   API's public address), deploy without the address, and ask `/api/health` through it: the
+   API's public address, `VITE_PROTOTYPE=0`), and check the build before it is uploaded:
+   `node scripts/prototype-left-out.mjs .vercel/output` (and `apps/web/.vercel/output` if
+   `vercel build` left it there; neither existing fails) stops it, naming the file, if what a
+   browser can fetch holds `seed-photos/`, `seed-media/`, `mockServiceWorker.js`, or a string
+   only `@repo/mocks`' backend and seed hold (the seed is the real group's data; the markers and
+   why they are those are in the script). Run after the API's promotion, a failure here also
+   rolls the API back; a marker that a real build comes to need is replaced in the script, never
+   dropped. Then deploy without the address, and ask `/api/health` through it: the
    answer must be this API commit and carry this web commit (`--web-commit`). Then load its home
    page as a browser would first (`backend.mjs page`): 200, HTML, the landing's
    `data-testid="landing-open"`, and every script and style of its own answering 200. A failure
@@ -577,7 +584,8 @@ production with `verify` the same every day. After it, the way back is a restore
 `preview.yml` gives each pull request a Neon branch `preview/pr-N` cut
 from the branch `preview` and migrates it; deploys an **API preview** on it (with the preview
 admin token, `SEED_ALLOWED=1`, and `AUTH_URL` the web preview's address); and builds a **web
-preview** with `API_URL` written into its function's environment (`vite.config.ts`), deployed
+preview** with `API_URL` written into its function's environment (`vite.config.ts`) and
+`VITE_PROTOTYPE=0`, checked as the release checks its build (`scripts/prototype-left-out.mjs`), deployed
 at a fixed alias, `https://<PREVIEW_ALIAS_PREFIX>N.vercel.app`. The alias is known before the
 web preview exists, which is how the API preview can be told it. The address is posted on the
 pull request, and the branch is deleted when it closes. Both previews sit behind Deployment
@@ -686,7 +694,7 @@ without review.
   more Vercel API call per push.
 - Never run: the release's rollback steps, Squawk and the migration rehearsal (in a pull request
   or in the release), the page check after a deploy, the export to a bucket, the scheduled
-  uptime check (`docs/backend.md`, "Status", "Never run"). Watch the first pull request with a migration, and the first release
+  uptime check, the prototype check on Vercel's build output (run only on a local build) (`docs/backend.md`, "Status", "Never run"). Watch the first pull request with a migration, and the first release
   after these checks were added.
 - The client rate limit trusts the client id a browser sends; the global and per-instance caps are
   what stop a flood.
