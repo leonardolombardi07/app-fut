@@ -29,10 +29,10 @@ export function shownPolicy(rule: EntryRule): EntryRule {
 }
 
 /**
- * Whether a stored rule still asks for identity with nothing else to take its
- * place where verification is hidden: written before the option was hidden,
- * it shuts out everyone it binds. Organizers are told so and shown the way
- * to change it; what is stored stays as it is.
+ * Whether a stored rule still asks for identity with nothing to take its place
+ * where verification is hidden: written before the option was hidden, it shuts
+ * out everyone it binds. Its organizers are told so and shown the way to
+ * change it; nothing stored changes.
  */
 export function asksHiddenIdentity(rule: EntryRule): boolean {
   if (identityShown) return false

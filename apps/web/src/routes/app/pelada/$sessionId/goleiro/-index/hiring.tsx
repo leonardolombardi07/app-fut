@@ -7,9 +7,11 @@ import {
   parseCentavos,
   spotsLeft,
   type Centavos,
+  type EntryRule,
   type PlayerId,
   type Session,
 } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -33,18 +35,14 @@ import {
   useNow,
   usePlayers,
   useStanding,
+  prototypeEnabled,
   useViewer,
   withdrawApplication,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { identityShown } from '@/lib/unfinished'
 import { Section } from '../../../../-shared/screen'
 import { InviteButton } from '../../../../-shared/hiring/applicant-actions'
-import {
-  callPolicies,
-  callPolicyKeys,
-  callPolicyLabel,
-  type CallPolicyKey,
-} from '../../../../-shared/hiring/call-policies'
 import {
   CandidateTable,
   PostWhen,
@@ -56,6 +54,41 @@ import { asksHiddenIdentity } from '../../../../-shared/shown-policy'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
+
+/*
+ * Who may ask for a spot. The same choices, words and gates as Descobrir's
+ * sheet (`open-call-sheet.tsx`): change both together.
+ */
+
+/** From lightest to strictest. */
+const callPolicies = {
+  open: { kind: 'open' },
+  phone: { kind: 'signal', signal: 'phone' },
+  reliable: {
+    kind: 'all',
+    rules: [
+      { kind: 'signal', signal: 'phone' },
+      { kind: 'minReliability', percent: 85 },
+    ],
+  },
+  identity: { kind: 'signal', signal: 'identity' },
+} as const satisfies Record<string, EntryRule>
+type CallPolicyKey = keyof typeof callPolicies
+
+/** Identity is offered only where the area is shown: nobody can be verified elsewhere. */
+const callPolicyKeys: readonly CallPolicyKey[] = identityShown
+  ? ['open', 'phone', 'reliable', 'identity']
+  : ['open', 'phone', 'reliable']
+
+/** Where sign-in is real, the phone signal is an account. */
+const callPolicyLabel: Record<CallPolicyKey, MessageKey> = {
+  open: 'discover.open.policy.open',
+  phone: prototypeEnabled ? 'discover.open.policy.phone' : 'discover.open.policy.account',
+  reliable: prototypeEnabled
+    ? 'discover.open.policy.reliable'
+    : 'discover.open.policy.reliable.account',
+  identity: 'discover.open.policy.identity',
+}
 
 export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
