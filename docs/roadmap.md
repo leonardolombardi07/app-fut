@@ -56,7 +56,7 @@ To do, no decision needed:
 To do, decided by the owner on 2026-12-09:
 
 - [ ] **File storage: AWS S3 in sa-east-1** (C23.4) (Sao Paulo, beside the database and the functions), behind the adapter, with signed direct uploads. Uploads pass through a function today, whose request body Vercel caps at 4.5 MB.
-- [ ] **Simulated checks are refused in production** (C23.6): `verifyIdentity` and a player confirming their own Pix (`registerPayment`). An invite that asks for a phone asks for a signed-in account instead. The same pull request brings the way back, ready before anyone needs it: an operator command in `backend.mjs` that counts what these already wrote in production (`identityVerified: true`; a Pix payment to the pot recorded by its own payer), a row upgrade that clears the flag, and the reversal of such a payment (money rows are never edited). Run the count on the day it ships.
+- [x] **Simulated checks are refused in production** (C23.6, on local `main`, not released): `verifyIdentity` and a player confirming their own Pix (`registerPayment`). An invite that asks for a phone asks for a signed-in account instead. The same pull request brings the way back, ready before anyone needs it: an operator command in `backend.mjs` that counts what these already wrote in production (`identityVerified: true`; a Pix payment to the pot recorded by its own payer), a row upgrade that clears the flag, and the reversal of such a payment (money rows are never edited). Run the count on the day it ships.
 - [ ] **Unfinished areas are hidden in production behind configuration** (C23.7): the notification switches, identity verification, venue bookings.
 - [ ] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today.
 - [ ] **An uptime check** (C23.8) from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
@@ -90,7 +90,7 @@ Tracked as C21.23. Nothing more goes to `main` until the owner has tested on thi
 3. The Descobrir feed paged from the API (`claude/w20-feed-paging-27a611`, two merge commits), alone.
 4. Pull request 26, the backend coordinator's workflow change (merged on local `main`).
 5. Members and how they pay, release two (`claude/w20-billing-unset-store`), alone: it rewrites stored rows, and the release job runs its row upgrade.
-6. From the unattended run of 2026-12-10, each its own merge commit, in this order: C23.1 (the seed photos out of real builds), C22.1 (time-ordered ids, an invite's code), C23.2 (the release pipeline refuses what it cannot check: watch its first run, which is the release itself).
+6. From the unattended run of 2026-12-10, each its own merge commit, in this order: C23.1 (the seed photos out of real builds), C22.1 (time-ordered ids, an invite's code), C23.2 (the release pipeline refuses what it cannot check: watch its first run, which is the release itself), C23.6 (simulated checks refused; ALONE, with an export first: its row upgrade clears every identity flag; the release-day commands are in backlog.csv).
 
 While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
 
