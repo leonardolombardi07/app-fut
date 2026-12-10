@@ -517,6 +517,18 @@ in (by email, once Resend is set for previews), and the account becomes that pla
 on a preview needs `AUTH_SECRET` for Preview in the API's project ("Sign-in"). Open previews
 count against the 10 branches.
 
+**Deployments are counted**: the Vercel plan allows 100 a day for the account (the error is
+`api-deployments-free-per-day`; it was reached on 2026-12-09 after 20 releases and 48 preview
+runs). A release is two, a preview run is two. So a draft pull request gets no preview: open
+one as a draft while it changes, mark it ready when it is to be looked at. Vercel's own
+deployment of branches is off (`apps/web/vercel.json`, `deploymentEnabled: false`), which
+was a third deployment per push. Pull requests that need no release of their own are merged
+together and `main` pushed once. When the limit is reached, a release fails at "Deploy the
+API", after "Migrate production" and before the row upgrades: the API in production keeps
+running on a database that may be one migration ahead, which the rule that a migration only
+adds makes safe; nothing is promoted and no rollback step runs. Run the release again when the
+limit resets (24 hours).
+
 Open a preview at its alias, never at the deployment address Vercel prints: the API preview
 trusts only `AUTH_URL`, the alias, so a sign-in or an agent's MCP connection started at the
 deployment address is refused as another origin, and the links in emails lead to the alias
