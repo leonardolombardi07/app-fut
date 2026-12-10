@@ -3,12 +3,12 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { useSession, useStanding, useViewer } from '@/lib/data'
-import { NotFound } from '../../../-shared/not-found'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionSquad } from '../-shared/use-session-day'
 import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { Hiring } from './-index/hiring'
 import { KeeperView } from './-index/keeper-view'
+import { OutsideKeeper } from './-index/outside-keeper'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/goleiro/')({
@@ -19,7 +19,8 @@ export const Route = createFileRoute('/app/pelada/$sessionId/goleiro/')({
 function KeeperScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
-  if (!session) return <NotFound />
+  /* A keeper hired from outside the group does not read its peladas: their job is read by query. */
+  if (!session) return <OutsideKeeper sessionId={sessionId} />
   return <KeeperPage session={session} />
 }
 
