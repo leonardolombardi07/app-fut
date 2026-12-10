@@ -245,6 +245,30 @@ describe('the entry policy', () => {
   })
 })
 
+describe('vouching', () => {
+  it('is for members, for someone else, and lets a vouched guest past a vouch policy', () => {
+    const world = harness()
+    const vouch = { vouchId: 'v1', groupId: group, playerId: people.guest }
+    world.refused('vouchFor', vouch, 'guest', 'forbidden')
+    world.refused('vouchFor', vouch, 'outsider', 'forbidden')
+    world.refused('vouchFor', { ...vouch, playerId: people.member }, 'member', 'forbidden')
+    world.ok(
+      'setEntryPolicy',
+      { groupId: group, policy: { kind: 'signal', signal: 'vouched' } },
+      'admin',
+    )
+    const answer = {
+      attendanceId: 'a-guest',
+      sessionId: ids.ahead,
+      playerId: people.guest,
+      answer: 'in',
+    }
+    world.refused('answerSession', answer, 'guest', 'forbidden')
+    world.ok('vouchFor', vouch, 'member')
+    world.ok('answerSession', answer, 'guest')
+  })
+})
+
 describe('ties', () => {
   it('are read and written by organizers only', () => {
     const world = harness()
@@ -335,17 +359,80 @@ describe('minors', () => {
     expect(teen?.birthDate).toBeUndefined()
   })
 
-  it('are reviewed by organizers only', () => {
+  it('are reviewed by organizers only, until the day they turn 18', () => {
     const world = harness()
-    world.at(eve)
-    const review = {
-      reviewId: 'review',
-      groupId: group,
-      playerId: people.teen,
-      overall: 70,
-      attributes: {},
+    /* The member and the teen both answered for this day: once it ends, they played together. */
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    function review(reviewId: string, playerId: string) {
+      return { reviewId, groupId: group, playerId, overall: 70, attributes: {} }
     }
-    world.refused('reviewPlayer', review, 'member', 'forbidden')
-    world.ok('reviewPlayer', review, 'admin')
+    world.at(eve)
+    /* Played together is enough for an adult: only the minor rule refuses below. */
+    world.ok('reviewPlayer', review('of-adult', people.dropIn), 'member')
+    world.refused('reviewPlayer', review('of-teen', people.teen), 'member', 'forbidden')
+    world.ok('reviewPlayer', review('by-organizer', people.teen), 'admin')
+    world.at(birthday)
+    world.ok('reviewPlayer', review('of-adult-now', people.teen), 'member')
+  })
+})
+
+/*
+ * KNOWN FAILURES, a real bug (found 2026-12-10, C23.9). These commands write
+ * a row under an id the caller sends without checking it is free: an
+ * attendance (`joinByInvite`, `answerSession`, both callable with no account)
+ * or a vouch replaces the row that has that id, of another person or another
+ * group. Attendances decide who pays the court and who may review whom; a
+ * vouch is a trust signal of the entry policy. Neither table has an
+ * append-only trigger in production, so there the overwrite would go through
+ * too (read from the store's code, not run against a database). When a
+ * handler refuses a taken id with `conflict`, its case turns red: make it `it`.
+ */
+describe('ids the caller sends', () => {
+  const taken = `a-${ids.live}-${people.member}`
+
+  it.fails("never let a link's newcomer write over someone's attendance", () => {
+    const world = harness()
+    world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
+    world.refused(
+      'joinByInvite',
+      {
+        inviteId: 'abcd0001',
+        playerId: 'p-new',
+        membershipId: 'm-new',
+        attendanceId: taken,
+        firstName: 'Novo',
+        goalkeeper: false,
+        answer: 'in',
+        sessionId: ids.ahead,
+        phoneConfirmed: false,
+      },
+      null,
+      'conflict',
+    )
+  })
+
+  it.fails("never let an answer write over someone else's attendance", () => {
+    const world = harness()
+    world.refused(
+      'answerSession',
+      { attendanceId: taken, sessionId: ids.ahead, playerId: people.guest, answer: 'in' },
+      null,
+      'conflict',
+    )
+  })
+
+  it.fails("never let a vouch write over another group's vouch", () => {
+    const world = harness()
+    world.ok('vouchFor', { vouchId: 'v1', groupId: group, playerId: people.guest }, 'member')
+    world.refused(
+      'vouchFor',
+      { vouchId: 'v1', groupId: ids.otherGroup, playerId: people.outsider },
+      'otherAdmin',
+      'conflict',
+    )
   })
 })

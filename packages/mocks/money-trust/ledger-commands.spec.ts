@@ -291,7 +291,8 @@ describe('correcting money', () => {
    * commands write their row under the id the caller sends and never check it
    * is free, unlike `createPool` or `reviewPlayer`: a new command with an
    * entry id already used replaces that row, of this group or of another. In
-   * production the ledger's append-only trigger refuses the write (migration
+   * production the typed store turns a known key into an UPDATE, which the
+   * ledger's append-only trigger refuses (migration
    * 20261208060405_typed_store_keys), so the caller gets a server error rather
    * than a refusal; the prototype overwrites. Each case is `it.fails`: when a
    * handler refuses a taken id with `conflict`, its case turns red here, and
@@ -313,6 +314,12 @@ describe('correcting money', () => {
       'admin',
     ],
     ['a court split', 'splitCourt', { sessionId: ids.live, ...taken }, 'admin'],
+    [
+      'the court split of a day that ends',
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'taken' },
+      'admin',
+    ],
     ['a reversal', 'reverseEntry', { targetId: 'other', ...taken }, 'admin'],
     [
       "another group's payment",
