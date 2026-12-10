@@ -122,7 +122,7 @@ function People({ row, squad }: { row: TeamStoryRow; squad: Squad }) {
 
 /**
  * When its people changed between its matches, or someone not of the team
- * played for it, the list becomes its day (design/dynamic-teams.md 3.4).
+ * played for it, the list becomes its day (architecture.md section 18, "The day's line").
  */
 export function TeamMatches({ team, day }: { team: BoardTeam; day: SessionDay }) {
   const intl = useIntl()

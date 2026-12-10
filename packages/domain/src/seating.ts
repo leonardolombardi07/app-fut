@@ -65,7 +65,7 @@ const goalLastResort = 10
 
 /**
  * Seat people in the empty places of a lineup, moving nobody who is there
- * (design/next-match-rules.md 5.4): who comes in takes the place of who went
+ * (architecture.md section 18, "People are seated where they play"): who comes in takes the place of who went
  * out. Goalkeepers come first, so one takes an empty goal before anyone else
  * is placed; then the rest, in order, as many as there are places, take the
  * places that fit them best together (`position-distance.ts`). Someone who does not

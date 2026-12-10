@@ -234,7 +234,7 @@ export const resources = {
   teams: SessionTeam,
   /** What was said about a session's next match: at most one per session, keyed by it. */
   nextMatches: NextMatchPlan,
-  /** Sketches of a session's teams, for who may edit them (design/day-teams.md section 7). */
+  /** Sketches of a session's teams, for who may edit them (architecture.md section 18, "Team drafts"). */
   teamDrafts: TeamDraft,
   tallies: SessionTally,
   ties: Tie,
@@ -293,7 +293,7 @@ const eventStamp = {
 }
 
 /*
- * What settles a level game beyond normal time (design/match-deciders.md),
+ * What settles a level game beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"),
  * shared by the commands that write it live and by those that write it down afterwards.
  */
 
@@ -997,7 +997,7 @@ export const commands = {
   }),
 
   /*
-   * Team drafts (design/day-teams.md section 7): sketches of a session's
+   * Team drafts (architecture.md section 18, "Team drafts"): sketches of a session's
    * teams, for who may operate its board, or of a championship's, for who
    * manages it. Using one is `changeTeams` or `changeCompetitionTeams`. Every
    * command but the two creates works on either, by the draft's id.
@@ -2246,7 +2246,7 @@ export const commands = {
     touches: ['players'],
   }),
 
-  /* Beyond normal time (design/match-deciders.md): none of it is play. */
+  /* Beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): none of it is play. */
   /** Extra time began. Refused while one stands. */
   recordPeriod: command({
     input: z.object({ ...eventStamp, ...periodInput }),

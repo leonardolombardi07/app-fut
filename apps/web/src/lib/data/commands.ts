@@ -1160,8 +1160,7 @@ export function setPlayerCode(input: { code: 'new' | null }): Promise<boolean> {
 /* ------------------------- Beyond normal time (C12.47) ----------------------- */
 
 /**
- * What settles a game, as the commands take it (design/match-deciders.md
- * section 2.8). At most one of `shootout` and `decider`. A screen's draft maps
+ * What settles a game, as the commands take it (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"). At most one of `shootout` and `decider`. A screen's draft maps
  * to this; the data layer never knows the draft.
  */
 export type DeciderInput = {

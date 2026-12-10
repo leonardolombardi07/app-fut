@@ -24,7 +24,7 @@ const settingsSheet = lazySheet(() =>
 )
 
 /**
- * "Proxima partida", full screen (design/day-teams.md 2.2). A dialog over the
+ * "Proxima partida", full screen. A dialog over the
  * page, so it renders its own toasts. No Save: every tap is a live write of
  * the session's plan.
  */

@@ -20,8 +20,8 @@ import {
 import { type RotationRules } from './rotation-rules'
 
 /*
- * How a level game is settled beyond normal time (design/match-deciders.md,
- * architecture.md section 11). `match.ts` keeps the schemas; this file reads
+ * How a level game is settled beyond normal time (architecture.md section 11,
+ * "A level game: extra time, shoot-outs, golden goal"). `match.ts` keeps the schemas; this file reads
  * them. None of it changes the score: extra-time goals are goals, and a
  * shoot-out is shown apart from the score.
  */
@@ -81,7 +81,7 @@ function sideOfTeam(match: Teams, teamId: TeamId): Side | undefined {
   return undefined
 }
 
-/** The side that has won by now, if any (design/match-deciders.md 2.3). */
+/** The side that has won by now, if any. */
 function decidedBy(
   taken: Record<Side, number>,
   scored: Record<Side, number>,
@@ -246,7 +246,7 @@ export function phaseOf(match: Teams, events: readonly MatchEvent[]): MatchPhase
 
 /**
  * What statistics count a game as: the score's outcome, so a game won in a
- * shoot-out is a draw (design/match-deciders.md, decision 1). Overruling that is a change here.
+ * shoot-out is a draw (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"). Overruling that is a change here.
  */
 export function statOutcomeOf(match: Teams, events: readonly MatchEvent[]): Outcome {
   return outcomeOf(scoreOf(match, events))

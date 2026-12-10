@@ -67,7 +67,7 @@ function teamsOf(pool: readonly TestPlayer[], teamCount: number): TestTeam[] | u
 }
 
 /**
- * The whole group on one scale, one number at a time (docs/rating-editor.md).
+ * The whole group on one scale, one number at a time (architecture.md section 18, "Skill and friendship").
  * It edits the table's own draft and is saved by the table's own save: this
  * holds no numbers of its own, so the two can be switched between freely.
  */

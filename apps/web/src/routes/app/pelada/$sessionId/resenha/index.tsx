@@ -251,7 +251,7 @@ function Recap({ session }: { session: Session }) {
   }, [matches, eventsByMatch, attendees, players])
   const scorers = useMemo(() => leadersBy(day.scorers, (row) => row.goals), [day.scorers])
   const assisters = useMemo(() => leadersBy(leaders.rows, (row) => row.assists), [leaders.rows])
-  /* Teams that did not keep their people are no one's to crown (design/dynamic-teams.md 3.4). */
+  /* Teams that did not keep their people are no one's to crown (architecture.md section 18, "The day's line"). */
   const byPlayer = !table.stable && leaders.lineupsKnown
   const winners = useMemo(
     () => (byPlayer ? leadersBy(leaders.rows, (row) => row.won) : undefined),

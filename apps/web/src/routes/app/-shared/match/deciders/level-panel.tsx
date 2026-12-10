@@ -12,7 +12,7 @@ type Settling = Exclude<LevelOption, 'end'>
 const settlings: readonly Settling[] = ['extraTime', 'goldenGoal', 'shootout']
 
 /**
- * The whistle on a level score (design/match-deciders.md 3.1). Where ending
+ * The whistle on a level score (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"). Where ending
  * level comes first (a pelada whose draw rule settles nothing on the pitch)
  * it is the main button. Opening it wrote nothing.
  */

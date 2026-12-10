@@ -28,8 +28,7 @@ const mostKicks = 30
 const sidesInOrder: readonly Side[] = ['home', 'away']
 
 /**
- * What settled a level game, written down afterwards (design/match-deciders.md
- * 3.4). It holds a draft and writes nothing: the sheet's save sends it.
+ * What settled a level game, written down afterwards. It holds a draft and writes nothing: the sheet's save sends it.
  */
 export function DeciderFields({
   draft,

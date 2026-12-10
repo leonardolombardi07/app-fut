@@ -62,7 +62,7 @@ function NextSide({ side }: { side: PreviewSide }) {
   )
 }
 
-/** So who waits at the side of the court knows without asking (design/dynamic-teams.md 4.5). */
+/** So who waits at the side of the court knows without asking. */
 function NextLine({ session }: { session: Session }) {
   const day = useSessionDay(session)
   const matchUp = useLiveMatchUp(day)

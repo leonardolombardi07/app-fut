@@ -165,8 +165,8 @@ function LeaverRow({
 }
 
 /**
- * The four questions of the next match, in the order they are decided
- * (design/day-teams.md 2.2). Every tap is an override for this one match. A
+ * The four questions of the next match, in the order they are decided.
+ * Every tap is an override for this one match. A
  * question with nothing to decide is not drawn; one the rules answered shows
  * its answer and "Mudar"; one that owes something is open.
  */

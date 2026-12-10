@@ -8,8 +8,7 @@ import { type SessionDay } from '../../-shared/use-session-day'
 
 /**
  * A day takes any draft: a match's sides are a copy, so the match being
- * played and every match before it stay as they were (design/day-teams.md
- * 7.3).
+ * played and every match before it stay as they were (architecture.md section 18, "Team drafts").
  */
 export function useSessionDrafts(day: SessionDay): { board: DraftBoard; use: DraftUse } {
   const intl = useIntl()

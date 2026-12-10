@@ -293,7 +293,7 @@ export function teamLine(input: DayLineInput): TeamLineRow[] {
 
 /**
  * Wins in a row of a team up to the last match: what a win limit counts. A
- * draw breaks it; a shoot-out won does not (design/match-deciders.md, decision 4).
+ * draw breaks it; a shoot-out won does not (architecture.md section 18, "Rotation rules").
  */
 export function streakOf(played: readonly PlayedMatch[], teamId: TeamId): number {
   let streak = 0
@@ -389,7 +389,7 @@ export type DayTeams = {
 }
 
 /**
- * Every team of the day, by match and by shirt (design/day-teams.md 1.2): a
+ * Every team of the day, by match and by shirt (architecture.md section 18, "The day's line"): a
  * projection of the matches' own sides, nothing stored. Who was outside during
  * a past match is not in it on purpose: presence has no times.
  */

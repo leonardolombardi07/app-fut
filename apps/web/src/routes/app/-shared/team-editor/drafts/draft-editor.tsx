@@ -79,7 +79,7 @@ export type DraftUse = {
 }
 
 /**
- * A draft of a place's teams on the shared board (design/day-teams.md 7),
+ * A draft of a place's teams on the shared board (architecture.md section 18, "Team drafts"),
  * stored with `editTeamDraft` and never in the place's teams. What is about
  * the real teams (marking someone absent, adding people from a column, a
  * team's page, sharing) is left out.

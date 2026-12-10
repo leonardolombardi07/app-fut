@@ -21,7 +21,7 @@ import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
- * Team management, so optimistic (docs/design/day-teams.md 7). Using a draft
+ * Team management, so optimistic (architecture.md section 18, "Team drafts"). Using a draft
  * is not here: it is an ordinary `editTeams` or `editCompetitionTeams`.
  */
 

@@ -1,6 +1,6 @@
 /*
  * The rules a group, or one pelada, prepares its next match by
- * (design/next-match-rules.md): the "Rodízio" block of the group's Sobre page
+ * (architecture.md section 18, "Rotation rules"): the "Rodízio" block of the group's Sobre page
  * and the "Rodízio" part of a pelada's settings. Explanations are read behind
  * each control's "?".
  */

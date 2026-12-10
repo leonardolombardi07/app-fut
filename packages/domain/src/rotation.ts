@@ -260,7 +260,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
   /*
    * A side as it ended, without whoever a substitution took off: they do not
    * ride its bench into the next match, they are outside again (and in the
-   * line). Who started on the bench or joined it stays (design/day-teams.md 3.2).
+   * line). Who started on the bench or joined it stays (architecture.md section
+   * 18, "Teams now and lineups then are different data").
    */
   function ended(side: Side): TeamSheet | undefined {
     if (!last) return undefined
@@ -828,7 +829,7 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     ])
   }
 
-  /* Who won the game, a shoot-out or a golden goal included: the winner stays (design/match-deciders.md). */
+  /* Who won the game, a shoot-out or a golden goal included: the winner stays (architecture.md section 18, "Rotation rules"). */
   const outcome: Outcome = matchResultOf(last.match, last.events).winner ?? 'draw'
 
   /**

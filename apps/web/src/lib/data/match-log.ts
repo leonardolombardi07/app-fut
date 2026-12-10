@@ -469,7 +469,7 @@ export function correctLineups(input: {
 }
 
 /*
- * Beyond normal time, live (design/match-deciders.md). None records a way
+ * Beyond normal time, live (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"). None records a way
  * back: the board's own buttons are it.
  */
 

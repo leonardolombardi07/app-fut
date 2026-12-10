@@ -155,7 +155,7 @@ export function LiveMatch({
   after?: ReactNode
   place?: ReactNode
   onAttach?: AttachMedia | undefined
-  /** The day's draw rule or the stage's (design/match-deciders.md 3.1). */
+  /** The day's draw rule or the stage's (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"). */
   deciders: {
     rule: DeciderRule
     /** Whether what the game settles is level now. Absent: its own score is. */

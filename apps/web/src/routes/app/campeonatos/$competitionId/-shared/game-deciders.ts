@@ -16,8 +16,7 @@ import { tieOf } from '@/lib/competition/tie-of'
 import { type ShootoutDefaults } from '../../../-shared/match/deciders/shootout-flow'
 
 /**
- * What settles a level championship game (design/match-deciders.md section
- * 3.1): its stage's rule, the tie it is a leg of, and whether a score would
+ * What settles a level championship game (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): its stage's rule, the tie it is a leg of, and whether a score would
  * leave what it settles level, its own score or, for a tie's last leg, the
  * aggregate (`tieLevelWith`, so no screen adds legs by itself).
  */

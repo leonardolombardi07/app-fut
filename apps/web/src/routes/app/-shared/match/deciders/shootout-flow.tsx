@@ -30,7 +30,7 @@ import { ShootoutBoard, ShootoutWon, stageMain } from './shootout-board'
 import { ShootoutSetup } from './shootout-setup'
 import { useShootout } from './use-shootout'
 
-/** What a shoot-out starts from when nobody changes it (design/match-deciders.md 2.5). */
+/** What a shoot-out starts from when nobody changes it. */
 export type ShootoutDefaults = {
   bestOf: number
   style: ShootoutStyle

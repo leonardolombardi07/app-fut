@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /*
  * How a pelada usually decides its next match (architecture.md section 18,
- * "Rotation rules"; design/next-match-rules.md). Every rule only prepares the
+ * "Rotation rules"). Every rule only prepares the
  * panel: which option is selected and whose names are listed under "Sai" and
  * "Entra" when it opens. Nothing here starts a match or moves anyone, and one
  * tap overrides any of it for one match (`NextMatchPlan`).
@@ -14,7 +14,7 @@ export type RotationRule = z.infer<typeof RotationRule>
 
 /**
  * What a draw does under `winnerStays`. `penalties` and `goldenGoal` settle it
- * on the pitch (design/match-deciders.md): the live screen, which asks at the
+ * on the pitch (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): the live screen, which asks at the
  * whistle on every level score, offers the shoot-out or the golden goal
  * first, and whoever wins stays. A level match nothing settled falls back to
  * asking.
@@ -33,7 +33,7 @@ export type DrawRule = z.infer<typeof DrawRule>
  * Who gives a place when only part of a team leaves. `longestOn`: most
  * matches in a row on the pitch, then most games today. `mostPlayed`: most
  * games today. People level on a criterion's numbers at the cut are drawn by
- * lots, which can be drawn again (design/day-teams.md 2.5).
+ * lots, which can be drawn again.
  */
 export const LeavesRule = z.enum(['byHand', 'mostPlayed', 'random', 'longestOn'])
 export type LeavesRule = z.infer<typeof LeavesRule>

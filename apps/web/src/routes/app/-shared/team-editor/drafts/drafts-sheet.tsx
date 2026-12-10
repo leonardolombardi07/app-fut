@@ -20,7 +20,7 @@ import { PlayerAvatar } from '../../player-avatar'
 import { type DraftBoard } from './draft-editor'
 import { ago, draftCheck, draftName, draftWords } from './draft-words'
 
-/** A place's drafts of teams, a day's or a championship's (design/day-teams.md 7). */
+/** A place's drafts of teams, a day's or a championship's (architecture.md section 18, "Team drafts"). */
 export function DraftsSheet({
   open,
   onOpenChange,

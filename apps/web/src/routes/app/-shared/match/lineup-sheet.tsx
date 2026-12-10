@@ -62,7 +62,7 @@ function spotIn(area: HTMLElement, point: { x: number; y: number }): Spot | unde
 }
 
 /**
- * A side's lineup during or after its match (design/day-teams.md 3.4). Each
+ * A side's lineup during or after its match. Each
  * tap writes one `substitution` event at once (match events are optimistic),
  * so there is nothing to save and "Pronto" only closes. The board and the
  * rosters are never moved.

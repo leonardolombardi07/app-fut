@@ -1,6 +1,5 @@
 /*
- * The scale organizers rate a whole group on (backlog C19.5,
- * docs/rating-editor.md). Its own first segment, so it loads with the editor,
+ * The scale organizers rate a whole group on (backlog C19.5). Its own first segment, so it loads with the editor,
  * on demand, and never with the table that opens it.
  */
 export const ratingScale = {
