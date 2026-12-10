@@ -8,7 +8,7 @@ Every service is on the owner's personal account (one personal Google address), 
 
 | Service | For | Secrets live in |
 | --- | --- | --- |
-| GitHub, repository `app-fut` (personal user, private, Free) | Code, Actions (check, preview, release, export), Dependabot | Actions secrets and variables (`docs/operations.md`, "Switch-over") |
+| GitHub, repository `app-fut` (personal user, private, Free) | Code, Actions (check, preview, release, export, uptime), Dependabot | Actions secrets and variables (`docs/operations.md`, "Switch-over") |
 | Vercel, Hobby scope (also holds unrelated personal projects) | Projects `app-fut` (web, Git-linked, Git deploys off) and `app-fut-api` | Each project's environment variables; the token and ids in GitHub |
 | Neon, personal Free organization | Project `raspy-fog-38365807` (named "my-first-project"), sa-east-1 | `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` in GitHub; `DATABASE_URL` in `app-fut-api` |
 | Google Cloud, project "App Fut" | OAuth client for Google sign-in (consent screen in "Testing") | `GOOGLE_CLIENT_*` in `app-fut-api` |
