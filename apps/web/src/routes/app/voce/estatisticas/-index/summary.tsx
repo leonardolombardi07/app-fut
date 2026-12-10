@@ -296,7 +296,7 @@ export function Summary({
           </ul>
         </StageCard>
         <div className="@4xl:w-80 @4xl:shrink-0 @6xl:w-96">
-          <RecentMatches days={days} onSeeAll={onSeeGames} fill />
+          <RecentMatches days={days} closed={closed} onSeeAll={onSeeGames} fill />
         </div>
       </div>
 

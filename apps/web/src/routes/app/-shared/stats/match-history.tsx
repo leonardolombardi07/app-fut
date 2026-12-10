@@ -71,6 +71,12 @@ function groupIdOf(day: PlayerHistoryDay): GroupId | undefined {
   return day.session?.groupId ?? day.competition?.groupId
 }
 
+/** Whether a day's pages are the viewer's to open: not those of a group they are not in. */
+function opensDay(day: PlayerHistoryDay, closed: ReadonlySet<GroupId> | undefined): boolean {
+  const groupId = groupIdOf(day)
+  return groupId === undefined || closed?.has(groupId) !== true
+}
+
 export function MatchHistory({
   days,
   groups,
@@ -184,7 +190,7 @@ function Days({
               day={day}
               matches={matches}
               group={groupId === undefined ? undefined : groups?.get(groupId)}
-              opens={groupId === undefined || closed?.has(groupId) !== true}
+              opens={opensDay(day, closed)}
             />
           </li>
         )
@@ -313,7 +319,7 @@ function DayCard({
         <ul className="divide-y divide-border border-t border-border">
           {matches.map((item) => (
             <li key={lineKey(item)}>
-              <MatchLine item={item} />
+              <MatchLine item={item} opens={opens} />
             </li>
           ))}
         </ul>
@@ -367,15 +373,18 @@ function TeamName({
 function MatchLine({
   item,
   kicker,
+  opens = true,
 }: {
   item: PlayerMatch
   /** A line above the teams, such as the date on a list that mixes days. */
   kicker?: string | undefined
+  /** Whether the match's own page is one the viewer may open. */
+  opens?: boolean
 }) {
   const intl = useIntl()
   const format = useFormat()
   const { match, teams, score, side, result } = item
-  const linked = match.context.kind === 'session'
+  const linked = opens && match.context.kind === 'session'
   /** The mark beside it is decorative. */
   function cardWords(colour: CardColour, count: number): string {
     const named = intl.formatMessage({ id: 'event.card.named' }, { card: colour })
@@ -457,7 +466,7 @@ function MatchLine({
     </>
   )
   const rowClass = 'flex min-h-14 items-center gap-3 px-4 py-2'
-  if (match.context.kind !== 'session') {
+  if (!linked || match.context.kind !== 'session') {
     return (
       <span className={rowClass} data-testid="history-match">
         {body}
@@ -497,11 +506,14 @@ const fewestRecent = 3
  */
 export function RecentMatches({
   days,
+  closed,
   onSeeAll,
   count = 5,
   fill = false,
 }: {
   days: readonly PlayerHistoryDay[]
+  /** Groups the viewer is not in: their matches lead nowhere. */
+  closed?: ReadonlySet<GroupId> | undefined
   onSeeAll: () => void
   count?: number
   fill?: boolean
@@ -552,7 +564,7 @@ export function RecentMatches({
     >
       {shown.map(({ day, item }) => (
         <li key={lineKey(item)}>
-          <MatchLine item={item} kicker={dayLabel(day)} />
+          <MatchLine item={item} kicker={dayLabel(day)} opens={opensDay(day, closed)} />
         </li>
       ))}
     </ul>
