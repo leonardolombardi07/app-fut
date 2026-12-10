@@ -17,10 +17,14 @@ const sendTimeout = 5000
 
 /** A link's query and fragment, and an email address: they may hold a secret or a person. */
 function scrub(text: string): string {
-  return text
-    .replace(/(https?:\/\/[^\s"'<>?#]*|\/[\w\-./~%$]*)[?#][^\s"'<>]*/g, '$1')
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '{email}')
-    .slice(0, 1000)
+  return (
+    text
+      .replace(/(https?:\/\/[^\s"'<>?#]*|\/[\w\-./~%$]*)[?#][^\s"'<>]*/g, '$1')
+      .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '{email}')
+      /* A phone number, a document's number, an address: any long run of digits. */
+      .replace(/\+?\d[\d\s().-]{6,}\d/g, '{number}')
+      .slice(0, 1000)
+  )
 }
 
 /** What leaves the server: only the fields named here survive. */
@@ -84,6 +88,8 @@ function start(dsn: string, failure: Failure): ServerRuntimeClient {
         }
       }),
     sendClientReports: false,
+    /* A 5xx without a throw has no stack worth sending: only Sentry's own frames. */
+    attachStacktrace: false,
     maxBreadcrumbs: 0,
     sendDefaultPii: false,
     dataCollection: {

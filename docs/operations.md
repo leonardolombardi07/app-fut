@@ -166,7 +166,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | --- | --- |
 | `time` | When the line was written (the request's end), ISO, UTC |
 | `level` | `info` (below 400), `warn` (4xx), `error` (5xx) |
-| `event` | `http.request`; `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
+| `event` | `http.request`; `http.unobserved` (`error`) for an error no handler caught (a module that failed to load; Hono's route pattern, no other fields); `event.notStored` when a durable event could not be written; `auth.emailCap` (`warn`) when the deployment's hourly or daily total of sign-in emails is reached and an ask sent nothing; `oauth.registrations` (`warn`, with `count`) each time the hour's total of OAuth client registrations passes a multiple of 600 (nothing is refused for it: alert on it, then look at the addresses); `oauth.sweep` (`error`) when the clean-up of spent agent tokens and unused clients failed |
 | `requestId`, `traceId`, `spanId` | See above. `spanId` is this server's part of the trace |
 | `method`, `route` | The route as a pattern: `/api/v1/commands/recordGoal`, `/api/v1/photos/{id}`, `/api/account/verify`, `/api/auth/callback/{provider}`, `/api/account/sessions/{id}`, `/api/account/landing` (what `/entrar/pronto` passes on), `/api/account/sign-out` (`/sair`); anything else `:other`. Never the address as asked, which may hold a token |
 | `status`, `durationMs` | The answer's status and the whole time on the server |
@@ -581,10 +581,13 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   a network's story). The SDK is loaded only after the first error, never in the first script.
 - **API** (`apps/api/src/report.ts`, `sentry.ts`): every answer of 500 or more, and a failure
   answered inside a 200 (an MCP tool's), from `observe`; never a 4xx, never 503 `behind` (the
-  window between "migrate" and "deploy"). The same failure on the same route is sent once a
-  minute per instance. The SDK is loaded at the first failure; the send is never awaited by the
-  request and gives up after 5 s; on Vercel the function is kept alive for it (`waitUntil`,
-  `src/vercel.ts`). A failure outside a request (a crash on start) is not sent.
+  window between "migrate" and "deploy") or `noSignIn` (a way in not configured). An error that
+  escapes `observe` (a handler's module that failed to load) is answered 500 by `app.onError`
+  in `src/app.ts`, written as an `http.unobserved` line and sent with Hono's route pattern
+  (`/api/v1/*`). The same failure on the same route is sent once a minute per instance. The
+  SDK is loaded at the first failure; the send is never awaited by the request and gives up
+  after 5 s; on Vercel the function is kept alive for it (`waitUntil`, `src/vercel.ts`). A
+  failure outside a request (a crash on start) is not sent.
 - **An event carries**: the error's type, message and stack (frames: file, function, line,
   column; no source lines, no variables); level, time, event id; `release` (the commit, 12
   characters) and `environment` (the API: `VERCEL_ENV`; the browser: `production` on
@@ -593,9 +596,12 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   id) and `lastRequestId`; API: `requestId`, `method`, `route` (the pattern of the request
   line), `status`, `outcome`, `region`, `deployment`. From a request id, `backend.mjs find`
   gives the line, and the person's id is there, not in Sentry.
-- **Never in an event**: an address as visited (frames in the page itself say `{page}`), a query
-  string or fragment, an invite's code (`/i/{inviteId}`), an email address (`{email}`), a
-  name, a body, a cookie, a header, the person's id, breadcrumbs. `infer_ip` is `never`. The
+- **Never in an event**: an address as visited (frames in the page itself say `{page}`), a
+  body, a cookie, a header, the person's id, breadcrumbs, local variables, source lines.
+  `infer_ip` is `never`. An error's message is scrubbed of a link's query and fragment, an
+  invite's code (`/i/{inviteId}`), email addresses (`{email}`) and runs of eight or more digits
+  (`{number}`: phones, documents, addresses); what else a message holds is what the code (or
+  Postgres) wrote in it, so a message must never be built from what a person typed. The
   browser's own request to Sentry still carries its user agent and the page's origin, as any
   request does.
 - **Ad blockers** drop many browsers' events: the browser's errors are complete only in

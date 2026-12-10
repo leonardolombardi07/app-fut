@@ -1,4 +1,4 @@
-import { developmentBuild } from './build'
+import { deployment, developmentBuild } from './build'
 import type * as Sentry from './sentry'
 
 /*
@@ -18,11 +18,7 @@ export type Failure = {
   outcome: string
   /** Name, message and stack only (`describeError`), never the object itself. */
   error: { name: string; message: string; stack?: string } | undefined
-  commit: string
-  environment: string
-  region: string | undefined
-  deployment: string | undefined
-}
+} & ReturnType<typeof deployment>
 
 /**
  * How an entry keeps the process alive until a send is done. The Node server
@@ -44,8 +40,9 @@ const lastSent = new Map<string, number>()
 let loading: Promise<typeof Sentry> | undefined
 
 /** Never throws and never waits. */
-export function reportFailure(failure: Failure): void {
+export function reportFailure(what: Omit<Failure, keyof ReturnType<typeof deployment>>): void {
   try {
+    const failure: Failure = { ...what, ...deployment() }
     const dsn = process.env.SENTRY_DSN
     if (developmentBuild || dsn === undefined || dsn === '') return
     const key = [

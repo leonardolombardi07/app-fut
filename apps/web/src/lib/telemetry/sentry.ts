@@ -28,11 +28,15 @@ export type Failure = {
 
 /** A link's query and fragment, and an invite's code in a path: they may hold a secret. */
 function scrub(text: string): string {
-  return text
-    .replace(/(https?:\/\/[^\s"'<>?#]*|\/[\w\-./~%$]*)[?#][^\s"'<>]*/g, '$1')
-    .replace(/\/i\/[^\s/"'<>?#]+/g, '/i/{inviteId}')
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '{email}')
-    .slice(0, 1000)
+  return (
+    text
+      .replace(/(https?:\/\/[^\s"'<>?#]*|\/[\w\-./~%$]*)[?#][^\s"'<>]*/g, '$1')
+      .replace(/\/i\/[^\s/"'<>?#]+/g, '/i/{inviteId}')
+      .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '{email}')
+      /* A phone number, a document's number, an address: any long run of digits. */
+      .replace(/\+?\d[\d\s().-]{6,}\d/g, '{number}')
+      .slice(0, 1000)
+  )
 }
 
 /** A frame in one of the build's scripts keeps its file; one in the page itself (an inline script) is the page's address, so it does not. */
