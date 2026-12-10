@@ -1,7 +1,7 @@
 import { ApiRequestError, type CommandOptions } from '@repo/api-client'
 import { commands, resourceNames, type CommandInput, type CommandName } from '@repo/domain'
 import { api, ensureBackend } from './backend'
-import { newId } from './clock'
+import { newCommandId } from './clock'
 import { refresh } from './collections'
 import { reportFailure } from './errors'
 import { beginWrite, inOrder } from './write-queue'
@@ -89,7 +89,7 @@ async function deliver<Name extends CommandName>(
   endWrite?: () => void,
 ): Promise<boolean> {
   /* Minted here, once: every try of this command carries the same id. */
-  const sent: CommandOptions = { ...options, commandId: options.commandId ?? newId() }
+  const sent: CommandOptions = { ...options, commandId: options.commandId ?? newCommandId() }
   try {
     await inOrder(async () => {
       try {

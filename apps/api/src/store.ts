@@ -18,6 +18,7 @@ import {
   type StoredFile,
 } from '@repo/mocks'
 import { type Channel } from './channel'
+import { newEntityId } from './entity-id'
 import { currentRequest, elapsed, note, noteLockWait } from './context'
 import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
@@ -631,7 +632,7 @@ async function rowsWrite(
         now: () => at,
         newId() {
           /* Sent again, a command gets the ids it got the first time: later commands name them. */
-          const id = replay?.minted[minted.length] ?? randomUUID()
+          const id = replay?.minted[minted.length] ?? newEntityId()
           minted.push(id)
           return id
         },
@@ -986,7 +987,7 @@ async function rowsRead<Result>(
   return exclusive(async () => {
     await catchUp(database())
     const db = dbOver(cache.rows)
-    reader ??= createMockBackend({ db, now: () => new Date(), newId: randomUUID })
+    reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
     return { result: work(reader, db), seq: cache.seq }
   })
 }

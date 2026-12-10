@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import {
   LedgerEntry,
   positions,
@@ -15,6 +15,7 @@ import {
   type MockBackend,
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteLockWait, writeLine } from './context'
+import { newEntityId } from './entity-id'
 import { database, text, textOrNull, whole, type Queryable, type Row as Record_ } from './sql'
 import {
   EffectChanged,
@@ -1080,7 +1081,7 @@ export async function typedWrite(
             db,
             now: () => at,
             newId() {
-              const id = replay?.minted[minted.length] ?? randomUUID()
+              const id = replay?.minted[minted.length] ?? newEntityId()
               minted.push(id)
               return id
             },
@@ -1241,7 +1242,7 @@ export async function typedRead<Result>(
           await guarded(async () => {
             await catchUp(tx)
             const db = new Overlay().db()
-            reader ??= createMockBackend({ db, now: () => new Date(), newId: randomUUID })
+            reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
             note({ engine: 'typed' })
             return { result: work(reader, db), seq: cache.seq }
           }),

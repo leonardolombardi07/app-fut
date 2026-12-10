@@ -2256,6 +2256,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createInvite(ctx, input) {
     const actor = allow(ctx, input.groupId, 'session.manage')
+    /* The caller picks the code: never let it replace an invite that exists, another group's included. */
+    if (ctx.db.get('invites', input.inviteId) !== undefined) refuse('conflict', 'This id is taken')
     ctx.db.put('invites', {
       id: input.inviteId,
       groupId: input.groupId,
