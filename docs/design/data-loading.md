@@ -2,7 +2,7 @@
 
 Planned on 2026-12-09 from the brief this file held before and the audit of 2026-12-09 (its items 4 and 8; the file is gone, its decisions are in the roadmap). The owner answered questions A to E, then delegated the rest ("the best stack and the best experience, never what is convenient; the hard path if needed"). Section 1 says who decided what. `docs/architecture.md` sections 5, 9, 10, 17 and 19 carry the outcome; where they differ from this file, architecture.md wins.
 
-Needed before a second group or open sign-up. Nothing here is built. Scoped reads with the first field-level rules (C20.7) are planned apart and come first; this plan builds on them.
+Needed before a second group or open sign-up. Nothing here is built; stage A's throwaway proof ran on 2026-12-10 and its findings are section 16. Scoped reads with the first field-level rules (C20.7) are planned apart and come first; this plan builds on them.
 
 ## 1. The decisions and the stack, for review
 
@@ -12,7 +12,7 @@ Needed before a second group or open sign-up. Nothing here is built. Scoped read
 |---|---|---|---|---|---|
 | 1 | How rows are sorted | By subject (what a screen opens): a group's core, one day, one championship, a group's history, the directory, a person | Match events are live tonight and history every other night; a resource has no single cut | Owner | Design only |
 | 2 | Ways to read | Three: a subject's snapshot, a page of history, a named query | Raw rows only where the browser must compute at once; small answers everywhere else | Owner | Design only |
-| 3 | A subject's first read | **One request for the whole subject at one version** (`/api/v1/subjects`), not one list per resource | One round trip on a phone, and nine lists read at nine moments can disagree | **Changed** (owner agreed to "the list endpoint with a scope") | To prove (stage A) |
+| 3 | A subject's first read | **One request for the whole subject at one version** (`/api/v1/subjects`), not one list per resource | One round trip on a phone, and nine lists read at nine moments can disagree | **Changed** (owner agreed to "the list endpoint with a scope") | **Proven** (stage A, 2026-12-10), with two corrections to the wire shape (section 16) |
 | 4 | Where projections run | A live or opened day and a championship in the browser; everything over history or across groups in the API, on request | Instant taps need raw rows; history and other groups' rows must not travel | Owner | The split exists in code today |
 | 5 | Remembering served answers | The reader-free result is remembered until the history version moves; the reader's rules run on every request; the browser revalidates with an `ETag` | A cache keyed on version alone would hand an organizer's answer to a member | Session | Design only |
 | 6 | Stored projection tables | Rejected, reopened by name only past 300 ms cold at real volume | "Never stored" (architecture.md section 5) holds; no worker exists | Owner | - |
@@ -21,17 +21,17 @@ Needed before a second group or open sign-up. Nothing here is built. Scoped read
 | 9 | Signal vendor | Chosen by a one-day trial behind the `signals` port, before the client is built: AWS AppSync Events first; Azure Web PubSub only if it fails its first check (section 7) | In Sao Paulo, tokens our API signs alone, no SDK to carry, and the lowest cost at every size | Owner (a trial of two); **Changed**: Azure replaces Pusher, whose tokens need a call per channel and native modules on React Native | To prove (stage C) |
 | 10 | The poll | Kept for good as the fallback, about every 60 s; no interim pace (lean order) | The database was awake 7.9 of its first 38.6 hours | Owner | Measured need |
 | 11 | Server memory | Reads leave the in-memory copy with the cut; writes when the handlers move | The new reads are SQL by subject anyway; handlers do not yet say what they read | Owner | Design only |
-| 12 | Client store | TanStack DB stays, with a **collection adapter of our own** on its documented sync interface, fed by subject snapshots | Live queries over local rows, optimistic state and device storage in one library shared with the native app; no other library offers all three on our own API | Session | To prove (stage A) |
-| 13 | The write path | **The library's optimistic transactions and one ordered outbox**, replacing rows written as if confirmed and the read barrier | Kept on a device, a row the server never got must not look confirmed; a re-read must not erase a tap | Session (**changes** architecture.md section 9's wording) | To prove (stage A) |
-| 14 | Kept on the device | The core and opened subjects, per account, in SQLite; the app opens on its last data | Opening must not wait for the network | Session | To prove (stage A) |
-| 15 | The offline match day | Through the API alone: device storage, the durable outbox, the "since" read. No sync engine | The only option with read rules in one place, nothing irreversible on Neon, a database that sleeps, and Sao Paulo today (section 9) | Session (**changes** the PowerSync intent; the owner agreed on 2026-12-09) | To prove (stages A and E) |
+| 12 | Client store | TanStack DB stays, with a **collection adapter of our own** on its documented sync interface, fed by subject snapshots | Live queries over local rows, optimistic state and device storage in one library shared with the native app; no other library offers all three on our own API | Session | **Proven** (stage A), with one condition: one tab runs the adapter (section 16) |
+| 13 | The write path | **The library's optimistic transactions and one ordered outbox**, replacing rows written as if confirmed and the read barrier | Kept on a device, a row the server never got must not look confirmed; a re-read must not erase a tap | Session (**changes** architecture.md section 9's wording) | **Proven in one tab** (stage A). **Replaced in part** for a second tab: the package does not take another tab's commands; a proposal for the owner is in section 16 |
+| 14 | Kept on the device | The core and opened subjects, per account, in SQLite; the app opens on its last data | Opening must not wait for the network | Session | **Proven in the browser** (stage A; OPFS, two tabs); the native app not tried |
+| 15 | The offline match day | Through the API alone: device storage, the durable outbox, the "since" read. No sync engine | The only option with read rules in one place, nothing irreversible on Neon, a database that sleeps, and Sao Paulo today (section 9) | Session (**changes** the PowerSync intent; the owner agreed on 2026-12-09) | Stage A's part proven in the browser (section 16); stage E's on phones to prove |
 | 16 | An early proof | A throwaway branch (stage A) proves decisions 3, 12, 13 and 14 against the mock **before** the contract is touched | The wire shapes must come from a client that ran, not from a guess | Session | - |
 | 17 | The order | Six stages (section 11), each piece built once in its final form; one switch of the live read and write path | A stage that builds what is later thrown away buys nothing | Owner, 2026-12-09 ("jump to the right way"); **replaces** the fifteen cautious steps | - |
 | 18 | Starting with no connection | A service worker caches the app's shell and an opened day's code, messages and photos | Rows on the device are useless if a reload shows the browser's error page | Session (found on review) | To prove (stage E) |
 | 19 | A way back | Until the old lists are removed, a server flag sends every client back to whole lists and resource signals | The write path is rewritten on real people's data | **Dropped by the owner on 2026-12-09** with the lean order (section 11), after confirming it earlier that day | - |
 | 20 | Tests for the new reads | The contract tests return for the subjects endpoint, history pages and new named queries only: who may read what | A wrong reader rule there is a leak; the no-tests rule (`AGENTS.md`) otherwise stands | Session; confirmed by the owner on 2026-12-09 (**changes a standing rule**: `AGENTS.md` is edited in stage B) | - |
 | 21 | Encryption of what a device keeps | None on the web; sign-out and a lost membership remove it | The browser offers no key store that survives the threat (a person holding the unlocked phone) | Session; confirmed by the owner on 2026-12-09 | - |
-| 22 | TanStack DB version | The proof (stage A) first moves the pin from rc.1.5 to the latest release candidate | The storage and outbox packages are released against the newer one; proving on an old pin proves little | Owner, 2026-12-09 | - |
+| 22 | TanStack DB version | The proof (stage A) first moves the pin from rc.1.5 to the latest release candidate | The storage and outbox packages are released against the newer one; proving on an old pin proves little | Owner, 2026-12-09 | Done on the proof branch: rc.1.8 (section 16) |
 | 23 | Ids | New entity ids become time-ordered (UUID version 7), under the conditions below the stack table | Compact indexes and a stable creation order for ties; makes architecture.md section 5 true | Owner, 2026-12-09, after an evaluation | - |
 
 The stack this ends with:
@@ -39,9 +39,9 @@ The stack this ends with:
 | Layer | Choice | Status |
 |---|---|---|
 | Client store | TanStack DB (release candidate), our subject adapter, live queries | In use today with whole lists |
-| Device storage | TanStack DB's SQLite persistence: OPFS in the browser, `expo-sqlite` in the native app; memory alone where the browser has none | Shipped by the library; not installed or tried here |
+| Device storage | TanStack DB's SQLite persistence: OPFS in the browser, `expo-sqlite` in the native app; memory alone where the browser has none | Tried in the browser in stage A (section 16); not in the app |
 | App offline | A service worker for the shell and an opened day's code and photos | Not in the repo today |
-| Writes | TanStack DB optimistic transactions; `@tanstack/offline-transactions` as the durable outbox, or our own behind the same interface if the proof says so | Shipped by the library; not installed or tried here |
+| Writes | TanStack DB optimistic transactions; `@tanstack/offline-transactions` as the durable outbox, or our own behind the same interface if the proof says so | Tried in stage A (section 16); a second tab needs ours (proposal there) |
 | Read API | Hono, Postgres on Neon: subject snapshots, "since" reads, history pages, named queries with `ETag` | Named queries exist; the rest is new |
 | Projections | `@repo/domain`, the same functions in the browser, the API and the mock | In use |
 | Signals | AWS AppSync Events (first choice, by trial) behind the `signals` port; the poll as fallback | Poll only today |
@@ -83,7 +83,7 @@ Measured in production (read-only SQL, 2026-12-09):
 
 By arithmetic, not measured: a weekly group adds 0.6 to 1 MB and 2,500 to 4,000 rows a year once the caixa, reviews and media are used; 100 groups for a year is about 100 MB of raw rows, 1,000 about 1 GB, held by every API instance and loaded on every cold start. One visible tab makes 2,400 polls an hour, two function calls each. So the first things to break are the server's memory and cold start, a change re-downloading a whole list, and the screens that cross groups; a member's own download breaks later.
 
-Release status (each product's own pages, 2026-12-09): TanStack DB is a release candidate (latest 1.0.0-rc.1.7; the repo pins rc.1.5), with no stable 1.0. Loading by the query asked, paged live queries, SQLite persistence (browser, Expo, React Native) and `@tanstack/offline-transactions` (1.2.1) are shipped. None of the last three is installed here: what is said of them below comes from their docs and is **to prove**.
+Release status (each product's own pages, 2026-12-09): TanStack DB is a release candidate (latest 1.0.0-rc.1.7; the repo pins rc.1.5), with no stable 1.0. Loading by the query asked, paged live queries, SQLite persistence (browser, Expo, React Native) and `@tanstack/offline-transactions` (1.2.1) are shipped. None of the last three is installed here: what is said of them below comes from their docs and is **to prove**. On 2026-12-10 the latest was rc.1.8 (published that day, with `@tanstack/browser-db-sqlite-persistence` at the same number); stage A ran on it (section 16).
 
 Not measured: download and first-screen time on a phone; database time per poll. Stage A takes them.
 
@@ -128,15 +128,20 @@ A subject a person may no longer open answers as a missing one, and the browser 
 
 ```
 POST /api/v1/subjects
-  { "subjects": [ { "key": "core:G" },
+  { "epoch": "e1",
+    "subjects": [ { "key": "core:G" },
                   { "key": "day:S", "since": 1841, "access": "a3f9" } ] }
 
-200 [ { "key": "core:G", "version": 1902, "access": "a3f9",
-        "rows": { "groups": [...], "memberships": [...], "players": [...] } },
-      { "key": "day:S", "version": 1907, "access": "a3f9",
-        "changed": { "matchEvents": [...] },
-        "gone": { "teams": ["T7"] } } ]
+200 { "epoch": "e1",
+      "subjects": [ { "key": "core:G", "version": 1902, "access": "a3f9",
+                      "rows": { "groups": [...], "memberships": [...] } },
+                    { "key": "day:S", "version": 1907, "access": "a3f9",
+                      "changed": { "matchEvents": [...] },
+                      "gone": { "teams": ["T7"] } } ],
+      "named": { "players": [...], "photos": [...] } }
 ```
+
+Corrected by stage A (section 16): the request names the epoch the device holds, so a device from another timeline gets whole snapshots without a second round trip (tried). **Proposed, not tried**: the rows the subjects name travel once per answer in `named`, not once per subject; the proof sent them per subject, and three subjects of one group carried 52 person rows for 19 people, about 8 KB of a 36 KB answer. The device then counts a named row as held by every subject in the answer whose rows name it, which is what releasing a subject needs.
 
 - **One request for any number of subjects**, each read at one version inside one database snapshot. Opening the app is one request: the person's subject, their group's core and the subjects last open, each "since" what the device holds.
 - **Which rows a subject holds** is section 14's table, resource by resource.
@@ -208,7 +213,7 @@ Today an optimistic row is written as if the server had confirmed it, and a read
 
 - **An optimistic command is a TanStack DB optimistic transaction.** Its rows live in the optimistic layer over the confirmed rows; a re-read never erases them; a refusal removes exactly them. The read barrier (`write-queue.ts`, `readSettled`) goes.
 - **One ordered outbox per device** sends commands in the order they were made, each under its one command id, as today. It is durable from the start (`@tanstack/offline-transactions`, or our own behind the same interface if the proof says so): what was not sent survives a closed tab and a restart, and is shown as waiting until sent.
-- **A command's answer names what it wrote**: `{ "wrote": [ { "subject": "day:S", "from": 1906, "version": 1907 } ] }` in place of the empty answer. If the device holds the subject at `from`, nobody wrote in between: for a command whose local row is exactly the stored row (match events, presence), the optimistic rows are confirmed in place and the device is at `version` with no further request. Otherwise it asks "since". This replaces refreshing a command's `touches` by resource name.
+- **A command's answer names what it wrote**: `{ "wrote": [ { "subject": "day:S", "from": 1906, "version": 1907 } ] }` in place of the empty answer. If the device holds the subject at `from`, nobody wrote in between: for a command whose local row is exactly the stored row (match events, presence), the optimistic rows are confirmed in place and the device is at `version` with no further request. Otherwise it asks "since". This replaces refreshing a command's `touches` by resource name. **Corrected by stage A** (section 16): each entry also carries the rows of exactly that write, `{ "subject", "from", "version", "changed", "gone" }`, and the device applies them when it holds `from`, for every command, not only those whose local row is the stored row. An answer with an empty `wrote` (the command id was already applied, so its reply was lost before) means "ask since" for the subjects on screen.
 - **What may wait offline**: the optimistic commands of architecture.md section 9 only (match events, presence, team management, live attribute edits). **Confirmed-first commands never queue**: they wait for the outbox to drain, then need the connection, and fail at once with a clear message without one. Money and trust are never optimistic and never queued.
 - **A refusal on replay** (the day was closed by someone else, a team changed underneath): the command leaves the outbox, its optimistic rows are removed, the subject is read again, and one toast says how many actions could not be saved. Later commands that built on it are refused by the API in turn and fall the same way. Match events are appends with ids made on the device, so two phones offline never refuse each other; compare-and-set commands (teams, the next match) can be refused, and the second person reads the truth back, as online.
 - **A conflict no longer reloads all 39 lists**: it reads the subjects on screen again.
@@ -255,7 +260,7 @@ What the proof (stage A), the switch (D2) and the phones (stage E) must show, fr
 - **A subject is a covered read**: loaded whole while online; a query that never ran online does not work offline, which is why subjects are snapshots and not queries.
 - **Restored rows do not prove the reader may still see them**: `access` is checked on the first request, and a subject that answers as missing is dropped.
 - **A change of the row shape resets the device's copy** (the library has no migrations of it): the app loads again. The outbox is stored apart, so no unsent command is lost with it.
-- **Several tabs**: one tab leads the outbox (Web Locks); the others hand it their commands.
+- **Several tabs**: one tab leads the outbox (Web Locks); the others hand it their commands. Stage A found that `@tanstack/offline-transactions` does not do the second half: a tab that is not the leader sends at once without keeping anything, and offline its tap is undone. Section 16 has the proposal.
 - **The native app** needs its own storage adapter for the outbox (the package ships browser storage only).
 - **Where the browser has no storage for it** (private browsing, no OPFS, a full disk, storage cleared underneath): the app runs from memory exactly as before this plan, says nothing, and reports it once. Offline then lasts as long as the tab.
 - **The app itself must be on the device**: rows are no use if a reload shows the browser's error page. Stage E's service worker keeps the shell and, for an opened day, the code, message areas and photos its screens load on demand.
@@ -489,3 +494,71 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 - **A live or opened day still computes its own statistics in the browser** with the same `groupStats` function over the day's rows (section 5); the query is for finished history.
 - **Raw history a screen still reads**, through history pages and not a query: the ledger's entries (caixa), the attribute log (Evolucao, a profile's attributes tab), reviews for organizers, media. Screens that today reach into `insights.history` (`group-home.tsx`, `use-stats.ts`, `player-panel`, the championship's history) take what they need from `groupStats` or `groupFacts` instead; each is named in its area's pull request in D1.
 - **Done for each query**: the same answer from the mock and the API on the seed; cold under 300 ms on ten times today's data; a `304` when nothing moved; a contract test of its reader's rule (decision 20).
+
+## 16. What the proof found (stage A, 2026-12-10)
+
+Run on branch `claude/w22-client-proof-8cb659`, throwaway, never merged: a `/dev/proof` route on the prototype build, in the desktop app's browser pane, against `@repo/mocks`. The "API" was a SharedWorker running the mock's own command handlers and seed, with section 4's subjects, versions, "since" and `wrote` added on top and its state kept in IndexedDB, so two tabs shared one server as two devices would and it outlived every tab closing. Latency 1.5 s per request unless said. Packages: `@tanstack/db` and `@tanstack/react-db` 1.0.0-rc.1.8 (one copy installed), `@tanstack/browser-db-sqlite-persistence` 1.0.0-rc.1.8 with `@journeyapps/wa-sqlite` 1.7.2, `@tanstack/offline-transactions` 1.2.1. Their own docs were read from the installed packages (`skills/`, READMEs).
+
+**Not done: section 12's baseline measurements.** They need a production build in CI or on a preview, and this run pushed nothing. They are still owed before stage B ends.
+
+### What was run, and what happened
+
+| Check | Seen |
+|---|---|
+| Three subjects (`core:group-quinta`, `day:session-next`, `day:session-past-1`) opened together | One request. Whole: 133 rows, 36 KB, of which 52 person rows for 19 people (section 4's proposal). "Since" with nothing new: 245 B out, 263 B back |
+| A row both subjects hold (`session-next`, in its day and, while not finished, in the core) | Starting it was one write, one sequence number, two `wrote` entries; both versions moved and the device applied both with no further request. Releasing a subject (its rows going unless another holds them) is built but was not exercised |
+| Five optimistic commands at once (two presences, three goals, the fourth goal for a team not in the match) | All five on screen at the tap. Sent one at a time in the order made, about 1.5 s each. The refusal took away its own goal and nothing else; the four others stood and were confirmed |
+| A reply lost after the server applied the command | The outbox retried under the same command id; the mock answered "already applied" with nothing written; the goal **vanished from the screen though the server had it**. Fixed by treating an empty `wrote` as "ask since" (section 6) |
+| Section 6 as written (no rows in `wrote`, the local row taken as stored) | Worked for a goal (a presence was not run this way), because the client stamps the same fields the server does (`recordedBy`, `source`, `status`). See "Why `wrote` carries rows" |
+| Restore from the device | About 100 rows from SQLite in 46 to 85 ms (dev build), the subjects' versions with them, before any request; then one "since" request for all three |
+| Offline taps, then a reload, then every tab closed and the app reopened | The four waiting commands and their optimistic rows came back each time, still marked as not confirmed and absent from the stored rows. On reopening they were sent in their original order under their original ids, and the device caught up from v8 to v12 |
+| Two tabs on one device | Both opened the same SQLite file through the library's tab coordinator. A tab put offline still received the other tab's goal, copied by the coordinator with no request of its own. The second tab is never the outbox's leader: offline, its tap was undone at once and nothing was kept |
+| A refused command on a row a later waiting command also changes | Only the refused one was undone; the later one stood, was sent and was confirmed. The library rolls back other transactions on the same row only while they are not yet committed, and a command in the outbox is past that |
+| Another device's goal (its own file, outbox and lock) while this device had four commands waiting | Read by "since" one round trip after its signal, but **not shown until this device's queue was empty**, 7.5 s after the taps. The library holds every sync commit on a collection while any of its transactions is persisting, and a command waiting in the outbox counts as persisting. (Between two tabs of one device it showed at once: the coordinator's copy takes another path) |
+| A different epoch (the server reset) | Whole snapshots replaced the device's rows; the extra events went |
+
+Not exercised: an `access` that differs, a subject answering as missing, releasing a subject, a `schemaVersion` reset, a browser without OPFS, sign-out, a production build, and the native app.
+
+### The verdicts
+
+- **Decision 3, one request for the whole subject: proven.** The request carries the epoch (section 4, corrected); named rows once per answer is proposed there, not tried.
+- **Decision 12, TanStack DB with our own adapter: proven**, eager collections, one per resource, `markReady` at once, readiness kept per subject by our store; `loadSubset` is not used. One gap in the sync interface: it offers no way to list the rows a collection holds, and the proof read them at start through the private `_state.syncedData`. D2 keeps each subject's keys in the collection's own metadata (`k:<subject>`) instead, written in the same commit. What the adapter must do that the docs do not say:
+  - **Keep its own index in memory**: which subjects hold each row and the version held of each subject. With persistence every sync `commit()` returns a receipt and applies later, never at once, so nothing may be read back from the collection after a commit. The index is stored durably in the library's sync metadata (row metadata: the row's subjects; collection metadata: `v:<subject>`, written in the same commit as that collection's rows) and read once at start. A subject's held version is the lowest over the collections, so a crash between two collections' commits only makes the next "since" ask a little more.
+  - **One tab runs it.** Each tab runs its own sync, and the library copies one tab's committed rows into the other's collections (seen with the receiving tab offline), so the other tab's index goes stale: it asked again for what it already had. Harmless here, but by the library's docs an `insert` for a key already synced with a different value throws (`DuplicateKeySyncError`); not seen in the proof. The tab that leads (decision 13's lock) runs the subject store; the others read the rows the coordinator copies to them. **For the owner to confirm.**
+- **Decision 13, optimistic transactions and one ordered outbox: proven in one tab**: ordered, durable across a reload and a full restart, idempotent by command id, a refusal undoing exactly itself (on its own row or one a later command shares), and the read barrier not needed. One cost found: while commands wait, other devices' changes wait too (below). **Replaced in part for several tabs**, by the proposal below.
+- **Decision 14, kept on the device: proven in the browser** (OPFS SQLite, one file per device, two tabs on one file; the proof used fixed file names, and naming the file per account is D2's). The native app (`expo-sqlite`) was not tried.
+
+### Why `wrote` carries rows
+
+A command can write rows the device cannot predict: the mock's `run` settles a championship after a game's result (its table rows and matches change), `startSession` stamps the time, a handler fills fields. Confirming "in place" from the local row would then mark the device as holding a version whose rows it does not have, and no later "since" would bring them, since they are older than what it holds. The rows of one write are small (a goal's answer was 770 B, most of it the person it names), so every command's answer carries them and the device never guesses. The same rule holds for confirmed-first commands.
+
+### Proposal for the owner: the outbox in a second tab
+
+**A proposal, not decided.** Decision 13 named its fallback ("or our own behind the same interface if the proof says so"), and the proof says so for tabs only.
+
+`@tanstack/offline-transactions` keeps the outbox in the leader tab alone; elsewhere `createOfflineTransaction` is a plain transaction (read in `OfflineExecutor.ts`, and seen: offline, the tap was undone). Options:
+
+1. **Keep the package and forward to the leader (recommended).** A tab that does not lead posts each command (name, input, id, its optimistic changes) to the leader over a `BroadcastChannel`; the leader puts it in its outbox exactly as its own; the follower keeps the optimistic rows until the leader's confirmed rows reach it through the persistence coordinator, or a refusal comes back. About a hundred lines of ours over the package's public API; the native app (one process) never uses it.
+2. Our own outbox in IndexedDB, any tab appending and the lock holder sending, each tab showing the queue's commands as its own optimistic layer. More code: retry, backoff, ordering and storage probing, all of which the package already does.
+3. Accept that a second tab works online only and say so on screen. Cheapest; a second tab at the pitch is rare, but a tap undone offline breaks section 10's promise.
+
+Nothing of stage B depends on the choice; D2 builds it.
+
+### What else changes stages B to E
+
+- **B, the change log.** `subject_changes` records a row leaving a subject as `gone` for that subject (a finished session leaves the core): the proof needed it. Every write that changes rows outside a command (a migration, a backfill) writes `subject_changes` too or moves the epoch; otherwise devices keep the old rows for good. (The proof's server found its changes by comparing stored rows, and after its own restart it reported one session row as changed by an unrelated goal; the cause was not examined, likely the mock re-parsing its stored rows. A real write path records what it writes and has no such guess.)
+- **B, the answers.** `wrote` carries rows and an empty one means "ask since" (section 6); the epoch in the request, and the proposed `named` block (section 4). A repeated command id answers as today, with nothing written, so the server keeps no answer per command.
+- **D2, the pin.** `@tanstack/db` rc.1.8 with `@tanstack/query-db-collection`'s collections dropped, as the adapter replaces them. rc.1.8 was published the day of the proof; pnpm's minimum release age had to be waived for five packages (`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, on the proof branch only).
+- **D2, the download.** Device storage costs a worker of 40 KB and SQLite's WebAssembly, 530 KB gzipped, both loaded in a worker, not in the first script. It opened with no Vite configuration. The cost is a first visit's; stage E's service worker caches them.
+- **D2, the outbox's pace, and other devices' changes behind it.** One command per round trip: five taps at 1.5 s took 7.5 s to send, and a long offline queue replays one by one. Nobody waits for their own taps, but another phone's goal is not shown until this device's queue is empty (the library's rule, above). Online with a tap or two waiting that is a second; back from offline with forty events it is the whole replay, against section 10's "under one second". **For the owner to confirm**, the recommended remedy: the outbox sends every waiting command in one request (a list in order, each under its id, refused one by one as today), so the queue drains in about one round trip. The package sends one command per call of its mutation function, so this is our code over it (or weighs toward option 2 of the proposal above). The alternative, ending a transaction once it is stored in the outbox, loses the undo of exactly its rows on a refusal, which section 6 needs. Decided in D2; the command endpoint takes a list from stage B.
+- **D2, React.** The adapter's state is outside React: screens read it through `useSyncExternalStore`. The React Compiler froze a screen that read it directly.
+- **D2 and E, a page restored from the back-forward cache**: the browser package ends its SQLite worker on `pagehide`, so the restored page opens the database again (its README).
+- **E.** Nothing new, beyond caching the SQLite files above.
+
+### For the owner to confirm
+
+- The proposal above for a second tab (option 1 recommended).
+- One tab runs the subject store (decision 12's condition).
+- Waiting commands sent in one request, so other devices' changes are not held behind a long queue (D2; the endpoint in B).
+- `wrote` carries the rows of the write, replacing section 6's "confirmed in place" from the local row.
+- Moving to rc.1.8, a release candidate under a day old at the proof.
