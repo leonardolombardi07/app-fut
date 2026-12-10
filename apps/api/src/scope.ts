@@ -130,7 +130,7 @@ function idsIn(value: unknown, into: Set<string>): void {
 /**
  * The ids named by the rows a reader sees outside `players`, `groups` and
  * `photos`: teammates, removed members of past matches, an opponent, the
- * group of an open call or of an invitation. A person or group named nowhere
+ * group of an invitation. A person or group named nowhere
  * the reader looks is not theirs to list.
  */
 function namedIds(reader: Reader, db: Db): Set<string> {
@@ -160,8 +160,8 @@ function fieldOf(row: unknown, name: string): unknown {
 }
 
 /**
- * One rule per resource: `shared` rows (the venue directory, the agenda and
- * the network) are every signed-in person's; `group` rows their group's. `named` is computed only when a list of people,
+ * One rule per resource: `shared` rows (the venue directory and the agenda)
+ * are every signed-in person's; `group` rows their group's. `named` is computed only when a list of people,
  * groups or photos is asked for, and at most once per request.
  */
 const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
@@ -182,7 +182,12 @@ const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   clubs: 'shared',
   venueMedia: 'shared',
   bookings: 'shared',
-  openCalls: 'shared',
+  /*
+   * A call is its group's (C21.21): every applicant's id is on it. Whoever
+   * answers one from outside reads it by query (`myCalls`, `discoverFeed`,
+   * `keeperJob`), with their own answer alone.
+   */
+  openCalls: 'group',
   memberships: 'group',
   attributeChanges: 'group',
   invites: 'group',

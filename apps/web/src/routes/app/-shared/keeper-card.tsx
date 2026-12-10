@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useCallSessions, useMembershipsOf, useNetworkCards, useOpenCalls } from '@/lib/data'
+import { now, useCallSessions, useMembershipsOf, useMyCalls, useNetworkCards } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { Section } from './screen'
@@ -14,8 +14,9 @@ import { Section } from './screen'
 export function KeeperCard({ playerId }: { playerId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()
-  const calls = useOpenCalls()
-  /* Calls come from every group: their peladas are read by query, not from the lists. */
+  /* The keeper's own calls and offers, from every group, by query: a list gives only their groups'. */
+  const { calls } = useMyCalls()
+  /* Their peladas are read by query too. */
   const byId = useCallSessions(calls)
   const memberships = useMembershipsOf(playerId)
   const ids = useMemo(() => [playerId], [playerId])

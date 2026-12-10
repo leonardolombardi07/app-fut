@@ -680,8 +680,11 @@ type Plan = {
 
 /**
  * Readers of a row outside its own scope (scope.ts), as it was before the
- * write as well as after: a group's row or open call is read by people a row
- * names or by anyone looking for a game (`*`, told to everyone; a deleted
+ * write as well as after: a group's row is read by people a row names, and
+ * an open call, a group's own row since C21.21, is still asked about by
+ * anyone looking for a game or answering one through the queries (`myCalls`,
+ * `discoverFeed`), which a change to `openCalls` asks again, and by the
+ * release before, which reads the list (`*`, told to everyone; a deleted
  * group's members no longer read its scope, so they hear of it this way); an
  * invitation by the person invited; a membership by its person, who after a
  * removal is no longer in the group the row belongs to. Tombstones count too.

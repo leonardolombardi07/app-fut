@@ -6,6 +6,7 @@ import {
   type NetworkFacts,
   type OpenCall,
   type OpenCallId,
+  type PlayerCall,
   type PlayerId,
   type QueryResult,
   type SessionId,
@@ -15,6 +16,7 @@ import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 import { useNamedQueries, useNamedQueryPages } from './named-queries'
+import { useViewer } from './persona'
 import { useReady } from './ready'
 
 /*
@@ -137,6 +139,31 @@ export function useCallCompetitions(calls: readonly OpenCall[]): Map<OpenCallId,
     }
     return competitions
   }, [answers])
+}
+
+/** A group named by one of the viewer's calls: its name and look, no picture. */
+export type CallGroup = QueryResult<'myCalls'>['groups'][number]
+
+const askedOnce = [{}]
+
+/**
+ * The calls for a player that concern the viewer, from every group: those they
+ * answered or were invited to, and the open goalkeeper offers the feed makes
+ * them. Answered by the API (`myCalls`), since a list gives a reader only
+ * their own groups' calls. Each call's `applications` holds the viewer's own
+ * answer alone, never anyone else's. Waits for its answer.
+ */
+export function useMyCalls(): { calls: PlayerCall[]; groups: ReadonlyMap<GroupId, CallGroup> } {
+  const viewer = useViewer().playerId
+  const [answer] = useNamedQueries('myCalls', askedOnce)
+  return useMemo(() => {
+    const calls = (answer?.calls ?? []).map(({ mine, ...call }): PlayerCall => ({
+      ...call,
+      applications: mine === undefined ? [] : [{ ...mine, playerId: viewer }],
+    }))
+    const groups = new Map((answer?.groups ?? []).map((group) => [group.groupId, group]))
+    return { calls, groups }
+  }, [answer, viewer])
 }
 
 /** What the feed's chips narrow it to. */

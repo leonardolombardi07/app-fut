@@ -1497,6 +1497,98 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       organizers,
     }
   },
+
+  myCalls(ctx) {
+    const actor = signedIn(ctx)
+    const roles = new Map<string, Standing>(
+      ctx
+        .rows('memberships')
+        .filter((row) => row.playerId === actor)
+        .map((row) => [row.groupId, row.role]),
+    )
+    const sessions = new Map(ctx.rows('sessions').map((row) => [row.id, row]))
+    const playing = new Set(
+      ctx
+        .rows('attendances')
+        .filter((row) => row.playerId === actor && row.answer === 'in')
+        .map((row) => row.sessionId),
+    )
+    /* Unknown is not adult: only an adult is offered anything (`offeredInFeed`). */
+    const askerRow = ctx.rows('players').find((row) => row.id === actor) ?? {
+      ageBand: 'teen' as const,
+    }
+
+    /** An open call for a goalkeeper the feed offers the asker. */
+    function offered(call: OpenCall): boolean {
+      if (call.kind !== 'session' || call.role !== 'goalkeeper' || call.status !== 'open') {
+        return false
+      }
+      const session = sessions.get(call.sessionId)
+      return offeredInFeed({
+        call,
+        asker: actor,
+        askerRow,
+        standing: roles.get(call.groupId) ?? 'outsider',
+        now: ctx.now,
+        session,
+        askerIn: session !== undefined && playing.has(session.id),
+        competition: undefined,
+      })
+    }
+
+    /* Field by field: the call's facts and the asker's own answer, never anyone else's. */
+    const calls = ctx.rows('openCalls').flatMap((call): QueryResult<'myCalls'>['calls'] => {
+      if (call.kind === 'competitionEntry') return []
+      const own = call.applications.find((row) => row.playerId === actor)
+      if (own === undefined && !offered(call)) return []
+      const base = {
+        id: call.id,
+        groupId: call.groupId,
+        policy: call.policy,
+        status: call.status,
+        openedAt: call.openedAt,
+        ...(call.note === undefined ? {} : { note: call.note }),
+        spots: call.spots,
+        left: spotsLeft(call),
+        role: call.role,
+        ...(own === undefined
+          ? {}
+          : {
+              mine: {
+                status: own.status,
+                at: own.at,
+                ...(own.asks === undefined ? {} : { asks: own.asks }),
+              },
+            }),
+      }
+      if (call.kind === 'session') {
+        return [
+          {
+            ...base,
+            kind: call.kind,
+            sessionId: call.sessionId,
+            ...(call.pays === undefined ? {} : { pays: call.pays }),
+          },
+        ]
+      }
+      return [{ ...base, kind: call.kind, competitionId: call.competitionId, teamId: call.teamId }]
+    })
+    calls.sort((a, b) =>
+      a.openedAt === b.openedAt ? a.id.localeCompare(b.id) : a.openedAt.localeCompare(b.openedAt),
+    )
+    const named = new Set<string>(calls.map((call) => call.groupId))
+    /* Name and look only: no picture, which is the group's file. */
+    const groups = ctx
+      .rows('groups')
+      .filter((row) => named.has(row.id))
+      .map((row) => ({
+        groupId: row.id,
+        name: row.name,
+        ...(row.icon === undefined ? {} : { icon: row.icon }),
+        ...(row.colour === undefined ? {} : { colour: row.colour }),
+      }))
+    return { calls, groups }
+  },
 }
 
 export type QueryResponse =

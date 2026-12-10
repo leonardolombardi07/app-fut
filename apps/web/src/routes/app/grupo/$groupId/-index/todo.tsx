@@ -32,7 +32,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useCompetitions, useMatches, useOpenCalls } from '@/lib/data'
+import { now, useCompetitions, useMatches, useMyCalls, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { headerLinkClass } from './header-links'
@@ -89,7 +89,9 @@ export function useTodos({
   const intl = useIntl()
   const format = useFormat()
   const monthName = useMonthName()
+  /* This group's calls, for who answers them; the viewer's own invitations come from every group, by query. */
   const calls = useOpenCalls()
+  const mine = useMyCalls().calls
   const competitions = useCompetitions()
   const matches = useMatches()
 
@@ -205,7 +207,7 @@ export function useTodos({
         })
       }
     }
-    const invited = calls.filter(
+    const invited = mine.filter(
       (call) =>
         call.status === 'open' &&
         isPlayerCall(call) &&
@@ -285,6 +287,7 @@ export function useTodos({
     lastSession,
     keeper,
     calls,
+    mine,
     competitions,
     matches,
     intl,
