@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/local.ps1",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
