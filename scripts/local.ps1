@@ -56,6 +56,12 @@ if (-not (Test-Path $secretsFile)) {
 }
 $secrets = Get-Content -Raw $secretsFile | ConvertFrom-Json
 
+# Run directly (not through pnpm local) this is the caller's own shell: what is set here is put back at the end.
+$names = 'DATABASE_URL', 'PORT', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL', 'FORWARD_SECRET', 'SEED_ALLOWED', 'APP_URL', 'READ_SCOPE', 'API_URL', 'VITE_PROTOTYPE'
+$before = @{}
+foreach ($name in $names) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
+$startedIn = Get-Location
+
 $env:DATABASE_URL = 'pglite://./.data/pglite'
 $env:PORT = '3301'
 $env:ADMIN_TOKEN = $secrets.admin
@@ -109,7 +115,8 @@ try {
     Write-Host 'Sample data created. The claim link makes you the organizer:' -ForegroundColor Green
     $seeded | ForEach-Object { Write-Host ("  $_" -replace [regex]::Escape($apiUrl), $web) }
   } else {
-    Write-Host 'The store already has data: kept as it is (-Reset starts over).'
+    Write-Host 'No sample data created. If the store already has data it is kept as it is (-Reset starts over). The seed said:'
+    $seeded | ForEach-Object { Write-Host "  $_" }
     if ($As -eq '') { Write-Host 'Already signed in before? Just open the app. Otherwise run again with -As player-leo.' }
   }
   if ($As -ne '') {
@@ -132,4 +139,6 @@ try {
 } finally {
   Stop-Process -Id $apiProcess.Id -Force -ErrorAction SilentlyContinue
   Stop-Process -Id $linksProcess.Id -Force -ErrorAction SilentlyContinue
+  foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $before[$name]) }
+  Set-Location $startedIn
 }

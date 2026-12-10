@@ -8,7 +8,7 @@ The open rows of the screen backlog are in [backlog.csv](backlog.csv), edited by
 
 ## 1. What exists
 
-- **Production, as a beta** (the owner, 2026-12-09): real people and real data, but a test with one invited group, not the launch. What the launch needs first is under "Before leaving beta". `app-fut-beta.vercel.app` on the real API: Google only, invite only, one real group (Fut Macacos); every push to `main` releases. [owner-guide.md](owner-guide.md), [operations.md](operations.md).
+- **Production, as a beta** (the owner, 2026-12-09): real people and real data, but a test with one invited group, not the launch. What the launch needs first is under "Before leaving beta". `app-fut-beta.vercel.app` on the real API: Google only, invite only, one real group (Fut Macacos); every push to `main` releases. [operations.md](operations.md), starting with "For the owner: getting in, and letting people in".
 - **Backend**: its own app (`apps/api`), typed store, migrations, previews, observability, sign-in, agent access with OAuth, custom addresses and link previews. [backend.md](backend.md), "Status".
 - **Screens**: groups and people, peladas and the match day, statistics, caixa, championships, discovery and hiring, venues and bookings, media. [architecture.md](architecture.md); `/dev` lists every screen.
 - **Prototype**: the same screens on a mock backend (`pnpm dev`), with an invented group and a real one (`packages/mocks/src/macacos`, real names and photos). No longer public.
@@ -26,6 +26,7 @@ The open rows of the screen backlog are in [backlog.csv](backlog.csv), edited by
 
 - [ ] **Publish the Google client**: it is in "Testing", so each person must be added by hand as a test user. The privacy policy is at `/privacidade` (C20.6), a draft with two placeholders (the controller's name and contact email) for the owner to fill in and sign off; the entry page `/` links it, as Google asks of the home page. Still the owner's: the policy's text, the consent screen's home page and policy addresses, and whether Google accepts a `*.vercel.app` address as the authorized domain (a domain of our own is the safe way).
 - [ ] **Scoped reads**: `READ_SCOPE` is off, so every player reads every list. Nine screens must change how they read first ([backend.md](backend.md), "Typed store", "Reading"). Required before a second group or open sign-up.
+  - Where the nine screens stand: person search and network cards, the keeper agenda and home card, a venue's agenda, the invite page, a keeper's job, contact lookups, a public championship for a signed-in non-member and the Descobrir feed read by named query (the last four built, not released). Not done: the career of someone who left a group (C21.17, C21.18), the pelada page for a keeper hired from outside (C21.20), open calls read from the shared list (C21.21).
   - What a reader still loses with `READ_SCOPE` on, to read before turning the switch (the owner accepts each loss or holds the switch for it):
     1. A person who left a group no longer sees their history there in the career (C21.17 stores the day they left, C21.18 is the query and the screen).
     2. Likely, to verify first: the career also loses the days played as a guest or a hired keeper in a group the person is not in (C21.18).
@@ -132,6 +133,9 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 - A worker (queue, scheduled jobs, the OAuth sweep), and with it the move from Vercel functions to containers.
 - An address for a group's weekly pelada (today each day needs its own).
 - The first script grew by about 1.2 KB gzip with sign-in.
+- A photo's `?w=` is ignored; a command that times out shows no code; the visitor page reads lists, not the championship query; `store_sessions` is unused.
+- An open championship's games cannot be operated: the handlers refuse a competition with no organizer.
+- `pnpm --filter @repo/api-client generate` writes `openapi.json` but exits 1 on a stale test (the path count, under "Tests").
 
 ### Tests (before they are needed again)
 
