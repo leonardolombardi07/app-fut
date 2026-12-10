@@ -1,4 +1,5 @@
-# Squawk lints every new migration in a pull request (.github/workflows/ci.yml).
+# Squawk lints every new migration in a pull request (.github/workflows/ci.yml),
+# and again in the release, those production has not applied (release.yml).
 # The migrator runs each file in one transaction unless it starts with
 # "-- migrate:no-transaction"; CI passes --no-assume-in-transaction for those.
 pg_version = "17.0"

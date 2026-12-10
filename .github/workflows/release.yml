@@ -8,9 +8,13 @@ name: Release
 # release, and removes one only in a later release, once no promoted web app
 # uses it (docs/backend.md, "The backend as its own app", version skew).
 #
-# Until the secrets below exist it only checks `main`, as CI does, and
-# Vercel's own deploy of `main` goes on as today. The switch-over is a list of
-# steps in docs/operations.md.
+# A secret or variable it needs that is not set fails it at once, naming it:
+# a release that skipped its deploy would otherwise pass while shipping
+# nothing (docs/operations.md, "Switch-over and what is set up where").
+#
+# What it cannot check, it refuses: an unknown production commit fails the
+# row-shape check, and the pull request's migration checks run again here,
+# since nothing on GitHub's free plan stops a push that skipped a pull request.
 #
 # Secrets are given to the steps that use them and to no other: installing
 # packages and building run code from the registry, and never see one.
@@ -37,12 +41,37 @@ env:
   PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
   # The API's public address: what the web app's API_URL names, and agents call.
   API_PRODUCTION_URL: ${{ vars.API_PRODUCTION_URL }}
+  # What the page check looks for on `/`: the landing's button (apps/web/src/routes/index.tsx).
+  PAGE_MARKER: 'data-testid="landing-open"'
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      # First, before anything is installed or built: a release that cannot deploy stops here.
+      - name: Everything the release needs is set
+        env:
+          # Only to see whether each is set.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+          API_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          missing=""
+          for name in NEON_API_KEY NEON_PROJECT_ID DATABASE_URL_UNPOOLED ADMIN_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_API_PROJECT_ID API_BYPASS_SECRET VERCEL_AUTOMATION_BYPASS_SECRET PRODUCTION_URL API_PRODUCTION_URL; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Release refused: not set:$missing (GitHub secrets and variables; docs/operations.md, switch-over). Nothing was migrated or deployed."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -62,55 +91,116 @@ jobs:
         id: base
         run: |
           # The commit the API's public address reports: the database follows the API.
-          # Unknown (no address yet, a commit that is not in this history after a
-          # force push) is answered by the careful choice in every step that asks.
+          # Unknown (the address does not answer, a commit that is not in this history
+          # after a force push) is answered by the careful choice in every step that
+          # asks, and the row-shape check below refuses it. A few tries first, so one
+          # slow answer does not stop a release.
           commit=""
-          if [ -n "$API_PRODUCTION_URL" ]; then
+          for attempt in 1 2 3; do
             commit=$(curl --silent --max-time 20 "$API_PRODUCTION_URL/api/health" \
               | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const c=JSON.parse(s).commit;console.log(typeof c==='string'&&/^[0-9a-f]{7,40}$/.test(c)?c:'')}catch{console.log('')}})" || true)
-          fi
+            if [ -n "$commit" ]; then break; fi
+            sleep 10
+          done
           if [ -n "$commit" ] && git cat-file -e "$commit^{commit}" 2> /dev/null; then
             echo "commit=$commit" >> "$GITHUB_OUTPUT"
             echo "Production runs $commit."
           else
             echo "commit=" >> "$GITHUB_OUTPUT"
-            echo "::notice::What production runs is unknown (reported: '${commit:-nothing}'): this release is treated as carrying a database change."
+            echo "::warning::What production runs is unknown (reported: '${commit:-nothing}'): the row-shape check refuses this release."
           fi
 
       # Migrations that do not commute; and a release that would write a row
       # shape the build it replaces does not read, which would turn production
       # read-only in the middle of the release (docs/backend.md, rule 2).
+      # `unknown` fails: with no base, the check would compare this commit with itself.
       - name: Migrations and row shape against what it replaces
         env:
-          SHAPE_BASE: ${{ steps.base.outputs.commit }}
+          SHAPE_BASE: ${{ steps.base.outputs.commit || 'unknown' }}
         run: pnpm db:check
 
-      - name: Is this repository switched over to released deploys
-        id: gate
+      # --- The pull request's migration checks, again, against production -----
+      # Nothing stops a push to `main` that skipped a pull request (GitHub's free
+      # plan has no branch protection), so what ci.yml checks is checked here too,
+      # before anything is migrated. The base is what production runs, known here:
+      # the step above fails without it.
+
+      - name: Which migrations are new to production
+        id: new
         env:
-          # Only to see whether each is set.
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+          BASE: ${{ steps.base.outputs.commit }}
         run: |
-          missing=""
-          for name in NEON_API_KEY NEON_PROJECT_ID DATABASE_URL_UNPOOLED ADMIN_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_API_PROJECT_ID PRODUCTION_URL API_PRODUCTION_URL; do
-            if [ -z "${!name}" ]; then missing="$missing $name"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::notice::Release skipped (checks only): not set:$missing. Vercel's own deploy of main is still what ships (docs/operations.md, switch-over)."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if ! node apps/api/scripts/new-migrations.mjs "$BASE" > new-migrations.txt 2> refused.txt; then
+            echo "::error::$(cat refused.txt)"
+            exit 1
           fi
+          files=$(tr '\n' ' ' < new-migrations.txt)
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          if [ -z "$files" ]; then echo "No new migration since $BASE: nothing to lint or rehearse."; fi
+
+      - name: Squawk (what locks or rewrites a table)
+        if: steps.new.outputs.files != ''
+        run: |
+          for file in ${{ steps.new.outputs.files }}; do
+            # A file that runs outside a transaction is linted as one.
+            if head -n 1 "$file" | grep -q '^-- migrate:no-transaction'; then
+              npx --yes squawk-cli@2.75.0 --config .squawk.toml --no-assume-in-transaction "$file"
+            else
+              npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
+            fi
+          done
+
+      - name: A copy of production to rehearse on
+        id: copy
+        if: steps.new.outputs.files != ''
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          REHEARSAL: rehearsal/main-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          expires=$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
+          npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
+            --name "$REHEARSAL" --parent production --expires-at "$expires" --no-secrets --output json > /dev/null
+          echo "made=true" >> "$GITHUB_OUTPUT"
+          url=$(npx --yes neonctl@9.15.0 connection-string "$REHEARSAL" --project-id "$NEON_PROJECT_ID")
+          echo "::add-mask::$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # The migrator holds the copy's address only, not NEON_API_KEY (as in ci.yml).
+      - name: Rehearse on it
+        id: rehearse
+        if: steps.new.outputs.files != ''
+        env:
+          DATABASE_URL_UNPOOLED: ${{ steps.copy.outputs.url }}
+          # This log is read by more people than production's data is: no error's text.
+          MIGRATE_REDACT: '1'
+        run: |
+          # The migrator does nothing without a database: an empty address would pass.
+          if [ -z "$DATABASE_URL_UNPOOLED" ]; then echo "::error::The copy's address is empty."; exit 1; fi
+          set +e
+          node apps/api/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
+          code=$?
+          set -e
+          {
+            echo '### Migration rehearsal on a copy of `production`'
+            echo
+            node apps/api/scripts/migrate-summary.mjs rehearsal.ndjson "$code"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != "0" ]; then
+            echo "::error::The migration failed on the copy of production (the summary is above and on the run's page). Nothing was migrated or deployed."
+            exit 1
+          fi
+
+      - name: Delete the rehearsal branch
+        if: always() && steps.copy.outputs.made == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          REHEARSAL: rehearsal/main-${{ github.run_id }}-${{ github.run_attempt }}
+        run: npx --yes neonctl@9.15.0 branches delete "$REHEARSAL" --project-id "$NEON_PROJECT_ID" || true
+
+      # --- Production ------------------------------------------------------------
 
       - name: Does this release change the database
         id: carries
-        if: steps.gate.outputs.ready == 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
           BASE: ${{ steps.base.outputs.commit }}
@@ -119,7 +209,8 @@ jobs:
           echo "$status"
           pending=$(echo "$status" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=s.trim().split('\n').map(x=>JSON.parse(x)).find(x=>x.event==='migrate.status');console.log(l?l.pending.length:0)})")
           if [ -z "$BASE" ]; then
-            # Unknown: the state before is kept, rather than found missing later.
+            # Unknown (refused above by the row-shape check; kept as the careful answer):
+            # the state before is kept, rather than found missing later.
             upgrades=1
           else
             # Either place: before package 8 the API lived in the web app.
@@ -139,7 +230,6 @@ jobs:
           echo "::notice::The state before this release is the Neon branch pre-release/${GITHUB_SHA::12}, kept for 7 days."
 
       - name: Migrate production
-        if: steps.gate.outputs.ready == 'true'
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: node apps/api/scripts/migrate.mjs
@@ -148,7 +238,6 @@ jobs:
 
       - name: Deploy the API, without its address yet
         id: api
-        if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -161,7 +250,6 @@ jobs:
           echo "API deployed, not yet promoted: $url"
 
       - name: Row upgrades, by the new API
-        if: steps.gate.outputs.ready == 'true'
         env:
           APP_URL: ${{ steps.api.outputs.url }}
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
@@ -169,7 +257,6 @@ jobs:
         run: node apps/api/scripts/migrate.mjs upgrade
 
       - name: The new API must say it is current
-        if: steps.gate.outputs.ready == 'true'
         env:
           APP_URL: ${{ steps.api.outputs.url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
@@ -178,7 +265,6 @@ jobs:
 
       - name: Promote the API
         id: api-promoted
-        if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -188,7 +274,6 @@ jobs:
           echo "done=true" >> "$GITHUB_OUTPUT"
 
       - name: The API's address must say the same
-        if: steps.gate.outputs.ready == 'true'
         run: |
           for attempt in 1 2 3 4 5 6; do
             if APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"; then exit 0; fi
@@ -200,7 +285,6 @@ jobs:
       # --- The web app, pointed at the API's address (its API_URL) -------------
 
       - name: The web project's settings from Vercel
-        if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -208,7 +292,6 @@ jobs:
         run: npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build the web app
-        if: steps.gate.outputs.ready == 'true'
         # No secret of this workflow: this runs the packages' code. It reads what
         # `vercel pull` wrote, the web project's production variables: VITE_PROTOTYPE=0,
         # API_URL, FORWARD_SECRET (keep that one "Sensitive"). The web project holds no
@@ -221,7 +304,6 @@ jobs:
 
       - name: Deploy the web app, without its address yet
         id: web
-        if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -232,7 +314,6 @@ jobs:
           echo "Web app deployed, not yet promoted: $url"
 
       - name: The new web app must reach the API and be this build
-        if: steps.gate.outputs.ready == 'true'
         env:
           APP_URL: ${{ steps.web.outputs.url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -240,9 +321,23 @@ jobs:
         # and the web build that passed it on says it is too.
         run: node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" --web-commit "$GITHUB_SHA"
 
+      - name: The new web app must draw its home page
+        env:
+          APP_URL: ${{ steps.web.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        # Health proves the API and the forward, not a page: this loads `/` as a browser
+        # would first (200, HTML, the landing's button, its own scripts and styles).
+        # A failure here rolls the API back below, as any failure after its promotion does.
+        run: |
+          for attempt in 1 2 3; do
+            if node apps/api/scripts/backend.mjs page --path / --marker "$PAGE_MARKER"; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::The new web app does not draw its home page."
+          exit 1
+
       - name: Promote the web app
         id: web-promoted
-        if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -252,16 +347,16 @@ jobs:
           echo "done=true" >> "$GITHUB_OUTPUT"
 
       - name: Both public addresses must say the same
-        if: steps.gate.outputs.ready == 'true'
         run: |
           for attempt in 1 2 3 4 5 6; do
             if APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" \
-              && APP_URL="$PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" --web-commit "$GITHUB_SHA"; then
+              && APP_URL="$PRODUCTION_URL" node apps/api/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA" --web-commit "$GITHUB_SHA" \
+              && APP_URL="$PRODUCTION_URL" node apps/api/scripts/backend.mjs page --path / --marker "$PAGE_MARKER"; then
               exit 0
             fi
             sleep 10
           done
-          echo "::error::The public addresses do not report this release as current."
+          echo "::error::The public addresses do not report this release as current, or the web app's address does not draw its home page."
           exit 1
 
       # --- On failure: back to what was promoted before, web first --------------

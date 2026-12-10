@@ -205,6 +205,14 @@ jobs:
           done
           exit 1
 
+      # The same page check as the release's, so a pull request that changes it runs it first.
+      - name: The web preview must draw its home page
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          APP_URL: ${{ steps.web.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node apps/api/scripts/backend.mjs page --path / --marker 'data-testid="landing-open"'
+
       - name: Say where it is
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:

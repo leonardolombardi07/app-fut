@@ -191,8 +191,8 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
   fails instead of blocking the app, runs one transaction per file, refuses to go on when a
   file already applied has changed, and does nothing when no database is configured. `status`
   changes nothing; `upgrade` asks the deployed build to run its row upgrades (rule 3).
-- **Squawk** (`.squawk.toml`) lints every new migration file in CI for what locks or rewrites a
-  table. **Neon** gives a copy of production to rehearse on, a branch per preview and restore
+- **Squawk** (`.squawk.toml`) lints every new migration file in CI, and again in the release,
+  for what locks or rewrites a table. **Neon** gives a copy of production to rehearse on, a branch per preview and restore
   of a branch to a moment. **GitHub Actions** is the only thing that migrates production, in a
   concurrency group that is never cancelled.
 - **No down files.** A down script is code that runs only in an emergency and was never run
@@ -226,7 +226,8 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
    (`scripts/shape-check.mjs`, in CI and in the release job) fails a commit whose `writes` is
    above the `reads` of the release it replaces, because that release's row upgrades run
    before it is promoted and would turn the build still serving read-only. In a pull request
-   the base is the target branch; in the release job, the commit production reports.
+   the base is the target branch; in the release job, the commit production reports, and the
+   release fails when that is unknown.
 3. **Row upgrades go through the store.** Filling a new field in old rows, or reshaping them, is
    an entry in `upgrades.ts` (`{ name, run }`), code of the release. It runs in the deployed
    build, after the deploy and before the release is promoted (`migrate.mjs upgrade`, which
@@ -289,17 +290,24 @@ The steps of a release, a rollback and a restore are in `docs/operations.md` ("D
   a **rehearsal** on a branch of `production` that expires in a day. Its summary
   (`scripts/migrate-summary.mjs`) names files, timings, the failing statement's number and its
   SQLSTATE, never an error's text, which can quote a row of production. Secrets are given per
-  step in every workflow, so `pnpm install` and the builds never see one; a job that needs a
-  secret skips with a notice naming what is not set.
+  step in every workflow, so `pnpm install` and the builds never see one, and a step that runs
+  the pull request's own scripts (`migrate.mjs`, `migrate-summary.mjs`) holds the rehearsal
+  copy's address, never `NEON_API_KEY`. A pull request's job that needs a secret skips with a
+  notice naming what is not set; the release fails instead, naming it.
 - **Preview** (`preview.yml`): its own Neon branch, cut from a `preview` branch that holds seed
   data only: previews are opened by more people than production data should reach (there are
   minors in it). The workflow makes the branch instead of Neon's Vercel integration, which
   parents previews from the project's default branch (`production`).
 - **`main`** (`release.yml`): one job, never two at once and never cancelled. Whether a release
   carries a migration or a row upgrade is judged against the commit production reports on
-  `/api/health`, not against the push before (unknown counts as yes); only then is the
-  pre-release branch taken, because a project holds 10 branches. Vercel's own deploy of `main`
-  is off, so no release goes out ahead of its migration.
+  `/api/health`, not against the push before; only then is the pre-release branch taken,
+  because a project holds 10 branches. An unknown production commit fails the release at the
+  row-shape check, which cannot know what production reads. The pull request's migration
+  checks (a changed file, Squawk, the rehearsal) run again against that commit before anything
+  is migrated: the repository is on GitHub's free plan, so no branch protection stops a push
+  that skipped a pull request. After the deploy the web app's home page is loaded, not only
+  `/api/health` (`backend.mjs page`). Vercel's own deploy of `main` is off, so no release goes
+  out ahead of its migration.
 - **Behind and ahead.** A build knows the migrations it expects because their folder names are
   compiled into it (`__BUILD__`); the comparison is by name, as a set. A database behind its
   build makes it answer 503 `behind` (it asks again at most every 2 s); one ahead of its build
@@ -836,7 +844,7 @@ its own app (built before 7).
 | `OIDC_LINK_DOMAINS` | API | Email domains, comma-separated (`example.com`), for which the OpenID Connect provider may join an account that already exists with the same verified address. Unset = it only makes new accounts: an address that already has one is refused (`/entrar?erro=conta`). Google always joins. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
 | `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
-| `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. |
+| `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. `unknown` fails the check: the release job passes it when production's commit could not be learned. |
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to: the API's address, or the web app's, which passes `/api` on. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | web build | The site's origin, for absolute links in previews. |
@@ -874,7 +882,10 @@ says otherwise. What each package proved, its review fixes and the measurements 
 ### Never run
 
 - The release workflow's rollback steps, and so a rollback or an Instant Rollback for real.
-- Squawk and the migration rehearsal (no pull request has carried a migration): watch the first.
+- Squawk and the migration rehearsal (no pull request has carried a migration), in a pull
+  request or in the release: watch the first.
+- The page check after a deploy (`backend.mjs page`) on Vercel; it was run only against a local
+  production build.
 - The nightly export (no bucket) and an uptime check.
 - A real Claude or ChatGPT connector on `/api/mcp` (only the MCP SDK's client).
 - Email sign-in with a real Resend account (no sending domain).

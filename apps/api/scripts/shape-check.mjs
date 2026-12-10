@@ -17,6 +17,11 @@
  * production reports. With no `--base` and no `SHAPE_BASE` it is `origin/main`,
  * and where that cannot be read the check says so and passes: a base that was
  * asked for and cannot be read fails.
+ *
+ * The base `unknown` fails: the release job passes it when production's commit
+ * could not be learned. Comparing with anything else would be a guess at what
+ * production reads, and in the release job `origin/main` is the commit being
+ * released, so the check would compare a build with itself.
  */
 
 import { execFileSync } from 'node:child_process'
@@ -54,6 +59,15 @@ function git(parameters) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   })
+}
+
+if (base === 'unknown') {
+  line('shape.failed', {
+    now,
+    error:
+      'The commit production runs is unknown, so the row shape cannot be checked against what it reads: get the API\'s public address answering /api/health with its commit, then run the release again (docs/operations.md, "Deploying")',
+  })
+  process.exit(1)
 }
 
 let before

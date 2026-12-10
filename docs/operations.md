@@ -284,16 +284,33 @@ import"). 200 answers carry
 
 `node scripts/backend.mjs health --expect current --commit <sha>` exits 1 unless the deployment
 is that build, `current`, with no upgrade pending and writable: what the release job asks.
+`node scripts/backend.mjs page --marker <text>` (`--path` another page than `/`) loads a page of the web app the way a
+browser does first (no redirect followed, so a login in front of it fails), and exits 1 unless
+it is 200, HTML, contains the text, and every script and style of its own answers 200: health
+says nothing of whether the web app draws a page. The release and preview jobs run it on `/`.
 
 ## Deploying
 
 Every push to `main` is a production release by `.github/workflows/release.yml`, one at a time,
 never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
-first and the web app after it:
+first and the web app after it. Before anything is installed, every secret and variable it uses
+must be set (the list is in "Switch-over and what is set up where"): one that is not fails the
+release at once, naming it.
 
 1. Lint, build, type-check, `pnpm db:check`: `drizzle-kit check`, and the row-shape check
    against the commit the API's public address reports (a release may not write a row shape the
-   build it replaces cannot read).
+   build it replaces cannot read). If that address gives no commit this history holds (it does
+   not answer within three tries, or a force push left production on a commit `main` no longer
+   has), the check fails the release: it cannot know what production reads. The way out: make
+   the API's address answer (roll back in Vercel if the API is what is broken) and run the
+   release again; after a force push, compare by hand (`SHAPE_BASE=<the commit production runs>
+   pnpm db:check` in a clone that still has it) and release by hand (below).
+   Then the pull request's migration checks again, against the commit production runs, since
+   nothing on GitHub's free plan stops a push that skipped a pull request: a migration file
+   production already has must not have changed (`scripts/new-migrations.mjs`), Squawk on the
+   new ones, and the rehearsal of the new ones on a one-day copy of `production`
+   (`rehearsal/main-<run>`, deleted at the end), summarised on the run's page. Any of them
+   failing stops the release before anything is migrated.
 2. If the release carries a migration or changes `upgrades.ts`: a Neon branch
    `pre-release/<commit>` of `production`, kept 7 days. It is the state before the release.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
@@ -308,8 +325,12 @@ first and the web app after it:
    web app of the release before runs on the new API (the version-skew rule below).
 8. **The web app**: build it with the web project's production variables (its `API_URL` is the
    API's public address), deploy without the address, and ask `/api/health` through it: the
-   answer must be this API commit and carry this web commit (`--web-commit`).
-9. Promote the web app; then both public addresses must report this release within a minute.
+   answer must be this API commit and carry this web commit (`--web-commit`). Then load its home
+   page as a browser would first (`backend.mjs page`): 200, HTML, the landing's
+   `data-testid="landing-open"`, and every script and style of its own answering 200. A failure
+   here rolls the API back (step 10).
+9. Promote the web app; then both public addresses must report this release within a minute,
+   and the web app's address must pass the same page check.
 10. On a failure after a promotion: the web app is rolled back first, then the API, each to the
     deployment before. The database stays migrated (rule 1 makes that safe).
 
@@ -327,11 +348,12 @@ repository root (`vercel build --prod`, `vercel deploy --prebuilt --prod --skip-
 web project's id, `health --web-commit` through it, `vercel promote`).
 
 A pull request that adds a migration is linted (Squawk) and rehearsed on a one-day copy of
-`production` by `ci.yml`, which posts the migrator's lines and the schema diff on it. Writing
+`production` by `ci.yml`, which posts the migrator's lines and the schema diff on it; the
+release does both again for what production has not applied (step 1). Writing
 one: change `apps/api/src/schema.ts`, `pnpm db:generate`, read the SQL, and say in
 the pull request how it is undone. A migration only adds (expand, then contract); a file never
-changes once on `main` (`ci.yml` compares each by name and content, so the move to `apps/api`
-was not a change); what cannot run in a transaction goes in a file of its own that starts
+changes once on `main` (`scripts/new-migrations.mjs`, in `ci.yml` and the release, compares each
+by name and content, so the move to `apps/api` was not a change); what cannot run in a transaction goes in a file of its own that starts
 with `-- migrate:no-transaction` (`pnpm --filter @repo/api exec drizzle-kit generate --custom`).
 If such a file fails while building an index, Postgres leaves the index behind, invalid. The
 migrator then refuses to go on and names it (`pnpm db:status` lists `invalidIndexes`): drop it
@@ -563,9 +585,10 @@ replay masks every input, and never runs on screens with money or minors without
   reaches one Neon branch of sample data, deleted when the pull request closes; a
   branch-scoped Preview variable set by the workflow would keep it secret, at the price of one
   more Vercel API call per push.
-- Never run: the release's rollback steps, Squawk and the migration rehearsal, the export to a
-  bucket (`docs/backend.md`, "Status", "Never run"). Watch the first pull request with a
-  migration.
+- Never run: the release's rollback steps, Squawk and the migration rehearsal (in a pull request
+  or in the release), the page check after a deploy, the export to a bucket (`docs/backend.md`,
+  "Status", "Never run"). Watch the first pull request with a migration, and the first release
+  after these checks were added.
 - The client rate limit trusts the client id a browser sends; the global and per-instance caps are
   what stop a flood.
 - The per-address limits (sign-in asks) know the visitor's address only from the web app's
@@ -659,7 +682,11 @@ settings are as the switch-over set them down that day, except where a date says
   `production`), `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
   `VERCEL_PROJECT_ID`, `VERCEL_API_PROJECT_ID`, `API_BYPASS_SECRET`,
   `VERCEL_AUTOMATION_BYPASS_SECRET`. Variables: `NEON_PROJECT_ID`, `PRODUCTION_URL`,
-  `API_PRODUCTION_URL`, `PREVIEW_ALIAS_PREFIX` (`app-fut-pr-`).
+  `API_PRODUCTION_URL`, `PREVIEW_ALIAS_PREFIX` (`app-fut-pr-`). A release fails, naming it,
+  when any of these is unset: `NEON_API_KEY`, `NEON_PROJECT_ID`, `DATABASE_URL_UNPOOLED`,
+  `ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_API_PROJECT_ID`,
+  `API_BYPASS_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET`, `PRODUCTION_URL`,
+  `API_PRODUCTION_URL`. A pull request's rehearsal and preview still skip with a notice.
 - **On Windows**, `vercel link` rewrites `.gitignore` and writes a `VERCEL_OIDC_TOKEN` into
   `.env.local`: undo the first. In Git Bash, `vercel api /v9/...` needs `MSYS_NO_PATHCONV=1`.
 

@@ -9,7 +9,11 @@
  *                                                     asked through the web app's address,
  *                                                     also that the web app is that build
  *                                                     and vouches for its visitors (forward)
- *   node scripts/backend.mjs setup                    make sure of the store's row, clear old events
+ *   node scripts/backend.mjs page [--path /]          load a page of the web app as a browser would
+ *       [--marker <text>]                             first: 200, HTML, the text in it, and its own
+ *                                                     scripts and styles answering 200 (no token
+ *                                                     needed; the release and preview gate)
+ *   node scripts/backend.mjs setup                   make sure of the store's row, clear old events
  *                                                     (the tables are made by scripts/migrate.mjs)
  *   node scripts/backend.mjs person <first> [last]    add a person; prints their claim link: opened
  *                                                     by someone signed in, it makes them that
@@ -69,7 +73,7 @@ import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { URLSearchParams } from 'node:url'
+import { URL, URLSearchParams } from 'node:url'
 
 const args = process.argv.slice(2)
 const options = new Map()
@@ -103,7 +107,7 @@ function stop(message) {
 }
 
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
-  health | setup | person <first> [last] | people | link <playerId> | seed
+  health | page | setup | person <first> [last] | people | link <playerId> | seed
   export [--out <file>] | import <file> | upgrades | epoch | store | verify | move [--back]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   find <code> | commands [filters] | events [filters]
@@ -112,7 +116,7 @@ Filters: --around <time> [--window <min>] | --since <time> --until <time>, --per
 
 if (action === undefined) stop(usage)
 if (site === '') stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
-if (token === '' && action !== 'health') {
+if (token === '' && action !== 'health' && action !== 'page') {
   stop('Set ADMIN_TOKEN to the token the server was started with')
 }
 
@@ -617,6 +621,63 @@ if (action === 'health') {
     ].filter((problem) => problem !== '')
     if (problems.length > 0) stop(`Not a finished release: ${problems.join('; ')}`)
   }
+} else if (action === 'page') {
+  /*
+   * Health proves the API and the forward, not that the web app draws a page:
+   * a build that renders nothing, or whose scripts are missing, passes it.
+   * What is asserted is kept small on purpose, since a failure here after a
+   * promotion rolls the release back.
+   */
+  const marker = String(options.get('marker') ?? '')
+  const address = new URL(String(options.get('path') ?? '/'), `${site}/`)
+  if (address.origin !== new URL(`${site}/`).origin) stop('--path names a path on the site, as /')
+  /* A query of its own, as for health: no answer the CDN kept for someone else. */
+  address.searchParams.set('fresh', randomUUID())
+  /** One request, never following a redirect: a login in front of the page is a failure. */
+  async function load(url) {
+    try {
+      return await fetch(url, { headers: passage, redirect: 'manual' })
+    } catch (error) {
+      stop(
+        `Could not reach ${url.origin}: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+  const response = await load(address)
+  const html = await response.text()
+  const type = response.headers.get('content-type') ?? ''
+  const problems = []
+  if (response.status !== 200) {
+    const to = response.headers.get('location')
+    problems.push(`it answered ${String(response.status)}${to === null ? '' : ` (to ${to})`}`)
+  }
+  if (!type.includes('text/html')) problems.push(`it is ${type || 'of no content type'}, not HTML`)
+  if (marker !== '' && !html.includes(marker)) problems.push(`it does not contain ${marker}`)
+  /* Its own scripts and styles: a page whose code does not load is blank or dead in a browser. */
+  const own = new Set()
+  for (const [tag, name] of html.matchAll(/<(script|link)\b[^>]*>/gi)) {
+    const script = name.toLowerCase() === 'script'
+    if (!script && !/\brel="(?:stylesheet|modulepreload)"/i.test(tag)) continue
+    const reference = (script ? /\bsrc="([^"]+)"/i : /\bhref="([^"]+)"/i).exec(tag)?.[1]
+    if (reference === undefined) continue
+    const asset = new URL(reference.replaceAll('&amp;', '&'), address)
+    if (asset.origin === address.origin) own.add(asset.href)
+  }
+  if (response.status === 200 && own.size === 0) {
+    problems.push('it names no script or style of its own')
+  }
+  for (const asset of [...own].slice(0, 40)) {
+    const answer = await load(new URL(asset))
+    await answer.arrayBuffer()
+    if (answer.status !== 200) {
+      problems.push(`${new URL(asset).pathname} answered ${String(answer.status)}`)
+    }
+  }
+  if (problems.length > 0)
+    stop(`The page ${address.pathname} is not served: ${problems.join('; ')}`)
+  console.log(
+    `200 ${address.pathname}: HTML${marker === '' ? '' : ' with the marker'}, ${String(own.size)} scripts and styles of its own, each 200`,
+  )
 } else if (action === 'setup') {
   await call('POST', 'setup')
   console.log('The store is ready.')
@@ -661,7 +722,9 @@ if (action === 'health') {
       )
     }
     if (answer.scopes.count > 0) {
-      console.log(`scopes   ${String(answer.scopes.count)} rows stored under another scope than their body gives:`)
+      console.log(
+        `scopes   ${String(answer.scopes.count)} rows stored under another scope than their body gives:`,
+      )
       for (const line of answer.scopes.first) console.log(`  ${line}`)
     }
     console.log(answer.same ? 'The same.' : 'NOT the same.')
