@@ -74,6 +74,19 @@ describe('isMinorOn', () => {
     expect(isMinorOn(adult, today)).toBe(false)
   })
 
+  it('treats a withheld age band, served to a stranger, as a minor on every day', () => {
+    const withheld: Player = {
+      id: PlayerId.parse('withheld'),
+      firstName: 'Ana',
+      account: { kind: 'withheld' },
+      ageBand: 'withheld',
+    }
+    expect(isMinorOn(withheld, today)).toBe(true)
+    expect(isMinorOn(withheld, Instant.parse('2099-01-01T00:00:00.000Z'))).toBe(true)
+    expect(mayHavePhoto(withheld, today)).toBe(false)
+    expect(visibleContact({ ...withheld, contact: adult.contact }, 'groups', today)).toEqual([])
+  })
+
   it('never makes anyone an adult early when only the year or month is known', () => {
     expect(adultFromOf('2008')).toBe('2026-12-31')
     expect(adultFromOf('2008-06')).toBe('2026-06-30')

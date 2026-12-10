@@ -437,7 +437,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             membershipId: row.id,
             role: row.role,
             ...(player.position === undefined ? {} : { position: player.position }),
-            hasAccount: player.account.kind !== 'guest',
+            hasAccount: player.account.kind === 'claimed',
             ...(seesBilling ? { billing: billingOf(row) } : {}),
           },
         ]
@@ -686,7 +686,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       name: displayName(player),
       ...(player.position === undefined ? {} : { position: player.position }),
       ...(player.foot === undefined ? {} : { foot: player.foot }),
-      hasAccount: player.account.kind !== 'guest',
+      hasAccount: player.account.kind === 'claimed',
       groups: shared.flatMap((membership) => {
         const group = groups.get(membership.groupId)
         if (!group) return []
@@ -1425,7 +1425,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const joinedHere =
       asked !== undefined &&
       !isMinorOn(asked, ctx.now) &&
-      (asked.account.kind === 'guest' || !asked.account.identityVerified) &&
+      (asked.account.kind === 'guest' ||
+        (asked.account.kind === 'claimed' && !asked.account.identityVerified)) &&
       ctx
         .rows('memberships')
         .some(

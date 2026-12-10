@@ -46,7 +46,8 @@ export function reachOf(input: {
  * How someone already in the app comes into a group. A profile nobody claimed
  * has nobody to ask, so it is added at once. Someone with an account is asked
  * (`GroupInvitation`): a membership opens their contact to the group and lets
- * its organizers rate them, so it is theirs to accept.
+ * its organizers rate them, so it is theirs to accept. Anything but a known
+ * guest is asked, never added.
  */
 export function joinWayOf(player: Pick<Player, 'account'>): 'now' | 'invitation' {
   return player.account.kind === 'guest' ? 'now' : 'invitation'
@@ -63,7 +64,7 @@ export type PersonCard = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'p
   /** Only adults are ever on a card. */
   ageBand: 'adult'
   /** Whether there is someone to ask. */
-  account: Player['account']['kind']
+  account: 'guest' | 'claimed'
   reach: Reach
   /** Groups the organizer and the person are both in. Empty when found by code. */
   groupsInCommon: GroupId[]
@@ -83,7 +84,8 @@ function personCardOf(
     ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
     ...(photo === undefined ? {} : { photo }),
     ageBand: 'adult',
-    account: player.account.kind,
+    /* A withheld row is never stored, so never found (`reachOf` reads it as a minor). */
+    account: player.account.kind === 'guest' ? 'guest' : 'claimed',
     reach,
     groupsInCommon,
   }

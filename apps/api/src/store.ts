@@ -322,6 +322,13 @@ export function stored(resource: string, row: unknown): string {
   if (!parsed.success) {
     throw new Error(`A row of ${resource} breaks the contract: ${parsed.error.message}`)
   }
+  /* `withheld` only describes a row served to a stranger: storing it would lose the truth. */
+  if (resource === 'players') {
+    const player = resources.players.parse(parsed.data)
+    if (player.account.kind === 'withheld' || player.ageBand === 'withheld') {
+      throw new Error('A row of players breaks the contract: withheld is never stored')
+    }
+  }
   return JSON.stringify(parsed.data)
 }
 

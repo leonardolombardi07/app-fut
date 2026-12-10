@@ -91,6 +91,18 @@
                                   "kind",
                                   "identityVerified"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "withheld"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
                               }
                             ]
                           },
@@ -98,7 +110,8 @@
                             "type": "string",
                             "enum": [
                               "adult",
-                              "teen"
+                              "teen",
+                              "withheld"
                             ]
                           },
                           "adultFrom": {
