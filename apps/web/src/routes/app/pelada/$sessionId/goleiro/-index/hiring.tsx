@@ -7,7 +7,6 @@ import {
   parseCentavos,
   spotsLeft,
   type Centavos,
-  type EntryRule,
   type PlayerId,
   type Session,
 } from '@repo/domain'
@@ -41,31 +40,22 @@ import { useFormat } from '@/lib/format'
 import { Section } from '../../../../-shared/screen'
 import { InviteButton } from '../../../../-shared/hiring/applicant-actions'
 import {
+  callPolicies,
+  callPolicyKeys,
+  callPolicyLabel,
+  type CallPolicyKey,
+} from '../../../../-shared/hiring/call-policies'
+import {
   CandidateTable,
   PostWhen,
   type Candidate,
 } from '../../../../-shared/hiring/candidate-table'
 import { ContactLinks } from '../../../../-shared/hiring/contact-links'
 import { PriceLine } from '../../../../-shared/hiring/offer-facts'
+import { asksHiddenIdentity } from '../../../../-shared/shown-policy'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
-
-/* From lightest to strictest. */
-const policies = {
-  open: { kind: 'open' },
-  phone: { kind: 'signal', signal: 'phone' },
-  reliable: {
-    kind: 'all',
-    rules: [
-      { kind: 'signal', signal: 'phone' },
-      { kind: 'minReliability', percent: 85 },
-    ],
-  },
-  identity: { kind: 'signal', signal: 'identity' },
-} as const satisfies Record<string, EntryRule>
-type PolicyKey = keyof typeof policies
-const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies PolicyKey[]
 
 export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
@@ -114,7 +104,7 @@ function OpenOffer({ session }: { session: Session }) {
   const format = useFormat()
   const [price, setPrice] = useState('50')
   const [spots, setSpots] = useState(1)
-  const [policy, setPolicy] = useState<PolicyKey>('phone')
+  const [policy, setPolicy] = useState<CallPolicyKey>('phone')
   const [note, setNote] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [pending, setPending] = useState(false)
@@ -144,7 +134,7 @@ function OpenOffer({ session }: { session: Session }) {
               sessionId: session.id,
               role: 'goalkeeper',
               spots,
-              policy: policies[policy],
+              policy: callPolicies[policy],
               ...(pays > 0 ? { pays } : {}),
               ...(trimmed === '' ? {} : { note: trimmed }),
             }).finally(() => {
@@ -188,9 +178,9 @@ function OpenOffer({ session }: { session: Session }) {
             help={intl.formatMessage({ id: 'discover.open.policy.hint' })}
             value={policy}
             onValueChange={setPolicy}
-            options={policyKeys.map((key) => ({
+            options={callPolicyKeys.map((key) => ({
               value: key,
-              label: intl.formatMessage({ id: `discover.open.policy.${key}` }),
+              label: intl.formatMessage({ id: callPolicyLabel[key] }),
             }))}
           />
           <TextArea
@@ -243,6 +233,15 @@ function OfferSummary({ call }: { call: KeeperCall }) {
       {call.note === undefined ? null : (
         <blockquote className="border-l-2 border-border pl-3 text-sm">{call.note}</blockquote>
       )}
+      {/* Opened asking for identity before it was hidden: nobody can ask, and closing it is the way out. */}
+      {call.status === 'open' && asksHiddenIdentity(call.policy) ? (
+        <p
+          className="text-sm text-text-muted"
+          data-testid={`keeper-offer-identity-hidden-${call.id}`}
+        >
+          <FormattedMessage id="discover.rule.identity.hidden.organizer" />
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Link
           to="/app/descobrir"

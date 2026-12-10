@@ -1,4 +1,4 @@
-import { type EntryRule } from '@repo/domain'
+import { leafRules, type EntryRule } from '@repo/domain'
 import { identityShown } from '@/lib/unfinished'
 
 /**
@@ -26,4 +26,17 @@ export function shownPolicy(rule: EntryRule): EntryRule {
     case 'noDebt':
       return rule
   }
+}
+
+/**
+ * Whether a stored rule still asks for identity with nothing else to take its
+ * place where verification is hidden: written before the option was hidden,
+ * it shuts out everyone it binds. Organizers are told so and shown the way
+ * to change it; what is stored stays as it is.
+ */
+export function asksHiddenIdentity(rule: EntryRule): boolean {
+  if (identityShown) return false
+  return leafRules(shownPolicy(rule)).some(
+    (leaf) => leaf.kind === 'signal' && leaf.signal === 'identity',
+  )
 }

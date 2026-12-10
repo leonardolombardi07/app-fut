@@ -4,10 +4,8 @@ import {
   TeamId,
   type CallKind,
   type CallRole,
-  type EntryRule,
   type GroupId,
 } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
 import { useMemo, useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -16,40 +14,11 @@ import { TextArea } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { openCall, prototypeEnabled, useGroupCompetitions, useSessions } from '@/lib/data'
+import { openCall, useGroupCompetitions, useSessions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { identityShown } from '@/lib/unfinished'
+import { callPolicies, callPolicyKeys, callPolicyLabel, type CallPolicyKey } from './call-policies'
 import { sessionWhen } from '../session-panel'
 import { competitionTeamName } from '@/lib/team-label'
-
-/* From lightest to strictest. */
-const policies = {
-  open: { kind: 'open' },
-  phone: { kind: 'signal', signal: 'phone' },
-  reliable: {
-    kind: 'all',
-    rules: [
-      { kind: 'signal', signal: 'phone' },
-      { kind: 'minReliability', percent: 85 },
-    ],
-  },
-  identity: { kind: 'signal', signal: 'identity' },
-} as const satisfies Record<string, EntryRule>
-type PolicyKey = keyof typeof policies
-/* Identity is offered only where the area is shown: nobody can be verified elsewhere. */
-const policyKeys: readonly PolicyKey[] = identityShown
-  ? ['open', 'phone', 'reliable', 'identity']
-  : ['open', 'phone', 'reliable']
-
-/** Where sign-in is real, the phone signal is an account. */
-const policyLabel: Record<PolicyKey, MessageKey> = {
-  open: 'discover.open.policy.open',
-  phone: prototypeEnabled ? 'discover.open.policy.phone' : 'discover.open.policy.account',
-  reliable: prototypeEnabled
-    ? 'discover.open.policy.reliable'
-    : 'discover.open.policy.reliable.account',
-  identity: 'discover.open.policy.identity',
-}
 
 /** Integer centavos. */
 const payOptions = [0, 2000, 3000, 4000, 5000, 6000]
@@ -113,7 +82,7 @@ export function OpenCallSheet({
   const [role, setRole] = useState<CallRole>(preset?.role ?? 'outfield')
   const [spots, setSpots] = useState(1)
   const [pays, setPays] = useState(0)
-  const [policy, setPolicy] = useState<PolicyKey>('phone')
+  const [policy, setPolicy] = useState<CallPolicyKey>('phone')
   const [note, setNote] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -144,7 +113,7 @@ export function OpenCallSheet({
     const shared = {
       groupId,
       spots,
-      policy: policies[policy],
+      policy: callPolicies[policy],
       ...(trimmed === '' ? {} : { note: trimmed }),
     }
     const input =
@@ -313,9 +282,9 @@ export function OpenCallSheet({
           help={intl.formatMessage({ id: 'discover.open.policy.hint' })}
           required
           value={policy}
-          options={policyKeys.map((key) => ({
+          options={callPolicyKeys.map((key) => ({
             value: key,
-            label: intl.formatMessage({ id: policyLabel[key] }),
+            label: intl.formatMessage({ id: callPolicyLabel[key] }),
           }))}
           onValueChange={setPolicy}
         />

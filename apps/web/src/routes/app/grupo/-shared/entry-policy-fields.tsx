@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { prototypeEnabled } from '@/lib/data'
 import { identityShown } from '@/lib/unfinished'
+import { asksHiddenIdentity } from '../../-shared/shown-policy'
 
 /*
  * The entry policy is stored as a rule tree. It is edited and shown through
@@ -44,6 +45,12 @@ const toggleLabel: Record<Toggle, { label: MessageKey; hint: MessageKey }> = {
   reliable: { label: 'settings.entry.reliable', hint: 'settings.entry.reliable.hint' },
 }
 
+/** The trusted switch where the stored policy asks for identity alone and identity is hidden. */
+const identityOnlyLabel: { label: MessageKey; hint: MessageKey } = {
+  label: 'settings.entry.identityOnly',
+  hint: 'settings.entry.identityOnly.hint',
+}
+
 function toggleOf(rule: EntryRule): Toggle | undefined {
   switch (rule.kind) {
     case 'signal':
@@ -67,8 +74,14 @@ export function activeToggles(policy: EntryRule): Set<Toggle> {
   return new Set(rules.flatMap((rule) => toggleOf(rule) ?? []))
 }
 
-function policyFrom(active: ReadonlySet<Toggle>): EntryRule {
-  const rules = toggles.filter((toggle) => active.has(toggle)).map((toggle) => toggleRule[toggle])
+/** `kept` is a stored rule to write back as it was for a switch nobody flipped. */
+function policyFrom(
+  active: ReadonlySet<Toggle>,
+  kept: Partial<Record<Toggle, EntryRule>>,
+): EntryRule {
+  const rules = toggles
+    .filter((toggle) => active.has(toggle))
+    .map((toggle) => kept[toggle] ?? toggleRule[toggle])
   return rules.length === 0 ? { kind: 'open' } : { kind: 'all', rules }
 }
 
@@ -100,26 +113,50 @@ export function EntryPolicyFields({
 }) {
   const intl = useIntl()
   const active = activeToggles(value)
+  /*
+   * A policy stored with identity alone, before that option was hidden: its
+   * switch says so rather than "vouched", and turning it off and on again is
+   * the way to ask for a vouch instead.
+   */
+  const identityOnly = asksHiddenIdentity(value)
   return (
     <>
       <Card className="divide-y divide-border py-1" data-testid="entry-policy">
-        {toggles.map((toggle) => (
-          <Switch
-            key={toggle}
-            label={intl.formatMessage({ id: toggleLabel[toggle].label })}
-            help={intl.formatMessage({ id: toggleLabel[toggle].hint })}
-            checked={active.has(toggle)}
-            disabled={disabled}
-            onCheckedChange={(checked) => {
-              const next = new Set(active)
-              if (checked) next.add(toggle)
-              else next.delete(toggle)
-              onChange(policyFrom(next))
-            }}
-          />
-        ))}
+        {toggles.map((toggle) => {
+          const said =
+            toggle === 'trusted' && identityOnly ? identityOnlyLabel : toggleLabel[toggle]
+          return (
+            <Switch
+              key={toggle}
+              label={intl.formatMessage({ id: said.label })}
+              help={intl.formatMessage({ id: said.hint })}
+              checked={active.has(toggle)}
+              disabled={disabled}
+              onCheckedChange={(checked) => {
+                const next = new Set(active)
+                if (checked) next.add(toggle)
+                else next.delete(toggle)
+                /* The other switches keep their stored rule, an identity-only one included. */
+                const kept: Partial<Record<Toggle, EntryRule>> = {}
+                for (const rule of value.kind === 'all' ? value.rules : [value]) {
+                  const at = toggleOf(rule)
+                  if (at !== undefined && at !== toggle) kept[at] = rule
+                }
+                onChange(policyFrom(next, kept))
+              }}
+            />
+          )
+        })}
       </Card>
       <Summary count={active.size} />
+      {identityOnly ? (
+        <p className="text-sm text-text-muted" data-testid="entry-policy-identity-hidden">
+          <FormattedMessage
+            id="settings.entry.identityOnly.note"
+            values={{ edits: String(!disabled) }}
+          />
+        </p>
+      ) : null}
     </>
   )
 }

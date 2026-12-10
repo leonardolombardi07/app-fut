@@ -16,9 +16,10 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { answerInvitation, applyToCall, prototypeEnabled } from '@/lib/data'
 import { MyApplication, OfferAnswer } from '../../-shared/hiring/offer-answer'
-import { shownPolicy } from '../../-shared/shown-policy'
+import { asksHiddenIdentity, shownPolicy } from '../../-shared/shown-policy'
 import { cn } from '@/lib/cn'
 import { useFormat, type Format } from '@/lib/format'
+import { identityShown } from '@/lib/unfinished'
 
 /** A rule as a fact someone has, not a step to take: it is read next to a tick. */
 function requirementLabel(intl: IntlShape, format: Format, rule: LeafRule): string {
@@ -31,7 +32,9 @@ function requirementLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
         id:
           rule.signal === 'phone' && !prototypeEnabled
             ? 'discover.rule.account'
-            : `discover.rule.${rule.signal}`,
+            : rule.signal === 'identity' && !identityShown
+              ? 'discover.rule.identity.hidden'
+              : `discover.rule.${rule.signal}`,
       })
     case 'minGames':
       return intl.formatMessage({ id: 'discover.rule.minGames' }, { games: rule.games })
@@ -65,6 +68,13 @@ export function Requirements({
       : [],
   )
   const ticked = decision !== undefined && decision !== 'minor'
+  /* Its organizers learn that nobody can meet it, and that closing it is the way out. */
+  const stuck =
+    decision === undefined && call.status === 'open' && asksHiddenIdentity(call.policy) ? (
+      <p className="text-sm text-text-muted" data-testid={`call-identity-hidden-${call.id}`}>
+        <FormattedMessage id="discover.rule.identity.hidden.organizer" />
+      </p>
+    ) : null
   if (rules.length === 0) {
     return (
       <p className="text-sm text-text-muted">
@@ -73,39 +83,42 @@ export function Requirements({
     )
   }
   return (
-    <ul
-      aria-label={intl.formatMessage({ id: 'discover.requires' })}
-      className={cn(compact ? 'flex flex-wrap gap-1.5' : 'flex flex-col gap-2')}
-    >
-      {rules.map((rule) => {
-        const key = JSON.stringify(rule)
-        const failed = unmet.has(key)
-        return (
-          <li
-            key={key}
-            className={cn(
-              'flex items-center gap-1.5 text-sm',
-              compact && 'rounded-full border border-border px-2.5 py-1',
-              compact && failed && 'border-danger',
-            )}
-          >
-            {ticked ? (
-              failed ? (
-                <X aria-hidden="true" className="size-4 shrink-0 text-danger" />
-              ) : (
-                <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />
-              )
-            ) : null}
-            <span>{requirementLabel(intl, format, rule)}</span>
-            {ticked ? (
-              <span className="sr-only">
-                <FormattedMessage id={failed ? 'discover.unmet' : 'discover.met'} />
-              </span>
-            ) : null}
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <ul
+        aria-label={intl.formatMessage({ id: 'discover.requires' })}
+        className={cn(compact ? 'flex flex-wrap gap-1.5' : 'flex flex-col gap-2')}
+      >
+        {rules.map((rule) => {
+          const key = JSON.stringify(rule)
+          const failed = unmet.has(key)
+          return (
+            <li
+              key={key}
+              className={cn(
+                'flex items-center gap-1.5 text-sm',
+                compact && 'rounded-full border border-border px-2.5 py-1',
+                compact && failed && 'border-danger',
+              )}
+            >
+              {ticked ? (
+                failed ? (
+                  <X aria-hidden="true" className="size-4 shrink-0 text-danger" />
+                ) : (
+                  <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />
+                )
+              ) : null}
+              <span>{requirementLabel(intl, format, rule)}</span>
+              {ticked ? (
+                <span className="sr-only">
+                  <FormattedMessage id={failed ? 'discover.unmet' : 'discover.met'} />
+                </span>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      {stuck}
+    </>
   )
 }
 

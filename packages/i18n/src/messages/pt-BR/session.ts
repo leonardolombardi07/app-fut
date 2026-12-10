@@ -70,6 +70,8 @@ export const session = {
   'session.blocked.title': 'Falta um passo para confirmar',
   'session.blocked.signal.phone': 'Confirmar seu celular',
   'session.blocked.signal.identity': 'Verificar sua identidade',
+  /** Where identity verification is hidden: a stored rule asks for it, and nobody can do it yet. */
+  'session.blocked.signal.identity.hidden': 'Identidade verificada, que o app ainda não confere',
   /** Where sign-in is real: the phone signal is the account. */
   'session.blocked.signal.account': 'Entrar com sua conta',
   'session.blocked.signal.vouched': 'Alguém do grupo responder por você',

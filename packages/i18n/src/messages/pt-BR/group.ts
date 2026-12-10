@@ -348,6 +348,11 @@ export const group = {
   /** Where identity verification is hidden: the trusted switch is a vouch alone. */
   'settings.entry.vouched': 'Indicação de alguém do grupo',
   'settings.entry.vouched.hint': 'Alguém do grupo responde por ela',
+  /** Where identity verification is hidden and the stored policy still asks for it alone. */
+  'settings.entry.identityOnly': 'Identidade verificada',
+  'settings.entry.identityOnly.hint': 'O app ainda não confere identidade',
+  'settings.entry.identityOnly.note':
+    'Hoje o grupo pede identidade verificada, que o app ainda não confere: ninguém de fora consegue entrar.{edits, select, true { Desligue para tirar a exigência; ligue de novo para pedir indicação de alguém do grupo.} other {}}',
   'settings.entry.noDebt': 'Sem dívida em aberto',
   'settings.entry.noDebt.hint': 'Quem deve não confirma até acertar',
   'settings.entry.minGames': 'Pelo menos 10 jogos',
