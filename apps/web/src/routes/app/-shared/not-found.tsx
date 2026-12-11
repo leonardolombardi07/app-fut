@@ -1,7 +1,6 @@
-import { Link } from '@tanstack/react-router'
-import { FormattedMessage, useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
+import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
+import { NotFoundActions } from '@/lib/route-states'
 
 /** Also for what is not yours to see. */
 export function NotFound() {
@@ -11,11 +10,7 @@ export function NotFound() {
       <EmptyState
         title={intl.formatMessage({ id: 'common.notFound.title' })}
         description={intl.formatMessage({ id: 'common.notFound.description' })}
-        action={
-          <Link to="/app" className={buttonClass()}>
-            <FormattedMessage id="common.notFound.action" />
-          </Link>
-        }
+        action={<NotFoundActions home="/app" />}
       />
     </main>
   )

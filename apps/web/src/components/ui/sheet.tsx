@@ -5,6 +5,7 @@ import {
   Suspense,
   use,
   useCallback,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
@@ -12,6 +13,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
+import { firstField } from '@/lib/first-field'
 import { FieldHelp } from './field'
 import { onDemand } from '@/lib/on-demand'
 import { IconButton } from './icon-button'
@@ -38,7 +40,11 @@ type SheetProps = {
   children?: ReactNode
   /** Content that owns the state its actions need renders them with `SheetFooter` instead. */
   footer?: ReactNode
-  /** When it is not the first control (the close button). */
+  /**
+   * Where focus lands on opening. By default the body's first field, or the
+   * close button when it has none; on a phone, not a field that would open
+   * the keyboard over text to read first (`firstField`).
+   */
   initialFocus?: RefObject<HTMLElement | null>
   testId?: string
 }
@@ -124,6 +130,7 @@ export function Sheet({
   testId,
 }: SheetProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const body = useRef<HTMLDivElement>(null)
   const onOpenChangeComplete = useOpenChangeComplete()
   return (
     <Dialog.Root
@@ -136,7 +143,11 @@ export function Sheet({
         <Dialog.Popup
           data-testid={testId}
           {...(openOver ? { 'data-peek-over': '' } : {})}
-          {...(initialFocus === undefined ? {} : { initialFocus })}
+          initialFocus={
+            initialFocus ??
+            ((openedBy) =>
+              firstField(body.current, openedBy, { readFirst: description !== undefined }) ?? true)
+          }
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-dvh w-full max-w-md flex-col rounded-t-3xl border border-border bg-surface text-text transition-transform',
             'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
@@ -193,7 +204,10 @@ export function Sheet({
           {children === undefined ? (
             <div className="h-3 shrink-0" />
           ) : (
-            <div className="scroll-even min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 md:px-6">
+            <div
+              ref={body}
+              className="scroll-even min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 md:px-6"
+            >
               <FooterSlot value={slot}>{children}</FooterSlot>
             </div>
           )}

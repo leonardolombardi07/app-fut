@@ -33,5 +33,4 @@ export const address = {
   'session.address.missing': 'Esta pelada não está entre as suas',
   'session.address.missing.hint':
     'O link pode ter mudado, ou a pelada é de um grupo em que você não está. Peça um novo link a quem organiza.',
-  'session.address.openApp': 'Abrir o app',
 }

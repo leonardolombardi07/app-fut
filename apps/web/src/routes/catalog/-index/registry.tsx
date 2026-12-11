@@ -922,8 +922,9 @@ function SheetDemo({
    * `slot`: the actions come from inside the body, through `SheetFooter`.
    * `header`: a kicker above the title and a control beside the close button.
    * `help`: an explanation behind a "?" beside the title.
+   * `read`: text to read before the first field, so a phone opens it without its keyboard.
    */
-  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header' | 'help'
+  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header' | 'help' | 'read'
 }) {
   const [open, setOpen] = useState(false)
   function close() {
@@ -988,6 +989,12 @@ function SheetDemo({
             : {})}
         >
           <div className="flex flex-col gap-4">
+            {variant === 'read' ? (
+              <p className="text-sm text-text-muted">
+                O valor entra no caixa da pelada e não pode ser apagado depois, só estornado.
+              </p>
+            ) : null}
+            {variant === 'read' ? <TextField label="Valor" /> : null}
             <ComboboxDemo options={players} initial="Rafael Gomes" label="De" />
             {variant === 'long'
               ? players.map((option) => <TextField key={option.value} label={option.label} />)
@@ -1289,7 +1296,7 @@ export const catalog: CatalogEntry[] = [
     id: 'drawer',
     title: 'Drawer',
     states: [
-      { name: 'closed, with trigger', render: () => <DrawerDemo /> },
+      { name: 'closed, with trigger; opens on its first field', render: () => <DrawerDemo /> },
       { name: 'closed, wide', render: () => <DrawerDemo size="wide" /> },
       { name: 'closed, no footer', render: () => <DrawerDemo footer={false} /> },
       { name: 'help behind a "?" beside the title', render: () => <DrawerDemo help /> },
@@ -1761,7 +1768,11 @@ export const catalog: CatalogEntry[] = [
     id: 'sheet',
     title: 'Sheet',
     states: [
-      { name: 'closed, with trigger', render: () => <SheetDemo /> },
+      { name: 'closed, with trigger; opens on its first field', render: () => <SheetDemo /> },
+      {
+        name: 'text to read before the first field (a phone keeps its keyboard closed)',
+        render: () => <SheetDemo variant="read" />,
+      },
       { name: 'closed, wide', render: () => <SheetDemo size="wide" /> },
       { name: 'long body, footer pinned', render: () => <SheetDemo variant="long" /> },
       { name: 'footer from the body', render: () => <SheetDemo variant="slot" /> },

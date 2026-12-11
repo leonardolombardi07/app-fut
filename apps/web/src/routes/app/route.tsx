@@ -1,6 +1,6 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { ToastAnchor } from '@/components/ui/toast'
 import {
   DataBoundary,
@@ -10,6 +10,7 @@ import {
   useMembershipsOf,
   useViewer,
 } from '@/lib/data'
+import { SideDock } from '@/lib/side-dock'
 import { useAppTheme } from '@/lib/theme'
 import { watchPageKeys } from './-shared/page-scroll'
 import { PeekHost } from './-shared/player-peek'
@@ -88,6 +89,7 @@ function Shell() {
   const pathname = useLocation({ select: (location) => location.pathname })
   /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
   const immersive = isImmersive(pathname) && behind !== undefined
+  const [dock, setDock] = useState<HTMLElement | null>(null)
 
   return (
     <>
@@ -102,20 +104,24 @@ function Shell() {
             <BottomNav viewerId={viewer.playerId} groupId={groupId} />
           </Suspense>
         )}
-        <PeekHost groupId={groupId} full={immersive}>
-          {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
-          <div
-            className="scroll-page min-w-0 flex-1"
-            data-shell-scroller=""
-            data-scroll-restoration-id="shell"
-          >
-            {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
-            <ToastAnchor at="sticky" />
-            <Suspense fallback={<SkeletonFor pathname={pathname} />}>
-              <Outlet />
-            </Suspense>
-          </div>
-        </PeekHost>
+        <SideDock value={dock}>
+          <PeekHost groupId={groupId} full={immersive}>
+            {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+            <div
+              className="scroll-page min-w-0 flex-1"
+              data-shell-scroller=""
+              data-scroll-restoration-id="shell"
+            >
+              {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+              <ToastAnchor at="sticky" />
+              <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+                <Outlet />
+              </Suspense>
+            </div>
+            {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
+            <div ref={setDock} className="contents" />
+          </PeekHost>
+        </SideDock>
         {/* Files still on their way, on whichever screen the person went to meanwhile. */}
         <UploadsIndicator />
       </div>
