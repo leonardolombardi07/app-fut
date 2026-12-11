@@ -19,7 +19,7 @@ export const terms = {
   'terms.summary.4': 'O app é oferecido como está, sem garantias, na medida que a lei permite.',
 
   'terms.who.title': 'Quem oferece o app',
-  'terms.who.body': 'O app é oferecido por:',
+  'terms.who.body': 'Para falar com quem oferece o app, escreva para:',
 
   'terms.accept.title': 'Aceitação',
   'terms.accept.1':
