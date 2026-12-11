@@ -423,7 +423,7 @@ async function list(
       if (first !== 'players') return listed
       return {
         status: 200,
-        body: { rows: playersAsRead(visibleRows(db, 'players'), selvesOf(db, actor)) },
+        body: { rows: playersAsRead(listedRows(db, 'players'), selvesOf(db, actor)) },
       }
     })
     return toResponse(result, { [changeSeqHeader]: String(seq) })

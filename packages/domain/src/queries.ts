@@ -258,6 +258,8 @@ export const queries = {
           role,
           /** The caller's own membership in it. */
           membershipId: z.string(),
+          /** The caller's own Player in it: a person has one per group (P2). */
+          memberPlayerId: z.string().optional(),
           players: z.number().int(),
         }),
       ),
