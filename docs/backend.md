@@ -494,7 +494,9 @@ person) and `createVenue` and `requestBooking` (a venue).
     attributes or playstyles, and a group reads as its face (`groupAsRead`: name, short name, icon,
     picture, colour, usual days; fees, the entry policy and the caixa's settings empty).
   - the **operator** reads everything, through `/api/admin` only.
-  - The named queries answer the same rules for what they serve (`@repo/mocks` `queries.ts`).
+  - The named queries answer the same rules for what they serve (`@repo/mocks` `queries.ts`),
+    from the same reader (`readerOf`) and with the same decisions where a query serves rows by id
+    (`readsCall`, `readsNetworkCard`): an id the asker may not read is left out as an unknown one.
   - The change feed tells a person only of writes to their groups or to rows others read
     (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
     people outside the group read or ask about through the queries, and `to:<player>` for a `groupInvitations` or `memberships`
