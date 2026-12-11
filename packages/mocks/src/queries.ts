@@ -934,10 +934,14 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       },
       period,
       detail,
+      input.playerId,
     )
     return {
       groupId: group.id,
       stats: groupStatsAnswer(view.stats),
+      ...(view.history === undefined
+        ? {}
+        : { history: view.history.map((day) => ({ ...day, matches: [...day.matches] })) }),
       ...(view.allTime === undefined ? {} : { allTime: playersAnswer(view.allTime) }),
       years: [...view.years],
       everPlayed: view.everPlayed,

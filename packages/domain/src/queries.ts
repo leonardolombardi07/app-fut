@@ -31,7 +31,7 @@ import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
 import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
-import { GroupStatsAnswer, PlayerStatsAnswer } from './group-stats-view'
+import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -537,6 +537,8 @@ export const queries = {
     input: StatsPeriod.extend({
       groupId: GroupId,
       detail: z.enum(['full', 'players']).default('full'),
+      /** A player of the group: their days in what counts come with the answer (`history`). */
+      playerId: PlayerId.optional(),
     }),
     output: z.object({
       groupId: GroupId,
@@ -545,6 +547,8 @@ export const queries = {
       allTime: z.array(PlayerStatsAnswer).optional(),
       /** Newest first. */
       years: z.array(z.number().int()),
+      /** With `playerId`: that player's days, newest last, as their games list reads them. */
+      history: z.array(PlayerHistoryDayAnswer).optional(),
       everPlayed: z.boolean(),
       hasCompetitions: z.boolean(),
       /** What can be picked in the period, whatever is picked. */

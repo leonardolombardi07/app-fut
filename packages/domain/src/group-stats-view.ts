@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type Poll } from './community'
-import { type Competition } from './competition'
+import { CompetitionSettings, CompetitionTeam, type Competition } from './competition'
 import {
   groupStats,
   type GroupStats,
@@ -9,8 +9,9 @@ import {
   type PlayerDay,
   type PlayerStats,
 } from './group-stats'
-import { CompetitionId, MatchId, PlayerId, SessionId, type Instant } from './ids'
-import { Match, MatchMinute, type MatchEvent } from './match'
+import { CompetitionId, GroupId, MatchId, PlayerId, SessionId, type Instant } from './ids'
+import { CardColour, Match, MatchMinute, MatchSide, type MatchEvent } from './match'
+import { playerHistory, type PlayerHistoryDay } from './player-history'
 import { calendarDay } from './schedule'
 import { currentTallies, Session, type Attendance, type SessionTally } from './session'
 import { type StatsPeriod } from './stats-period'
@@ -51,6 +52,8 @@ export type GroupStatsView = {
   allTime?: ReadonlyMap<PlayerId, PlayerStats>
   /** Newest first. */
   years: readonly number[]
+  /** The asked player's days in what counts, as their games list reads them (`playerHistory`). */
+  history?: readonly PlayerHistoryDay[]
   everPlayed: boolean
   /** Only then are championship games worth offering. */
   hasCompetitions: boolean
@@ -82,6 +85,7 @@ export function groupStatsView(
   history: StatsHistory,
   period: StatsPeriod,
   detail: 'full' | 'players',
+  playerId?: PlayerId,
 ): GroupStatsView {
   const { zone } = period
   function within(instant: string): boolean {
@@ -226,6 +230,9 @@ export function groupStatsView(
   return {
     stats,
     ...(allTime === undefined ? {} : { allTime }),
+    ...(playerId === undefined
+      ? {}
+      : { history: playerHistory(input, stats.players.get(playerId)) }),
     years,
     everPlayed: finished.length > 0 || cupMatches.length > 0,
     hasCompetitions: cupMatches.length > 0,
@@ -487,3 +494,42 @@ export function groupStatsFrom(answer: GroupStatsAnswer): GroupStats {
     records: recordsFrom(answer.records),
   }
 }
+
+/** One match of a player's day, as their games list reads it. */
+const PlayerMatchAnswer = z.object({
+  match: Match,
+  teams: z.object({
+    home: MatchSide.pick({ name: true, ordinal: true, colours: true, avatar: true }).optional(),
+    away: MatchSide.pick({ name: true, ordinal: true, colours: true, avatar: true }).optional(),
+  }),
+  score: z.object({ home: count, away: count }),
+  side: Side.optional(),
+  result: z.enum(['won', 'drawn', 'lost']).nullable(),
+  goals: count,
+  assists: count,
+  ownGoals: count,
+  cards: z.record(CardColour, count),
+  minutes: amount.optional(),
+  keeper: z.boolean(),
+})
+
+/** One day of a player's in the group (`playerHistory`), as it travels. */
+export const PlayerHistoryDayAnswer = z.object({
+  key: OccasionKeyAnswer,
+  occasion: Occasion,
+  startsAt: z.string().nullable(),
+  session: Session.optional(),
+  competition: z
+    .object({
+      id: CompetitionId,
+      name: z.string(),
+      groupId: GroupId.optional(),
+      timeZone: CompetitionSettings.shape.timeZone,
+      teams: z.array(CompetitionTeam),
+    })
+    .optional(),
+  totals: PlayerDayAnswer,
+  matches: z.array(PlayerMatchAnswer),
+  dayMatches: count,
+})
+export type PlayerHistoryDayAnswer = z.infer<typeof PlayerHistoryDayAnswer>

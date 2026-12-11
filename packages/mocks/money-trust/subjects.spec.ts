@@ -574,6 +574,7 @@ describe('named queries by subject', () => {
       { groupId: ids.group, from: '2099-01-01' },
       { groupId: ids.group, sessionIds: [], weekdays: [0, 6] },
       { groupId: ids.group, competitionIds: ['cup-s'], zone: 'Asia/Tokyo' },
+      { groupId: ids.group, detail: 'players', playerId: people.member },
     ]
     for (const input of inputs) {
       for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
@@ -591,6 +592,15 @@ describe('named queries by subject', () => {
     expect(whole.hasCompetitions).toBe(true)
     expect(whole.stats.totals.goals).toBeGreaterThanOrEqual(3)
     expect(whole.years.length).toBeGreaterThan(0)
+    /* A player's days come with the answer when asked: tonight's two goals among them. */
+    const asked = statsOf(
+      await bySubject(world, 'member', 'groupStats', null, {
+        groupId: ids.group,
+        playerId: people.member,
+      }),
+    )
+    expect(asked.history?.reduce((sum, day) => sum + day.totals.goals, 0)).toBeGreaterThanOrEqual(2)
+    expect(whole.history).toBeUndefined()
   })
 
   it("moves a group's statistics with its championships, not with a day still to come", async () => {
