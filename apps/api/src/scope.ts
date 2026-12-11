@@ -30,7 +30,7 @@ export { readerOf }
 /**
  * The scopes a reader hears of in the change feed: their groups' and
  * `to:<themself>` (an invitation or a membership of theirs), and `day:<session>`
- * for each day opened to them as a hired keeper. Every other scope
+ * for each day they were hired to play. Every other scope
  * (a person's row, a venue, an open championship, `*` for groups and open
  * calls) is told to everyone, names of resources only.
  */

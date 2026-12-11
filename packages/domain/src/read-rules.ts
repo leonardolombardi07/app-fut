@@ -23,10 +23,11 @@ import { type MemberRole } from './player-standing'
  *    only by members of a group in common.
  *
  * A group's assessments and records never leave the group, whatever else
- * applies. One reach of rule 1 past the members: a goalkeeper hired from
- * outside reads the day they were hired for, its own rows alone, when the
- * group opens it to them (`KeeperView`). Pure: the API gathers the facts (`apps/api/src/scope.ts`) and asks
- * here, on every request; the named queries answer the same rules for what
+ * applies. A day someone from outside was hired to play is theirs (rule 2),
+ * its own rows alone: a player's always, a goalkeeper's when the group opens
+ * it to its hired keepers (`KeeperView`, the owner, 2026-12-10). Pure: the
+ * API gathers the facts (`apps/api/src/scope.ts`) and asks here, on every
+ * request; the named queries answer the same rules for what
  * they serve (`@repo/mocks` `queries.ts`).
  */
 
@@ -56,8 +57,8 @@ export type Reader = {
   /** Groups whose caixa they manage: they read everyone's payment claims there. */
   caixa: ReadonlySet<string>
   /**
-   * The pelada days opened to them as a goalkeeper hired from outside
-   * (`hiredKeeperDays`): each day's own rows, nothing else of its group.
+   * The pelada days they were hired to play from outside the group
+   * (`hiredDays`): each day's own rows, nothing else of its group.
    */
   days: ReadonlySet<string>
   /**
@@ -81,7 +82,7 @@ export function readerFrom(input: {
   selves: ReadonlySet<string>
   members: readonly MemberFact[]
   links: readonly { id: string; personId?: string | undefined }[]
-  /** The days opened to them as a hired keeper (`hiredKeeperDays`). Absent: none. */
+  /** The days they were hired to play from outside (`hiredDays`). Absent: none. */
   days?: Iterable<string>
 }): Reader {
   const { actor, selves } = input
@@ -125,22 +126,20 @@ export function readerFrom(input: {
   }
 }
 
-/** Whether a call hired one of `selves` as the goalkeeper of its pelada. */
-export function hiredKeeper(call: OpenCall, selves: ReadonlySet<string>): boolean {
-  return (
-    takesPrice(call) &&
-    call.applications.some(
-      (application) => application.status === 'accepted' && selves.has(application.playerId),
-    )
+/** Whether a call for a pelada took one of `selves`: their answer was accepted. */
+function hiredThrough(call: OpenCall, selves: ReadonlySet<string>): boolean {
+  return call.applications.some(
+    (application) => application.status === 'accepted' && selves.has(application.playerId),
   )
 }
 
 /**
- * The pelada days a reader was hired for as goalkeeper by a group that opens
- * its tabs to its hired keepers (`keeperViewOf` is `day`). A group they are a
- * member of is read by rule 1 already.
+ * The pelada days a reader was hired to play through a group's call (rule 2:
+ * a day they take part in): a player's always; a goalkeeper's only where the
+ * group opens the day to its hired keepers (`keeperViewOf` is `day`). A group
+ * they are a member of is read by rule 1 already.
  */
-export function hiredKeeperDays(input: {
+export function hiredDays(input: {
   selves: ReadonlySet<string>
   calls: readonly OpenCall[]
   groups: readonly { id: string; keeperView?: Group['keeperView'] }[]
@@ -150,8 +149,8 @@ export function hiredKeeperDays(input: {
   )
   const days = new Set<string>()
   for (const call of input.calls) {
-    if (call.kind !== 'session' || !opened.has(call.groupId)) continue
-    if (hiredKeeper(call, input.selves)) days.add(call.sessionId)
+    if (call.kind !== 'session' || !hiredThrough(call, input.selves)) continue
+    if (!takesPrice(call) || opened.has(call.groupId)) days.add(call.sessionId)
   }
   return days
 }
@@ -242,10 +241,7 @@ function groupData(reader: Reader, _row: unknown, { scope }: RowFacts): boolean 
   return group !== undefined && reader.groups.has(group)
 }
 
-/**
- * Rule 1, and a day's own rows to the goalkeeper hired from outside for it
- * when the group opens it to them (`Reader.days`).
- */
+/** Rule 1, and a day's own rows to whoever was hired from outside to play it (`Reader.days`). */
 function dayData(reader: Reader, row: unknown, facts: RowFacts): boolean {
   if (groupData(reader, row, facts)) return true
   return facts.session !== undefined && reader.days.has(facts.session)
