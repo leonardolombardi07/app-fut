@@ -20,7 +20,7 @@ import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
 import { observe } from './observe'
-import { callerOf } from './channel'
+import { callerOf, feedCallerOf } from './channel'
 import { FileStoreFailed, s3Place } from './s3'
 import { NotConfigured, database } from './sql'
 import {
@@ -149,7 +149,9 @@ async function answer(request: Request): Promise<Response> {
     .replace(/^\/api\/v1\//, '')
     .split('/')
     .map(decodeURIComponent)
-  const { actor, channel } = await callerOf(request)
+  /* The poll asks every second and a half: its session lookup is remembered a while. */
+  const polling = first === 'changes' && second === undefined && request.method === 'GET'
+  const { actor, channel } = polling ? await feedCallerOf(request) : await callerOf(request)
   const origin = request.headers.get(clientHeader)
   /* Only someone without a session is a visitor: a signed-in player reads as themself. */
   const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
