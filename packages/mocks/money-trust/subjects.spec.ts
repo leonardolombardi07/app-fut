@@ -661,6 +661,110 @@ describe('a page of history, narrowed', () => {
     expect((await page(world, 'admin', 'ledger', 'player=a&player=b')).status).toBe(400)
     expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
   })
+
+  it("counts a payment of a fee in the fee's day, as the caixa does", async () => {
+    const world = harness({ subjects: true, folded: true })
+    const fee = { groupId: ids.group, playerId: people.member, amount: 2400, reason: 'dropIn' }
+    world.ok('addCharge', { ...fee, entryId: 'fee-live', sessionId: ids.live }, 'admin')
+    world.ok('addCharge', { ...fee, entryId: 'fee-other' }, 'admin')
+    world.ok(
+      'registerPayment',
+      { ...payment('pay-fee', people.member, 2400), settles: 'fee-live' },
+      'admin',
+    )
+    world.ok(
+      'registerPayment',
+      { ...payment('pay-loose', people.member, 2400), sessionId: ids.ahead },
+      'admin',
+    )
+    world.ok('reverseEntry', { entryId: 'rev-fee', targetId: 'pay-fee' }, 'admin')
+    const day = idsOf(await page(world, 'admin', 'ledger', `session=${ids.live}`))
+    expect(day).toEqual(['fee-live', 'pay-fee', 'rev-fee'])
+    const ahead = idsOf(await page(world, 'admin', 'ledger', `session=${ids.ahead}`))
+    expect(ahead).toEqual(['pay-loose'])
+  })
+
+  it("answers a rateio's own spending and payments, never a fee", async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.ok(
+      'createPool',
+      { poolId: 'pool-bbq', groupId: ids.group, name: 'Churrasco', members: [people.member] },
+      'admin',
+    )
+    const spend = {
+      groupId: ids.group,
+      category: 'food',
+      amount: 3000,
+      paidBy: 'pot',
+      date: '2026-12-01',
+      split: { method: 'equal', among: [people.member] },
+    }
+    world.ok('recordExpense', { ...spend, entryId: 'bbq', poolId: 'pool-bbq' }, 'admin')
+    world.ok('recordExpense', { ...spend, entryId: 'not-bbq' }, 'admin')
+    world.ok(
+      'registerPayment',
+      { ...payment('pay-bbq', people.member, 3000), poolId: 'pool-bbq' },
+      'admin',
+    )
+    world.ok(
+      'addCharge',
+      {
+        groupId: ids.group,
+        playerId: people.member,
+        amount: 100,
+        reason: 'other',
+        entryId: 'fee-x',
+      },
+      'admin',
+    )
+    expect(idsOf(await page(world, 'admin', 'ledger', 'pool=pool-bbq'))).toEqual(['bbq', 'pay-bbq'])
+    /* A category is an expense's: a payment or a fee has none. */
+    expect(idsOf(await page(world, 'admin', 'ledger', 'category=food'))).toEqual(['bbq', 'not-bbq'])
+    expect(idsOf(await page(world, 'admin', 'ledger', 'category=food&pool=pool-bbq'))).toEqual([
+      'bbq',
+    ])
+  })
+
+  it("cuts by calendar day in the group's zone, an expense on its own date", async () => {
+    /* 01:00 UTC on the 11th is still the evening of the 10th in Sao Paulo. */
+    const world = harness({ subjects: true, folded: true })
+    world.at('2026-12-11T01:00:00.000Z')
+    world.ok('registerPayment', payment('pay-night', people.member, 2400), 'admin')
+    world.ok(
+      'recordExpense',
+      {
+        entryId: 'court-early',
+        groupId: ids.group,
+        category: 'court',
+        amount: 12000,
+        paidBy: 'pot',
+        date: '2026-12-01',
+        split: { method: 'equal', among: ['pot'] },
+      },
+      'admin',
+    )
+    const on10 = idsOf(await page(world, 'admin', 'ledger', 'from=2026-12-10&to=2026-12-10'))
+    expect(on10).toEqual(['pay-night'])
+    const inUtc = idsOf(await page(world, 'admin', 'ledger', 'from=2026-12-11&zone=UTC'))
+    expect(inUtc).toEqual(['pay-night'])
+    expect(idsOf(await page(world, 'admin', 'ledger', 'to=2026-12-05'))).toEqual(['court-early'])
+  })
+
+  it('refuses a day range that is not one, or on a history it does not cut', async () => {
+    const world = harness({ subjects: true, folded: true })
+    for (const query of [
+      'from=2026-13-01',
+      'to=yesterday',
+      'from=2026-12-01&zone=Mars/Base',
+      'from=2026-12-01&zone=%2B03:00',
+      'from=2026-12-01&zone=EST',
+      'zone=UTC',
+    ]) {
+      expect((await page(world, 'admin', 'ledger', query)).status, query).toBe(400)
+    }
+    expect((await page(world, 'admin', 'overrides', 'from=2026-12-01')).status).toBe(400)
+    expect((await page(world, 'admin', 'reviews', 'pool=x')).status).toBe(400)
+  })
 })
 
 describe('group bonds by subject', () => {

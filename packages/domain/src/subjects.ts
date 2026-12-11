@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type ResourceName, type Row } from './contract'
+import { calendarDay } from './schedule'
 
 /*
  * Subjects (docs/design/data-loading.md sections 3, 4 and 14;
@@ -493,17 +494,37 @@ export type HistoryCursor = z.infer<typeof HistoryCursor>
 export const historyPageLimit = 50
 
 /** What a page of history may be narrowed to, as query parameters of the same names. */
-export const historyFilterKeys = ['player', 'session', 'competition', 'match', 'reviewer'] as const
+export const historyFilterKeys = [
+  'player',
+  'session',
+  'competition',
+  'match',
+  'reviewer',
+  'pool',
+  'category',
+] as const
 export type HistoryFilterKey = (typeof historyFilterKeys)[number]
+
+/**
+ * A day range, on the ledger only: `from` and `to` are calendar days
+ * ("YYYY-MM-DD", inclusive), and `zone` the time zone a recorded instant is
+ * read in (the caixa's: the reader's, São Paulo when unsaid). An entry
+ * counts on an expense's own date, else on the day it was recorded.
+ */
+export const historyRangeKeys = ['from', 'to', 'zone'] as const
+export type HistoryRangeKey = (typeof historyRangeKeys)[number]
+export const historyDayZone = 'America/Sao_Paulo'
+
 /** Every key given must match (and); a key with several fields matches on any of them (or). */
-export type HistoryFilter = Partial<Record<HistoryFilterKey, string>>
+export type HistoryFilter = Partial<Record<HistoryFilterKey | HistoryRangeKey, string>>
 
 /**
  * Where each filter looks in a row: a field path, or a list's items (`each`)
  * and a field of each. Only the pairs listed here are accepted; any other
  * is refused, so a screen never gets a silently unfiltered page. A ledger
  * reversal names only the entry it takes back: it matches when that entry
- * does (`historyRowMatches`).
+ * does; a payment that settles a fee counts in the pelada or championship
+ * of the fee (`historyRowMatches`), as the caixa counts it.
  */
 type FilterPath = { path: readonly string[] } | { each: string; field: string }
 
@@ -520,11 +541,14 @@ export const historyFilterPaths: Readonly<
     ],
     session: [{ path: ['sessionId'] }],
     competition: [{ path: ['competitionId'] }],
+    pool: [{ path: ['poolId'] }],
+    category: [{ path: ['category'] }],
   },
   paymentClaims: {
     player: [{ path: ['playerId'] }],
     session: [{ path: ['sessionId'] }],
     competition: [{ path: ['competitionId'] }],
+    pool: [{ path: ['poolId'] }],
   },
   attributeChanges: { player: [{ path: ['playerId'] }] },
   reviews: {
@@ -542,10 +566,34 @@ export const historyFilterPaths: Readonly<
   },
 }
 
+/** The resources a day range applies to. */
+export const historyRanged: ReadonlySet<HistoryResource> = new Set(['ledger'])
+
+/** On a ledger payment that settles a fee, these keys are read on the fee. */
+export const historySettledKeys: ReadonlySet<HistoryFilterKey> = new Set(['session', 'competition'])
+
+const calendarDate = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+
+/*
+ * An IANA name ("America/Sao_Paulo") or UTC, never an offset or an
+ * abbreviation: Intl and Postgres read "+03:00" with opposite signs.
+ */
+const zoneName = /^(UTC|[A-Z][A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/
+
+function isTimeZone(zone: string): boolean {
+  if (!zoneName.test(zone)) return false
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * The filter a page's query asks for, or `undefined` when it names a key
- * this resource is not filtered by (or one twice, or empty): refused as
- * invalid, never answered unfiltered.
+ * this resource is not filtered by (or one twice, or empty, or a day or a
+ * zone that is not one): refused as invalid, never answered unfiltered.
  */
 export function historyFilterOf(
   resource: HistoryResource,
@@ -553,16 +601,24 @@ export function historyFilterOf(
 ): HistoryFilter | undefined {
   const allowed = historyFilterPaths[resource] ?? {}
   const filter: HistoryFilter = {}
-  for (const key of historyFilterKeys) {
+  for (const key of [...historyFilterKeys, ...historyRangeKeys]) {
     const values = query.getAll(key)
     if (values.length === 0) continue
     const [value] = values
     if (values.length > 1 || value === undefined || value === '' || value.length > 100)
       return undefined
-    if (allowed[key] === undefined) return undefined
     filter[key] = value
   }
-  return filter
+  for (const key of historyFilterKeys) {
+    if (filter[key] !== undefined && allowed[key] === undefined) return undefined
+  }
+  const { from, to, zone } = filter
+  if (from === undefined && to === undefined && zone === undefined) return filter
+  if (!historyRanged.has(resource) || (from === undefined && to === undefined)) return undefined
+  if (from !== undefined && !calendarDate.test(from)) return undefined
+  if (to !== undefined && !calendarDate.test(to)) return undefined
+  if (zone !== undefined && !isTimeZone(zone)) return undefined
+  return { ...filter, zone: zone ?? historyDayZone }
 }
 
 function fieldAt(row: unknown, path: readonly string[]): unknown {
@@ -580,32 +636,54 @@ function pathMatches(row: unknown, at: FilterPath, wanted: string): boolean {
   return Array.isArray(list) && list.some((item: unknown) => fieldAt(item, [at.field]) === wanted)
 }
 
+/** The day a ledger entry counts on: an expense's own date, else the day it was recorded. */
+export function ledgerDayOf(row: unknown, zone: string): string {
+  const date = fieldAt(row, ['date'])
+  if (fieldAt(row, ['kind']) === 'expense' && typeof date === 'string') return date
+  const at = fieldAt(row, ['at'])
+  return typeof at === 'string' ? calendarDay(Date.parse(at), zone) : ''
+}
+
 /**
- * Whether a row of a group's history is in a filtered page. `reversed`
- * finds the entry a ledger reversal takes back, which the reversal stands
- * or falls with.
+ * Whether a row of a group's history is in a filtered page. `entryOf`
+ * finds another entry of the same history by id: the one a ledger reversal
+ * takes back, which the reversal stands or falls with, and the fee a
+ * payment settles.
  */
 export function historyRowMatches(
   resource: HistoryResource,
   row: unknown,
   filter: HistoryFilter,
-  reversed: (id: string) => unknown,
+  entryOf: (id: string) => unknown,
 ): boolean {
   const paths = historyFilterPaths[resource] ?? {}
   if (resource === 'ledger' && fieldAt(row, ['kind']) === 'reversal') {
     const target = fieldAt(row, ['reversesId'])
-    const entry = typeof target === 'string' ? reversed(target) : undefined
-    return entry !== undefined && historyRowMatches(resource, entry, filter, reversed)
+    const entry = typeof target === 'string' ? entryOf(target) : undefined
+    return entry !== undefined && historyRowMatches(resource, entry, filter, entryOf)
   }
+  const settles = fieldAt(row, ['settles'])
+  const fee =
+    resource === 'ledger' && fieldAt(row, ['kind']) === 'payment' && typeof settles === 'string'
+      ? entryOf(settles)
+      : undefined
   for (const key of historyFilterKeys) {
     const wanted = filter[key]
     if (wanted === undefined) continue
-    if (!(paths[key] ?? []).some((at) => pathMatches(row, at, wanted))) return false
+    const on = fee !== undefined && historySettledKeys.has(key) ? fee : row
+    if (!(paths[key] ?? []).some((at) => pathMatches(on, at, wanted))) return false
+  }
+  if (historyRanged.has(resource) && (filter.from !== undefined || filter.to !== undefined)) {
+    const day = ledgerDayOf(row, filter.zone ?? historyDayZone)
+    if (filter.from !== undefined && day < filter.from) return false
+    if (filter.to !== undefined && day > filter.to) return false
   }
   return true
 }
 
 /** Whether a filter asks for anything. */
 export function isFiltered(filter: HistoryFilter): boolean {
-  return historyFilterKeys.some((key) => filter[key] !== undefined)
+  return [...historyFilterKeys, 'from' as const, 'to' as const].some(
+    (key) => filter[key] !== undefined,
+  )
 }

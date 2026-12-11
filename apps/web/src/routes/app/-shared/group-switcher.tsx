@@ -1,5 +1,5 @@
 import { type ComponentProps } from 'react'
-import { type GroupId, type PlayerId } from '@repo/domain'
+import { type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
@@ -99,12 +99,10 @@ export function GroupsCard({
 
 /** Each with its next pelada in view, so picking one rarely needs a look inside first. */
 export function GroupList({
-  viewerId,
   currentId,
   onPick,
   columns = false,
 }: {
-  viewerId: PlayerId
   currentId?: GroupId | undefined
   onPick?: () => void
   /** As many columns as fit, for a screen; a sheet keeps one. */
@@ -112,7 +110,7 @@ export function GroupList({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const mine = useMyGroups(viewerId)
+  const mine = useMyGroups()
   const next = useNextSessions()
   return (
     <ul
@@ -176,20 +174,18 @@ export function GroupSwitcherSheet(props: ComponentProps<typeof GroupSwitcherShe
  * phone's "Mais", without the group's screens.
  */
 function GroupSwitcherSheetContent({
-  viewerId,
   currentId,
   initials,
   open,
   onOpenChange,
 }: {
-  viewerId: PlayerId
   currentId: GroupId | undefined
   initials: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const intl = useIntl()
-  const mine = useMyGroups(viewerId)
+  const mine = useMyGroups()
   function close() {
     onOpenChange(false)
   }
