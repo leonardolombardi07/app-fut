@@ -520,8 +520,20 @@ and 14), built and answering, used by no screen yet.
 
 - **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
   (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
-  each run in one `REPEATABLE READ, READ ONLY` transaction, one indexed query per resource of a
-  subject. They answer only on the typed engine (`503` otherwise).
+  each run in one `REPEATABLE READ, READ ONLY` transaction (set with `BEGIN`). A round trip to
+  the database costs more than any of these queries, so each step is one statement for every
+  subject asked (their rows in one `UNION ALL` of indexed queries, their logs in one, the rows
+  a "since" names in one): a request costs about ten statements whatever it asks. They answer
+  only on the typed engine (`503` otherwise).
+- **Named queries read by subject** where the registry names the subjects a query reads
+  (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
+  never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
+  answered `304` before any row is read. On the rows engine they are answered as before,
+  untagged. Each query moves when its own pull request does: `groupMoney` first, then
+  `groupForm` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
+  (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
+- **A write adds no round trip after the head.** The change row, the heads and the log go in
+  one statement, so what holds every other write of the store is as long as before stage B.
 - **A page of history can be narrowed** (C22.5) by `player=`, `session=`, `competition=`,
   `match=` or `reviewer=`, each an id, each only on the resources that take it
   (`historyFilterPaths` in `@repo/domain` `subjects.ts`: a ledger entry is a player's when it is

@@ -223,6 +223,16 @@ export function peerScoresOf(reviews: readonly Review[]): SkillScore[] {
   return currentReviews(reviews).map((review) => review.overall)
 }
 
+/**
+ * The rating's peer part (`RatingInput.peer`): the trimmed mean of the
+ * reviewers' scores and their count, from `minReviewersShown` reviewers on,
+ * for everyone alike; below that, nothing.
+ */
+export function peerOf(scores: readonly number[]): { mean: number; count: number } | null {
+  const mean = trimmedMean(scores)
+  return scores.length < minReviewersShown || mean === null ? null : { mean, count: scores.length }
+}
+
 /** Why someone may not review a player; `null` when they may. */
 export type ReviewRefusal =
   | 'self'

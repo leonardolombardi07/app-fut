@@ -6,6 +6,7 @@ import {
   Instant,
   InviteId,
   MatchId,
+  MediaFileId,
   OpenCallId,
   PhotoId,
   PlayerId,
@@ -19,11 +20,14 @@ import { Competition } from './competition'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
+import { SkillScore } from './score'
 import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
 import { EntryRule } from './trust'
+import { MemberRole } from './player-standing'
+import { subjectKey, type SubjectKey } from './subjects'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -56,6 +60,29 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
   public?: true
   /** Asked by the web app's own pages: not offered to agents as a tool. */
   forPages?: true
+  /**
+   * The subjects whose rows the answer is made from (data-loading.md section
+   * 15). A query that names them is answered from those rows alone, inside
+   * one snapshot, and travels with an `ETag` of their versions: a device that
+   * already holds the answer is told so (`304`) before any row is read. Only
+   * for an answer the clock does not change.
+   */
+  reads?: (input: z.output<Input>, reader: QueryReader) => readonly SubjectKey[]
+  /** Raised whenever how the answer is made changes, so every `ETag` held before changes with it. */
+  revision?: number
+  /**
+   * Counts the finished days of the history it reads: their games, tallies
+   * and presence (`historyDayContent`), which stay in each day. A query that
+   * does not count them never reads them.
+   */
+  days?: true
+}
+
+/** Who asks, as far as which subjects a query reads: a query of the reader's own groups names them. */
+export type QueryReader = {
+  person: string
+  /** Every group where one of their Players is. */
+  groups: readonly string[]
 }
 
 function query<Input extends z.ZodType, Output extends z.ZodType>(
@@ -488,7 +515,101 @@ export const queries = {
     }),
   }),
 
+  groupForm: query({
+    forPages: true,
+    /* The finished days and their logs are the history's; who is a member, the core's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    days: true,
+    description:
+      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, and the organizers' last change to their numbers.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: GroupId,
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          record: z
+            .object({
+              games: z.number().int(),
+              won: z.number().int(),
+              drawn: z.number().int(),
+              lost: z.number().int(),
+              goals: z.number().int(),
+              assists: z.number().int(),
+              sessions: z.number().int(),
+              sessionIds: z.array(SessionId),
+            })
+            .optional(),
+          /** The trimmed mean of the reviewers' scores and how many they are; absent under three. */
+          peer: z.object({ mean: z.number(), count: z.number().int() }).optional(),
+          /** Show-up rate in percent, for members with history. */
+          reliability: z.number().optional(),
+          overallChange: z
+            .object({ from: SkillScore, to: SkillScore, delta: z.number().int(), at: Instant })
+            .optional(),
+          /** Each number known on both sides of the last change, by key. */
+          attributeDiff: z
+            .array(
+              z.object({
+                key: z.string(),
+                from: SkillScore,
+                to: SkillScore,
+                delta: z.number().int(),
+              }),
+            )
+            .optional(),
+        }),
+      ),
+    }),
+  }),
+
+  myGroups: query({
+    forPages: true,
+    /* Who they are and where they play is their own; each group's face and open days, its core; their balance, its history. */
+    reads: (_input, reader) => [
+      subjectKey('me', reader.person),
+      ...reader.groups.flatMap((group) => [
+        subjectKey('core', group),
+        subjectKey('history', group),
+      ]),
+    ],
+    revision: 1,
+    description:
+      "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+    input: z.object({}),
+    output: z.object({
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          shortName: z.string().optional(),
+          icon: GroupIcon.optional(),
+          avatar: MediaFileId.optional(),
+          colour: GroupColour.optional(),
+          role: MemberRole,
+          /**
+           * Every session still to play or being played, earliest first: which is
+           * "next" is the device's to say by its clock (a day stays next a while after
+           * kick-off), so the answer never goes stale while nothing moves.
+           */
+          open: z.array(
+            z.object({
+              sessionId: SessionId,
+              startsAt: Instant,
+              status: z.enum(['scheduled', 'live']),
+            }),
+          ),
+          myBalance: z.number().int(),
+        }),
+      ),
+    }),
+  }),
+
   groupMoney: query({
+    /* Players and their names are the core's; the ledger is the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({ groupId: GroupId }),

@@ -27,6 +27,12 @@ export {
   type Actor,
 } from './standing'
 export {
+  answerQueryBySubject,
+  isTaggedQuery,
+  queryReads,
+  type TaggedQueryResponse,
+} from './query-subjects'
+export {
   answerHistoryPage,
   answerSubjects,
   createSubjectLog,
@@ -37,6 +43,7 @@ export {
   subjectReader,
   subjectWrites,
   wroteFor,
+  wroteForEach,
   wroteOf,
   type GroupStanding,
   type HistoryPageAnswer,

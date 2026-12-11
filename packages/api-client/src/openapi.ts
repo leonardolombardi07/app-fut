@@ -133,6 +133,13 @@ export function buildOpenApi(): JsonSchema {
   for (const name of queryNames) {
     const spec = queries[name]
     const open = (publicQueryNames as readonly string[]).includes(name)
+    /* A query that names the subjects it reads is tagged (data-loading.md section 15). */
+    const tagged = 'reads' in spec
+    const etag = {
+      description:
+        'The versions the answer is made of, for this caller. Sent back in If-None-Match, a `304` says the answer is the same.',
+      schema: { type: 'string' },
+    }
     paths[apiPaths.query(name)] = {
       post: {
         operationId: `query_${name}`,
@@ -140,6 +147,19 @@ export function buildOpenApi(): JsonSchema {
         description: open
           ? `${spec.description} Public: answered without a session.`
           : spec.description,
+        ...(tagged
+          ? {
+              parameters: [
+                {
+                  name: 'If-None-Match',
+                  in: 'header',
+                  required: false,
+                  description: 'The ETag of the answer the caller holds.',
+                  schema: { type: 'string' },
+                },
+              ],
+            }
+          : {}),
         requestBody: {
           required: true,
           content: {
@@ -149,6 +169,7 @@ export function buildOpenApi(): JsonSchema {
         responses: {
           200: {
             description: 'The answer, as the caller may see it',
+            ...(tagged ? { headers: { ETag: etag } } : {}),
             content: {
               'application/json': {
                 schema: z.toJSONSchema(z.object({ result: spec.output }), {
@@ -158,6 +179,14 @@ export function buildOpenApi(): JsonSchema {
               },
             },
           },
+          ...(tagged
+            ? {
+                304: {
+                  description: 'The answer the caller holds is current',
+                  headers: { ETag: etag },
+                },
+              }
+            : {}),
           400: errorResponse,
           401: errorResponse,
           403: errorResponse,
