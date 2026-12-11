@@ -29,9 +29,8 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
 
   return useMemo(() => {
     if (competition.groupId === undefined) return undefined
-    /* The group's and the teams' people see a championship's media; nobody else. */
-    const onRoster = competition.teams.some((team) => teamRoster(team).includes(viewer.playerId))
-    if (standing === 'outsider' && !onRoster) return undefined
+    /* A championship's media is its group's history, which the server opens to the group's people alone. */
+    if (standing === 'outsider') return undefined
     function nameOf(id: PlayerId): string {
       const player = players.get(id)
       return player === undefined ? '' : displayName(player)
