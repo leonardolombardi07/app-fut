@@ -20,7 +20,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { normalize } from '@/lib/search'
 import { countsOf, type ResultCounts } from '../result-disc'
-import { metrics, type MetricId } from './metrics'
+import { metrics, type MetricId, type MetricScope } from './metrics'
 import { type Rankings } from './rankings'
 import { useMetricFormat } from './metric-format'
 import { type PointsNote } from './points'
@@ -137,6 +137,7 @@ export function useBoards<Stats extends GroupStats | undefined>(
   minGames: number,
   capNote: string | undefined,
   sample?: Sample,
+  scope?: MetricScope,
 ): Stats extends GroupStats ? readonly Board[] : undefined
 export function useBoards(
   stats: GroupStats | undefined,
@@ -146,6 +147,8 @@ export function useBoards(
   capNote: string | undefined,
   /** How the rules say the minimum; peladas by default. */
   sample?: Sample,
+  /** Where the numbers are counted: one pelada or championship says games, not days. */
+  scope: MetricScope = 'group',
 ): readonly Board[] | undefined {
   /* Plain values, so the lists are not worked out again for an equal sample. */
   const sampleUnit = sample?.unit ?? 'days'
@@ -212,7 +215,10 @@ export function useBoards(
       (a, b) => b.goals - a.goals,
       (row) => row.goals,
       (row) => intl.formatNumber(row.goals),
-      (row) => intl.formatMessage({ id: 'stats.highlight.goals.detail' }, { days: row.days }),
+      (row) =>
+        scope === 'group'
+          ? intl.formatMessage({ id: 'stats.highlight.goals.detail' }, { days: row.days })
+          : games(row.games),
       { rule: rule('stats.rule.goals') },
     )
     playerBoard(
@@ -452,7 +458,7 @@ export function useBoards(
       { least: Math.max(2, days), rule: rule('stats.rule.always') },
     )
     return boards
-  }, [stats, players, minGames, capNote, sampleUnit, sampleCount, intl, format])
+  }, [stats, players, minGames, capNote, sampleUnit, sampleCount, scope, intl, format])
 }
 
 /** The full ranking of one statistic, in the same shape as a highlight's. */

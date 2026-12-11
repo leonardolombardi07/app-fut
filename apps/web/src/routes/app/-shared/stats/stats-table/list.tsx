@@ -7,7 +7,8 @@ import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { colon, unknownValue } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../player-avatar'
-import { metricGroupIds, metricGroups, metrics, type MetricId } from '../metrics'
+import { metricFamiliesFor, metrics, type MetricId } from '../metrics'
+import { useMetricScope } from '../metric-scope'
 import { useMetricFormat } from '../metric-format'
 import { type Sample } from '../sample'
 import { type Features, type TableMeta, type TableRow } from './columns'
@@ -29,6 +30,7 @@ export function SortMenu({
   onSortingChange: (sorting: SortingState) => void
 }) {
   const intl = useIntl()
+  const scope = useMetricScope()
   const current = sorting[0]?.id ?? 'goals'
   const metric = metricOf(current)
   const heading = intl.formatMessage({ id: 'attribute.list.sort' })
@@ -58,14 +60,14 @@ export function SortMenu({
         </button>
       }
     >
-      {metricGroupIds.map((group) => (
+      {metricFamiliesFor('list', scope).map(({ group, ids }) => (
         <MenuRadioGroup
           key={group}
-          value={metricGroups[group].some((id) => id === current) ? current : undefined}
+          value={ids.some((id) => id === current) ? current : undefined}
           onValueChange={pick}
           heading={intl.formatMessage({ id: `stats.table.group.${group}` })}
         >
-          {metricGroups[group].map((id: MetricId) => (
+          {ids.map((id: MetricId) => (
             <MenuRadioItem key={id} value={id} testId={`stats-list-sort-${id}`}>
               {intl.formatMessage({ id: metrics[id].label })}
             </MenuRadioItem>

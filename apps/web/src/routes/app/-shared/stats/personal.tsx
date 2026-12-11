@@ -35,7 +35,8 @@ import {
 import { DaysPanel } from './days-panel'
 import { useMetricFormat } from './metric-format'
 import { MetricGroups } from './metric-groups'
-import { metricIds, metrics, qualifies, type MetricId } from './metrics'
+import { inScope, metricIds, metrics, qualifies, type MetricId } from './metrics'
+import { useMetricScope } from './metric-scope'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
@@ -123,6 +124,7 @@ export function Personal({
 }) {
   const openSide = useOpenSide()
   const intl = useIntl()
+  const scope = useMetricScope()
   const format = useFormat()
   const formatValue = useMetricFormat()
   const pointsText = usePointsText()
@@ -183,18 +185,20 @@ export function Personal({
     }
     return placeIn(id)
   }
-  const tiles: Tile[] = headline.map((id) => ({
-    id,
-    label: intl.formatMessage({ id: metrics[id].label }),
-    value:
-      id === 'pointsRate'
-        ? rate === null
-          ? unknownValue
-          : format.percent(rate)
-        : formatValue(metrics[id], metrics[id].value(row)),
-    note: noteOf(id),
-    ...(id === 'games' && row.games > 0 ? { record: countsOf(row) } : {}),
-  }))
+  const tiles: Tile[] = headline
+    .filter((id) => inScope(scope, id))
+    .map((id) => ({
+      id,
+      label: intl.formatMessage({ id: metrics[id].label }),
+      value:
+        id === 'pointsRate'
+          ? rate === null
+            ? unknownValue
+            : format.percent(rate)
+          : formatValue(metrics[id], metrics[id].value(row)),
+      note: noteOf(id),
+      ...(id === 'games' && row.games > 0 ? { record: countsOf(row) } : {}),
+    }))
 
   const facts: CardFact[] = []
   function add(
