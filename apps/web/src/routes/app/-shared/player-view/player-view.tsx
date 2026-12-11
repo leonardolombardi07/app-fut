@@ -374,7 +374,7 @@ export function PlayerView({
             <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
           </TabPanel>
           <TabPanel value="avaliacoes">
-            <ReviewsTab player={player} groupId={groupId} insights={insights} />
+            <ReviewsTab player={player} groupId={groupId} />
           </TabPanel>
           {seesMoney ? (
             <TabPanel value="caixa">

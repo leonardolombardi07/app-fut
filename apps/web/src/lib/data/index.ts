@@ -84,3 +84,5 @@ export {
 export { useGroupForm, type GroupForm } from './group-form'
 export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
 export { useNamedQueryKept } from './named-queries'
+export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
+export { useTrustProfile } from './trust'

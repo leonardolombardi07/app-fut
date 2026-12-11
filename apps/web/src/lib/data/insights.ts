@@ -12,8 +12,6 @@ import {
   reliabilityOf,
   rosterOf,
   showUpHistory,
-  trustProfileOf,
-  untrackedGames,
   type Action,
   type Attendance,
   type Centavos,
@@ -24,7 +22,6 @@ import {
   type AttributeDiff,
   type OverallChange,
   type Position,
-  type Player,
   type PlayerId,
   type PlayerRecord,
   type ResourceName,
@@ -33,7 +30,6 @@ import {
   type SessionId,
   type SessionTally,
   type Standing,
-  type TrustProfile,
 } from '@repo/domain'
 import { useMemo, useSyncExternalStore } from 'react'
 import { collections } from './collections'
@@ -338,34 +334,4 @@ export function useStanding(groupId: GroupId, playerId: PlayerId) {
 export function useRoster(sessionId: SessionId, capacity: number | undefined): Roster {
   const attendances = useAttendances(sessionId)
   return useMemo(() => rosterOf(capacity, attendances), [capacity, attendances])
-}
-
-/** Takes the group's insights from the caller, so a screen computes them once. */
-export function useTrustProfile(
-  groupId: GroupId,
-  player: Player | undefined,
-  insights: GroupInsights,
-): TrustProfile | undefined {
-  const vouches = useVouches()
-  return useMemo(() => {
-    if (!player) return undefined
-    const reliability = insights.reliability.get(player.id)
-    return {
-      ...trustProfileOf({
-        player,
-        vouched: vouches.some((vouch) => vouch.groupId === groupId && vouch.playerId === player.id),
-        games:
-          (insights.records.get(player.id)?.games ?? 0) +
-          untrackedGames(
-            player.id,
-            insights.history.attendances,
-            insights.history.finished,
-            insights.history.matches,
-          ),
-        history: [],
-        balance: insights.balances.get(player.id) ?? 0,
-      }),
-      reliability: reliability ?? null,
-    }
-  }, [insights, vouches, groupId, player])
 }
