@@ -706,6 +706,8 @@ export const queries = {
       ),
       /** Anything still points at the venue, so it cannot be deleted (`deleteVenue` refuses the same). */
       inUse: z.boolean(),
+      /** Something besides a booking that holds a court points at it: bookings alone can be cancelled. */
+      usedBesidesBookings: z.boolean(),
     }),
   }),
 

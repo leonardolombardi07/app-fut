@@ -30,6 +30,7 @@ import {
   removedTable as removedRows,
   rowShape,
   rules,
+  openAreas,
   simulatedChecks,
   StoreUnavailable,
   stored,
@@ -1099,6 +1100,7 @@ export async function typedWrite(
             signals: { publish },
             files: filesIn(tx),
             simulatedChecks: simulatedChecks(),
+            open: openAreas(),
           })
           const response = await work(backend, db, publish)
           if (response.status !== 204) return { kind: 'answered' as const, response }

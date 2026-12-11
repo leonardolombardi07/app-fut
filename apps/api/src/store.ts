@@ -15,6 +15,7 @@ import {
   type Db,
   type FileStore,
   type MockBackend,
+  type OpenAreas,
   type StoredFile,
 } from '@repo/mocks'
 import { type Channel } from './channel'
@@ -656,6 +657,7 @@ async function rowsWrite(
         signals: { publish },
         files: filesIn(tx),
         simulatedChecks: simulatedChecks(),
+        open: openAreas(),
       })
       const response = await work(backend, db, publish)
       if (response.status !== 204) return response
@@ -886,6 +888,16 @@ export async function upload(
  */
 export function simulatedChecks(): boolean {
   return process.env.SIMULATED_CHECKS === '1'
+}
+
+/**
+ * The unfinished areas open here (C24.11): each refuses its commands with
+ * `unavailable` until its own variable is `1`. In step with the web app's
+ * `VITE_SHOW_*` of the same area: open one on both sides or neither
+ * (docs/operations.md). Read per write, like `SIMULATED_CHECKS`.
+ */
+export function openAreas(): OpenAreas {
+  return { bookings: process.env.OPEN_BOOKINGS === '1' }
 }
 
 /** A change made by the operator, outside any command. `work` returns the resources it changed. */

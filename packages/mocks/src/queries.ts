@@ -81,7 +81,7 @@ import {
 import { type Db } from './db'
 import { visibleRows } from './deletions'
 import { standingIn } from './standing'
-import { venueUsed } from './venue-use'
+import { venueUsed, venueUsedBesidesBookings } from './venue-use'
 
 /*
  * The named queries of the contract (`queries.ts` in `@repo/domain`), answered
@@ -1095,7 +1095,14 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         ...(row.colour === undefined ? {} : { colour: row.colour }),
         slots: row.slots.filter((slot) => slot.venueId === venue.id),
       }))
-    return { sessions, competitions, games, groups, inUse: venueUsed(ctx.rows, venue.id) }
+    return {
+      sessions,
+      competitions,
+      games,
+      groups,
+      inUse: venueUsed(ctx.rows, venue.id),
+      usedBesidesBookings: venueUsedBesidesBookings(ctx.rows, venue.id),
+    }
   },
 
   callCompetitions(ctx, input) {
@@ -1856,6 +1863,7 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   notFound: 404,
   conflict: 409,
   simulated: 403,
+  unavailable: 403,
   // Only the real API counts requests (`apps/api/src/limit.ts`).
   limited: 429,
 }

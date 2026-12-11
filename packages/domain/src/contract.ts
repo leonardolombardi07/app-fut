@@ -2323,6 +2323,8 @@ export type CommandEnvelope = z.infer<typeof CommandEnvelope>
  * `simulated`: a check the prototype only pretends to make (identity
  * verification, a payer confirming their own Pix), refused by the real API
  * until a provider makes it for real (docs/architecture.md section 10).
+ * `unavailable`: a command of an area the real API has not opened yet (court
+ * bookings, C24.11); nothing was done.
  * `limited`: too many requests of one kind from one account or address in a
  * minute (status 429, with `Retry-After` in seconds); nothing was done.
  */
@@ -2335,6 +2337,7 @@ export const ApiError = z.object({
       'notFound',
       'conflict',
       'simulated',
+      'unavailable',
       'limited',
     ]),
     message: z.string(),

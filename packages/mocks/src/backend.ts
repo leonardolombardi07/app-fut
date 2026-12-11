@@ -288,6 +288,18 @@ type Context = {
    * prototype only; the real API refuses them (`simulated`).
    */
   simulatedChecks: boolean
+  /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
+  open: OpenAreas
+}
+
+/**
+ * Areas the prototype shows but production cannot honour yet (C23.7, C24.11):
+ * the web app hides each one in a real build (`apps/web/src/lib/unfinished.ts`)
+ * and the API refuses its commands until it is opened there too.
+ */
+export type OpenAreas = {
+  /** Holding a court: asking for a booking and confirming one. Giving one up is always open. */
+  bookings: boolean
 }
 
 type Handler<Name extends CommandName> = (ctx: Context, input: CommandData<Name>) => void
@@ -1285,6 +1297,15 @@ function inviteSession(ctx: Context, sessionId: SessionId, groupId: GroupId): vo
   if (session.groupId !== groupId) refuse('invalid', 'Not a session of this group')
 }
 
+/**
+ * Bookings are not real yet (no venue answers outside the app, nothing is
+ * paid), so where the area is closed nothing new holds a court (C24.11).
+ * Cancelling and declining stay open: a stored booking never traps a venue.
+ */
+function bookingsOpen(ctx: Context): void {
+  if (!ctx.open.bookings) refuse('unavailable', 'Court bookings are not open yet')
+}
+
 /* --------------------------------- Discovery -------------------------------- */
 
 /** A championship the group runs, which its calls may point at. */
@@ -2211,6 +2232,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   requestBooking(ctx, input) {
     const actor = signedIn(ctx)
+    bookingsOpen(ctx)
     const venue = found(ctx.db.get('venues', input.venueId), 'Venue')
     checkPlace(ctx, input.venueId, input.courtId)
     const manages = managesVenue(venue, reachOf(ctx, actor).managerOf)
@@ -2270,6 +2292,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('forbidden', 'Only the venue answers a booking')
     }
     if (booking.status !== 'requested') refuse('conflict', 'This booking was already answered')
+    /* A no gives the court back, so a request never holds a venue while the area is closed. */
+    if (input.decision === 'confirmed') bookingsOpen(ctx)
     ctx.db.put('bookings', {
       ...booking,
       status: input.decision,
@@ -5653,6 +5677,7 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   notFound: 404,
   conflict: 409,
   simulated: 403,
+  unavailable: 403,
   // Only the real API counts requests (`apps/api/src/limit.ts`).
   limited: 429,
 }
@@ -5828,10 +5853,13 @@ export function createMockBackend(options: {
    * prototype in the browser turns it on.
    */
   simulatedChecks?: boolean
+  /** The areas open here. Each is closed unless asked for: the prototype opens what it shows. */
+  open?: Partial<OpenAreas>
 }): MockBackend {
   const { db } = options
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
+  const open: OpenAreas = { bookings: options.open?.bookings === true }
 
   function at(): Instant {
     return Instant.parse(options.now().toISOString())
@@ -5921,7 +5949,7 @@ export function createMockBackend(options: {
      */
     const player = db.get('players', declared.data.playerId)
     if (player) {
-      const ctx: Context = { db, actor, now: at(), newId: options.newId, simulatedChecks }
+      const ctx: Context = { db, actor, now: at(), newId: options.newId, simulatedChecks, open }
       if (!mayEditPlayer(ctx, player)) return { refused: refusal('forbidden', 'Not your profile') }
       if (!mayHavePhoto(player, ctx.now)) {
         return { refused: refusal('invalid', 'No photos of a minor') }
@@ -6130,6 +6158,7 @@ export function createMockBackend(options: {
             now: Instant.parse(options.now().toISOString()),
             newId: options.newId,
             simulatedChecks,
+            open,
           },
           input.data,
         )
