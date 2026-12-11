@@ -103,6 +103,11 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
     if (named !== undefined) return named
     const ids = new Set<string>([...reader.selves, ...reader.groups])
     named = ids
+    /* Their own Players name their groups: one they left, or played a day for, shows its face. */
+    for (const self of reader.selves) {
+      const group = db.get('players', self)?.groupId
+      if (group !== undefined) ids.add(group)
+    }
     for (const resource of resourceNames) {
       if (!naming(resource)) continue
       for (const row of visibleRows(db, resource)) {
@@ -115,9 +120,11 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
     return {
       scope: scopeOf(db, resource, row),
       named: namedIds,
+      /* A linked Player shows its Person's photo (`shownView`), as the list does. */
       shownPhotoOf: (playerId) => {
-        const player = db.get('players', playerId) ?? db.get('people', playerId)
-        return player === undefined ? undefined : shownPhoto(player, at)
+        const player = db.get('players', playerId)
+        const shown = db.get('people', player?.personId ?? playerId) ?? player
+        return shown === undefined ? undefined : shownPhoto(shown, at)
       },
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
     }
