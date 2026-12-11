@@ -401,10 +401,11 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 | `Share` | One party's part of an `expense` entry, in centavos |
 | `Attachment` | A file attached to a ledger entry: a receipt, a Pix comprovante |
 | `Pool` | Rateio: a named set of people who share expenses apart from the pot |
-| `Player` | The person in the game; global; may have no account (`account: guest`) |
+| `Person` | Who someone with an account is, the same in every group; edited only by them. The actor of every command |
+| `Player` | How one group sees and records someone: belongs to one group, holds the membership (`standing`), may be linked to a Person (`personId`). A Person's Player in a group is found with `playerIn` |
 | `adultFrom` | A minor's first day as an adult, recorded on some rows by C20.10 and written by nothing since age is ignored; whether someone is a minor is `isMinorOn` |
 | `Group` | A set of people who play together. It has no format or team size: those are its court's (`Play`) |
-| `Membership` | A player's role, billing, attributes and playstyles within a group |
+| `Membership` | A Player's standing as the previous release read it: derived from Players (`membershipsOf`), never written from P2 on |
 | `EntryRule` | An entry policy: a rule tree of trust requirements for a context |
 | `Invite` | A limited-use, expiring link carrying its own requirements |
 | `GroupInvitation` | A group asking an account holder to join |

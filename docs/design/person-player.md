@@ -395,6 +395,17 @@ Conservative choices made in P1, for the owner to confirm. None changes what any
 - **After a rollback to P1**, someone whose Person and Player share an id edits their contact or code on the Player row, while their own reads prefer the Person: the edit does not show until P2 is back. When P2 is put back, its row upgrade (written to run twice) must carry such newer personal values from the Player into the Person.
 - **Still for P2** (found in P1): the named queries' refresh lists (`apps/web/src/lib/data/named-queries.ts`) must add `players` and `people` wherever they list `memberships`; `simulated.ts` counts a verified identity on the Person as well as on a Player, so the row upgrade must not leave it on both; a command naming a P2 Player of another group locks that group's scope (`typed-store.ts`, the scopes an input names); the order of groups on one's own profile follows the rows, so it may change for an account in several groups.
 
+## 10b. Added on 2026-12-11, while building P2 (C24.15)
+
+Choices made in P2, for the owner to confirm.
+
+- **A link records when it was made** (`linkedAt`), so an organizer's 30-day window to unlink is counted from the link, not from the Player.
+- **The Player that keeps a Person's id is never unlinked.** An account holder's first Player holds today's id and the Person's history in that group; unlinking it would leave the Person with an id that names a Player of someone else's group. The person leaves the group instead. Every other Player of theirs unlinks as decided (the person at any time, an organizer within 30 days).
+- **A claim starts a Person.** Claiming a profile makes the claimant's Person from the Player's record, and links that Player. A sign-up makes a Person only; their first group makes their first Player (founding, an invite, an invitation answered).
+- **Linking goes through an invitation.** An organizer invites a Person naming the Player to link; the Person's answer links it, joining the Players if the Person already had one there. Nobody links a Person without their word.
+- **Joining two Players re-points the group's rows**, money included, so the joining commands (`mergePlayers`, `linkPlayer`, `answerGroupInvitation`) write with the store's `merge` rewrite, the one exception to rows that are never edited. Refused when both played on one day (the day's rows would count one person twice) or when either is linked (the person decides that, through an invitation).
+- **After a rollback to P1**, a derived Player (`${id}~${groupId}`) is shown by its own name and record: P1 reads no Person on a Player whose id differs. Nothing is lost; the Person's identity shows again once P2 is back.
+
 ## 11. What changes elsewhere
 
 - **architecture.md section 6**: the owner's principle, marked decided and not built, and this design's recommendations, marked as awaiting the owner (done with this file). "One person, many groups" stays as what is true now, and the rejected entry it reverses is marked reversed, standing until built; both are rewritten when P3 ships.

@@ -320,7 +320,9 @@ What a replay cannot bring back: anything that is not a command. People added by
 accounts, sessions and claim links made after the moment, and uploaded photos are not in
 `store_commands`; they are in the kept branch, and are re-made by hand or copied from it. The
 export carries accounts and agent grants, never a session or a token (`docs/operations.md`,
-"Export and import"). The typed store shrinks that list.
+"Export and import"). The typed store shrinks that list. Nor is a row upgrade (`upgrades.ts`): a replay onto a store that has not run one runs the
+commands on the old shape. Run the upgrades on the replayed store before serving it; the Person and
+Player fold (`20261211_person_player`) is written to run twice.
 
 ### What it costs
 
