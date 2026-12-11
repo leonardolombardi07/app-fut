@@ -464,17 +464,20 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | Query | Subjects read (their versions make the `ETag`) |
 |---|---|
 | `groupForm` (done) | the history and the games, tallies and presence of its finished days, the core |
-| `groupStats`, `career` | the history, and each championship whose games fall in the input |
+| `groupStats` | the history, and each championship whose games fall in the input |
+| `career` (done) | for each group of the reader: the core, the history and its finished days, `cups:<group>`; a group they left by read rule 2 (`unopened: 'own'`) |
 | `groupBonds` | the history, the core (ties, vouches, invitations) |
 | `groupFacts` | the history, the core, the group's championships |
 | `groupMoney` (done) | the history, the core (the names) |
 | `playerReviews`, `reviewOptions` | the history, the core |
 | `trustProfile` | the history, the core (vouches) |
 | `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
-| `seriesTable` | the core, and each championship of the league |
-| `addressFree`, `networkCards` | no `ETag`: never remembered |
+| `seriesTable` (done) | the core and `cups:<group>` |
+| `addressFree` (done), `networkCards` | no `ETag`: never remembered |
 
-A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup.
+A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. It is a version alone, never opened: whoever reads the group's core reads it, and the answer's rows are each of the group's `cup:` subjects.
+
+A query that reads a reader's groups may name a subject the reader cannot open: a group they left. `unopened` in the registry says what then happens: `own` keeps the subject in the `ETag` and in the rows read, so the answer can hold the reader's own past there (read rule 2); `skip` leaves it out. Without it the answer is refused, never answered short.
 
 The reader's rules below are this plan's reading of architecture.md section 10; each is held against `scope.ts` by its contract test (decision 20), and where the two differ, section 10 wins.
 
@@ -489,10 +492,10 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 | `reviewOptions` | `groupId`, `playerId` | Whether the reader may review that player (or the refusal: `self`, `neverPlayedTogether`, ...) and what about: the finished days, games and championships both were at | `checkReview` and the sheet's options (`review-sheet.tsx`), moved into `@repo/domain` | The reader's own |
 | `trustProfile` | `groupId`, `playerIds` (up to 40) | Per player: `phone`, `identity`, `vouched`, `games`, `reliability`, `hasDebt` | `trustProfileOf` | Any member; `hasDebt` by the caixa's visibility |
 | `networkCards` (exists) | `playerIds` | As today | `networkCardOf` | As today |
-| `career` | `playerId` (default: the reader), the same period fields as `groupStats`, an optional `groupId` | What `useCareer` returns today: the person's days and championships played, their numbers, per group and in all | The projection in `use-career.ts`, moved into `@repo/domain` | The reader's own, whole; another person's: only what happened in groups both are in |
-| `addressFree` | `address`, the `owner` id it may already belong to | `free`: yes or no | A lookup on the `slug` columns | Signed in |
+| `career` | `playerId` (default: the reader), `from` and `to` as local days with a `zone`, an optional `groupId` | Per group the person played in: days, whether they are out of it now, joined and left; the years they played; `numbers` (the record over the cut); the peladas and championships of the cut, as `careerOutside` serves them | `careerOutsideInput` and `groupStats` over the person's rows (`servedCareer` in `@repo/mocks`) | The reader's own, whole, a group they left included; another person's: only groups both are in now; a stranger's answer is a nobody's |
+| `addressFree` | `address`, the `owner` id it may already belong to | `free`, and when not, `problem`: `shape`, `reserved`, `idShaped` or `taken` | `slugProblem` over `slugsInUseOf`, the rule `setSessionAddress` and `setCompetitionAddress` refuse by | Signed in |
 | `myGroups` | none | Per group of the reader: `groupId`, name and face, role, `open` (every session still to play or being played: id, start, status), `myBalance`. The device picks the next one by its clock (a day stays next a while after kick-off), so the answer never goes stale while nothing moves | Memberships, groups, the next scheduled or live session | The reader's own |
-| `seriesTable` | `seriesId` | The league's seasons, each with its table and champion | The table functions the `ligas/$seriesId` screen calls today | Any member of the league's group |
+| `seriesTable` | `seriesId`, `groupId` | The league's seasons, newest first, each division with its status, champion and final ranking; the next season's divisions with who goes up and down | `leagueSeasons` (moved into `@repo/domain` `series.ts`, which the screen calls), `finalRanking`, `nextSeason` | Any member of the league's group |
 
 - **The peer part of a rating counts only from three reviewers, for everyone** (`minReviewersShown`), organizers included. Today `computeRating` counts it from the first review; served that way, anyone who knows a player's overall and results could work a lone review's score back out of the rating, and serving it to organizers only would give one player two ratings. `RatingInput.peerScores` becomes `peer: { mean, count } | null`; the weight still comes from the count and the value from the trimmed mean, so from three reviewers on the rating is the number it is today. Production has no reviews yet, so no rating moves.
 - **Four projections move into `@repo/domain`** before their query can exist: the home's facts (`use-session-facts.ts`, `use-competition-facts.ts`, `recent.ts`), the career (`use-career.ts`), the review sheet's options and the league's seasons. They are pure already; the move is the first pull request of the queries' part of stage B.
