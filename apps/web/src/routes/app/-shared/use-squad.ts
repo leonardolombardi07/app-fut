@@ -11,7 +11,7 @@ import {
   type SkillScore,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useMemberships, usePlayers, type GroupInsights } from '@/lib/data'
+import { useMemberships, usePlayers, type GroupForm } from '@/lib/data'
 import { shownScore } from './skill/score-chip'
 
 export type SquadPlayer = BalancerPlayer & {
@@ -34,7 +34,11 @@ export type Squad = {
 
 const unrated: Attributes = {}
 
-export function useSquad(session: Session, roster: Roster, insights: GroupInsights): Squad {
+export function useSquad(
+  session: Session,
+  roster: Roster,
+  insights: Pick<GroupForm, 'ratings'>,
+): Squad {
   const players = usePlayers()
   const memberships = useMemberships(session.groupId)
   return useMemo(() => {
@@ -68,7 +72,7 @@ export function nameOf(squad: Squad, playerId: PlayerId): string {
 }
 
 /** The pool a championship's teams are made from: every member available. */
-export function useGroupSquad(groupId: GroupId, insights: GroupInsights): Squad {
+export function useGroupSquad(groupId: GroupId, insights: Pick<GroupForm, 'ratings'>): Squad {
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   return useMemo(() => {

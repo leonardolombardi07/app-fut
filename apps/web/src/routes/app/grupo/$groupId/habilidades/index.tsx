@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Meter } from '@/components/ui/meter'
 import {
   useGroup,
-  useGroupInsights,
+  useGroupForm,
   useMemberships,
   usePlayers,
   useStanding,
@@ -70,7 +70,7 @@ type Hand = { deal: number; keys: readonly string[] }
 function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const intl = useIntl()
   const group = useGroup(groupId)
-  const insights = useGroupInsights(groupId)
+  const insights = useGroupForm(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers()
   const today = useToday()
