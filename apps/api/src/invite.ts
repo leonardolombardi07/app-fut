@@ -9,9 +9,8 @@
  * - `FOUNDERS`: the player ids, separated by commas, that may create a group
  *   while sign-up is by invitation. Unset, nobody may.
  *
- * It matters beyond tidiness: until lists are scoped to the reader
- * (`READ_SCOPE`), any player reads every list, so who gets a player is who
- * sees the data.
+ * Reads follow the four read rules on every request (`scope.ts`); sign-up
+ * stays by invitation until stage D2 (docs/roadmap.md).
  */
 
 export type SignUpWay = 'open' | 'invite'

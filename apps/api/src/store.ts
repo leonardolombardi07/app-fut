@@ -907,7 +907,7 @@ export async function upload(
  * Whether the checks the prototype only pretends to make pass here as they do
  * there (`simulatedChecks` in `@repo/mocks`): identity verification and a payer
  * confirming their own Pix. Unset, they are refused with `simulated`; never set
- * where real people's rows are. Read per write, like `READ_SCOPE`.
+ * where real people's rows are. Read per write.
  */
 export function simulatedChecks(): boolean {
   return process.env.SIMULATED_CHECKS === '1'

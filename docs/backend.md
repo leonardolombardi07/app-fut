@@ -60,7 +60,7 @@ browser (TanStack DB collections, optimistic commands)                agents (MC
   handler and stored as a diff in one transaction, with a command log and a change feed. Two
   engines behind the same exports: `typed` (a table per resource, per-scope locks), which
   production started on, and `rows` (one table, one lock), kept current until release N+1 stops writing it and N+2 drops it
-  ("Typed store"). Scoped reads are off (`READ_SCOPE`). `backend.mjs export` (paged
+  ("Typed store"). Every read answers the four read rules ("Reading"). `backend.mjs export` (paged
   `GET /api/admin/export`) is the lossless way out, and `import` the way in (`transfer.ts`).
 - **Sign-in** (`auth.ts`, `account.ts`, `session.ts`): Better Auth in the same Postgres, its
   tables in `auth-schema.ts`. Ways in: a link by email, Google, and any OpenID Connect provider,
@@ -151,7 +151,7 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
 | --- | --- | --- |
 | `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | two engines behind them (`store_meta.engine`): `rows` (`store_rows`) and `typed` (`typed-store.ts`, a table per resource), both running the prototype's handlers | `typed` only (release N+2); handlers per aggregate |
-| `scope.ts` (`readerOf`, `visibleTo`, `mayReadFile`, `feedScopes`) | who reads which rows, files and changes, with `READ_SCOPE=on` (off today) | the field-level rules of architecture.md section 10 |
+| `scope.ts` (`readerOf`, `listAsRead`, `mayReadFile`, `feedScopes`) over `@repo/domain` `read-rules.ts` | who reads which rows, files and changes: the four read rules, on every request | the remaining field cuts of architecture.md section 10 inside a group |
 | `actorOf(request)` in `session.ts` | Better Auth session cookie; on `/api/mcp`, an agent's OAuth access token through `agentGrantOf` (`channel.ts`) | the same |
 | `app.ts` and its two entries (`node.ts`, `vercel.ts`) | Hono on Node; a Vercel function | the same app in a container |
 | `forward.ts` and `ask.ts` in `apps/web/src/lib/api-link` | the web app's only ways to the API | same |
@@ -462,32 +462,39 @@ person) and `createVenue` and `requestBooking` (a venue).
   (`store_changes.keys` lists the rows each write changed; a cold instance loads every table).
   That is this release's ceiling: memory grows with the data. The way past it is to load per
   scope, which needs each command to say what it reads, a contract change of its own.
-- **Scoped reads, in one place** (`scope.ts`), applied to every list (`GET /api/v1/{resource}`),
-  every file (`GET files|photos|media/{id}`), and the change feed, for both engines:
-  - **Off, behind `READ_SCOPE=on`.** Unset, lists, files and the change feed answer every row
-    to any signed-in person, and the request line says `reader: member`. The rules are built
-    and proven, but nine screens read rows outside the caller's groups through the lists and
-    would go blank: the network feed, goalkeeper offers, a public championship opened by a
-    signed-in non-member, the invite link, network cards, finding a person by code, a venue's
-    agenda and its activity, and a career after leaving a group. Each moves to a named query or
-    a read by id; `docs/roadmap.md` ("Scoped reads") says which have, and what a reader still
-    loses. Turning the switch on is the owner's. It is required before a second group or open
-    sign-up.
-  - a **signed-in person** sees the rows of the groups they are a member of (`ties` only with
-    `ties.view` there); `players` and `groups` that a row they see names (teammates, removed
-    members of past matches, an opponent, the group of an open call or of an invitation to
-    them), themselves, and the photos of the players they see; the venue directory (`venues`,
-    `venueChanges`, `clubs`, `venueMedia`) and `bookings`, as before, because the agenda needs
-    other groups' rows; `openCalls` only their groups' (C21.21: a call holds every applicant's
-    id), a call of another group reaching them only by query, with their own answer alone
-    (`myCalls` for their agenda and to-do, `discoverFeed`, `keeperJob`); a person's own days in a group they are not in (left, or played as a guest or hired goalkeeper) only by query (`careerOutside`, their own lines alone); `availabilities` only their own, or all
-    if they may manage calls somewhere; `groupInvitations` their own, or their group's if they
-    manage its roster; a file only if they see its row;
-  - an **open championship or league** (no group: scope `k:<competition>` or `s:<series>`) is
-    every signed-in person's, as its public page is a visitor's;
-  - a **visitor** sees what `publicRows` gives one public championship, as before;
+- **The four read rules, on every request** (architecture.md section 10, "Who reads what";
+  C24.6). The rules are pure, in `@repo/domain` `read-rules.ts`; `scope.ts` gathers the facts
+  they ask (the reader's groups and roles, their Players, the rows' scopes, who a row names) and
+  applies them to every list (`GET /api/v1/{resource}`), every file (`GET files|photos|media/{id}`)
+  and the change feed, for both engines. Deny by default: a resource no rule names reads nothing,
+  and so does a row whose parent is gone. There is no switch. The request line says
+  `reader: member:<groups>`.
+  - **Rule 1, a group's data to its members**: every group-owned resource by the row's scope
+    `g:<group>`; `ties` only with `ties.view`, a team draft only to who may make it (`board.operate`
+    for a day's, `competition.manage` for a championship's), `groupInvitations` to the roster's
+    managers, `paymentClaims` to the caixa's managers. `openCalls` are their group's (C21.21: a
+    call holds every applicant's id); an outsider reaches one by query, with their own answer
+    alone (`myCalls`, `discoverFeed`, `keeperJob`).
+  - **Rule 2, what is about you**: your own Players and Person (whole), invitations, payment
+    claims and availabilities. A day in a group you are not in (left, or a guest or hired keeper)
+    only by query (`careerOutside`, `keeperJob`, their own lines alone).
+  - **Rule 3, what is published**: an open championship or league (scope `k:` or `s:`); the venue
+    directory (`venues`, `venueChanges`, `clubs`, `venueMedia`, a venue's pictures) and `bookings`,
+    which the agenda reads; a person's post that they are free to play, to whoever manages calls
+    somewhere. A visitor reads what `publicRows` gives one public championship; someone signed in
+    on that page reads it on top of their own rows.
+  - **Rule 4, cards and profiles**: a Player or Person is listed when it is the reader, a member of
+    a group they are in, or named by a row they read. In full (`othersView`: no code, no
+    `adultFrom`, each contact channel to the `groups` audience) to a group in common; otherwise a
+    card: names and the shown photo, account and age `withheld`. A Player is its group's record:
+    read whole only in its group, and a linked Player who is not a member there (a hired keeper,
+    someone who left) reads to the group as the card plus the group's own view of them. A photo row
+    goes with it (a card's reader gets the shown photo only).
+  - **A group's assessments never leave it**: outside the group a Player has no standing,
+    attributes or playstyles, and a group reads as its face (`groupAsRead`: name, short name, icon,
+    picture, colour, usual days; fees, the entry policy and the caixa's settings empty).
   - the **operator** reads everything, through `/api/admin` only.
-  - The named queries were already scoped (`@repo/mocks` `queries.ts`) and are unchanged.
+  - The named queries answer the same rules for what they serve (`@repo/mocks` `queries.ts`).
   - The change feed tells a person only of writes to their groups or to rows others read
     (`store_changes.scopes`: the rows' scopes, plus `*` for `groups` and `openCalls`, which
     people outside the group read or ask about through the queries, and `to:<player>` for a `groupInvitations` or `memberships`
@@ -496,18 +503,13 @@ person) and `createVenue` and `requestBooking` (a venue).
     a member tells that person, though they are no longer in the group. Every scope
     but a group's and a `to:` is told to everyone, by resource name only. A write by the previous build has
     none and is told to everyone.
-  - One field-level rule is enforced already, on or off: an `adultFrom` (a birthday, in effect)
-    reaches only its person; every other reader of `players` gets `playerForOthers`
-    (`playersAsRead`, C20.10).
-  - So is one row rule, on or off: a team draft reaches only whoever may make it, a day's
-    whoever may operate that group's board (`board.operate`), a championship's whoever manages
-    that group's championships (`competition.manage`); a plain member reads none (`seesDraft`,
-    and `draftsAsRead` with the switch off; C21.22). Only the Times tab reads drafts, and only
-    for those people, so no screen of this release or the one before loses anything.
-  - Left for later (field-level rules of architecture.md section 10, today enforced by screens
-    only): a reviewer's id, contact audiences, birth dates and minors' details, `players.code`
-    to its owner only, ballots, the caixa's `visibility`, booking prices and notes, and call
-    applications. Each is a rule on a row already visible, added in `scope.ts`.
+  - Left, cut inside a group by the screens only (C20.7's field rules): a reviewer's id, ballots,
+    the caixa's `visibility`, and booking prices and notes. The tests are one per rule in the money
+    and trust suite (`packages/domain/money-trust/read-rules.spec.ts`).
+  - What a reader loses against the lists of before, until stage D2 (C22.6): a signed-in
+    non-member on a public championship hears nothing live, and answers about other groups refresh
+    on focus or every 30 seconds. An open tab of the previous web build reads only what the rules
+    give it.
 
 ### Moving the data, and going back
 
@@ -613,8 +615,8 @@ through the agent channel.
   therefore a capability: `match` answers it without a session and returns its `competitionId`,
   which opens the public championship. Accepted: everything it returns is inside the whitelist
   that championship's public page shows anyway. A query marked `forPages` serves the web app's
-  own pages and is not offered to agents. The resource lists are scoped only with
-  `READ_SCOPE=on` ("Typed store", "Reading"). REST: `POST /api/v1/queries/{name}` with
+  own pages and is not offered to agents. The resource lists answer the four read
+  rules ("Typed store", "Reading"). REST: `POST /api/v1/queries/{name}` with
   `{ input }`, or `GET` with `?input=<json>`; the typed client is `createQueryClient` (apart
   from `createApiClient`, so the app does not load the schemas).
 - **Dry run.** `POST /api/v1/commands/{name}?dryRun=1` runs the command under the same lock and
@@ -924,8 +926,8 @@ Three kinds, each with its own checks in `@repo/mocks` (`backend.ts`):
 - `photos`, under `/photos`: 512 KB at most; webp or jpeg; a minor's photo is refused.
 - `mediaFiles`, under `/media`: images up to 8 MB, videos up to 250 MB.
 
-A file is read with `GET /api/v1/{files|photos|media}/{id}`. It needs a session, and with
-`READ_SCOPE=on` also `mayReadFile`. The answer is cached `private, max-age=31536000, immutable`,
+A file is read with `GET /api/v1/{files|photos|media}/{id}`. It needs a session and
+`mayReadFile` (the reader reads the row that describes it). The answer is cached `private, max-age=31536000, immutable`,
 and media answers `Range`. The old upload is a `PUT` of the bytes to the same path. It stays
 (see "Version skew").
 
@@ -1262,8 +1264,7 @@ its own app (built before 7).
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
 | `ADMIN_TOKEN` | API, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. At least 32 characters: a shorter one is not used to sign agents' confirmations. |
 | `AGENT_CONFIRM_SECRET` | API | Signs agents' confirmations ("Agents"). Unset = derived from `ADMIN_TOKEN` when that has 32 characters or more; otherwise confirmations are refused. Changing it voids the confirmations in flight (five minutes). |
-| `READ_SCOPE` | API | `on` scopes lists, files and the change feed to what the person may see ("Typed store", "Reading"). Unset = every row to any signed-in person. Off until the screens listed there read another way; turning it on is the owner's. |
-| `SIGN_UP` | API | `invite` = an account becomes a player only through a claim link (`invite.ts`, read per request). Unset = anyone who signs in may make a player. Production runs with `invite` while `READ_SCOPE` is off. |
+| `SIGN_UP` | API | `invite` = an account becomes a player only through a claim link (`invite.ts`, read per request). Unset = anyone who signs in may make a player. Production runs with `invite` until stage D2 (C22.6). |
 | `FOUNDERS` | API | With `SIGN_UP=invite`: the player ids, comma-separated, that may create a group. Unset = nobody. |
 | `RATE_LIMITS` | API | `off` counts none of the kinds in "Rate limits" (OAuth's and sign-in's limits stay). Unset = on. Read per request. |
 | `RATE_LIMIT_COMMANDS`, `RATE_LIMIT_LISTS`, `RATE_LIMIT_FEED`, `RATE_LIMIT_UPLOADS`, `RATE_LIMIT_QUERIES`, `RATE_LIMIT_PAGES`, `RATE_LIMIT_MCP`, `RATE_LIMIT_CLAIMS` | API | One kind's budget a minute, `<per account>,<per address>` (`300,1200`). Unset or malformed = the default in "Rate limits". |
@@ -1319,7 +1320,7 @@ says otherwise. What each package proved, its review fixes and the measurements 
   the release build no secret. Not read back: the region the production functions run in.
 - The data: Fut Macacos only, made by seeding a local store, exporting, cutting the file to
   that group and adding the photo files, then `import`. `SEED_ALLOWED` was never set in
-  production. The store started on `typed`; `store_rows` is kept current; `READ_SCOPE` is unset.
+  production. The store started on `typed`; `store_rows` is kept current; reads were not scoped then (C24.6 scopes them).
 - Seen by the owner on production: signing in with Google, the claim of their own profile, the
   group loading, the photos. Not confirmed: `FOUNDERS` by use (Sensitive, so unreadable; the
   first `createGroup` in production tells).
@@ -1392,7 +1393,7 @@ for minors was confirmed, and holds for whoever `isMinorOn` names: nobody while 
 PGlite folder (`apps/api/.data`), starts the API on 3301, seeds the sample data the first time
 and prints the organizer's claim link, opens a small window that shows the sign-in links the
 API "emails", and starts the web app on http://localhost:3300 with `API_URL` and
-`VITE_PROTOTYPE=0` (so the unfinished areas are hidden; set `VITE_SHOW_*` in the shell first to see one). `-Scope` runs it with `READ_SCOPE=on`, `-Reset` throws the local data away
+`VITE_PROTOTYPE=0` (so the unfinished areas are hidden; set `VITE_SHOW_*` in the shell first to see one). `-Reset` throws the local data away
 first, `-As <playerId>` prints a link that makes you that player. Ctrl+C stops everything.
 Sign-in there is by the emailed link, read from that window; there is no Google button unless
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set and the Google client lists that port's

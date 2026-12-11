@@ -20,7 +20,7 @@ import {
   type MatchEvent,
   type Side,
 } from './match'
-import { type NextMatchPlan, type NextPick } from './next-match'
+import { placedBy, type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
 import { arrangeLineup, substituteInto } from './seating'
 import { type EntersRule, type LeavesRule, type RotationRules } from './rotation-rules'
@@ -1125,6 +1125,42 @@ export function holdsStart(need: NextNeed): boolean {
  * lineups) and no sides by hand.
  */
 export function resolveNext(
+  plan: NextMatchPlan | null | undefined,
+  input: ResolveInput,
+): NextPreview | undefined {
+  const preview = resolveByRules(plan, input)
+  if (!preview || plan?.sides || (plan?.lineups?.length ?? 0) === 0) return preview
+  /* Where people were placed by hand is laid over whoever the rules pick. */
+  function placed(side: PreviewSide): PreviewSide {
+    if (side.kind === 'team') return { ...side, sheet: placedBy(plan, side.sheet) }
+    return { ...side, of: [placedBy(plan, side.of[0]), placedBy(plan, side.of[1])] }
+  }
+  const home = placed(preview.home)
+  const away = placed(preview.away)
+  /* Someone placed in goal, or out of it, changes whether a side lacks a keeper. */
+  const keepers = new Set(
+    input.players.filter((player) => player.position === 'goalkeeper').map((player) => player.id),
+  )
+  function inGoal(side: PreviewSide): PlayerId | null | undefined {
+    return side.kind === 'team' ? (side.sheet.lineup.slots[0] ?? null) : undefined
+  }
+  function holdsGoal(id: PlayerId | null | undefined): boolean {
+    return id !== null && id !== undefined && keepers.has(id)
+  }
+  const needs = preview.needs.filter(
+    (need) => need.kind !== 'keeper' || !holdsGoal(inGoal(need.side === 'home' ? home : away)),
+  )
+  for (const side of ['home', 'away'] as const) {
+    const lost =
+      holdsGoal(inGoal(preview[side])) && !holdsGoal(inGoal(side === 'home' ? home : away))
+    if (lost && !needs.some((need) => need.kind === 'keeper' && need.side === side)) {
+      needs.push({ kind: 'keeper', side })
+    }
+  }
+  return { ...preview, home, away, needs }
+}
+
+function resolveByRules(
   plan: NextMatchPlan | null | undefined,
   input: ResolveInput,
 ): NextPreview | undefined {
