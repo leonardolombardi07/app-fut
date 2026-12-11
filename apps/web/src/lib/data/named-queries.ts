@@ -73,6 +73,12 @@ const answeredFrom = {
    * `sessions`; a correction to an old day arrives within the half minute.
    */
   groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  /*
+   * The same: tonight's games and presence are counted on the device
+   * (`useGroupBonds`), and the ties an organizer sees are read live there.
+   * Who brought whom, vouches, and a day joining the answer once finished.
+   */
+  groupBonds: ['sessions', 'memberships', 'vouches'],
   /* Each group's face, the reader's role and open days, and their balance there. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
   venueAgenda: [

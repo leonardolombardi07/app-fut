@@ -394,7 +394,6 @@ export function PlayerView({
               <AffinityTab
                 groupId={groupId}
                 playerId={player.id}
-                insights={insights}
                 editable={viewerStanding.can('ties.edit')}
               />
             </TabPanel>

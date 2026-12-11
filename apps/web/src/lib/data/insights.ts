@@ -1,7 +1,6 @@
 import {
   balances,
   can,
-  computeBonds,
   computeRating,
   computeRecords,
   currentTallies,
@@ -17,7 +16,6 @@ import {
   untrackedGames,
   type Action,
   type Attendance,
-  type Bonds,
   type Centavos,
   type GroupId,
   type Match,
@@ -42,8 +40,7 @@ import { collections } from './collections'
 import { usePickedGroupId } from './current-group'
 import { useReady } from './ready'
 import { useAttendances, useMemberships, useMembershipsOf, useTies, useVouches } from './queries'
-import { sameValue } from './same-value'
-
+import { useAttendances, useMemberships, useMembershipsOf, useVouches } from './queries'
 /** Group events by match once, so projections do not rescan the whole log. */
 export function groupEventsByMatch(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
   const byMatch = new Map<MatchId, MatchEvent[]>()
@@ -303,61 +300,6 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
   useReady(...insightsReads)
   const entry = sharedInsights(groupId)
   return useSyncExternalStore(entry.subscribe, entry.read, entry.read)
-}
-
-/** What bonds were derived from: the shared history by identity, the rest by value. */
-type BondsInput = Parameters<typeof computeBonds>[0] & { history: GroupHistory }
-
-/**
- * The last four bonds derived, whoever asked: every screen of a pelada mounts
- * its own hook (`useSessionDay`), and none should derive the group's whole
- * history again.
- */
-const keptBonds: { input: BondsInput; bonds: Bonds }[] = []
-
-function sameBondsInput(a: BondsInput, b: BondsInput): boolean {
-  return (
-    a.history === b.history &&
-    sameValue(a.ties, b.ties) &&
-    sameValue(a.memberships, b.memberships) &&
-    sameValue(a.vouches, b.vouches)
-  )
-}
-
-function sharedBonds(input: BondsInput): Bonds {
-  const index = keptBonds.findIndex((entry) => sameBondsInput(entry.input, input))
-  const hit = keptBonds[index]
-  if (hit) {
-    keptBonds.splice(index, 1)
-    keptBonds.unshift(hit)
-    return hit.bonds
-  }
-  const bonds = computeBonds(input)
-  keptBonds.unshift({ input, bonds })
-  keptBonds.length = Math.min(keptBonds.length, 4)
-  return bonds
-}
-
-/** What organizers declared is left out for anyone who may not see it. */
-export function useBonds(groupId: GroupId, insights: GroupInsights, seesTies: boolean): Bonds {
-  const ties = useTies(groupId)
-  const memberships = useMemberships(groupId)
-  const vouches = useVouches()
-  const { history } = insights
-  return useMemo(
-    () =>
-      sharedBonds({
-        history,
-        ties: seesTies ? ties : [],
-        memberships,
-        vouches: vouches.filter((vouch) => vouch.groupId === groupId),
-        matches: history.matches,
-        eventsByMatch: history.eventsByMatch,
-        attendances: history.attendances,
-        finishedSessionIds: history.finished,
-      }),
-    [groupId, seesTies, ties, memberships, vouches, history],
-  )
 }
 
 /**
