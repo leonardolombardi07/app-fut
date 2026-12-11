@@ -62,10 +62,12 @@ function Days({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
   const venues = useVenues()
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
+  /* Always there for the members this is shown to; none on a face. */
+  const slots = group.slots ?? []
 
   return (
     <SummaryCard tab="dias">
-      {group.slots.length === 0 ? (
+      {slots.length === 0 ? (
         <>
           <span className="text-text-muted">
             <FormattedMessage id="about.days.none" />
@@ -77,7 +79,7 @@ function Days({ group, editable }: { group: Group; editable: boolean }) {
           ) : null}
         </>
       ) : (
-        group.slots.map((slot) => {
+        slots.map((slot) => {
           const venue = byId.get(slot.venueId)
           return (
             <span key={slot.id} className="truncate">

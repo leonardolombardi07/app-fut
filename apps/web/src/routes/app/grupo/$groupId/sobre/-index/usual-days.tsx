@@ -43,9 +43,11 @@ export function UsualDays({
   const venues = useVenues()
   const [editing, setEditing] = useState<Editing>({ kind: 'closed' })
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
+  /* Always there for the members this is shown to; none on a face. */
+  const slots = group.slots ?? []
   /* A day being edited is read from the group, so a change from elsewhere shows at once. */
   const open =
-    editing.kind === 'slot' ? group.slots.find((slot) => slot.id === editing.slot.id) : undefined
+    editing.kind === 'slot' ? slots.find((slot) => slot.id === editing.slot.id) : undefined
 
   return (
     <Section
@@ -69,15 +71,15 @@ export function UsualDays({
       }
     >
       <ul className="flex flex-col gap-2" data-testid="group-slots">
-        {group.slots.map((slot, index) => (
+        {slots.map((slot, index) => (
           <li key={slot.id}>
             <SlotCard
               slot={slot}
               venue={byId.get(slot.venueId)}
-              main={index === 0 && group.slots.length > 1}
+              main={index === 0 && slots.length > 1}
               first={index === 0}
               editable={editable}
-              lonely={group.slots.length === 1}
+              lonely={slots.length === 1}
               onEdit={() => {
                 setEditing({ kind: 'slot', slot })
               }}

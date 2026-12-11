@@ -360,12 +360,13 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup)
 }
 
 /** A day's own rows besides the session itself: they say their session. */
-const dayChildren = new Set<string>(['attendances', 'teams', 'nextMatches', 'tallies'])
+const dayChildren = new Set<string>(['attendances', 'teams', 'nextMatches', 'tallies', 'polls'])
 
 /**
  * The pelada day a day's own row belongs to (the session itself, its matches
  * and their events, its teams, answers, next match and tally), else
- * undefined: what someone hired from outside to play it reads
+ * undefined: what someone hired from outside to play it reads, its polls
+ * included
  * (`hiredDays` in `@repo/domain`).
  */
 export function sessionOfRow(resource: string, row: unknown, lookup: Lookup): string | undefined {

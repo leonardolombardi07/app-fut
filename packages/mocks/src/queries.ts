@@ -32,6 +32,7 @@ import {
   groupStats,
   isMinorOn,
   isPublicResource,
+  isPublished,
   keeperViewOf,
   networkCardOf,
   ledgerAccess,
@@ -1361,10 +1362,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           end: slot.end,
         })),
     )
-    /* A championship that only a booking names is told as the booking's own words are. */
+    /*
+     * A championship that only a booking names is told as the booking's own
+     * words are; a group's not yet published (rule 3) only to its group and
+     * the venue's managers: its games still take their courts, unnamed.
+     */
     const competitions = ctx
       .rows('competitions')
       .filter((row) => usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)))
+      .filter((row) => isPublished(row) || told(row.groupId))
       .map((row) => ({
         competitionId: row.id,
         ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
@@ -1387,7 +1393,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: row.name,
         ...(row.icon === undefined ? {} : { icon: row.icon }),
         ...(row.colour === undefined ? {} : { colour: row.colour }),
-        slots: told(row.id) ? row.slots.filter((slot) => slot.venueId === venue.id) : [],
+        slots: told(row.id) ? (row.slots ?? []).filter((slot) => slot.venueId === venue.id) : [],
       }))
     return {
       sessions,

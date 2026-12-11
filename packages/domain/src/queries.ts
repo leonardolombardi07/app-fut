@@ -446,7 +446,7 @@ export const queries = {
 
   championship: query({
     description:
-      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, with what the championship's public page shows: adults' names only, no contact and no money.",
+      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, and to anyone outside its group, with what the championship's public page shows, once it is public (an open championship, or a group's one with an address): adults' names only, no contact and no money.",
     input: z.object({ competition: z.union([CompetitionId, z.string().min(1).max(80)]) }),
     public: true,
     output: z.object({
@@ -814,7 +814,7 @@ export const queries = {
 
   venueAgenda: query({
     description:
-      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
+      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status; a group's one not yet published only to its group's members and the venue's managers) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
     input: z.object({ venueId: VenueId }),
     output: z.object({
       sessions: z.array(

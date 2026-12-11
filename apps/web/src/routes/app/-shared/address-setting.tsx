@@ -251,7 +251,7 @@ function AddressSheet({
             <Info aria-hidden className="size-5 shrink-0 text-text-muted" />
             <span>
               <FormattedMessage
-                id="address.oldKept"
+                id={`address.oldKept.${kind}`}
                 values={{
                   old: absoluteUrl(`${prefixOf(kind)}${slug}`),
                   id: absoluteUrl(`${prefixOf(kind)}${ownerId}`),

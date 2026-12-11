@@ -46,6 +46,7 @@ export const championship = {
   'championship.rules.series.none': 'Não faz parte de uma liga com divisões.',
   'championship.share': 'Compartilhar campeonato',
   'championship.share.link': 'Enviar o link',
+  'championship.publish': 'Publicar a página do campeonato',
   'championship.share.message': '{name}: tabela, jogos e artilharia ao vivo. {url}',
   'championship.players.open':
     '{count, plural, =0 {Jogadores do campeonato, ninguém inscrito} one {Jogadores do campeonato, # inscrito} other {Jogadores do campeonato, # inscritos}}',
@@ -499,6 +500,7 @@ export const championship = {
   'championship.details': 'Detalhes',
   'championship.details.title': 'Sobre o campeonato',
   'championship.details.public': 'Página pública',
+  'championship.details.unpublished': 'Não publicada: só o grupo vê',
   'championship.dates.start': 'Começa em',
   'championship.dates.end': 'Termina em',
   'championship.dates.time': 'Hora',
