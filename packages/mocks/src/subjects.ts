@@ -7,15 +7,21 @@ import {
   isHistoryResource,
   involves,
   ledgerAccess,
+  groupAsRead,
+  personAsRead,
   placementOf,
-  playerForOthers,
+  playerAsRead,
+  readerFrom,
   rowKey,
   stableHash,
   subjectContent,
   subjectKey,
   subjectOf,
   type HistoryResource,
+  type Instant,
+  type MemberFact,
   type MemberRole,
+  type Reader,
   type ResourceName,
   type Row,
   type SubjectAnswer,
@@ -28,6 +34,7 @@ import {
 } from '@repo/domain'
 import { type Db } from './db'
 import { hiddenOf, isHidden, type Hidden } from './deletions'
+import { visibleMembershipsOf } from './standing'
 
 /*
  * Reading by subject (docs/design/data-loading.md sections 3, 4 and 14),
@@ -52,6 +59,14 @@ export type SubjectReader = {
   selves: ReadonlySet<string>
   /** Their standing in each group where one of their Players is. */
   standing: ReadonlyMap<string, GroupStanding>
+  /**
+   * The same person under the four read rules (`@repo/domain` `read-rules.ts`):
+   * a Player, a Person and a group travel as those rules give them, as every
+   * list and query does.
+   */
+  rules: Reader
+  /** The moment of the read: a contact channel or a photo is shown as of it. */
+  at: Instant
 }
 
 /**
@@ -62,6 +77,12 @@ export function subjectReader(
   person: string,
   players: readonly Row<'players'>[],
   memberships: readonly Row<'memberships'>[],
+  /** For the read rules: the standing members of the reader's groups, and their Players' links to a Person. */
+  groups: {
+    members: readonly MemberFact[]
+    links: readonly { id: string; personId?: string | undefined }[]
+  },
+  at: Instant,
 ): SubjectReader {
   const selves = new Set<string>([person])
   const standing = new Map<string, GroupStanding>()
@@ -78,7 +99,8 @@ export function subjectReader(
       standing.set(membership.groupId, membership.role)
     }
   }
-  return { person, selves, standing }
+  const rules = readerFrom({ actor: person, selves, members: groups.members, links: groups.links })
+  return { person, selves, standing, rules, at }
 }
 
 function roleIn(reader: SubjectReader, group: string): MemberRole | undefined {
@@ -195,18 +217,15 @@ function cut(
     return role !== undefined && can(role, action)
   }
   /* Only these resources have row or field rules; every other row travels whole. */
+  /* Who someone is, and a group's face, travel by the read rules: whole, as others see it, or a card. */
   if (resource === 'players') {
-    return (rows as Row<'players'>[]).map((row) =>
-      own(reader, row.id) || own(reader, row.personId) ? row : playerForOthers(row),
-    )
+    return (rows as Row<'players'>[]).map((row) => playerAsRead(reader.rules, row, reader.at))
   }
   if (resource === 'people') {
-    return (rows as Row<'people'>[]).map((row) => {
-      if (own(reader, row.id) || row.adultFrom === undefined) return row
-      const rest = { ...row }
-      delete rest.adultFrom
-      return rest
-    })
+    return (rows as Row<'people'>[]).map((row) => personAsRead(reader.rules, row, reader.at))
+  }
+  if (resource === 'groups') {
+    return (rows as Row<'groups'>[]).map((row) => groupAsRead(reader.rules, row))
   }
   if (resource === 'groupInvitations') {
     return kind === 'me' || allowed('roster.edit')
@@ -466,10 +485,8 @@ async function namedOf(
     const fresh = list.filter((row) => !held.has(`${resource}:${rowKey(resource, row as never)}`))
     const kept = cut(reader, opening, 'core', context, resource, fresh)
     if (kept.length === 0) continue
-    out[resource] = sortedByKey(
-      resource,
-      resource === 'players' ? kept.map((row) => outsideView(reader, row as Row<'players'>)) : kept,
-    )
+    /* A Player of another group comes as a card (`playerAsRead`): its view stays with that group. */
+    out[resource] = sortedByKey(resource, kept)
   }
   return out
 }
@@ -486,21 +503,6 @@ function heldBy(answers: readonly SubjectAnswer[]): Set<string> {
     }
   }
   return held
-}
-
-/**
- * A Player of a group where the reader is not a member loses the group's
- * view of them (standing, attributes, playstyles): never leaves the group.
- */
-function outsideView(reader: SubjectReader, row: Row<'players'>): Row<'players'> {
-  if (row.groupId === undefined || roleIn(reader, row.groupId) !== undefined) return row
-  if (own(reader, row.id) || own(reader, row.personId)) return row
-  const rest = { ...row }
-  delete rest.standing
-  delete rest.membershipId
-  delete rest.attributes
-  delete rest.playstyles
-  return rest
 }
 
 function idsOf(rows: Record<string, unknown[]>, into: Set<string>): void {
@@ -976,13 +978,15 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
 }
 
 /** The mock's reader: the actor's Players and the memberships of the old shape. */
-export function mockSubjectReader(db: Db, person: string): SubjectReader {
+export function mockSubjectReader(db: Db, person: string, at: Instant): SubjectReader {
   const players = db.rows('players').filter((row) => row.id === person || row.personId === person)
   const selves = new Set<string>([person, ...players.map((row) => row.id)])
   return subjectReader(
     person,
     players,
     db.rows('memberships').filter((row) => selves.has(row.playerId)),
+    { members: visibleMembershipsOf(db), links: db.rows('players') },
+    at,
   )
 }
 

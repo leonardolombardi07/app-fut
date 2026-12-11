@@ -3069,8 +3069,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, input.groupId, 'session.manage')
     refuseTakenId(ctx, 'sessions', input.sessionId)
     refuseIdThatIsAnAddress(ctx, input.sessionId)
-    const { sessionId, courtId, places: asked, endsAt, durationMinutes: asDuration, ...session } =
-      input
+    const {
+      sessionId,
+      courtId,
+      places: asked,
+      endsAt,
+      durationMinutes: asDuration,
+      ...session
+    } = input
     checkPlace(ctx, input.venueId, courtId)
     /* The previous release says how long with an end: stored as the duration. */
     const fromEnd = endsAt === undefined ? undefined : minutesBetween(input.startsAt, endsAt)
@@ -6973,7 +6979,7 @@ export function createMockBackend(options: {
       if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
       const answer = await answerSubjects(
         mockSubjectSource(db, log),
-        mockSubjectReader(db, actor),
+        mockSubjectReader(db, actor, Instant.parse(options.now().toISOString())),
         request.data,
       )
       return { status: 200, body: answer }
@@ -6987,7 +6993,7 @@ export function createMockBackend(options: {
       if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
       const page = await answerHistoryPage(
         mockSubjectSource(db, log),
-        mockSubjectReader(db, actor),
+        mockSubjectReader(db, actor, Instant.parse(options.now().toISOString())),
         resource,
         query.subject,
         query.before,
@@ -7035,7 +7041,7 @@ export function createMockBackend(options: {
       const actor = actorFrom(db, actorId)
       if (actor !== undefined && written.size > 0) {
         const source = mockSubjectSource(db, log)
-        const reader = mockSubjectReader(db, actor)
+        const reader = mockSubjectReader(db, actor, Instant.parse(options.now().toISOString()))
         for (const [index, outcome] of outcomes.entries()) {
           const rows = written.get(index)
           if (outcome.outcome === 'applied' && rows !== undefined) {

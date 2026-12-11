@@ -1,6 +1,9 @@
 import {
+  Instant,
   historyOrder,
+  membershipOfPlayer,
   subjectContent,
+  type MemberFact,
   type ResourceName,
   type Row,
   type SubjectKey,
@@ -301,9 +304,16 @@ function sqlSource(
 
 /**
  * The reader from Postgres: their Person (or the player of the old shape
- * they are), the Players linked to them and the memberships of the old shape.
+ * they are), the Players linked to them and the memberships of the old shape;
+ * and for the read rules, the standing members of their live groups, in both
+ * shapes (as `visibleMembershipsOf`), with those Players' links to a Person.
  */
-async function readerFrom(tx: Queryable, actor: string): Promise<SubjectReader> {
+async function readerFrom(
+  tx: Queryable,
+  actor: string,
+  hidden: Hidden,
+  at: Instant,
+): Promise<SubjectReader> {
   const players = bodies(
     await tx.query(
       `SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)`,
@@ -316,7 +326,39 @@ async function readerFrom(tx: Queryable, actor: string): Promise<SubjectReader> 
       `{${selves.map((self) => JSON.stringify(self)).join(',')}}`,
     ]),
   ) as Row<'memberships'>[]
-  return subjectReader(actor, players, memberships)
+  const groups = new Set<string>()
+  for (const group of [
+    ...players.map((player) => player.groupId),
+    ...memberships.map((membership) => membership.groupId),
+  ]) {
+    if (group !== undefined && !hidden.groups.has(group)) groups.add(group)
+  }
+  const ofGroups = `{${[...groups].map((group) => JSON.stringify(group)).join(',')}}`
+  const groupPlayers = bodies(
+    await tx.query('SELECT body FROM players WHERE NOT gone AND group_id = ANY($1::text[])', [
+      ofGroups,
+    ]),
+  ) as Row<'players'>[]
+  const groupMemberships = bodies(
+    await tx.query('SELECT body FROM memberships WHERE NOT gone AND group_id = ANY($1::text[])', [
+      ofGroups,
+    ]),
+  ) as Row<'memberships'>[]
+  /* A membership row wins over the one a Player of P2's shape holds as its standing, as in `membershipsOf`. */
+  const held = new Set(groupMemberships.map((row) => `${row.groupId} ${row.playerId}`))
+  const members: MemberFact[] = [...groupMemberships]
+  for (const player of groupPlayers) {
+    const membership = membershipOfPlayer(player)
+    if (membership !== undefined && !held.has(`${membership.groupId} ${membership.playerId}`)) {
+      members.push(membership)
+    }
+  }
+  return subjectReader(actor, players, memberships, { members, links: groupPlayers }, at)
+}
+
+/** The moment a read is made, for what is shown as of a time. */
+function nowInstant(): Instant {
+  return Instant.parse(new Date().toISOString())
 }
 
 /** One read-only snapshot: every statement of `work` sees the store at one moment. */
@@ -343,7 +385,7 @@ export async function readSubjects(
 ): Promise<SubjectsAnswer> {
   return await snapshot(async (tx, meta) => {
     const hidden = await tombstones(tx)
-    const reader = await readerFrom(tx, actor)
+    const reader = await readerFrom(tx, actor, hidden, nowInstant())
     const answer = await answerSubjects(sqlSource(tx, meta, hidden), reader, request)
     note({
       subjects: answer.subjects.map((subject) => `${subject.key}:${subject.kind}`).join(','),
@@ -365,7 +407,7 @@ export async function wroteForActor(
   if (written.every((entries) => entries.length === 0)) return written.map(() => [])
   return await snapshot(async (tx, meta) => {
     const hidden = await tombstones(tx)
-    const reader = await readerFrom(tx, actor)
+    const reader = await readerFrom(tx, actor, hidden, nowInstant())
     const source = sqlSource(tx, meta, hidden)
     const out: Wrote[][] = []
     for (const entries of written) out.push(await wroteFor(source, reader, entries))
@@ -385,7 +427,7 @@ export async function readHistoryPage(
 ): Promise<HistoryPageAnswer> {
   return await snapshot(async (tx, meta) => {
     const hidden = await tombstones(tx)
-    const reader = await readerFrom(tx, actor)
+    const reader = await readerFrom(tx, actor, hidden, nowInstant())
     return await answerHistoryPage(
       sqlSource(tx, meta, hidden),
       reader,

@@ -1,4 +1,10 @@
-import { rowKey, type ResourceName, type SubjectAnswer, type SubjectsAnswer } from '@repo/domain'
+import {
+  PlayerCode,
+  rowKey,
+  type ResourceName,
+  type SubjectAnswer,
+  type SubjectsAnswer,
+} from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
@@ -120,6 +126,28 @@ describe('what travels', () => {
     const other =
       (await read(world, 'otherAdmin', [{ key: `core:${ids.otherGroup}` }])).named.people ?? []
     expect(keysOf('people', other)).not.toContain(people.teen)
+  })
+
+  it('travels a Person by the read rules: their code to them alone, a contact to its audience', async () => {
+    const world = harness({ subjects: true, folded: true })
+    const stored = world.db.get('people', people.member)
+    if (stored === undefined) throw new Error('fixture: no member Person')
+    world.db.put('people', {
+      ...stored,
+      code: PlayerCode.parse('MBR2CODE'),
+      contact: {
+        whatsapp: { value: '5521990000001', audience: 'groups' },
+        instagram: { value: 'bruno', audience: 'nobody' },
+      },
+    })
+    const own = (await whole(world, 'member', `me:${people.member}`)).rows.people ?? []
+    expect(own[0]).toMatchObject({ code: 'MBR2CODE', contact: { instagram: { value: 'bruno' } } })
+    const named = (await read(world, 'admin', [{ key: core }])).named.people ?? []
+    const member = named.find((row) => rowKey('people', row as never) === people.member)
+    expect(member).toBeDefined()
+    expect(member).not.toHaveProperty('code')
+    expect(member).toMatchObject({ contact: { whatsapp: { audience: 'groups' } } })
+    expect(member).not.toHaveProperty('contact.instagram')
   })
 
   it('shows the caixa as its visibility says: everything to organizers, the rest their own and the spending', async () => {
