@@ -1,0 +1,376 @@
+import { contactAsSeen } from './contact'
+import { type ResourceName } from './contract'
+import { type Group } from './group'
+import { type Instant } from './ids'
+import { defaultLedgerSettings } from './ledger'
+import { centavos } from './money'
+import { can } from './permissions'
+import { type Person } from './person'
+import { shownPhoto } from './photo'
+import { type Player } from './player'
+import { type MemberRole } from './player-standing'
+
+/*
+ * Who reads what (architecture.md section 10, "Who reads what"): four rules,
+ * and nothing is read that none of them allows.
+ *
+ * 1. A group's data is read only by its members.
+ * 2. What is about you is yours.
+ * 3. What an organizer published is read by everyone.
+ * 4. A Person's minimal card is read by any signed-in person; the full profile
+ *    only by members of a group in common.
+ *
+ * A group's assessments and records never leave the group, whatever else
+ * applies. Pure: the API gathers the facts (`apps/api/src/scope.ts`) and asks
+ * here, on every request; the named queries answer the same rules for what
+ * they serve (`@repo/mocks` `queries.ts`).
+ */
+
+/** The four rules, by number, for the decisions below and their tests. */
+export type ReadRule = 'member' | 'own' | 'published' | 'card'
+
+/** What a signed-in person may read, worked out once per request. */
+export type Reader = {
+  /** The signed-in person: their Person's id once they have one, else their player id. */
+  actor: string
+  /** The actor and each Player linked to them: a row about any of them is theirs (rule 2). */
+  selves: ReadonlySet<string>
+  /** The groups one of their Players is a member of, any role (rule 1). */
+  groups: ReadonlySet<string>
+  /** Groups where they may see `ties`. */
+  ties: ReadonlySet<string>
+  /** Groups whose roster they manage: they see that group's invitations to others. */
+  roster: ReadonlySet<string>
+  /** They manage calls somewhere: they read the posts of people free to play. */
+  calls: boolean
+  /** Groups whose board they may operate: they read a day's team drafts there. */
+  board: ReadonlySet<string>
+  /** Groups whose championships they manage: they read a championship's team drafts there. */
+  championships: ReadonlySet<string>
+  /** Groups whose caixa they manage: they read everyone's payment claims there. */
+  caixa: ReadonlySet<string>
+  /**
+   * Rule 4's group in common: every member Player of their groups, and the
+   * Person each is linked to, themselves included. A visitor Player (a hired
+   * keeper, a guest of one day) or one who left is not here, either way.
+   */
+  teammates: ReadonlySet<string>
+}
+
+/** A member Player in a group, as the reader's facts need it. */
+export type MemberFact = { groupId: string; playerId: string; role: MemberRole }
+
+/**
+ * The reader's facts from the rows that decide them: `members` holds only
+ * standing members of live groups (someone who left, or who only played a
+ * day there, is not one), `links` every Player's link to its Person.
+ */
+export function readerFrom(input: {
+  actor: string
+  selves: ReadonlySet<string>
+  members: readonly MemberFact[]
+  links: readonly { id: string; personId?: string | undefined }[]
+}): Reader {
+  const { actor, selves } = input
+  const groups = new Set<string>()
+  const ties = new Set<string>()
+  const roster = new Set<string>()
+  const board = new Set<string>()
+  const championships = new Set<string>()
+  const caixa = new Set<string>()
+  let calls = false
+  for (const member of input.members) {
+    if (!selves.has(member.playerId)) continue
+    groups.add(member.groupId)
+    if (can(member.role, 'ties.view')) ties.add(member.groupId)
+    if (can(member.role, 'roster.edit')) roster.add(member.groupId)
+    if (can(member.role, 'board.operate')) board.add(member.groupId)
+    if (can(member.role, 'competition.manage')) championships.add(member.groupId)
+    if (can(member.role, 'ledger.edit')) caixa.add(member.groupId)
+    if (can(member.role, 'call.manage')) calls = true
+  }
+  const teammates = new Set<string>(selves)
+  for (const member of input.members) {
+    if (groups.has(member.groupId)) teammates.add(member.playerId)
+  }
+  for (const link of input.links) {
+    if (link.personId !== undefined && teammates.has(link.id)) teammates.add(link.personId)
+  }
+  return { actor, selves, groups, ties, roster, calls, board, championships, caixa, teammates }
+}
+
+/** What a rule needs to know of a row beyond its own fields. */
+export type RowFacts = {
+  /** The row's stored scope (`g:`, `k:`, `s:`, `p:`, `v:`, `c:`), or null when its parent is gone. */
+  scope: string | null
+  /** The ids the rows the reader sees elsewhere name: who gets a card (rule 4). Asked at most once a request. */
+  named: () => ReadonlySet<string>
+  /** A player's shown photo, for a photo row: a card shows that one alone. */
+  shownPhotoOf: (playerId: string) => string | undefined
+  /** A group's picture, for a media file: a group's face shows that one alone. */
+  avatarOf: (groupId: string) => string | undefined
+}
+
+type Decide = (reader: Reader, row: unknown, facts: RowFacts) => boolean
+
+function fieldOf(row: unknown, name: string): string | undefined {
+  const value: unknown =
+    typeof row === 'object' && row !== null ? Reflect.get(row, name) : undefined
+  return typeof value === 'string' ? value : undefined
+}
+
+function groupOf(scope: string | null): string | undefined {
+  return scope?.startsWith('g:') === true ? scope.slice(2) : undefined
+}
+
+/** An open championship or league belongs to no group: it is published (rule 3). */
+function published(scope: string | null): boolean {
+  return scope !== null && (scope.startsWith('k:') || scope.startsWith('s:'))
+}
+
+/** Rule 1, and rule 3 for an open championship's rows. */
+function groupData(reader: Reader, _row: unknown, { scope }: RowFacts): boolean {
+  if (published(scope)) return true
+  const group = groupOf(scope)
+  return group !== undefined && reader.groups.has(group)
+}
+
+/** Rule 1 behind a permission the reader holds in that group. */
+function groupDataWith(gate: (reader: Reader) => ReadonlySet<string>): Decide {
+  return (reader, _row, { scope }) => {
+    const group = groupOf(scope)
+    return group !== undefined && gate(reader).has(group)
+  }
+}
+
+/** Rule 3: the venue directory and its agenda are every signed-in person's. */
+function directory(): boolean {
+  return true
+}
+
+/** Rule 2. */
+function own(reader: Reader, row: unknown, field: string): boolean {
+  const id = fieldOf(row, field)
+  return id !== undefined && reader.selves.has(id)
+}
+
+/**
+ * Whether a Player or Person row is read at all: in full (`fullView`) or as
+ * a card, when a row the reader sees names them (rule 4: a card to anyone
+ * signed in, but a list holds only those it has a reason to).
+ */
+function personRow(reader: Reader, row: unknown, facts: RowFacts): boolean {
+  const id = fieldOf(row, 'id')
+  if (id === undefined) return false
+  return fullView(reader, row) || facts.named().has(id)
+}
+
+/**
+ * Who reads each resource. A resource with no entry here does not compile;
+ * a name that is not a resource reads nothing (`seesRow`).
+ */
+const access: Record<ResourceName, Decide> = {
+  /* Rule 4 (rule 1 for a Player of their group, rule 2 for their own). */
+  players: personRow,
+  people: personRow,
+  /* A group's row is its members'; a group named where they look shows its face (`groupAsRead`). */
+  groups: (reader, row, facts) => {
+    const id = fieldOf(row, 'id')
+    return id !== undefined && (reader.groups.has(id) || facts.named().has(id))
+  },
+  /* A face's picture comes with it: whoever reads a card reads its shown photo. */
+  photos: (reader, row, facts) => {
+    const playerId = fieldOf(row, 'playerId')
+    if (playerId === undefined) return false
+    if (reader.teammates.has(playerId) || reader.selves.has(playerId)) return true
+    return facts.named().has(playerId) && facts.shownPhotoOf(playerId) === fieldOf(row, 'id')
+  },
+  /* Rule 2, and a post to the organizers who hire (rule 3, to `call.manage` somewhere). */
+  availabilities: (reader, row) => reader.calls || own(reader, row, 'playerId'),
+  /* Rule 2, and rule 1 for who manages the roster. */
+  groupInvitations: (reader, row) =>
+    own(reader, row, 'playerId') || reader.roster.has(fieldOf(row, 'groupId') ?? ''),
+  /* Rule 2, and rule 1 for who manages the caixa. */
+  paymentClaims: (reader, row) =>
+    own(reader, row, 'playerId') || reader.caixa.has(fieldOf(row, 'groupId') ?? ''),
+  /* A venue's pictures are the directory's (rule 3); a group's file is its members' (rule 1). */
+  mediaFiles: (reader, row, facts) => {
+    const owner: unknown =
+      typeof row === 'object' && row !== null ? Reflect.get(row, 'owner') : undefined
+    const group = fieldOf(owner, 'groupId')
+    if (group === undefined) return true
+    if (groupData(reader, row, facts)) return true
+    return facts.named().has(group) && facts.avatarOf(group) === fieldOf(row, 'id')
+  },
+  venues: directory,
+  venueChanges: directory,
+  clubs: directory,
+  venueMedia: directory,
+  /* The agenda shows who holds a court (rule 3); a booking's price and note are left to C20.7's field rules. */
+  bookings: directory,
+  ties: groupDataWith((reader) => reader.ties),
+  /* A draft is read only by who may make it: a day's by the board's operators, a championship's by its managers. */
+  teamDrafts: (reader, row, facts) => {
+    const context: unknown =
+      typeof row === 'object' && row !== null ? Reflect.get(row, 'context') : undefined
+    const gate = fieldOf(context, 'kind') === 'competition' ? reader.championships : reader.board
+    return groupDataWith(() => gate)(reader, row, facts)
+  },
+  /*
+   * A call is its group's: every applicant's id is on it. Whoever answers one
+   * from outside reads it by query, with their own answer alone (rule 2).
+   */
+  openCalls: groupData,
+  memberships: groupData,
+  attributeChanges: groupData,
+  invites: groupData,
+  sessions: groupData,
+  attendances: groupData,
+  teams: groupData,
+  nextMatches: groupData,
+  tallies: groupData,
+  matches: groupData,
+  matchEvents: groupData,
+  ledger: groupData,
+  attachments: groupData,
+  media: groupData,
+  mediaNotes: groupData,
+  pools: groupData,
+  competitions: groupData,
+  rulings: groupData,
+  competitionLog: groupData,
+  noticesSeen: groupData,
+  series: groupData,
+  polls: groupData,
+  competitionPolls: groupData,
+  vouches: groupData,
+  reviews: groupData,
+  overrides: groupData,
+}
+
+function isResourceName(name: string): name is ResourceName {
+  return Object.hasOwn(access, name)
+}
+
+/** Whether the reader sees a row of `resource`. Anything no rule allows is denied. */
+export function seesRow(reader: Reader, resource: string, row: unknown, facts: RowFacts): boolean {
+  if (!isResourceName(resource)) return false
+  return access[resource](reader, row, facts)
+}
+
+/**
+ * Whether the reader reads a Player or Person whole: it is them (rule 2), a
+ * member of a group they are in (rule 4), or a Player of their group that no
+ * Person stands behind (the group's own record, rule 1). A Player of another
+ * group is that group's record, read whole only there, even by someone who
+ * shares another group with its person; a linked Player who only played a
+ * day in their group, or left it, opens no profile (`groupView`).
+ */
+function fullView(reader: Reader, row: unknown): boolean {
+  const id = fieldOf(row, 'id')
+  if (id === undefined) return false
+  const person = fieldOf(row, 'personId')
+  if (reader.selves.has(id) || (person !== undefined && reader.selves.has(person))) return true
+  const group = fieldOf(row, 'groupId')
+  if (group === undefined) return reader.teammates.has(id)
+  return reader.groups.has(group) && (person === undefined || reader.teammates.has(id))
+}
+
+/**
+ * A linked Player of the reader's group who is not a member there (a hired
+ * keeper, someone who left): the group still reads its own view of them,
+ * never the person's profile.
+ */
+function groupView(reader: Reader, row: Player): boolean {
+  return row.groupId !== undefined && reader.groups.has(row.groupId)
+}
+
+/** Whether the row is the reader's own. */
+function isSelf(reader: Reader, row: { id: string; personId?: string | undefined }): boolean {
+  return reader.selves.has(row.id) || (row.personId !== undefined && reader.selves.has(row.personId))
+}
+
+/**
+ * What a full profile shows to someone else (rule 4): every field but what is
+ * the person's alone, `adultFrom` (a birthday) and their code, and each
+ * contact channel only to its audience (they share a group: `groups`).
+ */
+function othersView<Row extends Player | Person>(row: Row, at: Instant): Row {
+  const rest = { ...row }
+  delete rest.adultFrom
+  delete rest.code
+  const contact = contactAsSeen(row, 'groups', at)
+  if (contact === undefined) delete rest.contact
+  else rest.contact = contact
+  return rest
+}
+
+/**
+ * A Player as the reader gets it: their own whole; one they read whole
+ * (`fullView`) as others see it; anyone else as a minimal card: names and the
+ * shown photo, the account and age withheld, and to the Player's own group
+ * its view of them besides.
+ */
+export function playerAsRead(reader: Reader, row: Player, at: Instant): Player {
+  if (isSelf(reader, row)) return row
+  if (fullView(reader, row)) return othersView(row, at)
+  const photo = shownPhoto(row, at)
+  const card: Player = {
+    id: row.id,
+    firstName: row.firstName,
+    ...(row.lastName === undefined ? {} : { lastName: row.lastName }),
+    ...(row.nickname === undefined ? {} : { nickname: row.nickname }),
+    ...(photo === undefined ? {} : { photo }),
+    ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
+    account: { kind: 'withheld' },
+    ageBand: 'withheld',
+  }
+  if (!groupView(reader, row)) return card
+  return {
+    ...card,
+    ...(row.standing === undefined ? {} : { standing: row.standing }),
+    ...(row.membershipId === undefined ? {} : { membershipId: row.membershipId }),
+    ...(row.attributes === undefined ? {} : { attributes: row.attributes }),
+    ...(row.playstyles === undefined ? {} : { playstyles: row.playstyles }),
+  }
+}
+
+/** A Person as the reader gets it, by the same rules. A card tells nothing of a verification. */
+export function personAsRead(reader: Reader, row: Person, at: Instant): Person {
+  if (reader.selves.has(row.id)) return row
+  if (reader.teammates.has(row.id)) return othersView(row, at)
+  const photo = shownPhoto(row, at)
+  return {
+    id: row.id,
+    firstName: row.firstName,
+    ...(row.lastName === undefined ? {} : { lastName: row.lastName }),
+    ...(row.nickname === undefined ? {} : { nickname: row.nickname }),
+    ...(photo === undefined ? {} : { photo }),
+    ageBand: 'withheld',
+    identityVerified: false,
+  }
+}
+
+/**
+ * A group as the reader gets it: whole to its members; to anyone else its
+ * face (name, short name, icon, picture, colour), what an invitation or a
+ * championship shows of it. Fees, usual days, the entry policy and the
+ * caixa's settings are the group's (rule 1) and read as empty.
+ */
+export function groupAsRead(reader: Reader, row: Group): Group {
+  if (reader.groups.has(row.id)) return row
+  return {
+    id: row.id,
+    name: row.name,
+    ...(row.shortName === undefined ? {} : { shortName: row.shortName }),
+    ...(row.icon === undefined ? {} : { icon: row.icon }),
+    ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
+    ...(row.colour === undefined ? {} : { colour: row.colour }),
+    slots: [],
+    monthlyFee: centavos(0),
+    dropInFee: centavos(0),
+    entryPolicy: { kind: 'open' },
+    ledger: defaultLedgerSettings,
+    createdAt: row.createdAt,
+  }
+}

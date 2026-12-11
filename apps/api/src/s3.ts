@@ -31,7 +31,7 @@ export type S3Place = {
 /**
  * The file store, when the environment names one: the bucket and a key that
  * may use it. Unset, files stay in Postgres as before (local, previews).
- * Read per request, like `READ_SCOPE`.
+ * Read per request.
  */
 export function s3Place(): S3Place | undefined {
   const bucket = process.env.FILES_S3_BUCKET ?? ''
