@@ -3,6 +3,7 @@ import {
   Instant,
   MatchEvent,
   PlayerCode,
+  Ruling,
   channelsOfSubject,
   cupsHead,
   placementOf,
@@ -515,6 +516,25 @@ describe('named queries by subject', () => {
     world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
     expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(200)
   })
+  it("moves no held history answer while a finished day's poll takes votes", async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-c', courtEntryId: 'court-c' },
+      'admin',
+    )
+    const held = (await bySubject(world, 'member', 'groupForm', null, { groupId: ids.group })).etag
+    expect(held).toBeDefined()
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-c', ranking: [people.monthly] },
+      'member',
+    )
+    const again = await bySubject(world, 'member', 'groupForm', held ?? null, {
+      groupId: ids.group,
+    })
+    expect(again.status).toBe(304)
+  })
 })
 
 describe("the caixa's views", () => {
@@ -758,6 +778,16 @@ describe("a group's championships, counted by its cups head", () => {
     const placed = placementOf('matchEvents', goal, lookup)
     expect(placed.in).toEqual(['cup:cup-group'])
     expect(placed.moves).toEqual([cups])
+    /* A ruling changes the table: it moves the head too. */
+    const ruling = Ruling.parse({
+      id: 'r-cup',
+      competitionId: 'cup-group',
+      at: '2026-06-02T12:00:00.000Z',
+      by: people.admin,
+      reason: 'WO',
+      body: { kind: 'void', targetId: 'r-none' },
+    })
+    expect(placementOf('rulings', ruling, lookup).moves).toEqual([cups])
   })
 
   it('is no subject: not opened, not signalled', async () => {
