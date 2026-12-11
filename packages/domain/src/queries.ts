@@ -699,6 +699,58 @@ export const queries = {
     }),
   }),
 
+  groupFacts: query({
+    forPages: true,
+    /* Finished days are the history's; championships and their games and rulings, the cups head; who may ask, the core. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 1,
+    days: true,
+    description:
+      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+    input: z.object({
+      groupId: GroupId,
+      /** The latest finished days, newest first. */
+      limit: z.number().int().min(1).max(100).default(8),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      days: z.array(
+        z.object({
+          session: Session,
+          /** Confirmed and not marked absent: who played. */
+          players: z.array(PlayerId),
+          confirmed: z.number().int(),
+          matches: z.number().int(),
+          goals: z.number().int(),
+          scorers: z.array(
+            z.object({ playerId: PlayerId, goals: z.number().int(), assists: z.number().int() }),
+          ),
+          detail: z.enum(['none', 'total', 'scorers', 'matches', 'full']),
+          /** The clear winner of the day's closed best-player poll. */
+          mvp: PlayerId.optional(),
+        }),
+      ),
+      championships: z.array(
+        z.object({
+          competitionId: CompetitionId,
+          games: z.number().int(),
+          played: z.number().int(),
+          live: z.boolean(),
+          span: z.object({ from: z.string(), to: z.string() }).optional(),
+          last: z.string().optional(),
+          /** Every dated game on the schedule, earliest first: the device picks the next. */
+          scheduled: z.array(z.string()),
+          goals: z.number().int().optional(),
+          champion: TeamId.optional(),
+        }),
+      ),
+    }),
+  }),
+
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],

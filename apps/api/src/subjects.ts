@@ -625,6 +625,30 @@ async function hiredDaysOf(
   return hiredDays({ selves, calls, groups })
 }
 
+/** The most subjects one poll names; past it the device asks "since" for all it holds. */
+export const movedLimit = 1000
+
+/**
+ * The subjects (and heads) whose version moved after `since` up to `head`,
+ * at their versions now (section 7, the poll). Versions commit in order, so
+ * nothing at or below `head` commits after this read. Undefined when more
+ * than `movedLimit` moved: anything held may have moved. The rows engine
+ * keeps no versions and answers none.
+ */
+export async function movedBetween(
+  since: number,
+  head: number,
+): Promise<{ subject: string; version: number }[] | undefined> {
+  const found = await database().query(
+    `SELECT subject, version FROM subject_heads
+     WHERE version > $1::bigint AND version <= $2::bigint
+     ORDER BY version LIMIT $3`,
+    [since, head, movedLimit + 1],
+  )
+  if (found.length > movedLimit) return undefined
+  return found.map((row) => ({ subject: text(row, 'subject'), version: whole(row, 'version') }))
+}
+
 /** The moment a read is made, for what is shown as of a time. */
 function nowInstant(): Instant {
   return Instant.parse(new Date().toISOString())
