@@ -303,7 +303,18 @@ export function StepBlocks({
       data-testid="step-blocks"
     >
       <Block
-        title={<FormattedMessage id={undecided ? 'nextStep.stays.draw' : 'nextStep.stays.ask'} />}
+        title={
+          <FormattedMessage
+            id={
+              undecided
+                ? 'nextStep.stays.draw'
+                : /* Before the first match nobody stays: the question is who plays. */
+                  matchUp.last === undefined
+                  ? 'nextStep.stays.first'
+                  : 'nextStep.stays.ask'
+            }
+          />
+        }
         testId="step-stays"
         className="@3xl:col-span-2 @6xl:col-span-4"
         aside={

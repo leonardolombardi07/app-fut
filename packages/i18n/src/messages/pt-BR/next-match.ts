@@ -3,7 +3,7 @@
  * panel, its strip and the picker of who fills a place.
  *
  * One area for the whole feature. Ids added by other screens of it go at the
- * end, each group under its own comment, with its own prefix (`nextRow.`,
+ * end, each group under its own comment, with its own prefix (`nextStep.`,
  * `dayStrip.`, `dayLine.`).
  */
 export const nextMatch = {
@@ -28,7 +28,6 @@ export const nextMatch = {
   'nextMatch.hint.draw': 'Empate: quem fica?',
   'nextMatch.reinforcement': 'reforço',
   'nextMatch.count': '{have}/{size}',
-  'nextMatch.short': '{count, plural, one {falta #} other {faltam #}}',
   'nextMatch.place': 'Vaga',
   'nextMatch.place.fill': 'Vaga no {team}: escolher quem entra',
   'nextMatch.side.change': 'Trocar o time que entra',
@@ -75,12 +74,12 @@ export const nextMatch = {
   'dayLine.story.left': '{count, plural, one {Saiu} other {Saíram}} {names}',
   'dayLine.story.none': 'Sem escalação registrada',
   'dayLine.tv.next': 'Próxima',
-  /* Dia do jogo during a match: the "Próxima" row and the viewer's own turn. */
-  'nextRow.open': 'Preparar a próxima partida',
-  'nextRow.see': 'Ver a próxima partida',
+  /* The next-match step and its card, during a match as after it. */
   'nextStep.open': 'Quem sai, quem entra',
+  'nextStep.open.first': 'Times e posições',
   'nextStep.open.leaves': '{count, plural, one {Escolher quem sai} other {Escolher os # que saem}}',
   'nextStep.stays.ask': 'Quem fica?',
+  'nextStep.stays.first': 'Quem joga?',
   'nextStep.stays.draw': 'Empate. Quem fica?',
   'nextStep.leaves.ask': 'Quem sai?',
   'nextStep.enters.ask': 'Quem entra?',
@@ -130,7 +129,6 @@ export const nextMatch = {
   'nextMatch.leaves.again': 'Sortear de novo',
   'nextMatch.team.count': '{team} ({count})',
   'nextMatch.fromTeam': 'do {team}',
-  'nextMatch.start.leaves': 'Escolha quem sai ({count})',
   'nextMatch.start.stays': 'Empate: quem fica?',
   'nextMatch.draw.coin': 'Sortear',
   'nextMatch.keeper.none': 'Sem goleiro',

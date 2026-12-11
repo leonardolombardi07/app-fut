@@ -15,6 +15,6 @@ export function StartLabel({
     return <FormattedMessage id="nextMatch.start.stays" />
   }
   const owed = needs.reduce((sum, need) => sum + (need.kind === 'leaves' ? need.count : 0), 0)
-  if (owed > 0) return <FormattedMessage id="nextMatch.start.leaves" values={{ count: owed }} />
+  if (owed > 0) return <FormattedMessage id="nextStep.open.leaves" values={{ count: owed }} />
   return <FormattedMessage id={start} />
 }

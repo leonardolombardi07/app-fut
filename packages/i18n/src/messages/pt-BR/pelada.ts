@@ -466,7 +466,6 @@ export const pelada = {
   'next.adjust': 'Ajustar escalação',
   'next.adjust.done': 'Pronto',
 
-  'play.assist.title': 'Assistência',
   'play.assist.none': 'Sem assistência',
   'play.assist.screen': 'Quem deu a assistência?',
   'play.assist.screen.of': 'Gol de {name} ({team})',
