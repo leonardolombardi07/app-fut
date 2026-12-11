@@ -591,7 +591,7 @@ Everything live goes through one function on the device, `heard(subject, version
 Two things listen:
 
 - **A held subject** below `version` asks "since" (gathered: signals within 60 ms are one `POST /subjects`).
-- **A named answer** whose query reads `S` is asked again with `If-None-Match`. Which subjects a query reads is computed on the device from `queries[name].reads(input, reader)` in `@repo/domain`, the same function the API uses for the `ETag`. A `304` keeps the answer as it is: no parse, no render.
+- **A named answer** whose query reads `S` is asked again with `If-None-Match`. Which subjects an answer was read from comes with it: beside the `ETag`, `x-reads` names them (the same keys the API tags), so the device needs neither the query's schemas nor its `reads`; past 2 KB (a reader in very many groups) it says `*`, and the answer is asked again on any move. A `304` keeps the answer as it is: no parse, no render.
 
 **The cups head is signalled.** Today it moves with a group's championship writes but is never in `wrote`, so never signalled, and a `groupStats` or `groupFacts` answer would stay stale after a cup game. It becomes a signalled version on the group channel (not a subject: nothing holds it; `Signal.subject` accepts the head's key). Same for any later head.
 
@@ -609,7 +609,7 @@ Small first, each its own batch with `pnpm check` and a proof that needs no AWS:
 |---|---|---|---|---|
 | 1 | The poll's `moved`, cut per reader; the cups head signalled | `@repo/domain` (`Signal`, the feed's wire), `@repo/mocks`, `apps/api` (`changesSince`, the write's signals), a migration file (index) | Suite: who hears which subject (the token's rule, one test per persona); PGlite: mock and API alike | Nothing |
 | 2 | The live channel: `heard`, its sources (the poll by subject; the vendor port with `none` and the prototype's `BroadcastChannel`; `wrote`), origin, gathering, the pace rule | `apps/web/src/lib/data/live.ts` (new) | The prototype in two tabs; `pnpm local` with two browsers | 1 |
-| 3 | Named answers by subject: the `ETag` kept and sent, re-asked by `reads`, `304` kept | `apps/web/src/lib/data/named-queries.ts` (C22.5's: agreed first) | The network panel: a goal re-asks nothing of `groupStats`; a cup game re-asks it; a `304` renders nothing | 2 |
+| 3 | Named answers by subject: the `ETag` kept and sent, re-asked by what `x-reads` names, `304` kept (the header: done 2026-12-11) | `apps/web/src/lib/data/named-queries.ts` (C22.5's: agreed first) | The network panel: a goal re-asks nothing of `groupStats`; a cup game re-asks it; a `304` renders nothing | 2 |
 | 4 | The subject store and adapter on TanStack DB rc.1.8 (pinned, H5); readiness per subject (`useReady('day', id)`); the leader tab runs it (H2) | `apps/web/src/lib/data/subjects/` (new), a `/dev` route | The stage A proof's checks again, on the real API and the mock | The rc.1.8 bump (an install: the lockfile is shared) |
 | 5 | The outbox: optimistic transactions, the batch (H3), `wrote` applied (H4), forwarding to the leader (H1), a refusal undoing itself | same | Five taps with a refusal, two devices, a restart, two tabs | 4 |
 | 6 | Device storage per account (OPFS SQLite), cleared on sign-out and on a lost membership | same | Restore before any request; sign-out leaves nothing | 4 |

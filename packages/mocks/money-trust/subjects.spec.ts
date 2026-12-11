@@ -1,3 +1,4 @@
+import { readsOf, readsValue } from '@repo/domain/wire'
 import {
   Attendance,
   Instant,
@@ -468,7 +469,7 @@ describe('named queries by subject', () => {
   it('tells a device that holds the answer so, until something it is made of moves', async () => {
     const world = harness({ subjects: true, folded: true })
     const first = tagOf(await money(world, 'admin'))
-    expect(await money(world, 'admin', first)).toEqual({ status: 304, etag: first })
+    expect(await money(world, 'admin', first)).toMatchObject({ status: 304, etag: first })
     /* Another reader holds another answer: never theirs. */
     const member = tagOf(await money(world, 'member'))
     expect(member).not.toBe(first)
@@ -718,6 +719,24 @@ describe('named queries by subject', () => {
       groupId: ids.group,
     })
     expect(again.status).toBe(304)
+  })
+
+  it('names what an answer read, so a device asks again when it moves', async () => {
+    const world = harness({ subjects: true })
+    const answered = await bySubject(world, 'member', 'groupStats')
+    expect(answered.reads).toEqual([core, history, cupsHead(ids.group)])
+    const held = answered.etag ?? null
+    const again = await bySubject(world, 'member', 'groupStats', held)
+    expect(again.status).toBe(304)
+    expect(again.reads).toEqual(answered.reads)
+    /* An outsider is refused: nothing is named. */
+    expect((await bySubject(world, 'outsider', 'groupStats')).reads).toBeUndefined()
+    /* A reader in very many groups is told to ask again on any move. */
+    const many = Array.from({ length: 200 }, (_, index) => `core:group-${String(index)}`)
+    expect(readsValue(many)).toBe('*')
+    expect(readsOf(readsValue(many))).toBe('everything')
+    expect(readsOf(readsValue([core, history]))).toEqual([core, history])
+    expect(readsOf(null)).toBeUndefined()
   })
 })
 
