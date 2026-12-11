@@ -1,4 +1,5 @@
 import {
+  Attendance,
   PlayerCode,
   rowKey,
   type ResourceName,
@@ -100,6 +101,34 @@ describe('opening a subject', () => {
     }
     const unknown = await read(world, 'member', [{ key: 'core:no-such-group' }])
     expect(unknown.subjects).toEqual([{ kind: 'missing', key: 'core:no-such-group' }])
+  })
+
+  it('opens a day to an outsider who plays it, with no money of the group: the court cost reads as none', async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.db.put(
+      'attendances',
+      Attendance.parse({
+        id: 'a-outsider-live',
+        sessionId: ids.live,
+        playerId: people.outsider,
+        answer: 'in',
+        answeredAt: '2026-12-09T13:00:00.000Z',
+        present: null,
+      }),
+    )
+    const played = await whole(world, 'outsider', day)
+    expect(played.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
+      0,
+    ])
+    expect(played.rows.ledger).toBeUndefined()
+    expect(played.rows.polls).toBeUndefined()
+    const member = await whole(world, 'member', day)
+    expect(member.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
+      12000,
+    ])
+    /* Another outsider, who does not play it, is told nothing of it. */
+    const other = await read(world, 'otherAdmin', [{ key: day }])
+    expect(other.subjects).toEqual([{ kind: 'missing', key: day }])
   })
 
   it("answers someone's own subject to them alone", async () => {

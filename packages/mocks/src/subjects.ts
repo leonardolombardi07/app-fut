@@ -14,6 +14,7 @@ import {
   playerAsRead,
   readerFrom,
   rowKey,
+  sessionAsRead,
   stableHash,
   subjectContent,
   subjectKey,
@@ -223,6 +224,10 @@ function cut(
   }
   if (resource === 'groups') {
     return (rows as Row<'groups'>[]).map((row) => groupAsRead(reader.rules, row))
+  }
+  /* What the court cost is is the group's money: an outsider playing the day reads it as none. */
+  if (resource === 'sessions') {
+    return (rows as Row<'sessions'>[]).map((row) => sessionAsRead(reader.rules, row))
   }
   if (resource === 'groupInvitations') {
     return kind === 'me' || allowed('roster.edit')

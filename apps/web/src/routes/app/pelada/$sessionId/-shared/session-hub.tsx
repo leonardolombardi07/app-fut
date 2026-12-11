@@ -99,7 +99,7 @@ const tabs = [
 /**
  * The day's numbers are about what everyone on the pitch did, so whoever
  * played sees them under Jogadores (without the group's attribute table);
- * the caixa is the group's money, for its people only. A keeper hired from
+ * the caixa is the group's money, for its people only. Someone hired from
  * outside sees what the read rules open to them: the day's own rows, not its
  * polls or media.
  */
@@ -107,7 +107,7 @@ const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
   member: ['overview', 'matches', 'teams', 'players', 'recap', 'media', 'ledger'],
   keeper: ['overview', 'matches', 'teams', 'players'],
   hired: [],
-  participant: ['overview', 'matches', 'teams', 'players', 'recap', 'media'],
+  participant: ['overview', 'matches', 'teams', 'players'],
   visitor: ['overview', 'recap'],
 }
 

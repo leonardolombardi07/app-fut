@@ -7,7 +7,7 @@ import {
   Player,
   Session,
   groupAsRead,
-  hiredKeeperDays,
+  hiredDays,
   personAsRead,
   playerAsRead,
   readerFrom,
@@ -299,7 +299,7 @@ describe('minors, through isMinorOn', () => {
   })
 })
 
-describe('a keeper hired from outside: the day the group opens to them (KeeperView)', () => {
+describe('someone hired from outside: the day they play is theirs (rule 2, KeeperView)', () => {
   const day = 's-quinta-1'
   const otherDay = 's-quinta-2'
   function keeperCall(
@@ -327,7 +327,7 @@ describe('a keeper hired from outside: the day the group opens to them (KeeperVi
     selves: carlosSelves,
     members,
     links,
-    days: hiredKeeperDays({
+    days: hiredDays({
       selves: carlosSelves,
       calls: [keeperCall('accepted')],
       groups: opened,
@@ -337,38 +337,62 @@ describe('a keeper hired from outside: the day the group opens to them (KeeperVi
     return facts(`g:${quinta}`, { session })
   }
 
-  it('opens nothing by default, nor for a hire not yet accepted, nor for a player hired', () => {
+  it('opens a keeper nothing by default, nor anyone a hire not yet accepted', () => {
     const accepted = [keeperCall('accepted')]
+    expect(hiredDays({ selves: carlosSelves, calls: accepted, groups: [{ id: quinta }] })).toEqual(
+      new Set(),
+    )
     expect(
-      hiredKeeperDays({ selves: carlosSelves, calls: accepted, groups: [{ id: quinta }] }),
-    ).toEqual(new Set())
-    expect(
-      hiredKeeperDays({
+      hiredDays({
         selves: carlosSelves,
         calls: accepted,
         groups: [{ id: quinta, keeperView: 'job' }],
       }),
     ).toEqual(new Set())
     expect(
-      hiredKeeperDays({ selves: carlosSelves, calls: [keeperCall('pending')], groups: opened }),
+      hiredDays({ selves: carlosSelves, calls: [keeperCall('pending')], groups: opened }),
     ).toEqual(new Set())
     expect(
-      hiredKeeperDays({
+      hiredDays({
         selves: carlosSelves,
-        calls: [keeperCall('accepted', 'outfield')],
-        groups: opened,
+        calls: [keeperCall('pending', 'outfield')],
+        groups: [{ id: quinta }],
       }),
     ).toEqual(new Set())
     /* Someone else's hire opens nothing to Bruno. */
-    expect(
-      hiredKeeperDays({ selves: new Set(['bruno']), calls: accepted, groups: opened }),
-    ).toEqual(new Set())
+    expect(hiredDays({ selves: new Set(['bruno']), calls: accepted, groups: opened })).toEqual(
+      new Set(),
+    )
     expect(seesRow(as.carlos, 'sessions', { id: day, groupId: quinta }, dayRow(day))).toBe(false)
+  })
+
+  it('opens a player hired for an outfield spot their day always, with no switch', () => {
+    for (const groups of [[{ id: quinta }], [{ id: quinta, keeperView: 'job' as const }], opened]) {
+      expect(
+        hiredDays({ selves: carlosSelves, calls: [keeperCall('accepted', 'outfield')], groups }),
+      ).toEqual(new Set([day]))
+    }
+    /* Hired for one day, not the group's others. */
+    const player = readerFrom({
+      actor: 'carlos',
+      selves: carlosSelves,
+      members,
+      links,
+      days: hiredDays({
+        selves: carlosSelves,
+        calls: [keeperCall('accepted', 'outfield')],
+        groups: [{ id: quinta }],
+      }),
+    })
+    expect(seesRow(player, 'matches', { id: 'm' }, dayRow(day))).toBe(true)
+    expect(seesRow(player, 'matches', { id: 'm' }, dayRow(otherDay))).toBe(false)
+    expect(seesRow(player, 'ledger', { id: 'l' }, dayRow(day))).toBe(false)
+    expect(seesRow(player, 'polls', { id: 'p' }, dayRow(day))).toBe(false)
   })
 
   it('opens that day own rows when the group opens them: the day, its matches, teams and answers', () => {
     expect(
-      hiredKeeperDays({ selves: carlosSelves, calls: [keeperCall('accepted')], groups: opened }),
+      hiredDays({ selves: carlosSelves, calls: [keeperCall('accepted')], groups: opened }),
     ).toEqual(new Set([day]))
     for (const resource of [
       'sessions',
