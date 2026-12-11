@@ -51,9 +51,19 @@ async function timed(statement: string, run: () => Promise<Row[]>): Promise<Row[
 }
 
 export type Database = Queryable & {
-  /** Everything `work` runs commits together, or not at all when it throws. */
-  transaction: <Result>(work: (tx: Queryable) => Promise<Result>) => Promise<Result>
+  /**
+   * Everything `work` runs commits together, or not at all when it throws.
+   * `snapshot`: every statement sees the store at one moment, and none may
+   * write; set as the transaction begins, so it costs no round trip of its own.
+   */
+  transaction: <Result>(
+    work: (tx: Queryable) => Promise<Result>,
+    mode?: 'snapshot',
+  ) => Promise<Result>
 }
+
+/** How a read-only snapshot begins (`BEGIN` options, or `SET TRANSACTION` as its first statement). */
+export const snapshotMode = 'ISOLATION LEVEL REPEATABLE READ, READ ONLY'
 
 /** Raised when the server was started without what it needs to store data. */
 export class NotConfigured extends Error {
@@ -85,12 +95,13 @@ function open(url: string): Database {
     async query(text, params = []) {
       return await timed(text, () => sql.unsafe<Row[]>(text, [...params]))
     },
-    async transaction(work) {
+    async transaction(work, mode) {
       /* The driver's own type unwraps arrays of queries; `work` returns a plain value. */
       let result: { value: Awaited<ReturnType<typeof work>> } | undefined
       const asked = performance.now()
       /* Bound, so the request's context reaches the statements even when the driver queues the callback. */
       await sql.begin(
+        mode === 'snapshot' ? snapshotMode : '',
         AsyncLocalStorage.bind(async (tx: postgres.TransactionSql) => {
           notePoolWait(performance.now() - asked)
           result = {
@@ -134,14 +145,16 @@ function openLocal(folder: string): Database {
       const local = await opening
       return await timed(text, async () => (await local.query<Row>(text, [...params])).rows)
     },
-    async transaction(work) {
+    async transaction(work, mode) {
       const local = await opening
       const asked = performance.now()
       /* One connection: a query made outside while this runs waits for it to end. */
       return await local.transaction(
-        AsyncLocalStorage.bind((tx: Pglite.Transaction) => {
+        AsyncLocalStorage.bind(async (tx: Pglite.Transaction) => {
           notePoolWait(performance.now() - asked)
-          return work({
+          /* PGlite begins with no options: in process, a statement costs no round trip. */
+          if (mode === 'snapshot') await tx.query(`SET TRANSACTION ${snapshotMode}`)
+          return await work({
             async query(text, params = []) {
               return await timed(text, async () => (await tx.query<Row>(text, [...params])).rows)
             },

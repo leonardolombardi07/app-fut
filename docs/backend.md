@@ -520,8 +520,13 @@ and 14), built and answering, used by no screen yet.
 
 - **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
   (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
-  each run in one `REPEATABLE READ, READ ONLY` transaction, one indexed query per resource of a
-  subject. They answer only on the typed engine (`503` otherwise).
+  each run in one `REPEATABLE READ, READ ONLY` transaction (set with `BEGIN`). A round trip to
+  the database costs more than any of these queries, so each step is one statement for every
+  subject asked (their rows in one `UNION ALL` of indexed queries, their logs in one, the rows
+  a "since" names in one): a request costs about ten statements whatever it asks. They answer
+  only on the typed engine (`503` otherwise).
+- **A write adds no round trip after the head.** The change row, the heads and the log go in
+  one statement, so what holds every other write of the store is as long as before stage B.
 - **The same code decides in the mock and the API.** Which rows a subject holds, who may open
   it, which rows and fields travel, the `access` digest and what is named live in `@repo/mocks`
   `subjects.ts` over a source (the mock's memory, or the SQL snapshot in `apps/api` `subjects.ts`);

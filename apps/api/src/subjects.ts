@@ -2,6 +2,7 @@ import {
   Instant,
   historyOrder,
   membershipOfPlayer,
+  rowKey,
   subjectContent,
   type MemberFact,
   type ResourceName,
@@ -17,9 +18,10 @@ import {
   answerSubjects,
   isHidden,
   subjectReader,
-  wroteFor,
+  wroteForEach,
   type Hidden,
   type HistoryPageAnswer,
+  type SubjectChange,
   type SubjectContext,
   type SubjectReader,
   type SubjectSource,
@@ -114,25 +116,24 @@ function byContext(
 }
 
 /** The ids under a tombstone, of each kind a read hides by (`Hidden` in `@repo/mocks`). */
-async function tombstones(tx: Queryable): Promise<Hidden> {
-  const [found] = await tx.query(
-    `SELECT
-       ARRAY(SELECT key FROM groups WHERE deleted_at IS NOT NULL) AS groups,
-       ARRAY(SELECT key FROM sessions WHERE deleted_at IS NOT NULL) AS sessions,
-       ARRAY(SELECT key FROM competitions WHERE deleted_at IS NOT NULL) AS competitions,
-       ARRAY(SELECT key FROM venues WHERE deleted_at IS NOT NULL) AS venues,
-       ARRAY(SELECT key FROM team_drafts WHERE deleted_at IS NOT NULL) AS drafts`,
-  )
+const tombstoneColumns = `
+  ARRAY(SELECT key FROM groups WHERE deleted_at IS NOT NULL) AS hidden_groups,
+  ARRAY(SELECT key FROM sessions WHERE deleted_at IS NOT NULL) AS hidden_sessions,
+  ARRAY(SELECT key FROM competitions WHERE deleted_at IS NOT NULL) AS hidden_competitions,
+  ARRAY(SELECT key FROM venues WHERE deleted_at IS NOT NULL) AS hidden_venues,
+  ARRAY(SELECT key FROM team_drafts WHERE deleted_at IS NOT NULL) AS hidden_drafts`
+
+function tombstonesOf(found: Readonly<Record<string, unknown>>): Hidden {
   function set(column: string): Set<string> {
-    const value = found?.[column]
+    const value = found[column]
     return new Set(Array.isArray(value) ? value.map(String) : [])
   }
   return {
-    groups: set('groups'),
-    sessions: set('sessions'),
-    competitions: set('competitions'),
-    venues: set('venues'),
-    teamDrafts: set('drafts'),
+    groups: set('hidden_groups'),
+    sessions: set('hidden_sessions'),
+    competitions: set('hidden_competitions'),
+    venues: set('hidden_venues'),
+    teamDrafts: set('hidden_drafts'),
     matches: new Set<string>(),
     media: new Set<string>(),
   }
@@ -165,19 +166,31 @@ function visible(hidden: Hidden, resource: ResourceName, rows: readonly unknown[
   return rows.filter((row) => !isHidden(resource, row as never, hidden))
 }
 
-async function one<Name extends ResourceName>(
-  tx: Queryable,
-  resource: Name,
-  key: string,
-): Promise<Row<Name> | undefined> {
-  const [found] = await tx.query(
-    `SELECT body FROM ${table(resource)} WHERE key = $1 AND NOT gone${deletable(resource) ? ' AND deleted_at IS NULL' : ''}`,
-    [key],
-  )
-  return found?.body as Row<Name> | undefined
+function textArray(values: Iterable<string>): string {
+  return `{${[...values].map((value) => JSON.stringify(value)).join(',')}}`
 }
 
-/** Postgres as a `SubjectSource`, inside the read's snapshot. */
+/** Not deleted, for the resources a deletion hides. */
+function live(resource: ResourceName): string {
+  return deletable(resource) ? 'NOT gone AND deleted_at IS NULL' : 'NOT gone'
+}
+
+/** Rows read in one statement, tagged by `r` (and `a`, the ask they answer). */
+function tagged(found: readonly Readonly<Record<string, unknown>>[]): Map<string, unknown[]> {
+  const out = new Map<string, unknown[]>()
+  for (const row of found) {
+    const ask = typeof row.a === 'number' || typeof row.a === 'string' ? String(row.a) : ''
+    const tag = `${ask}:${text(row, 'r')}`
+    out.set(tag, [...(out.get(tag) ?? []), row.body])
+  }
+  return out
+}
+
+/**
+ * Postgres as a `SubjectSource`, inside the read's snapshot. Each method is
+ * one statement however many subjects or rows it is asked for: a round trip
+ * to the database costs more than any of these queries.
+ */
 function sqlSource(
   tx: Queryable,
   meta: { epoch: string; floor: number; seq: number },
@@ -188,7 +201,7 @@ function sqlSource(
     async heads(keys) {
       const rows = await tx.query(
         'SELECT subject, version FROM subject_heads WHERE subject = ANY($1::text[])',
-        [`{${keys.map((key) => JSON.stringify(key)).join(',')}}`],
+        [textArray(keys)],
       )
       const found = new Map<SubjectKey, number>(
         rows.map((row) => [text(row, 'subject'), whole(row, 'version')]),
@@ -196,45 +209,94 @@ function sqlSource(
       /* Below the floor the log does not reach: a device holding it reads whole. */
       return new Map(keys.map((key) => [key, Math.max(found.get(key) ?? 0, meta.floor)]))
     },
-    async context(kind, id): Promise<SubjectContext | undefined> {
-      if (kind === 'me') {
-        const person = (await one(tx, 'people', id)) ?? (await one(tx, 'players', id))
-        return person === undefined ? undefined : {}
+    async contexts(refs) {
+      const groups = new Set<string>()
+      const sessions = new Set<string>()
+      const cups = new Set<string>()
+      const people = new Set<string>()
+      for (const ref of refs) {
+        if (ref.kind === 'core' || ref.kind === 'history') groups.add(ref.id)
+        else if (ref.kind === 'day') sessions.add(ref.id)
+        else if (ref.kind === 'cup') cups.add(ref.id)
+        else people.add(ref.id)
       }
-      if (kind === 'core' || kind === 'history') {
-        const group = await one(tx, 'groups', id)
-        return group === undefined ? undefined : { group }
-      }
-      if (kind === 'day') {
-        const session = await one(tx, 'sessions', id)
-        if (session === undefined || isHidden('sessions', session, hidden)) return undefined
-        const group = await one(tx, 'groups', session.groupId)
-        return group === undefined ? undefined : { group, session }
-      }
-      const competition = await one(tx, 'competitions', id)
-      if (competition === undefined || isHidden('competitions', competition, hidden)) {
-        return undefined
-      }
-      if (competition.groupId === undefined) return { competition }
-      const group = await one(tx, 'groups', competition.groupId)
-      return group === undefined ? undefined : { group, competition }
-    },
-    async rows(kind, id) {
-      const rows = new Map<ResourceName, unknown[]>()
-      for (const resource of subjectContent[kind]) {
-        const found = await tx.query(
-          `SELECT body FROM ${table(resource)} WHERE ${where(kind, resource)} AND NOT gone`,
-          [id],
+      /* A day's or a championship's group is read with it. */
+      const found = tagged(
+        await tx.query(
+          `SELECT 'groups' AS r, body FROM groups WHERE ${live('groups')} AND (key = ANY($1::text[])
+             OR key IN (SELECT group_id FROM sessions WHERE key = ANY($2::text[]) AND NOT gone)
+             OR key IN (SELECT group_id FROM competitions WHERE key = ANY($3::text[]) AND NOT gone))
+           UNION ALL SELECT 'sessions', body FROM sessions WHERE key = ANY($2::text[]) AND ${live('sessions')}
+           UNION ALL SELECT 'competitions', body FROM competitions
+             WHERE key = ANY($3::text[]) AND ${live('competitions')}
+           UNION ALL SELECT 'people', body FROM people WHERE key = ANY($4::text[]) AND ${live('people')}
+           UNION ALL SELECT 'players', body FROM players WHERE key = ANY($4::text[]) AND ${live('players')}`,
+          [textArray(groups), textArray(sessions), textArray(cups), textArray(people)],
+        ),
+      )
+      function byId<Name extends ResourceName>(resource: Name): Map<string, Row<Name>> {
+        return new Map(
+          ((found.get(`:${resource}`) ?? []) as Row<Name>[]).map((row) => [
+            rowKey(resource, row),
+            row,
+          ]),
         )
-        if (found.length > 0) rows.set(resource, bodies(found))
       }
-      hideChildren(hidden, rows)
-      for (const [resource, list] of rows) {
-        const kept = visible(hidden, resource, list)
-        if (kept.length > 0) rows.set(resource, kept)
-        else rows.delete(resource)
-      }
-      return rows
+      const groupRows = byId('groups')
+      const sessionRows = byId('sessions')
+      const cupRows = byId('competitions')
+      const persons = new Set([...byId('people').keys(), ...byId('players').keys()])
+      return refs.map((ref): SubjectContext | undefined => {
+        if (ref.kind === 'me') return persons.has(ref.id) ? {} : undefined
+        if (ref.kind === 'core' || ref.kind === 'history') {
+          const group = groupRows.get(ref.id)
+          return group === undefined ? undefined : { group }
+        }
+        if (ref.kind === 'day') {
+          const session = sessionRows.get(ref.id)
+          if (session === undefined || isHidden('sessions', session, hidden)) return undefined
+          const group = groupRows.get(session.groupId)
+          return group === undefined ? undefined : { group, session }
+        }
+        const competition = cupRows.get(ref.id)
+        if (competition === undefined || isHidden('competitions', competition, hidden)) {
+          return undefined
+        }
+        if (competition.groupId === undefined) return { competition }
+        const group = groupRows.get(competition.groupId)
+        return group === undefined ? undefined : { group, competition }
+      })
+    },
+    async rows(refs) {
+      if (refs.length === 0) return []
+      /* Every resource of every subject asked, in one statement; `where` reads its id as $1. */
+      const branches = refs.flatMap((ref, index) =>
+        subjectContent[ref.kind].map(
+          (resource) =>
+            `SELECT ${String(index)} AS a, '${resource}' AS r, body FROM ${table(resource)}
+             WHERE ${where(ref.kind, resource).replaceAll('$1', () => `$${String(index + 1)}`)} AND NOT gone`,
+        ),
+      )
+      const found = tagged(
+        await tx.query(
+          branches.join('\nUNION ALL '),
+          refs.map((ref) => ref.id),
+        ),
+      )
+      return refs.map((ref, index) => {
+        const rows = new Map<ResourceName, unknown[]>()
+        for (const resource of subjectContent[ref.kind]) {
+          const list = found.get(`${String(index)}:${resource}`)
+          if (list !== undefined) rows.set(resource, list)
+        }
+        hideChildren(hidden, rows)
+        for (const [resource, list] of rows) {
+          const kept = visible(hidden, resource, list)
+          if (kept.length > 0) rows.set(resource, kept)
+          else rows.delete(resource)
+        }
+        return rows
+      })
     },
     async history(resource, group, before, limit) {
       /* Byte order, as the mock compares: the index is built on the same expression. */
@@ -250,42 +312,69 @@ function sqlSource(
       hideChildren(hidden, rows)
       return visible(hidden, resource, rows.get(resource) ?? [])
     },
-    async changes(key, since) {
+    async changes(asks) {
       /* Before the log reaches, or ahead of the store (another timeline): whole. */
-      if (since < meta.floor || since > meta.seq) return undefined
-      const found = await tx.query(
-        `SELECT DISTINCT ON (resource, key) resource, key, gone FROM subject_changes
-         WHERE subject = $1 AND seq > $2::bigint ORDER BY resource, key, seq DESC`,
-        [key, since],
+      const reached = asks.flatMap((ask, index) =>
+        ask.since < meta.floor || ask.since > meta.seq ? [] : [{ ...ask, index }],
       )
-      return found.map((row) => ({
-        resource: text(row, 'resource') as ResourceName,
-        key: text(row, 'key'),
-        gone: row.gone === true,
-      }))
+      const out: (SubjectChange[] | undefined)[] = asks.map(() => undefined)
+      if (reached.length === 0) return out
+      for (const ask of reached) out[ask.index] = []
+      const found = await tx.query(
+        `SELECT DISTINCT ON (a.i, c.resource, c.key) a.i, c.resource, c.key, c.gone
+         FROM unnest($1::text[], $2::bigint[], $3::integer[]) AS a(subject, since, i)
+         JOIN subject_changes c ON c.subject = a.subject AND c.seq > a.since
+         ORDER BY a.i, c.resource, c.key, c.seq DESC`,
+        [
+          textArray(reached.map((ask) => ask.key)),
+          `{${reached.map((ask) => String(ask.since)).join(',')}}`,
+          `{${reached.map((ask) => String(ask.index)).join(',')}}`,
+        ],
+      )
+      for (const row of found) {
+        out[whole(row, 'i')]?.push({
+          resource: text(row, 'resource') as ResourceName,
+          key: text(row, 'key'),
+          gone: row.gone === true,
+        })
+      }
+      return out
     },
-    async byKeys(resource, keys) {
-      if (keys.length === 0) return []
-      const found = await tx.query(
-        `SELECT body FROM ${table(resource)} WHERE key = ANY($1::text[]) AND NOT gone`,
-        [`{${keys.map((key) => JSON.stringify(key)).join(',')}}`],
+    async byKeys(wanted) {
+      const asked = [...wanted].filter(([, keys]) => keys.length > 0)
+      const out = new Map<ResourceName, unknown[]>()
+      if (asked.length === 0) return out
+      const found = tagged(
+        await tx.query(
+          asked
+            .map(
+              ([resource], index) =>
+                `SELECT '${resource}' AS r, body FROM ${table(resource)}
+                 WHERE key = ANY($${String(index + 1)}::text[]) AND NOT gone`,
+            )
+            .join('\nUNION ALL '),
+          asked.map(([, keys]) => textArray(keys)),
+        ),
       )
-      return visible(hidden, resource, bodies(found))
+      for (const [resource] of asked) {
+        out.set(resource, visible(hidden, resource, found.get(`:${resource}`) ?? []))
+      }
+      return out
     },
     async playersOf(persons) {
       const found = await tx.query(
         `SELECT body FROM players WHERE (body #>> '{personId}') = ANY($1::text[]) AND NOT gone`,
-        [`{${persons.map((person) => JSON.stringify(person)).join(',')}}`],
+        [textArray(persons)],
       )
       return bodies(found) as Row<'players'>[]
     },
-    async playedOn(sessionId, selves) {
+    async playedOn(sessionIds, selves) {
       const found = await tx.query(
-        `SELECT 1 AS played FROM attendances
-         WHERE session_id = $1 AND player_id = ANY($2::text[]) AND NOT gone LIMIT 1`,
-        [sessionId, `{${[...selves].map((self) => JSON.stringify(self)).join(',')}}`],
+        `SELECT DISTINCT session_id FROM attendances
+         WHERE session_id = ANY($1::text[]) AND player_id = ANY($2::text[]) AND NOT gone`,
+        [textArray(sessionIds), textArray(selves)],
       )
-      return found.length > 0
+      return new Set(found.map((row) => text(row, 'session_id')))
     },
     async directorySince(since) {
       const found = await tx.query(
@@ -314,36 +403,34 @@ async function readerFrom(
   hidden: Hidden,
   at: Instant,
 ): Promise<SubjectReader> {
-  const players = bodies(
+  /* One statement: their Players and memberships, then their groups' members. */
+  const found = tagged(
     await tx.query(
-      `SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)`,
+      `WITH mine AS (
+         SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
+       selves AS (SELECT $1 AS id UNION SELECT body #>> '{id}' FROM mine),
+       owned AS (
+         SELECT body FROM memberships WHERE NOT gone AND player_id IN (SELECT id FROM selves)),
+       theirs AS (
+         SELECT body #>> '{groupId}' AS g FROM mine UNION SELECT body #>> '{groupId}' FROM owned)
+       SELECT 'mine' AS r, body FROM mine
+       UNION ALL SELECT 'owned', body FROM owned
+       UNION ALL SELECT 'players', body FROM players
+         WHERE NOT gone AND group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL)
+       UNION ALL SELECT 'memberships', body FROM memberships
+         WHERE NOT gone AND group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL)`,
       [actor],
     ),
-  ) as Row<'players'>[]
-  const selves = [actor, ...players.map((player) => player.id)]
-  const memberships = bodies(
-    await tx.query('SELECT body FROM memberships WHERE NOT gone AND player_id = ANY($1::text[])', [
-      `{${selves.map((self) => JSON.stringify(self)).join(',')}}`,
-    ]),
-  ) as Row<'memberships'>[]
-  const groups = new Set<string>()
-  for (const group of [
-    ...players.map((player) => player.groupId),
-    ...memberships.map((membership) => membership.groupId),
-  ]) {
-    if (group !== undefined && !hidden.groups.has(group)) groups.add(group)
-  }
-  const ofGroups = `{${[...groups].map((group) => JSON.stringify(group)).join(',')}}`
-  const groupPlayers = bodies(
-    await tx.query('SELECT body FROM players WHERE NOT gone AND group_id = ANY($1::text[])', [
-      ofGroups,
-    ]),
-  ) as Row<'players'>[]
-  const groupMemberships = bodies(
-    await tx.query('SELECT body FROM memberships WHERE NOT gone AND group_id = ANY($1::text[])', [
-      ofGroups,
-    ]),
-  ) as Row<'memberships'>[]
+  )
+  const players = (found.get(':mine') ?? []) as Row<'players'>[]
+  const memberships = (found.get(':owned') ?? []) as Row<'memberships'>[]
+  /* A deleted group's members are nobody's group-mates any more. */
+  const groupPlayers = ((found.get(':players') ?? []) as Row<'players'>[]).filter(
+    (row) => row.groupId === undefined || !hidden.groups.has(row.groupId),
+  )
+  const groupMemberships = ((found.get(':memberships') ?? []) as Row<'memberships'>[]).filter(
+    (row) => !hidden.groups.has(row.groupId),
+  )
   /* A membership row wins over the one a Player of P2's shape holds as its standing, as in `membershipsOf`. */
   const held = new Set(groupMemberships.map((row) => `${row.groupId} ${row.playerId}`))
   const members: MemberFact[] = [...groupMemberships]
@@ -363,19 +450,24 @@ function nowInstant(): Instant {
 
 /** One read-only snapshot: every statement of `work` sees the store at one moment. */
 async function snapshot<Result>(
-  work: (tx: Queryable, meta: { epoch: string; floor: number; seq: number }) => Promise<Result>,
+  work: (
+    tx: Queryable,
+    meta: { epoch: string; floor: number; seq: number },
+    hidden: Hidden,
+  ) => Promise<Result>,
 ): Promise<Result> {
   return await database().transaction(async (tx) => {
-    await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+    /* The head and what deletions hide, in one statement. */
     const [meta] = await tx.query(
-      'SELECT epoch, engine, seq, subjects_floor, subjects_seq FROM store_meta WHERE id = 1',
+      `SELECT epoch, engine, seq, subjects_floor, subjects_seq, ${tombstoneColumns}
+       FROM store_meta WHERE id = 1`,
     )
     if (meta === undefined || text(meta, 'engine') !== 'typed') throw new NotTyped()
     const seq = whole(meta, 'seq')
     /* A write the log missed since its last entry: everything up to the head reads whole. */
     const floor = whole(meta, 'subjects_seq') < seq ? seq : whole(meta, 'subjects_floor')
-    return await work(tx, { epoch: text(meta, 'epoch'), floor, seq })
-  })
+    return await work(tx, { epoch: text(meta, 'epoch'), floor, seq }, tombstonesOf(meta))
+  }, 'snapshot')
 }
 
 /** `POST /api/v1/subjects`, for a signed-in person. */
@@ -383,8 +475,7 @@ export async function readSubjects(
   request: SubjectsRequest,
   actor: string,
 ): Promise<SubjectsAnswer> {
-  return await snapshot(async (tx, meta) => {
-    const hidden = await tombstones(tx)
+  return await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
     const answer = await answerSubjects(sqlSource(tx, meta, hidden), reader, request)
     note({
@@ -405,13 +496,9 @@ export async function wroteForActor(
   actor: string,
 ): Promise<Wrote[][]> {
   if (written.every((entries) => entries.length === 0)) return written.map(() => [])
-  return await snapshot(async (tx, meta) => {
-    const hidden = await tombstones(tx)
+  return await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
-    const source = sqlSource(tx, meta, hidden)
-    const out: Wrote[][] = []
-    for (const entries of written) out.push(await wroteFor(source, reader, entries))
-    return out
+    return await wroteForEach(sqlSource(tx, meta, hidden), reader, written)
   })
 }
 
@@ -425,8 +512,7 @@ export async function readHistoryPage(
   limit: number,
   actor: string,
 ): Promise<HistoryPageAnswer> {
-  return await snapshot(async (tx, meta) => {
-    const hidden = await tombstones(tx)
+  return await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
     return await answerHistoryPage(
       sqlSource(tx, meta, hidden),

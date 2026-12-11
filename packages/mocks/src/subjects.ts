@@ -328,17 +328,18 @@ function ledgerSeen(
 /**
  * `cut` for rows that may not hold everything a rule looks at: a reversal
  * read without what it reverses (a "since", a command's rows, a page of
- * history) is decided by the entry it reverses, read for it.
+ * history) is decided by the entry it reverses, read for it beforehand
+ * (`reversedFor`).
  */
-async function cutRows(
-  source: SubjectSource,
+function cutRows(
   reader: SubjectReader,
   opening: Opening,
   kind: SubjectKind,
   context: SubjectContext,
   resource: ResourceName,
   rows: readonly unknown[],
-): Promise<unknown[]> {
+  reversed: ReadonlyMap<string, Row<'ledger'>>,
+): unknown[] {
   if (resource !== 'ledger') return cut(reader, opening, kind, context, resource, rows)
   const entries = rows as Row<'ledger'>[]
   const have = new Set(entries.map((entry) => entry.id))
@@ -346,29 +347,51 @@ async function cutRows(
   for (const entry of entries) {
     if (entry.kind === 'reversal' && !have.has(entry.reversesId)) missing.add(entry.reversesId)
   }
-  const reversed = missing.size === 0 ? [] : await source.byKeys('ledger', [...missing].sort())
+  const extra = [...missing].sort().flatMap((id) => {
+    const found = reversed.get(id)
+    return found === undefined ? [] : [found]
+  })
   const kept = new Set(
-    (
-      cut(reader, opening, kind, context, resource, [...entries, ...reversed]) as Row<'ledger'>[]
-    ).map((entry) => entry.id),
+    (cut(reader, opening, kind, context, resource, [...entries, ...extra]) as Row<'ledger'>[]).map(
+      (entry) => entry.id,
+    ),
   )
   return entries.filter((entry) => kept.has(entry.id))
 }
 
-/** Every resource's rows cut, rows in key order, so every source answers alike. */
-async function cutAll(
+/** What the reversals among these ledger rows reverse and the rows do not hold: one read for all. */
+async function reversedFor(
   source: SubjectSource,
+  lists: readonly (readonly unknown[] | undefined)[],
+): Promise<Map<string, Row<'ledger'>>> {
+  const missing = new Set<string>()
+  for (const list of lists) {
+    if (list === undefined) continue
+    const entries = list as Row<'ledger'>[]
+    const have = new Set(entries.map((entry) => entry.id))
+    for (const entry of entries) {
+      if (entry.kind === 'reversal' && !have.has(entry.reversesId)) missing.add(entry.reversesId)
+    }
+  }
+  if (missing.size === 0) return new Map()
+  const found = (await source.byKeys(new Map([['ledger', [...missing].sort()]]))).get('ledger')
+  return new Map(((found ?? []) as Row<'ledger'>[]).map((entry) => [entry.id, entry]))
+}
+
+/** Every resource's rows cut, rows in key order, so every source answers alike. */
+function cutAll(
   reader: SubjectReader,
   opening: Opening,
   kind: SubjectKind,
   context: SubjectContext,
   rows: RowsBy,
-): Promise<Record<string, unknown[]>> {
+  reversed: ReadonlyMap<string, Row<'ledger'>>,
+): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {}
   for (const resource of subjectContent[kind]) {
     const list = rows.get(resource)
     if (list === undefined) continue
-    const kept = await cutRows(source, reader, opening, kind, context, resource, list)
+    const kept = cutRows(reader, opening, kind, context, resource, list, reversed)
     if (kept.length > 0) out[resource] = sortedByKey(resource, kept)
   }
   return out
@@ -386,26 +409,36 @@ function sortedByKey(resource: ResourceName, rows: readonly unknown[]): unknown[
 /** One entry of a subject's change log: the latest write of a row after `since`. */
 export type SubjectChange = { resource: ResourceName; key: string; gone: boolean }
 
+/** A subject by kind and id, as `subjectOf` parses its key. */
+export type SubjectRef = { kind: SubjectKind; id: string }
+
 /**
  * Where the answer reads from, all of it at one moment: the mock's memory,
- * or one read-only snapshot of Postgres.
+ * or one read-only snapshot of Postgres. Every method answers many subjects
+ * or rows at once, so a request costs a few statements whatever it asks
+ * (each one is a round trip to the database).
  */
 export type SubjectSource = {
   epoch: string
   /** Each subject's version: the sequence number of the last write that moved it, 0 if none. */
   heads: (keys: readonly SubjectKey[]) => Promise<Map<SubjectKey, number>>
-  /** What the subject is about, or undefined when it is not there (deleted included). */
-  context: (kind: SubjectKind, id: string) => Promise<SubjectContext | undefined>
-  /** Every row the subject holds now, deleted ones left out. */
-  rows: (kind: SubjectKind, id: string, context: SubjectContext) => Promise<RowsBy>
-  /** The latest change of each row after `since`, or undefined when the log no longer reaches it. */
-  changes: (key: SubjectKey, since: number) => Promise<SubjectChange[] | undefined>
-  /** The rows of `resource` with these keys, as they are now, deleted ones left out. */
-  byKeys: (resource: ResourceName, keys: readonly string[]) => Promise<unknown[]>
+  /** What each subject is about, in order, or undefined when it is not there (deleted included). */
+  contexts: (refs: readonly SubjectRef[]) => Promise<(SubjectContext | undefined)[]>
+  /** Every row each subject holds now, in order, deleted ones left out. */
+  rows: (refs: readonly SubjectRef[]) => Promise<RowsBy[]>
+  /**
+   * For each, the latest change of each row after `since`, in order, or
+   * undefined when the log no longer reaches it.
+   */
+  changes: (
+    asks: readonly { key: SubjectKey; since: number }[],
+  ) => Promise<(SubjectChange[] | undefined)[]>
+  /** The rows with these keys, by resource, as they are now, deleted ones left out. */
+  byKeys: (wanted: ReadonlyMap<ResourceName, readonly string[]>) => Promise<RowsBy>
   /** The Players these People are, in every group. */
   playersOf: (persons: readonly string[]) => Promise<Row<'players'>[]>
-  /** Whether one of the reader's Players answered or played on that day. */
-  playedOn: (sessionId: string, selves: ReadonlySet<string>) => Promise<boolean>
+  /** The days among these on which one of the reader's Players answered or played. */
+  playedOn: (sessionIds: readonly string[], selves: ReadonlySet<string>) => Promise<Set<string>>
   /** The directory's rows changed after `since` (venues, clubs, their media). */
   directorySince: (since: number) => Promise<SubjectChange[]>
   /**
@@ -419,6 +452,48 @@ export type SubjectSource = {
     before: HistoryCursor | undefined,
     limit: number,
   ) => Promise<unknown[]>
+}
+
+/** A subject the reader may open, with what decides how it travels. */
+type Opened = {
+  key: SubjectKey
+  kind: SubjectKind
+  context: SubjectContext
+  opening: Opening
+  access: string
+}
+
+/**
+ * Each subject resolved for this reader, in order: undefined where it is
+ * not there or they may not open it. Two reads for all of them.
+ */
+async function openAll(
+  source: SubjectSource,
+  reader: SubjectReader,
+  keys: readonly string[],
+): Promise<(Opened | undefined)[]> {
+  const parsed = keys.map((key) => ({ key, ref: subjectOf(key) }))
+  const refs = parsed.flatMap((entry) => (entry.ref === undefined ? [] : [entry.ref]))
+  const contexts = refs.length === 0 ? [] : await source.contexts(refs)
+  const days = refs.filter((ref, index) => ref.kind === 'day' && contexts[index] !== undefined)
+  const played =
+    days.length === 0
+      ? new Set<string>()
+      : await source.playedOn(
+          days.map((ref) => ref.id),
+          reader.selves,
+        )
+  let at = 0
+  return parsed.map((entry) => {
+    if (entry.ref === undefined) return undefined
+    const context = contexts[at]
+    at += 1
+    if (context === undefined) return undefined
+    const { kind, id } = entry.ref
+    const opening = openingOf(reader, kind, id, context, played.has(id))
+    if (opening === undefined) return undefined
+    return { key: entry.key, kind, context, opening, access: accessOf(reader, opening, context) }
+  })
 }
 
 /**
@@ -443,7 +518,14 @@ async function namedOf(
       ]),
     ]
   }
-  const players = (await source.byKeys('players', wanted('players'))) as Row<'players'>[]
+  const first = await source.byKeys(
+    new Map([
+      ['players', wanted('players')],
+      ['venues', wanted('venues')],
+    ]),
+  )
+  const players = (first.get('players') ?? []) as Row<'players'>[]
+  const venues = first.get('venues') ?? []
   const persons = new Set<string>()
   for (const player of players) {
     const group = player.groupId
@@ -465,13 +547,16 @@ async function namedOf(
       }
     }
   }
-  const people = ((await source.byKeys('people', [...persons].sort())) as Row<'people'>[]).filter(
-    (person) => persons.has(person.id),
-  )
+  const people = (
+    ((await source.byKeys(new Map([['people', [...persons].sort()]]))).get('people') ??
+      []) as Row<'people'>[]
+  ).filter((person) => persons.has(person.id))
   const faces = new Set<string>()
   for (const row of [...players, ...people]) if (row.photo !== undefined) faces.add(row.photo)
-  const photos = await source.byKeys('photos', [...faces].sort())
-  const venues = await source.byKeys('venues', wanted('venues'))
+  const photos =
+    faces.size === 0
+      ? []
+      : ((await source.byKeys(new Map([['photos', [...faces].sort()]]))).get('photos') ?? [])
   const out: Record<string, unknown[]> = {}
   const opening: Opening = 'whole'
   const context: SubjectContext = {}
@@ -522,50 +607,56 @@ export async function answerSubjects(
   const sameEpoch = request.epoch === source.epoch
   const keys = [...new Set(request.subjects.map((asked) => asked.key))]
   const heads = await source.heads(keys)
-  const answers: SubjectAnswer[] = []
-  const named = new Set<string>()
+  const opened = await openAll(
+    source,
+    reader,
+    request.subjects.map((asked) => asked.key),
+  )
+  /* "Since" where the device holds this epoch and this access; the log says whether it reaches. */
+  const sinceAt: number[] = []
+  for (const [index, asked] of request.subjects.entries()) {
+    const open = opened[index]
+    if (open === undefined || !sameEpoch || asked.since === undefined) continue
+    if (asked.access === open.access) sinceAt.push(index)
+  }
+  const changeLists =
+    sinceAt.length === 0
+      ? []
+      : await source.changes(
+          sinceAt.map((index) => ({
+            key: request.subjects[index]?.key ?? '',
+            since: request.subjects[index]?.since ?? 0,
+          })),
+        )
+  const changesOf = new Map<number, SubjectChange[]>()
+  for (const [at, index] of sinceAt.entries()) {
+    const list = changeLists[at]
+    if (list !== undefined) changesOf.set(index, list)
+  }
+  /* Whole: every other subject opened. One read for all of them. */
+  const wholeAt = opened.flatMap((open, index) =>
+    open !== undefined && !changesOf.has(index) ? [index] : [],
+  )
+  const wholeRows = new Map<number, RowsBy>()
+  if (wholeAt.length > 0) {
+    const read = await source.rows(
+      wholeAt.flatMap((index) => {
+        const ref = subjectOf(opened[index]?.key ?? '')
+        return ref === undefined ? [] : [ref]
+      }),
+    )
+    for (const [at, index] of wholeAt.entries())
+      wholeRows.set(index, read[at] ?? new Map<ResourceName, unknown[]>())
+  }
+  /* Since: the rows each log names, as they are now, in one read for all. */
   const namedChanges: SubjectChange[] = []
-  let oldestSince: number | undefined
-  for (const asked of request.subjects) {
-    const subject = subjectOf(asked.key)
-    if (subject === undefined) {
-      answers.push({ kind: 'missing', key: asked.key })
-      continue
-    }
-    const context = await source.context(subject.kind, subject.id)
-    const played =
-      subject.kind === 'day' && context !== undefined
-        ? await source.playedOn(subject.id, reader.selves)
-        : false
-    const opening =
-      context === undefined
-        ? undefined
-        : openingOf(reader, subject.kind, subject.id, context, played)
-    if (context === undefined || opening === undefined) {
-      answers.push({ kind: 'missing', key: asked.key })
-      continue
-    }
-    const version = heads.get(asked.key) ?? 0
-    const access = accessOf(reader, opening, context)
-    const changes =
-      sameEpoch && asked.since !== undefined && asked.access === access
-        ? await source.changes(asked.key, asked.since)
-        : undefined
-    if (changes === undefined || asked.since === undefined) {
-      const rows = await cutAll(
-        source,
-        reader,
-        opening,
-        subject.kind,
-        context,
-        await source.rows(subject.kind, subject.id, context),
-      )
-      idsOf(rows, named)
-      answers.push({ kind: 'whole', key: asked.key, version, access, rows })
-      continue
-    }
-    oldestSince = Math.min(oldestSince ?? asked.since, asked.since)
-    const held = new Set<ResourceName>(subjectContent[subject.kind])
+  const puts = new Map<number, Map<ResourceName, string[]>>()
+  const goneOf = new Map<number, Record<string, string[]>>()
+  const wanted = new Map<ResourceName, Set<string>>()
+  for (const [index, changes] of changesOf) {
+    const open = opened[index]
+    if (open === undefined) continue
+    const held = new Set<ResourceName>(subjectContent[open.kind])
     const put = new Map<ResourceName, string[]>()
     const gone: Record<string, string[]> = {}
     for (const change of changes) {
@@ -574,25 +665,76 @@ export async function answerSubjects(
         continue
       }
       if (change.gone) (gone[change.resource] ??= []).push(change.key)
-      else put.set(change.resource, [...(put.get(change.resource) ?? []), change.key])
+      else {
+        put.set(change.resource, [...(put.get(change.resource) ?? []), change.key])
+        const keysOf = wanted.get(change.resource) ?? new Set<string>()
+        keysOf.add(change.key)
+        wanted.set(change.resource, keysOf)
+      }
     }
+    puts.set(index, put)
+    goneOf.set(index, gone)
+  }
+  const fetchedAll =
+    wanted.size === 0
+      ? new Map<ResourceName, unknown[]>()
+      : await source.byKeys(
+          new Map([...wanted].map(([resource, set]) => [resource, [...set].sort()] as const)),
+        )
+  const sinceRows = new Map<number, RowsBy>()
+  for (const [index, put] of puts) {
     const fetched: RowsBy = new Map()
+    const gone = goneOf.get(index) ?? {}
     for (const [resource, list] of put) {
-      const rows = await source.byKeys(resource, list)
+      const asked = new Set(list)
+      const rows = (fetchedAll.get(resource) ?? []).filter((row) =>
+        asked.has(rowKey(resource, row as never)),
+      )
       fetched.set(resource, rows)
       /* Written and then deleted, or hidden by a deletion: gone for the device. */
       const found = new Set(rows.map((row) => rowKey(resource, row as never)))
       for (const key of list) if (!found.has(key)) (gone[resource] ??= []).push(key)
     }
-    const changed = await cutAll(source, reader, opening, subject.kind, context, fetched)
+    sinceRows.set(index, fetched)
+  }
+  const reversed = await reversedFor(source, [
+    ...[...wholeRows.values()].map((rows) => rows.get('ledger')),
+    ...[...sinceRows.values()].map((rows) => rows.get('ledger')),
+  ])
+  const answers: SubjectAnswer[] = []
+  const named = new Set<string>()
+  let oldestSince: number | undefined
+  for (const [index, asked] of request.subjects.entries()) {
+    const open = opened[index]
+    if (open === undefined) {
+      answers.push({ kind: 'missing', key: asked.key })
+      continue
+    }
+    const version = heads.get(asked.key) ?? 0
+    const whole = wholeRows.get(index)
+    if (whole !== undefined) {
+      const rows = cutAll(reader, open.opening, open.kind, open.context, whole, reversed)
+      idsOf(rows, named)
+      answers.push({ kind: 'whole', key: asked.key, version, access: open.access, rows })
+      continue
+    }
+    oldestSince = Math.min(oldestSince ?? asked.since ?? 0, asked.since ?? 0)
+    const changed = cutAll(
+      reader,
+      open.opening,
+      open.kind,
+      open.context,
+      sinceRows.get(index) ?? new Map<ResourceName, unknown[]>(),
+      reversed,
+    )
     idsOf(changed, named)
     answers.push({
       kind: 'since',
       key: asked.key,
       version,
-      access,
+      access: open.access,
       changed,
-      gone: goneFor(reader, opening, subject.kind, context, gone),
+      gone: goneFor(reader, open.opening, open.kind, open.context, goneOf.get(index) ?? {}),
     })
   }
   if (oldestSince !== undefined) namedChanges.push(...(await source.directorySince(oldestSince)))
@@ -615,28 +757,48 @@ export async function wroteFor(
   reader: SubjectReader,
   written: readonly WroteUncut[],
 ): Promise<Wrote[]> {
-  const out: Wrote[] = []
-  for (const entry of written) {
-    const subject = subjectOf(entry.subject)
-    if (subject === undefined) continue
-    const context = await source.context(subject.kind, subject.id)
-    if (context === undefined) continue
-    const played = subject.kind === 'day' ? await source.playedOn(subject.id, reader.selves) : false
-    const opening = openingOf(reader, subject.kind, subject.id, context, played)
-    if (opening === undefined) continue
-    const rows: RowsBy = new Map()
-    for (const resource of subjectContent[subject.kind]) {
-      const list = entry.changed[resource]
-      if (list !== undefined) rows.set(resource, list)
-    }
-    out.push({
-      ...entry,
-      access: accessOf(reader, opening, context),
-      changed: await cutAll(source, reader, opening, subject.kind, context, rows),
-      gone: goneFor(reader, opening, subject.kind, context, entry.gone),
-    })
-  }
-  return out
+  const [out] = await wroteForEach(source, reader, [written])
+  return out ?? []
+}
+
+/** `wroteFor` for each command of a batch, with one set of reads for all of them. */
+export async function wroteForEach(
+  source: SubjectSource,
+  reader: SubjectReader,
+  batch: readonly (readonly WroteUncut[])[],
+): Promise<Wrote[][]> {
+  const flat = batch.flat()
+  if (flat.length === 0) return batch.map(() => [])
+  const opened = await openAll(
+    source,
+    reader,
+    flat.map((entry) => entry.subject),
+  )
+  const reversed = await reversedFor(
+    source,
+    flat.map((entry) => entry.changed.ledger),
+  )
+  let at = 0
+  return batch.map((entries) =>
+    entries.flatMap((entry): Wrote[] => {
+      const open = opened[at]
+      at += 1
+      if (open === undefined) return []
+      const rows: RowsBy = new Map()
+      for (const resource of subjectContent[open.kind]) {
+        const list = entry.changed[resource]
+        if (list !== undefined) rows.set(resource, list)
+      }
+      return [
+        {
+          ...entry,
+          access: open.access,
+          changed: cutAll(reader, open.opening, open.kind, open.context, rows, reversed),
+          gone: goneFor(reader, open.opening, open.kind, open.context, entry.gone),
+        },
+      ]
+    }),
+  )
 }
 
 /* ------------------------------- History pages ------------------------------ */
@@ -685,15 +847,15 @@ export async function answerHistoryPage(
     cursor = parsed.data
   }
   const size = Math.min(Math.max(1, limit), historyPageLimit)
-  const context = await source.context('history', asked.id)
-  const opening =
-    context === undefined ? undefined : openingOf(reader, 'history', asked.id, context, false)
-  if (context === undefined || opening === undefined) return { status: 404 }
+  const [open] = await openAll(source, reader, [subject])
+  if (open === undefined) return { status: 404 }
+  const { context, opening } = open
   const rows: unknown[] = []
   let from = cursor
   for (;;) {
     const read = await source.history(resource, asked.id, from, historyScan)
-    rows.push(...(await cutRows(source, reader, opening, 'history', context, resource, read)))
+    const reversed = await reversedFor(source, resource === 'ledger' ? [read] : [])
+    rows.push(...cutRows(reader, opening, 'history', context, resource, read, reversed))
     const last = read.at(-1)
     if (rows.length > size || read.length < historyScan || last === undefined) break
     from = { at: historyAt(resource, last), key: rowKey(resource, last as never) }
@@ -918,45 +1080,59 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
     const row = db.get(name, key)
     return row === undefined || isHidden(name, row, hidden) ? undefined : row
   }
+  function contextOf(kind: SubjectKind, id: string): SubjectContext | undefined {
+    if (kind === 'me') return {}
+    if (kind === 'core' || kind === 'history') {
+      const group = visible('groups', id)
+      return group === undefined ? undefined : { group }
+    }
+    if (kind === 'day') {
+      const session = visible('sessions', id)
+      const group = session === undefined ? undefined : visible('groups', session.groupId)
+      return session === undefined || group === undefined ? undefined : { group, session }
+    }
+    const competition = visible('competitions', id)
+    if (competition === undefined) return undefined
+    if (competition.groupId === undefined) return { competition }
+    const group = visible('groups', competition.groupId)
+    return group === undefined ? undefined : { group, competition }
+  }
   return {
     epoch: log.epoch,
     heads: (keys) => Promise.resolve(new Map(keys.map((key) => [key, log.head(key)]))),
-    context(kind, id) {
-      if (kind === 'me') return Promise.resolve({})
-      if (kind === 'core' || kind === 'history') {
-        const group = visible('groups', id)
-        return Promise.resolve(group === undefined ? undefined : { group })
-      }
-      if (kind === 'day') {
-        const session = visible('sessions', id)
-        const group = session === undefined ? undefined : visible('groups', session.groupId)
-        return Promise.resolve(
-          session === undefined || group === undefined ? undefined : { group, session },
+    contexts: (refs) => Promise.resolve(refs.map((ref) => contextOf(ref.kind, ref.id))),
+    rows: (refs) =>
+      Promise.resolve(
+        refs.map((ref) => mockRows(db, hidden, subjectKey(ref.kind, ref.id), ref.kind)),
+      ),
+    changes: (asks) =>
+      Promise.resolve(
+        asks.map((ask) => (ask.since > log.seq() ? undefined : log.changes(ask.key, ask.since))),
+      ),
+    byKeys(wanted) {
+      const out: RowsBy = new Map()
+      for (const [resource, keys] of wanted) {
+        out.set(
+          resource,
+          keys.map((key) => visible(resource, key)).filter((row) => row !== undefined),
         )
       }
-      const competition = visible('competitions', id)
-      if (competition === undefined) return Promise.resolve(undefined)
-      if (competition.groupId === undefined) return Promise.resolve({ competition })
-      const group = visible('groups', competition.groupId)
-      return Promise.resolve(group === undefined ? undefined : { group, competition })
+      return Promise.resolve(out)
     },
-    rows: (kind, id) => Promise.resolve(mockRows(db, hidden, subjectKey(kind, id), kind)),
-    changes: (key, since) =>
-      Promise.resolve(since > log.seq() ? undefined : log.changes(key, since)),
-    byKeys: (resource, keys) =>
-      Promise.resolve(keys.map((key) => visible(resource, key)).filter((row) => row !== undefined)),
     playersOf(persons) {
       const wanted = new Set(persons)
       return Promise.resolve(
         db.rows('players').filter((row) => row.personId !== undefined && wanted.has(row.personId)),
       )
     },
-    playedOn: (sessionId, selves) =>
-      Promise.resolve(
-        db
-          .rows('attendances')
-          .some((row) => row.sessionId === sessionId && selves.has(row.playerId)),
-      ),
+    playedOn(sessionIds, selves) {
+      const days = new Set(sessionIds)
+      const found = new Set<string>()
+      for (const row of db.rows('attendances')) {
+        if (days.has(row.sessionId) && selves.has(row.playerId)) found.add(row.sessionId)
+      }
+      return Promise.resolve(found)
+    },
     directorySince: (since) => Promise.resolve(log.directorySince(since)),
     history(resource, group, before, limit) {
       const all =

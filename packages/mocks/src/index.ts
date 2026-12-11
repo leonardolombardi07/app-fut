@@ -37,6 +37,7 @@ export {
   subjectReader,
   subjectWrites,
   wroteFor,
+  wroteForEach,
   wroteOf,
   type GroupStanding,
   type HistoryPageAnswer,
