@@ -58,18 +58,18 @@ To do, decided by the owner on 2026-12-09:
 - [ ] **File storage: AWS S3 in sa-east-1** (C23.4) (Sao Paulo, beside the database and the functions), behind the adapter, with signed direct uploads. Uploads pass through a function today, whose request body Vercel caps at 4.5 MB.
 - [x] **Simulated checks are refused in production** (C23.6, on local `main`, not released): `verifyIdentity` and a player confirming their own Pix (`registerPayment`). An invite that asks for a phone asks for a signed-in account instead. The same pull request brings the way back, ready before anyone needs it: an operator command in `backend.mjs` that counts what these already wrote in production (`identityVerified: true`; a Pix payment to the pot recorded by its own payer), a row upgrade that clears the flag, and the reversal of such a payment (money rows are never edited). Run the count on the day it ships.
 - [x] **Unfinished areas are hidden in production behind configuration** (C23.7, on local `main`, not released): the notification switches, identity verification, venue bookings.
-- [ ] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today.
+- [ ] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today. Decided 2026-12-10: `READ_SCOPE` is never turned on and leaves the code; four read rules, deny by default, answer every request from stage D2 on (C24.6).
 - [ ] **An uptime check** (C23.8; Sentry is in the code on local `main`, off until the DSNs are set; the uptime check is an hourly workflow, on local `main`, never run) from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
 - [ ] **The rules leave `@repo/mocks`** (C22.8): the command-to-permission map to `@repo/domain` beside the contract, the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
 - [x] **Tests come back for money and trust commands only** (C23.9, on local `main`, not released): `pnpm test:money-trust`, run by `pnpm check`, CI and the release; everything else stays as it was (`AGENTS.md`, "Tests: money and trust only").
 - [x] **A command refuses an id that is already taken** (C23.12, on local `main`, not released; should go soon): every command that stores a row under a sent id refuses a taken one with `conflict`. Left: `joinByInvite` does not check the sent session belongs to the invite's group.
-- [ ] **Nobody under 18 makes an account** (C23.10) until a parent's consent is built.
+- [ ] **Age is ignored for now** (C24.2, replaces C23.10, decided 2026-12-10): any age may use the app; a player seen on a public page still cannot be contacted or invited from it.
 
 ### Before leaving beta
 
 - [ ] **Its own domain**: the move changes `AUTH_URL` (also the agents' OAuth issuer) and the cookies' host, so everyone is signed out, connectors break and shared links need redirects. Do it once, at the launch, with a sending domain for email.
 - [ ] Neon's paid plan (history beyond 6 hours).
-- [ ] The legal consultation, a terms page, LGPD erasure.
+- [ ] The legal consultation, a terms page, LGPD erasure. With age ignored (C24.2), the consultation covers minors: ECA Digital (Lei 15.211/2025) and LGPD art. 14.
 - [ ] Before a second group or open sign-up: **how the app loads data**. Planned on 2026-12-09 in [design/data-loading.md](design/data-loading.md) (its section 1 lists every decision and who made it; architecture.md section 9); nothing of it is built. Rows are read by subject (a group's core, one day, one championship) instead of 39 whole lists; history and anything across groups is served by the API as named queries; a signal is a subject and its version; the app keeps its last data on the device and the match day works offline, through the API alone. Made lean on the owner's word: each piece is built once in its final form, and the client is switched once. Six stages:
   - [x] (C22.1, on local `main`, not released) Before stage B, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id). Can start now.
   - [x] A (C22.2), the proof only, 2026-12-10: decisions 3, 12 and 14 proven, 13 in one tab with a proposal for a second tab (the plan, section 16); the owner confirms its five points before stage B. The baseline measurements are not done. Was: The baseline measurements, then the client proof on a throwaway branch against the mock (TanStack DB on its latest release candidate; the subject adapter, optimistic transactions, device storage, the durable outbox after a restart), not merged. Can start now.
@@ -84,7 +84,7 @@ To do, decided by the owner on 2026-12-09:
 
 ### Built on local `main` and the `staging` branch, not released
 
-Tracked as C21.23. Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
+Tracked as C21.23. Decided 2026-12-10: two releases. Release 1 is everything except the part twos, with a manual export first (C23.6) and C24.2 already in; release 2 is the part twos (C20.10, C21.17, the billing change, C21.19). Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
 
 1. Scoped reads (C20.7): pull requests 25 (the invite page), 28 (a keeper's job), 27 (a public championship for a signed-in non-member), 29 (`leftAt`, release one).
 2. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.
@@ -95,10 +95,25 @@ Tracked as C21.23. Nothing more goes to `main` until the owner has tested on thi
 
 While Vercel's free plan holds (about 100 deployments a day for the account): pull requests open as drafts and push once per batch; a contract or migration pull request releases alone; one writer at a time on the contract (queue: C20.7, then C20.10, which may carry the first migration).
 
+### Decided by the owner on 2026-12-10
+
+Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
+
+- **No temporary measures.** Every solution is built in its final form; what must wait holds the feature that depends on it.
+- **Person and Player** (C24.1, a design before stage B): a Person is who someone is, the same everywhere and edited only by them; a Player is how one group sees and records them. It replaces merging fichas.
+- **Who reads what** (C24.6): a group's data is its members'; what is about you is yours; what an organizer published is everyone's; a Person's minimal card is any signed-in person's and the full profile only a group-mate's. No switch, no two modes.
+- **Live updates** come with stage D2 (C22.6): a public channel for a published championship, a personal channel for what is about a person; only the Descobrir list refreshes on focus.
+- **Stage B** (C22.3): the proof's five points are confirmed; it waits only for the Person and Player design.
+- **Age is ignored for now** (C24.2); C23.10 is cancelled.
+- **Invites**: a clashing code is redrawn (C24.4); the page shows who is going (C24.3); `joinByInvite` stays in the invite's group (C24.9).
+- **Money**: a player says they paid and the organizer confirms (C24.8); identity and automatic Pix wait for real providers.
+- **Hidden areas**: the API refuses bookings while the agenda is hidden (C24.11). **Uploads** pace themselves under the limit (C24.10). **Sentry** gets the internal account id only (C24.12). An outside keeper's tabs are the organizer's to open (C24.5).
+- Set by the owner: the export's GitHub variables and secrets (C23.5) and the two Sentry DSNs in Vercel (C23.8); both wait on the release.
+
 ### For the owner to confirm
 
-- The six losses under "Scoped reads" above, before `READ_SCOPE` is turned on.
-- How invite links and invite-only sign-up fit together (C21.15, blocked on it).
+- (Decided 2026-12-10) The six losses under "Scoped reads" no longer wait on a switch: the four read rules replace it (C24.6).
+- (Decided 2026-12-10) The invite link will require an account once the Google client is published; until then it stays as it is (C21.15). C21.16 is cancelled.
 - A minor gets an empty Descobrir feed (the backend coordinator's choice; before, the same feed as an adult without answering).
 - The "?" sweep left three definitions about money in sight (`ledger.cash.hint`, `ledger.scope.balancesHint`, `venue.rates.hint`), and three sections have a section "?" beside older per-row ones.
 - Every stepped flow hides the bottom nav on phones, not only the full-screen ones.
