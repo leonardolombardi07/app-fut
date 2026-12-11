@@ -84,19 +84,34 @@ export const upgrades: readonly Upgrade[] = [
      * holder in a second group gets a Player there (`<id>~<group>`), with
      * that group's rows re-pointed. Planned whole before anything is written:
      * anything the rule cannot resolve throws, and the transaction writes
-     * nothing. Rows P1 wrote while this ran are folded on the second run,
-     * which finds nothing else to do.
+     * nothing. Rows P1 wrote after it (a rollback) are folded by the second
+     * entry below.
      */
     name: '20261211_person_player',
-    run(db) {
-      const plan = planFold(db)
-      if (plan.problems.length > 0) {
-        throw new Error(
-          `Person and Player: the fold stops, writing nothing: ${plan.problems.join('; ')}`,
-        )
-      }
-      plan.apply()
-      return resourceNames
-    },
+    run: fold,
+  },
+  {
+    /*
+     * C24.16, Person and Player P3a: the same fold again, for what P1 wrote
+     * while P2 was out (membership rows, a member removed into the archive,
+     * personal values on an account's own Player): a recorded upgrade never
+     * runs twice, so the second run is an entry of its own. With nothing of
+     * P1's in the store it writes no row. After it, nothing in the store is of
+     * the old shape, which the removals of P3b rest on.
+     */
+    name: '20261211_person_player_second',
+    run: fold,
   },
 ]
+
+/** Plan the whole fold, then write it; refuse whole on what the rule cannot resolve. */
+function fold(db: Db): readonly ResourceName[] {
+  const plan = planFold(db)
+  if (plan.problems.length > 0) {
+    throw new Error(
+      `Person and Player: the fold stops, writing nothing: ${plan.problems.join('; ')}`,
+    )
+  }
+  plan.apply()
+  return resourceNames
+}
