@@ -142,8 +142,8 @@ export const peopleQueryMin = 2
 export const peopleSearchLimit = 20
 
 /**
- * Who an organizer finds for a group by typing a name or a code: people not in
- * that group whom they may reach (`reachOf`). By name, only those they share
+ * Who an organizer finds for a group by typing a name or a code: people with an
+ * account, not in that group, whom they may reach (`reachOf`). By name, only those they share
  * another group with; by code, the one person it belongs to. Sorted by name.
  *
  * The mock runs this over every row on the client; the real API runs it and
@@ -175,6 +175,8 @@ export function findPeople(input: {
   const cards: PersonCard[] = []
   for (const player of input.players) {
     if (player.id === input.viewerId) continue
+    /* A guest is one group's record, never shared (Person and Player, decision 6): only people with an account are found. */
+    if (player.account.kind !== 'claimed') continue
     const playerGroups = groupsOf.get(player.id) ?? none
     if (playerGroups.has(input.groupId)) continue
     const reach = reachOf({ viewerGroups, playerGroups, player, code, at: input.at })

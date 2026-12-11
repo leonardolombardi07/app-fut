@@ -46,6 +46,7 @@ export function useAgenda(venue: Venue): Agenda {
         groupId: session.groupId,
         courtId: session.courtId,
         start: Date.parse(session.startsAt),
+        minutes: session.durationMinutes,
       }))
     const games: GameSpan[] = answer.games.map((game) => ({
       matchId: game.matchId,

@@ -439,7 +439,8 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 | `SessionTally` | The day's goals logged without matches |
 | `LoggingReview` | What an organizer could complete or check in a log, and its 0-100 score; a projection |
 | `reinforcements` | Reforcos: who of a side or team is lending a hand to a team not theirs; a mark, never a team |
-| `MatchTimes`, `SessionTimes` | Planned and real start and end, as one value |
+| `MatchTimes` | A match's planned and real start and end, as one value |
+| `SessionTiming` | A day's start and duration, as one value |
 | Events (`goal`, `ownGoal`, `card`, `substitution`, `moment`, `walkover`, `abandoned`, `period`, `shootout`, `kick`, `decider`, `clock`, `lineup`, `void`, `claim`, `confirm`, `reject`) | Lines of the match log (section 5) |
 | `CardColour` | Yellow, red, and a group's own (blue, green, white). Only yellow and red feed discipline |
 | `Decider` | Desempate: what settled a level game, a shoot-out or a call |
@@ -624,9 +625,13 @@ Rejected: a list replacing `venueId` (hundreds of readers and bookings would cha
 
 ### When a day is played
 
-- Four optional times (`SessionTimes`): `startsAt`, `endsAt` (the plan), `startedAt`, `endedAt` (what happened). Absent is unknown.
-- `startSession` stamps `startedAt` and `finishSession` both, unless already set. A finished session is not reopened.
-- **One command, `setSessionTimes`**, compare-and-set on all four, checked by `sessionTimesProblem` (end after start, no day over 24 hours, no real end without a real start). The plan moves only while scheduled; the real start once started, the real end once finished. Times compare as instants.
+- **A day is a start and a duration, never a start and an end** (owner, 2026-12-11): `startsAt` and `durationMinutes` (`SessionTiming`; absent duration is not said). One pair, the organizers' word on when the day is, edited before or after it is played; there is no separate plan and record. Every screen says a day's start and how long it lasts; its end is only ever derived (`sessionEndOf`).
+- **One command, `setSessionTiming`**, compare-and-set on both, refused only once the day is called off. Creating a day sends its duration (a usual day's length by default); the create form requires it.
+- `startSession` and `finishSession` do not touch the pair: a tap may come late, or a day after (a day recorded afterwards). What happened on the day is its record (matches, tallies, the "Como foi" of its home), not a second pair of times.
+- Rows of the release before had four times (`endsAt`, `startedAt`, `endedAt` besides the start). The row upgrade `20261211_session_duration` folds them: the real start when recorded, else the planned one, and the length of that same pair; a pair with no end, or a length no day may have, leaves the duration unsaid. The three stay known but unwritten for one release, as does that release's `setSessionTimes` (four times in, the pair stored); both go once no release before is served (backend.md, rule 2).
+- Where a day's length is needed and not said (the venue agenda, when a day is over for review), it is taken as `sessionBlockMinutes`.
+- The players per team of a day is a default, required when creating it; it is filled from the court when exactly one court is chosen. When it differs from what the chosen courts are played with (`courtSizesApart`), its label carries a discreet warning: a day may differ on purpose.
+- A championship's daily windows for assisted scheduling are said the same way: a start and a duration within the day.
 
 ### One settings sheet for a pelada
 
@@ -865,7 +870,7 @@ One destination for the people and their numbers in three scopes (group, pelada,
 
 ### Usual days
 
-`Group.slots` is a non-empty tuple of `UsualSlot`; the first is the **main** one. Scheduling a session starts from the usual day that comes round first and copies its court, length (as `endsAt`) and team size; each pelada may differ after. `slotMinutes` reads 90 for rows with no length. `removeGroupSlot` is refused for the last; slot commands need `group.edit`.
+`Group.slots` is a non-empty tuple of `UsualSlot`; the first is the **main** one. Scheduling a session starts from the usual day that comes round first and copies its court, length (as `durationMinutes`) and team size; each pelada may differ after. `slotMinutes` reads 90 for rows with no length. `removeGroupSlot` is refused for the last; slot commands need `group.edit`.
 
 ### How a group plays: the court says
 

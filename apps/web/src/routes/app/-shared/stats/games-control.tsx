@@ -18,14 +18,11 @@ import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { automaticGames, sameGames } from './games-filter'
-import { useMinimumUnit } from './metric-scope'
-import { type MinimumUnit } from './sample'
 
 type Preset = { id: string; filter: GamesFilter; label: string }
 
 export function useGamesPresets(): readonly Preset[] {
   const intl = useIntl()
-  const unit = useMinimumUnit()
   const format = useFormat()
   return useMemo(
     () => [
@@ -35,28 +32,24 @@ export function useGamesPresets(): readonly Preset[] {
         filter: { min: { unit: 'share', percent } } satisfies GamesFilter,
         label: intl.formatMessage(
           { id: 'stats.games.atLeast' },
-          { unit, share: format.percent(percent) },
+          { share: format.percent(percent) },
         ),
       })),
       {
         id: 'upto50p',
         filter: { max: { unit: 'share', percent: 50 } } satisfies GamesFilter,
-        label: intl.formatMessage(
-          { id: 'stats.games.atMost' },
-          { unit, share: format.percent(50) },
-        ),
+        label: intl.formatMessage({ id: 'stats.games.atMost' }, { share: format.percent(50) }),
       },
     ],
-    [intl, format, unit],
+    [intl, format],
   )
 }
 
 export function useGamesLabel(filter: GamesFilter, range: GamesRange): string {
   const intl = useIntl()
-  const unit = useMinimumUnit()
   const presets = useGamesPresets()
   const preset = presets.find((each) => sameGames(each.filter, filter))
-  return preset?.label ?? rangeText(intl, range, unit)
+  return preset?.label ?? rangeText(intl, range)
 }
 
 /** Always says what the choice comes to, so a percentage is never a guess. */
@@ -77,7 +70,6 @@ export function GamesOptions({
 }) {
   const labelId = useId()
   const presets = useGamesPresets()
-  const minimumUnit = useMinimumUnit()
 
   /* Without a day played nobody turned up, so there is no range to choose. */
   if (range.days === 0) {
@@ -93,7 +85,7 @@ export function GamesOptions({
   return (
     <div className="flex flex-col gap-2" data-testid="stats-games">
       <span id={labelId} className="sr-only">
-        <FormattedMessage id="stats.games" values={{ unit: minimumUnit }} />
+        <FormattedMessage id="stats.games" />
       </span>
       <div role="group" aria-labelledby={labelId} className="flex flex-wrap gap-2">
         {presets.map((preset) => {
@@ -148,15 +140,14 @@ export function GamesSheet({
   onChange: (filter: GamesFilter) => void
 }) {
   const intl = useIntl()
-  const unit = useMinimumUnit()
   return (
     <Sheet
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       phone="full"
-      title={intl.formatMessage({ id: 'stats.games' }, { unit })}
-      help={intl.formatMessage({ id: 'stats.games.sheet.hint' }, { unit, total: range.days })}
+      title={intl.formatMessage({ id: 'stats.games' })}
+      help={intl.formatMessage({ id: 'stats.games.sheet.hint' }, { total: range.days })}
     >
       {/* Mounted when opened, so it starts from the filter on screen. */}
       {open ? (
@@ -173,22 +164,21 @@ export function GamesSheet({
   )
 }
 
-function rangeText(intl: IntlShape, range: GamesRange, unit: MinimumUnit): string {
+function rangeText(intl: IntlShape, range: GamesRange): string {
   const total = range.days
   return range.max === undefined
-    ? intl.formatMessage({ id: 'stats.games.range.atLeast' }, { unit, min: range.min, total })
+    ? intl.formatMessage({ id: 'stats.games.range.atLeast' }, { min: range.min, total })
     : range.min <= 1
-      ? intl.formatMessage({ id: 'stats.games.range.atMost' }, { unit, max: range.max, total })
+      ? intl.formatMessage({ id: 'stats.games.range.atMost' }, { max: range.max, total })
       : intl.formatMessage(
           { id: 'stats.games.range.between' },
-          { unit, min: range.min, max: range.max, total },
+          { min: range.min, max: range.max, total },
         )
 }
 
 /** Led by the default minimum when it is the one in use, so it is never a black box. */
 export function useSummaryText(stats: GroupStats, range: GamesRange): string {
   const intl = useIntl()
-  const unit = useMinimumUnit()
   const inside = useMemo(() => {
     let count = 0
     for (const row of stats.players.values()) if (inGamesRange(row.days, range)) count += 1
@@ -196,9 +186,9 @@ export function useSummaryText(stats: GroupStats, range: GamesRange): string {
   }, [stats.players, range])
   return [
     ...(range.automatic
-      ? [intl.formatMessage({ id: 'stats.games.auto.summary' }, { unit, count: defaultMinDays })]
+      ? [intl.formatMessage({ id: 'stats.games.auto.summary' }, { count: defaultMinDays })]
       : []),
-    rangeText(intl, range, unit),
+    rangeText(intl, range),
     intl.formatMessage({ id: 'stats.games.players' }, { count: inside, total: stats.players.size }),
   ].join(dot)
 }
@@ -258,7 +248,6 @@ function Editor({
   onApply: (filter: GamesFilter) => void
 }) {
   const intl = useIntl()
-  const unit = useMinimumUnit()
   const formId = useId()
   const most = Math.max(1, mostDays(stats))
   const [draft, setDraft] = useState<Draft>(() =>
@@ -297,16 +286,13 @@ function Editor({
           }}
           options={[
             { value: 'auto', label: intl.formatMessage({ id: 'stats.games.unit.auto' }) },
-            {
-              value: 'count',
-              label: intl.formatMessage({ id: 'stats.games.unit.count' }, { unit }),
-            },
+            { value: 'count', label: intl.formatMessage({ id: 'stats.games.unit.count' }) },
             { value: 'share', label: intl.formatMessage({ id: 'stats.games.unit.share' }) },
           ]}
         />
         {draft.min.kind === 'count' ? (
           <NumberField
-            label={intl.formatMessage({ id: 'stats.games.min.count' }, { unit })}
+            label={intl.formatMessage({ id: 'stats.games.min.count' })}
             decreaseLabel={intl.formatMessage({ id: 'stats.games.min.less' })}
             increaseLabel={intl.formatMessage({ id: 'stats.games.min.more' })}
             value={Math.min(draft.min.count, most)}
@@ -321,7 +307,7 @@ function Editor({
         ) : null}
         {draft.min.kind === 'share' ? (
           <NumberField
-            label={intl.formatMessage({ id: 'stats.games.min.share' }, { unit })}
+            label={intl.formatMessage({ id: 'stats.games.min.share' })}
             decreaseLabel={intl.formatMessage({ id: 'stats.games.min.less' })}
             increaseLabel={intl.formatMessage({ id: 'stats.games.min.more' })}
             value={draft.min.percent}
@@ -337,9 +323,9 @@ function Editor({
         ) : null}
         <p className="text-sm text-text-muted">
           {draft.min.kind === 'auto'
-            ? intl.formatMessage({ id: 'stats.games.auto.hint' }, { unit, count: range.min })
+            ? intl.formatMessage({ id: 'stats.games.auto.hint' }, { count: range.min })
             : draft.min.kind === 'share'
-              ? intl.formatMessage({ id: 'stats.games.equals' }, { unit, count: range.min })
+              ? intl.formatMessage({ id: 'stats.games.equals' }, { count: range.min })
               : null}
         </p>
       </fieldset>
@@ -356,16 +342,13 @@ function Editor({
           }}
           options={[
             { value: 'none', label: intl.formatMessage({ id: 'stats.games.unit.none' }) },
-            {
-              value: 'count',
-              label: intl.formatMessage({ id: 'stats.games.unit.count' }, { unit }),
-            },
+            { value: 'count', label: intl.formatMessage({ id: 'stats.games.unit.count' }) },
             { value: 'share', label: intl.formatMessage({ id: 'stats.games.unit.share' }) },
           ]}
         />
         {draft.max.kind === 'count' ? (
           <NumberField
-            label={intl.formatMessage({ id: 'stats.games.max.count' }, { unit })}
+            label={intl.formatMessage({ id: 'stats.games.max.count' })}
             decreaseLabel={intl.formatMessage({ id: 'stats.games.max.less' })}
             increaseLabel={intl.formatMessage({ id: 'stats.games.max.more' })}
             value={draft.max.count}
@@ -380,7 +363,7 @@ function Editor({
         ) : null}
         {draft.max.kind === 'share' ? (
           <NumberField
-            label={intl.formatMessage({ id: 'stats.games.max.share' }, { unit })}
+            label={intl.formatMessage({ id: 'stats.games.max.share' })}
             decreaseLabel={intl.formatMessage({ id: 'stats.games.max.less' })}
             increaseLabel={intl.formatMessage({ id: 'stats.games.max.more' })}
             value={draft.max.percent}
@@ -398,7 +381,7 @@ function Editor({
           {range.max === undefined
             ? intl.formatMessage({ id: 'stats.games.none.hint' })
             : draft.max.kind === 'share'
-              ? intl.formatMessage({ id: 'stats.games.equals' }, { unit, count: range.max })
+              ? intl.formatMessage({ id: 'stats.games.equals' }, { count: range.max })
               : null}
         </p>
       </fieldset>
