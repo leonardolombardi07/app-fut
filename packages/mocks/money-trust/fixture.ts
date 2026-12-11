@@ -1,6 +1,7 @@
 import { resourceNames, type CommandName, type QueryName } from '@repo/domain'
 import { expect } from 'vitest'
 import { createMockBackend, type ApiResponse } from '../src/backend'
+import { createSubjectLog } from '../src/subjects'
 import { createDb } from '../src/db'
 import { Seed, foldedSeed } from '../src/seed'
 
@@ -13,6 +14,9 @@ import { Seed, foldedSeed } from '../src/seed'
  */
 
 export const start = '2026-12-10T23:30:00.000Z'
+
+/** The epoch of the subject log, when the harness keeps one. */
+export const subjectEpoch = 'epoch-1'
 
 export const ids = {
   group: 'group-1',
@@ -173,7 +177,9 @@ type Refusal = { status: number; code: string }
  * `folded`: the world after P2's row upgrade (`foldedSeed`), with the member
  * in both groups: a Person, with a Player in each.
  */
-export function harness(options: { simulatedChecks?: boolean; folded?: boolean } = {}) {
+export function harness(
+  options: { simulatedChecks?: boolean; folded?: boolean; subjects?: boolean } = {},
+) {
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
@@ -185,6 +191,8 @@ export function harness(options: { simulatedChecks?: boolean; folded?: boolean }
     now: () => new Date(clock),
     newId: () => `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
+    /* Subjects and versions, as the API keeps them: only for the suite that reads by subject. */
+    ...(options.subjects === true ? { subjectLog: createSubjectLog(subjectEpoch) } : {}),
   })
 
   /** Every table, as text: what "wrote nothing" compares. */

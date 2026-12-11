@@ -188,7 +188,7 @@ function cut(
   resource: ResourceName,
   rows: readonly unknown[],
 ): unknown[] {
-  if (opening === 'outsider' && !outsiderReads.has(resource)) return []
+  if (!readsAny(reader, opening, kind, context, resource)) return []
   const group = context.group
   const role = group === undefined ? undefined : roleIn(reader, group.id)
   function allowed(action: Parameters<typeof can>[1]): boolean {
@@ -206,16 +206,10 @@ function cut(
         delete rest.adultFrom
         return rest
       })
-    case 'ties':
-      return allowed('ties.view') ? [...rows] : []
-    case 'invites':
-      return allowed('roster.edit') ? [...rows] : []
     case 'groupInvitations':
       return kind === 'me' || allowed('roster.edit')
         ? [...rows]
         : (rows as Row<'groupInvitations'>[]).filter((row) => own(reader, row.playerId))
-    case 'teamDrafts':
-      return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate') ? [...rows] : []
     case 'paymentClaims':
       return allowed('ledger.edit')
         ? [...rows]
@@ -224,13 +218,65 @@ function cut(
       return allowed('reviews.view')
         ? [...rows]
         : (rows as Row<'reviews'>[]).filter((row) => own(reader, row.reviewerId))
-    case 'overrides':
-      return allowed('policy.edit') ? [...rows] : []
     case 'ledger':
       return ledgerSeen(reader, context, role, rows as Row<'ledger'>[])
     default:
       return [...rows]
   }
+}
+
+/**
+ * Whether this reader may read any row of `resource` in the subject. Where
+ * not, nothing of it travels: not its rows, and not the keys of rows gone.
+ */
+function readsAny(
+  reader: SubjectReader,
+  opening: Opening,
+  kind: SubjectKind,
+  context: SubjectContext,
+  resource: ResourceName,
+): boolean {
+  if (opening === 'outsider' && !outsiderReads.has(resource)) return false
+  const group = context.group
+  const role = group === undefined ? undefined : roleIn(reader, group.id)
+  function allowed(action: Parameters<typeof can>[1]): boolean {
+    return role !== undefined && can(role, action)
+  }
+  switch (resource) {
+    case 'ties':
+      return allowed('ties.view')
+    case 'invites':
+      return allowed('roster.edit')
+    case 'teamDrafts':
+      return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate')
+    case 'overrides':
+      return allowed('policy.edit')
+    case 'ledger': {
+      if (group === undefined || role === undefined) return false
+      const access = ledgerAccess(role, group.ledger)
+      return access.manage || access.sees !== 'none'
+    }
+    default:
+      return true
+  }
+}
+
+/** The gone keys of the resources this reader may read: the rest say nothing. */
+function goneFor(
+  reader: SubjectReader,
+  opening: Opening,
+  kind: SubjectKind,
+  context: SubjectContext,
+  gone: Readonly<Record<string, readonly string[]>>,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const resource of subjectContent[kind]) {
+    const keys = gone[resource]
+    if (keys !== undefined && keys.length > 0 && readsAny(reader, opening, kind, context, resource)) {
+      out[resource] = [...keys].sort()
+    }
+  }
+  return out
 }
 
 /** The caixa's visibility (`ledgerAccess`): everything, where the pot's money went, or one's own. */
@@ -336,6 +382,8 @@ export type SubjectSource = {
   changes: (key: SubjectKey, since: number) => Promise<SubjectChange[] | undefined>
   /** The rows of `resource` with these keys, as they are now, deleted ones left out. */
   byKeys: (resource: ResourceName, keys: readonly string[]) => Promise<unknown[]>
+  /** The Players these People are, in every group. */
+  playersOf: (persons: readonly string[]) => Promise<Row<'players'>[]>
   /** Whether one of the reader's Players answered or played on that day. */
   playedOn: (sessionId: string, selves: ReadonlySet<string>) => Promise<boolean>
   /** The directory's rows changed after `since` (venues, clubs, their media). */
@@ -382,7 +430,19 @@ async function namedOf(
       persons.add(player.personId)
     }
   }
-  for (const change of extra) if (change.resource === 'people') persons.add(change.key)
+  /* A Person changed since: named only to whom rule 4 shows them, as above. */
+  const changedPeople = [
+    ...new Set(extra.filter((change) => change.resource === 'people').map((change) => change.key)),
+  ].sort()
+  if (changedPeople.length > 0) {
+    for (const player of await source.playersOf(changedPeople)) {
+      const group = player.groupId
+      if (player.personId === undefined || group === undefined) continue
+      if (player.standing?.kind === 'member' && roleIn(reader, group) !== undefined) {
+        persons.add(player.personId)
+      }
+    }
+  }
   const people = (
     (await source.byKeys('people', [...persons].sort())) as Row<'people'>[]
   ).filter((person) => persons.has(person.id))
@@ -521,7 +581,14 @@ export async function answerSubjects(
     }
     const changed = await cutAll(source, reader, opening, subject.kind, context, fetched)
     idsOf(changed, named)
-    answers.push({ kind: 'since', key: asked.key, version, access, changed, gone })
+    answers.push({
+      kind: 'since',
+      key: asked.key,
+      version,
+      access,
+      changed,
+      gone: goneFor(reader, opening, subject.kind, context, gone),
+    })
   }
   if (oldestSince !== undefined) namedChanges.push(...(await source.directorySince(oldestSince)))
   for (const answer of answers) named.delete(answer.key)
@@ -562,6 +629,7 @@ export async function wroteFor(
       ...entry,
       access: accessOf(reader, opening, context),
       changed: await cutAll(source, reader, opening, subject.kind, context, rows),
+      gone: goneFor(reader, opening, subject.kind, context, entry.gone),
     })
   }
   return out
@@ -869,6 +937,12 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       Promise.resolve(
         keys.map((key) => visible(resource, key)).filter((row) => row !== undefined),
       ),
+    playersOf(persons) {
+      const wanted = new Set(persons)
+      return Promise.resolve(
+        db.rows('players').filter((row) => row.personId !== undefined && wanted.has(row.personId)),
+      )
+    },
     playedOn: (sessionId, selves) =>
       Promise.resolve(
         db

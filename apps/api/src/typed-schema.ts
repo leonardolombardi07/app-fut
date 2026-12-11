@@ -46,7 +46,6 @@ function frame(spec: TableSpec) {
   }
   if (!derived.some((column) => column.column === 'group_id')) columns.groupId = text('group_id')
   for (const column of derived) columns[column.column] = derivedColumn(column)
-  for (const column of spec.stored ?? []) columns[column] = text(column)
   if (spec.deletable !== undefined) {
     columns.deletedBy = text('deleted_by')
     columns.deletedAt = timestamp('deleted_at', { withTimezone: true })

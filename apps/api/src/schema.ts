@@ -61,6 +61,12 @@ export const storeMeta = pgTable(
      * less reads its subjects whole.
      */
     subjectsFloor: bigint('subjects_floor', { mode: 'number' }).notNull().default(0),
+    /*
+     * The last write the subject log holds. A write that finds it behind the
+     * head (one that did not log, such as the previous build's) raises the
+     * floor; a read treats it the same way.
+     */
+    subjectsSeq: bigint('subjects_seq', { mode: 'number' }).notNull().default(0),
   },
   (table) => [
     check('store_meta_id_check', sql`${table.id} = 1`),

@@ -52,7 +52,6 @@ import {
   subjectChangesTable,
   subjectHeadsTable,
   tables,
-  type SubjectColumn,
   type TableSpec,
 } from './typed-tables'
 
@@ -703,8 +702,6 @@ type RowWrite = {
   /** 0: the key was never stored. */
   version: number
   deletion?: { by: string; at: string } | null
-  /** The day and championship a row reaches through its parent (`TableSpec.stored`). */
-  columns?: Partial<Record<SubjectColumn, string | null>>
 }
 
 /** What a write does to the subjects, and the rows as written, for `wrote`. */
@@ -721,40 +718,6 @@ type Plan = {
   audience: string[]
   changed: ResourceName[]
   subjects: SubjectPlan
-}
-
-/** Which day or championship a context names. */
-function contextColumns(context: unknown): Record<SubjectColumn, string | null> {
-  return {
-    session_id: nested(context, 'context', 'sessionId') ?? null,
-    competition_id: nested(context, 'context', 'competitionId') ?? null,
-  }
-}
-
-/**
- * The plain columns a row of `resource` reads its subjects by
- * (`TableSpec.stored`): a match event's from its match, a media item's from
- * its own context, a note's from its media item. Undefined where the
- * resource has none.
- */
-function subjectColumnsOf(
-  resource: string,
-  body: unknown,
-  lookup: (resource: ResourceName, key: string) => unknown,
-): Partial<Record<SubjectColumn, string | null>> | undefined {
-  if (!isResource(resource) || body === undefined || specOf(resource).stored === undefined) {
-    return undefined
-  }
-  if (resource === 'media') return contextColumns(body)
-  if (resource === 'matchEvents') {
-    const match = field(body, 'matchId')
-    return contextColumns(match === undefined ? undefined : lookup('matches', match))
-  }
-  if (resource === 'mediaNotes') {
-    const item = field(body, 'mediaId')
-    return contextColumns(item === undefined ? undefined : lookup('media', item))
-  }
-  return undefined
 }
 
 /** A lookup for placing rows into subjects, over what a write sees. */
@@ -835,7 +798,6 @@ function changesOf(overlay: Overlay): Plan {
           : isResource(resource)
             ? scopeOfRow(resource, body, lookup)
             : ''
-      const columns = subjectColumnsOf(resource, body, lookup)
       writes.set(`${resource}\u0000${key}`, {
         resource,
         key,
@@ -844,7 +806,6 @@ function changesOf(overlay: Overlay): Plan {
         data,
         scope,
         version: entry?.version ?? 0,
-        ...(columns === undefined ? {} : { columns }),
       })
       mirror.push({ r: resource === removedName ? removedRows : resource, k: key, d: data })
     }
@@ -1075,14 +1036,13 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
     const table = tableName(resource)
     const withGroup = writesGroupId(resource)
     const tombstones = deletable.has(resource)
-    const subjectColumns = isResource(resource) && specOf(resource).stored !== undefined
     const inserts = list.filter((write) => write.version === 0)
     const updates = list.filter((write) => write.version > 0)
     if (inserts.length > 0) {
       const stored_ = await tx.query(
-        `INSERT INTO ${table} (key, scope, body${withGroup ? ', group_id' : ''}${tombstones ? ', deleted_by, deleted_at' : ''}${subjectColumns ? ', session_id, competition_id' : ''})
-         SELECT x.k, x.s, (x.b)::jsonb${withGroup ? ', x.g' : ''}${tombstones ? ', x.db, x.da::timestamptz' : ''}${subjectColumns ? ', x.ss, x.cs' : ''}
-         FROM json_to_recordset(($1::text)::json) AS x(k text, s text, b text, g text, db text, da text, ss text, cs text)
+        `INSERT INTO ${table} (key, scope, body${withGroup ? ', group_id' : ''}${tombstones ? ', deleted_by, deleted_at' : ''})
+         SELECT x.k, x.s, (x.b)::jsonb${withGroup ? ', x.g' : ''}${tombstones ? ', x.db, x.da::timestamptz' : ''}
+         FROM json_to_recordset(($1::text)::json) AS x(k text, s text, b text, g text, db text, da text)
          ON CONFLICT (key) DO NOTHING RETURNING key`,
         [
           JSON.stringify(
@@ -1093,8 +1053,6 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
               g: groupIdOf(write.scope),
               db: write.deletion?.by ?? null,
               da: write.deletion?.at ?? null,
-              ss: write.columns?.session_id ?? null,
-              cs: write.columns?.competition_id ?? null,
             })),
           ),
         ],
@@ -1110,12 +1068,8 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
                  ? `, deleted_by = CASE WHEN x.dt THEN x.db ELSE t.deleted_by END,
                     deleted_at = CASE WHEN x.dt THEN x.da::timestamptz ELSE t.deleted_at END`
                  : ''
-             }${
-               subjectColumns
-                 ? `, session_id = COALESCE(x.ss, t.session_id), competition_id = COALESCE(x.cs, t.competition_id)`
-                 : ''
              }
-         FROM json_to_recordset(($1::text)::json) AS x(k text, v integer, s text, b text, g text, gone boolean, dt boolean, db text, da text, ss text, cs text)
+         FROM json_to_recordset(($1::text)::json) AS x(k text, v integer, s text, b text, g text, gone boolean, dt boolean, db text, da text)
          WHERE t.key = x.k AND t.version = x.v
          RETURNING t.key`,
         [
@@ -1130,8 +1084,6 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
               dt: write.deletion !== undefined,
               db: write.deletion?.by ?? null,
               da: write.deletion?.at ?? null,
-              ss: write.columns?.session_id ?? null,
-              cs: write.columns?.competition_id ?? null,
             })),
           ),
         ],
@@ -1319,8 +1271,17 @@ export async function typedWrite(
         /* The tail: the head last, so two scopes wait on each other only from here to the commit. */
         const tail = performance.now()
         const [moved] = await tx.query(
-          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer)
-           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq`,
+          /*
+           * The subject log is whole up to `subjects_seq`. Anything that moved
+           * the head without logging (the previous build during a release or
+           * after a rollback, the rows engine) leaves it behind: everything up
+           * to here is then read whole, by raising the floor to it.
+           */
+          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer),
+             subjects_floor = CASE WHEN subjects_seq = seq THEN subjects_floor
+                                   ELSE GREATEST(subjects_floor, seq) END,
+             subjects_seq = seq + 1
+           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq, subjects_floor`,
           [rowShape.writes],
         )
         waited = { ...waited, head: waited.head + (performance.now() - tail) }
@@ -1347,7 +1308,12 @@ export async function typedWrite(
             pgArray(plan.audience),
           ],
         )
-        const from = await recordSubjects(tx, seq, plan.subjects)
+        const heads = await recordSubjects(tx, seq, plan.subjects)
+        /* A subject's version is never below the floor: as a read reports it. */
+        const floor = whole(moved, 'subjects_floor')
+        const from = new Map(
+          plan.subjects.moved.map((subject) => [subject, Math.max(heads.get(subject) ?? 0, floor)]),
+        )
         written.wrote = wroteOf(plan.subjects.entries, plan.subjects.moved, from, seq, (resource, key) =>
           plan.subjects.after.get(`${resource}\u0000${key}`),
         )
@@ -1564,7 +1530,6 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
         { cause: error },
       )
     }
-    const columns = subjectColumnsOf(resource, body, lookup)
     writes.push({
       resource,
       key: record.key,
@@ -1573,7 +1538,6 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
       data: record.data,
       scope,
       version: entry?.version ?? 0,
-      ...(columns === undefined ? {} : { columns }),
     })
   }
   for (const record of records) {

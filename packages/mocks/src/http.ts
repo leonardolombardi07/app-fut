@@ -2,9 +2,17 @@ import { PhotoWidth, actorHeader, dryRunParam, fileNameHeader, photoPixels } fro
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
 import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from './backend'
 
-function toResponse(response: ApiResponse | BodyResponse<unknown>): Response {
+function toResponse(response: ApiResponse): Response {
   if (response.status === 204) return new HttpResponse(null, { status: 204 })
   return HttpResponse.json(response.body, { status: response.status })
+}
+
+/** A subject read's answer: its body as JSON, whatever its shape. */
+function answerOf(response: BodyResponse<unknown>): Response {
+  return new HttpResponse(JSON.stringify(response.body), {
+    status: response.status,
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
 async function bodyOf(request: Request): Promise<unknown> {
@@ -36,12 +44,12 @@ export function createHttpHandlers(
   const derived = new Map<string, Promise<StoredFile>>()
   return [
     http.post('*/api/v1/subjects', async ({ request }) =>
-      toResponse(await backend.subjects(await bodyOf(request), request.headers.get(actorHeader))),
+      answerOf(await backend.subjects(await bodyOf(request), request.headers.get(actorHeader))),
     ),
     http.post('*/api/v1/commands', async ({ request }) => {
       const wait = options.latency?.() ?? 0
       if (wait > 0) await delay(wait)
-      return toResponse(
+      return answerOf(
         await backend.executeBatch(await bodyOf(request), request.headers.get(actorHeader)),
       )
     }),
@@ -216,7 +224,7 @@ export function createHttpHandlers(
       const query = new URL(request.url).searchParams
       const subject = query.get('subject')
       if (subject === null) return toResponse(backend.list(String(params.resource)))
-      return toResponse(
+      return answerOf(
         await backend.historyPage(
           String(params.resource),
           { subject, before: query.get('before'), limit: Number(query.get('limit') ?? '50') },

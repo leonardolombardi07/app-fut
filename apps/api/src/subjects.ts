@@ -68,9 +68,11 @@ function where(kind: SubjectKind, resource: ResourceName): string {
       if (resource === 'sessions') return `group_id = $1 AND (body #>> '{status}') IN ('scheduled', 'live')`
       return 'group_id = $1'
     case 'day':
-      return resource === 'sessions' ? 'key = $1' : 'session_id = $1'
+      return resource === 'sessions' ? 'key = $1' : byContext('session_id', 'sessionId', resource)
     case 'cup':
-      return resource === 'competitions' ? 'key = $1' : 'competition_id = $1'
+      return resource === 'competitions'
+        ? 'key = $1'
+        : byContext('competition_id', 'competitionId', resource)
     case 'history':
       if (resource === 'sessions') {
         return `group_id = $1 AND (body #>> '{status}') IN ('finished', 'cancelled')`
@@ -84,6 +86,23 @@ function where(kind: SubjectKind, resource: ResourceName): string {
       if (resource === 'photos') return `((body #>> '{personId}') = $1 OR player_id = $1)`
       return 'player_id = $1'
   }
+}
+
+/**
+ * A day's or a championship's rows. A match event and a media note know only
+ * their parent and are read through it, so a row written by any build, old
+ * or new, is found (no column of their own to fill); a media item by its
+ * context, on an expression index.
+ */
+function byContext(column: 'session_id' | 'competition_id', field: string, resource: ResourceName): string {
+  if (resource === 'matchEvents') {
+    return `match_id IN (SELECT key FROM matches WHERE ${column} = $1 AND NOT gone)`
+  }
+  if (resource === 'media') return `(body #>> '{context,${field}}') = $1`
+  if (resource === 'mediaNotes') {
+    return `media_id IN (SELECT key FROM media WHERE (body #>> '{context,${field}}') = $1 AND NOT gone)`
+  }
+  return `${column} = $1`
 }
 
 /** The ids under a tombstone, of each kind a read hides by (`Hidden` in `@repo/mocks`). */
@@ -153,7 +172,7 @@ async function one<Name extends ResourceName>(
 /** Postgres as a `SubjectSource`, inside the read's snapshot. */
 function sqlSource(
   tx: Queryable,
-  meta: { epoch: string; floor: number },
+  meta: { epoch: string; floor: number; seq: number },
   hidden: Hidden,
 ): SubjectSource {
   return {
@@ -224,7 +243,8 @@ function sqlSource(
       return visible(hidden, resource, rows.get(resource) ?? [])
     },
     async changes(key, since) {
-      if (since < meta.floor) return undefined
+      /* Before the log reaches, or ahead of the store (another timeline): whole. */
+      if (since < meta.floor || since > meta.seq) return undefined
       const found = await tx.query(
         `SELECT DISTINCT ON (resource, key) resource, key, gone FROM subject_changes
          WHERE subject = $1 AND seq > $2::bigint ORDER BY resource, key, seq DESC`,
@@ -243,6 +263,13 @@ function sqlSource(
         [`{${keys.map((key) => JSON.stringify(key)).join(',')}}`],
       )
       return visible(hidden, resource, bodies(found))
+    },
+    async playersOf(persons) {
+      const found = await tx.query(
+        `SELECT body FROM players WHERE (body #>> '{personId}') = ANY($1::text[]) AND NOT gone`,
+        [`{${persons.map((person) => JSON.stringify(person)).join(',')}}`],
+      )
+      return bodies(found) as Row<'players'>[]
     },
     async playedOn(sessionId, selves) {
       const found = await tx.query(
@@ -295,14 +322,13 @@ async function snapshot<Result>(
   return await database().transaction(async (tx) => {
     await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
     const [meta] = await tx.query(
-      'SELECT epoch, engine, seq, subjects_floor FROM store_meta WHERE id = 1',
+      'SELECT epoch, engine, seq, subjects_floor, subjects_seq FROM store_meta WHERE id = 1',
     )
     if (meta === undefined || text(meta, 'engine') !== 'typed') throw new NotTyped()
-    return await work(tx, {
-      epoch: text(meta, 'epoch'),
-      floor: whole(meta, 'subjects_floor'),
-      seq: whole(meta, 'seq'),
-    })
+    const seq = whole(meta, 'seq')
+    /* A write the log missed since its last entry: everything up to the head reads whole. */
+    const floor = whole(meta, 'subjects_seq') < seq ? seq : whole(meta, 'subjects_floor')
+    return await work(tx, { epoch: text(meta, 'epoch'), floor, seq })
   })
 }
 
