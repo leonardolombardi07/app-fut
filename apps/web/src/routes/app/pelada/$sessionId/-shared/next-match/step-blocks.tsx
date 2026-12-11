@@ -177,7 +177,8 @@ export function StepBlocks({
   const intl = useIntl()
   const teamName = useTeamName()
   const view = usePanelView()
-  const [adjusting, setAdjusting] = useState(false)
+  /* "Focar na escalacao": the places alone, the other questions out of sight. */
+  const [focused, setFocused] = useState(false)
   const [target, setTarget] = useState<FillTarget>()
   const {
     options,
@@ -251,7 +252,7 @@ export function StepBlocks({
   }
   function choose(key: string): void {
     matchUp.choose(key)
-    setAdjusting(false)
+    setFocused(false)
   }
 
   const owed = (['home', 'away'] as const).flatMap((side) => {
@@ -287,6 +288,8 @@ export function StepBlocks({
   const entersOpen = !readOnly && !bare
 
   const selectedLabel = selected === undefined ? '' : optionLabel(intl, matchUp, selected)
+  /* Both sides by hand owe nothing: what is still asked is answered first. */
+  const arrangeable = hasSides && !readOnly && (matchUp.startable || focused)
 
   return (
     <div
@@ -307,7 +310,7 @@ export function StepBlocks({
           />
         }
         testId="step-stays"
-        className="@3xl:col-span-2 @6xl:col-span-4"
+        className={cn('@3xl:col-span-2 @6xl:col-span-4', focused && 'hidden')}
         aside={
           readOnly || rare.length === 0 ? undefined : (
             <Menu
@@ -428,9 +431,11 @@ export function StepBlocks({
       {/* A draw nobody decided: nobody stays yet, so nothing below is settled. */}
       <div
         className={cn(
-          'flex min-w-0 flex-col gap-5 @6xl:contents',
+          /* `contents` would outrank `hidden` on a wide step. */
+          (!anyLeaves && !anyEnters) || focused
+            ? 'hidden'
+            : 'flex min-w-0 flex-col gap-5 @6xl:contents',
           undecided && 'opacity-60',
-          !anyLeaves && !anyEnters && 'hidden',
         )}
       >
         {anyLeaves ? (
@@ -583,9 +588,13 @@ export function StepBlocks({
       <Block
         title={<FormattedMessage id="nextStep.places.ask" />}
         testId="step-places"
-        className={cn('@6xl:order-2 @6xl:col-span-2', undecided && 'opacity-60')}
+        className={cn(
+          '@6xl:order-2',
+          focused ? '@3xl:col-span-2 @6xl:col-span-4' : '@6xl:col-span-2',
+          undecided && 'opacity-60',
+        )}
         aside={
-          hasSides && !adjusting ? (
+          hasSides && !focused ? (
             <Segmented
               label={intl.formatMessage({ id: 'nextMatch.view' })}
               value={view}
@@ -599,7 +608,13 @@ export function StepBlocks({
         }
       >
         <div className="@container flex flex-col gap-2">
-          {adjusting && !bare && !readOnly && !unknownSide ? (
+          {/*
+           * On the pitch, players are dragged (or tapped, or moved by keyboard)
+           * to another place with no mode to enter, once nothing is owed: a
+           * place is spelled out by hand, which would answer by accident what
+           * is still asked. The list keeps a tap as "out of this match".
+           */}
+          {arrangeable && (view === 'pitch' || focused) ? (
             <LineupEditor
               teams={[pair.home, pair.away]}
               squad={squad}
@@ -644,21 +659,20 @@ export function StepBlocks({
               })}
             </div>
           )}
-          {/* Both sides by hand owe nothing: what is still asked is answered first. */}
-          {!hasSides || readOnly || (!adjusting && !matchUp.startable) ? null : (
+          {arrangeable ? (
             <Button
               variant="ghost"
               size="sm"
-              aria-expanded={adjusting}
+              aria-pressed={focused}
               data-testid="next-adjust"
               className="self-start"
               onClick={() => {
-                setAdjusting(!adjusting)
+                setFocused(!focused)
               }}
             >
-              <FormattedMessage id={adjusting ? 'next.adjust.done' : 'next.adjust'} />
+              <FormattedMessage id={focused ? 'next.focus.done' : 'next.focus'} />
             </Button>
-          )}
+          ) : null}
         </div>
       </Block>
 

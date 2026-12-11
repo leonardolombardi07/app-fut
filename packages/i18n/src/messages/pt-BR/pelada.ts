@@ -465,6 +465,8 @@ export const pelada = {
   'next.leaving': 'Saem: {names}',
   'next.adjust': 'Ajustar escalação',
   'next.adjust.done': 'Pronto',
+  'next.focus': 'Focar na escalação',
+  'next.focus.done': 'Ver tudo',
 
   'play.assist.none': 'Sem assistência',
   'play.assist.screen': 'Quem deu a assistência?',
