@@ -136,6 +136,7 @@ export const nextMatch = {
   'nextMatch.keeper.label': '{team} sem goleiro: escolher quem vai pro gol',
   'nextMatch.keeper.inTeam': 'Do time',
   'nextMatch.act.out': 'tirar da partida',
+  'nextMatch.act.outSelected': 'Tirar da partida',
   'nextMatch.act.back': 'voltar pro time',
   'nextMatch.act.outside': 'voltar pra fora',
   'nextMatch.row.more': 'Mais opções para {name}',

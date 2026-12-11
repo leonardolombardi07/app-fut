@@ -4,6 +4,8 @@ import {
   movePlayer,
   outsideTeamNeeds,
   paletteColours,
+  arrangedPlan,
+  placedBy,
   recordRotationRules,
   reinforcementsOf,
   repeatMatch,
@@ -120,6 +122,7 @@ function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan
     ...(plan.leaves !== undefined && kept('leaves') ? { leaves: plan.leaves } : {}),
     ...(plan.enters !== undefined && kept('enters') ? { enters: plan.enters } : {}),
     ...(plan.count !== undefined && kept('count') ? { count: plan.count } : {}),
+    ...(plan.lineups !== undefined && kept('lineups') ? { lineups: plan.lineups } : {}),
     ...(plan.sides !== undefined && kept('sides') ? { sides: plan.sides } : {}),
   }
 }
@@ -378,7 +381,10 @@ export function useMatchUp({
    * Whoever is on a side without being of its board team is marked as a
    * reforco of this match, however the side was put together.
    */
-  const { home: homeSheet, away: awaySheet, keepAsTeams } = plan.sides ?? proposed
+  const { home: ruledHome, away: ruledAway, keepAsTeams } = plan.sides ?? proposed
+  /* Where people were placed by hand stands over whoever the rules pick. */
+  const homeSheet = plan.sides ? ruledHome : placedBy(plan, ruledHome)
+  const awaySheet = plan.sides ? ruledAway : placedBy(plan, ruledAway)
   const pair = useMemo<MatchUpPair>(() => {
     /*
      * One person never plays for both sides of one match, though the board may
@@ -512,9 +518,21 @@ export function useMatchUp({
     session,
   ])
 
+  /**
+   * An edit of the sides from Posicoes. While the next match is being
+   * prepared live it is read as the plan's own words (`arrangedPlan`), so the
+   * rules keep choosing around it; a match written down afterwards, or what
+   * those words cannot say, keeps both sides as edited.
+   */
   function adjust([home, away]: readonly TeamSheet[]): void {
     if (!home || !away) return
-    setPlan({ ...plan, sides: { home, away, keepAsTeams: pair.keepAsTeams } })
+    /* Picks and rests are read by the rules' own proposals; an older match or two teams picked here are not. */
+    const readsPicks =
+      selected?.choice.kind === 'winner' ||
+      (selected?.choice.kind === 'plan' && selected.choice.plan.kind !== 'repeat')
+    const arranged =
+      mode === 'live' ? arrangedPlan(plan, pair, { home, away }, readsPicks) : undefined
+    setPlan(arranged ?? { ...plan, sides: { home, away, keepAsTeams: pair.keepAsTeams } })
   }
 
   function byHandWith(
