@@ -258,11 +258,11 @@ export const commandDocs = {
   },
   setSessionTiming: {
     description:
-      "Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.",
+      'Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.',
   },
   setSessionTimes: {
     description:
-      "Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.",
+      'Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.',
   },
   renameSession: {
     description:
