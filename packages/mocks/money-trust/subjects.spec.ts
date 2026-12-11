@@ -662,3 +662,145 @@ describe('a page of history, narrowed', () => {
     expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
   })
 })
+
+describe('group bonds by subject', () => {
+  type Pair = {
+    a: string
+    b: string
+    teammateMatches: number
+    sessionsTogether: number
+    invited: boolean
+    vouched: boolean
+    tie?: string
+  }
+
+  async function bonds(
+    world: Harness,
+    as: Person,
+    held: string | null = null,
+  ): Promise<TaggedQueryResponse> {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const now = world.now()
+    return await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+      'groupBonds',
+      { groupId: ids.group },
+      held,
+      now,
+    )
+  }
+
+  function pairsOf(answer: TaggedQueryResponse): Pair[] {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return (answer.body.result as { pairs: Pair[] }).pairs
+  }
+
+  function pair(pairs: readonly Pair[], x: string, y: string): Pair | undefined {
+    return pairs.find((p) => (p.a === x && p.b === y) || (p.a === y && p.b === x))
+  }
+
+  function tagOf(answer: TaggedQueryResponse): string {
+    if (answer.etag === undefined) throw new Error(`untagged: ${String(answer.status)}`)
+    return answer.etag
+  }
+
+  /** Tonight: a tie only the organizers know, a vouch, one game, then the day is finished. */
+  function played(world: Harness): void {
+    world.ok(
+      'setTie',
+      { groupId: ids.group, a: people.admin, b: people.member, kind: 'together' },
+      'admin',
+    )
+    world.ok(
+      'vouchFor',
+      { vouchId: 'v-bond', groupId: ids.group, playerId: people.guest },
+      'member',
+    )
+    function side(id: string, players: string[]) {
+      /* A keeper and the rest on one line. */
+      return { id, lineup: { formation: [players.length - 1], slots: players, bench: [] } }
+    }
+    world.ok(
+      'recordMatch',
+      {
+        matchId: 'm-bond',
+        sessionId: ids.live,
+        home: side('t-home', [people.member, people.monthly]),
+        away: side('t-away', [people.hired, people.dropIn]),
+        at: world.now().toISOString(),
+        keepAsTeams: true,
+        goals: [],
+      },
+      'admin',
+    )
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-1', courtEntryId: 'court-1' },
+      'admin',
+    )
+  }
+
+  it("answers a group's bonds from its subjects as the whole store does, for every reader", async () => {
+    const world = harness({ subjects: true, folded: true })
+    played(world)
+    for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
+      const answer = await bonds(world, as)
+      const fromStore = world.query('groupBonds', { groupId: ids.group }, as)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    }
+    expect((await bonds(world, 'outsider')).status).toBe(404)
+    /* Not an empty answer agreeing with an empty one: the game, the day and the vouch count. */
+    const seen = pairsOf(await bonds(world, 'member'))
+    expect(pair(seen, people.member, people.monthly)).toMatchObject({
+      teammateMatches: 1,
+      sessionsTogether: 1,
+    })
+    expect(pair(seen, people.member, people.hired)).toMatchObject({
+      teammateMatches: 0,
+      sessionsTogether: 1,
+    })
+    expect(pair(seen, people.member, people.guest)?.vouched).toBe(true)
+  })
+
+  it('tells a tie only to whom may see ties: a pair known by its tie alone is not there for the rest', async () => {
+    const world = harness({ subjects: true, folded: true })
+    played(world)
+    /* The admin did not come: between them and the member there is only the tie. */
+    expect(pair(pairsOf(await bonds(world, 'admin')), people.admin, people.member)?.tie).toBe(
+      'together',
+    )
+    for (const as of ['member', 'dropIn', 'guest'] as const) {
+      const pairs = pairsOf(await bonds(world, as))
+      expect(pair(pairs, people.admin, people.member), as).toBeUndefined()
+      expect(
+        pairs.some((p) => 'tie' in p),
+        as,
+      ).toBe(false)
+    }
+  })
+
+  it("moves a group's bonds when a day finishes or a tie is set, not on another day's answers", async () => {
+    const world = harness({ subjects: true, folded: true })
+    const before = tagOf(await bonds(world, 'admin'))
+    expect((await bonds(world, 'admin', before)).status).toBe(304)
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-b', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect((await bonds(world, 'admin', before)).status).toBe(304)
+    played(world)
+    const after = await bonds(world, 'admin', before)
+    expect(after.status).toBe(200)
+    world.ok(
+      'setTie',
+      { groupId: ids.group, a: people.member, b: people.hired, kind: 'apart' },
+      'admin',
+    )
+    const tied = await bonds(world, 'admin', tagOf(after))
+    expect(tied.status).toBe(200)
+    expect(pair(pairsOf(tied), people.member, people.hired)?.tie).toBe('apart')
+  })
+})
