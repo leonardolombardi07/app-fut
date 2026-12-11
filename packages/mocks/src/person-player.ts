@@ -1,5 +1,5 @@
 import {
-  MembershipId,
+  type MembershipId,
   PlayerId,
   type ArchivedMembership,
   type GroupId,
@@ -9,6 +9,8 @@ import {
   type PersonId,
   type Player,
   type PlayerStanding,
+  type ResourceName,
+  type Row,
 } from '@repo/domain'
 import { type Db } from './db'
 import { departuresOf, membershipsOf, type Actor } from './standing'
@@ -63,6 +65,17 @@ export type PersonTrait = (typeof identityTraits)[number] | (typeof playingTrait
  */
 export function sameId(a: string, b: string | undefined): boolean {
   return a === b
+}
+
+/** A row without some of its optional fields: what clearing them stores. */
+export function without<Row extends object, Key extends keyof Row>(
+  row: Row,
+  keys: readonly Key[],
+): Omit<Row, Key> {
+  const dropped = new Set<PropertyKey>(keys)
+  return Object.fromEntries(
+    Object.entries(row).filter(([key]) => !dropped.has(key)),
+  ) as Omit<Row, Key>
 }
 
 /** The Person an actor is, when the store holds one. */
@@ -129,9 +142,8 @@ function holder(db: Db, membership: Pick<Membership, 'groupId' | 'playerId'>): P
 
 /** A Player with its group's view replaced: absent playstyles are none. */
 function withView(player: Player, membership: Membership): Player {
-  const { playstyles: _gone, ...rest } = player
   return {
-    ...rest,
+    ...without(player, ['playstyles']),
     attributes: membership.attributes,
     ...(membership.playstyles === undefined ? {} : { playstyles: membership.playstyles }),
   }
@@ -179,7 +191,7 @@ export function endMembership(db: Db, membership: Membership, leftAt: Instant): 
  * again (today's shape), or the Player that left is a member again.
  */
 export function restoreDeparture(db: Db, departure: ArchivedMembership): void {
-  const { leftAt: _left, ...membership } = departure
+  const membership = without(departure, ['leftAt'])
   const player = holder(db, departure)
   if (player?.standing?.kind === 'left') {
     db.put('players', { ...withView(player, membership), standing: memberStanding(membership) })
@@ -225,7 +237,7 @@ export function newMemberPlayer(input: {
     standing: memberStanding(membership),
     attributes: membership.attributes,
     ...(membership.playstyles === undefined ? {} : { playstyles: membership.playstyles }),
-  } as Player
+  }
 }
 
 /**
@@ -260,15 +272,15 @@ export function shownView(db: Db): Db {
   function shown(player: Player): Player {
     return shownPlayer(player, linkedPerson(db, player))
   }
-  const rows: Db['rows'] = (name) => {
+  function rows<Name extends ResourceName>(name: Name): Row<Name>[] {
     const all = db.rows(name)
     if (name !== 'players') return all
-    return (all as Player[]).map(shown) as typeof all
+    return (all as Player[]).map(shown) as Row<Name>[]
   }
-  const get: Db['get'] = (name, key) => {
+  function get<Name extends ResourceName>(name: Name, key: string): Row<Name> | undefined {
     const row = db.get(name, key)
     if (name !== 'players' || row === undefined) return row
-    return shown(row as Player) as typeof row
+    return shown(row as Player) as Row<Name>
   }
   /* A proxy, not a spread: the API's store is a class whose methods live on its prototype. */
   return new Proxy(db, {
@@ -276,7 +288,7 @@ export function shownView(db: Db): Db {
       if (property === 'rows') return rows
       if (property === 'get') return get
       const value: unknown = Reflect.get(target, property, target)
-      return typeof value === 'function' ? value.bind(target) : value
+      return typeof value === 'function' ? (value.bind(target) as unknown) : value
     },
   })
 }

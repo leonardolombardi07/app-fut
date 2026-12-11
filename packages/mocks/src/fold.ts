@@ -11,7 +11,7 @@ import {
 } from '@repo/domain'
 import { resourceNames, rowKey } from '@repo/domain'
 import { type Db } from './db'
-import { identityTraits, playingTraits, sameId } from './person-player'
+import { identityTraits, playingTraits, sameId, without } from './person-player'
 
 /*
  * The row upgrade of Person and Player, P2 (docs/design/person-player.md,
@@ -186,7 +186,7 @@ export function repointGroup(
     const { id, personId, ...rest } = row
     const moved = repointed(rest, ids, undefined) as typeof rest
     if (JSON.stringify(moved) === JSON.stringify(rest)) continue
-    db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) } as Player)
+    db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) })
     touched.add('players')
   }
   return touched
@@ -420,7 +420,7 @@ export function planFold(db: Db): FoldPlan {
         }
         const verified = player.account.kind === 'claimed' && player.account.identityVerified
         if (Object.keys(carried).length > 0 || verified) {
-          put('people', { ...person, ...carried, ...(verified ? { identityVerified: true } : {}) } as Person)
+          put('people', { ...person, ...carried, ...(verified ? { identityVerified: true } : {}) })
           const stripped: Record<string, unknown> = { ...next }
           for (const key of Object.keys(carried)) Reflect.deleteProperty(stripped, key)
           stripped.account = { kind: 'claimed', identityVerified: false }
@@ -450,13 +450,13 @@ export function planFold(db: Db): FoldPlan {
     const [first, ...rest] = list
     if (first === undefined) {
       /* An account holder in no group is a Person only; a guest in none stays as it is. */
-      if (person !== undefined) put('players', { ...player, ...recordOfLinked(player), personId: person.id } as Player)
+      if (person !== undefined) put('players', { ...player, ...recordOfLinked(player), personId: person.id })
       continue
     }
     const base: Player =
       person === undefined
         ? player
-        : ({ id: player.id, ...recordOfLinked(player), personId: person.id } as Player)
+        : ({ id: player.id, ...recordOfLinked(player), personId: person.id })
     put('players', playerOf(base, first))
     for (const other of rest) addDerived(player, person?.id, other)
   }
@@ -465,9 +465,8 @@ export function planFold(db: Db): FoldPlan {
     summary.players += 1
     if (at.kind === 'visitor') summary.visitors += 1
     const membership = at.membership
-    const { code: _code, ...rest } = base
     /* A code is the Person's (`people_code` and `players_code` are each unique). */
-    const keep = base.personId === undefined ? base : rest
+    const keep = base.personId === undefined ? base : without(base, ['code'])
     return {
       ...keep,
       groupId: at.groupId,
@@ -479,7 +478,7 @@ export function planFold(db: Db): FoldPlan {
             attributes: membership.attributes,
             ...(membership.playstyles === undefined ? {} : { playstyles: membership.playstyles }),
           }),
-    } as Player
+    }
   }
 
   function addDerived(player: Player, personId: string | undefined, at: Tie): void {
@@ -490,14 +489,13 @@ export function planFold(db: Db): FoldPlan {
       return
     }
     if (existing !== undefined) return
-    const {
-      groupId: _group,
-      standing: _standing,
-      membershipId: _membership,
-      attributes: _attributes,
-      playstyles: _playstyles,
-      ...record
-    } = player
+    const record = without(player, [
+      'groupId',
+      'standing',
+      'membershipId',
+      'attributes',
+      'playstyles',
+    ])
     const base =
       personId === undefined
         ? ({ ...record, id } as Player)
@@ -516,7 +514,7 @@ export function planFold(db: Db): FoldPlan {
       const touched = new Set<ResourceName>()
       /* The new Players first, then every row of a group whose people got a Player of their own there. */
       const planned = new Map<string, Player>()
-      for (const row of (puts.players ?? []) as Player[]) planned.set(row.id, row)
+      for (const row of (puts.players ?? [])) planned.set(row.id, row)
       for (const [name, rows] of Object.entries(puts) as [ResourceName, Row<ResourceName>[]][]) {
         if (name === 'players') continue
         for (const row of rows) db.put(name, row)
@@ -526,7 +524,7 @@ export function planFold(db: Db): FoldPlan {
         const ids = row.groupId === undefined ? undefined : repoint.get(row.groupId)
         const { id, personId, ...rest } = row
         const moved = ids === undefined ? rest : (repointed(rest, ids, undefined) as typeof rest)
-        db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) } as Player)
+        db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) })
         touched.add('players')
       }
       for (const { name, row, groupId } of groupRows) {
@@ -545,7 +543,7 @@ export function planFold(db: Db): FoldPlan {
         const { id, personId, ...rest } = row
         const moved = repointed(rest, ids, undefined) as typeof rest
         if (JSON.stringify(moved) === JSON.stringify(rest)) continue
-        db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) } as Player)
+        db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) })
         touched.add('players')
       }
       for (const membership of membershipRows) db.remove('memberships', membership.id)

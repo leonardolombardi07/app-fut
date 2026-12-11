@@ -176,7 +176,7 @@ import {
   type Attendance,
   type AttendanceId,
   type Centavos,
-  Membership,
+  type Membership,
   type MembershipId,
   type OpenCall,
   type PlayerCall,
@@ -287,6 +287,7 @@ import {
   restoreDeparture,
   sameId,
   shownPlayer,
+  without,
 } from './person-player'
 import { meetOnADay, repointGroup } from './fold'
 
@@ -1751,7 +1752,7 @@ function linkTo(ctx: Context, person: Person, player: Player, take: readonly Per
 /** A Person with a new code, or none. A code is unique among Persons and Players alike. */
 function personWithCode(ctx: Context, person: Person, code: PlayerCode | null): Person {
   // Mock only: the real API mints the code itself instead of taking the client's.
-  const { code: _old, ...rest } = person
+  const rest = without(person, ['code'])
   if (code === null) return rest
   const taken =
     ctx.db.rows('people').some((row) => row.id !== person.id && row.code === code) ||
@@ -1775,8 +1776,9 @@ function playerForPerson(
   make: { id: PlayerId; membership?: Membership },
 ): PlayerId {
   const person = ctx.db.get('people', actorId)
-  const member = (playerId: string) =>
-    membershipsOf(ctx.db).some((row) => row.groupId === groupId && row.playerId === playerId)
+  function member(playerId: string): boolean {
+    return membershipsOf(ctx.db).some((row) => row.groupId === groupId && row.playerId === playerId)
+  }
   if (person === undefined) {
     const playerId = PlayerId.parse(actorId)
     refuseUnwritable(ctx, playerId)
@@ -2446,8 +2448,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (player.standing?.kind === 'member' && player.standing.role === 'admin') {
       if (adminCount(ctx, groupId) === 1) refuse('conflict', 'A group needs at least one organizer')
     }
-    const { personId: _person, linkedAt: _at, ...rest } = player
-    ctx.db.put('players', rest)
+    ctx.db.put('players', without(player, ['personId', 'linkedAt']))
   },
 
   mergePlayers(ctx, input) {
