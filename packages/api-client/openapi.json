@@ -85428,6 +85428,109 @@
                         "monthlyDue": {
                           "type": "boolean"
                         },
+                        "monthly": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "period": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "due",
+                                  "done"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "period",
+                              "state"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "monthSpent": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "byCategory": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "category": {
+                                    "type": "string",
+                                    "enum": [
+                                      "court",
+                                      "goalkeeper",
+                                      "referee",
+                                      "equipment",
+                                      "food",
+                                      "other"
+                                    ]
+                                  },
+                                  "amount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "category",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "total",
+                            "byCategory"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "places": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "session",
+                                  "competition",
+                                  "pool"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "spent": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "pending": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "spent"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "inView": {
                           "type": "object",
                           "properties": {
@@ -85611,6 +85714,9 @@
                                 "type": "string"
                               },
                               "sessionId": {
+                                "type": "string"
+                              },
+                              "competitionId": {
                                 "type": "string"
                               }
                             },

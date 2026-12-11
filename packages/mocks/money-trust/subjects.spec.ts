@@ -1,6 +1,7 @@
 import {
   Attendance,
   CompetitionId,
+  GroupId,
   Instant,
   MatchEvent,
   PlayerCode,
@@ -834,7 +835,11 @@ describe("the caixa's places, month and monthly fee", () => {
     /* Any championship will do: the prototype's, made this group's. */
     const [cup] = createSeed(new Date(start)).competitions
     if (cup === undefined) throw new Error('The seed has no championship')
-    world.db.put('competitions', { ...cup, id: CompetitionId.parse('cup-1'), groupId: ids.group })
+    world.db.put('competitions', {
+      ...cup,
+      id: CompetitionId.parse('cup-1'),
+      groupId: GroupId.parse(ids.group),
+    })
     world.ok(
       'addCharge',
       {
