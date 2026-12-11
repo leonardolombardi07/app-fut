@@ -164,8 +164,8 @@ export function useNamedQueries<Name extends ScreenQuery>(
 /** The first answer of each key, settled either way: what a read that must not throw waits for. */
 const firstAnswers = new Map<string, Promise<void>>()
 
-/** A kept answer, and whether a newer question (another view) is still on its way. */
-export type Kept<Value> = { data: Value | undefined; updating: boolean }
+/** A kept answer, whether a newer question (another view) is still on its way, and a way to ask again. */
+export type Kept<Value> = { data: Value | undefined; updating: boolean; retry: () => void }
 
 /*
  * Waits for the first answer of a key as a list read waits for its rows, never
@@ -205,7 +205,13 @@ function useKept<Name extends ScreenQuery>(
     }
     use(first)
   }
-  return { data: query.data, updating: query.isPlaceholderData }
+  return {
+    data: query.data,
+    updating: query.isPlaceholderData,
+    retry: () => {
+      void query.refetch()
+    },
+  }
 }
 
 /**

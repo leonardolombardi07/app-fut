@@ -179,6 +179,10 @@ export const group = {
   'ledger.pending.settled': 'tudo pago',
   'ledger.tab.owed': 'falta pagar',
   'ledger.scope.balancesHint': 'Só o que foi lançado nesta pelada ou campeonato.',
+  'ledger.scope.personHint':
+    'O saldo é o do caixa todo: o que a pessoa deve ou tem a receber, não só o que está neste filtro.',
+  'ledger.money.failed': 'Não deu para carregar o caixa.',
+  'ledger.entries.failed': 'Não deu para carregar os lançamentos.',
   'ledger.shortcuts': 'Atalhos',
   'ledger.expense.context': 'Pelada, campeonato ou rateio',
   'ledger.expense.context.none': 'Nenhum',

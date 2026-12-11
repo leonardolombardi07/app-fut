@@ -37,7 +37,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { Section } from '../screen'
 import { AttachmentPicker } from './attachments'
 import { useMonthName } from './describe'
-import { moneyText } from './model'
+import { moneyText, type Fee } from './model'
 import { type NameOf } from './parties'
 
 /*
@@ -71,7 +71,7 @@ export function useVisibleClaims(
   )
 }
 
-function useFeeLabel(): (fee: ChargeEntry) => string {
+function useFeeLabel(): (fee: Fee) => string {
   const intl = useIntl()
   const monthName = useMonthName()
   return (fee) =>
@@ -342,7 +342,7 @@ export function ClaimSheet({
   groupId: GroupId
   /** What the viewer owes the pot here, offered when no fee is named. */
   suggested: number
-  fees: readonly ChargeEntry[]
+  fees: readonly Fee[]
   place: ClaimPlace
   onClose: () => void
 }) {
@@ -498,10 +498,7 @@ export function unpaidFeesOf(ledger: readonly LedgerEntry[], playerId: PlayerId)
 }
 
 /** The fees in view the viewer has not paid nor already said they paid. */
-export function unclaimedFees(
-  fees: readonly ChargeEntry[],
-  claims: readonly PaymentClaim[],
-): ChargeEntry[] {
+export function unclaimedFees(fees: readonly Fee[], claims: readonly PaymentClaim[]): Fee[] {
   const claimed = claimedCharges(claims)
   return fees.filter((fee) => !claimed.has(fee.id))
 }
