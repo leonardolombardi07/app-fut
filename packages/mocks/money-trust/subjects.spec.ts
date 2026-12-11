@@ -1532,3 +1532,123 @@ describe('group bonds by subject', () => {
     expect(pair(pairsOf(tied), people.member, people.hired)?.tie).toBe('apart')
   })
 })
+
+describe('a day poll closes by itself (C25.15)', () => {
+  /* Tonight's day starts at 22:00 and says no duration: it ends at its start, its poll closes 48 hours on. */
+  const deadline = '2026-12-12T22:00:00.000Z'
+  const justBefore = '2026-12-12T21:59:00.000Z'
+
+  /** Tonight finished, and two ballots naming the monthly member the best of the day. */
+  function voted() {
+    const world = harness({ subjects: true, folded: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-z', courtEntryId: 'court-z' },
+      'admin',
+    )
+    for (const voter of ['member', 'hired'] as const) {
+      world.ok(
+        'submitBallot',
+        { sessionId: ids.live, pollId: 'poll-z', ranking: [people.monthly] },
+        voter,
+      )
+    }
+    return world
+  }
+
+  async function stats(world: Harness, held: string | null = null) {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    return await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people.admin, Instant.parse(world.now().toISOString())),
+      'groupStats',
+      { groupId: ids.group, detail: 'players' },
+      held,
+      world.now(),
+    )
+  }
+
+  function crownsOf(answer: TaggedQueryResponse): number | undefined {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    const { stats: counted } = queries.groupStats.output.parse(answer.body.result)
+    return counted.players.find((row) => row.playerId === people.monthly)?.crowns
+  }
+
+  it('lets only an organizer close it early, and then nobody votes', () => {
+    const world = voted()
+    for (const as of ['member', 'guest', 'dropIn', 'outsider', 'otherAdmin'] as const) {
+      world.refused('closePoll', { pollId: 'poll-z' }, as, 'forbidden')
+    }
+    world.ok('closePoll', { pollId: 'poll-z' }, 'admin')
+    expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
+    /* Closing it again changes nothing. */
+    const before = world.snapshot()
+    world.ok('closePoll', { pollId: 'poll-z' }, 'admin')
+    expect(world.snapshot()).toBe(before)
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.member] },
+      'monthly',
+      'conflict',
+    )
+  })
+
+  it('takes votes until its deadline and none from then, closed in the row or not', () => {
+    const world = voted()
+    world.at(justBefore)
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.monthly] },
+      'dropIn',
+    )
+    world.at(deadline)
+    expect(world.db.get('polls', 'poll-z')?.status).toBe('open')
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.member] },
+      'monthly',
+      'conflict',
+    )
+  })
+
+  it('closes when its deadline passes, so a held answer moves with no command sent', async () => {
+    const world = voted()
+    const held = await stats(world)
+    expect(crownsOf(held)).toBe(0)
+    const tag = held.etag ?? null
+    world.at(justBefore)
+    expect(world.backend.closeDuePolls()).toBe(0)
+    expect((await stats(world, tag)).status).toBe(304)
+    world.at(deadline)
+    expect(world.backend.closeDuePolls()).toBe(1)
+    expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
+    const moved = await stats(world, tag)
+    expect(moved.status).toBe(200)
+    expect(crownsOf(moved)).toBe(1)
+    /* Closed once: nothing more to write, and the new answer holds. */
+    expect(world.backend.closeDuePolls()).toBe(0)
+    expect((await stats(world, moved.etag ?? null)).status).toBe(304)
+    /* What the subjects answer is what the whole store answers. */
+    expect({ status: moved.status, body: moved.body }).toEqual(
+      world.query('groupStats', { groupId: ids.group, detail: 'players' }, 'admin'),
+    )
+  })
+
+  it('is closed from the start when the day is finished after its deadline', () => {
+    const world = harness({ subjects: true, folded: true })
+    world.at('2026-12-14T10:00:00.000Z')
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-late', courtEntryId: 'court-late' },
+      'admin',
+    )
+    expect(world.db.get('polls', 'poll-late')?.status).toBe('closed')
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-late', ranking: [people.monthly] },
+      'member',
+      'conflict',
+    )
+  })
+})
