@@ -72,7 +72,7 @@ function open(url: string): Database {
     /*
      * Fluid compute answers several requests in one instance, and the typed
      * store runs writes to different groups at once: each holds a connection
-     * until it commits, and a read takes one more.
+     * until it commits, and reads arriving together share one more.
      */
     max: 5,
     idle_timeout: 20,

@@ -1254,30 +1254,73 @@ export async function typedWrite(
 
 let reader: MockBackend | undefined
 
+/** One catch-up that reads share; `asked` once it has asked for the head. */
+type Round = { asked: boolean; done: Promise<void> }
+
+/** The newest round: a read arriving while it has not asked yet joins it. */
+let open: Round | undefined
+
+/*
+ * Reads share catch-ups. A read must see every write committed before it
+ * arrived, so it joins only a round that has not asked for the head yet;
+ * otherwise it starts the next one, which waits for the guard while the
+ * running one holds it, and every read arriving meanwhile joins that. However
+ * many reads a page sends at once, they cost one or two catch-ups, a
+ * connection each, instead of a transaction and a turn of the guard apiece.
+ * The round's statements count into the request that started it.
+ */
+function caughtUp(): { round: Round; joined: boolean } {
+  if (open !== undefined && !open.asked) return { round: open, joined: true }
+  const round: Round = { asked: false, done: Promise.resolve() }
+  round.done = (async () => {
+    try {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          /* A connection first, then the guard (see `guarded`). */
+          await afterLongWork()
+          await database().transaction(async (tx) => {
+            await guarded(async () => {
+              round.asked = true
+              await catchUp(tx)
+            })
+          })
+          return
+        } catch (error) {
+          if (!(error instanceof Behind) || attempt > 2) throw error
+          /* The sync takes in what the rows engine wrote; this round asks again after it. */
+          round.asked = false
+          await syncTyped()
+        }
+      }
+    } finally {
+      /* Ended, even by failing before it asked: nobody joins it any more. */
+      round.asked = true
+    }
+  })()
+  open = round
+  return { round, joined: false }
+}
+
 /** The typed engine's `read`: everything this instance has read, caught up. */
 export async function typedRead<Result>(
   work: (backend: MockBackend, db: Db) => Result,
 ): Promise<{ result: Result; seq: number }> {
   const { createMockBackend } = await rules()
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      /* A connection first, then the guard (see `guarded`). */
-      await afterLongWork()
-      return await database().transaction(
-        async (tx) =>
-          await guarded(async () => {
-            await catchUp(tx)
-            const db = new Overlay().db()
-            reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
-            note({ engine: 'typed' })
-            return { result: work(reader, db), seq: cache.seq }
-          }),
-      )
-    } catch (error) {
-      if (!(error instanceof Behind) || attempt > 2) throw error
-      await syncTyped()
-    }
-  }
+  const { round, joined } = caughtUp()
+  const asked = performance.now()
+  await round.done
+  /* A read that joined waited for the cache; the one that started the round counts its own waits. */
+  if (joined) noteCacheWait(performance.now() - asked)
+  /*
+   * The guard without a connection: `work` is synchronous and asks for none,
+   * and no other catch-up is half taken in while it runs.
+   */
+  return await guarded(() => {
+    const db = new Overlay().db()
+    reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
+    note({ engine: 'typed' })
+    return Promise.resolve({ result: work(reader, db), seq: cache.seq })
+  })
 }
 
 /* ------------------------------- Taking rows in --------------------------- */
