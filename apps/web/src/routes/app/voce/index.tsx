@@ -32,7 +32,7 @@ function YouScreen() {
   const intl = useIntl()
   const viewer = useViewer()
   const player = usePlayer(viewer.playerId)
-  const mine = useMyGroups(viewer.playerId)
+  const mine = useMyGroups()
   const keeper = player !== undefined && lineOf(player.position) === 'goalkeeper'
   const [firstGroup, ...otherGroups] = mine.map((entry) => entry.group.id)
 
@@ -99,7 +99,7 @@ function YouScreen() {
                 </Link>
               }
             >
-              <GroupList viewerId={viewer.playerId} columns />
+              <GroupList columns />
               <Link
                 to="/app/grupo/novo"
                 data-testid="you-new-group-phone"

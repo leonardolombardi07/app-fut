@@ -6,7 +6,6 @@ import {
   type Court,
   isTableStage,
   isBracketStage,
-  teamRoster,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
@@ -303,8 +302,8 @@ export function ChampionshipHub({
   const inGroup = useMemberships(competition.groupId ?? GroupId.parse('none')).some(
     (row) => row.playerId === viewer.playerId,
   )
-  const seesMedia =
-    inGroup || competition.teams.some((team) => teamRoster(team).includes(viewer.playerId))
+  /* Its media is the group's history, which the server opens to the group's people alone. */
+  const seesMedia = inGroup
   function visible(item: ChampionshipArea): boolean {
     switch (item) {
       case 'table':
