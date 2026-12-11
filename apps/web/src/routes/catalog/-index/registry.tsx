@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/combobox'
 import { Drawer } from '@/components/ui/drawer'
 import { EmptyState } from '@/components/ui/empty-state'
-import { FieldHelp, TextArea, TextField } from '@/components/ui/field'
+import { FieldHelp, FieldWarning, TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { ImageCropper, initialCrop, type Crop } from '@/components/ui/image-cropper'
 import { ImageZoom } from '@/components/ui/image-zoom'
@@ -594,6 +594,7 @@ function StepperDemo({
   initial,
   disabled,
   help,
+  warning,
   max = 9,
   step,
   label = 'Gols do Azul',
@@ -601,6 +602,7 @@ function StepperDemo({
   initial: number | undefined
   disabled?: boolean
   help?: string
+  warning?: string
   max?: number
   step?: number
   label?: string
@@ -611,6 +613,7 @@ function StepperDemo({
       <Stepper
         label={label}
         {...(help === undefined ? {} : { help })}
+        {...(warning === undefined ? {} : { warning })}
         decreaseLabel="Um a menos"
         increaseLabel="Um a mais"
         value={value}
@@ -1346,6 +1349,15 @@ export const catalog: CatalogEntry[] = [
         render: () => <TextField label="Nome da pelada" required />,
       },
       {
+        name: 'a warning beside a label (FieldWarning)',
+        render: () => (
+          <span className="flex items-center gap-1 text-sm font-semibold">
+            Jogadores por time
+            <FieldWarning label="Jogadores por time" warning="O campo escolhido é de 7 por time." />
+          </span>
+        ),
+      },
+      {
         name: 'with help',
         render: () => (
           <TextField
@@ -1825,6 +1837,17 @@ export const catalog: CatalogEntry[] = [
         render: () => <StepperDemo initial={3} help="Conta só os gols da partida em andamento." />,
       },
       { name: 'required, with help', render: () => <FieldControlsDemo control="stepper" /> },
+      {
+        name: 'with help and a warning',
+        render: () => (
+          <StepperDemo
+            initial={6}
+            label="Jogadores por time"
+            help="O padrão das partidas do dia."
+            warning="O campo escolhido é de 7 por time."
+          />
+        ),
+      },
       {
         name: 'two digits (click the number, type, then leave it)',
         render: () => <StepperDemo initial={16} max={99} label="Vagas" />,

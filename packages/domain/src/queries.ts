@@ -16,7 +16,7 @@ import {
 } from './ids'
 import { Slug } from './address'
 import { Competition } from './competition'
-import { Session, TeamColours } from './session'
+import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
 import { ContactLink } from './contact'
@@ -670,6 +670,8 @@ export const queries = {
           venueId: VenueId,
           courtId: CourtId.optional(),
           startsAt: Instant,
+          /** How long it lasts. Absent: not said. */
+          durationMinutes: SessionMinutes.optional(),
           status: Session.shape.status,
           /** Only to the group's members and the venue's managers. */
           name: z.string().optional(),
@@ -804,6 +806,8 @@ export const queries = {
           .object({
             sessionId: SessionId,
             startsAt: Instant,
+            /** How long it lasts. Absent: not said. */
+            durationMinutes: SessionMinutes.optional(),
             venueId: VenueId,
             capacity: z.number().int().optional(),
             confirmed: z.number().int(),

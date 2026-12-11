@@ -115,13 +115,18 @@ const cache = {
  * `@repo/mocks` `standing.ts`; written from P2, which raises `writes` to 7 and
  * ships the row upgrade that moves the memberships onto the Players.
  *
- * Shape 8: the stored overall, `Attributes.overall` (C25.3, "One scale" in
+ * Shape 8: a session's `durationMinutes` (C25.4): a day is a start and a
+ * duration. Learned one release; the next raises `writes` to 8, stops writing
+ * `endsAt`, `startedAt` and `endedAt`, and ships the row upgrade
+ * `20261211_session_duration` that folds them into the pair.
+ *
+ * Shape 9: the stored overall, `Attributes.overall` (C25.3, "One scale" in
  * docs/architecture.md), wherever attributes are kept: a Player's, a
  * membership's, an attribute change's snapshots. Learned one release; the
- * next raises `writes` to 8 and ships the row upgrade that stores each
+ * next raises `writes` to 9 and ships the row upgrade that stores each
  * player's computed overall at their position, so nothing visibly changes.
  */
-export const rowShape = { reads: 8, writes: 7 } as const
+export const rowShape = { reads: 9, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
