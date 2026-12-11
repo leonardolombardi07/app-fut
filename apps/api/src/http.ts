@@ -29,7 +29,13 @@ import {
   type WroteUncut,
 } from '@repo/mocks'
 import { z } from 'zod'
-import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
+import {
+  changeSeqHeader,
+  clientHeader,
+  publicCompetitionHeader,
+  readsHeader,
+  readsValue,
+} from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
@@ -464,7 +470,15 @@ async function rest(
       try {
         const answered = await readQuery(second, input, actor, request.headers.get('if-none-match'))
         note({ queryRead: answered.status === 304 ? 'notModified' : 'answered' })
-        const tagged = answered.etag === undefined ? {} : { etag: answered.etag }
+        const tagged =
+          answered.etag === undefined
+            ? {}
+            : {
+                etag: answered.etag,
+                ...(answered.reads === undefined
+                  ? {}
+                  : { [readsHeader]: readsValue(answered.reads) }),
+              }
         if (answered.status === 304) {
           return new Response(null, { status: 304, headers: { ...noStore, ...tagged } })
         }

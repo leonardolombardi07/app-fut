@@ -10,6 +10,8 @@ import {
   OpenCallId,
   PhotoId,
   PlayerId,
+  LocalDate,
+  SeriesId,
   SessionId,
   StageId,
   TeamId,
@@ -82,6 +84,13 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
    * does not count them never reads them.
    */
   days?: true
+  /**
+   * What happens to a subject of `reads` the reader cannot open: `own`, read
+   * for their own rows alone where they stand in its group (left, or played
+   * there from outside: read rule 2), its version in the tag; `skip`, left
+   * out. Absent: the query is refused, as by any other read.
+   */
+  unopened?: (input: z.output<Input>, reader: QueryReader) => 'own' | 'skip'
   /**
    * Asks who is a minor (`isMinorOn`), which turns with the calendar: its tag
    * holds the day an age rule reads (`ageDayOf`), so a birthday moves it.
@@ -295,6 +304,80 @@ const feedItem = z.object({
     .optional(),
 })
 export type DiscoverFeedItem = z.infer<typeof feedItem>
+
+/** A pelada day of a career: the day and their own matches. */
+const careerPelada = z.object({
+  sessionId: SessionId,
+  groupId: GroupId,
+  startsAt: Instant,
+  name: Session.shape.name,
+  venueId: VenueId,
+  playersPerTeam: Session.shape.playersPerTeam,
+  matchMinutes: Session.shape.matchMinutes,
+  /** Marked there by the presence pass: a day played without a match. */
+  present: z.boolean(),
+  /** Their goals of the day as the statistics count them: the larger of its matches and its total. */
+  dayGoals: count,
+  /** The day's best-player and best-goal polls they won. */
+  crowns: count,
+  bestGoals: count,
+  matches: z.array(servedMatch),
+  /** The day's finished matches, theirs or not ("3 of 9"). Absent from an API before it. */
+  dayMatches: count.optional(),
+})
+
+/** A championship of a career: its own games they played. */
+const careerChampionship = z.object({
+  competitionId: CompetitionId,
+  groupId: GroupId,
+  name: z.string(),
+  /** What a game's date is read in, as the championship's own pages read it. */
+  timeZone: z.string(),
+  matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
+  /**
+   * Per day they played (in `timeZone`; `null`: undated games), its first
+   * game's start and its finished games, theirs or not ("3 of 9"). Absent
+   * from an API before it.
+   */
+  days: z
+    .array(
+      z.object({ day: z.string().nullable(), startsAt: Instant.nullable(), dayMatches: count }),
+    )
+    .optional(),
+})
+
+/** A career's numbers, as a player's row of the statistics counts them. */
+const careerNumbers = z.object({
+  days: count,
+  games: count,
+  won: count,
+  drawn: count,
+  lost: count,
+  points: count,
+  goals: count,
+  goalsInGames: count,
+  assists: count,
+  goalsFor: count,
+  goalsAgainst: count,
+  cleanGames: count,
+  keeperGames: count,
+  cleanSheets: count,
+  conceded: count,
+  yellow: count,
+  red: count,
+  crowns: count,
+  bestGoals: count,
+  bestRun: count,
+  currentRun: count,
+  hatTricks: count,
+  sessions: count,
+  competitions: count,
+  minutes: count,
+  timedGames: count,
+  goalsTimed: count,
+  assistsTimed: count,
+  goalsAgainstTimed: count,
+})
 
 export const queries = {
   whoAmI: query({
@@ -902,6 +985,8 @@ export const queries = {
           hasDebt: z.boolean().optional(),
         }),
       ),
+      /** The finished days the games and show-ups count: a device counts the others itself. */
+      sessionIds: z.array(SessionId),
     }),
   }),
 
@@ -1306,37 +1391,126 @@ export const queries = {
           leftAt: Instant.optional(),
         }),
       ),
-      peladas: z.array(
-        z.object({
-          sessionId: SessionId,
-          groupId: GroupId,
-          startsAt: Instant,
-          name: Session.shape.name,
-          venueId: VenueId,
-          playersPerTeam: Session.shape.playersPerTeam,
-          matchMinutes: Session.shape.matchMinutes,
-          /** Marked there by the presence pass: a day played without a match. */
-          present: z.boolean(),
-          /** Their goals of the day as the statistics count them: the larger of its matches and its total. */
-          dayGoals: count,
-          /** The day's best-player and best-goal polls they won. */
-          crowns: count,
-          bestGoals: count,
-          matches: z.array(servedMatch),
-        }),
-      ),
-      championships: z.array(
-        z.object({
-          competitionId: CompetitionId,
-          groupId: GroupId,
-          name: z.string(),
-          /** What a game's date is read in, as the championship's own pages read it. */
-          timeZone: z.string(),
-          matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
-        }),
-      ),
+      peladas: z.array(careerPelada),
+      championships: z.array(careerChampionship),
     }),
     forPages: true,
+  }),
+
+  /* ---- C22.3 stage B: career, seriesTable, addressFree (kept together) ---- */
+
+  career: query({
+    forPages: true,
+    /*
+     * The finished days are each group's history; who is whose Player, its core.
+     * The asker's own career reads every group they stand in, those they left
+     * included (read rule 2); another person's, only the asker's groups.
+     */
+    reads: (_input, reader) =>
+      reader.groups.flatMap((group) => [
+        subjectKey('core', group),
+        subjectKey('history', group),
+        cupsHead(group),
+      ]),
+    unopened: (input, reader) =>
+      input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
+    revision: 2,
+    days: true,
+    description:
+      "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
+    input: z.object({
+      /** A person or a Player; absent: the asker. */
+      playerId: z.string().min(1).max(100).optional(),
+      groupId: GroupId.optional(),
+      from: LocalDate.optional(),
+      to: LocalDate.optional(),
+      /** What the days are read in: the device's zone. */
+      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+    }),
+    output: z.object({
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          icon: GroupIcon.optional(),
+          colour: GroupColour.optional(),
+          /** Days played there, in the whole career. */
+          days: z.number().int(),
+          /** Not in it now: no page of it opens. */
+          outside: z.boolean(),
+          joinedAt: Instant.optional(),
+          leftAt: Instant.optional(),
+        }),
+      ),
+      /** Newest first, in 'zone'. */
+      years: z.array(z.number().int()),
+      everPlayed: z.boolean(),
+      /** Their numbers over the days cut; absent: none played there. */
+      numbers: careerNumbers.optional(),
+      peladas: z.array(careerPelada),
+      championships: z.array(careerChampionship),
+    }),
+  }),
+
+  seriesTable: query({
+    forPages: true,
+    /* The league and its championships are the core's; their games and rulings, each championship's. */
+    reads: (input) => [subjectKey('core', input.groupId), cupsHead(input.groupId)],
+    revision: 1,
+    description:
+      "A league's seasons, newest first: per season each division's championship (top division first), its status, its champion and, once finished and settled, its final order of teams; and, when every division of the latest season is settled, the next season as the league's movement proposes it (who stays, who comes up and who goes down). Team names are the championships' own. Only to members of the league's group; a league of no group is not found.",
+    input: z.object({ seriesId: SeriesId, groupId: GroupId }),
+    output: z.object({
+      seriesId: SeriesId,
+      groupId: GroupId,
+      /** Teams that go up and down between two neighbouring divisions. */
+      movement: z.number().int(),
+      seasons: z.array(
+        z.object({
+          season: z.number().int(),
+          divisions: z.array(
+            z.object({
+              competitionId: CompetitionId,
+              division: z.number().int(),
+              status: z.enum(['running', 'finished']),
+              champion: TeamId.optional(),
+              /** Finished and settled: every team in order. */
+              ranking: z.array(TeamId).optional(),
+            }),
+          ),
+        }),
+      ),
+      /** The next season, once every division of the latest one is settled. */
+      next: z
+        .object({
+          season: z.number().int(),
+          divisions: z.array(
+            z.object({
+              division: z.number().int(),
+              teamIds: z.array(TeamId),
+              promoted: z.array(TeamId),
+              relegated: z.array(TeamId),
+              from: CompetitionId,
+            }),
+          ),
+        })
+        .optional(),
+    }),
+  }),
+
+  addressFree: query({
+    forPages: true,
+    description:
+      "Whether an address may be a championship's or a pelada's own (`/c/{address}`, `/p/{address}`): free, or why not (its shape, a reserved word, the shape of an id, or taken by another championship or pelada, now or before). 'owner' is the championship or pelada choosing it: its own addresses, now and former, are free to it. Never remembered: ask again before saving.",
+    input: z.object({
+      address: z.string().max(200),
+      /** The championship or pelada that would take it. */
+      owner: z.string().min(1).max(100),
+    }),
+    output: z.object({
+      free: z.boolean(),
+      problem: z.enum(['shape', 'reserved', 'idShaped', 'taken']).optional(),
+    }),
   }),
 } as const
 

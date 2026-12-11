@@ -47,11 +47,13 @@ const answeredFrom = {
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   /*
-   * Not the days' own lists: a group one is not in is told to nobody here,
-   * and a goal logged anywhere would ask it again. A removal is told to the
-   * person removed (`memberships`).
+   * Not the games, tallies or presence, for the reason given at `groupForm`:
+   * a day joins a career when it is finished, a change to `sessions`, and a
+   * championship's games come with `competitions`; a group one is not in is
+   * told to nobody here. A removal is told to the person removed
+   * (`memberships`).
    */
-  careerOutside: ['memberships', 'groups', 'players', 'people'],
+  career: ['sessions', 'competitions', 'memberships', 'groups', 'players', 'people'],
   discoverFeed: [
     'openCalls',
     'sessions',
@@ -86,6 +88,16 @@ const answeredFrom = {
     'players',
     'people',
   ],
+  /* Standing and age decide what the viewer reads (a minor's reviews are the organizers'). */
+  playerReviews: ['reviews', 'memberships', 'players'],
+  /*
+   * Not the games or presence, for the reason given at `groupForm`: a day is
+   * offered once it is finished, a change to `sessions`, and a championship's
+   * games come with `competitions`.
+   */
+  reviewOptions: ['sessions', 'competitions', 'memberships', 'players'],
+  /* Tonight's games are counted on the device (`useTrustProfile`). */
+  trustProfile: ['sessions', 'memberships', 'players', 'vouches', 'ledger'],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom
@@ -189,12 +201,10 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
     const id = JSON.stringify(queryKey)
     let first = firstAnswers.get(id)
     if (first === undefined) {
-      first = namedQueryClient
-        .query({ queryKey, queryFn: () => ask(name, input) })
-        .then(
-          () => undefined,
-          () => undefined,
-        )
+      first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
+        () => undefined,
+        () => undefined,
+      )
       firstAnswers.set(id, first)
     }
     use(first)

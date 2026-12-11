@@ -5,34 +5,29 @@ import {
   groupValue,
   groupsFor,
   isOutlier,
-  minReviewersShown,
   outlierGap,
-  reviewAccess,
-  reviewSummary,
-  reviewTrend,
+  type Consensus,
   type GroupId,
   type Membership,
   type Player,
+  type QueryResult,
   type Review,
-  type ReviewAccess,
-  type Consensus,
-  type ReviewSummary,
   type ReviewTrendPoint,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
-  type GroupInsights,
   useNow,
-  usePlayerReviews,
+  usePlayerReviewRows,
+  usePlayerReviewsView,
   usePlayers,
+  useReviewOptions,
   useStanding,
-  useViewer,
   withdrawReview,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -43,84 +38,56 @@ import { Section } from '../screen'
 import { ScoreChip } from '../skill/score-chip'
 import { HistoryChart, swatches, type Series } from '../skill/attribute-history/history-chart'
 import { useAboutLabel } from './about-label'
-import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
 /* What the viewer may read: architecture.md 26 "Who reads what". */
-export function ReviewsTab({
-  player,
-  groupId,
-  insights,
-}: {
-  player: Player
-  groupId: GroupId
-  insights: GroupInsights
-}) {
-  const viewer = useViewer()
-  const reviews = usePlayerReviews(groupId, player.id)
-  const summary = useMemo(() => reviewSummary(reviews), [reviews])
-  const trend = useMemo(() => reviewTrend(reviews), [reviews])
-  const { standing } = useStanding(groupId, viewer.playerId)
+type View = QueryResult<'playerReviews'>
+
+export function ReviewsTab({ player, groupId }: { player: Player; groupId: GroupId }) {
+  /* Worked out on the server: what this viewer may read is all that comes (`playerReviews`). */
+  const view = usePlayerReviewsView(groupId, player.id)
   const { membership } = useStanding(groupId, player.id)
-  const at = useNow()
-  const access = reviewAccess({
-    viewer: standing,
-    player,
-    reviewers: summary.current.length,
-    at,
-  })
-  const mine = useMemo(
-    () =>
-      reviews
-        .filter((review) => review.reviewerId === viewer.playerId)
-        .sort((a, b) => b.at.localeCompare(a.at)),
-    [reviews, viewer.playerId],
-  )
-  const reads = access.kind === 'everything' || access.kind === 'consensus'
+  const mine = view?.mine ?? []
+  const access = view?.access ?? 'none'
+  const reads = access === 'everything' || access === 'consensus'
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2 @4xl:gap-10">
       <div className="flex min-w-0 flex-col gap-4">
-        <SummaryCard summary={summary} access={access} />
-        <MineCard player={player} groupId={groupId} insights={insights} mine={mine} />
+        <SummaryCard view={view} />
+        <MineCard player={player} groupId={groupId} mine={mine} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        {reads ? (
-          <TrendSection trend={trend} mine={mine} everything={access.kind === 'everything'} />
+        {reads && view !== undefined ? <TrendSection trend={view.trend} mine={mine} /> : null}
+        {reads && view !== undefined ? (
+          <AttributesSection player={player} view={view} membership={membership} />
         ) : null}
-        {reads ? (
-          <AttributesSection
-            player={player}
-            summary={summary}
-            membership={membership}
-            everything={access.kind === 'everything'}
-          />
-        ) : null}
-        {access.kind === 'everything' ? <WhoSection summary={summary} groupId={groupId} /> : null}
+        {access === 'everything' ? <WhoSection playerId={player.id} groupId={groupId} /> : null}
       </div>
     </div>
   )
 }
 
-function SummaryCard({ summary, access }: { summary: ReviewSummary; access: ReviewAccess }) {
+function SummaryCard({ view }: { view: View | undefined }) {
   const intl = useIntl()
   const format = useFormat()
-  const overall = summary.overall
+  const access = view?.access ?? 'none'
+  const overall = view?.overall
   return (
     <Section
       title={intl.formatMessage({ id: 'review.summary.title' })}
       help={intl.formatMessage({ id: 'review.summary.feeds' })}
     >
       <Card className="flex flex-col gap-3" data-testid="review-summary">
-        {access.kind === 'none' ? (
+        {access === 'none' ? (
           <p className="text-text-muted">
             <FormattedMessage id="review.summary.hiddenMinor" />
           </p>
-        ) : access.kind === 'tooFew' ? (
+        ) : access === 'tooFew' ? (
           <p className="text-text-muted">
-            <FormattedMessage id="review.summary.tooFew" values={{ count: access.reviewers }} />
+            <FormattedMessage id="review.summary.tooFew" values={{ count: view?.reviewers ?? 0 }} />
           </p>
-        ) : overall === null ? (
+        ) : overall === undefined ? (
           <p className="text-text-muted">
             <FormattedMessage id="review.summary.none" />
           </p>
@@ -135,22 +102,22 @@ function SummaryCard({ summary, access }: { summary: ReviewSummary; access: Revi
                     values={{ count: overall.reviewers }}
                   />
                 </span>
-                {access.kind === 'everything' && summary.lastAt !== null ? (
+                {view?.lastAt === undefined ? null : (
                   <span className="text-sm text-text-muted">
                     <FormattedMessage
                       id="review.summary.last"
-                      values={{ date: format.date(summary.lastAt) }}
+                      values={{ date: format.date(view.lastAt) }}
                     />
                   </span>
-                ) : null}
+                )}
               </p>
             </div>
-            {access.kind === 'everything' ? (
+            {view?.voices === undefined ? null : (
               <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3">
-                <Voice messageId="review.summary.organizers" consensus={summary.voices.organizer} />
-                <Voice messageId="review.summary.players" consensus={summary.voices.player} />
+                <Voice messageId="review.summary.organizers" consensus={view.voices.organizer} />
+                <Voice messageId="review.summary.players" consensus={view.voices.player} />
               </dl>
-            ) : null}
+            )}
           </>
         )}
       </Card>
@@ -163,7 +130,7 @@ function Voice({
   consensus,
 }: {
   messageId: MessageKey
-  consensus: ReviewSummary['overall']
+  consensus: Consensus | undefined
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -172,7 +139,7 @@ function Voice({
       </dt>
       <dd className="flex items-center gap-2">
         <ScoreChip value={consensus?.value ?? null} size="sm" />
-        {consensus === null ? null : (
+        {consensus === undefined ? null : (
           <span className="text-sm text-text-muted">
             <FormattedMessage
               id="review.summary.voiceCount"
@@ -188,22 +155,23 @@ function Voice({
 function MineCard({
   player,
   groupId,
-  insights,
   mine,
 }: {
   player: Player
   groupId: GroupId
-  insights: GroupInsights
   mine: readonly Review[]
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const refusal = useReviewRefusal(groupId, insights)(player.id)
+  /* The rule the API enforces, asked of it: an overall impression, about nothing in particular. */
+  const options = useReviewOptions({ groupId, playerId: player.id })
   const [open, setOpen] = useState(false)
   const [withdrawing, setWithdrawing] = useState<Review>()
   const counts = currentReviews(mine)[0]
   const aboutLabel = useAboutLabel(groupId)
-  if (refusal === 'self') return null
+  /* No answer: the group refused the viewer, who has nothing of their own here either. */
+  if (options === undefined || options.refusal === 'self') return null
+  const refusal = options.refusal ?? null
 
   return (
     <Section title={intl.formatMessage({ id: 'review.mine.title' })}>
@@ -360,17 +328,15 @@ function WithdrawSheet({ review, onClose }: { review: Review | undefined; onClos
 function TrendSection({
   trend,
   mine,
-  everything,
 }: {
+  /** Organizers get every point; others only those three or more people made. */
   trend: readonly ReviewTrendPoint[]
   mine: readonly Review[]
-  /** Organizers see every point; others only those three or more people made. */
-  everything: boolean
 }) {
   const intl = useIntl()
   const format = useFormat()
   const end = useNow()
-  const shown = everything ? trend : trend.filter((point) => point.reviewers >= minReviewersShown)
+  const shown = trend
   const own = mine
     .filter((review) => review.withdrawnAt === undefined)
     .map((review) => ({ at: review.at, value: review.overall }))
@@ -435,20 +401,18 @@ function TrendSection({
 /** Others than the organizers see an attribute only once three people rated it: fewer would give one opinion away. */
 function AttributesSection({
   player,
-  summary,
+  view,
   membership,
-  everything,
 }: {
   player: Player
-  summary: ReviewSummary
+  view: View
   membership: Membership | undefined
-  everything: boolean
 }) {
   const intl = useIntl()
-  function shown(consensus: Consensus | undefined): consensus is Consensus {
-    return consensus !== undefined && (everything || consensus.reviewers >= minReviewersShown)
-  }
-  const groups = groupsFor(player.position).filter((group) => shown(summary.groups.get(group)))
+  /* The server sent only what this viewer may read: under three reviewers, the organizers alone. */
+  const byGroup = new Map(view.groups.map((row) => [row.group, row.consensus]))
+  const byDetail = new Map<string, Consensus>(view.details.map((row) => [row.name, row.consensus]))
+  const groups = groupsFor(player.position).filter((group) => byGroup.has(group))
   return (
     <Section
       title={intl.formatMessage({ id: 'review.attributes.title' })}
@@ -458,7 +422,11 @@ function AttributesSection({
         {groups.length === 0 ? (
           <p className="text-text-muted">
             <FormattedMessage
-              id={summary.groups.size === 0 ? 'review.attributes.none' : 'review.attributes.tooFew'}
+              id={
+                view.groups.length === 0 && !view.attributesHeld
+                  ? 'review.attributes.none'
+                  : 'review.attributes.tooFew'
+              }
             />
           </p>
         ) : (
@@ -479,7 +447,7 @@ function AttributesSection({
               </thead>
               <tbody className="divide-y divide-border">
                 {groups.flatMap((group) => {
-                  const consensus = summary.groups.get(group)
+                  const consensus = byGroup.get(group)
                   const rows = [
                     <tr key={group}>
                       <th scope="row" className="py-2 font-semibold">
@@ -505,8 +473,8 @@ function AttributesSection({
                     </tr>,
                   ]
                   for (const detail of attributesIn(group)) {
-                    const value = summary.details.get(detail.name)
-                    if (!shown(value)) continue
+                    const value = byDetail.get(detail.name)
+                    if (value === undefined) continue
                     rows.push(
                       <tr key={detail.name} className="text-sm">
                         <th scope="row" className="py-1.5 pl-4 font-normal">
@@ -530,10 +498,12 @@ function AttributesSection({
   )
 }
 
-function WhoSection({ summary, groupId }: { summary: ReviewSummary; groupId: GroupId }) {
+/** The organizers' own read: every review of the player, from the history pages. */
+function WhoSection({ playerId, groupId }: { playerId: Player['id']; groupId: GroupId }) {
   const intl = useIntl()
   const format = useFormat()
   const players = usePlayers()
+  const { summary } = usePlayerReviewRows(groupId, playerId)
   const aboutLabel = useAboutLabel(groupId)
   const rows = [...summary.current].sort((a, b) => b.at.localeCompare(a.at))
   return (

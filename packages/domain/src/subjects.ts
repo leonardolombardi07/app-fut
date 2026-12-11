@@ -129,6 +129,11 @@ export const historyDayContent = [
   'polls',
 ] as const satisfies readonly ResourceName[]
 
+/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
+export function countsInHistory(resource: ResourceName, row: unknown): boolean {
+  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
+}
+
 /**
  * `cups:<group>`: a version, not a subject. It rises with every write to the
  * games of the championships a group hosts, so a query that counts them
@@ -157,11 +162,6 @@ export const cupGameContent = [
   'matchEvents',
   'rulings',
 ] as const satisfies readonly ResourceName[]
-
-/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
-export function countsInHistory(resource: ResourceName, row: unknown): boolean {
-  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
-}
 
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {

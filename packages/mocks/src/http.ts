@@ -6,6 +6,7 @@ import {
   photoPixels,
   type SignalsConnection,
 } from '@repo/domain'
+import { readsHeader, readsValue } from '@repo/domain/wire'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
 import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from './backend'
 
@@ -118,7 +119,14 @@ export function createHttpHandlers(
         request.headers.get('if-none-match'),
       )
       const headers: Record<string, string> =
-        answered.etag === undefined ? {} : { etag: answered.etag }
+        answered.etag === undefined
+          ? {}
+          : {
+              etag: answered.etag,
+              ...(answered.reads === undefined
+                ? {}
+                : { [readsHeader]: readsValue(answered.reads) }),
+            }
       if (answered.status === 304) return new HttpResponse(null, { status: 304, headers })
       return HttpResponse.json(answered.body, { status: answered.status, headers })
     }),
