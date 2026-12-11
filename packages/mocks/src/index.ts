@@ -22,6 +22,7 @@ export {
   membershipsOf,
   playerIn,
   playersOf,
+  readerOf,
   standingIn,
   visibleMembershipsOf,
   type Actor,
