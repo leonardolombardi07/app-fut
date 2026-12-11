@@ -531,9 +531,9 @@ describe('reviews and trust by subject', () => {
     )
   }
 
-  function resultOf<Shape>(answer: TaggedQueryResponse): Shape {
+  function resultOf(answer: TaggedQueryResponse): unknown {
     if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
-    return answer.body.result as Shape
+    return answer.body.result
   }
 
   /** The live day finished: everyone who came played together. */
@@ -601,23 +601,23 @@ describe('reviews and trust by subject', () => {
     const world = played()
     review(world, 'r-1', 'monthly', 'member', 70)
     review(world, 'r-2', 'dropIn', 'member', 74)
-    const few = resultOf<Reviews>(
+    const few = resultOf(
       await bySubject(world, 'hired', 'playerReviews', asked.playerReviews),
-    )
+    ) as Reviews
     expect(few).toMatchObject({ access: 'tooFew', reviewers: 2, groups: [], trend: [] })
     expect(few.overall).toBeUndefined()
     expect(few.mine).toEqual([])
-    const admin = resultOf<Reviews>(
+    const admin = resultOf(
       await bySubject(world, 'admin', 'playerReviews', asked.playerReviews),
-    )
+    ) as Reviews
     expect(admin.access).toBe('everything')
     expect(admin.overall?.reviewers).toBe(2)
     expect(admin.voices).toBeDefined()
     expect(admin.groups.map((row) => row.group)).toEqual(['pace'])
     review(world, 'r-3', 'hired', 'member', 78)
-    const three = resultOf<Reviews>(
+    const three = resultOf(
       await bySubject(world, 'hired', 'playerReviews', asked.playerReviews),
-    )
+    ) as Reviews
     expect(three).toMatchObject({ access: 'consensus', reviewers: 3, overall: { reviewers: 3 } })
     expect(three.voices).toBeUndefined()
     /* One person rated the pace: held back, said to be held. */
@@ -626,9 +626,9 @@ describe('reviews and trust by subject', () => {
     expect(three.trend.every((point) => point.reviewers >= 3)).toBe(true)
     expect(three.mine.map((row) => row.reviewerId)).toEqual([people.hired])
     /* The person reviewed reads the consensus of themself and nobody's review. */
-    const own = resultOf<Reviews>(
+    const own = resultOf(
       await bySubject(world, 'member', 'playerReviews', asked.playerReviews),
-    )
+    ) as Reviews
     expect(own).toMatchObject({ access: 'consensus', mine: [] })
   })
 
@@ -681,9 +681,9 @@ describe('reviews and trust by subject', () => {
   it('says who owes only where the caixa shows that balance, and leaves out who the group does not hold', async () => {
     const world = played()
     world.ok('vouchFor', { vouchId: 'v-1', groupId: ids.group, playerId: people.guest }, 'admin')
-    const admin = resultOf<Trust>(
+    const admin = resultOf(
       await bySubject(world, 'admin', 'trustProfile', asked.trustProfile),
-    )
+    ) as Trust
     expect(admin.players.map((row) => row.playerId)).toEqual([
       people.member,
       people.monthly,
@@ -692,9 +692,9 @@ describe('reviews and trust by subject', () => {
     expect(admin.players.every((row) => row.hasDebt !== undefined)).toBe(true)
     expect(admin.players.find((row) => row.playerId === people.guest)?.vouched).toBe(true)
     /* The caixa shows a member only their own balance. */
-    const member = resultOf<Trust>(
+    const member = resultOf(
       await bySubject(world, 'member', 'trustProfile', asked.trustProfile),
-    )
+    ) as Trust
     expect(
       member.players.filter((row) => row.hasDebt !== undefined).map((row) => row.playerId),
     ).toEqual([people.member])

@@ -62,20 +62,23 @@ export function playerReviewsOf(input: {
     .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
   const everything = access === 'everything'
   const reads = everything || access === 'consensus'
-  function shown(consensus: Consensus | undefined): consensus is Consensus {
-    return consensus !== undefined && (everything || consensus.reviewers >= minReviewersShown)
+  function shown(consensus: Consensus): boolean {
+    return everything || consensus.reviewers >= minReviewersShown
   }
   const groups: PlayerReviewsView['groups'] = []
   const details: PlayerReviewsView['details'] = []
   let held = false
   for (const group of AttributeGroup.options) {
     const consensus = summary.groups.get(group)
-    if (shown(consensus)) groups.push({ group, consensus })
-    else if (consensus !== undefined) held = true
+    if (consensus !== undefined) {
+      if (shown(consensus)) groups.push({ group, consensus })
+      else held = true
+    }
     for (const { name } of attributesIn(group)) {
       const detail = summary.details.get(name)
+      if (detail === undefined) continue
       if (shown(detail)) details.push({ group, name, consensus: detail })
-      else if (detail !== undefined) held = true
+      else held = true
     }
   }
   return {
