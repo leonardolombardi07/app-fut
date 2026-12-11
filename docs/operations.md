@@ -820,12 +820,20 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
 2. Neon stays on Free for the beta (6 hours of history; Launch keeps up to 7 days).
 3. **The uptime check** (`uptime.yml`, "Uptime") needs nothing set beyond `PRODUCTION_URL` and
    `API_PRODUCTION_URL`, and runs once it is on `main`. Optional: Sentry's uptime monitor on
-   `<site>/api/health`, set in Sentry's interface.
+   `<site>/api/health`, set in Sentry's interface. Done 2026-12-11: Sentry uptime monitor "Produção /api/health" in
+   `app-fut-api`: GET every 60 s, timeout 10 s, down after 3 failures, response capture off (the
+   one monitor the free plan includes). `uptime.yml` stays as the check that does not depend on
+   Sentry.
 4. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
    `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the
    `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each
    Sentry project, Settings, Security and Privacy: "Prevent Storing of IP Addresses" on, and
-   "Data Scrubber" on.
+   "Data Scrubber" on. Done 2026-12-11: organization `app-fut` (us.sentry.io), projects `app-fut-web` (renamed
+   from `app-fut`, same DSN) and `app-fut-api`; at organization level "Require Data Scrubber",
+   "Require Using Default Scrubbers" and "Prevent Storing of IP Addresses" on, and "Additional
+   Sensitive Fields" `email` and `ip_address`; `user.id` (the internal account id) is kept. For
+   browser source maps (C24.18): GitHub Actions secret `SENTRY_AUTH_TOKEN` (organization token,
+   scope `org:ci`) and variables `SENTRY_ORG` and `SENTRY_WEB_PROJECT`.
 5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
    (videos, large receipts) fail in production as before.
    1. Done 2026-12-11: bucket `app-fut-files` in `sa-east-1`, created with the settings and
