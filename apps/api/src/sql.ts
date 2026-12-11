@@ -62,8 +62,12 @@ export type Database = Queryable & {
   ) => Promise<Result>
 }
 
-/** How a read-only snapshot begins (`BEGIN` options, or `SET TRANSACTION` as its first statement). */
-export const snapshotMode = 'ISOLATION LEVEL REPEATABLE READ, READ ONLY'
+/**
+ * How a read-only snapshot begins (`BEGIN` options, or `SET TRANSACTION` as
+ * its first statement). Modes apart by a space, which Postgres reads as by a
+ * comma: the driver keeps only letters and spaces of what `BEGIN` carries.
+ */
+export const snapshotMode = 'ISOLATION LEVEL REPEATABLE READ READ ONLY'
 
 /** Raised when the server was started without what it needs to store data. */
 export class NotConfigured extends Error {

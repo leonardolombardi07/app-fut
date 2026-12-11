@@ -98,7 +98,9 @@ function where(kind: SubjectKind, resource: ResourceName): string {
  * A day's or a championship's rows. A match event and a media note know only
  * their parent and are read through it, so a row written by any build, old
  * or new, is found (no column of their own to fill); a media item by its
- * context, on an expression index.
+ * context, on an expression index. The parents' keys are read as an array
+ * (`= ANY(ARRAY(...))`), so each child is looked up in its index whatever
+ * share of the table the planner guesses them to be.
  */
 function byContext(
   column: 'session_id' | 'competition_id',
@@ -106,27 +108,30 @@ function byContext(
   resource: ResourceName,
 ): string {
   if (resource === 'matchEvents') {
-    return `match_id IN (SELECT key FROM matches WHERE ${column} = $1 AND NOT gone)`
+    return `match_id = ANY(ARRAY(SELECT key FROM matches WHERE ${column} = $1 AND NOT gone))`
   }
   if (resource === 'media') return `(body #>> '{context,${field}}') = $1`
   if (resource === 'mediaNotes') {
-    return `media_id IN (SELECT key FROM media WHERE (body #>> '{context,${field}}') = $1 AND NOT gone)`
+    return `media_id = ANY(ARRAY(SELECT key FROM media WHERE (body #>> '{context,${field}}') = $1 AND NOT gone))`
   }
   return `${column} = $1`
 }
 
 /** The ids under a tombstone, of each kind a read hides by (`Hidden` in `@repo/mocks`). */
+/* As jsonb, read as every body is: a driver's text form of an array is never mistaken for none. */
 const tombstoneColumns = `
-  ARRAY(SELECT key FROM groups WHERE deleted_at IS NOT NULL) AS hidden_groups,
-  ARRAY(SELECT key FROM sessions WHERE deleted_at IS NOT NULL) AS hidden_sessions,
-  ARRAY(SELECT key FROM competitions WHERE deleted_at IS NOT NULL) AS hidden_competitions,
-  ARRAY(SELECT key FROM venues WHERE deleted_at IS NOT NULL) AS hidden_venues,
-  ARRAY(SELECT key FROM team_drafts WHERE deleted_at IS NOT NULL) AS hidden_drafts`
+  (SELECT COALESCE(jsonb_agg(key), '[]') FROM groups WHERE deleted_at IS NOT NULL) AS hidden_groups,
+  (SELECT COALESCE(jsonb_agg(key), '[]') FROM sessions WHERE deleted_at IS NOT NULL) AS hidden_sessions,
+  (SELECT COALESCE(jsonb_agg(key), '[]') FROM competitions WHERE deleted_at IS NOT NULL) AS hidden_competitions,
+  (SELECT COALESCE(jsonb_agg(key), '[]') FROM venues WHERE deleted_at IS NOT NULL) AS hidden_venues,
+  (SELECT COALESCE(jsonb_agg(key), '[]') FROM team_drafts WHERE deleted_at IS NOT NULL) AS hidden_drafts`
 
 function tombstonesOf(found: Readonly<Record<string, unknown>>): Hidden {
   function set(column: string): Set<string> {
     const value = found[column]
-    return new Set(Array.isArray(value) ? value.map(String) : [])
+    /* Deleted rows shown by mistake would be worse than a failed read. */
+    if (!Array.isArray(value)) throw new Error(`store_meta read: ${column} is not a list`)
+    return new Set(value.map(String))
   }
   return {
     groups: set('hidden_groups'),
@@ -223,9 +228,10 @@ function sqlSource(
       /* A day's or a championship's group is read with it. */
       const found = tagged(
         await tx.query(
-          `SELECT 'groups' AS r, body FROM groups WHERE ${live('groups')} AND (key = ANY($1::text[])
-             OR key IN (SELECT group_id FROM sessions WHERE key = ANY($2::text[]) AND NOT gone)
-             OR key IN (SELECT group_id FROM competitions WHERE key = ANY($3::text[]) AND NOT gone))
+          `SELECT 'groups' AS r, body FROM groups WHERE ${live('groups')} AND key = ANY(ARRAY(
+             SELECT unnest($1::text[])
+             UNION SELECT group_id FROM sessions WHERE key = ANY($2::text[]) AND NOT gone
+             UNION SELECT group_id FROM competitions WHERE key = ANY($3::text[]) AND NOT gone))
            UNION ALL SELECT 'sessions', body FROM sessions WHERE key = ANY($2::text[]) AND ${live('sessions')}
            UNION ALL SELECT 'competitions', body FROM competitions
              WHERE key = ANY($3::text[]) AND ${live('competitions')}
@@ -416,9 +422,9 @@ async function readerFrom(
        SELECT 'mine' AS r, body FROM mine
        UNION ALL SELECT 'owned', body FROM owned
        UNION ALL SELECT 'players', body FROM players
-         WHERE NOT gone AND group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL)
+         WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))
        UNION ALL SELECT 'memberships', body FROM memberships
-         WHERE NOT gone AND group_id IN (SELECT g FROM theirs WHERE g IS NOT NULL)`,
+         WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))`,
       [actor],
     ),
   )
