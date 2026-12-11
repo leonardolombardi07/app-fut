@@ -3,6 +3,7 @@ import {
   ChargeReason,
   CompetitionId,
   LedgerEntryId,
+  LocalDate,
   Party,
   PlayerId,
   SessionId,
@@ -115,8 +116,8 @@ export function viewOfFilters(filters: Filters): LedgerView {
     ...(scope.kind === 'session' || scope.kind === 'competition' || scope.kind === 'pool'
       ? { scope }
       : {}),
-    ...(filters.from === undefined ? {} : { from: filters.from }),
-    ...(filters.to === undefined ? {} : { to: filters.to }),
+    ...(filters.from === undefined ? {} : { from: LocalDate.parse(filters.from) }),
+    ...(filters.to === undefined ? {} : { to: LocalDate.parse(filters.to) }),
     ...(filters.person === undefined ? {} : { person: filters.person }),
     ...(filters.category === undefined ? {} : { category: filters.category }),
   }

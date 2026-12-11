@@ -10,6 +10,7 @@ import {
   type Centavos,
   type CompetitionId,
   type GroupId,
+  type PlayerId,
   type LedgerEntryId,
   type Pool,
   type PoolId,
