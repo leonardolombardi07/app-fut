@@ -708,7 +708,15 @@ export function Numbers({
             fullscreen={tableFull}
             onFullscreenChange={setTableFull}
             view={view}
-            lead={switcher}
+            lead={
+              <RankingsSwitch
+                compact
+                value={view}
+                onValueChange={(next) => {
+                  go({ vista: next })
+                }}
+              />
+            }
           />
         )}
         {extras.rankingsTail}
