@@ -82,14 +82,22 @@ Rejected: full event sourcing for every aggregate; plain CRUD with an audit tabl
 
 **Decided by the owner on 2026-12-10, not built** (the design: [design/person-player.md](design/person-player.md); until it ships, the rest of this section is what is true now):
 
-- **A Person is who someone is**: the same in every group, made by the person when they sign up and edited only by them. Only someone with an account has one. It holds who they are, how they say they play, how to reach them and their code; nothing any group said about them.
-- **A Player is how one group sees and records someone**: made by the group, edited only by the group, belonging to that group for good. It absorbs the membership and is the anchor of the group's history, so it is never deleted: it is a member (with a role), a visitor (named in the group's rows without being a member, such as a hired keeper) or someone who left. Everything the group thinks of someone is the Player's.
-- **A Player may be linked to a Person**, at most one Player per group and Person. Linking and unlinking change only the link: no history, money or opinion moves and no id changes. A link takes both sides (the group offers, the person accepts, having seen what comes with it); either side alone may end it; every change is logged and the person told.
-- **A trait may exist at both levels**: the Person's value is the default and the Player's applies inside that group (position is one; how someone plays and what the group calls them are of this kind). Who someone is (names, face, birth, body, contact) is the Person's alone while linked; an unlinked Player holds the group's own record of it, and every Player keeps a name of its own, so an unlink never leaves it blank. One reader gives the shown value.
-- **A group's assessments never rise to the Person**: attributes, playstyles, reviews, ratings, ties and money stay with the Player and never leave the group. Facts and statements made for the network (days played, show-up, vouches) rise only as counts.
-- **On linking, what the group knew may complete the Person's empty fields** if the person ticks them; after that the Person rules them.
-- **Inside a group's rows a person is named by their Player there; outside any group, by their Person.** The actor is the Person, acting in a group through its Player there. Cross-group reads (the career, the network card, Descobrir, the person code, search, a hired keeper) go by the Person and its links, and follow the current link, never a past one.
-- **This replaces merging two profiles.** A guest record becomes linked instead of merged; two Players of one person in one group are prevented at the doors and never merged.
+- **A Person is who someone is**: the same in every group, made by the person and edited only by them.
+- **A Player is how one group sees and records someone**: made by the organizer, edited only by the group. It absorbs the membership and may be linked to a Person; at most one Player per group and Person. Linking and unlinking change only the link.
+- **A trait may exist at both levels**: the Person's value is the default and the Player's applies inside that group (position is one).
+- **A group's assessments never rise to the Person.**
+- **On linking, what the group knew may complete the Person's empty fields** if the person confirms; after that the Person rules them.
+- **Cross-group reads go by the Person** (the career, the network card, Descobrir, the person code, a hired keeper).
+- **This replaces merging two profiles.**
+
+**Proposed by the design, awaiting the owner** (its section 10 has the questions; the design's recommendations are stated here as concepts):
+
+- Only someone with an account has a Person. A Player belongs to one group for good and anchors its history, so it is never deleted: it is a member (with a role), a visitor (named in the group's rows without being a member, such as a hired keeper) or someone who left; someone who comes back is the same Player.
+- A link takes both sides: the group offers, the person accepts having seen what comes with it (days played, balance owed). Either side alone may end it; every change is logged and the person told.
+- Who someone is (names, face, birth, body, contact) is the Person's alone while linked; how someone plays and what the group calls them are the traits a group may override. An unlinked Player holds the group's own record, and every Player keeps a name of its own, so an unlink or an account deletion never leaves it blank. One reader gives the shown value.
+- Inside a group's rows a person is named by their Player there; outside any group, by their Person. The actor is the Person, acting in a group through its Player there. Cross-group reads follow the current link, never a past one.
+- Facts and statements made for the network (days played, show-up, vouches) rise to the network card as counts; opinions (attributes, playstyles, reviews, ratings, ties) and money never leave the group.
+- Two Players of one person in one group are prevented at the doors and never merged; an empty one may be joined into the other.
 
 What is true now:
 
@@ -111,7 +119,7 @@ Rejected: OTP before confirming; Neon Auth (phone OTP signs in existing users on
 - Someone removed and found again starts a fresh membership; `restoreMember` puts back a removal as it was. A removal keeps the day it happened (`leftAt` on the archived row); putting it back drops that day.
 - **Known gaps**: (1) `nickname` and `position` sit on `Player`, so one group's organizer renames or repositions a person for every group (`updateMember` writes them); a per-group display name is a change of its own. (2) Organizers may edit a person's details even after they have an account (`mayEditPlayer`); this should narrow to unclaimed profiles. (3) `joinByInvite` always creates a new `Player`, even for someone signed in. (4) Merging is not built.
 
-Rejected: one global `Player` per person with per-group corrections patched on (each group's view of someone would keep leaking onto the one row; replaced by the decision above, which reverses the earlier rejection of a `Player` per group linked to an account: the cross-group reads are few, named and served by the API, and linking replaces merging); adding an account holder without asking; searching everyone by name; finding people by phone number (confirms an account to a stranger); a pending status on `Membership` (every reader would have to skip it).
+Rejected: a `Player` per group linked to an account (every cross-group read needs the link, and merging becomes the normal case). **Reversed by the owner on 2026-12-10** (the decision above); this entry stands until that is built, and the code still runs one global `Player`. Also rejected: adding an account holder without asking; searching everyone by name; finding people by phone number (confirms an account to a stranger); a pending status on `Membership` (every reader would have to skip it).
 
 ## 7. Authorization
 

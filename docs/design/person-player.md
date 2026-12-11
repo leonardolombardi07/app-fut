@@ -153,11 +153,11 @@ If Bruno later changes his Person to MC, Quinta still shows VOL until Ana drops 
 
 ### 3.6 Unlinking a wrong link
 
-Ana had sent the claim link for Quinta's guest "Carlos Silva" (owes R$ 60) to the wrong Carlos, who accepted without reading. He sees the debt and taps "this is not me".
+Ana had sent the claim link for Quinta's guest "Hugo Lima" (owes R$ 60) to the wrong Hugo, who accepted without reading. He sees the debt and taps "this is not me".
 
 | Who | Sees | May change |
 | --- | --- | --- |
-| The wrong Carlos | Quinta's Player and its debt leave his account at once; his Person keeps any field he ticked at the link (his to clear) | His Person |
+| The wrong Hugo | Quinta's Player and its debt leave his account at once; his Person keeps any field he ticked at the link (his to clear) | His Person |
 | Ana | The Player is unlinked again, under the name Quinta recorded, debt unchanged; the audit log says who unlinked and when | Offering the Player to the right person |
 
 Money never moved: it was the Player's, before and after.
@@ -209,13 +209,13 @@ Today's contract, command by command where identity is involved. Everything else
 | `inviteToGroup` | Invites a Person; may name an unlinked Player of the group to link on accepting |
 | `answerGroupInvitation` | Accepting makes a member Player, or links the named one, with the fields chosen |
 | `withdrawGroupInvitation` | Unchanged |
-| `addExistingPlayer` | Removed. A guest is a group's record: another group cannot add it. Question 6 |
+| `addExistingPlayer` | Removed in P3. A guest is a group's record: another group cannot add it (question 6). From P2 it answers "not found" in every case, as it answers today for someone out of reach |
 | `joinByInvite` | Signed in: the person's Player in that group if there is one (member again if left), else a new member Player linked to them; never a second. Anonymous, while C21.15 keeps that path: an unlinked Player, as today |
 | `setPlayerCode` | `setPersonCode`: the Person's |
 | `setContact`, `verifyIdentity` | On the Person; inputs unchanged |
 | `postAvailability`, `withdrawAvailability`, `applyToCall`, `answerInvitation`, `withdrawApplication` | The Person posts and applies |
 | `inviteToCall` | Invites a Person |
-| `decideApplication` | Approving makes or reuses the group's Player for that Person (visitor, or member for a championship team as a guest today) and names it on the attendance or roster |
+| `decideApplication` | Approving makes or reuses the group's Player for that Person and names it: a visitor on the session's booked attendance; for a championship (a team's place, or a whole team's entry, whose applicant goes on its bench) a member with the role guest, as `ensureGuest` makes today |
 | `vouchFor`, `reviewPlayer`, `withdrawReview`, `setTie` | Unchanged: about a Player, by the actor's Player in that group |
 | `changeCompetitionPlayers`, `changeCompetitionTeams` | Unchanged: the group's Players |
 | `createCompetition` with no group | Question 5 |
@@ -227,12 +227,14 @@ Named queries (`packages/domain/src/queries.ts`, and stage B's):
 | --- | --- |
 | `whoAmI` | The reader's Person and their Players |
 | `groupPlayers`, `groupOverview`, `playerProfile` | A group's Players with their shown traits; a profile adds the Person, cut by rule 4 |
-| `findPeople`, `search` | Persons only, as minimal cards; the group's own unlinked Players are in its core already |
+| `findPeople` | Persons only, as minimal cards; the group's own unlinked Players are in its core already |
+| `search` | Its people are the Players of the reader's groups, by shown name, each with its group, as today |
 | `networkCards` | By Person, counted over the Person's linked Players |
 | `careerOutside` and stage B's `career` | One query, `career`, by Person: every linked Player in any standing |
 | `invite` | Who is going: minimal cards for linked Players, the recorded name for the others |
 | `keeperJob`, `myCalls`, `discoverFeed` | By Person |
 | `myGroups` | The reader's member Players |
+| `groupSessions`, `sessionDay`, `match`, `championship`, `groupMoney`, `groupTies`, `sessionAt`, `callSessions`, `venueAgenda`, `callCompetitions` | Unchanged: they name Players, shown by their shown name; the public ones (`championship`, `sessionAt`) never show a Person's profile |
 
 ## 5. History stays valid
 
@@ -267,9 +269,16 @@ Seed data, previews and local databases are made again from the seed, which is r
 
 | Release | Contract and rows | Tables | The web app |
 | --- | --- | --- | --- |
-| **P1, learn** | The contract knows the Person (`people`, empty), the Player's new optional parts (its group, its link, its standing with the absorbed membership, its kept membership id), a photo's owner, an invitation naming a Person and a Player. `reads` raised. Nothing written | Additions: the `people` table, `auth_user.person_id`, indexes | Unchanged |
-| **P2, write** | The row upgrade: each player row with one group becomes that group's Player, its membership (or removal) folded in; each account holder gets a Person with today's id, linked, with who they are and how they play; their Player keeps only names of who they are and the playing values that differ (none, at first); account holders in no group become a Person only; `auth_user.person_id` filled. The actor is the Person. New commands; old ones still accepted and translated; `memberships` and the old player fields still answered, derived from the new rows, for P1's web app. `writes` raised | None new | Reads and writes the new shape |
-| **P3, contract** | `memberships`, the archive and the old commands removed; the Player's group and standing required; the old fields gone | Drops: `removed_memberships`, `memberships`, `auth_user.player_id` (each once P2 is no longer a rollback target) | - |
+| **P1, learn** | The contract knows the Person (`people`, empty), the Player's new optional parts (its group, its link, its standing with the absorbed membership, its kept membership id), a photo's owner, an invitation naming a Person and a Player. **P1 also reads the new shape whole**: the actor from `auth_user.person_id` when set (else `player_id`), standing from a Player's own standing when present (else its membership), in the handlers, `scope.ts` and the account flows. `reads` raised. It writes only the old shape | Additions: the `people` table, `auth_user.person_id`, indexes | Unchanged |
+| **P2, write** | The row upgrade: each player row with one group becomes that group's Player, its membership (or removal) folded in; each account holder gets a Person with today's id, linked, with who they are and how they play; their Player keeps only names of who they are and the playing values that differ (none, at first); account holders in no group become a Person only; `auth_user.person_id` filled. The actor is the Person. New commands; old ones still accepted and translated; `memberships` and the old player fields still answered, derived from the new rows, for P1's web app. P2 still reads a membership row as a member standing, should one appear. `writes` raised | None new | Reads and writes the new shape |
+| **P3, contract** | First a second fold (the same row upgrade, run again: it is written to run twice) for any membership row written meanwhile; then `memberships`, the archive and the old commands removed; the Player's group and standing required; the old fields gone | Drops: `removed_memberships`, `memberships`, `auth_user.player_id` (each once P2 is no longer a rollback target) | - |
+
+Going back:
+
+- **The API from P2 to P1** (Instant Rollback, rule 1): P1 reads the new shape, so members, roles and the actor stay right. P1 writes the old shape (a membership row for a new member), which P2 reads when it is put back again and P3 folds before removing. Nothing is lost and no row is read wrongly; the row shape guard keeps P1 writable because P1's `reads` already covers P2's `writes`.
+- **The web app from P2 to P1**: P1's web app reads the old shape, which P2's API still answers.
+- **A P1 tab open across the release**: right for every account that existed at the upgrade, since their Person and their Player keep today's id. Someone who signs up or accepts a link after the upgrade, in a tab opened before it, is shown as before (no profile, or not yet linked) until that tab is reloaded; the API judges every command by the new rules, so nothing is written wrong.
+- **Restore** (rule 5) stays the way back from a wrong row upgrade: Neon's branch taken before the production run.
 
 Notes:
 
@@ -328,14 +337,14 @@ Each with the recommendation and the alternative rejected.
 2. **Today's account holders.** Recommended: their Person is made from their current profile without asking, since they already see and edit it as theirs. Rejected: asking each to confirm, friction for a handful of people with nothing to gain.
 3. **Who may unlink.** Recommended: the person, or an organizer with `roster.edit`, logged and the person told. Rejected: the person only, leaving a group with no way to undo a wrong link it made.
 4. **Deleting an account.** Recommended: the Person is erased and its links end; each group keeps its Player under the name it recorded, for history and money; the person may ask the operator to anonymise those records too (the erasure command of section 8). Rejected: erasing the name in every group at once, leaving debts nobody recognises.
-5. **A championship with no group.** Recommended: every championship belongs to a group; creating one without picking a group makes a group for it. Today such a championship cannot even be operated. Rejected: a championship as a second kind of recording context, which every rule about Players would have to know.
+5. **A championship with no group.** Recommended: every championship belongs to a group; creating one without picking a group makes a group for it. Today such a championship cannot even be operated. Stage B's `k:` scope is unaffected: it says who may read an open championship (any signed-in person, what its public page shows), not who owns its rows, which are its group's. Rejected: a championship as a second kind of recording context, which every rule about Players would have to know.
 6. **Guests across groups.** Recommended: `addExistingPlayer` goes; a guest is one group's record, and another group types its own; they meet in one Person when the guest links in each. Rejected: letting a guest record be read by two groups, a Person nobody owns.
 7. **Vouches on the network card.** Recommended: they stay. The rule is "facts and statements made for the network rise as counts; opinions never", and a vouch is made for the network. Rejected: dropping vouches, which removes the only trust signal an outsider earns from a group.
 8. **Coming back.** Recommended: someone who left and comes back gets their same Player, with the group's view of them as it was. Rejected: a fresh start (today's rule), which would need a second Player per group and person.
 
 ## 11. What changes elsewhere
 
-- **architecture.md section 6**: the principle, marked decided and not built (done with this file). Its "One person, many groups" and the rejected entry are reversed there.
+- **architecture.md section 6**: the owner's principle, marked decided and not built, and this design's recommendations, marked as awaiting the owner (done with this file). "One person, many groups" stays as what is true now, and the rejected entry it reverses is marked reversed, standing until built; both are rewritten when P3 ships.
 - **Glossary (section 13)**: `Person` added; `Player` becomes "how one group sees and records someone"; `Membership` goes in P3 (a Player's standing).
 - **Section 10**: the "Personal data" and "A person's history across groups" items read the Person; the examples of C24.6 use the journeys of section 3.
 - **Section 17**: "Merging two profiles of one person" is replaced by this design.
@@ -380,7 +389,7 @@ Each with the recommendation and the alternative rejected.
 ## Appendix C. The build, in order
 
 1. **Read-only count on production** (section 6.2), by the owner or the coordinator.
-2. **P1**: the contract learns; the tables are added (a migration, watched alone: Squawk and the rehearsal).
+2. **P1**: the contract learns and every reader reads the new shape (the actor, standing); the tables are added (a migration, watched alone: Squawk and the rehearsal).
 3. **P2**: the row upgrade, the actor as Person, the new commands and named queries, the web app on the new shape, the seed rewritten, the money and trust suite updated. The largest piece; it is one release because the web app switches with it.
 4. **Stage B** (C22.3) on the new resources.
 5. **P3**: the old shape removed, once P2 is no longer a rollback target; may ride with B.
