@@ -136,7 +136,8 @@ function run(args) {
   const result = spawnSync(found.path, args, {
     encoding: 'utf8',
     timeout: stepTimeout,
-    env: { ...process.env, SENTRY_AUTH_TOKEN: token },
+    /* No look for a newer CLI: the only host it talks to is Sentry's (SENTRY_URL). */
+    env: { ...process.env, SENTRY_AUTH_TOKEN: token, SENTRY_DISABLE_UPDATE_CHECK: 'true' },
   })
   console.log(`$ sentry-cli ${args.join(' ')}`)
   if (result.stdout) console.log(result.stdout.trim())
@@ -146,10 +147,11 @@ function run(args) {
 }
 
 const scope = ['--org', org, '--project', project]
-/* The release exists before its files; creating one that exists is a no-op. */
+/*
+ * The release exists before its files; creating one that exists is a no-op.
+ * The upload names the release itself, so it is tried even if this failed.
+ */
 const created = run(['releases', 'new', ...scope, release])
-if (created !== null)
-  done('warning', `the release ${release} could not be created (${created}). Not sent.`)
 const uploaded = run([
   'sourcemaps',
   'upload',
@@ -162,5 +164,9 @@ const uploaded = run([
   '60',
   assets,
 ])
-if (uploaded !== null) done('warning', `the upload for ${release} failed (${uploaded}).`)
+if (uploaded !== null) {
+  const before = created === null ? '' : ` The release could not be created first (${created}).`
+  done('warning', `the upload for ${release} failed (${uploaded}).${before}`)
+}
+if (created !== null) console.log(`The release could not be created first (${created}).`)
 done('notice', `${String(maps.length)} maps sent to Sentry under the release ${release}.`)

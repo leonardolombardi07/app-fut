@@ -652,7 +652,8 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   after 5 s; on Vercel the function is kept alive for it (`waitUntil`, `src/vercel.ts`). A
   failure outside a request (a crash on start) is not sent.
 - **An event carries**: the error's type, message and stack (frames: file, function, line,
-  column; no source lines, no variables); level, time, event id; `release` (the commit, 12
+  column; no source lines, no variables, though Sentry shows the lines of the browser's frames
+  from the source maps a release sends); level, time, event id; `release` (the commit, 12
   characters) and `environment` (the API: `VERCEL_ENV`; the browser: `production` on
   `VITE_SITE_URL`'s host, else `preview`); the SDK's name and version. Tags, browser: `route`
   (the router's pattern), `source` (`error`, `rejection`, `boundary`), `clientId` (the page's
@@ -660,7 +661,8 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   line), `status`, `outcome`, `region`, `deployment`. From a request id, `backend.mjs find`
   gives the line, and the person's id is there, not in Sentry.
 - **Never in an event**: an address as visited (frames in the page itself say `{page}`), a
-  body, a cookie, a header, the person's id, breadcrumbs, local variables, source lines.
+  body, a cookie, a header, the person's id, breadcrumbs, local variables, source lines (the
+  app's own source reaches Sentry once per release, in the maps, never in an event).
   `infer_ip` is `never`. An error's message is scrubbed of a link's query and fragment, an
   invite's code (`/i/{inviteId}`), email addresses (`{email}`) and runs of eight or more digits
   (`{number}`: phones, documents, addresses); what else a message holds is what the code (or
@@ -695,9 +697,12 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
     three set (the binary for Windows x64 is pinned too).
   - **Previews send none**: their events say `preview` only if a DSN is set for Preview, and a
     pull request's code would hold the token. Their maps stay on the runner.
-  - **The API needs none**: its bundle is not minified, its maps ship inside the function
-    (never served) and Vercel's launcher applies them (`shouldAddSourcemapSupport`,
-    `apps/api/scripts/build.mjs`), so its frames already name `src/<file>.ts` and the line.
+  - **The API needs none**: its bundle is not minified, so a frame names a readable function
+    and a line in `dist/chunks/<module>-<hash>.mjs`; its maps ship inside the function (never
+    served), and with them applied a frame names `src/<file>.ts` and the line (seen locally with
+    `node --enable-source-maps`). On Vercel the build asks the launcher to apply them
+    (`shouldAddSourcemapSupport`, `apps/api/scripts/build.mjs`); that is still to be seen on a
+    real event.
 
 ## Plugging in a vendor
 
