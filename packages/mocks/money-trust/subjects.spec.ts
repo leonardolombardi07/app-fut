@@ -237,11 +237,7 @@ describe('since', () => {
   it('answers whole when what the reader may see changed, or the epoch is another', async () => {
     const world = harness({ subjects: true, shared: true })
     const before = await whole(world, 'member', history)
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' },
-      'admin',
-    )
+    world.ok('updatePlayer', { playerId: people.member, role: 'admin' }, 'admin')
     const [promoted] = (
       await read(world, 'member', [{ key: history, since: before.version, access: before.access }])
     ).subjects

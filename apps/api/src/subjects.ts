@@ -303,10 +303,10 @@ function sqlSource(
 }
 
 /**
- * The reader from Postgres: their Person (or the player of the old shape
- * they are), the Players linked to them and the memberships of the old shape;
- * and for the read rules, the standing members of their live groups, in both
- * shapes (as `visibleMembershipsOf`), with those Players' links to a Person.
+ * The reader from Postgres: their Person, the Players linked to them (or
+ * whose id is theirs); and for the read rules, the standing members of their
+ * live groups (as `visibleMembershipsOf`), with those Players' links to a
+ * Person. From P3b no membership row is read.
  */
 async function readerFrom(
   tx: Queryable,
@@ -320,17 +320,8 @@ async function readerFrom(
       [actor],
     ),
   ) as Row<'players'>[]
-  const selves = [actor, ...players.map((player) => player.id)]
-  const memberships = bodies(
-    await tx.query('SELECT body FROM memberships WHERE NOT gone AND player_id = ANY($1::text[])', [
-      `{${selves.map((self) => JSON.stringify(self)).join(',')}}`,
-    ]),
-  ) as Row<'memberships'>[]
   const groups = new Set<string>()
-  for (const group of [
-    ...players.map((player) => player.groupId),
-    ...memberships.map((membership) => membership.groupId),
-  ]) {
+  for (const group of players.map((player) => player.groupId)) {
     if (group !== undefined && !hidden.groups.has(group)) groups.add(group)
   }
   const ofGroups = `{${[...groups].map((group) => JSON.stringify(group)).join(',')}}`
@@ -339,21 +330,8 @@ async function readerFrom(
       ofGroups,
     ]),
   ) as Row<'players'>[]
-  const groupMemberships = bodies(
-    await tx.query('SELECT body FROM memberships WHERE NOT gone AND group_id = ANY($1::text[])', [
-      ofGroups,
-    ]),
-  ) as Row<'memberships'>[]
-  /* A membership row wins over the one a Player of P2's shape holds as its standing, as in `membershipsOf`. */
-  const held = new Set(groupMemberships.map((row) => `${row.groupId} ${row.playerId}`))
-  const members: MemberFact[] = [...groupMemberships]
-  for (const player of groupPlayers) {
-    const membership = membershipOfPlayer(player)
-    if (membership !== undefined && !held.has(`${membership.groupId} ${membership.playerId}`)) {
-      members.push(membership)
-    }
-  }
-  return subjectReader(actor, players, memberships, { members, links: groupPlayers }, at)
+  const members: MemberFact[] = groupPlayers.flatMap((player) => membershipOfPlayer(player) ?? [])
+  return subjectReader(actor, players, { members, links: groupPlayers }, at)
 }
 
 /** The moment a read is made, for what is shown as of a time. */
