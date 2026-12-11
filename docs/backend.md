@@ -523,7 +523,10 @@ and 14), built and answering, used by no screen yet.
 - **The same code decides in the mock and the API.** Which rows a subject holds, who may open
   it, which rows and fields travel, the `access` digest and what is named live in `@repo/mocks`
   `subjects.ts` over a source (the mock's memory, or the SQL snapshot in `apps/api` `subjects.ts`);
-  the contract tests in the money and trust suite hold them. The API's half is only the queries,
+  the contract tests in the money and trust suite hold them. Who someone is and a group's face
+  travel by the four read rules (`@repo/domain` `read-rules.ts`: `playerAsRead`, `personAsRead`,
+  `groupAsRead`), from the same facts the lists use; a subject's own gates (who opens it, which
+  of its resources a role reads, the caixa's visibility) come on top. The API's half is only the queries,
   which follow the placement rules of `@repo/domain` `subjects.ts`.
 - **Every typed write keeps the versions** in its own transaction, after it takes the head:
   `subject_heads` (each subject's version) and `subject_changes` (what each write did to each
