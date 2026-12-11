@@ -594,7 +594,8 @@ nothing and its pages keep polling.
   `me:` subject) and one per day. The day's own is for a player hired from outside
   (`Reader.days`), who may not hear the group's; a day's signal goes to both. A championship no
   group hosts and the directory have none (the poll covers them; a published championship's
-  public channel comes with D2). `channelsOfSubject` in `@repo/domain` decides, read in the
+  public channel comes with D2). A head that is a version alone, `cups:<group>`, is signalled
+  on its group's channel too, so a named answer that counts it is asked again. `channelsOfSubject` in `@repo/domain` decides, read in the
   write while its rows are at hand. A channel's name at the vendor is a digest of it
   (`/signals/g/<40 hex>`): vendor-safe for any id, and it does not show the id.
 - **Published after commit**, from `write` in `store.ts` once the transaction returned: one
@@ -614,6 +615,13 @@ nothing and its pages keep polling.
   `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
   `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
   rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **The poll tells the same** (C22.6): `GET /api/v1/changes?since=` answers, beside the
+  resource names, `moved`: each subject and head whose version moved after `since` up to the
+  `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
+  `heardBy`: the token's own rule). Read from `subject_heads` by version (index
+  `subject_heads_by_version`, its own migration). A first ask and a visitor get none; a cursor
+  ahead of the store, or more than 1,000 moved, leave `moved` out: the device asks "since" for
+  all it holds. The mock answers the same (`movedSince`).
 - **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may
   subscribe only (`signals/appsync-events.yaml`: OpenID Connect for connecting and subscribing,
   the key for publishing, and an `onSubscribe` handler that allows exactly the channels the

@@ -1366,7 +1366,7 @@ describe("a group's championships, counted by its cups head", () => {
     expect(placementOf('rulings', ruling, lookup).moves).toEqual([cups])
   })
 
-  it('is no subject: not opened, not signalled', async () => {
+  it("is no subject: not opened, signalled on its group's channel", async () => {
     const world = harness({ subjects: true })
     created(world, 'cup-group', ids.group)
     const answered = await world.backend.subjects(
@@ -1375,7 +1375,9 @@ describe("a group's championships, counted by its cups head", () => {
     )
     const kinds = answered.status === 200 ? answered.body.subjects.map((one) => one.kind) : []
     expect(kinds).not.toContain('whole')
-    expect(channelsOfSubject(cups, { get: () => undefined })).toEqual([])
+    expect(channelsOfSubject(cups, { get: () => undefined })).toEqual([
+      { kind: 'group', id: ids.group },
+    ])
   })
 })
 
@@ -1530,5 +1532,130 @@ describe('group bonds by subject', () => {
     const tied = await bonds(world, 'admin', tagOf(after))
     expect(tied.status).toBe(200)
     expect(pair(pairsOf(tied), people.member, people.hired)?.tie).toBe('apart')
+  })
+})
+
+describe('what the poll tells', () => {
+  const ahead = `day:${ids.ahead}`
+
+  function told(world: Harness, since: number, as: Person | null): string[] | undefined {
+    const answered = world.backend.movedSince(since, as === null ? null : people[as])
+    return answered?.moved?.map((one) => one.subject)
+  }
+
+  function cupCreated(world: Harness, competitionId: string): void {
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId,
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({
+          teamId: `${competitionId}-${letter}`,
+          name: letter,
+        })),
+      },
+      'admin',
+    )
+  }
+
+  it("tells a day's change to its group and to nobody else", () => {
+    const world = harness({ subjects: true })
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const since = log.seq()
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-told', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect(told(world, since, 'admin')).toContain(ahead)
+    expect(told(world, since, 'member')).toContain(ahead)
+    for (const as of ['outsider', 'otherAdmin'] as const) {
+      expect(told(world, since, as), as).toEqual([])
+    }
+    /* A visitor hears of no subject; asking from the head hears nothing new. */
+    expect(told(world, since, null)).toEqual([])
+    expect(told(world, log.seq(), 'member')).toEqual([])
+  })
+
+  it('tells the version a held subject must reach, and nothing after the head it names', () => {
+    const world = harness({ subjects: true })
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const since = log.seq()
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-v', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    const answered = world.backend.movedSince(since, people.member)
+    expect(answered?.moved?.find((one) => one.subject === ahead)?.version).toBe(log.head(ahead))
+    expect(answered?.seq).toBe(log.seq())
+    /* A cursor from a store that was started again: everything held may have moved. */
+    expect(world.backend.movedSince(log.seq() + 5, people.member)?.moved).toBeUndefined()
+  })
+
+  it("tells a group's championship games through its cups head, to its members only", () => {
+    const world = harness({ subjects: true })
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const since = log.seq()
+    cupCreated(world, 'cup-told')
+    const cups = cupsHead(ids.group)
+    expect(channelsOfSubject(cups, { get: () => undefined })).toEqual([
+      { kind: 'group', id: ids.group },
+    ])
+    expect(told(world, since, 'member')).toEqual(expect.arrayContaining([cups, 'cup:cup-told']))
+    expect(told(world, since, 'otherAdmin')).toEqual([])
+  })
+
+  it('tells someone hired for a day of that day, and of nothing else of its group', () => {
+    const world = harness({ subjects: true, folded: true })
+    world.db.put(
+      'openCalls',
+      OpenCall.parse({
+        id: 'call-told',
+        groupId: ids.group,
+        policy: { kind: 'open' },
+        status: 'filled',
+        openedAt: '2026-12-09T12:00:00.000Z',
+        spots: 1,
+        kind: 'session',
+        sessionId: ids.ahead,
+        role: 'outfield',
+        applications: [
+          { playerId: people.outsider, status: 'accepted', at: '2026-12-09T12:30:00.000Z' },
+        ],
+      }),
+    )
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const since = log.seq()
+    world.ok(
+      'answerSession',
+      {
+        attendanceId: 'a-ahead-hired',
+        sessionId: ids.ahead,
+        playerId: people.member,
+        answer: 'in',
+      },
+      'member',
+    )
+    const heard = told(world, since, 'outsider') ?? []
+    expect(heard).toContain(ahead)
+    expect(heard.filter((subject) => subject !== ahead)).toEqual([])
+    /* The group's championship, in the same turn, reaches its members and not them. */
+    cupCreated(world, 'cup-hired')
+    expect(told(world, since, 'outsider')).toEqual([ahead])
+    expect(told(world, since, 'member')).toEqual(
+      expect.arrayContaining([ahead, cupsHead(ids.group), 'cup:cup-hired']),
+    )
   })
 })

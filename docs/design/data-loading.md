@@ -597,7 +597,7 @@ Two things listen:
 
 ### The poll by subject, and its pace
 
-`GET /api/v1/changes?since=` adds `moved`: the `{ subject, version }` pairs that moved after `since`, cut by the same rule as the token's channels (the reader's groups, their person, the days they were hired for). Additive: `changed` (resource names) stays for today's client until the switch, then goes in stage E with the lists. Read from `subject_changes` by `seq` (an index on `seq`: a migration file, run by the owner only) and `subject_heads` for the heads.
+`GET /api/v1/changes?since=` adds `moved`: the `{ subject, version }` pairs that moved after `since`, cut by the same rule as the token's channels (the reader's groups, their person, the days they were hired for). Additive: `changed` (resource names) stays for today's client until the switch, then goes in stage E with the lists. Read from `subject_heads` by version, which the heads and the subjects a write only `moves` (a history moved by a membership) are in, though `subject_changes` is not (an index on `version`: a migration file, run by the owner only). Built 2026-12-11: a first ask and a visitor get none; a cursor ahead of the store or more than 1,000 moved leave `moved` out, and the device then asks "since" for all it holds.
 
 The pace is one rule, final, not a stopgap: **fast while no live connection is open, slow while one is.** With the vendor `none` (production today), or its socket down, the poll keeps today's pace (1.5 s signed in, 5 s a visitor) with its backoff, so the match day loses nothing while the trial waits. With a socket open, every 60 s as the fallback section 7 names. So D2 can ship before the trial, and the vendor's arrival only slows the poll down.
 
@@ -625,4 +625,4 @@ The vendor adapter (AppSync's WebSocket) is built last, after the trial's first 
 - `signals.ts` in the web stays as it is until the switch; `live.ts` is new beside it.
 - The feed's contract change (piece 1) is one writer at a time.
 
-Approved by the coordinator on 2026-12-11, the pace rule included. The index on `subject_changes(seq)` is a migration file; it runs on a real database only on the owner's word.
+Approved by the coordinator on 2026-12-11, the pace rule included. The index on `subject_heads(version)` is a migration file; it runs on a real database only on the owner's word.
