@@ -4853,6 +4853,11 @@
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           },
+                          "durationMinutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1440
+                          },
                           "endsAt": {
                             "type": "string",
                             "format": "date-time",
@@ -31475,7 +31480,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, optional end (after the start, within a day), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId. Changes: sessions.",
+        "description": "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, duration in minutes (a day is a start and a duration; endsAt is the deprecated way, ignored when durationMinutes is sent), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId. Changes: sessions.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
@@ -31580,6 +31585,11 @@
                         "type": "string",
                         "format": "date-time",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "durationMinutes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
                       },
                       "endsAt": {
                         "type": "string",
@@ -31844,7 +31854,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTimes for end and real times, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled. Changes: sessions.",
+        "description": "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTiming for its start and duration together, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled. Changes: sessions.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": true,
@@ -32154,13 +32164,350 @@
         }
       }
     },
+    "/api/v1/commands/setSessionTiming": {
+      "post": {
+        "operationId": "setSessionTiming",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile. Changes: sessions.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": false,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "type": "object",
+                        "properties": {
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "durationMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1440
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "startsAt",
+                          "durationMinutes"
+                        ]
+                      },
+                      "after": {
+                        "type": "object",
+                        "properties": {
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "durationMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1440
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "startsAt",
+                          "durationMinutes"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/setSessionTimes": {
       "post": {
         "operationId": "setSessionTimes",
         "tags": [
           "commands"
         ],
-        "description": "Sets a session's planned start and end and its real start and end, compare-and-set against the given before values. Planned times move only while scheduled; real start once started, real end once finished. Organizers only. Refused for a cancelled session or if times changed meanwhile. Changes: sessions.",
+        "description": "Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile. Changes: sessions.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -85572,6 +85919,11 @@
                                 "format": "date-time",
                                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                               },
+                              "durationMinutes": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1440
+                              },
                               "status": {
                                 "type": "string",
                                 "enum": [
@@ -87635,7 +87987,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. Given the player this browser joined as, also their own place, with no name, if they joined through an invite of the same organizer. A closed invite answers its state alone. For someone signed in, by invite id.",
+        "description": "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if they joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -87698,6 +88050,10 @@
                             "state": {
                               "type": "string",
                               "const": "expired"
+                            },
+                            "sessionId": {
+                              "type": "string",
+                              "minLength": 1
                             }
                           },
                           "required": [
@@ -87711,6 +88067,10 @@
                             "state": {
                               "type": "string",
                               "const": "exhausted"
+                            },
+                            "sessionId": {
+                              "type": "string",
+                              "minLength": 1
                             }
                           },
                           "required": [
@@ -87754,6 +88114,11 @@
                                       "format": "date-time",
                                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                                     },
+                                    "durationMinutes": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 1440
+                                    },
                                     "venueId": {
                                       "type": "string",
                                       "minLength": 1
@@ -87777,6 +88142,35 @@
                                       "type": "array",
                                       "items": {
                                         "type": "string"
+                                      }
+                                    },
+                                    "goingCards": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "firstName": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 40
+                                          },
+                                          "lastName": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 40
+                                          },
+                                          "nickname": {
+                                            "type": "string"
+                                          },
+                                          "photo": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        },
+                                        "required": [
+                                          "firstName"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "you": {
