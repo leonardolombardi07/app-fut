@@ -29,7 +29,6 @@ import {
   useStanding,
   useToday,
   useVenues,
-  type GroupInsights,
 } from '@/lib/data'
 import { PlayerRow } from '../../../-shared/player-row'
 import { Screen, Section } from '../../../-shared/screen'
@@ -122,13 +121,11 @@ function NextSession({
   item,
   facts,
   viewerId,
-  insights,
   manages,
 }: {
   item: RecentSession
   facts: Facts | undefined
   viewerId: PlayerId
-  insights: GroupInsights
   manages: boolean
 }) {
   const { session } = item
@@ -148,13 +145,7 @@ function NextSession({
           venue={venues.find((venue) => venue.id === session.venueId)}
         />
       </div>
-      <AnswerPanel
-        session={session}
-        group={group}
-        roster={roster}
-        viewerId={viewerId}
-        insights={insights}
-      />
+      <AnswerPanel session={session} group={group} roster={roster} viewerId={viewerId} />
       {manages ? (
         <div className="grid grid-cols-2 gap-2">
           <Link
@@ -333,7 +324,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
           item={lead}
           facts={leadFacts.get(keyOf(lead))}
           viewerId={viewerId}
-          insights={insights}
           manages={manages}
         />
       )}

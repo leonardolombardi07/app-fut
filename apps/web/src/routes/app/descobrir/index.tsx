@@ -19,12 +19,10 @@ import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
   useNow,
   useAvailabilities,
-  useGroupInsights,
   useHomeGroupId,
   useMembershipsIn,
   useNetworkCards,
   useOpenCalls,
-  usePlayer,
   useTrustProfile,
   useViewer,
 } from '@/lib/data'
@@ -81,9 +79,7 @@ function DiscoverScreen() {
 }
 
 function WithHome({ viewerId, groupId }: { viewerId: PlayerId; groupId: GroupId }) {
-  const player = usePlayer(viewerId)
-  const insights = useGroupInsights(groupId)
-  const profile = useTrustProfile(groupId, player, insights)
+  const profile = useTrustProfile(groupId, viewerId)
   return <Discover viewerId={viewerId} groupId={groupId} profile={profile} />
 }
 

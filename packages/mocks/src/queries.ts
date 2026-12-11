@@ -13,11 +13,13 @@ import {
   type LedgerEntry,
   type LedgerView,
   groupBondsOf,
+  groupFactsOf,
   groupFormOf,
   groupStatsAnswer,
   groupStatsView,
   playersAnswer,
   groupTrustOf,
+  trustDaysOf,
   playerReviewsOf,
   presentBySession,
   reviewOptionsOf,
@@ -1013,6 +1015,31 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  groupFacts(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const facts = groupFactsOf(group.id, input.limit, {
+      sessions: ctx.rows('sessions'),
+      attendances: ctx.rows('attendances'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      tallies: ctx.rows('tallies'),
+      polls: ctx.rows('polls'),
+      competitions: ctx.rows('competitions'),
+      rulings: ctx.rows('rulings'),
+    })
+    return {
+      groupId: group.id,
+      days: facts.days.map(({ mvp, ...day }) => (mvp === undefined ? day : { ...day, mvp })),
+      championships: facts.championships.map(({ span, last, goals, champion, ...rest }) => ({
+        ...rest,
+        ...(span === undefined ? {} : { span }),
+        ...(last === undefined ? {} : { last }),
+        ...(goals === undefined ? {} : { goals }),
+        ...(champion === undefined ? {} : { champion }),
+      })),
+    }
+  },
+
   groupBonds(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     const pairs = groupBondsOf(group.id, {
@@ -1266,6 +1293,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         ...profile,
         ...(reliability === null ? {} : { reliability }),
       })),
+      sessionIds: trustDaysOf(group.id, ctx.rows('sessions')),
     }
   },
 
