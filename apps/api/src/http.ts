@@ -260,20 +260,20 @@ async function feed(
  * The subjects that moved after `since`, up to the head the answer names,
  * that this reader hears (section 7): what signals on their channels would
  * have carried. None on a first ask (it only places the cursor) or for a
- * visitor (the public channel comes later). Absent when the store was
- * replaced or too much moved: the device asks "since" for all it holds.
+ * visitor (the public channel comes later). `everything` when the
+ * store was replaced or too much moved: the device asks "since" for all it holds.
  */
 async function movedFor(
   since: number | undefined,
   head: number,
   actor: string | null,
   channels: readonly SignalChannel[],
-): Promise<Pick<ChangeFeed, 'moved'>> {
+): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
   if (since === undefined || actor === null) return { moved: [] }
-  if (since > head) return {}
+  if (since > head) return { everything: true }
   const { movedBetween } = await import('./subjects')
   const moved = await movedBetween(since, head)
-  if (moved === undefined) return {}
+  if (moved === undefined) return { everything: true }
   const parsed = moved.flatMap((one) => {
     const valid = Moved.safeParse(one)
     return valid.success ? [valid.data] : []

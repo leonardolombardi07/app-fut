@@ -1599,7 +1599,9 @@ describe('what the poll tells', () => {
     expect(answered?.moved?.find((one) => one.subject === ahead)?.version).toBe(log.head(ahead))
     expect(answered?.seq).toBe(log.seq())
     /* A cursor from a store that was started again: everything held may have moved. */
-    expect(world.backend.movedSince(log.seq() + 5, people.member)?.moved).toBeUndefined()
+    const replaced = world.backend.movedSince(log.seq() + 5, people.member)
+    expect(replaced?.everything).toBe(true)
+    expect(replaced?.moved).toBeUndefined()
   })
 
   it("tells a group's championship games through its cups head, to its members only", () => {

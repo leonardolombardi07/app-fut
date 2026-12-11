@@ -120,13 +120,16 @@ export function heardBy(
  * `GET /api/v1/changes?since=`: the store's head and timeline; the resources
  * that changed after `since` (today's client, until the switch); and the
  * subjects that moved, with their versions, cut for the reader. A visitor
- * hears no subject.
+ * hears no subject. `everything`: the store cannot say what moved since that
+ * cursor (it was replaced, or too much moved), so anything held may have.
+ * Neither (an API from before subjects): nothing is told by subject.
  */
 export const ChangeFeed = z.object({
   seq: z.number().int(),
   epoch: z.string().optional(),
   changed: z.array(z.enum(resourceNames)),
   moved: z.array(Moved).optional(),
+  everything: z.literal(true).optional(),
 })
 export type ChangeFeed = z.infer<typeof ChangeFeed>
 

@@ -620,8 +620,8 @@ nothing and its pages keep polling.
   `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
   `heardBy`: the token's own rule). Read from `subject_heads` by version (index
   `subject_heads_by_version`, its own migration). A first ask and a visitor get none; a cursor
-  ahead of the store, or more than 1,000 moved, leave `moved` out: the device asks "since" for
-  all it holds. The mock answers the same (`movedSince`).
+  ahead of the store, or more than 1,000 moved, answer `everything` instead: the device asks
+  "since" for all it holds. The mock answers the same (`movedSince`).
 - **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may
   subscribe only (`signals/appsync-events.yaml`: OpenID Connect for connecting and subscribing,
   the key for publishing, and an `onSubscribe` handler that allows exactly the channels the

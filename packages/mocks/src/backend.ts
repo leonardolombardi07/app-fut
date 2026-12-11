@@ -6626,12 +6626,12 @@ export type MockBackend = {
   /**
    * The subjects of `GET /api/v1/changes` (section 7, the poll): what moved
    * after `since` that this reader hears, cut by their channels as the API
-   * cuts it. `moved` is absent when the log was started again after `since`.
+   * cuts it. `everything` when the log was started again after `since`.
    */
   movedSince: (
     since: number,
     actorId: string | null,
-  ) => { seq: number; epoch: string; moved?: Moved[] } | undefined
+  ) => { seq: number; epoch: string; moved?: Moved[]; everything?: true } | undefined
   /**
    * `POST /api/v1/commands`: the waiting commands in order, each applied or
    * refused on its own, with what each wrote into which subject.
@@ -7066,7 +7066,7 @@ export function createMockBackend(options: {
       if (log === undefined) return undefined
       db.sync()
       const head = log.seq()
-      if (since > head) return { seq: head, epoch: log.epoch }
+      if (since > head) return { seq: head, epoch: log.epoch, everything: true }
       const actor = actorFrom(db, actorId)
       if (actor === undefined) return { seq: head, epoch: log.epoch, moved: [] }
       const moved = log.movedBetween(since, head).flatMap((one) => {
