@@ -3,6 +3,7 @@ import {
   rotationRulesOf,
   readdressed,
   slugProblem,
+  slugsInUseOf,
   type SlugsInUse,
   AttachmentId,
   Player,
@@ -5959,15 +5960,7 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
  * (`address.ts`). Deleted ones count too: their addresses and ids may come back with them.
  */
 function slugsInUse(ctx: Context, owner: string): SlugsInUse {
-  const slugs = new Set<string>()
-  const ids = new Set<string>()
-  for (const row of [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')]) {
-    if (row.id === owner) continue
-    ids.add(row.id.toLowerCase())
-    if (row.slug !== undefined) slugs.add(row.slug.toLowerCase())
-    for (const former of row.formerSlugs ?? []) slugs.add(former.toLowerCase())
-  }
-  return { slugs, ids }
+  return slugsInUseOf([...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')], owner)
 }
 
 /** `slug` as `owner`'s address, or a refusal naming what is wrong with it. */

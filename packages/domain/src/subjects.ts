@@ -17,11 +17,38 @@ export type SubjectKind = (typeof subjectKinds)[number]
 export const SubjectKey = z
   .string()
   .max(200)
-  .regex(/^(core|day|cup|history|me):[^\s]+$/, 'A subject is kind:id')
+  .regex(/^(core|day|cup|history|me|cups):[^\s]+$/, 'A subject is kind:id')
 export type SubjectKey = z.infer<typeof SubjectKey>
 
 export function subjectKey(kind: SubjectKind, id: string): SubjectKey {
   return `${kind}:${id}`
+}
+
+/**
+ * `cups:<group>`: the highest version among a group's championships (section
+ * 15). Never a subject anyone opens: a version alone, moved with any write of
+ * a championship of that group, so a query naming it is told when one of
+ * them moved without listing them.
+ */
+export function cupsKey(groupId: string): SubjectKey {
+  return `cups:${groupId}`
+}
+
+/** The group of a `cups:<group>` key, else undefined. */
+export function cupsGroupOf(key: string): string | undefined {
+  return key.startsWith('cups:') && key.length > 'cups:'.length
+    ? key.slice('cups:'.length)
+    : undefined
+}
+
+/** A championship's write moves its group's `cups:` version too. */
+function withCups(placed: SubjectPlacement, groupId: string | undefined): SubjectPlacement {
+  if (groupId !== undefined) placed.moves.push(cupsKey(groupId))
+  return placed
+}
+
+function cupGroup(lookup: SubjectLookup, competitionId: string): string | undefined {
+  return lookup.get('competitions', competitionId)?.groupId
 }
 
 export function subjectOf(key: string): { kind: SubjectKind; id: string } | undefined {
@@ -264,7 +291,7 @@ export function placementOf<Name extends ResourceName>(
       const competition = row as Row<'competitions'>
       const keys = [subjectKey('cup', competition.id)]
       if (competition.groupId !== undefined) keys.push(subjectKey('core', competition.groupId))
-      return only(...keys)
+      return withCups(only(...keys), competition.groupId)
     }
     case 'sessions': {
       const session = row as Row<'sessions'>
@@ -293,7 +320,10 @@ export function placementOf<Name extends ResourceName>(
       const placed = row as Row<'matches'>
       return placed.context.kind === 'session'
         ? ofDay(lookup, placed.context.sessionId, [contextSubject(placed.context)])
-        : only(contextSubject(placed.context))
+        : withCups(
+            only(contextSubject(placed.context)),
+            cupGroup(lookup, placed.context.competitionId),
+          )
     }
     case 'matchEvents': {
       const event = row as Row<'matchEvents'>
@@ -301,9 +331,18 @@ export function placementOf<Name extends ResourceName>(
       if (match === undefined) return none()
       return match.context.kind === 'session'
         ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
-        : only(contextSubject(match.context))
+        : withCups(
+            only(contextSubject(match.context)),
+            cupGroup(lookup, match.context.competitionId),
+          )
     }
-    case 'rulings':
+    case 'rulings': {
+      const owned = row as Row<'rulings'>
+      return withCups(
+        only(subjectKey('cup', owned.competitionId)),
+        cupGroup(lookup, owned.competitionId),
+      )
+    }
     case 'competitionLog':
     case 'noticesSeen':
     case 'competitionPolls': {

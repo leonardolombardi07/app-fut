@@ -1,6 +1,8 @@
 import {
+  cupsGroupOf,
   queries,
   rowKey,
+  subjectKey,
   subjectOf,
   type QueryReader,
   type ResourceName,
@@ -30,6 +32,7 @@ type TaggedSpec = {
   input: { safeParse: (value: unknown) => { success: boolean; data?: unknown } }
 } & {
   reads?: (input: never, reader: QueryReader) => readonly SubjectKey[]
+  unopened?: (input: never, reader: QueryReader) => 'own' | 'skip'
 }
 
 function parsedFor(name: string, input: unknown): { spec: TaggedSpec; input: unknown } | undefined {
@@ -71,6 +74,12 @@ function inputPart(name: string, input: unknown): string {
   return encodeURIComponent(JSON.stringify(canonical(parsedFor(name, input)?.input ?? null)))
 }
 
+/** What a query does with a subject the reader cannot open (`unopened` in the registry). */
+function unopenedOf(name: string, input: unknown, reader: QueryReader): 'own' | 'skip' | undefined {
+  const found = parsedFor(name, input)
+  return found?.spec.unopened?.(found.input as never, reader)
+}
+
 function revisionOf(name: string): number {
   const spec: { revision?: number } = queries[name as keyof typeof queries]
   return spec.revision ?? 0
@@ -96,22 +105,62 @@ async function tagOf(
   keys: readonly SubjectKey[],
 ): Promise<QueryTag | undefined> {
   const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, keys)])
+  const unopened = unopenedOf(name, input, {
+    person: reader.person,
+    groups: [...reader.standing.keys()],
+  })
+  const kept: SubjectKey[] = []
   const access: string[] = []
-  for (const open of opened) {
-    if (open === undefined) return undefined
-    access.push(open.access)
+  /* A `cups:` version is read as its group's core is. */
+  for (const [index, open] of opened.entries()) {
+    const key = keys[index]
+    if (key === undefined) continue
+    const cups = cupsGroupOf(key)
+    if (cups !== undefined) {
+      const core = keys.indexOf(subjectKey('core', cups))
+      const read = opened[core]
+      const own = reader.standing.get(cups)
+      if (read !== undefined) {
+        kept.push(key)
+        access.push(read.access)
+      } else if (core >= 0 && unopened === 'own' && own !== undefined) {
+        kept.push(key)
+        access.push(`own-${own}`)
+      } else if (unopened === undefined) return undefined
+      continue
+    }
+    if (open !== undefined) {
+      kept.push(key)
+      access.push(open.access)
+      continue
+    }
+    /*
+     * Read rule 2: their own rows of a group they left or played in from
+     * outside. Read for them alone, the subject never opened; its version
+     * still makes the tag, so a corrected day there is told.
+     */
+    const ref = subjectOf(key)
+    const standing = ref === undefined ? undefined : reader.standing.get(ref.id)
+    if (unopened === 'own' && standing !== undefined && ref?.kind !== 'me') {
+      kept.push(key)
+      access.push(`own-${standing}`)
+      continue
+    }
+    if (unopened === undefined) return undefined
   }
-  const versions = keys.map((key) => String(heads.get(key) ?? 0))
+  const versions = kept.map((key) => String(heads.get(key) ?? 0))
   const parts = [
     name,
     String(revisionOf(name)),
     inputPart(name, input),
     source.epoch,
     reader.person,
+    /* Which subjects were read, where some were skipped: the versions alone would not say. */
+    ...(kept.length === keys.length ? [] : kept),
     ...versions,
     ...access,
   ]
-  return { etag: `"${parts.join('.')}"`, keys }
+  return { etag: `"${parts.join('.')}"`, keys: kept }
 }
 
 /** A device's `If-None-Match`: whether it names this tag (a list, or `*`, as HTTP allows). */
@@ -180,6 +229,18 @@ async function sliceOf(
   })
   const rows: RowsBy = new Map()
   for (const held of await source.rows(refs)) merge(rows, held)
+  /* A group's championships (`cups:<group>`): each one's own rows, found by the core's list of them. */
+  const cupGroups = new Set(keys.flatMap((key) => cupsGroupOf(key) ?? []))
+  if (cupGroups.size > 0) {
+    const cups = ((rows.get('competitions') ?? []) as Row<'competitions'>[]).flatMap(
+      (competition) =>
+        competition.groupId !== undefined && cupGroups.has(competition.groupId)
+          ? [{ kind: 'cup' as const, id: competition.id }]
+          : [],
+    )
+    const unique = [...new Map(cups.map((ref) => [ref.id, ref])).values()]
+    if (unique.length > 0) for (const held of await source.rows(unique)) merge(rows, held)
+  }
   /* A history's projections count its finished days, whose rows stay in each day. */
   if (days) {
     for (const ref of refs) {
