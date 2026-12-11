@@ -1,5 +1,7 @@
 import {
+  ageDayOf,
   groupOfCupsHead,
+  Instant,
   queries,
   rowKey,
   subjectOf,
@@ -89,6 +91,12 @@ function countsDays(name: string): boolean {
   return spec.days === true
 }
 
+/** The day an `ages` query's answer is good for, or nothing: who is a minor turns with the calendar. */
+function agePart(name: string, now: Date): string[] {
+  const spec: { ages?: true } = queries[name as keyof typeof queries]
+  return spec.ages === true ? [ageDayOf(Instant.parse(now.toISOString()))] : []
+}
+
 /**
  * The `ETag` of a query's answer for this reader: the store's epoch, the
  * query's revision, its input (a view of the caixa, another group), who asks (an answer holds their own balance or their own
@@ -102,6 +110,7 @@ async function tagOf(
   name: string,
   input: unknown,
   keys: readonly SubjectKey[],
+  now: Date,
 ): Promise<QueryTag | undefined> {
   /* A `cups:` head is a version alone: who may ask is decided by the subjects read beside it. */
   const subjects = keys.filter((key) => groupOfCupsHead(key) === undefined)
@@ -119,6 +128,7 @@ async function tagOf(
     await inputPart(name, input),
     source.epoch,
     reader.person,
+    ...agePart(name, now),
     ...versions,
     ...access,
   ]
@@ -243,7 +253,7 @@ export async function answerQueryBySubject(
 ): Promise<TaggedQueryResponse> {
   const keys =
     queryReads(name, input, { person: reader.person, groups: [...reader.standing.keys()] }) ?? []
-  const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys)
+  const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys, now)
   if (tag !== undefined && holds(ifNoneMatch, tag.etag)) return { status: 304, etag: tag.etag }
   /* Refused: only what the reader may open is read, so the query refuses as it does today. */
   const opened = tag === undefined ? [] : tag.keys

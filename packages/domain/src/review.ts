@@ -359,7 +359,7 @@ export type AboutHistory = {
   /** Every match the links may name: the group's peladas' and championships'. */
   matches: readonly Match[]
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
-  competitions: readonly Pick<Competition, 'id' | 'groupId' | 'timeZone' | 'teams'>[]
+  competitions: readonly Pick<Competition, 'id' | 'groupId' | 'timeZone' | 'teams' | 'startsAt'>[]
 }
 
 /** The date a championship game was played on, on the championship's clock. */
