@@ -33,6 +33,7 @@ export function ShareTo({
             key={team.id}
             variant="secondary"
             size="sm"
+            className="max-md:min-h-11"
             data-testid={`share-${team.id}`}
             onClick={() => {
               onShare(pick, team.id)
