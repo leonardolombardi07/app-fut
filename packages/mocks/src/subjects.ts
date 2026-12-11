@@ -1205,9 +1205,13 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       const events = db
         .rows('matchEvents')
         .filter((row) => ids.has(row.matchId) && !isHidden('matchEvents', row, hidden))
+      const rulings = db
+        .rows('rulings')
+        .filter((row) => cups.has(row.competitionId) && !isHidden('rulings', row, hidden))
       if (competitions.length > 0) rows.set('competitions', competitions)
       if (matches.length > 0) rows.set('matches', matches)
       if (events.length > 0) rows.set('matchEvents', events)
+      if (rulings.length > 0) rows.set('rulings', rulings)
       return Promise.resolve(rows)
     },
     history(resource, group, before, limit, filter) {

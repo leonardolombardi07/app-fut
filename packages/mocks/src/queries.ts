@@ -8,6 +8,7 @@ import {
   type LedgerAccess,
   type LedgerEntry,
   type LedgerView,
+  groupFactsOf,
   groupFormOf,
   agreedPrice,
   balances,
@@ -944,6 +945,30 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 .map(([key, diff]) => ({ key, ...diff }))
                 .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
             }),
+      })),
+    }
+  },
+
+  groupFacts(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const facts = groupFactsOf(group.id, input.limit, {
+      sessions: ctx.rows('sessions'),
+      attendances: ctx.rows('attendances'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      tallies: ctx.rows('tallies'),
+      competitions: ctx.rows('competitions'),
+      rulings: ctx.rows('rulings'),
+    })
+    return {
+      groupId: group.id,
+      days: facts.days,
+      championships: facts.championships.map(({ span, last, goals, champion, ...rest }) => ({
+        ...rest,
+        ...(span === undefined ? {} : { span }),
+        ...(last === undefined ? {} : { last }),
+        ...(goals === undefined ? {} : { goals }),
+        ...(champion === undefined ? {} : { champion }),
       })),
     }
   },

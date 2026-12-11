@@ -151,6 +151,8 @@ export const cupGameContent = [
   'competitions',
   'matches',
   'matchEvents',
+  /* Withdrawals and decisions change a table and a champion as much as a goal does. */
+  'rulings',
 ] as const satisfies readonly ResourceName[]
 
 /** A session is the core's until it is over, then the history's. */
@@ -341,6 +343,7 @@ export function placementOf<Name extends ResourceName>(
         : ofCup(lookup, match.context.competitionId)
     }
     case 'rulings':
+      return ofCup(lookup, (row as Row<'rulings'>).competitionId)
     case 'competitionLog':
     case 'noticesSeen':
     case 'competitionPolls': {
