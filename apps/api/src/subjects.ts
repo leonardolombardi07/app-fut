@@ -435,7 +435,10 @@ function sqlSource(
                    AND match_id = ANY(ARRAY(SELECT key FROM matches WHERE NOT gone
                      AND session_id = ANY(${days})))`
                 : `SELECT '${resource}' AS r, body FROM ${table(resource)}
-                   WHERE NOT gone AND session_id = ANY(${days})`,
+                   WHERE NOT gone AND session_id = ANY(${days})${
+                     /* countsInHistory: a poll once closed */
+                     resource === 'polls' ? ` AND (body #>> '{status}') = 'closed'` : ''
+                   }`,
             )
             .join('\nUNION ALL '),
           [group],

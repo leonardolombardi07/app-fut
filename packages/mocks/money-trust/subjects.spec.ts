@@ -559,6 +559,17 @@ describe('named queries by subject', () => {
     expect(known.body).toEqual(nobody.body)
   })
 
+  it("leaves a career where it was while the day's poll takes votes", async () => {
+    const world = played()
+    const held = (await bySubject(world, 'member', 'career', null, {})).etag ?? ''
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-c', ranking: [people.monthly] },
+      'member',
+    )
+    expect((await bySubject(world, 'member', 'career', held, {})).status).toBe(304)
+  })
+
   it('keeps a career in a group left as its own, and moves it on a correction there', async () => {
     const world = played()
     const membershipId = world.player('member')?.membershipId

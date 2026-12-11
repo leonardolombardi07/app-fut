@@ -477,6 +477,8 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 
 A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. It is a version alone, never opened: whoever reads the group's core reads it, and the answer's rows are each of the group's `cup:` subjects.
 
+A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
+
 A query that reads a reader's groups may name a subject the reader cannot open: a group they left. `unopened` in the registry says what then happens: `own` keeps the subject in the `ETag` and in the rows read, so the answer can hold the reader's own past there (read rule 2); `skip` leaves it out. Without it the answer is refused, never answered short.
 
 The reader's rules below are this plan's reading of architecture.md section 10; each is held against `scope.ts` by its contract test (decision 20), and where the two differ, section 10 wins.

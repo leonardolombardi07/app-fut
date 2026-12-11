@@ -2,6 +2,7 @@ import {
   HistoryCursor,
   historyRowMatches,
   can,
+  countsInHistory,
   historyDayContent,
   historyOrder,
   historyPageLimit,
@@ -1172,6 +1173,7 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
           .filter(
             (row) =>
               !isHidden(resource, row as never, hidden) &&
+              countsInHistory(resource, row) &&
               placementOf(resource, row as never, lookup).in.some((key) => days.has(key)),
           )
         if (list.length > 0) rows.set(resource, list)

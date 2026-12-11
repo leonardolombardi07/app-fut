@@ -143,15 +143,22 @@ export const subjectContent = {
 
 /**
  * What of each finished day a group's history projections read (`groupForm`,
- * `groupStats`, `groupFacts`): its rows stay in the day, and a write to them
- * moves the history's version too (`ofDay`).
+ * `groupStats`, `groupFacts`, `career`): its rows stay in the day, and a write
+ * to them moves the history's version too (`ofDay`). A poll counts once it is
+ * closed (its crown): votes are taps on an open one, which stays the day's.
  */
 export const historyDayContent = [
   'attendances',
   'matches',
   'matchEvents',
   'tallies',
+  'polls',
 ] as const satisfies readonly ResourceName[]
+
+/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
+export function countsInHistory(resource: ResourceName, row: unknown): boolean {
+  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
+}
 
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
@@ -305,8 +312,12 @@ export function placementOf<Name extends ResourceName>(
       const daily = row as { sessionId: string }
       return ofDay(lookup, daily.sessionId, [subjectKey('day', daily.sessionId)])
     }
-    /* A vote after the game is a burst of taps: no history projection reads polls. */
-    case 'polls':
+    /* A vote after the game is a burst of taps, the day's alone; a closed poll's crown is the history's. */
+    case 'polls': {
+      const poll = row as Row<'polls'>
+      const day = [subjectKey('day', poll.sessionId)]
+      return countsInHistory('polls', poll) ? ofDay(lookup, poll.sessionId, day) : only(...day)
+    }
     case 'teams':
     case 'nextMatches': {
       const daily = row as { sessionId: string }
