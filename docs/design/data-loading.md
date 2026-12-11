@@ -474,7 +474,7 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | `seriesTable` | the core, and each championship of the league |
 | `addressFree`, `networkCards` | no `ETag`: never remembered |
 
-A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup.
+A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. (Done.) A write to a championship a group hosts, to one of its games or to a game's events moves it, a championship no group hosts moves none; it is a version and not a subject: nobody opens it, subscribes to it or is told of it, so it has no log of its own, and a query that reads it reads the group's `core` too, which decides who may ask. Its rows are the group's championships, their games and the games' events (`cupGames`, one statement), read only by a query that names the head.
 
 The reader's rules below are this plan's reading of architecture.md section 10; each is held against `scope.ts` by its contract test (decision 20), and where the two differ, section 10 wins.
 

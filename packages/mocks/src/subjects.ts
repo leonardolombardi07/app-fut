@@ -468,6 +468,12 @@ export type SubjectSource = {
    */
   historyDays: (group: string) => Promise<RowsBy>
   /**
+   * The games of the championships a group hosts (`cupGameContent`): the
+   * championships, their matches and those matches' events, deleted and
+   * hidden ones left out. What a query reading `cups:<group>` counts.
+   */
+  cupGames: (group: string) => Promise<RowsBy>
+  /**
    * Up to `limit` rows of a group's history, newest first on `historyOrder`
    * then key (both compared as plain code points, a missing date as empty),
    * only those before `before` and those `filter` asks for
@@ -1172,6 +1178,32 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
           )
         if (list.length > 0) rows.set(resource, list)
       }
+      return Promise.resolve(rows)
+    },
+    cupGames(group) {
+      const cups = new Set(
+        db
+          .rows('competitions')
+          .filter((row) => row.groupId === group && !isHidden('competitions', row, hidden))
+          .map((row) => row.id),
+      )
+      const matches = db
+        .rows('matches')
+        .filter(
+          (row) =>
+            row.context.kind === 'competition' &&
+            cups.has(row.context.competitionId) &&
+            !isHidden('matches', row, hidden),
+        )
+      const ids = new Set(matches.map((row) => row.id))
+      const rows: RowsBy = new Map()
+      const competitions = db.rows('competitions').filter((row) => cups.has(row.id))
+      const events = db
+        .rows('matchEvents')
+        .filter((row) => ids.has(row.matchId) && !isHidden('matchEvents', row, hidden))
+      if (competitions.length > 0) rows.set('competitions', competitions)
+      if (matches.length > 0) rows.set('matches', matches)
+      if (events.length > 0) rows.set('matchEvents', events)
       return Promise.resolve(rows)
     },
     history(resource, group, before, limit, filter) {
