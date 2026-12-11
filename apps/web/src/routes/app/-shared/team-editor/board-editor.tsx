@@ -33,6 +33,7 @@ import {
   newTeamLook,
   sortedAll,
   reformed,
+  shared as sharedInto,
   sortedTeams,
   type Edit,
 } from '../team-board/team-actions'
@@ -50,6 +51,7 @@ import { CardDisplayPanel } from './card-display-panel'
 import { GenerateSheet } from './generate-sheet'
 import { PitchActions } from './pitch-actions'
 import { SetupChoices } from './setup-choices'
+import { ShareTo } from './share-to'
 import { SortMenu } from './sort-menu'
 import { TeamLink } from './team-link'
 import { suggestionsByTeam, suggestionsFor } from './suggestions'
@@ -516,6 +518,20 @@ export function BoardEditor({
           matches={matches}
           hiddenTeams={hiddenTeams}
           sessionId={sessionId}
+          selectionNote={
+            editable && place.kind === 'session'
+              ? (pick) => (
+                  <ShareTo
+                    pick={pick}
+                    teams={teams}
+                    onShare={(shared, teamId) => {
+                      const edit = sharedInto(teams, squad, shared, teamId)
+                      if (edit) void commit(edit)
+                    }}
+                  />
+                )
+              : undefined
+          }
           teamBadge={
             editable
               ? (team) => (

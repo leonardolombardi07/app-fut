@@ -1,6 +1,7 @@
 import {
   ApiError,
   CommandBatch,
+  Instant,
   SubjectsRequest,
   confirmationHeader,
   dryRunParam,
@@ -41,16 +42,6 @@ import {
  */
 
 const noStore = { 'cache-control': 'no-store' }
-
-/**
- * Whether lists, files and the change feed are scoped to what the caller may
- * see (docs/backend.md, "Typed store", "Reading"). Off until the web screens
- * that list rows outside the caller's groups move to named or by-id reads;
- * read per request so a deployment turns it on with an environment variable.
- */
-function readScoped(): boolean {
-  return process.env.READ_SCOPE === 'on'
-}
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -220,9 +211,9 @@ async function feed(
   if (since !== undefined && !Number.isSafeInteger(since)) {
     return refusal(400, 'invalid', 'since is not a number')
   }
-  /* A member hears of writes to their groups and to shared rows; a visitor, of every one, filtered by name below. */
+  /* A member hears of writes to their groups, to themself and to shared rows; a visitor, of every one, filtered by name below. */
   let groups: string[] | null = null
-  if (actor !== null && readScoped()) {
+  if (actor !== null) {
     const { feedScopes, readerOf } = await import('./scope')
     groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
   }
@@ -396,14 +387,13 @@ async function rest(
     if (actor === null) return signedOut()
     const id = second
     if (method === 'GET') {
-      if (readScoped()) {
-        const { mayReadFile, readerOf } = await import('./scope')
-        const allowed = (
-          await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id))
-        ).result
-        /* Not told apart from a missing file: whether it exists is not a stranger's to learn. */
-        if (!allowed) return refusal(404, 'notFound', 'File not found')
-      }
+      const { mayReadFile, readerOf } = await import('./scope')
+      const at = Instant.parse(new Date().toISOString())
+      const allowed = (
+        await read((_backend, db) => mayReadFile(readerOf(db, actor), db, first, id, at))
+      ).result
+      /* Not told apart from a missing file: whether it exists is not a stranger's to learn. */
+      if (!allowed) return refusal(404, 'notFound', 'File not found')
       const file = await readFile(id)
       if (file) return fileResponse(file, request, first === 'media')
       /* Not in Postgres: in the file store, once one is configured (`files.ts`). */
@@ -526,53 +516,22 @@ async function list(
   actor: string | null,
   visiting: string | null,
 ): Promise<Response> {
-  const { listedRows, visibleRows } = await import('@repo/mocks')
-  if (actor !== null && !readScoped()) {
-    note({ reader: 'member' })
-    const { draftsAsRead, peopleAsRead, playersAsRead, selvesOf } = await import('./scope')
-    const { result, seq } = await read((backend, db): ApiResponse => {
-      const listed = backend.list(first)
-      if (listed.status !== 200) return listed
-      if (first === 'teamDrafts') {
-        return { status: 200, body: { rows: draftsAsRead(db, actor) } }
-      }
-      if (first === 'people') {
-        return {
-          status: 200,
-          body: { rows: peopleAsRead(visibleRows(db, 'people'), selvesOf(db, actor)) },
-        }
-      }
-      if (first !== 'players') return listed
-      return {
-        status: 200,
-        body: { rows: playersAsRead(listedRows(db, 'players'), selvesOf(db, actor)) },
-      }
-    })
-    return toResponse(result, { [changeSeqHeader]: String(seq) })
-  }
+  const { visibleRows } = await import('@repo/mocks')
   if (actor !== null) {
-    const { peopleAsRead, playersAsRead, readerOf, visibleTo } = await import('./scope')
+    const { listAsRead, readerOf } = await import('./scope')
+    const at = Instant.parse(new Date().toISOString())
     const { result, seq } = await read((backend, db): ApiResponse => {
       const listed = backend.list(first)
       if (listed.status !== 200 || !isResource(first)) return listed
       const reader = readerOf(db, actor)
-      note({ reader: `member:${reader.groups.size}` })
-      function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
-        return visibleTo(reader, db, name, listedRows(db, name))
-      }
-      const own: unknown[] =
-        first === 'players'
-          ? playersAsRead(rowsOf('players'), reader.selves, reader.groups)
-          : first === 'people'
-            ? peopleAsRead(rowsOf('people'), reader.selves)
-            : rowsOf(first)
+      note({ reader: `member:${String(reader.groups.size)}` })
+      const own = listAsRead(reader, db, first, at)
       /*
        * Who is a visitor: on a public championship's page (`/c/$address`),
        * someone signed in also reads what a signed-out visitor reads there,
        * on top of their own rows, never instead of them (their own groups
        * stay whole when they go on into the app). Their own copy of a row
-       * wins: the visitor's is stripped. The rules in `scope.ts` are not
-       * touched.
+       * wins: the visitor's is stripped. That page is published (rule 3).
        */
       const address = request.headers.get(publicCompetitionHeader)
       if (address === null || !isPublicResource(first)) {
