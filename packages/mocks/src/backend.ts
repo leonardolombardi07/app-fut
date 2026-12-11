@@ -773,9 +773,7 @@ function reachedPerson(
   const row = ctx.db.get('players', input.playerId)
   const person = ctx.db.get('people', row?.personId ?? input.playerId)
   const player =
-    person === undefined
-      ? found(row, 'Player')
-      : shownPlayer(row ?? personAsPlayer(person), person)
+    person === undefined ? found(row, 'Player') : shownPlayer(row ?? personAsPlayer(person), person)
   function groupsOf(players: ReadonlySet<string>): Set<GroupId> {
     return new Set(
       membershipsOf(ctx.db)
@@ -1675,8 +1673,9 @@ function copiedFrom(
     ),
   ) as Partial<Player>
   const view =
-    membershipsOf(ctx.db).find((row) => row.groupId === sourceGroup && row.playerId === source.id) ??
-    departuresOf(ctx.db, source.id).find((row) => row.groupId === sourceGroup)
+    membershipsOf(ctx.db).find(
+      (row) => row.groupId === sourceGroup && row.playerId === source.id,
+    ) ?? departuresOf(ctx.db, source.id).find((row) => row.groupId === sourceGroup)
   return {
     record,
     ...(take.has('attributes') && view !== undefined ? { attributes: view.attributes } : {}),
@@ -2239,7 +2238,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
     const person = personOf(ctx.db, signedIn(ctx))
     const founderId = person === undefined ? undefined : playerIdFor(membershipId, playerId)
-    refuseTakenIds(ctx, { membershipId, ...(founderId === undefined ? {} : { playerId: founderId }) })
+    refuseTakenIds(ctx, {
+      membershipId,
+      ...(founderId === undefined ? {} : { playerId: founderId }),
+    })
     /* Who founds it: asked before anything is written (`actingIn`); a Person gets a Player there. */
     const founder = founderId ?? actingIn(ctx, groupId)
     ctx.db.put('groups', {
@@ -2968,7 +2970,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
      */
     const person = personOf(ctx.db, ctx.actor)
     const own = person === undefined ? undefined : ownPlayerIn(ctx.db, invite.groupId, person.id)
-    if (own === undefined) refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
+    if (own === undefined)
+      refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
     /* An invite is an explicit exception to the entry policy, so no policy check here. */
     const sessionId = invite.sessionId ?? input.sessionId
     const answered =
@@ -5625,7 +5628,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   inviteToGroup(ctx, input) {
     const actor = allow(ctx, input.groupId, 'roster.edit')
     const offered =
-      input.linkPlayerId === undefined ? undefined : found(ctx.db.get('players', input.linkPlayerId), 'Player')
+      input.linkPlayerId === undefined
+        ? undefined
+        : found(ctx.db.get('players', input.linkPlayerId), 'Player')
     if (offered !== undefined) {
       if (offered.groupId !== input.groupId) refuse('notFound', 'Player is not in this group')
       if (offered.personId !== undefined) refuse('conflict', 'Someone is linked to this player')

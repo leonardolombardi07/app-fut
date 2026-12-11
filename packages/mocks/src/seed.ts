@@ -2539,7 +2539,8 @@ export function createSeed(now: Date): Seed {
 export function foldedSeed(seed: Seed): Seed {
   const db = createDb({ seed: () => seed })
   const plan = planFold(db)
-  if (plan.problems.length > 0) throw new Error(`The seed does not fold: ${plan.problems.join('; ')}`)
+  if (plan.problems.length > 0)
+    throw new Error(`The seed does not fold: ${plan.problems.join('; ')}`)
   plan.apply()
   return Seed.parse(Object.fromEntries(resourceNames.map((name) => [name, db.rows(name)])))
 }

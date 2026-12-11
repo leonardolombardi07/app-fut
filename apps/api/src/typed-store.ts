@@ -1035,7 +1035,11 @@ const maxAttempts = 4
  * history included, so the append-only tables are rewritten. Their handlers
  * check who may and when; nothing else passes the guard.
  */
-const joining: ReadonlySet<string> = new Set(['mergePlayers', 'linkPlayer', 'answerGroupInvitation'])
+const joining: ReadonlySet<string> = new Set([
+  'mergePlayers',
+  'linkPlayer',
+  'answerGroupInvitation',
+])
 
 /**
  * The typed engine's `write` (see `write` in `store.ts`, whose contract it

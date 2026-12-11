@@ -91,7 +91,9 @@ export const upgrades: readonly Upgrade[] = [
     run(db) {
       const plan = planFold(db)
       if (plan.problems.length > 0) {
-        throw new Error(`Person and Player: the fold stops, writing nothing: ${plan.problems.join('; ')}`)
+        throw new Error(
+          `Person and Player: the fold stops, writing nothing: ${plan.problems.join('; ')}`,
+        )
       }
       plan.apply()
       return resourceNames

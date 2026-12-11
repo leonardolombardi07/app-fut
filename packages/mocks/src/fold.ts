@@ -100,13 +100,18 @@ export function groupOfRow(db: Db, name: ResourceName, row: unknown): string | u
   }
   const mediaId = text(row, 'mediaId')
   if (mediaId !== undefined) return db.get('media', mediaId)?.groupId
-  const context: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'context') : undefined
+  const context: unknown =
+    typeof row === 'object' && row !== null ? Reflect.get(row, 'context') : undefined
   if (context !== undefined) return groupOfRow(db, name, context)
   return undefined
 }
 
 /** Every string in a value, but under the keys skipped. */
-function stringsIn(value: unknown, skip: ReadonlySet<string> | undefined, into: (id: string) => void): void {
+function stringsIn(
+  value: unknown,
+  skip: ReadonlySet<string> | undefined,
+  into: (id: string) => void,
+): void {
   if (typeof value === 'string') {
     into(value)
     return
@@ -123,7 +128,11 @@ function stringsIn(value: unknown, skip: ReadonlySet<string> | undefined, into: 
 }
 
 /** The value with every string named in `ids` replaced, but under the keys skipped. */
-function repointed(value: unknown, ids: ReadonlyMap<string, string>, skip: ReadonlySet<string> | undefined): unknown {
+function repointed(
+  value: unknown,
+  ids: ReadonlyMap<string, string>,
+  skip: ReadonlySet<string> | undefined,
+): unknown {
   if (typeof value === 'string') return ids.get(value) ?? value
   if (Array.isArray(value)) return value.map((item) => repointed(item, ids, skip))
   if (typeof value !== 'object' || value === null) return value
@@ -266,7 +275,9 @@ export function personFrom(player: Player): Person {
 }
 
 /** The record a group keeps of a linked Player: its names, as recorded when it was made. */
-export function recordOfLinked(player: Player): Pick<Player, 'firstName' | 'lastName' | 'account' | 'ageBand'> {
+export function recordOfLinked(
+  player: Player,
+): Pick<Player, 'firstName' | 'lastName' | 'account' | 'ageBand'> {
   return {
     firstName: player.firstName,
     ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
@@ -283,6 +294,19 @@ function earliest(a: Tie, b: Tie): number {
   if (at !== 0) return at
   if (a.named !== b.named) return b.named - a.named
   return a.groupId.localeCompare(b.groupId)
+}
+
+/** Two rows with the same fields and values, in any order. */
+function sameRow(a: unknown, b: unknown): boolean {
+  return canonical(a) === canonical(b)
+}
+
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner !== null && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(Object.entries(inner).sort(([a], [b]) => a.localeCompare(b)))
+      : inner,
+  )
 }
 
 export function planFold(db: Db): FoldPlan {
@@ -407,7 +431,9 @@ export function planFold(db: Db): FoldPlan {
             : {
                 membershipId: next.membershipId ?? membership.id,
                 attributes: membership.attributes,
-                ...(membership.playstyles === undefined ? {} : { playstyles: membership.playstyles }),
+                ...(membership.playstyles === undefined
+                  ? {}
+                  : { playstyles: membership.playstyles }),
               }),
         }
       }
@@ -451,13 +477,14 @@ export function planFold(db: Db): FoldPlan {
     const [first, ...rest] = list
     if (first === undefined) {
       /* An account holder in no group is a Person only; a guest in none stays as it is. */
-      if (person !== undefined) put('players', { ...player, ...recordOfLinked(player), personId: person.id })
+      if (person !== undefined)
+        put('players', { ...player, ...recordOfLinked(player), personId: person.id })
       continue
     }
     const base: Player =
       person === undefined
         ? player
-        : ({ id: player.id, ...recordOfLinked(player), personId: person.id })
+        : { id: player.id, ...recordOfLinked(player), personId: person.id }
     put('players', playerOf(base, first))
     for (const other of rest) addDerived(player, person?.id, other)
   }
@@ -515,17 +542,24 @@ export function planFold(db: Db): FoldPlan {
       const touched = new Set<ResourceName>()
       /* The new Players first, then every row of a group whose people got a Player of their own there. */
       const planned = new Map<string, Player>()
-      for (const row of (puts.players ?? [])) planned.set(row.id, row)
+      for (const row of puts.players ?? []) planned.set(row.id, row)
       for (const [name, rows] of Object.entries(puts) as [ResourceName, Row<ResourceName>[]][]) {
         if (name === 'players') continue
-        for (const row of rows) db.put(name, row)
-        touched.add(name)
+        const there = new Set(db.rows(name).map(canonical))
+        for (const row of rows) {
+          if (there.has(canonical(row))) continue
+          db.put(name, row)
+          touched.add(name)
+        }
       }
       for (const row of planned.values()) {
         const ids = row.groupId === undefined ? undefined : repoint.get(row.groupId)
         const { id, personId, ...rest } = row
         const moved = ids === undefined ? rest : (repointed(rest, ids, undefined) as typeof rest)
-        db.put('players', { ...moved, id, ...(personId === undefined ? {} : { personId }) })
+        const next = { ...moved, id, ...(personId === undefined ? {} : { personId }) }
+        /* A second run finds the rows as the first left them, in whatever order of fields. */
+        if (sameRow(db.get('players', id), next)) continue
+        db.put('players', next)
         touched.add('players')
       }
       for (const { name, row, groupId } of groupRows) {

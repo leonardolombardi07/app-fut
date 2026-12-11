@@ -578,7 +578,7 @@ export const commandDocs = {
   },
   claimProfile: {
     description:
-      'Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group\'s player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked.',
+      "Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group's player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked.",
     trust: true,
   },
   verifyIdentity: {
@@ -837,7 +837,7 @@ export const commandDocs = {
   },
   addExistingPlayer: {
     description:
-      'Gone: a guest is one group\'s record and is never shared. Always answers not found. To start a player from one of another group the caller also organizes, use addPlayers with from.',
+      "Gone: a guest is one group's record and is never shared. Always answers not found. To start a player from one of another group the caller also organizes, use addPlayers with from.",
     money: true,
     trust: true,
     undoneBy: 'removeMember',

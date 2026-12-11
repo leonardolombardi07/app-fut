@@ -73,9 +73,10 @@ export function without<Row extends object, Key extends keyof Row>(
   keys: readonly Key[],
 ): Omit<Row, Key> {
   const dropped = new Set<PropertyKey>(keys)
-  return Object.fromEntries(
-    Object.entries(row).filter(([key]) => !dropped.has(key)),
-  ) as Omit<Row, Key>
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !dropped.has(key))) as Omit<
+    Row,
+    Key
+  >
 }
 
 /** The Person an actor is, when the store holds one. */
@@ -118,8 +119,7 @@ export function membershipOf(db: Db, id: string): Membership | undefined {
 export function departureOf(db: Db, id: string): ArchivedMembership | undefined {
   const archived = db.archivedMembership(id)
   if (archived !== undefined) return archived
-  const player =
-    db.get('players', id) ?? db.rows('players').find((row) => row.membershipId === id)
+  const player = db.get('players', id) ?? db.rows('players').find((row) => row.membershipId === id)
   if (player === undefined || player.standing?.kind !== 'left') return undefined
   return departuresOf(db, player.id).find((row) => row.playerId === player.id)
 }
@@ -219,7 +219,8 @@ export function newMemberPlayer(input: {
   at: Instant
 }): Player {
   const { id, groupId, membership, person, record, at } = input
-  const named = person === undefined ? record : { firstName: person.firstName, lastName: person.lastName }
+  const named =
+    person === undefined ? record : { firstName: person.firstName, lastName: person.lastName }
   return {
     ...(person === undefined ? record : {}),
     ...named,

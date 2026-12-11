@@ -481,7 +481,10 @@ export const commands = {
              * reviews or ties.
              */
             from: z
-              .object({ playerId: PlayerId, take: z.array(CopiedPart).max(CopiedPart.options.length) })
+              .object({
+                playerId: PlayerId,
+                take: z.array(CopiedPart).max(CopiedPart.options.length),
+              })
               .optional(),
           }),
         )

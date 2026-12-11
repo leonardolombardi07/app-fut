@@ -3,7 +3,7 @@ import {
   BirthDate,
   PersonName,
   Person,
-  Player,
+  type Player,
   PlayerId,
   can,
   Instant,
