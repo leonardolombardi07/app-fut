@@ -32,6 +32,8 @@ import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
 import { cupsHead, subjectKey, type SubjectKey } from './subjects'
+import { StatsPeriod } from './stats-period'
+import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -588,6 +590,46 @@ export const queries = {
     }),
   }),
 
+  groupStats: query({
+    forPages: true,
+    /*
+     * The finished days are the history's, the championships' games the group's
+     * cups head's; the core decides who may ask.
+     */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 1,
+    days: true,
+    description:
+      "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone; peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
+    input: StatsPeriod.extend({
+      groupId: GroupId,
+      detail: z.enum(['full', 'players']).default('full'),
+      /** A player of the group: their days in what counts come with the answer (`history`). */
+      playerId: PlayerId.optional(),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      stats: GroupStatsAnswer,
+      /** The whole history's players, for a running total: only with a period and `full`. */
+      allTime: z.array(PlayerStatsAnswer).optional(),
+      /** Newest first. */
+      years: z.array(z.number().int()),
+      /** With `playerId`: that player's days, newest last, as their games list reads them. */
+      history: z.array(PlayerHistoryDayAnswer).optional(),
+      everPlayed: z.boolean(),
+      hasCompetitions: z.boolean(),
+      /** What can be picked in the period, whatever is picked. */
+      options: z.object({
+        sessions: z.array(z.object({ sessionId: SessionId, startsAt: Instant })),
+        competitions: z.array(z.object({ competitionId: CompetitionId, name: z.string() })),
+        weekdays: z.array(z.number().int().min(0).max(6)),
+      }),
+    }),
+  }),
   groupForm: query({
     forPages: true,
     /* The finished days and their logs are the history's; who is a member, the core's. */

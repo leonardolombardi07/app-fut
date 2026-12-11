@@ -507,7 +507,9 @@ function sqlSource(
           `SELECT 'competitions' AS r, body FROM competitions WHERE NOT gone AND key = ANY(${cups})
            UNION ALL SELECT 'matches' AS r, body FROM matches WHERE NOT gone AND key = ANY(${games})
            UNION ALL SELECT 'matchEvents' AS r, body FROM match_events WHERE NOT gone
-             AND match_id = ANY(${games})`,
+             AND match_id = ANY(${games})
+           UNION ALL SELECT 'rulings' AS r, body FROM rulings WHERE NOT gone
+             AND competition_id = ANY(${cups})`,
           [group],
         ),
       )

@@ -153,11 +153,12 @@ export function groupOfCupsHead(key: string): string | undefined {
     : undefined
 }
 
-/** What a group's championships hold that the projections over `cups:<group>` read. */
+/** What a group's championships hold that the projections over `cups:<group>` read: games, their events and the rulings on tables. */
 export const cupGameContent = [
   'competitions',
   'matches',
   'matchEvents',
+  'rulings',
 ] as const satisfies readonly ResourceName[]
 
 /** A session is the core's until it is over, then the history's. */
@@ -186,7 +187,7 @@ function only(...keys: SubjectKey[]): SubjectPlacement {
  * in the day, and once the day is over its write moves the group's history
  * too (section 14, "a day corrected after finishing").
  */
-/** A game of a championship: in the cup, and a write to it moves the hosting group's `cups:` head. */
+/** A game of a championship, or a ruling on one: in the cup, and a write to it moves the hosting group's `cups:` head. */
 function ofCup(lookup: SubjectLookup, competitionId: string): SubjectPlacement {
   const placed = only(subjectKey('cup', competitionId))
   const groupId = lookup.get('competitions', competitionId)?.groupId
@@ -351,7 +352,11 @@ export function placementOf<Name extends ResourceName>(
         ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
         : ofCup(lookup, match.context.competitionId)
     }
-    case 'rulings':
+    /* A ruling changes a table: it counts as a game does. */
+    case 'rulings': {
+      const owned = row as Row<'rulings'>
+      return ofCup(lookup, owned.competitionId)
+    }
     case 'competitionLog':
     case 'noticesSeen':
     case 'competitionPolls': {

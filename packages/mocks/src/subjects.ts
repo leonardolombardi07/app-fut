@@ -458,7 +458,7 @@ export type SubjectSource = {
   historyDays: (group: string) => Promise<RowsBy>
   /**
    * The games of the championships a group hosts (`cupGameContent`): the
-   * championships, their matches and those matches' events, deleted and
+   * championships, their matches, those matches' events and their rulings, deleted and
    * hidden ones left out. What a query reading `cups:<group>` counts.
    */
   cupGames: (group: string) => Promise<RowsBy>
@@ -1210,6 +1210,10 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       if (competitions.length > 0) rows.set('competitions', competitions)
       if (matches.length > 0) rows.set('matches', matches)
       if (events.length > 0) rows.set('matchEvents', events)
+      const rulings = db
+        .rows('rulings')
+        .filter((row) => cups.has(row.competitionId) && !isHidden('rulings', row, hidden))
+      if (rulings.length > 0) rows.set('rulings', rulings)
       return Promise.resolve(rows)
     },
     history(resource, group, before, limit, filter) {

@@ -18,6 +18,9 @@ import {
   normalSlug,
   slugProblem,
   slugsInUseOf,
+  groupStatsAnswer,
+  groupStatsView,
+  playersAnswer,
   agreedPrice,
   balances,
   contactLookups,
@@ -923,6 +926,42 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  groupStats(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const { detail, from, to, zone, weekdays, sessionIds, competitionIds } = input
+    const period = { from, to, zone, weekdays, sessionIds, competitionIds }
+    const view = groupStatsView(
+      group.id,
+      {
+        sessions: ctx.rows('sessions'),
+        competitions: ctx.rows('competitions'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        attendances: ctx.rows('attendances'),
+        polls: ctx.rows('polls'),
+      },
+      period,
+      detail,
+      input.playerId,
+    )
+    return {
+      groupId: group.id,
+      stats: groupStatsAnswer(view.stats),
+      ...(view.history === undefined
+        ? {}
+        : { history: view.history.map((day) => ({ ...day, matches: [...day.matches] })) }),
+      ...(view.allTime === undefined ? {} : { allTime: playersAnswer(view.allTime) }),
+      years: [...view.years],
+      everPlayed: view.everPlayed,
+      hasCompetitions: view.hasCompetitions,
+      options: {
+        sessions: [...view.options.sessions],
+        competitions: [...view.options.competitions],
+        weekdays: [...view.options.weekdays],
+      },
+    }
+  },
   groupForm(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const form = groupFormOf(group.id, {
