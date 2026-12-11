@@ -767,6 +767,18 @@ describe('group bonds by subject', () => {
   it('tells a tie only to whom may see ties: a pair known by its tie alone is not there for the rest', async () => {
     const world = harness({ subjects: true, folded: true })
     played(world)
+    /* A tie on a pair that also played on one side: the pair stays for everyone, its tie does not. */
+    world.ok(
+      'setTie',
+      { groupId: ids.group, a: people.member, b: people.monthly, kind: 'apart' },
+      'admin',
+    )
+    expect(pair(pairsOf(await bonds(world, 'admin')), people.member, people.monthly)).toMatchObject(
+      { teammateMatches: 1, tie: 'apart' },
+    )
+    const forMember = pair(pairsOf(await bonds(world, 'member')), people.member, people.monthly)
+    expect(forMember).toMatchObject({ teammateMatches: 1, sessionsTogether: 1 })
+    expect(forMember !== undefined && 'tie' in forMember).toBe(false)
     /* The admin did not come: between them and the member there is only the tie. */
     expect(pair(pairsOf(await bonds(world, 'admin')), people.admin, people.member)?.tie).toBe(
       'together',
