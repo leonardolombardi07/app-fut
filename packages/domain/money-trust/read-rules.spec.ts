@@ -8,6 +8,8 @@ import {
   personAsRead,
   playerAsRead,
   readerFrom,
+  readsCall,
+  readsNetworkCard,
   seesRow,
   type MemberFact,
   type Reader,
@@ -231,13 +233,15 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
 
   it('reads a card picture only: the shown photo, not the others', () => {
     const named = { named: () => new Set(['bruno']), shownPhotoOf: () => 'photo-bruno' }
-    expect(seesRow(as.edu, 'photos', { id: 'photo-bruno', playerId: 'bruno' }, facts('p:bruno', named))).toBe(
-      true,
-    )
-    expect(seesRow(as.edu, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno', named))).toBe(
-      false,
-    )
-    expect(seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno'))).toBe(true)
+    expect(
+      seesRow(as.edu, 'photos', { id: 'photo-bruno', playerId: 'bruno' }, facts('p:bruno', named)),
+    ).toBe(true)
+    expect(
+      seesRow(as.edu, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno', named)),
+    ).toBe(false)
+    expect(
+      seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno')),
+    ).toBe(true)
   })
 })
 
@@ -276,5 +280,49 @@ describe('minors, through isMinorOn', () => {
     })
     expect(personAsRead(as.ana, teen, today).contact).toEqual(teen.contact)
     expect(personAsRead(as.ana, teen, today).adultFrom).toBeUndefined()
+  })
+})
+
+describe('named queries: a call and a network card asked for by id', () => {
+  const quintaCall = { groupId: quinta, applications: [{ playerId: 'carlos' }] }
+
+  it('reads a call in its group, where it names you, or where the feed offers it', () => {
+    function offered() {
+      return true
+    }
+    function never() {
+      return false
+    }
+    expect(everyone.filter((who) => readsCall(as[who], quintaCall, never))).toEqual([
+      'ana',
+      'bruno',
+      'carlos',
+    ])
+    expect(everyone.filter((who) => readsCall(as[who], quintaCall, offered))).toEqual(everyone)
+  })
+
+  it('reads a network card as yourself, in a group in common, or as its applied or posted-to organizer', () => {
+    const nothing = { appliedTo: new Set<string>(), posted: false }
+    const brunoCard = { id: 'bruno', personId: 'bruno' }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], brunoCard, nothing))).toEqual([
+      'ana',
+      'bruno',
+    ])
+    /* Carlos played Quinta once as its keeper: no group in common, either way. */
+    const carlosCard = { id: 'carlos' }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, nothing))).toEqual([
+      'carlos',
+    ])
+    const applied = { appliedTo: new Set([quinta]), posted: false }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, applied))).toEqual([
+      'ana',
+      'carlos',
+    ])
+    const posted = { appliedTo: new Set<string>(), posted: true }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, posted))).toEqual([
+      'ana',
+      'carlos',
+      'edu',
+    ])
   })
 })
