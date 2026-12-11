@@ -45,6 +45,13 @@ export const authUser = pgTable(
     updatedAt: time('updated_at').notNull(),
     /* The player this account acts as. Absent until the person names or claims one. */
     playerId: text('player_id'),
+    /*
+     * The Person this account is (docs/design/person-player.md): when set, the
+     * actor, and `player_id` is only the old shape's. Written from P2 on; one
+     * account per Person, by a unique index made apart (migration
+     * `20261211025605_person_player_indexes`), like `store_commands_command_id`.
+     */
+    personId: text('person_id'),
   },
   /* One account per player: a second claim of the same player is refused by the database too. */
   (table) => [uniqueIndex('auth_user_player').on(table.playerId)],
