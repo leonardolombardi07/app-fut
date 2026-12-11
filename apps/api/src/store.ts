@@ -8,6 +8,8 @@ import {
   type ApiError,
   type ResourceName,
   type Row,
+  type SignalChannel,
+  type SubjectKey,
 } from '@repo/domain'
 import type * as Mocks from '@repo/mocks'
 import {
@@ -21,7 +23,7 @@ import {
 } from '@repo/mocks'
 import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
-import { currentRequest, elapsed, note, noteLockWait } from './context'
+import { currentRequest, describeError, elapsed, note, noteLockWait, writeLine } from './context'
 import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 import { type Upgrade } from './upgrades'
@@ -604,7 +606,12 @@ export type Written = {
    * engine, which keeps no subjects.
    */
   wrote: WroteUncut[]
+  /** Each subject it moved, at its new version, and where its signal goes: published once committed. */
+  signals: PlannedSignal[]
 }
+
+/** A subject's new version and the channels told of it (`signals.ts`). */
+export type PlannedSignal = { subject: SubjectKey; version: number; channels: SignalChannel[] }
 
 /**
  * Run `work` as the only writer, on a private copy, and store what it changed.
@@ -635,6 +642,7 @@ async function rowsWrite(
     effect: undefined,
     head: 0,
     wrote: [],
+    signals: [],
   }
   const response = await exclusive(() =>
     database().transaction(async (tx) => {
@@ -821,8 +829,13 @@ async function write(
   const typed = await typedEngine()
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      if (engine === 'typed') return await typed.typedWrite(origin, options, work)
-      return await rowsWrite(origin, options, work)
+      const written =
+        engine === 'typed'
+          ? await typed.typedWrite(origin, options, work)
+          : await rowsWrite(origin, options, work)
+      /* Committed: tell the subjects' channels, without holding the answer back (`signals.ts`). */
+      if (written.signals.length > 0) await tellCommitted(written.signals, origin)
+      return written
     } catch (error) {
       if (error instanceof UseTyped) engine = 'typed'
       else if (error instanceof typed.EngineSwitched) engine = error.engine
@@ -830,6 +843,16 @@ async function write(
     }
   }
   throw new Error('The store kept changing engines')
+}
+
+/** Publishing a committed write's signals never turns it into a failure: the poll covers a lost one. */
+async function tellCommitted(signals: PlannedSignal[], origin: string | null): Promise<void> {
+  try {
+    const { publishAfterCommit } = await import('./signals')
+    publishAfterCommit(signals, origin)
+  } catch (error) {
+    writeLine({ level: 'warn', event: 'signals.publish', failed: 1, error: describeError(error) })
+  }
 }
 
 /** What asking for a command without applying it answers. */

@@ -1,0 +1,95 @@
+import { z } from 'zod'
+import { SubjectKey, subjectOf, type SubjectLookup } from './subjects'
+
+/*
+ * Signals (docs/design/data-loading.md section 7; docs/architecture.md
+ * section 9): "this subject is now at this version", published after a
+ * write commits, through a vendor behind the API's `signals` port. Nothing
+ * else travels: no rows, no resource names. A device that holds the subject
+ * at a lower version asks the subjects endpoint "since"; one that does not
+ * hold it does nothing. Pure: the API and the mock place signals alike.
+ */
+
+/** One subject's new version, and the page that wrote it (`x-client-id`), so a page ignores its own writes. */
+export const Signal = z.object({
+  subject: SubjectKey,
+  version: z.number().int().nonnegative(),
+  origin: z.string().max(200).nullable(),
+})
+export type Signal = z.infer<typeof Signal>
+
+/**
+ * Where a signal is heard. One channel per group (its core, history, days
+ * and championships) and one per person (what is about them). A day has a
+ * channel of its own too, for whoever reads that day without its group (a
+ * player hired from outside, `Reader.days`): they may not hear the group's.
+ */
+export const SignalChannel = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('group'), id: z.string().min(1) }),
+  z.object({ kind: z.literal('person'), id: z.string().min(1) }),
+  z.object({ kind: z.literal('day'), id: z.string().min(1) }),
+])
+export type SignalChannel = z.infer<typeof SignalChannel>
+
+export function channelTag(channel: SignalChannel): string {
+  return `${channel.kind}:${channel.id}`
+}
+
+/**
+ * The channels a subject's signal goes to. The directory has none: the
+ * Descobrir list refreshes on focus and on a timer. A championship that no
+ * group hosts has none yet (its public channel comes with the client, D2):
+ * its readers learn of it through the poll.
+ */
+export function channelsOfSubject(
+  subject: string,
+  lookup: Pick<SubjectLookup, 'get'>,
+): SignalChannel[] {
+  const parsed = subjectOf(subject)
+  if (parsed === undefined) return []
+  switch (parsed.kind) {
+    case 'core':
+    case 'history':
+      return [{ kind: 'group', id: parsed.id }]
+    case 'me':
+      return [{ kind: 'person', id: parsed.id }]
+    case 'day': {
+      const session = lookup.get('sessions', parsed.id)
+      const day: SignalChannel = { kind: 'day', id: parsed.id }
+      return session === undefined ? [day] : [{ kind: 'group', id: session.groupId }, day]
+    }
+    case 'cup': {
+      const groupId = lookup.get('competitions', parsed.id)?.groupId
+      return groupId === undefined ? [] : [{ kind: 'group', id: groupId }]
+    }
+  }
+}
+
+/**
+ * How a page listens (`GET /api/v1/signals`): the vendor's address, a
+ * short-lived token the API signed that lets it subscribe to exactly these
+ * channels and publish to none, each channel's name at the vendor, and when
+ * to ask again (before `expiresAt`, and after the person's own subject
+ * moves: a membership may have changed). `none`: no vendor here; the poll
+ * (`/api/v1/changes`) is all there is.
+ */
+export const SignalsConnection = z.discriminatedUnion('vendor', [
+  z.object({
+    vendor: z.literal('appsync'),
+    /** The real-time endpoint (`wss://.../event/realtime`). */
+    url: z.string(),
+    /** The HTTP host the token is presented for (AppSync's `host` header). */
+    host: z.string(),
+    token: z.string(),
+    expiresAt: z.iso.datetime(),
+    channels: z.array(z.object({ channel: SignalChannel, name: z.string() })),
+  }),
+  z.object({
+    vendor: z.literal('fake'),
+    token: z.string(),
+    expiresAt: z.iso.datetime(),
+    channels: z.array(z.object({ channel: SignalChannel, name: z.string() })),
+  }),
+  z.object({ vendor: z.literal('none') }),
+])
+export type SignalsConnection = z.infer<typeof SignalsConnection>

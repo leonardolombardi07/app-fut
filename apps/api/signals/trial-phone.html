@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  The phone half of the signals trial (scripts/signals-trial.mjs phone): opened
+  from the link that script prints, on 4G with Wi-Fi off. It connects to AppSync
+  Events with the token in the link's fragment (never sent to any server but
+  AppSync), subscribes to the one trial channel and shows, for each signal,
+  how long after its publish it arrived. Both clocks are set by the network
+  (NTP), so a few tens of milliseconds either way are the clocks, not AppSync.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Signals trial</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 16px;
+      }
+      #summary {
+        font-size: 22px;
+        font-weight: 600;
+        margin: 12px 0;
+      }
+      li {
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">Connecting...</div>
+    <div id="summary"></div>
+    <ol id="list" reversed></ol>
+    <script>
+      const params = new URLSearchParams(location.hash.slice(1))
+      const realtime = params.get('realtime')
+      const host = params.get('host')
+      const channel = params.get('channel')
+      const token = params.get('token')
+      const status = document.getElementById('status')
+      const summary = document.getElementById('summary')
+      const list = document.getElementById('list')
+      const took = []
+      function b64url(text) {
+        return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+      }
+      const auth = { host, Authorization: token }
+      const socket = new WebSocket('wss://' + realtime + '/event/realtime', [
+        'aws-appsync-event-ws',
+        'header-' + b64url(JSON.stringify(auth)),
+      ])
+      socket.onopen = () => socket.send(JSON.stringify({ type: 'connection_init' }))
+      socket.onclose = (event) => {
+        status.textContent = 'Closed (' + event.code + ' ' + event.reason + ')'
+      }
+      socket.onmessage = (message) => {
+        const data = JSON.parse(message.data)
+        if (data.type === 'connection_ack') {
+          socket.send(
+            JSON.stringify({ type: 'subscribe', id: 'trial', channel, authorization: auth }),
+          )
+        } else if (data.type === 'subscribe_success') {
+          status.textContent = 'Listening on the trial channel'
+        } else if (data.type === 'data') {
+          const signal = JSON.parse(data.event)
+          const ms = Date.now() - signal.sentAt
+          took.push(ms)
+          const sorted = [...took].sort((a, b) => a - b)
+          const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]
+          summary.textContent =
+            took.length +
+            ' signals: median ' +
+            at(0.5) +
+            ' ms, p95 ' +
+            at(0.95) +
+            ' ms, under 1 s: ' +
+            took.filter((value) => value < 1000).length
+          const item = document.createElement('li')
+          item.textContent = ms + ' ms'
+          list.prepend(item)
+        } else if (data.type !== 'ka') {
+          status.textContent = 'Message: ' + JSON.stringify(data)
+        }
+      }
+    </script>
+  </body>
+</html>

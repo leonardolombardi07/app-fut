@@ -2561,6 +2561,12 @@ export const apiPaths = {
    * refused on its own, each answered with what it wrote (`BatchOutcome`).
    */
   commands: '/api/v1/commands',
+  /**
+   * `GET`: how this page listens for signals (`SignalsConnection`): the
+   * vendor, a short-lived token for exactly the reader's channels, and their
+   * names. Asked again before the token ends and after a membership change.
+   */
+  signals: '/api/v1/signals',
 } as const
 
 /**
