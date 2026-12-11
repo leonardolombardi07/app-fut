@@ -20,7 +20,6 @@ import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
 import { NextCard } from '../../-shared/next-match/next-card'
-import { NextRow } from '../../-shared/next-match/next-row'
 import { NextStep } from '../../-shared/next-match/next-step'
 import { OutsideLine } from '../../-shared/next-match/outside-line'
 import { useLiveMatchUp } from '../../-shared/match-up/use-live-match-up'
@@ -41,14 +40,35 @@ const usualLengths = [7, 10, 15]
 /** What "Outro" starts from when the match had no length. */
 const otherLength = 12
 
-/** How long the next match lasts: the session's setting, so every device agrees. */
-function LengthPicker({ day }: { day: SessionDay }) {
+/**
+ * What the next match is set to before its whistle, picked during a match as
+ * after it: it outlives the end of the match being played, and a new match
+ * starts it afresh (`at`, the number of matches it was picked with).
+ */
+type NextChoices = {
+  at: number
+  /** The minutes as picked here, each tap counting from the last. Absent: the session's. */
+  minutes?: number | null | undefined
+  /** Another number of goals for this match alone (`null`: none). Absent: the rule's. */
+  goals?: number | null | undefined
+  place?: MatchPlace | undefined
+}
+
+/**
+ * How long the next match lasts: the session's setting, so every device
+ * agrees. The clock of a match being played reads it too, so during a match
+ * the minutes wait here and are written at the next whistle.
+ */
+function LengthPicker({
+  minutes: matchMinutes,
+  onChange,
+}: {
+  minutes: number | null
+  onChange: (minutes: number | null) => void
+}) {
   const intl = useIntl()
-  const { id, matchMinutes } = day.session
   /* Asked for by hand, so the minutes stay open while they pass through a usual length. */
   const [other, setOther] = useState(false)
-  /* The minutes as stepped here: each tap counts from the last, not from what the API has confirmed so far. */
-  const [stepped, setStepped] = useState<number>()
   const value =
     matchMinutes === null
       ? 'free'
@@ -57,7 +77,7 @@ function LengthPicker({ day }: { day: SessionDay }) {
         : String(matchMinutes)
 
   function write(minutes: number | null): void {
-    void setSessionRules({ sessionId: id, matchMinutes: minutes })
+    onChange(minutes)
   }
 
   return (
@@ -67,7 +87,6 @@ function LengthPicker({ day }: { day: SessionDay }) {
         value={value}
         onValueChange={(next) => {
           setOther(next === 'other')
-          setStepped(undefined)
           if (next === 'other') {
             if (matchMinutes === null) write(otherLength)
             return
@@ -88,14 +107,11 @@ function LengthPicker({ day }: { day: SessionDay }) {
           label={intl.formatMessage({ id: 'play.length.custom' })}
           decreaseLabel={intl.formatMessage({ id: 'play.length.less' })}
           increaseLabel={intl.formatMessage({ id: 'play.length.more' })}
-          value={stepped ?? matchMinutes}
+          value={matchMinutes}
           min={1}
           max={180}
           testId="play-length-custom"
-          onValueChange={(minutes) => {
-            setStepped(minutes)
-            write(minutes)
-          }}
+          onValueChange={write}
         />
       ) : null}
     </div>
@@ -140,6 +156,61 @@ function GoalPicker({
   )
 }
 
+/** The length and the number of goals of the next match, during a match as after it. */
+function NextSettings({
+  day,
+  byRule,
+  next,
+  onNext,
+  live,
+}: {
+  day: SessionDay
+  byRule: number | undefined
+  next: NextChoices
+  onNext: (patch: Omit<NextChoices, 'at'>) => void
+  /** A match is being played: its clock keeps the session's minutes until the whistle. */
+  live: boolean
+}) {
+  const { id, matchMinutes } = day.session
+  return (
+    <div className="flex flex-col gap-4">
+      <LengthPicker
+        minutes={next.minutes === undefined ? matchMinutes : next.minutes}
+        onChange={(minutes) => {
+          onNext({ minutes })
+          if (!live) void setSessionRules({ sessionId: id, matchMinutes: minutes })
+        }}
+      />
+      {byRule === undefined ? null : (
+        <GoalPicker
+          byRule={byRule}
+          value={next.goals === undefined ? byRule : next.goals}
+          onChange={(goals) => {
+            onNext({ goals })
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * Writes the minutes picked during the last match, which waited for its end,
+ * then starts. False when either write failed (each reported itself).
+ */
+async function startNext(
+  day: SessionDay,
+  next: NextChoices,
+  start: Parameters<typeof startSessionMatch>[0],
+): Promise<boolean> {
+  const { id, matchMinutes } = day.session
+  if (next.minutes !== undefined && next.minutes !== matchMinutes) {
+    const written = await setSessionRules({ sessionId: id, matchMinutes: next.minutes })
+    if (!written) return false
+  }
+  return (await startSessionMatch(start)) !== undefined
+}
+
 /**
  * Between matches the screen is the next match itself, one tap from the
  * whistle. Two cells of the step's grid: the next
@@ -149,11 +220,15 @@ function NextMatchSetup({
   day,
   wrap,
   first,
+  next,
+  onNext,
 }: {
   day: SessionDay
   wrap: ReactNode
   /** No match played yet: no last match beside it, so the next one takes its room. */
   first: boolean
+  next: NextChoices
+  onNext: (patch: Omit<NextChoices, 'at'>) => void
 }) {
   const { session, squad, bonds } = day
   const matchUp = useLiveMatchUp(day)
@@ -162,11 +237,9 @@ function NextMatchSetup({
   const [step, setStep] = useState(false)
   const venues = useVenues()
   /* The default until said otherwise, which the server stamps: the common case costs nothing. */
-  const [place, setPlace] = useState<MatchPlace>()
+  const { place, goals } = next
   const mayEditPlaces = day.can('session.manage')
   const byRule = goalTargetOf(matchUp.rules, first)
-  /* Another number for this match alone; the rule's until picked. */
-  const [goals, setGoals] = useState<number | null>()
 
   return (
     <>
@@ -185,7 +258,9 @@ function NextMatchSetup({
             venues={venues}
             places={sessionPlaces(session)}
             value={place ?? matchPlaceAt(session.venueId, session.courtId)}
-            onChange={setPlace}
+            onChange={(picked) => {
+              onNext({ place: picked })
+            }}
             edit={mayEditPlaces ? { kind: 'session', session } : undefined}
             testId="play-place"
           />
@@ -203,7 +278,7 @@ function NextMatchSetup({
               onStart: () => {
                 buzz([30, 50, 30])
                 setStarting(true)
-                void startSessionMatch({
+                void startNext(day, next, {
                   sessionId: session.id,
                   ...matchUp.pair,
                   ...(place === undefined ? {} : { place }),
@@ -212,21 +287,14 @@ function NextMatchSetup({
                     ? {}
                     : { goalLimit: goals === undefined ? byRule : goals }),
                 }).then((started) => {
-                  if (started === undefined) setStarting(false)
+                  if (!started) setStarting(false)
                 })
               },
             }}
           />
         </div>
-        <div className="flex flex-col gap-4 @4xl/play:order-1">
-          <LengthPicker day={day} />
-          {byRule === undefined ? null : (
-            <GoalPicker
-              byRule={byRule}
-              value={goals === undefined ? byRule : goals}
-              onChange={setGoals}
-            />
-          )}
+        <div className="@4xl/play:order-1">
+          <NextSettings day={day} byRule={byRule} next={next} onNext={onNext} live={false} />
         </div>
       </div>
       <div
@@ -274,6 +342,7 @@ function NextMatchSetup({
         bonds={bonds}
         start={{
           place,
+          minutes: next.minutes,
           ...(byRule === undefined ? {} : { goalLimit: goals === undefined ? byRule : goals }),
         }}
       />
@@ -288,12 +357,16 @@ function LiveDay({
   number,
   events,
   onAttach,
+  next,
+  onNext,
 }: {
   day: SessionDay
   live: Match
   number: number
   events: readonly MatchEvent[]
   onAttach: Parameters<typeof MatchLines>[0]['onAttach']
+  next: NextChoices
+  onNext: (patch: Omit<NextChoices, 'at'>) => void
 }) {
   const intl = useIntl()
   const { session, squad, bonds } = day
@@ -305,6 +378,37 @@ function LiveDay({
   const [step, setStep] = useState(false)
   const deciders = useSessionDeciders(session)
   const teamName = useTeamName()
+  const byRule = goalTargetOf(matchUp.rules, false)
+
+  /* The next match as it looks after the whistle: its card, then its length and goals. */
+  const nextMatch = (
+    <section className="flex min-w-0 flex-col gap-4" data-testid="next-column">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="min-w-0 font-display text-3xl leading-none uppercase">
+          <FormattedMessage id="nextMatch.title" />
+        </h2>
+        <MatchPlaceLine
+          compact
+          venues={venues}
+          places={sessionPlaces(session)}
+          value={next.place ?? matchPlaceAt(session.venueId, session.courtId)}
+          onChange={(place) => {
+            onNext({ place })
+          }}
+          edit={day.can('session.manage') ? { kind: 'session', session } : undefined}
+          testId="next-place"
+        />
+      </div>
+      <NextCard
+        matchUp={matchUp}
+        squad={squad}
+        onOpen={() => {
+          setStep(true)
+        }}
+      />
+      <NextSettings day={day} byRule={byRule} next={next} onNext={onNext} live />
+    </section>
+  )
 
   /** What ending level would do, by the day's rules: said on the card that asks. */
   function drawNote(): string | undefined {
@@ -378,16 +482,7 @@ function LiveDay({
                 testId="live-place"
               />
             }
-            after={
-              <div className="@2xl/play:hidden">
-                <NextRow
-                  matchUp={matchUp}
-                  onOpen={() => {
-                    setStep(true)
-                  }}
-                />
-              </div>
-            }
+            after={<div className="mt-2 @2xl/play:hidden">{nextMatch}</div>}
           />
           <div className="mx-auto w-full max-w-md @2xl/play:max-w-none">
             <MatchLines
@@ -404,20 +499,8 @@ function LiveDay({
             </div>
           )}
         </div>
-        <section
-          className="hidden min-w-0 flex-col gap-4 @2xl/play:flex @4xl/play:col-span-4"
-          data-testid="next-column"
-        >
-          <h2 className="font-display text-3xl leading-none uppercase">
-            <FormattedMessage id="nextMatch.title" />
-          </h2>
-          <NextCard
-            matchUp={matchUp}
-            squad={squad}
-            onOpen={() => {
-              setStep(true)
-            }}
-          />
+        <div className="hidden min-w-0 flex-col gap-6 @2xl/play:flex @4xl/play:col-span-4">
+          {nextMatch}
           <div className="@4xl/play:hidden">
             <OutsideLine
               line={matchUp.line}
@@ -428,7 +511,7 @@ function LiveDay({
               }}
             />
           </div>
-        </section>
+        </div>
         <section className="hidden min-w-0 @4xl/play:col-span-3 @4xl/play:block">
           <OutsideLine
             line={matchUp.line}
@@ -474,6 +557,12 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
   const live = play.matches.find((match) => match.status === 'live')
   const finished = play.matches.filter((match) => match.status === 'finished')
   const lineMedia = useLineMedia(useSessionMediaScope(session, play))
+  /* Held here, so what was picked during a match is still picked once it ends. */
+  const [picked, setPicked] = useState<NextChoices>({ at: play.matches.length })
+  const next = picked.at === play.matches.length ? picked : { at: play.matches.length }
+  function onNext(patch: Omit<NextChoices, 'at'>): void {
+    setPicked({ ...next, ...patch })
+  }
 
   if (live) {
     return (
@@ -484,6 +573,8 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
           number={finished.length + 1}
           events={play.eventsByMatch.get(live.id) ?? []}
           onAttach={lineMedia.onAttach}
+          next={next}
+          onNext={onNext}
         />
         {lineMedia.sheet}
       </>
@@ -533,7 +624,14 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
             <div className="@max-4xl/play:order-4 @4xl/play:col-span-3">{wrap}</div>
           </>
         ) : (
-          <NextMatchSetup key={last?.id ?? 'first'} day={day} wrap={wrap} first={!last} />
+          <NextMatchSetup
+            key={last?.id ?? 'first'}
+            day={day}
+            wrap={wrap}
+            first={!last}
+            next={next}
+            onNext={onNext}
+          />
         )}
       </div>
       {lineMedia.sheet}

@@ -216,6 +216,27 @@
   top: calc(var(--spot-x) * 1%);
 }
 
+/*
+ * Calm register: the next tap, said by a steady ring in the stage's own text
+ * colour (it reads with motion off), which breathes slowly where motion is welcome.
+ */
+@utility glow-calm {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--token-on-stage) 40%, transparent);
+  animation: glow-calm 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes glow-calm {
+  to {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--token-on-stage) 20%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-calm {
+    animation: none;
+  }
+}
+
 /* Celebration register. */
 @utility shadow-volt {
   box-shadow: 6px 6px 0 var(--token-volt);

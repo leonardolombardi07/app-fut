@@ -10,29 +10,25 @@ import {
   type Side,
 } from '@repo/domain'
 import { ChevronDown, Goal } from 'lucide-react'
-import { useEffect, useRef } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { setMatchGoalLimit } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { buzz } from './buzz'
-import { soundHorn } from './match-clock'
 
 /* The numbers a match is usually played to; the one it has is added when it is not among them. */
 const usual = [1, 2, 3, 4, 5, 6]
 
 /**
  * The number of goals a session match is played to and the side that reached
- * it. Reaching it sounds the horn once, as time running out does, and not on
- * a reload after it; an undone goal takes it back. Never in extra time or a
- * shoot-out. `silent`: a second screen
- * of the same match, whose pitch's own sounds it.
+ * it; an undone goal takes it back. Never in extra time or a shoot-out.
+ * Reaching it makes no sound (owner, 2026-12-11): the end button glows instead,
+ * since the organizer may still let the match run.
  */
 export function useGoalLimit(
   /** Absent: no match on screen. */
   match: Pick<Match, 'context' | 'homeTeamId' | 'awayTeamId'> | undefined,
   events: readonly MatchEvent[],
-  { silent = false }: { silent?: boolean } = {},
 ): { target: number | undefined; reached: Side | undefined } {
   const target = match === undefined ? undefined : goalLimitOf(match)
   /* Extra time and a shoot-out are past the clock and the goals alike. */
@@ -41,12 +37,6 @@ export function useGoalLimit(
     extraTimeOf(events) !== undefined ||
     deciderOf(match, events)?.kind === 'shootout'
   const reached = past ? undefined : goalLimitReached(match, events)
-  const wasReached = useRef(reached !== undefined)
-  useEffect(() => {
-    /* The horn vibrates too. */
-    if (reached !== undefined && !wasReached.current && !silent) soundHorn()
-    wasReached.current = reached !== undefined
-  }, [reached, silent])
   return { target, reached }
 }
 
