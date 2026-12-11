@@ -11,6 +11,8 @@ import {
   personAsRead,
   playerAsRead,
   readerFrom,
+  readsCall,
+  readsNetworkCard,
   seesRow,
   sessionAsRead,
   type MemberFact,
@@ -404,5 +406,49 @@ describe('a keeper hired from outside: the day the group opens to them (KeeperVi
     expect(sessionAsRead(carlosOpened, session).courtCost).toBe(0)
     expect(sessionAsRead(carlosOpened, session).startsAt).toBe(session.startsAt)
     expect(sessionAsRead(as.bruno, session)).toEqual(session)
+  })
+})
+
+describe('named queries: a call and a network card asked for by id', () => {
+  const quintaCall = { groupId: quinta, applications: [{ playerId: 'carlos' }] }
+
+  it('reads a call in its group, where it names you, or where the feed offers it', () => {
+    function offered() {
+      return true
+    }
+    function never() {
+      return false
+    }
+    expect(everyone.filter((who) => readsCall(as[who], quintaCall, never))).toEqual([
+      'ana',
+      'bruno',
+      'carlos',
+    ])
+    expect(everyone.filter((who) => readsCall(as[who], quintaCall, offered))).toEqual(everyone)
+  })
+
+  it('reads a network card as yourself, in a group in common, or as its applied or posted-to organizer', () => {
+    const nothing = { appliedTo: new Set<string>(), posted: false }
+    const brunoCard = { id: 'bruno', personId: 'bruno' }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], brunoCard, nothing))).toEqual([
+      'ana',
+      'bruno',
+    ])
+    /* Carlos played Quinta once as its keeper: no group in common, either way. */
+    const carlosCard = { id: 'carlos' }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, nothing))).toEqual([
+      'carlos',
+    ])
+    const applied = { appliedTo: new Set([quinta]), posted: false }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, applied))).toEqual([
+      'ana',
+      'carlos',
+    ])
+    const posted = { appliedTo: new Set<string>(), posted: true }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, posted))).toEqual([
+      'ana',
+      'carlos',
+      'edu',
+    ])
   })
 })

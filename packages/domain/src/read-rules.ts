@@ -47,6 +47,8 @@ export type Reader = {
   roster: ReadonlySet<string>
   /** They manage calls somewhere: they read the posts of people free to play. */
   calls: boolean
+  /** Groups whose calls they manage: they read the network card of whoever answers one. */
+  callGroups: ReadonlySet<string>
   /** Groups whose board they may operate: they read a day's team drafts there. */
   board: ReadonlySet<string>
   /** Groups whose championships they manage: they read a championship's team drafts there. */
@@ -89,7 +91,7 @@ export function readerFrom(input: {
   const board = new Set<string>()
   const championships = new Set<string>()
   const caixa = new Set<string>()
-  let calls = false
+  const callGroups = new Set<string>()
   for (const member of input.members) {
     if (!selves.has(member.playerId)) continue
     groups.add(member.groupId)
@@ -98,7 +100,7 @@ export function readerFrom(input: {
     if (can(member.role, 'board.operate')) board.add(member.groupId)
     if (can(member.role, 'competition.manage')) championships.add(member.groupId)
     if (can(member.role, 'ledger.edit')) caixa.add(member.groupId)
-    if (can(member.role, 'call.manage')) calls = true
+    if (can(member.role, 'call.manage')) callGroups.add(member.groupId)
   }
   const teammates = new Set<string>(selves)
   for (const member of input.members) {
@@ -113,7 +115,8 @@ export function readerFrom(input: {
     groups,
     ties,
     roster,
-    calls,
+    calls: callGroups.size > 0,
+    callGroups,
     board,
     championships,
     caixa,
@@ -140,7 +143,6 @@ export function hiredKeeper(call: OpenCall, selves: ReadonlySet<string>): boolea
 export function hiredKeeperDays(input: {
   selves: ReadonlySet<string>
   calls: readonly OpenCall[]
-  /* Any id will do: a group is told apart by it alone. */
   groups: readonly { id: string; keeperView?: Group['keeperView'] }[]
 }): Set<string> {
   const opened = new Set<string>(
@@ -152,6 +154,50 @@ export function hiredKeeperDays(input: {
     if (hiredKeeper(call, input.selves)) days.add(call.sessionId)
   }
   return days
+}
+
+/**
+ * Whether the reader reads an open call's own facts (when, where, how it is
+ * played, how many places are left), asked by id from any group: its group's
+ * members (rule 1), whoever it names, in any state of their answer (rule 2),
+ * and whoever the network feed offers it to (rule 3, `offeredInFeed`, which
+ * the caller works out, asked last). Anyone else is told nothing of it.
+ */
+export function readsCall(
+  reader: Reader,
+  call: { groupId: string; applications: readonly { playerId: string }[] },
+  offered: () => boolean,
+): boolean {
+  if (reader.groups.has(call.groupId)) return true
+  if (call.applications.some((row) => reader.selves.has(row.playerId))) return true
+  return offered()
+}
+
+/** What decides who reads a player's network card, beyond the reader. */
+export type CardFacts = {
+  /** The groups whose calls the player answered or was asked to, in any state. */
+  appliedTo: ReadonlySet<string>
+  /** The player posted that they are free to play. */
+  posted: boolean
+}
+
+/**
+ * Whether the reader reads a player's network card (position, foot, what is
+ * verified, days played, reliability): themself (rule 2), a member of a group
+ * in common (rule 4's full profile), whoever runs the calls of a group the
+ * player answered (they gave it to that group), and whoever runs calls
+ * anywhere when the player posted that they are free (they gave it to the
+ * network). Everyone else gets the minimal card of the lists, never this.
+ */
+export function readsNetworkCard(
+  reader: Reader,
+  player: { id: string; personId?: string | undefined },
+  facts: CardFacts,
+): boolean {
+  if (reader.selves.has(player.id) || reader.teammates.has(player.id)) return true
+  if (player.personId !== undefined && reader.teammates.has(player.personId)) return true
+  if (facts.posted && reader.calls) return true
+  return [...facts.appliedTo].some((group) => reader.callGroups.has(group))
 }
 
 /** What a rule needs to know of a row beyond its own fields. */
@@ -449,7 +495,11 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     ...(row.icon === undefined ? {} : { icon: row.icon }),
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     ...(row.colour === undefined ? {} : { colour: row.colour }),
-    /* A group always has one usual day, and the venue agenda shows them to everyone already. */
+    /*
+     * Usual days are the group's (rule 1), but the schema needs one and an
+     * older reader expects them, so the face still carries them: open until
+     * the face may go without (C24.20, the owner's call).
+     */
     slots: row.slots,
     monthlyFee: centavos(0),
     dropInFee: centavos(0),
