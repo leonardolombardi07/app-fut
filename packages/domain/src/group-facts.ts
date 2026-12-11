@@ -1,4 +1,5 @@
 import { championshipOf } from './championship'
+import { pollWinner, type Poll } from './community'
 import { type Competition, type Ruling, type ScorerRow } from './competition'
 import { type CompetitionId, type MatchId, type PlayerId, type TeamId } from './ids'
 import { scoringEvents, type Match, type MatchEvent } from './match'
@@ -29,6 +30,8 @@ export type DayFacts = {
   goals: number
   scorers: ScorerRow[]
   detail: DayDetail
+  /** The clear winner of the day's closed best-player poll. */
+  mvp: PlayerId | undefined
 }
 
 export type ChampionshipFacts = {
@@ -56,6 +59,8 @@ export type GroupFactsInput = {
   matches: readonly Match[]
   matchEvents: readonly MatchEvent[]
   tallies: readonly SessionTally[]
+  /** Closed ones count: a poll still open is the day's, not its history's. */
+  polls: readonly Poll[]
   competitions: readonly Competition[]
   rulings: readonly Ruling[]
 }
@@ -89,6 +94,12 @@ export function groupFactsOf(
     else eventsByMatch.set(event.matchId, [event])
   }
   const tallies = currentTallies(input.tallies.filter((tally) => dayIds.has(tally.sessionId)))
+  const mvps = new Map<string, PlayerId>()
+  for (const poll of input.polls) {
+    if (poll.kind !== 'bestPlayer' || !dayIds.has(poll.sessionId)) continue
+    const winner = pollWinner(poll)
+    if (winner !== null) mvps.set(poll.sessionId, winner)
+  }
 
   return {
     days: days.map((session) => {
@@ -113,6 +124,7 @@ export function groupFactsOf(
         goals: day.goals,
         scorers: day.scorers,
         detail: day.detail,
+        mvp: mvps.get(session.id),
       }
     }),
     championships: competitions.map((competition) =>

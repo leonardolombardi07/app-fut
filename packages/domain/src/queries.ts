@@ -688,7 +688,7 @@ export const queries = {
     revision: 1,
     days: true,
     description:
-      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
     input: z.object({
       groupId: GroupId,
       /** The latest finished days, newest first. */
@@ -708,6 +708,8 @@ export const queries = {
             z.object({ playerId: PlayerId, goals: z.number().int(), assists: z.number().int() }),
           ),
           detail: z.enum(['none', 'total', 'scorers', 'matches', 'full']),
+          /** The clear winner of the day's closed best-player poll. */
+          mvp: PlayerId.optional(),
         }),
       ),
       championships: z.array(

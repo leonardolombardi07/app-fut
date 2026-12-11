@@ -1240,7 +1240,13 @@ describe('group bonds by subject', () => {
 
 describe('group facts by subject', () => {
   type Facts = {
-    days: { session: { id: string }; players: string[]; goals: number; detail: string }[]
+    days: {
+      session: { id: string }
+      players: string[]
+      goals: number
+      detail: string
+      mvp?: string
+    }[]
     championships: {
       competitionId: string
       games: number
@@ -1278,7 +1284,7 @@ describe('group facts by subject', () => {
     return answer.etag
   }
 
-  /** Tonight's tally, then the day finished; a knockout of four with one semi played, 1-0. */
+  /** Tonight's tally, the day finished and its best voted; a knockout of four with one semi played, 1-0. */
   function played(world: Harness): void {
     world.ok(
       'saveTally',
@@ -1297,6 +1303,17 @@ describe('group facts by subject', () => {
       { sessionId: ids.live, pollId: 'poll-1', courtEntryId: 'court-1' },
       'admin',
     )
+    /* Two ballots for the best of the day, then the poll closed (no command closes one: time does). */
+    for (const voter of ['member', 'hired'] as const) {
+      world.ok(
+        'submitBallot',
+        { sessionId: ids.live, pollId: 'poll-1', ranking: [people.monthly] },
+        voter,
+      )
+    }
+    const poll = world.db.get('polls', 'poll-1')
+    if (poll === undefined) throw new Error('The day has no poll')
+    world.db.put('polls', { ...poll, status: 'closed' })
     const names: StageNames = {
       league: 'Liga',
       groups: 'Grupos',
@@ -1400,6 +1417,7 @@ describe('group facts by subject', () => {
     expect(seen.days[0]?.goals).toBe(2)
     expect(seen.days[0]?.players).toContain(people.member)
     expect(seen.days[0]?.players).not.toContain(people.admin)
+    expect(seen.days[0]?.mvp).toBe(people.monthly)
     expect(seen.championships).toHaveLength(1)
     expect(seen.championships[0]).toMatchObject({
       competitionId: 'cup-facts',

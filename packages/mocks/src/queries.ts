@@ -998,12 +998,13 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       matches: ctx.rows('matches'),
       matchEvents: ctx.rows('matchEvents'),
       tallies: ctx.rows('tallies'),
+      polls: ctx.rows('polls'),
       competitions: ctx.rows('competitions'),
       rulings: ctx.rows('rulings'),
     })
     return {
       groupId: group.id,
-      days: facts.days,
+      days: facts.days.map(({ mvp, ...day }) => (mvp === undefined ? day : { ...day, mvp })),
       championships: facts.championships.map(({ span, last, goals, champion, ...rest }) => ({
         ...rest,
         ...(span === undefined ? {} : { span }),
