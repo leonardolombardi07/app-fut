@@ -718,6 +718,11 @@ describe('a page of history, narrowed', () => {
       'admin',
     )
     expect(idsOf(await page(world, 'admin', 'ledger', 'pool=pool-bbq'))).toEqual(['bbq', 'pay-bbq'])
+    /* A category is an expense's: a payment or a fee has none. */
+    expect(idsOf(await page(world, 'admin', 'ledger', 'category=food'))).toEqual(['bbq', 'not-bbq'])
+    expect(idsOf(await page(world, 'admin', 'ledger', 'category=food&pool=pool-bbq'))).toEqual([
+      'bbq',
+    ])
   })
 
   it("cuts by calendar day in the group's zone, an expense on its own date", async () => {

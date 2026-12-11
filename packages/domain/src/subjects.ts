@@ -501,6 +501,7 @@ export const historyFilterKeys = [
   'match',
   'reviewer',
   'pool',
+  'category',
 ] as const
 export type HistoryFilterKey = (typeof historyFilterKeys)[number]
 
@@ -541,6 +542,7 @@ export const historyFilterPaths: Readonly<
     session: [{ path: ['sessionId'] }],
     competition: [{ path: ['competitionId'] }],
     pool: [{ path: ['poolId'] }],
+    category: [{ path: ['category'] }],
   },
   paymentClaims: {
     player: [{ path: ['playerId'] }],

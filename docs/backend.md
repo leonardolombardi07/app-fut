@@ -536,7 +536,7 @@ and 14), built and answering, used by no screen yet.
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
 - **A page of history can be narrowed** (C22.5) by `player=`, `session=`, `competition=`,
-  `match=`, `reviewer=` or `pool=`, each an id, each only on the resources that take it
+  `match=`, `reviewer=`, `pool=` or `category=` (an expense's), each only on the resources that take it
   (`historyFilterPaths` in `@repo/domain` `subjects.ts`), and the ledger also by a day range,
   `from=` and `to=` (calendar days, inclusive) read in `zone=` (São Paulo when absent). The ledger
   is cut as the caixa cuts it: an entry is a player's when it is their fee, their payment or their
