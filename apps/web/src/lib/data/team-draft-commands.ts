@@ -33,6 +33,15 @@ function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
  * Also how one is copied. Answers with its id at once, so the screen can open
  * it, or with `undefined` when the day already keeps as many as it may.
  */
+function groupOfDraft(context: TeamDraftContext): string | null {
+  const { sessions, competitions } = collections()
+  const group =
+    context.kind === 'session'
+      ? sessions.get(context.sessionId)?.groupId
+      : competitions.get(context.competitionId)?.groupId
+  return group ?? null
+}
+
 export function createTeamDraft(input: {
   context: TeamDraftContext
   teams: readonly BoardTeam[]
@@ -53,7 +62,8 @@ export function createTeamDraft(input: {
         [],
         input.teams.map((team) => ({ teamId: team.id, before: null, after: boardTeam(team) })),
       ) ?? [],
-    createdBy: currentPlayerIdIn(),
+    /* Who the server records: the viewer's Player in the day's or championship's group. */
+    createdBy: currentPlayerIdIn(groupOfDraft(context)),
     createdAt: now(),
   }
   const body = {

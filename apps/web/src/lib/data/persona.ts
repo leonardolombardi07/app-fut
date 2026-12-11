@@ -2,7 +2,7 @@ import { GroupId, PersonId, PlayerId } from '@repo/domain'
 import { personas, type Persona } from '@repo/mocks/ids'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useParams } from '@tanstack/react-router'
-import { useMemo, useSyncExternalStore } from 'react'
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { collections } from './collections'
 import { pickedGroupId, usePickedGroupId } from './current-group'
 import { prototypeEnabled } from './prototype'
@@ -40,7 +40,7 @@ export type Viewer = {
   /** The named persona acted as, or `undefined` when logged in as a player picked by id. */
   persona: Persona | undefined
   /**
-   * Who they are in the group picked: their Player there. A person has one
+   * Who they are in the page's group (`PageGroup`), else the group picked: their Player there. A person has one
    * per group (docs/design/person-player.md), so outside that group, or in
    * none, it is the account's own id, which their first Player keeps.
    */
@@ -117,15 +117,24 @@ export function currentPlayerIdIn(groupId: string | null = pickedGroupId()): Pla
   return playerIn(currentPlayerId(), groupId)
 }
 
+/**
+ * The group a page belongs to when its address names something of a group
+ * (a pelada, a championship) rather than the group: set by that page's layout.
+ * Who the viewer is there follows it, not the group picked, which a pelada or
+ * championship opened by link leaves as it was.
+ */
+export const PageGroup = createContext<GroupId | undefined>(undefined)
+
 export function useViewer(): Viewer {
   const stored = useSyncExternalStore(subscribe, read, () =>
     prototypeEnabled ? defaultPersona : '',
   )
   const account = accountOf(stored)
-  /* The group of the page when it has one in its address, else the one picked. */
+  /* The group of the page (in its address, or of the pelada or championship it opens), else the one picked. */
   const routeGroup = useParams({ strict: false, select: (params) => params.groupId })
+  const pageGroup = useContext(PageGroup)
   const picked = usePickedGroupId()
-  const groupId = routeGroup ?? picked
+  const groupId = routeGroup ?? pageGroup ?? picked
   /*
    * Not waited for: the shell holds every page until the lists are in
    * (`useLoadGrace`), and an account of today's shape has no linked Player.

@@ -91,7 +91,8 @@ function SeriesView({ series }: { series: Series }) {
   const groups = useGroups()
   const memberships = useMemberships(series.groupId ?? GroupId.parse('none'))
   const manages = memberships.some(
-    (row) => row.playerId === viewer.playerId && row.role === 'admin',
+    /* The league's group decides, whatever group the viewer has picked. */
+    (row) => row.playerId === viewer.playerInGroup(series.groupId) && row.role === 'admin',
   )
   const latest = seasons[0]
   const proposal = latest ? nextSeason(series, latest.divisions) : undefined
