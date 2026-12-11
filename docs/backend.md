@@ -426,9 +426,20 @@ person) and `createVenue` and `requestBooking` (a venue).
 - Within one instance, the cache is guarded only while it catches up and while a handler runs
   (synchronous), not while waiting for locks or writing, so one instance runs writes to two
   groups at once. Catching up applies a row only if its `version` is newer than the one held.
-- **One order: a connection, then the guard.** Every path (writes, reads, the sync, the move)
-  opens its transaction first and only then waits for the cache's guard; the other order hung
-  an instance for good once every connection was held by a write waiting for the guard. A wait
+- **Reads share catch-ups** (C25.9). A page sends its lists at once (27 for the players
+  screen); each used to open a transaction and take the guard in turn, so they queued on the
+  pool of five connections and then on the guard. Now a read joins the instance's next catch-up
+  if it has not asked for the head yet, or starts it: however many reads arrive together, they
+  cost one or two catch-ups, a connection each, and then run their (synchronous) answer under
+  the guard without a connection. A read never joins a catch-up that asked before it arrived,
+  so it sees every write committed before it came, on any instance. The round's statements
+  count into the request that started it; the others log the wait as `cacheWaitMs`. A read
+  answers only from a cache whose last change was a finished catch-up: if the sync, the move
+  or a failed catch-up dropped or tore it in between, the read catches up again.
+- **One order: a connection, then the guard.** Every path that reads the database (writes,
+  catch-ups, the sync, the move) opens its transaction first and only then waits for the cache's
+  guard; the other order hung an instance for good once every connection was held by a write
+  waiting for the guard. What holds the guard without a connection asks for none. A wait
   for the guard over 15 s (`STORE_GUARD_TIMEOUT_MS`) fails the request with 503 `unavailable`
   and `store.guardTimeout` logged, instead of hanging every later request.
 - **Long work does not count against that wait.** Loading every table (a cold instance), the
