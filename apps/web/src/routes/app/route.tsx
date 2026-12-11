@@ -15,6 +15,7 @@ import { watchPageKeys } from './-shared/page-scroll'
 import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
+import { UploadsIndicator } from './-route/uploads-indicator'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
@@ -115,6 +116,8 @@ function Shell() {
             </Suspense>
           </div>
         </PeekHost>
+        {/* Files still on their way, on whichever screen the person went to meanwhile. */}
+        <UploadsIndicator />
       </div>
     </>
   )

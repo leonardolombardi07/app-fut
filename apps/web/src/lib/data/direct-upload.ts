@@ -10,9 +10,13 @@ import { type SendDirect } from '@repo/api-client'
 const timeoutMs = 30 * 60 * 1000
 
 export function sendDirect(
-  ...[direct, bytes, progress]: Parameters<SendDirect>
+  ...[direct, bytes, progress, signal]: Parameters<SendDirect>
 ): ReturnType<SendDirect> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Cancelled', 'AbortError'))
+      return
+    }
     const request = new XMLHttpRequest()
     request.open(direct.method, direct.url)
     request.timeout = timeoutMs
@@ -33,6 +37,16 @@ export function sendDirect(
     request.addEventListener('timeout', () => {
       reject(new Error('The upload took too long'))
     })
+    request.addEventListener('abort', () => {
+      reject(new DOMException('Cancelled', 'AbortError'))
+    })
+    signal?.addEventListener(
+      'abort',
+      () => {
+        request.abort()
+      },
+      { once: true },
+    )
     request.send(bytes)
   })
 }

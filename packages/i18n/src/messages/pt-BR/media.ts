@@ -43,8 +43,6 @@ export const media = {
   'media.upload.preparing': 'Preparando os arquivos…',
   'media.upload.publish':
     '{count, plural, =0 {Publicar} one {Publicar # arquivo} other {Publicar # arquivos}}',
-  'media.upload.progress': 'Enviando {done} de {total}…',
-  'media.upload.progressSent': 'Enviando {done} de {total}: {sent, number, percent}…',
   'media.problem':
     '{problem, select, type {Esse arquivo não é foto nem vídeo.} size {Arquivo grande demais.} unplayable {Este aparelho não consegue abrir esse vídeo. Tente exportar em MP4 (H.264).} long {Vídeo com mais de 10 minutos.} other {Não deu para preparar esse arquivo.}}',
 

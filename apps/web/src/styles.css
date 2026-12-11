@@ -379,6 +379,14 @@
   }
 }
 
+/* One row higher on phones: clear of a page's own floating button (44px) above the navigation. */
+@utility bottom-over-actions {
+  bottom: calc(var(--nav-bar) + 0.75rem + 2.75rem + 0.5rem);
+  @media (width >= 48rem) {
+    bottom: 1rem;
+  }
+}
+
 /*
  * Beside a board: never taller than what is in sight under a hub's header and
  * toolbar. Generous on purpose: the header's height is not known here, and a

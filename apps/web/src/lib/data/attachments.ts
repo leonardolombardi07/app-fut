@@ -1,10 +1,10 @@
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { AttachmentId, AttachmentType, maxAttachmentBytes, type GroupId } from '@repo/domain'
-import { api, ensureBackend } from './backend'
+import { api } from './backend'
 import { newId } from './clock'
 import { collections, refresh } from './collections'
 import { useReady } from './ready'
-import { reportFailure } from './errors'
+import { uploadNow } from './upload-queue'
 import { inOrder } from './write-queue'
 
 /*
@@ -57,17 +57,22 @@ export async function uploadAttachment(
   if (ready.bytes.size > maxAttachmentBytes) return { problem: 'size' }
   const id = AttachmentId.parse(newId())
   const name = file.name.trim().slice(-120) || id
-  try {
-    await inOrder(async () => {
-      await ensureBackend()
-      await api.upload({ id, groupId, name, contentType: ready.contentType, bytes: ready.bytes })
-    })
-    await refresh(['attachments'])
-    return { id }
-  } catch (error) {
-    reportFailure(error)
-    return { problem: 'failed' }
-  }
+  /* After the commands made before it, outside the write queue: a wait for the limit holds up no edit. */
+  await inOrder(() => Promise.resolve())
+  const stored = await uploadNow({
+    declared: {
+      kind: 'file',
+      id,
+      groupId,
+      name,
+      contentType: ready.contentType,
+      size: ready.bytes.size,
+    },
+    bytes: ready.bytes,
+  })
+  if (!stored) return { problem: 'failed' }
+  await refresh(['attachments']).catch(() => undefined)
+  return { id }
 }
 
 export function attachmentUrl(id: AttachmentId): string {

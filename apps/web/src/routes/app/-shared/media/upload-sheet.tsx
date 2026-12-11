@@ -18,14 +18,15 @@ import { IconButton } from '@/components/ui/icon-button'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import {
-  addMedia,
   mediaAccept,
   prepareMedia,
-  uploadMedia,
+  publishMedia,
+  useUploadBatch,
   type MediaProblem,
   type PreparedMedia,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { UploadActions, UploadOverview, UploadTiles } from '../uploads/upload-tiles'
 import { clockOf, taggable, type MediaScope } from './scope'
 import { LinePicker, MinuteField, PeoplePicker } from './pickers'
 
@@ -36,13 +37,17 @@ type Item = {
     | { kind: 'preparing' }
     | { kind: 'ready'; prepared: PreparedMedia; preview: string }
     | { kind: 'problem'; problem: MediaProblem }
-    | { kind: 'sending'; prepared: PreparedMedia; preview: string }
 }
 
 const noMatch = 'none'
 const noLines: readonly MatchEventId[] = []
 
-/** Each file is read on the device first, so a video this browser cannot play is refused before anything is sent. */
+/**
+ * Each file is read on the device first, so a video this browser cannot play
+ * is refused before anything is sent. Publishing hands the files to the
+ * upload queue: the sheet then shows each one's way, and may be closed while
+ * they go on.
+ */
 export function UploadSheet({
   open,
   onOpenChange,
@@ -69,8 +74,9 @@ export function UploadSheet({
   const [people, setPeople] = useState<readonly PlayerId[]>([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  /* `sent` is how much of the file being sent has gone, where the upload can tell. */
-  const [progress, setProgress] = useState<{ done: number; total: number; sent?: number }>()
+  /* What was published: the queue's batch, and each file's media id. */
+  const [batch, setBatch] = useState<{ batchId: string; mediaIds: readonly MediaId[] }>()
+  const sent = useUploadBatch(batch?.batchId)
   const picker = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const sequence = useRef(0)
@@ -137,86 +143,55 @@ export function UploadSheet({
     setTitle('')
     setDescription('')
     setMatch(matchId ?? noMatch)
-    setProgress(undefined)
+    setBatch(undefined)
   }
+
+  /* Once every file went or was taken out, the sheet closes on what was published. */
+  const ended = batch === undefined ? undefined : sent.sent
+  useEffect(() => {
+    if (batch === undefined || ended === undefined) return
+    const added = batch.mediaIds.filter((id) => ended.includes(id))
+    onOpenChange(false)
+    reset()
+    if (added.length > 0) onPublished?.(added)
+  }, [ended])
 
   const chosen = scope.matches.find((row) => row.id === match)
   const ready = items.filter((item) => item.state.kind === 'ready')
   const preparing = items.some((item) => item.state.kind === 'preparing')
-  const busy = progress !== undefined
   const titleValue = MediaTitle.safeParse(title)
   const descriptionValue = Markdown.safeParse(description)
 
-  async function publish() {
-    const queue = items.flatMap((item) =>
-      item.state.kind === 'ready' ? [{ item, ...item.state }] : [],
+  function publish() {
+    const picked = items.flatMap((item) =>
+      item.state.kind === 'ready'
+        ? [{ name: item.name, preview: item.state.preview, prepared: item.state.prepared }]
+        : [],
     )
-    if (queue.length === 0) return
-    setProgress({ done: 0, total: queue.length })
-    const added: MediaId[] = []
-    for (const [index, entry] of queue.entries()) {
-      setItems((current) =>
-        current.map((item) =>
-          item.key === entry.item.key
-            ? {
-                ...item,
-                state: { kind: 'sending', prepared: entry.prepared, preview: entry.preview },
-              }
-            : item,
-        ),
-      )
-      const source = await uploadMedia(
-        { kind: 'group', groupId: scope.groupId },
-        entry.prepared,
-        (sent) => {
-          setProgress((current) => (current === undefined ? current : { ...current, sent }))
-        },
-      )
-      const mediaId =
-        source === undefined
-          ? undefined
-          : await addMedia({
-              context: scope.context,
-              source,
-              ...(titleValue.success ? { title: titleValue.data } : {}),
-              ...(descriptionValue.success ? { description: descriptionValue.data } : {}),
-              ...(chosen === undefined
-                ? {}
-                : {
-                    match: {
-                      matchId: chosen.id,
-                      ...(minute === undefined ? {} : { minute }),
-                      lines: chosen.lines
-                        .filter((line) => lines.includes(line.id))
-                        .map((line) => ({ eventId: line.id })),
-                    },
-                  }),
-              players: people,
-            })
-      if (mediaId === undefined) {
-        /* Kept, so it can be sent again; the shell already said what went wrong. */
-        setItems((current) =>
-          current.map((item) =>
-            item.key === entry.item.key
-              ? {
-                  ...item,
-                  state: { kind: 'ready', prepared: entry.prepared, preview: entry.preview },
-                }
-              : item,
-          ),
-        )
-        continue
-      }
-      added.push(mediaId)
-      setItems((current) => current.filter((item) => item.key !== entry.item.key))
-      setProgress({ done: index + 1, total: queue.length })
-    }
-    setProgress(undefined)
-    if (added.length === queue.length) {
-      onOpenChange(false)
-      reset()
-    }
-    if (added.length > 0) onPublished?.(added)
+    if (picked.length === 0) return
+    /* The queue lets the previews go with its items. */
+    for (const file of picked) previews.current.delete(file.preview)
+    setItems([])
+    const { batchId, mediaIds } = publishMedia({
+      groupId: scope.groupId,
+      context: scope.context,
+      ...(titleValue.success ? { title: titleValue.data } : {}),
+      ...(descriptionValue.success ? { description: descriptionValue.data } : {}),
+      ...(chosen === undefined
+        ? {}
+        : {
+            match: {
+              matchId: chosen.id,
+              ...(minute === undefined ? {} : { minute }),
+              lines: chosen.lines
+                .filter((line) => lines.includes(line.id))
+                .map((line) => ({ eventId: line.id })),
+            },
+          }),
+      players: people,
+      files: picked,
+    })
+    setBatch({ batchId, mediaIds })
   }
 
   const pool = taggable(scope, chosen, people)
@@ -225,18 +200,21 @@ export function UploadSheet({
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (busy) return
+        /* Closed while the files go: the queue keeps them, and the shell shows them. */
         onOpenChange(next)
         if (!next) reset()
       }}
-      title={intl.formatMessage({ id: 'media.upload.title' })}
+      title={intl.formatMessage({
+        id: batch === undefined ? 'media.upload.title' : 'uploads.title',
+      })}
       help={intl.formatMessage({ id: 'media.upload.description' })}
       size="wide"
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="media-upload"
     >
+      {batch === undefined ? null : <UploadTiles items={sent.items} />}
       <div
-        className="flex flex-col gap-5"
+        className={cn('flex flex-col gap-5', batch !== undefined && 'hidden')}
         onDragOver={(event) => {
           event.preventDefault()
         }}
@@ -276,10 +254,9 @@ export function UploadSheet({
           data-testid="media-upload-items"
         >
           {items.map((item) => (
-            <UploadTile
+            <PickedTile
               key={item.key}
               item={item}
-              disabled={busy}
               onRemove={() => {
                 setItems((current) => current.filter((row) => row.key !== item.key))
               }}
@@ -288,7 +265,6 @@ export function UploadSheet({
           <li>
             <button
               type="button"
-              disabled={busy}
               onClick={() => picker.current?.click()}
               data-testid="media-pick"
               className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border p-2 text-center text-sm font-semibold text-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action disabled:opacity-50"
@@ -303,7 +279,6 @@ export function UploadSheet({
           <li className="pointer-fine:hidden">
             <button
               type="button"
-              disabled={busy}
               onClick={() => camera.current?.click()}
               className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border p-2 text-center text-sm font-semibold text-text-muted hover:bg-surface-muted disabled:opacity-50"
             >
@@ -378,59 +353,46 @@ export function UploadSheet({
         </div>
       </div>
       <SheetFooter>
-        <p
-          role="status"
-          className={cn('text-sm text-text-muted', progress === undefined && 'sr-only')}
-        >
-          {progress === undefined ? null : progress.sent === undefined ? (
+        {batch === undefined ? (
+          <Button
+            fullWidth
+            disabled={ready.length === 0 || preparing}
+            onClick={publish}
+            data-testid="media-publish"
+          >
             <FormattedMessage
-              id="media.upload.progress"
-              values={{ done: progress.done + 1, total: progress.total }}
+              id={preparing ? 'media.upload.preparing' : 'media.upload.publish'}
+              values={{ count: ready.length }}
             />
-          ) : (
-            <FormattedMessage
-              id="media.upload.progressSent"
-              values={{ done: progress.done + 1, total: progress.total, sent: progress.sent }}
+          </Button>
+        ) : (
+          <>
+            <UploadOverview items={sent.items} />
+            <UploadActions
+              items={sent.items}
+              batchId={batch.batchId}
+              onKeepGoing={() => {
+                onOpenChange(false)
+                reset()
+              }}
             />
-          )}
-        </p>
-        <Button
-          fullWidth
-          pending={busy}
-          disabled={ready.length === 0 || preparing}
-          onClick={() => {
-            void publish()
-          }}
-          data-testid="media-publish"
-        >
-          <FormattedMessage
-            id={preparing ? 'media.upload.preparing' : 'media.upload.publish'}
-            values={{ count: ready.length }}
-          />
-        </Button>
+          </>
+        )}
       </SheetFooter>
     </Sheet>
   )
 }
 
-function UploadTile({
-  item,
-  disabled,
-  onRemove,
-}: {
-  item: Item
-  disabled: boolean
-  onRemove: () => void
-}) {
+/** A file picked and read, before it is published. */
+function PickedTile({ item, onRemove }: { item: Item; onRemove: () => void }) {
   const intl = useIntl()
   const { state } = item
-  const preview = state.kind === 'ready' || state.kind === 'sending' ? state : undefined
+  const preview = state.kind === 'ready' ? state : undefined
   return (
     <li
       className={cn(
         'relative isolate flex aspect-video flex-col justify-end overflow-hidden rounded-xl border border-border bg-surface-muted',
         state.kind === 'problem' && 'border-danger',
-        state.kind === 'sending' && 'animate-pulse',
       )}
       data-testid="media-upload-item"
     >
@@ -458,15 +420,13 @@ function UploadTile({
         </p>
       ) : null}
       <span className="sr-only">{item.name}</span>
-      {disabled ? null : (
-        <IconButton
-          label={intl.formatMessage({ id: 'media.upload.remove' }, { name: item.name })}
-          onClick={onRemove}
-          className="absolute top-1 right-1 size-8 bg-stage/70 text-on-stage hover:bg-stage"
-        >
-          <X aria-hidden="true" className="size-4" />
-        </IconButton>
-      )}
+      <IconButton
+        label={intl.formatMessage({ id: 'media.upload.remove' }, { name: item.name })}
+        onClick={onRemove}
+        className="absolute top-1 right-1 size-8 bg-stage/70 text-on-stage hover:bg-stage"
+      >
+        <X aria-hidden="true" className="size-4" />
+      </IconButton>
     </li>
   )
 }
