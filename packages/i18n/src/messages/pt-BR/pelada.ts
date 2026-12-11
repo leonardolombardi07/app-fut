@@ -494,6 +494,11 @@ export const pelada = {
   'participants.remove': 'Tirar {name} da lista',
   'participants.put': 'Pôr {name} na lista',
   'participants.full': 'Lista cheia: quem entrar agora fica na espera.',
+  'participants.spots.limit': 'Limite de {capacity} vagas',
+  'participants.spots.one': '1 vaga',
+  'participants.spots.one.label': 'Abrir mais 1 vaga',
+  'participants.spots.all':
+    '{count, plural, one {Abrir # vaga para quem espera} other {Abrir # vagas para quem espera}}',
   'participants.open':
     '{count, plural, =0 {Lista de participantes, ninguém confirmado} one {Lista de participantes, # confirmado} other {Lista de participantes, # confirmados}}',
   'session.times.title': 'Datas da pelada',

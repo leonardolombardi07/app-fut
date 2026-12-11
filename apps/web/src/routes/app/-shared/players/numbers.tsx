@@ -254,7 +254,7 @@ export function Numbers({
           { id: oneDay ? 'stats.dayGames.capNote' : 'stats.games.capNote' },
           { count: cap },
         )
-  const boards = useBoards(listed, players, minGames, capNote, sample)
+  const boards = useBoards(listed, players, minGames, capNote, sample, place.scope)
   /*
    * Every statistic's ranking, worked out once per scope, period and minimum
    * and read by the leaders, an opened ranking and Voce's places alike.

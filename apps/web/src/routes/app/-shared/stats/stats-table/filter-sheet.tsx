@@ -8,10 +8,9 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Choices, standingTitle } from '../../skill/attribute-table/filter-sheet'
-import { metrics, type MetricId } from '../metrics'
+import { metricFamiliesFor, metrics, type MetricId } from '../metrics'
+import { useMetricScope } from '../metric-scope'
 import {
-  metricGroupIds,
-  metricGroups,
   metricOf,
   noFilters,
   toggled,
@@ -63,6 +62,7 @@ function FilterSheetContent({
   newRange: (id: MetricId) => MetricRange
 }) {
   const intl = useIntl()
+  const scope = useMetricScope()
   const end = useRef<HTMLFieldSetElement>(null)
   /** Bumped on each pick: the new range lands above the picker, so the sheet follows it down. */
   const [picks, setPicks] = useState(0)
@@ -219,8 +219,8 @@ function FilterSheetContent({
             value={undefined}
             placeholder={intl.formatMessage({ id: 'stats.table.ranges.pick' })}
             data-testid="stats-range-add"
-            options={metricGroupIds.flatMap((group) =>
-              metricGroups[group]
+            options={metricFamiliesFor('table', scope).flatMap(({ group, ids }) =>
+              ids
                 .filter((id) => !filters.ranges.has(id))
                 .map((id) => ({
                   value: id,

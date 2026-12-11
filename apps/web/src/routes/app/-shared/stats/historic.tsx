@@ -17,6 +17,7 @@ import {
   type CardFact,
   type CardOrigin,
 } from './highlight-card'
+import { useMetricScope } from './metric-scope'
 import { startOf } from './occasion'
 import { labelText, sideName } from '@/lib/team-label'
 
@@ -61,7 +62,17 @@ export function Historic({
   const intl = useIntl()
   const format = useFormat()
   const { records } = stats
+  /*
+   * Inside one pelada or championship a link to where the game was leads back
+   * here, and on one pelada its date is the day's own.
+   */
+  const scope = useMetricScope()
+  const oneDay = scope === 'session'
+  function at(occasion: Occasion): { occasion?: Occasion } {
+    return scope === 'group' ? { occasion } : {}
+  }
   function when(occasion: Occasion): string {
+    if (oneDay) return ''
     const startsAt = startOf(stats.days, occasion)
     return startsAt === undefined ? '' : format.date(startsAt)
   }
@@ -89,7 +100,7 @@ export function Historic({
         when(comeback.occasion),
       ),
       tied: 0,
-      occasion: comeback.occasion,
+      ...at(comeback.occasion),
     })
   }
   const thrashing = records.biggestWin
@@ -105,7 +116,7 @@ export function Historic({
         when(thrashing.occasion),
       ),
       tied: 0,
-      occasion: thrashing.occasion,
+      ...at(thrashing.occasion),
     })
   }
   const goals = records.mostGoalsMatch
@@ -121,7 +132,7 @@ export function Historic({
         when(goals.occasion),
       ),
       tied: 0,
-      occasion: goals.occasion,
+      ...at(goals.occasion),
     })
   }
   const stay = records.longestStay
@@ -136,7 +147,7 @@ export function Historic({
         when({ kind: 'session', sessionId: stay.sessionId }),
       ),
       tied: 0,
-      occasion: { kind: 'session', sessionId: stay.sessionId },
+      ...at({ kind: 'session', sessionId: stay.sessionId }),
     })
   }
   const show = records.bestMatch
@@ -156,7 +167,7 @@ export function Historic({
         when(show.occasion),
       ),
       tied: 0,
-      occasion: show.occasion,
+      ...at(show.occasion),
     })
   }
 
