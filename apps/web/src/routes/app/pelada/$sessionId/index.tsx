@@ -1,10 +1,4 @@
-import {
-  ledgerAccess,
-  type Group,
-  type PlayerId,
-  type Roster,
-  type Session,
-} from '@repo/domain'
+import { ledgerAccess, type Group, type PlayerId, type Roster, type Session } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -309,7 +303,12 @@ function SessionDetail({ session }: { session: Session }) {
  * profile, who may review whom): only a day ahead or a finished one shows
  * them, so a day being played never derives it.
  */
-function DayAnswerPanel(props: { session: Session; group: Group; roster: Roster; viewerId: PlayerId }) {
+function DayAnswerPanel(props: {
+  session: Session
+  group: Group
+  roster: Roster
+  viewerId: PlayerId
+}) {
   const insights = useGroupInsights(props.session.groupId)
   return <AnswerPanel {...props} insights={insights} />
 }
