@@ -1,4 +1,13 @@
 import {
+  chargedPeriods,
+  calendarDay,
+  ledgerEntriesIn,
+  ledgerSeenBy,
+  pairwiseDebts,
+  positions,
+  type LedgerAccess,
+  type LedgerEntry,
+  type LedgerView,
   groupFormOf,
   agreedPrice,
   balances,
@@ -250,6 +259,47 @@ function personOf(players: ReadonlyMap<string, Player>, playerId: string): Perso
  * The group, for someone in it. One answer for "does not exist" and "not
  * yours": a query never confirms a group to someone outside it.
  */
+/** `groupMoney`'s `view`: the caixa's cut (`ledgerEntriesIn`), as the asker may see it. */
+function moneyInView(
+  ledger: readonly LedgerEntry[],
+  view: LedgerView,
+  zone: string,
+  me: PlayerId,
+  access: LedgerAccess,
+) {
+  function dayOf(instant: string): string {
+    return calendarDay(Date.parse(instant), zone)
+  }
+  const inView = ledgerEntriesIn(ledger, view, dayOf)
+  const seen = inView.filter(ledgerSeenBy(me, access))
+  const everything = access.sees === 'everything'
+  const person = view.person
+  /* A person's view is their place in the whole caixa, as the caixa shows a person. */
+  const whole = person === undefined ? inView : effectiveEntries(ledger)
+  const owed = balances(whole)
+  function shown(party: string): boolean {
+    return everything || party === me
+  }
+  const debts = pairwiseDebts(whole).filter(
+    (debt) =>
+      (person === undefined || debt.from === person || debt.to === person) &&
+      (everything || debt.from === me || debt.to === me),
+  )
+  return {
+    entries: seen.length,
+    spent: seen.reduce((sum, entry) => (entry.kind === 'expense' ? sum + entry.amount : sum), 0),
+    positions: [...positions(inView)]
+      .filter(([party]) => shown(party))
+      .map(([party, amount]) => ({ party, amount }))
+      .sort((a, b) => (a.party < b.party ? -1 : a.party > b.party ? 1 : 0)),
+    balances: [...owed]
+      .filter(([playerId]) => (person === undefined || playerId === person) && shown(playerId))
+      .map(([playerId, balance]) => ({ playerId, balance }))
+      .sort((a, b) => (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0)),
+    pairwiseDebts: debts.map((debt) => ({ from: debt.from, to: debt.to, amount: debt.amount })),
+  }
+}
+
 function groupFor(ctx: Context, groupId: string): { group: Group; standing: Standing } {
   const actor = signedIn(ctx)
   const group = ctx.rows('groups').find((row) => row.id === groupId)
@@ -967,10 +1017,24 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ]
         : [],
     )
+    const me = playerIn(ctx.db, group.id, actor)
     return {
       groupId: group.id,
       sees: access.sees,
-      myBalance: owed.get(playerIn(ctx.db, group.id, actor)) ?? 0,
+      ...(input.month === undefined || !access.manage
+        ? {}
+        : {
+            monthlyDue:
+              group.monthlyFee > 0 &&
+              ctx
+                .rows('memberships')
+                .some((row) => row.groupId === group.id && billingOf(row) === 'monthly') &&
+              !chargedPeriods(entries).has(input.month),
+          }),
+      ...(input.view === undefined
+        ? {}
+        : { inView: moneyInView(entries, input.view, input.zone, me, access) }),
+      myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
         ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }
         : {}),

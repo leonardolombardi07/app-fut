@@ -1,5 +1,5 @@
 import {
-  involves,
+  ledgerSeenBy,
   mayAmend,
   type ChargeEntry,
   type ChargeReason,
@@ -91,12 +91,9 @@ function batchKey(entry: ChargeEntry): string {
   return `single:${entry.id}`
 }
 
+/** What one person may see of the caixa: the domain's rule (`ledgerSeenBy`). */
 export function visibleTo(viewer: PlayerId, access: LedgerAccess): (entry: LedgerEntry) => boolean {
-  const all = access.sees === 'everything'
-  return function visible(entry) {
-    if (all || involves(entry, viewer)) return true
-    return access.sees === 'spending' && entry.kind === 'expense' && involves(entry, 'pot')
-  }
+  return ledgerSeenBy(viewer, access)
 }
 
 /**
