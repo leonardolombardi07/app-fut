@@ -17,7 +17,7 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
 } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { use, useEffect, useMemo } from 'react'
 import { useViewer } from './persona'
 import { type HistoryPage } from '@repo/api-client'
 
@@ -157,6 +157,49 @@ export function useNamedQueries<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
+}
+
+/** The first answer of each key, settled either way: what a read that must not throw waits for. */
+const firstAnswers = new Map<string, Promise<void>>()
+
+/**
+ * An answer the shell stands on, which must never take the page down: it
+ * waits for the first answer as a list read waits for its rows, then keeps
+ * the last answer while it asks again. When there is none (the first ask
+ * failed), it is `undefined`, and the caller draws what it can without it
+ * while the question is asked again.
+ */
+export function useNamedQueryKept<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name>,
+): QueryResult<Name> | undefined {
+  const viewer = useViewer().playerId
+  const queryKey = keyOf(name, viewer, input)
+  const query = useQuery(
+    {
+      queryKey,
+      queryFn: () => ask(name, input),
+      placeholderData: keepPreviousData,
+      /* With nothing to show, ask again now and then rather than only on focus. */
+      refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
+    },
+    namedQueryClient,
+  )
+  if (query.data === undefined && query.isPending) {
+    const id = JSON.stringify(queryKey)
+    let first = firstAnswers.get(id)
+    if (first === undefined) {
+      first = namedQueryClient
+        .query({ queryKey, queryFn: () => ask(name, input) })
+        .then(
+          () => undefined,
+          () => undefined,
+        )
+      firstAnswers.set(id, first)
+    }
+    use(first)
+  }
+  return query.data
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */

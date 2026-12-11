@@ -82,3 +82,4 @@ export {
   updateCompetition,
 } from './competition-commands'
 export { useGroupForm, type GroupForm } from './group-form'
+export { useNamedQueryKept } from './named-queries'
