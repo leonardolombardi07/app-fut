@@ -1,5 +1,10 @@
 import { type Poll } from './community'
-import { type StatsCompetition } from './group-stats'
+import {
+  occasionKey,
+  type OccasionKey,
+  type PlayerStats,
+  type StatsCompetition,
+} from './group-stats'
 import {
   AttendanceId,
   Instant,
@@ -13,6 +18,7 @@ import {
 import { type Lineup } from './lineup'
 import { cardColours, type Match, type MatchEvent, type MatchSide, type Side } from './match'
 import { Centavos } from './money'
+import { playerHistory, type PlayerHistoryDay } from './player-history'
 import { type QueryResult, type ServedMatch } from './queries'
 import { type Attendance, type Session, type SessionTally } from './session'
 
@@ -126,8 +132,14 @@ function timesOf(served: ServedMatch) {
   }
 }
 
-/** The served days as the asker's own rows, ready to join a career's input. */
-export function careerOutsideInput(answer: CareerOutside, playerId: PlayerId): CareerOutsideInput {
+/**
+ * The served days as the asker's own rows, ready to join a career's input:
+ * `careerOutside`'s, or `career`'s, which serves its days the same way.
+ */
+export function careerOutsideInput(
+  answer: Pick<CareerOutside, 'peladas' | 'championships'>,
+  playerId: PlayerId,
+): CareerOutsideInput {
   const input: CareerOutsideInput = {
     sessions: [],
     competitions: [],
@@ -235,4 +247,46 @@ export function careerOutsideInput(answer: CareerOutside, playerId: PlayerId): C
     }
   }
   return input
+}
+
+/** What a career's days say of each day as a whole, beyond the asker's own games. */
+type CareerDays = Pick<QueryResult<'career'>, 'peladas' | 'championships'>
+
+/**
+ * The asker's days of a served career, game by game (`playerHistory` over
+ * `careerOutsideInput`), with what only the whole day knows put back from the
+ * answer: how many games it had in all ("3 of 9") and, for a championship's
+ * day, when its first game began. An answer without them leaves the days as
+ * the asker's own games make them.
+ */
+export function careerHistory(
+  answer: CareerDays,
+  input: Parameters<typeof playerHistory>[0],
+  row: PlayerStats | undefined,
+): PlayerHistoryDay[] {
+  const whole = new Map<OccasionKey, { startsAt?: string | null; dayMatches: number }>()
+  for (const day of answer.peladas) {
+    if (day.dayMatches !== undefined) {
+      whole.set(occasionKey({ kind: 'session', sessionId: day.sessionId }), {
+        dayMatches: day.dayMatches,
+      })
+    }
+  }
+  for (const entry of answer.championships) {
+    for (const day of entry.days ?? []) {
+      whole.set(
+        occasionKey({ kind: 'competition', competitionId: entry.competitionId, day: day.day }),
+        { startsAt: day.startsAt, dayMatches: day.dayMatches },
+      )
+    }
+  }
+  return playerHistory(input, row).map((day) => {
+    const known = whole.get(day.key)
+    if (known === undefined) return day
+    return {
+      ...day,
+      dayMatches: known.dayMatches,
+      ...(known.startsAt === undefined ? {} : { startsAt: known.startsAt }),
+    }
+  })
 }
