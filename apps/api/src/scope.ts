@@ -3,6 +3,7 @@ import {
   personAsRead,
   playerAsRead,
   readerFrom,
+  readsCardPhoto,
   resourceNames,
   seesRow,
   shownPhoto,
@@ -87,8 +88,18 @@ function idsIn(value: unknown, into: Set<string>): void {
 /** The resources whose rows name people and groups without being them. */
 function naming(resource: ResourceName): boolean {
   return (
-    resource !== 'players' && resource !== 'people' && resource !== 'groups' && resource !== 'photos'
+    resource !== 'players' &&
+    resource !== 'people' &&
+    resource !== 'groups' &&
+    resource !== 'photos'
   )
+}
+
+/** The photo a Player shows: a linked Player shows its Person's (`shownView`), as the list does. */
+function shownPhotoOfIn(db: Db, playerId: string, at: Instant): string | undefined {
+  const player = db.get('players', playerId)
+  const shown = db.get('people', player?.personId ?? playerId) ?? player
+  return shown === undefined ? undefined : shownPhoto(shown, at)
 }
 
 /**
@@ -120,12 +131,7 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
     return {
       scope: scopeOf(db, resource, row),
       named: namedIds,
-      /* A linked Player shows its Person's photo (`shownView`), as the list does. */
-      shownPhotoOf: (playerId) => {
-        const player = db.get('players', playerId)
-        const shown = db.get('people', player?.personId ?? playerId) ?? player
-        return shown === undefined ? undefined : shownPhoto(shown, at)
-      },
+      shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
     }
   }
@@ -186,5 +192,7 @@ export function mayReadFile(
   const resource = fileRows[kind]
   const row = db.get(resource, id)
   if (row === undefined) return false
-  return visibleTo(reader, db, resource, [row], at).length === 1
+  if (visibleTo(reader, db, resource, [row], at).length === 1) return true
+  /* A card's face is anyone's who is signed in (rule 4), one file at a time. */
+  return kind === 'photos' && readsCardPhoto(row, (playerId) => shownPhotoOfIn(db, playerId, at))
 }
