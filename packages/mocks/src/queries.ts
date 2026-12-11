@@ -2565,6 +2565,7 @@ function servedCareer(
         crowns: won(session.id, 'bestPlayer'),
         bestGoals: won(session.id, 'bestGoal'),
         matches: served,
+        dayMatches: day.dayMatches,
       })
       continue
     }
@@ -2576,8 +2577,16 @@ function servedCareer(
       name: competition.name,
       timeZone: competition.timeZone,
       matches: [],
+      days: [],
     }
     championships.set(competition.id, entry)
+    if (day.occasion.kind === 'competition') {
+      entry.days?.push({
+        day: day.occasion.day,
+        startsAt: day.startsAt === null ? null : Instant.parse(day.startsAt),
+        dayMatches: day.dayMatches,
+      })
+    }
     for (const match of served) {
       const context = day.matches.find((line) => line.match.id === match.matchId)?.match.context
       if (context?.kind !== 'competition') continue

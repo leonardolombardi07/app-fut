@@ -1,4 +1,4 @@
-import { playerHistory, pointsRate, type PlayerId } from '@repo/domain'
+import { pointsRate, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
@@ -48,7 +48,7 @@ export function Numbers({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const { row, input, closed } = useCareer(viewerId, everything, undefined)
+  const { row, history, closed } = useCareer(viewerId, everything, undefined)
   const rate = row === undefined ? null : pointsRate(row)
   const openSide = useOpenSide()
 
@@ -65,7 +65,7 @@ export function Numbers({
         openSide(`${testId}-${key}`, (close) => (
           <GamesPanel
             title={label}
-            days={playerHistory(input, row)}
+            days={history}
             closed={closed}
             filter={filter}
             onClose={close}

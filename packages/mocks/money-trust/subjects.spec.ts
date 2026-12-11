@@ -754,6 +754,29 @@ describe('named queries by subject', () => {
     expect(known.body).toEqual(nobody.body)
   })
 
+  it("counts a career day's games in all, and names nobody else who played them", async () => {
+    const world = played()
+    const answer = await bySubject(world, 'member', 'career', null, {})
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    const career = answer.body.result as {
+      peladas: { sessionId: string; dayMatches?: number }[]
+    }
+    const tonight = career.peladas.find((day) => day.sessionId === ids.live)
+    const finished = world.db
+      .rows('matches')
+      .filter(
+        (match) =>
+          match.status === 'finished' &&
+          match.context.kind === 'session' &&
+          match.context.sessionId === ids.live,
+      ).length
+    expect(tonight?.dayMatches).toBe(finished)
+    /* A count of the day, never who else was there. */
+    for (const other of [people.admin, people.monthly, people.dropIn, people.guest]) {
+      expect(JSON.stringify(career)).not.toContain(other)
+    }
+  })
+
   it("moves no held history answer while a finished day's poll takes votes", async () => {
     const world = harness({ subjects: true, folded: true })
     world.ok(
