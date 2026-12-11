@@ -79,7 +79,6 @@ function Clock({ group, editable }: { group: Group; editable: boolean }) {
         <Combobox
           label={label}
           help={help}
-          required
           value={zone}
           options={zoneOptions(zone)}
           data-testid="about-time-zone-field"
