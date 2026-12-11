@@ -66,9 +66,16 @@ function canonical(value: unknown): unknown {
   )
 }
 
-/** The parsed input as it goes in a tag: two inputs never share one (URI-encoded, so no quote or space). */
-function inputPart(name: string, input: unknown): string {
-  return encodeURIComponent(JSON.stringify(canonical(parsedFor(name, input)?.input ?? null)))
+/**
+ * The parsed input as it goes in a tag: 128 bits of its SHA-256, so two inputs
+ * never share a tag and a long list of ids never makes a long header.
+ */
+async function inputPart(name: string, input: unknown): Promise<string> {
+  const text = JSON.stringify(canonical(parsedFor(name, input)?.input ?? null))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest).slice(0, 16)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 function revisionOf(name: string): number {
@@ -105,7 +112,7 @@ async function tagOf(
   const parts = [
     name,
     String(revisionOf(name)),
-    inputPart(name, input),
+    await inputPart(name, input),
     source.epoch,
     reader.person,
     ...versions,

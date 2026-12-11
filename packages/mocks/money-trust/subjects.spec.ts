@@ -586,6 +586,16 @@ describe("the caixa's views", () => {
     expect(owesDropIn('admin')).toBe(true)
   })
 
+  it('refuses a time zone it does not know, rather than failing on the first day it reads', () => {
+    const world = day()
+    const answer = world.query(
+      'groupMoney',
+      { groupId: ids.group, view: live, zone: 'Mars/Olympus' },
+      'admin',
+    )
+    expect(answer.status).toBe(400)
+  })
+
   it("tells who manages the caixa whether this month's fee is still to charge, nobody else", () => {
     const world = day()
     expect(viewOf(world, 'admin', { month: '2026-12' }).monthlyDue).toBe(true)
@@ -619,6 +629,12 @@ describe("the caixa's views", () => {
         expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
       }
     }
+    /* However long the input, the tag stays short: it holds a digest of it. */
+    const long = await ask('admin', {
+      view: { from: '2026-01-01', to: '2026-12-31', person: people.member, category: 'court' },
+      zone: 'America/Argentina/Buenos_Aires',
+    })
+    expect(long.etag?.length ?? 0).toBeLessThan(200)
     /* A tag held for the whole caixa never answers for a day of it. */
     const whole = await ask('admin', {})
     const held = whole.etag ?? ''
