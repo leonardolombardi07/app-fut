@@ -573,3 +573,56 @@ Nothing of stage B depends on the choice; D2 builds it.
 - Waiting commands sent in one request, so other devices' changes are not held behind a long queue (D2; the endpoint in B).
 - `wrote` carries the rows of the write, replacing section 6's "confirmed in place" from the local row.
 - Moving to rc.1.8, a release candidate under a day old at the proof.
+
+## 17. Stage D2's plan (C22.6, 2026-12-11)
+
+What stage B left on the server and the web does not use yet: subjects whole and "since" (`POST /api/v1/subjects`), `wrote` with rows on every command, the command batch (`POST /api/v1/commands`, H3), history pages, the named queries with `ETag`s, the signals port with tokens (`GET /api/v1/signals`, vendor `none` everywhere until the AWS trial). The owner decided section 16's five points on 2026-12-10 (H1 to H5): a tab that does not lead forwards its commands to the leader; only the leader runs the subject store; waiting commands go in one request; `wrote` carries rows; TanStack DB pinned at rc.1.8 exactly. And E1: a published championship has a public channel carrying only what its public page shows, live for anyone, signed out included; what is about a person (an application, a hiring) arrives on their personal channel; only the Descobrir list refreshes on focus or every 30 s.
+
+### One way in: "subject S is at version V"
+
+Everything live goes through one function on the device, `heard(subject, version, origin)`. Three things call it:
+
+| Source | When | Notes |
+|---|---|---|
+| A signal from the vendor | Another page wrote | `origin` is this page's: ignored |
+| A command's `wrote` | This page wrote | Applied in place when held at `from` (H4); an empty `wrote` asks "since" for what is on screen |
+| The poll | Every turn, at once on reconnect, on the tab coming back, on `online` | The same signals the vendor would have carried |
+
+Two things listen:
+
+- **A held subject** below `version` asks "since" (gathered: signals within 60 ms are one `POST /subjects`).
+- **A named answer** whose query reads `S` is asked again with `If-None-Match`. Which subjects a query reads is computed on the device from `queries[name].reads(input, reader)` in `@repo/domain`, the same function the API uses for the `ETag`. A `304` keeps the answer as it is: no parse, no render.
+
+**The cups head is signalled.** Today it moves with a group's championship writes but is never in `wrote`, so never signalled, and a `groupStats` or `groupFacts` answer would stay stale after a cup game. It becomes a signalled version on the group channel (not a subject: nothing holds it; `Signal.subject` accepts the head's key). Same for any later head.
+
+### The poll by subject, and its pace
+
+`GET /api/v1/changes?since=` adds `moved`: the `{ subject, version }` pairs that moved after `since`, cut by the same rule as the token's channels (the reader's groups, their person, the days they were hired for). Additive: `changed` (resource names) stays for today's client until the switch, then goes in stage E with the lists. Read from `subject_changes` by `seq` (an index on `seq`: a migration file, run by the owner only) and `subject_heads` for the heads.
+
+The pace is one rule, final, not a stopgap: **fast while no live connection is open, slow while one is.** With the vendor `none` (production today), or its socket down, the poll keeps today's pace (1.5 s signed in, 5 s a visitor) with its backoff, so the match day loses nothing while the trial waits. With a socket open, every 60 s as the fallback section 7 names. So D2 can ship before the trial, and the vendor's arrival only slows the poll down.
+
+### Building order
+
+Small first, each its own batch with `pnpm check` and a proof that needs no AWS:
+
+| # | Piece | Where | Proof | Waits on |
+|---|---|---|---|---|
+| 1 | The poll's `moved`, cut per reader; the cups head signalled | `@repo/domain` (`Signal`, the feed's wire), `@repo/mocks`, `apps/api` (`changesSince`, the write's signals), a migration file (index) | Suite: who hears which subject (the token's rule, one test per persona); PGlite: mock and API alike | Nothing |
+| 2 | The live channel: `heard`, its sources (the poll by subject; the vendor port with `none` and the prototype's `BroadcastChannel`; `wrote`), origin, gathering, the pace rule | `apps/web/src/lib/data/live.ts` (new) | The prototype in two tabs; `pnpm local` with two browsers | 1 |
+| 3 | Named answers by subject: the `ETag` kept and sent, re-asked by `reads`, `304` kept | `apps/web/src/lib/data/named-queries.ts` (C22.5's: agreed first) | The network panel: a goal re-asks nothing of `groupStats`; a cup game re-asks it; a `304` renders nothing | 2 |
+| 4 | The subject store and adapter on TanStack DB rc.1.8 (pinned, H5); readiness per subject (`useReady('day', id)`); the leader tab runs it (H2) | `apps/web/src/lib/data/subjects/` (new), a `/dev` route | The stage A proof's checks again, on the real API and the mock | The rc.1.8 bump (an install: the lockfile is shared) |
+| 5 | The outbox: optimistic transactions, the batch (H3), `wrote` applied (H4), forwarding to the leader (H1), a refusal undoing itself | same | Five taps with a refusal, two devices, a restart, two tabs | 4 |
+| 6 | Device storage per account (OPFS SQLite), cleared on sign-out and on a lost membership | same | Restore before any request; sign-out leaves nothing | 4 |
+| 7 | The public championship channel and the personal channel's deliveries (E1) | `@repo/domain` (`SignalChannel` gains `public`), `apps/api` (a signed-out token for public channels, published only with what the public page shows), the web | Suite: a public channel carries nothing a public page hides; a signed-out page hears a goal | 1 |
+| 8 | Prefetch on intent and when idle; public pages on named queries only; the production counters | the web | The counters in the logs | 4 |
+| 9 | **The switch**: every live read and write moves; `preloadAll`, `warm`, the read barrier and every whole-list hook go; AGENTS.md and docs/backend.md "Reading" rewritten | the web, docs | The row's "done when" | Everything above; the remaining queries (groupFacts, career, reviews) and C22.5's screens |
+
+The vendor adapter (AppSync's WebSocket) is built last, after the trial's first check, since that check may change how a token reaches AppSync. Until then the vendor answers `none` and the poll carries everything at today's pace.
+
+### What is shared with other sessions
+
+- C22.5 owns `named-queries.ts` (`answeredFrom`, `askAgain`) and moves screens to named answers: piece 3 changes how those answers are asked again, so it is agreed with C22.5 before it is touched; the resource-name map stays for the queries that have no `ETag` (C20.7's, the rows engine).
+- `signals.ts` in the web stays as it is until the switch; `live.ts` is new beside it.
+- The feed's contract change (piece 1) is one writer at a time.
+
+Approved by the coordinator on 2026-12-11, the pace rule included. The index on `subject_changes(seq)` is a migration file; it runs on a real database only on the owner's word.
