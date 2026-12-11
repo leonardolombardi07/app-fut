@@ -11,9 +11,11 @@ import { type Venue } from './venue'
  * for every way in: the visitor's lists and the public named queries
  * (`queries.ts`) are both made of `publicRows` and nothing else.
  *
- * A championship's id is random and long, so holding the link is the
- * permission, as with a shared document; an address is chosen to be said
- * aloud, so setting one is publishing.
+ * A group's championship is public only once its organizer publishes it,
+ * by giving it an address (`setCompetitionAddress`), not by being created:
+ * until then, and again once the address is taken away, no way in finds it,
+ * not its id nor an address it had (the owner, 2026-12-11). An open
+ * championship belongs to no group and is public from the start.
  */
 
 /** The only resources a visitor's read may bring anything from. */
@@ -36,13 +38,19 @@ export function isPublicResource(name: string): name is PublicResource {
   return (publicResources as readonly string[]).includes(name)
 }
 
+/** Whether a championship's page is public: an open one always, a group's once published. */
+export function isPublished(competition: Pick<Competition, 'groupId' | 'slug'>): boolean {
+  return competition.groupId === undefined || competition.slug !== undefined
+}
+
 /**
- * The championship an id, its address or an address it had names, if it is in
- * sight. The id first, so an address that is another championship's id never
- * wins over it.
+ * The published championship an id, its address or an address it had names,
+ * if it is in sight. The id first, so an address that is another
+ * championship's id never wins over it.
  */
 export function competitionAt(visible: Visible, address: string): Competition | undefined {
-  return rowAt(visible('competitions'), address)?.row
+  const found = rowAt(visible('competitions'), address)?.row
+  return found !== undefined && isPublished(found) ? found : undefined
 }
 
 /** Every text anywhere inside `value`. */

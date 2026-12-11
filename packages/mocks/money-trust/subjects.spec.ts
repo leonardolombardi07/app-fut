@@ -2,7 +2,9 @@ import {
   Attendance,
   Instant,
   MatchEvent,
+  OpenCall,
   PlayerCode,
+  Poll,
   Ruling,
   channelsOfSubject,
   cupsHead,
@@ -126,8 +128,8 @@ describe('opening a subject', () => {
     expect(unknown.subjects).toEqual([{ kind: 'missing', key: 'core:no-such-group' }])
   })
 
-  it('opens a day to an outsider who plays it, with no money of the group: the court cost reads as none', async () => {
-    const world = harness({ subjects: true, folded: true })
+  /** The outsider answered "in" for the day being played, and a poll is open on it. */
+  function playing(world: Harness, hire?: { role: 'outfield' | 'goalkeeper'; pays?: number }) {
     world.db.put(
       'attendances',
       Attendance.parse({
@@ -139,12 +141,49 @@ describe('opening a subject', () => {
         present: null,
       }),
     )
+    world.db.put(
+      'polls',
+      Poll.parse({
+        id: 'poll-live',
+        sessionId: ids.live,
+        kind: 'bestGoal',
+        status: 'open',
+        votes: [{ voterId: people.member, choiceId: people.admin }],
+      }),
+    )
+    if (hire === undefined) return
+    world.db.put(
+      'openCalls',
+      OpenCall.parse({
+        id: `call-${hire.role}`,
+        groupId: ids.group,
+        policy: { kind: 'open' },
+        status: 'filled',
+        openedAt: '2026-12-09T12:00:00.000Z',
+        spots: 1,
+        kind: 'session',
+        sessionId: ids.live,
+        role: hire.role,
+        ...(hire.pays === undefined ? {} : { pays: hire.pays }),
+        applications: [
+          { playerId: people.outsider, status: 'accepted', at: '2026-12-09T12:30:00.000Z' },
+        ],
+      }),
+    )
+  }
+
+  it('opens a day to an outsider hired to play it, its polls too, with no money or media of the group', async () => {
+    const world = harness({ subjects: true, folded: true })
+    playing(world, { role: 'outfield' })
     const played = await whole(world, 'outsider', day)
     expect(played.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
       0,
     ])
     expect(played.rows.ledger).toBeUndefined()
-    expect(played.rows.polls).toBeUndefined()
+    expect(played.rows.media).toBeUndefined()
+    expect(played.rows.teamDrafts).toBeUndefined()
+    /* The day's polls are theirs to read and vote in (the owner, 2026-12-11). */
+    expect(keysOf('polls', played.rows.polls)).toEqual(['poll-live'])
     const member = await whole(world, 'member', day)
     expect(member.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
       12000,
@@ -152,6 +191,28 @@ describe('opening a subject', () => {
     /* Another outsider, who does not play it, is told nothing of it. */
     const other = await read(world, 'otherAdmin', [{ key: day }])
     expect(other.subjects).toEqual([{ kind: 'missing', key: day }])
+  })
+
+  it('opens no day to an answer alone, nor to a keeper hired for his job alone, until the group opens it', async () => {
+    const answered = harness({ subjects: true, folded: true })
+    playing(answered)
+    expect((await read(answered, 'outsider', [{ key: day }])).subjects).toEqual([
+      { kind: 'missing', key: day },
+    ])
+    const world = harness({ subjects: true, folded: true })
+    playing(world, { role: 'goalkeeper', pays: 5000 })
+    /* The switch off (the default): his job alone, by query; the day is not there for him. */
+    expect((await read(world, 'outsider', [{ key: day }])).subjects).toEqual([
+      { kind: 'missing', key: day },
+    ])
+    world.ok('setKeeperView', { groupId: ids.group, keeperView: 'day' }, 'admin')
+    const opened = await whole(world, 'outsider', day)
+    expect(keysOf('polls', opened.rows.polls)).toEqual(['poll-live'])
+    expect(opened.rows.ledger).toBeUndefined()
+    world.ok('setKeeperView', { groupId: ids.group, keeperView: 'job' }, 'admin')
+    expect((await read(world, 'outsider', [{ key: day }])).subjects).toEqual([
+      { kind: 'missing', key: day },
+    ])
   })
 
   it("answers someone's own subject to them alone", async () => {

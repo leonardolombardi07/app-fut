@@ -14,6 +14,7 @@ import {
   type Stage,
   type StageNames,
   type Venue,
+  type VenueId,
   type VenueUse,
 } from '@repo/domain'
 import { courtPlayedAs } from '../../-shared/championship-play'
@@ -56,6 +57,11 @@ export const fewestTeams = 3
 
 const startingTeams = 4
 
+/** A new championship starts at the group's main usual place; nowhere where it has none in sight. */
+function placesOf(main: { venueId: VenueId } | undefined): VenueUse[] {
+  return main === undefined ? [] : [{ venueId: main.venueId, courtIds: [] }]
+}
+
 export function blankDraft(group: Group): Draft {
   return {
     // No name is made up.
@@ -69,7 +75,7 @@ export function blankDraft(group: Group): Draft {
     playCourt: undefined,
     matchMinutes: undefined,
     restMinutes: 0,
-    places: [{ venueId: mainSlot(group).venueId, courtIds: [] }],
+    places: placesOf(mainSlot(group)),
     dates: blankDates,
     copied: undefined,
   }

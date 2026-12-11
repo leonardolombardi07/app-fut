@@ -1,5 +1,6 @@
 import {
   competitionPlaces,
+  isPublished,
   placeCourts,
   presetIds,
   type Competition,
@@ -125,14 +126,21 @@ export function HubFacts({
               ) : null}
             </Fact>
             <Fact icon={<Globe />} term={intl.formatMessage({ id: 'championship.details.public' })}>
-              <Link
-                to="/c/$address"
-                params={{ address: competition.slug ?? competition.id }}
-                data-testid="hub-details-public"
-                className={cn('font-semibold underline', focus)}
-              >
-                <FormattedMessage id="competition.public.open" />
-              </Link>
+              {isPublished(competition) ? (
+                <Link
+                  to="/c/$address"
+                  params={{ address: competition.slug ?? competition.id }}
+                  data-testid="hub-details-public"
+                  className={cn('font-semibold underline', focus)}
+                >
+                  <FormattedMessage id="competition.public.open" />
+                </Link>
+              ) : (
+                /* A group's championship is the group's until it is published (an address). */
+                <span data-testid="hub-details-unpublished">
+                  <FormattedMessage id="championship.details.unpublished" />
+                </span>
+              )}
             </Fact>
           </dl>
         </Popover>

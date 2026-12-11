@@ -8,6 +8,7 @@ import {
   PlayerCode,
   PlayerId,
   SessionId,
+  Slug,
   actions,
   can,
   contactLookups,
@@ -17,6 +18,8 @@ import {
   isMinorOn,
   mayHavePhoto,
   presetFor,
+  competitionAt,
+  publicResources,
   publicRows,
   trialCompetition,
   networkCardOf,
@@ -303,6 +306,35 @@ describe("a public championship's page", () => {
     }
     expect(reachOf(stranger)).toBeUndefined()
     expect(reachOf({ ...stranger, code: PlayerCode.parse('ABCD2345') })).toBe('code')
+  })
+
+  it("opens a group's championship only once its organizer publishes it (an address)", () => {
+    const group = GroupId.parse('g')
+    function seen(row: Row<'competitions'>) {
+      return function visibleOf<Name extends ResourceName>(name: Name): Row<Name>[] {
+        const rows: { [Key in ResourceName]?: Row<Key>[] } = {
+          competitions: [row],
+          players: [adult, teen, coded],
+        }
+        return rows[name] ?? []
+      }
+    }
+    /* Created, not published: no way in finds it, its id included. */
+    const created = { ...competition, groupId: group }
+    expect(competitionAt(seen(created), created.id)).toBeUndefined()
+    for (const resource of publicResources) {
+      expect(publicRows(seen(created), created.id, resource), resource).toEqual([])
+    }
+    /* Published: by its address and by its id. */
+    const published = { ...created, slug: Slug.parse('copa-do-bairro') }
+    expect(competitionAt(seen(published), 'copa-do-bairro')?.id).toBe(created.id)
+    expect(competitionAt(seen(published), created.id)?.id).toBe(created.id)
+    /* The address taken away: shut again, the address it had included. */
+    const unpublished = { ...created, formerSlugs: [Slug.parse('copa-do-bairro')] }
+    expect(competitionAt(seen(unpublished), 'copa-do-bairro')).toBeUndefined()
+    expect(competitionAt(seen(unpublished), created.id)).toBeUndefined()
+    /* An open championship, of no group, is public from the start. */
+    expect(competitionAt(seen(competition), competition.id)?.id).toBe(competition.id)
   })
 })
 

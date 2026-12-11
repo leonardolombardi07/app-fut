@@ -1,5 +1,6 @@
 import {
   SessionName,
+  mainSlot,
   placeList,
   sessionPlaces,
   soleCourtSize,
@@ -206,15 +207,29 @@ function ScheduleSheetContent({
   onOpenChange: (open: boolean) => void
 }) {
   const key = useOpenKey(open)
-  return <ScheduleDrawer key={key} group={group} open={open} onOpenChange={onOpenChange} />
+  /* Only its organizers schedule, who read the group whole: a face, without usual days, has nothing here. */
+  const main = mainSlot(group)
+  if (main === undefined) return null
+  return (
+    <ScheduleDrawer
+      key={key}
+      group={group}
+      mainDay={main}
+      open={open}
+      onOpenChange={onOpenChange}
+    />
+  )
 }
 
 function ScheduleDrawer({
   group,
+  mainDay,
   open,
   onOpenChange,
 }: {
   group: Group
+  /** Its main usual day: where a group with no day of its own yet starts from. */
+  mainDay: UsualSlot
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -231,7 +246,7 @@ function ScheduleDrawer({
     [stored],
   )
   const sources = useMemo((): Source[] => {
-    const usual = [...group.slots]
+    const usual = [...(group.slots ?? [])]
       .map((slot) => ({ slot, at: nextStartOf(slot, takenStarts(sessions)).getTime() }))
       .sort((a, b) => a.at - b.at)
       .map(({ slot }): Source => ({ kind: 'usual', slot }))
@@ -245,7 +260,7 @@ function ScheduleDrawer({
   /* Fixed when the drawer opens: the day it starts from does not move while filling it in. */
   const [chosen, setChosen] = useState(() => (first === undefined ? '' : sourceKey(first)))
   const [draft, setDraft] = useState<Draft>(() =>
-    draftFrom(first ?? { kind: 'usual', slot: group.slots[0] }, context, ''),
+    draftFrom(first ?? { kind: 'usual', slot: mainDay }, context, ''),
   )
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
