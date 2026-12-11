@@ -66,6 +66,15 @@ const answeredFrom = {
   invite: ['invites', 'groups', 'sessions', 'attendances', 'players', 'people'],
   keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'people'],
   myCalls: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'groups', 'people'],
+  /*
+   * Not the games, tallies or presence: tonight's change on every tap of the
+   * board, and the device counts the days the answer has not
+   * (`useGroupForm`). A day joins the answer when it is finished, a change to
+   * `sessions`; a correction to an old day arrives within the half minute.
+   */
+  groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  /* Each group's face, the reader's role and open days, and their balance there. */
+  myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
   venueAgenda: [
     'sessions',
     'competitions',
