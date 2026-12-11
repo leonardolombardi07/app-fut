@@ -615,14 +615,33 @@ export function StepBlocks({
            * is still asked. The list keeps a tap as "out of this match".
            */}
           {arrangeable && (view === 'pitch' || focused) ? (
-            <LineupEditor
-              teams={[pair.home, pair.away]}
-              squad={squad}
-              bonds={bonds}
-              onEdit={(edit) => {
-                matchUp.adjust(edit.teams)
-              }}
-            />
+            <>
+              {/* The pitch has no team header to tap: the team coming in is changed here. */}
+              {onAsk === undefined
+                ? null
+                : entry.sides.map((side) => (
+                    <Button
+                      key={side}
+                      variant="secondary"
+                      size="sm"
+                      className="self-start"
+                      data-testid={`next-side-${side}-change`}
+                      onClick={() => {
+                        onAsk({ kind: 'team', side })
+                      }}
+                    >
+                      <FormattedMessage id="nextMatch.side.change" />
+                    </Button>
+                  ))}
+              <LineupEditor
+                teams={[pair.home, pair.away]}
+                squad={squad}
+                bonds={bonds}
+                onEdit={(edit) => {
+                  matchUp.adjust(edit.teams)
+                }}
+              />
+            </>
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-2 @3xs:grid-cols-2">
               {(['home', 'away'] as const).map((side: Side) => {

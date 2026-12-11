@@ -58,10 +58,13 @@ function PersonChip({
       {player ? <PlayerAvatar player={player.player} size="sm" zoomable={false} /> : null}
       <span className="min-w-0 truncate">{nameOf(squad, playerId)}</span>
       {player?.position === undefined ? null : (
+        /* Plain, so the chip's colour stays the one of out or in. */
         <PositionAbbreviation
           position={player.position}
+          look="plain"
           size="sm"
           within={onTap ? 'control' : undefined}
+          className="text-text-muted"
         />
       )}
       {waits ? (
