@@ -133,25 +133,32 @@ export function RequiredMark() {
 export function FieldHelp({ label, help }: { label: string; help: string }) {
   const intl = useIntl()
   return (
-    <Popover
-      openOnHover
-      align="start"
-      title={label}
-      className="w-72 text-sm leading-relaxed"
-      trigger={
-        <button
-          type="button"
-          data-testid="field-help"
-          /* A 44px target on a phone; the negative margin keeps the row as tight as the icon. */
-          className="-m-3.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text focus-visible:text-text md:-m-2 md:size-8"
-        >
-          <CircleHelp aria-hidden="true" className="size-4" />
-          <span className="sr-only">{intl.formatMessage({ id: 'field.help' }, { label })}</span>
-        </button>
-      }
-    >
-      <p className="text-text-muted">{help}</p>
-    </Popover>
+    /*
+     * On a phone the slot is 32px square, so the 44px target reaches only 6px
+     * past it: never into the field under a label (6px or more below it) nor
+     * a control beside it.
+     */
+    <span className="inline-flex shrink-0 items-center justify-center max-md:size-8">
+      <Popover
+        openOnHover
+        align="start"
+        title={label}
+        className="w-72 text-sm leading-relaxed"
+        trigger={
+          <button
+            type="button"
+            data-testid="field-help"
+            /* A 44px target on a phone; the negative margin keeps the row as tight as the icon. */
+            className="-m-3.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text focus-visible:text-text md:-m-2 md:size-8"
+          >
+            <CircleHelp aria-hidden="true" className="size-4" />
+            <span className="sr-only">{intl.formatMessage({ id: 'field.help' }, { label })}</span>
+          </button>
+        }
+      >
+        <p className="text-text-muted">{help}</p>
+      </Popover>
+    </span>
   )
 }
 
