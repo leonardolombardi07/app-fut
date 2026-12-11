@@ -111,14 +111,12 @@ const longestPauseMs = 30_000
 const limitedAtMost = 20
 /** A signed upload lasts fifteen minutes (`files.ts`); one older than this asks for a new one first. */
 const ticketKeptMs = 10 * 60 * 1000
-/** A batch whose files fail together says so once in this long. */
-const reportEveryMs = 10_000
-
 const jobs: Job[] = []
 /** The items of each batch that were stored and put to use, and of each batch that ended, all of them. */
 const doneIn = new Map<string, string[]>()
 const finishedBatches = new Map<string, readonly string[]>()
-const reportedAt = new Map<string, number>()
+/** Batches whose failure was toasted: once each, until a person retries them. */
+const reported = new Set<string>()
 let listed: readonly UploadItem[] = []
 const listeners = new Set<() => void>()
 
@@ -196,7 +194,7 @@ function remove(job: Job): void {
   if (!job.urgent && !jobs.some((other) => other.item.batchId === batchId)) {
     finishedBatches.set(batchId, doneIn.get(batchId) ?? [])
     doneIn.delete(batchId)
-    reportedAt.delete(batchId)
+    reported.delete(batchId)
   }
 }
 
@@ -268,14 +266,12 @@ function codeOf(error: unknown): FailureCode {
   return error instanceof ApiRequestError ? error.code : 'unknown'
 }
 
-/** A toast for the failure; a batch failing all at once (no connection) says so once. */
+/** A toast for the failure; a batch says so once until it is retried: its tiles show the rest. */
 function report(job: Job, error: unknown): void {
   if (!job.urgent) {
     const { batchId } = job.item
-    const now = Date.now()
-    const last = reportedAt.get(batchId)
-    if (last !== undefined && now - last < reportEveryMs) return
-    reportedAt.set(batchId, now)
+    if (reported.has(batchId)) return
+    reported.add(batchId)
   }
   reportFailure(error)
 }
@@ -566,6 +562,7 @@ export function cancelUploads(batchId?: string): void {
 export function retryUpload(id: string): void {
   const job = jobOf(id)
   if (job?.item.state.kind !== 'failed') return
+  reported.delete(job.item.batchId)
   job.item = { ...job.item, state: { kind: 'waiting' } }
   emit()
   pump()
@@ -576,6 +573,7 @@ export function retryUploads(batchId?: string): void {
   for (const job of jobs) {
     if (job.urgent || job.item.state.kind !== 'failed') continue
     if (batchId !== undefined && job.item.batchId !== batchId) continue
+    reported.delete(job.item.batchId)
     job.item = { ...job.item, state: { kind: 'waiting' } }
   }
   emit()
