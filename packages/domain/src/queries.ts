@@ -30,8 +30,8 @@ import { CallRole, PlayerApplication, PostNote, TeamApplication } from './commun
 import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
-import { LedgerView } from './ledger-view'
-import { cupsKey, subjectKey, type SubjectKey } from './subjects'
+import { LedgerView, QueryZone } from './ledger-view'
+import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -690,7 +690,7 @@ export const queries = {
       /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
       view: LedgerView.optional(),
       /** The time zone a view's days and a recorded entry's day are read in. */
-      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+      zone: QueryZone.default('America/Sao_Paulo'),
       /** The asker's month (YYYY-MM): then `monthlyDue` says whether its fee is still to charge. */
       month: BillingPeriod.optional(),
     }),
@@ -1164,7 +1164,7 @@ export const queries = {
       reader.groups.flatMap((group) => [
         subjectKey('core', group),
         subjectKey('history', group),
-        cupsKey(group),
+        cupsHead(group),
       ]),
     unopened: (input, reader) =>
       input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
@@ -1209,7 +1209,7 @@ export const queries = {
   seriesTable: query({
     forPages: true,
     /* The league and its championships are the core's; their games and rulings, each championship's. */
-    reads: (input) => [subjectKey('core', input.groupId), cupsKey(input.groupId)],
+    reads: (input) => [subjectKey('core', input.groupId), cupsHead(input.groupId)],
     revision: 1,
     description:
       "A league's seasons, newest first: per season each division's championship (top division first), its status, its champion and, once finished and settled, its final order of teams; and, when every division of the latest season is settled, the next season as the league's movement proposes it (who stays, who comes up and who goes down). Team names are the championships' own. Only to members of the league's group; a league of no group is not found.",

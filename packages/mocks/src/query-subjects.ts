@@ -1,5 +1,5 @@
 import {
-  cupsGroupOf,
+  groupOfCupsHead,
   queries,
   rowKey,
   subjectKey,
@@ -69,9 +69,16 @@ function canonical(value: unknown): unknown {
   )
 }
 
-/** The parsed input as it goes in a tag: two inputs never share one (URI-encoded, so no quote or space). */
-function inputPart(name: string, input: unknown): string {
-  return encodeURIComponent(JSON.stringify(canonical(parsedFor(name, input)?.input ?? null)))
+/**
+ * The parsed input as it goes in a tag: 128 bits of its SHA-256, so two inputs
+ * never share a tag and a long list of ids never makes a long header.
+ */
+async function inputPart(name: string, input: unknown): Promise<string> {
+  const text = JSON.stringify(canonical(parsedFor(name, input)?.input ?? null))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest).slice(0, 16)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 /** What a query does with a subject the reader cannot open (`unopened` in the registry). */
@@ -104,31 +111,30 @@ async function tagOf(
   input: unknown,
   keys: readonly SubjectKey[],
 ): Promise<QueryTag | undefined> {
-  const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, keys)])
+  /* A `cups:` head is a version alone: who may ask is decided by the subjects read beside it. */
+  const subjects = keys.filter((key) => groupOfCupsHead(key) === undefined)
+  if (subjects.length === 0) return undefined
+  const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, subjects)])
+  const openedBy = new Map(subjects.map((key, index) => [key, opened[index]]))
   const unopened = unopenedOf(name, input, {
     person: reader.person,
     groups: [...reader.standing.keys()],
   })
   const kept: SubjectKey[] = []
   const access: string[] = []
-  /* A `cups:` version is read as its group's core is. */
-  for (const [index, open] of opened.entries()) {
-    const key = keys[index]
-    if (key === undefined) continue
-    const cups = cupsGroupOf(key)
+  for (const key of keys) {
+    /* A head is kept where its group's core is (opened, or read for the reader's own rows). */
+    const cups = groupOfCupsHead(key)
     if (cups !== undefined) {
-      const core = keys.indexOf(subjectKey('core', cups))
-      const read = opened[core]
+      const core = subjectKey('core', cups)
+      const read = openedBy.get(core)
       const own = reader.standing.get(cups)
-      if (read !== undefined) {
+      if (read !== undefined || (openedBy.has(core) && unopened === 'own' && own !== undefined)) {
         kept.push(key)
-        access.push(read.access)
-      } else if (core >= 0 && unopened === 'own' && own !== undefined) {
-        kept.push(key)
-        access.push(`own-${own}`)
       } else if (unopened === undefined) return undefined
       continue
     }
+    const open = openedBy.get(key)
     if (open !== undefined) {
       kept.push(key)
       access.push(open.access)
@@ -152,7 +158,7 @@ async function tagOf(
   const parts = [
     name,
     String(revisionOf(name)),
-    inputPart(name, input),
+    await inputPart(name, input),
     source.epoch,
     reader.person,
     /* Which subjects were read, where some were skipped: the versions alone would not say. */
@@ -229,23 +235,16 @@ async function sliceOf(
   })
   const rows: RowsBy = new Map()
   for (const held of await source.rows(refs)) merge(rows, held)
-  /* A group's championships (`cups:<group>`): each one's own rows, found by the core's list of them. */
-  const cupGroups = new Set(keys.flatMap((key) => cupsGroupOf(key) ?? []))
-  if (cupGroups.size > 0) {
-    const cups = ((rows.get('competitions') ?? []) as Row<'competitions'>[]).flatMap(
-      (competition) =>
-        competition.groupId !== undefined && cupGroups.has(competition.groupId)
-          ? [{ kind: 'cup' as const, id: competition.id }]
-          : [],
-    )
-    const unique = [...new Map(cups.map((ref) => [ref.id, ref])).values()]
-    if (unique.length > 0) for (const held of await source.rows(unique)) merge(rows, held)
-  }
   /* A history's projections count its finished days, whose rows stay in each day. */
   if (days) {
     for (const ref of refs) {
       if (ref.kind === 'history') merge(rows, await source.historyDays(ref.id))
     }
+  }
+  /* A group's championship games, counted by a query that reads its `cups:` head. */
+  for (const key of keys) {
+    const group = groupOfCupsHead(key)
+    if (group !== undefined) merge(rows, await source.cupGames(group))
   }
   /* A row held by two subjects counts once. */
   for (const [resource, list] of rows) {

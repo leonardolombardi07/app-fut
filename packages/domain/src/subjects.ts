@@ -17,38 +17,11 @@ export type SubjectKind = (typeof subjectKinds)[number]
 export const SubjectKey = z
   .string()
   .max(200)
-  .regex(/^(core|day|cup|history|me|cups):[^\s]+$/, 'A subject is kind:id')
+  .regex(/^(core|day|cup|history|me):[^\s]+$/, 'A subject is kind:id')
 export type SubjectKey = z.infer<typeof SubjectKey>
 
 export function subjectKey(kind: SubjectKind, id: string): SubjectKey {
   return `${kind}:${id}`
-}
-
-/**
- * `cups:<group>`: the highest version among a group's championships (section
- * 15). Never a subject anyone opens: a version alone, moved with any write of
- * a championship of that group, so a query naming it is told when one of
- * them moved without listing them.
- */
-export function cupsKey(groupId: string): SubjectKey {
-  return `cups:${groupId}`
-}
-
-/** The group of a `cups:<group>` key, else undefined. */
-export function cupsGroupOf(key: string): string | undefined {
-  return key.startsWith('cups:') && key.length > 'cups:'.length
-    ? key.slice('cups:'.length)
-    : undefined
-}
-
-/** A championship's write moves its group's `cups:` version too. */
-function withCups(placed: SubjectPlacement, groupId: string | undefined): SubjectPlacement {
-  if (groupId !== undefined) placed.moves.push(cupsKey(groupId))
-  return placed
-}
-
-function cupGroup(lookup: SubjectLookup, competitionId: string): string | undefined {
-  return lookup.get('competitions', competitionId)?.groupId
 }
 
 export function subjectOf(key: string): { kind: SubjectKind; id: string } | undefined {
@@ -160,6 +133,32 @@ export function countsInHistory(resource: ResourceName, row: unknown): boolean {
   return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
 }
 
+/**
+ * `cups:<group>`: a version, not a subject. It rises with every write to the
+ * games of the championships a group hosts, so a query that counts them
+ * (`groupStats`, `reviewOptions`) tags their state without a subject of its
+ * own. Nobody subscribes to it, opens it or is told of it: `subjectOf` does
+ * not know it, so a subject read, a signal and `wrote` pass it by. A query
+ * that reads it reads the group's `core` too, which decides who may ask.
+ */
+export function cupsHead(groupId: string): SubjectKey {
+  return `cups:${groupId}`
+}
+
+/** The group a `cups:` head counts, or undefined for any other key. */
+export function groupOfCupsHead(key: string): string | undefined {
+  return key.startsWith('cups:') && key.length > 'cups:'.length
+    ? key.slice('cups:'.length)
+    : undefined
+}
+
+/** What a group's championships hold that the projections over `cups:<group>` read. */
+export const cupGameContent = [
+  'competitions',
+  'matches',
+  'matchEvents',
+] as const satisfies readonly ResourceName[]
+
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
   return row.status === 'scheduled' || row.status === 'live'
@@ -186,6 +185,14 @@ function only(...keys: SubjectKey[]): SubjectPlacement {
  * in the day, and once the day is over its write moves the group's history
  * too (section 14, "a day corrected after finishing").
  */
+/** A game of a championship: in the cup, and a write to it moves the hosting group's `cups:` head. */
+function ofCup(lookup: SubjectLookup, competitionId: string): SubjectPlacement {
+  const placed = only(subjectKey('cup', competitionId))
+  const groupId = lookup.get('competitions', competitionId)?.groupId
+  if (groupId !== undefined) placed.moves.push(cupsHead(groupId))
+  return placed
+}
+
 function ofDay(lookup: SubjectLookup, sessionId: string, keys: SubjectKey[]): SubjectPlacement {
   const session = lookup.get('sessions', sessionId)
   const placed = only(...keys)
@@ -297,8 +304,10 @@ export function placementOf<Name extends ResourceName>(
     case 'competitions': {
       const competition = row as Row<'competitions'>
       const keys = [subjectKey('cup', competition.id)]
-      if (competition.groupId !== undefined) keys.push(subjectKey('core', competition.groupId))
-      return withCups(only(...keys), competition.groupId)
+      if (competition.groupId === undefined) return only(...keys)
+      const placed = only(...keys, subjectKey('core', competition.groupId))
+      placed.moves.push(cupsHead(competition.groupId))
+      return placed
     }
     case 'sessions': {
       const session = row as Row<'sessions'>
@@ -331,10 +340,7 @@ export function placementOf<Name extends ResourceName>(
       const placed = row as Row<'matches'>
       return placed.context.kind === 'session'
         ? ofDay(lookup, placed.context.sessionId, [contextSubject(placed.context)])
-        : withCups(
-            only(contextSubject(placed.context)),
-            cupGroup(lookup, placed.context.competitionId),
-          )
+        : ofCup(lookup, placed.context.competitionId)
     }
     case 'matchEvents': {
       const event = row as Row<'matchEvents'>
@@ -342,18 +348,9 @@ export function placementOf<Name extends ResourceName>(
       if (match === undefined) return none()
       return match.context.kind === 'session'
         ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
-        : withCups(
-            only(contextSubject(match.context)),
-            cupGroup(lookup, match.context.competitionId),
-          )
+        : ofCup(lookup, match.context.competitionId)
     }
-    case 'rulings': {
-      const owned = row as Row<'rulings'>
-      return withCups(
-        only(subjectKey('cup', owned.competitionId)),
-        cupGroup(lookup, owned.competitionId),
-      )
-    }
+    case 'rulings':
     case 'competitionLog':
     case 'noticesSeen':
     case 'competitionPolls': {

@@ -465,17 +465,17 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 |---|---|
 | `groupForm` (done) | the history and the games, tallies and presence of its finished days, the core |
 | `groupStats` | the history, and each championship whose games fall in the input |
-| `career` (done) | for each group of the reader: the core, the history and its finished days, `cups:<group>`; a group they left by read rule 2 (`unopened: 'own'`) |
+| `career` (done) | for each group of the reader: the core, the history and its finished days, the `cups:<group>` head; a group they left by read rule 2 (`unopened: 'own'`) |
 | `groupBonds` | the history, the core (ties, vouches, invitations) |
 | `groupFacts` | the history, the core, the group's championships |
 | `groupMoney` (done) | the history, the core (the names) |
 | `playerReviews`, `reviewOptions` | the history, the core |
 | `trustProfile` | the history, the core (vouches) |
 | `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
-| `seriesTable` (done) | the core and `cups:<group>` |
+| `seriesTable` (done) | the core and the `cups:<group>` head |
 | `addressFree` (done), `networkCards` | no `ETag`: never remembered |
 
-A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. It is a version alone, never opened: whoever reads the group's core reads it, and the answer's rows are each of the group's `cup:` subjects.
+A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. (Done.) A write to a championship a group hosts, to one of its games or to a game's events moves it, a championship no group hosts moves none; it is a version and not a subject: nobody opens it, subscribes to it or is told of it, so it has no log of its own, and a query that reads it reads the group's `core` too, which decides who may ask. Its rows are the group's championships, their games and the games' events (`cupGames`, one statement), read only by a query that names the head.
 
 A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
 
