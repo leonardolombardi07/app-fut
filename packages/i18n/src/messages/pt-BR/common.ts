@@ -123,6 +123,8 @@ export const common = {
   'landing.dev': 'Índice de telas',
   /** The link to `/privacidade`, wherever the app shows its name: the entry page, sign-in, Voce. */
   'nav.privacy': 'Política de privacidade',
+  /** The link to `/termos`, always beside `nav.privacy`. */
+  'nav.terms': 'Termos de uso',
 
   'you.title': 'Você',
   'you.week.title': 'Sua semana',

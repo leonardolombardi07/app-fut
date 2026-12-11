@@ -29,6 +29,8 @@ import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
 import { privacy } from './privacy'
+import { legal } from './legal'
+import { terms } from './terms'
 import { review } from './review'
 import { signIn } from './sign-in'
 import { dataReview } from './data-review'
@@ -77,6 +79,8 @@ export const ptBR = {
   ...board,
   ...navCards,
   ...privacy,
+  ...legal,
+  ...terms,
   ...network,
   ...nextMatch,
   ...rotation,

@@ -10,7 +10,10 @@ export const meta = {
 
   'meta.privacy.title': 'Política de privacidade',
   'meta.privacy.description':
-    'O que o app guarda sobre quem joga, para quê, quem vê, por quanto tempo e como pedir para ver, corrigir ou apagar.',
+    'Que dados o app trata, para quê, com quem compartilha, por quanto tempo e como exercer seus direitos.',
+  'meta.terms.title': 'Termos de uso',
+  'meta.terms.description':
+    'As regras para usar o app: sua conta, o que você publica, o dinheiro entre jogadores e os limites do serviço.',
 
   'meta.signIn.title': 'Entrar',
   'meta.signIn.confirm.title': 'Confirmar entrada',
