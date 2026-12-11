@@ -12,6 +12,8 @@ export const address = {
     'O endereço para compartilhar esta pelada. Quem é do grupo abre a pelada no app; os outros são levados a entrar. Qualquer pessoa que tiver ou adivinhar o link vê o nome da pelada, e nada mais.',
   'address.session.title': 'Endereço da pelada',
   'address.choose': 'Personalizar',
+  'address.publish': 'Publicar',
+  'address.unpublished': 'Não publicado: só o grupo vê',
   'address.change': 'Alterar',
   'address.copy': 'Copiar link',
   'address.copied': 'Link copiado',
