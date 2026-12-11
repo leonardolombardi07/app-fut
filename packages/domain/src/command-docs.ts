@@ -111,7 +111,7 @@ export const commandDocs = {
   },
   setKeeperView: {
     description:
-      "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams and the day's numbers), never its money, polls or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only.",
+      "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams, the day's numbers and its polls, where they vote too), never its money or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only.",
     trust: true,
   },
   setAttributes: {
@@ -274,11 +274,11 @@ export const commandDocs = {
   },
   setSessionTiming: {
     description:
-      "Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.",
+      'Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.',
   },
   setSessionTimes: {
     description:
-      "Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.",
+      'Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.',
   },
   renameSession: {
     description:
@@ -562,11 +562,11 @@ export const commandDocs = {
   },
   castVote: {
     description:
-      "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member or guest of the session's group. Refused for a ranking poll (use submitBallot) or a closed poll.",
+      "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member of the session's group, or someone hired from outside to play that day (a goalkeeper only where the group opens the day to its hired keepers). Refused for a ranking poll (use submitBallot) or a closed poll.",
   },
   submitBallot: {
     description:
-      "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there, or any organizer. Cannot rank yourself or anyone not there. New ids: pollId (only if the session has no poll yet).",
+      "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there (from outside the group, only someone hired to play that day, a goalkeeper only where the group opens the day to its hired keepers), or any organizer. Cannot rank yourself or anyone not there. New ids: pollId (only if the session has no poll yet).",
   },
   reviewPlayer: {
     description:
@@ -712,7 +712,7 @@ export const commandDocs = {
   },
   setCompetitionAddress: {
     description:
-      'Gives a championship its public address /c/slug, or null to have none. A former slug stays its own and keeps leading to it. Organizers only. Refused if the slug is taken or not allowed, as with setSessionAddress.',
+      "Gives a championship its public address /c/slug, or null to have none. A group's championship is public only while it has one: without, its page opens to its group alone, by any link. A former slug stays its own and keeps leading to it. Organizers only. Refused if the slug is taken or not allowed, as with setSessionAddress.",
   },
   updateCompetition: {
     description:

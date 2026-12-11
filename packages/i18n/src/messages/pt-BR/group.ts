@@ -495,6 +495,8 @@ export const group = {
   'group.overview.members': 'Jogadores',
   'group.overview.since': 'Desde',
   'about.days.none': 'Nenhum dia de pelada ainda.',
+  'about.days.members': 'Os dias de pelada são só de quem está no grupo.',
+  'about.places.members': 'Os locais de costume são só de quem está no grupo.',
   'about.days.add': 'Adicionar o primeiro dia',
   'about.fees.none': 'Sem mensalidade nem avulso: por enquanto, de graça.',
   'about.fees.set': 'Definir valores',

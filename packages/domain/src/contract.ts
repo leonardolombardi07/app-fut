@@ -2022,9 +2022,11 @@ export const commands = {
   }),
   /**
    * The championship's own address, `/c/{slug}` (`address.ts`), or `null` to have none: setting
-   * one publishes the championship's page under a name people can say aloud. Refused as with
+   * one publishes the championship's page under a name people can say aloud. A group's
+   * championship is public only while it has one (`isPublished`): until then, and once it is
+   * taken away, its page opens to its group alone, by any link. Refused as with
    * `setSessionAddress` (one set of addresses for both). The one it had stays its own for good
-   * and leads to it; `/c/{id}` always works. Only who manages the championship.
+   * and leads to it. Only who manages the championship.
    */
   setCompetitionAddress: command({
     input: z.object({ competitionId: CompetitionId, slug: Slug.nullable() }),

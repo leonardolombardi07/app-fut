@@ -3,9 +3,9 @@ import { useAttendances, useKeeperHire, useStanding, useViewer } from '@/lib/dat
 
 /**
  * - `participant`: hired from outside the group to play this session, through
- *   a call: the day's overview, matches, teams and numbers, as the read rules
- *   open them (rule 2); never its money, polls or media, nor the group's
- *   ratings, attributes or history.
+ *   a call: the day's overview, matches, teams, numbers and resenha (its polls,
+ *   where they vote), as the read rules open them (rule 2); never its money or
+ *   media, nor the group's ratings, attributes or history.
  * - `keeper`: a participant hired as goalkeeper, where the group opens the day
  *   to its hired keepers (`KeeperView`): the same, with their job inside it.
  * - `hired`: the goalkeeper hired from outside, when the group does not: their

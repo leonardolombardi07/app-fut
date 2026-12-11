@@ -32,6 +32,8 @@ import { LedgerView, QueryZone } from './ledger-view'
 import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
+import { AttributeGroup } from './attributes'
+import { Review, ReviewAbout } from './review'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -80,6 +82,11 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
    * does not count them never reads them.
    */
   days?: true
+  /**
+   * Asks who is a minor (`isMinorOn`), which turns with the calendar: its tag
+   * holds the day an age rule reads (`ageDayOf`), so a birthday moves it.
+   */
+  ages?: true
 }
 
 /** Who asks, as far as which subjects a query reads: a query of the reader's own groups names them. */
@@ -97,6 +104,21 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
 
 /** A person as a result names them: the id to use in a command, and what to call them. */
 const person = z.object({ playerId: z.string(), name: z.string() })
+
+/** One number as the reviewers see it, and how many of them said it. */
+const consensus = z.object({ value: SkillScore, reviewers: z.number().int() })
+
+/** Why a review would be refused (`reviewRefusal`). */
+const reviewRefusalCode = z.enum([
+  'self',
+  'outsider',
+  'notInGroup',
+  'minor',
+  'neverPlayedTogether',
+  'notThere',
+  'notFinished',
+  'otherGroup',
+])
 
 const role = z.enum(['admin', 'member', 'guest'])
 
@@ -448,7 +470,7 @@ export const queries = {
 
   championship: query({
     description:
-      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, with what the championship's public page shows: adults' names only, no contact and no money.",
+      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, and to anyone outside its group, with what the championship's public page shows, once it is public (an open championship, or a group's one with an address): adults' names only, no contact and no money.",
     input: z.object({ competition: z.union([CompetitionId, z.string().min(1).max(80)]) }),
     public: true,
     output: z.object({
@@ -744,6 +766,95 @@ export const queries = {
     }),
   }),
 
+  playerReviews: query({
+    forPages: true,
+    /* The reviews are the history's; who is in the group and who is a minor, the core's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    ages: true,
+    description:
+      "What the asker may read of one player's reviews in a group: the consensus, per group and per detail, and its trend, from three reviewers for anyone but the organizers; each voice apart only for the organizers; and the asker's own reviews of that player. Never another person's review.",
+    input: z.object({ groupId: GroupId, playerId: PlayerId }),
+    output: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** `everything`: the organizers; `consensus`: the numbers; `tooFew`: under three reviewers; `none`: a minor's, to anyone but the organizers. */
+      access: z.enum(['everything', 'consensus', 'tooFew', 'none']),
+      /** How many reviewers count now; absent for `none`. */
+      reviewers: z.number().int().optional(),
+      overall: consensus.optional(),
+      /** The organizers' alone: each voice apart and the latest review's date. */
+      voices: z
+        .object({ organizer: consensus.optional(), player: consensus.optional() })
+        .optional(),
+      lastAt: Instant.optional(),
+      groups: z.array(z.object({ group: AttributeGroup, consensus })),
+      details: z.array(z.object({ group: AttributeGroup, name: z.string(), consensus })),
+      /** Some group or detail was rated, but by too few to show. */
+      attributesHeld: z.boolean(),
+      trend: z.array(z.object({ at: Instant, value: SkillScore, reviewers: z.number().int() })),
+      /** The asker's own reviews of the player, withdrawn ones included, newest first. */
+      mine: z.array(Review),
+    }),
+  }),
+
+  reviewOptions: query({
+    forPages: true,
+    /* Finished days and the reviews' rule are the history's; who plays, the core's; championship games, `cups:<group>`. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 1,
+    days: true,
+    ages: true,
+    description:
+      'Whether the asker may review one player of a group, and about what: an overall impression, a recent pelada both were at, a game of the pelada in hand, a championship and its days. A refusal says why (`self`, `neverPlayedTogether`, ...).',
+    input: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** What the review was opened about: offered first. */
+      prefill: ReviewAbout.optional(),
+      /** What is in hand: its games or days are offered too. */
+      anchor: ReviewAbout.optional(),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** Why an overall impression would be refused; absent when it may be sent. */
+      refusal: reviewRefusalCode.optional(),
+      /** Every link a send would accept, in the order offered; no `about`: an overall impression. */
+      options: z.array(z.object({ about: ReviewAbout.optional() })),
+    }),
+  }),
+
+  trustProfile: query({
+    forPages: true,
+    /* Vouches and who the players are, the core's; finished days and the caixa, the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    days: true,
+    description:
+      'What an entry policy knows of each of up to 40 players of a group: a confirmed phone, a checked identity, a vouch, games played and show-up rate over its finished days, and whether they owe the caixa (only where the caixa shows the asker their balance). A player the group does not hold is left out.',
+    input: z.object({ groupId: GroupId, playerIds: z.array(PlayerId).min(1).max(40) }),
+    output: z.object({
+      groupId: GroupId,
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          phone: z.boolean(),
+          identity: z.boolean(),
+          vouched: z.boolean(),
+          games: z.number().int(),
+          /** Show-up rate in percent; absent without history. */
+          reliability: z.number().int().optional(),
+          hasDebt: z.boolean().optional(),
+        }),
+      ),
+    }),
+  }),
+
   groupTies: query({
     description:
       "The organizers' notes on which two players to keep together or apart when teams are made. Organizers only: anyone else is refused.",
@@ -885,7 +996,7 @@ export const queries = {
 
   venueAgenda: query({
     description:
-      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
+      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status; a group's one not yet published only to its group's members and the venue's managers) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
     input: z.object({ venueId: VenueId }),
     output: z.object({
       sessions: z.array(

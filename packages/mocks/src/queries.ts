@@ -13,6 +13,10 @@ import {
   groupStatsAnswer,
   groupStatsView,
   playersAnswer,
+  groupTrustOf,
+  playerReviewsOf,
+  presentBySession,
+  reviewOptionsOf,
   agreedPrice,
   balances,
   contactLookups,
@@ -36,6 +40,7 @@ import {
   groupStats,
   isMinorOn,
   isPublicResource,
+  isPublished,
   keeperViewOf,
   networkCardOf,
   ledgerAccess,
@@ -312,6 +317,20 @@ function groupFor(ctx: Context, groupId: string): { group: Group; standing: Stan
     return refuse('notFound', 'No such group among the groups you are in')
   }
   return { group, standing }
+}
+
+/** Whether a Player is in the group now: the core holds only them. */
+function inGroup(ctx: Context, groupId: GroupId, player: Player): boolean {
+  return standingIn(ctx.db, groupId, player.id) !== 'outsider'
+}
+
+/** The player a review query is about: one in the group, else "not found". */
+function reviewedIn(ctx: Context, groupId: GroupId, playerId: string): Player {
+  const player = playersById(ctx).get(playerId)
+  if (player === undefined || !inGroup(ctx, groupId, player)) {
+    return refuse('notFound', 'No such player in this group')
+  }
+  return player
 }
 
 function myGroupIds(ctx: Context): Set<GroupId> {
@@ -1110,6 +1129,129 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  playerReviews(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const player = reviewedIn(ctx, group.id, input.playerId)
+    const view = playerReviewsOf({
+      reviews: ctx
+        .rows('reviews')
+        .filter((row) => row.groupId === group.id && row.playerId === player.id),
+      viewer: { standing, isSelf: (id) => names(ctx, id) },
+      player,
+      at: ctx.now,
+    })
+    return {
+      groupId: group.id,
+      playerId: player.id,
+      access: view.access,
+      ...(view.reviewers === null ? {} : { reviewers: view.reviewers }),
+      ...(view.overall === null ? {} : { overall: view.overall }),
+      ...(view.voices === null
+        ? {}
+        : {
+            voices: {
+              ...(view.voices.organizer === null ? {} : { organizer: view.voices.organizer }),
+              ...(view.voices.player === null ? {} : { player: view.voices.player }),
+            },
+          }),
+      ...(view.lastAt === null ? {} : { lastAt: view.lastAt }),
+      groups: view.groups,
+      details: view.details,
+      attributesHeld: view.attributesHeld,
+      trend: view.trend,
+      mine: view.mine,
+    }
+  },
+
+  reviewOptions(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const actor = signedIn(ctx)
+    const player = reviewedIn(ctx, group.id, input.playerId)
+    const sessions = ctx.rows('sessions').filter((row) => row.groupId === group.id)
+    const sessionIds = new Set<string>(sessions.map((row) => row.id))
+    const competitions = ctx.rows('competitions').filter((row) => row.groupId === group.id)
+    const competitionIds = new Set<string>(competitions.map((row) => row.id))
+    const matches = ctx
+      .rows('matches')
+      .filter((row) =>
+        row.context.kind === 'session'
+          ? sessionIds.has(row.context.sessionId)
+          : competitionIds.has(row.context.competitionId),
+      )
+    const eventsByMatch = eventsOf(ctx, new Set<string>(matches.map((row) => row.id)))
+    const finished = new Set<string>(
+      sessions.flatMap((row) => (row.status === 'finished' ? [row.id] : [])),
+    )
+    const options = reviewOptionsOf({
+      groupId: group.id,
+      reviewer: { id: playerIn(ctx.db, group.id, actor), standing },
+      player: {
+        id: player.id,
+        standing: standingIn(ctx.db, group.id, player.id),
+        minor: isMinorOn(player, ctx.now),
+      },
+      history: {
+        /* Who was where counts finished peladas only, as a send does. */
+        present: presentBySession({
+          attendances: ctx.rows('attendances').filter((row) => finished.has(row.sessionId)),
+          matches: matches.filter(
+            (row) => row.context.kind === 'session' && finished.has(row.context.sessionId),
+          ),
+          eventsByMatch,
+        }),
+        sessions,
+        matches,
+        eventsByMatch,
+        competitions,
+      },
+      ...(input.prefill === undefined ? {} : { prefill: input.prefill }),
+      ...(input.anchor === undefined ? {} : { anchor: input.anchor }),
+    })
+    return {
+      groupId: group.id,
+      playerId: player.id,
+      ...(options.refusal === null ? {} : { refusal: options.refusal }),
+      options: options.options.map((about) => (about === undefined ? {} : { about })),
+    }
+  },
+
+  trustProfile(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const access = ledgerAccess(standing, group.ledger)
+    const held = playersById(ctx)
+    const asked = [...new Set(input.playerIds)].flatMap((id) => {
+      const player = held.get(id)
+      return player === undefined || !inGroup(ctx, group.id, player) ? [] : [player]
+    })
+    const sessionIds = new Set<string>(
+      ctx.rows('sessions').flatMap((row) => (row.groupId === group.id ? [row.id] : [])),
+    )
+    return {
+      groupId: group.id,
+      players: groupTrustOf(
+        group.id,
+        asked,
+        {
+          sessions: ctx.rows('sessions'),
+          matches: ctx
+            .rows('matches')
+            .filter(
+              (row) => row.context.kind === 'session' && sessionIds.has(row.context.sessionId),
+            ),
+          matchEvents: ctx.rows('matchEvents'),
+          tallies: ctx.rows('tallies'),
+          attendances: ctx.rows('attendances'),
+          vouches: ctx.rows('vouches'),
+          ledger: ctx.rows('ledger'),
+        },
+        (id) => access.sees === 'everything' || (access.sees !== 'none' && names(ctx, id)),
+      ).map(({ reliability, ...profile }) => ({
+        ...profile,
+        ...(reliability === null ? {} : { reliability }),
+      })),
+    }
+  },
+
   groupTies(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     if (!can(standing, 'ties.view')) refuse('forbidden', 'Not allowed: ties.view')
@@ -1420,10 +1562,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           end: slot.end,
         })),
     )
-    /* A championship that only a booking names is told as the booking's own words are. */
+    /*
+     * A championship that only a booking names is told as the booking's own
+     * words are; a group's not yet published (rule 3) only to its group and
+     * the venue's managers: its games still take their courts, unnamed.
+     */
     const competitions = ctx
       .rows('competitions')
       .filter((row) => usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)))
+      .filter((row) => isPublished(row) || told(row.groupId))
       .map((row) => ({
         competitionId: row.id,
         ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
@@ -1446,7 +1593,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: row.name,
         ...(row.icon === undefined ? {} : { icon: row.icon }),
         ...(row.colour === undefined ? {} : { colour: row.colour }),
-        slots: told(row.id) ? row.slots.filter((slot) => slot.venueId === venue.id) : [],
+        slots: told(row.id) ? (row.slots ?? []).filter((slot) => slot.venueId === venue.id) : [],
       }))
     return {
       sessions,
