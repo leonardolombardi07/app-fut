@@ -1,3 +1,9 @@
 packages:
   - apps/*
   - packages/*
+
+# Security floors for transitive dependencies (Dependabot alerts, C25.8). Raise only the
+# vulnerable ranges; drop an entry once every parent resolves past it on its own.
+overrides:
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
+  'minimatch@>=11.0.6 <11.0.10': ^11.0.10
