@@ -1,22 +1,28 @@
 import {
   ApiError,
+  type ChangeFeed,
   CommandBatch,
   Instant,
+  Moved,
   SubjectsRequest,
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
   historyFilterOf,
   isHistoryResource,
+  heardBy,
   isPublicResource,
   publicRows,
+  readerChannels,
   type ApiErrorCode,
   type BatchOutcome,
   type ResourceName,
   type Row,
+  type SignalChannel,
 } from '@repo/domain'
 import {
   isTaggedQuery,
+  lookupIn,
   type ApiResponse,
   type QueryResponse,
   type StoredFile,
@@ -228,16 +234,53 @@ async function feed(
   }
   /* A member hears of writes to their groups, to themself and to shared rows; a visitor, of every one, filtered by name below. */
   let groups: string[] | null = null
+  let channels: SignalChannel[] = []
   if (actor !== null) {
     const { feedScopes, readerOf } = await import('./scope')
-    groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
+    const found = (
+      await read((_backend, db) => {
+        const reader = readerOf(db, actor)
+        return { scopes: feedScopes(reader), channels: readerChannels(reader) }
+      })
+    ).result
+    groups = found.scopes
+    channels = found.channels
   }
   const changes = await changesSince(since, origin, groups)
-  return json(200, {
+  const feed: ChangeFeed = {
     seq: changes.seq,
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+    ...(await movedFor(since, changes.seq, actor, channels)),
+  }
+  return json(200, feed)
+}
+
+/**
+ * The subjects that moved after `since`, up to the head the answer names,
+ * that this reader hears (section 7): what signals on their channels would
+ * have carried. None on a first ask (it only places the cursor) or for a
+ * visitor (the public channel comes later). `everything` when the
+ * store was replaced or too much moved: the device asks "since" for all it holds.
+ */
+async function movedFor(
+  since: number | undefined,
+  head: number,
+  actor: string | null,
+  channels: readonly SignalChannel[],
+): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
+  if (since === undefined || actor === null) return { moved: [] }
+  if (since > head) return { everything: true }
+  const { movedBetween } = await import('./subjects')
+  const moved = await movedBetween(since, head)
+  if (moved === undefined) return { everything: true }
+  const parsed = moved.flatMap((one) => {
+    const valid = Moved.safeParse(one)
+    return valid.success ? [valid.data] : []
   })
+  if (parsed.length === 0) return { moved: [] }
+  const heard = (await read((_backend, db) => heardBy(parsed, channels, lookupIn(db)))).result
+  return { moved: heard }
 }
 
 async function bodyOf(request: Request): Promise<unknown> {
