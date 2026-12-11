@@ -122,8 +122,9 @@ export function currentPlayerIdIn(groupId: string | null = pickedGroupId()): Pla
  * (a pelada, a championship) rather than the group: set by the shell, around
  * the screen and its side panel. Who the viewer is there follows it, not the
  * group picked, which a pelada or championship opened by link leaves as it was.
+ * `null` on an open championship, which is no group's.
  */
-export const PageGroup = createContext<GroupId | undefined>(undefined)
+export const PageGroup = createContext<GroupId | null | undefined>(undefined)
 
 export function useViewer(): Viewer {
   const stored = useSyncExternalStore(subscribe, read, () =>
@@ -134,7 +135,8 @@ export function useViewer(): Viewer {
   const routeGroup = useParams({ strict: false, select: (params) => params.groupId })
   const pageGroup = useContext(PageGroup)
   const picked = usePickedGroupId()
-  const groupId = routeGroup ?? pageGroup ?? picked
+  /* `null`: the page is of no group (an open championship), where they are their own account, as the server has it. */
+  const groupId = routeGroup ?? (pageGroup === undefined ? picked : pageGroup)
   /*
    * Not waited for: the shell holds every page until the lists are in
    * (`useLoadGrace`), and an account of today's shape has no linked Player.

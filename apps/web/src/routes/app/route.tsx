@@ -87,6 +87,11 @@ function Shell() {
   const params = useParams({ strict: false })
   const behind = useGroupIdBehind(params.sessionId, params.competitionId)
   const groupId = useShownGroupId(viewer.playerId, params.groupId ?? behind)
+  /* A pelada's or championship's page: its group, or none for an open championship. */
+  const pageGroup =
+    params.sessionId === undefined && params.competitionId === undefined
+      ? undefined
+      : (behind ?? null)
   const pathname = useLocation({ select: (location) => location.pathname })
   /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
   const immersive = isImmersive(pathname) && behind !== undefined
@@ -107,7 +112,7 @@ function Shell() {
         )}
         <SideDock value={dock}>
           {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
-          <PageGroup value={behind}>
+          <PageGroup value={pageGroup}>
             <PeekHost groupId={groupId} full={immersive}>
               {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
               <div
