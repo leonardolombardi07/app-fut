@@ -1,6 +1,7 @@
-import { resourceNames, type ResourceName } from '@repo/domain'
+import { ChangeFeed, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { refresh } from './collections'
+import { heard as heardMoved, heardEverything, liveSocketOpen } from './live'
 import { prototypeEnabled } from './prototype'
 import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
 import { changesPath } from '@repo/domain/wire'
@@ -30,11 +31,11 @@ export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
 
-const Feed = z.object({ seq: z.number().int(), epoch: z.string().optional(), changed: Signal })
-
 /** How often the feed is asked: someone signed in may be at a game; a visitor reads a table. */
 const signedInEvery = 1_500
 const visitorEvery = 5_000
+/** While a vendor's socket is open, the poll is only its fallback (data-loading.md section 17). */
+const fallbackEvery = 60_000
 
 /**
  * The seconds a 429 asks to wait (`Retry-After`), between one and five
@@ -76,18 +77,22 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
   let quietUntil = 0
   /** Asks in a row that failed: each one waits longer before the next (`backoffAfter`). */
   let failures = 0
+  /** When the feed was last asked: with a socket open, the next turn waits for `fallbackEvery`. */
+  let askedAt = 0
   const every = signedIn() ? signedInEvery : visitorEvery
-  async function ask(): Promise<void> {
+  async function ask(forced = false): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
     if (asking || stopped || document.hidden || since === undefined) return
     if (Date.now() < quietUntil) return
+    if (!forced && liveSocketOpen() && Date.now() - askedAt < fallbackEvery) return
+    askedAt = Date.now()
     asking = true
     let again = false
     try {
       const response = await apiFetch(`${changesPath}?since=${String(since)}`)
       if (response.status === 429) quietUntil = Date.now() + waitAsked(response) * 1000
-      const feed = response.ok ? Feed.safeParse(await response.json()) : undefined
+      const feed = response.ok ? ChangeFeed.safeParse(await response.json()) : undefined
       /* A refusal over the budget waits as it asked; any other failure backs off. */
       if (feed?.success === true || response.status === 429) failures = 0
       else failed()
@@ -97,8 +102,15 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
           const heard = feed.data.epoch
           const restored = epoch !== undefined && heard !== undefined && heard !== epoch
           epoch = heard ?? epoch
-          if (restored) onChange(resourceNames)
-          else if (feed.data.changed.length > 0) onChange(feed.data.changed)
+          if (restored) {
+            onChange(resourceNames)
+            heardEverything()
+          } else {
+            if (feed.data.changed.length > 0) onChange(feed.data.changed)
+            /* The store cannot say what moved since this cursor; an API from before subjects says neither. */
+            if (feed.data.everything === true) heardEverything()
+            else if (feed.data.moved !== undefined) heardMoved(feed.data.moved)
+          }
         } else again = true
       }
     } catch {
@@ -107,7 +119,7 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
     } finally {
       asking = false
     }
-    if (again) await ask()
+    if (again) await ask(true)
   }
   function failed() {
     failures += 1
@@ -119,7 +131,7 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
   function backOnScreen() {
     /* Back on screen or back online is a reconnect: at once, whatever the backoff said. */
     if (!document.hidden && failures > 0) quietUntil = 0
-    void ask()
+    void ask(true)
   }
   const timer = window.setInterval(askNow, every)
   /* Back on screen: at once, not at the next turn. */
@@ -137,7 +149,10 @@ function subscribe(onChange: (changed: readonly ResourceName[]) => void): () => 
   if (!prototypeEnabled) return subscribeToFeed(onChange)
   function receive(message: MessageEvent<unknown>) {
     const signal = Signal.safeParse(message.data)
-    if (signal.success) onChange(signal.data)
+    if (!signal.success) return
+    onChange(signal.data)
+    /* Another tab's mock wrote: this tab's subject log does not know what moved. */
+    heardEverything()
   }
   const shared = openChannel()
   shared.addEventListener('message', receive)
