@@ -6,6 +6,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { pageHead } from '@/lib/head'
+import { NotFoundActions } from '@/lib/route-states'
 import {
   accountState,
   agentRequest,
@@ -115,9 +116,14 @@ function Consent() {
       <Notice tone={loaded.kind === 'failed' ? 'danger' : 'muted'}>
         <FormattedMessage id={message[loaded.kind]} />
       </Notice>
-      <a href="/app" className={buttonClass({ variant: 'secondary', fullWidth: true })}>
-        <FormattedMessage id="agents.consent.back" />
-      </a>
+      {/* A link that is no request (any more) is a page not found: the start, and back. */}
+      {loaded.kind === 'invalid' ? (
+        <NotFoundActions home="/app" />
+      ) : (
+        <a href="/app" className={buttonClass({ variant: 'secondary', fullWidth: true })}>
+          <FormattedMessage id="agents.consent.back" />
+        </a>
+      )}
     </Frame>
   )
 }

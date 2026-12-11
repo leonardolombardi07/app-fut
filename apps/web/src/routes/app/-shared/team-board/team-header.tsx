@@ -327,14 +327,15 @@ export function TeamHeader({
     <>
       <Badges team={team} teams={teams} squad={squad} onEdit={onEdit} bench={bench} />
       <div className="flex items-center gap-1 px-2 pt-4">
-        <span data-no-drag className="flex shrink-0">
+        {/* The team's own suggestions sit by its colours, where most of their fixes are made. */}
+        <span data-no-drag className="flex shrink-0 items-center">
           <Avatar team={team} teams={teams} groupId={groupId} onEdit={onEdit} />
+          {tips}
         </span>
         <div className="min-w-0 flex-1">
           <Name team={team} teams={teams} onEdit={onEdit} />
         </div>
         <span data-no-drag className="flex shrink-0 items-center">
-          {tips}
           {place === undefined ? null : (
             <Tooltip label={openLabel}>
               <TeamPageLink

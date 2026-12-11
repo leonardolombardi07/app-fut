@@ -1,6 +1,5 @@
 import { type BoardTeam } from '@repo/domain'
-import { ListFilter, Search, X } from 'lucide-react'
-import { useId } from 'react'
+import { ListFilter, X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -36,8 +35,8 @@ export function FilterPanel({
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const searchId = useId()
-  const count = activeCount(filter)
+  /* The name has its own field, the magnifier's: only what is chosen here counts. */
+  const count = activeCount({ ...filter, query: '' })
   const label = intl.formatMessage({ id: 'board.filter' })
 
   const clear =
@@ -47,7 +46,7 @@ export function FilterPanel({
         size="sm"
         data-testid="board-filter-clear"
         onClick={() => {
-          onChange(noFilter)
+          onChange({ ...noFilter, query: filter.query })
         }}
       >
         <X aria-hidden="true" className="size-4" />
@@ -70,30 +69,6 @@ export function FilterPanel({
         />
       }
     >
-      <div className="relative">
-        <label htmlFor={searchId} className="sr-only">
-          {intl.formatMessage({ id: 'board.filter.name' })}
-        </label>
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-text-muted"
-        />
-        <input
-          id={searchId}
-          type="text"
-          role="searchbox"
-          enterKeyHint="search"
-          autoComplete="off"
-          value={filter.query}
-          placeholder={intl.formatMessage({ id: 'board.filter.name' })}
-          data-testid="board-filter-name"
-          className="min-h-12 w-full rounded-full border border-border bg-surface pr-4 pl-10 text-base text-text placeholder:text-text-muted md:min-h-10 md:text-sm"
-          onChange={(event) => {
-            onChange({ ...filter, query: event.target.value })
-          }}
-        />
-      </div>
-
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-xs font-semibold tracking-wide text-text-muted uppercase">
           <FormattedMessage id="board.filter.line" />

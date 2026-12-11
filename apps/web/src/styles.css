@@ -521,6 +521,27 @@
       Roboto,
       sans-serif;
     font-variant-numeric: tabular-nums;
+    /* Plain text stays selectable but never shows the I-beam of something editable. */
+    cursor: default;
+  }
+
+  /* What can be typed into shows the I-beam; `cursor: default` above is inherited. */
+  :is(
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='color'],
+      [type='file'],
+      [type='range'],
+      [type='button'],
+      [type='submit'],
+      [type='reset'],
+      [type='image']
+    ),
+    textarea,
+    [contenteditable]:not([contenteditable='false'])
+  ):not(:disabled, [readonly]) {
+    cursor: text;
   }
 
   /* Tailwind 4 leaves buttons on the default cursor; components need no cursor-pointer of their own. */

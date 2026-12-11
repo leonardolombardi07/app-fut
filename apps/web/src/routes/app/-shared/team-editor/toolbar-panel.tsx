@@ -1,5 +1,6 @@
 import {
   cloneElement,
+  useEffect,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -13,6 +14,8 @@ import { Sheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
+import { useOpenSide } from '../player-peek'
+import { SideView } from '../side-view'
 
 const wide = '(min-width: 48rem)'
 
@@ -92,6 +95,125 @@ export function ToolbarPanel({
       </Sheet>
     </>
   )
+}
+
+/**
+ * What a side panel shows, kept current. The panel is drawn by the shell and
+ * keeps what it was opened with, so the screen's values reach it through
+ * this store: an edit made from it starts from what is on screen, never a
+ * stale copy.
+ */
+type LiveStore<Value> = {
+  get: () => Value
+  subscribe: (listener: () => void) => () => void
+}
+
+function useLiveStore<Value>(value: Value): LiveStore<Value> {
+  const [store] = useState(() => {
+    let current = value
+    const listeners = new Set<() => void>()
+    return {
+      get() {
+        return current
+      },
+      set(next: Value) {
+        current = next
+        for (const listener of listeners) listener()
+      },
+      subscribe(listener: () => void) {
+        listeners.add(listener)
+        return function unsubscribe() {
+          listeners.delete(listener)
+        }
+      },
+    }
+  })
+  useEffect(() => {
+    store.set(value)
+  }, [store, value])
+  return store
+}
+
+/** What a side panel opened from the toolbar reads: its title and body, from the screen's values. */
+export type SideContent<Value> = {
+  value: Value
+  title: (value: Value) => string
+  body: (value: Value) => ReactNode
+}
+
+function LiveSide<Value>({
+  store,
+  help,
+  testId,
+  onClose,
+}: {
+  store: LiveStore<SideContent<Value>>
+  help: string | undefined
+  testId: string
+  onClose: () => void
+}) {
+  const { value, title, body } = useSyncExternalStore(store.subscribe, store.get, store.get)
+  const shown = title(value)
+  return (
+    <SideView
+      title={shown}
+      onClose={onClose}
+      testId={testId}
+      column
+      {...(help === undefined ? {} : { actions: <FieldHelp label={shown} help={help} /> })}
+    >
+      {body(value)}
+    </SideView>
+  )
+}
+
+/**
+ * Opens in the side panel at every width (a sheet on a phone, a column on a
+ * desktop), so the board stays in reach while it changes. Outside the
+ * signed-in shell there is no panel: it opens at the button.
+ */
+export function ToolbarSide<Value>({
+  trigger,
+  content,
+  sideKey,
+  help,
+  testId,
+}: {
+  /**
+   * `null` draws no button, and a panel already open stays current: a team's
+   * bulb goes once nothing is left to suggest while its panel says so.
+   */
+  trigger: ReactElement<{ onClick?: () => void }> | null
+  content: SideContent<Value>
+  /** Names what is open, so opening another replaces it. */
+  sideKey: string
+  help?: string
+  testId: string
+}) {
+  const openSide = useOpenSide()
+  const store = useLiveStore(content)
+  if (trigger === null) return null
+  if (openSide === undefined) {
+    const { value, title, body } = content
+    return (
+      <ToolbarPanel
+        title={title(value)}
+        {...(help === undefined ? {} : { help })}
+        testId={testId}
+        trigger={trigger}
+      >
+        {body(value)}
+      </ToolbarPanel>
+    )
+  }
+  const open = openSide
+  return cloneElement(trigger, {
+    onClick() {
+      open(sideKey, (close) => (
+        <LiveSide store={store} help={help} testId={testId} onClose={close} />
+      ))
+    },
+  })
 }
 
 /** An icon button with a small count over its corner. Its name says the count in words. */

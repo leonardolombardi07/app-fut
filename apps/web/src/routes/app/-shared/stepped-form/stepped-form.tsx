@@ -1,11 +1,12 @@
 import { ArrowLeft } from 'lucide-react'
-import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
+import { firstField } from '@/lib/first-field'
 import { type Step } from './step'
 import { StepsNav } from './steps-nav'
 
@@ -135,6 +136,23 @@ export function SteppedForm<Id extends string>({
   /* Forward from a step left as it comes skips it; from one filled or changed it continues. */
   const asItComes = step?.state === 'default'
 
+  /*
+   * The form opens at its first field, and a step the person moves to starts
+   * at its own. On opening, focus a surface already put inside the form (a
+   * sheet's `initialFocus`) stays where it is.
+   */
+  const shown = useRef<Id | undefined>(undefined)
+  useEffect(() => {
+    if (shown.current === current) return
+    const opening = shown.current === undefined
+    shown.current = current
+    const frame = form.top.current
+    if (frame === null || (opening && frame.contains(document.activeElement))) return
+    const panel = frame.querySelector(`[data-step-panel="${current}"]`)
+    if (!(panel instanceof HTMLElement)) return
+    firstField(panel, undefined)?.focus({ preventScroll: true })
+  }, [current, form.top])
+
   return (
     <div ref={form.top} className="@container/stepped scroll-mt-4" data-no-bar="">
       <div className="grid grid-cols-1 gap-6 @steps-beside/stepped:grid-cols-4 @steps-beside/stepped:items-start @steps-beside/stepped:gap-8 @steps-wide/stepped:grid-cols-12">
@@ -210,7 +228,12 @@ export function SteppedForm<Id extends string>({
 
           {/* All mounted, one shown: a step left keeps what was typed in it, a picture's preview too. */}
           {steps.map(({ id, content }) => (
-            <div key={id} hidden={id !== current} data-testid={`${testId}-panel-${id}`}>
+            <div
+              key={id}
+              hidden={id !== current}
+              data-step-panel={id}
+              data-testid={`${testId}-panel-${id}`}
+            >
               {content}
             </div>
           ))}

@@ -5,11 +5,14 @@ import {
   type TeamColours,
   bondOf,
   closenessOf,
+  positionFit,
+  positionsOf,
   squadOf,
   withoutAcquaintance,
   type BoardTeam,
   type Bonds,
   type PlayerId,
+  type Position,
   type TeamId,
 } from '@repo/domain'
 import { spreadOf } from '../team-board/board-state'
@@ -44,8 +47,36 @@ export type Suggestion =
     }
   | { kind: 'keeper'; severity: 'info'; teams: readonly BoardTeam[] }
   | { kind: 'unknown'; severity: 'info'; count: number }
+  /**
+   * People of one team out of their main position: `never` where they do not
+   * play at all (a warning), `off` in a position they play but not their main
+   * one, or of its line (a heads-up). One line per team and level, so a
+   * shuffled board does not drown in them.
+   */
+  | {
+      kind: 'position'
+      severity: 'warning' | 'info'
+      fit: 'never' | 'off'
+      team: BoardTeam
+      people: readonly OffPosition[]
+    }
+  /** In more than one team at once: allowed in a pelada, and worth a look. */
+  | {
+      kind: 'twice'
+      severity: 'warning' | 'info'
+      playerId: PlayerId
+      teams: readonly BoardTeam[]
+    }
 
-export type SuggestionGroup = 'balance' | 'affinity' | 'colours' | 'teams'
+/** Someone standing where they do not usually play. */
+export type OffPosition = {
+  playerId: PlayerId
+  position: Position
+  /** Absent: they named only other positions. */
+  main: Position | undefined
+}
+
+export type SuggestionGroup = 'balance' | 'affinity' | 'positions' | 'colours' | 'teams'
 
 export const groupOf: Record<Suggestion['kind'], SuggestionGroup> = {
   balance: 'balance',
@@ -56,6 +87,8 @@ export const groupOf: Record<Suggestion['kind'], SuggestionGroup> = {
   size: 'teams',
   keeper: 'teams',
   unknown: 'teams',
+  position: 'positions',
+  twice: 'teams',
 }
 
 const rank: Record<Severity, number> = { danger: 0, warning: 1, info: 2, ok: 3 }
@@ -191,6 +224,43 @@ export function suggestionsFor(input: {
     (team) => !squadOf(team.lineup).some((id) => squad.byId.get(id)?.position === 'goalkeeper'),
   )
   if (keeperless.length > 0) list.push({ kind: 'keeper', severity: 'info', teams: keeperless })
+
+  for (const team of playing) {
+    const never: OffPosition[] = []
+    const off: OffPosition[] = []
+    const positions = positionsOf(team.lineup)
+    /* The bench stands nowhere yet: only the places on the pitch are judged. */
+    team.lineup.slots.forEach((playerId, index) => {
+      const person = playerId === null ? undefined : squad.byId.get(playerId)
+      const position = positions[index]
+      if (!person || position === undefined) return
+      const fit = positionFit(person.player, position)
+      if (fit === null || fit === 'main') return
+      const entry = { playerId: person.id, position, main: person.position }
+      if (fit === 'never') never.push(entry)
+      else off.push(entry)
+    })
+    if (never.length > 0) {
+      list.push({ kind: 'position', severity: 'warning', fit: 'never', team, people: never })
+    }
+    if (off.length > 0) {
+      list.push({ kind: 'position', severity: 'info', fit: 'off', team, people: off })
+    }
+  }
+
+  const teamsOfPlayer = new Map<PlayerId, BoardTeam[]>()
+  for (const team of teams) {
+    for (const id of squadOf(team.lineup)) {
+      teamsOfPlayer.set(id, [...(teamsOfPlayer.get(id) ?? []), team])
+    }
+  }
+  for (const [playerId, joined] of teamsOfPlayer) {
+    if (joined.length < 2) continue
+    /* The goalkeeper both teams share is the usual case: a heads-up, not a fault. */
+    const keeper = joined.every((team) => team.lineup.slots[0] === playerId)
+    list.push({ kind: 'twice', severity: keeper ? 'info' : 'warning', playerId, teams: joined })
+  }
+
   const unknown = playing
     .flatMap((team) => squadOf(team.lineup))
     .filter((id) => (squad.byId.get(id)?.score ?? null) === null).length
@@ -209,7 +279,10 @@ function teamsOf(suggestion: Suggestion): readonly TeamId[] {
   switch (suggestion.kind) {
     case 'apart':
     case 'alone':
+    case 'position':
       return [suggestion.team.id]
+    case 'twice':
+      return suggestion.teams.map((team) => team.id)
     case 'colours':
       return [suggestion.a.id, suggestion.b.id]
     case 'size':

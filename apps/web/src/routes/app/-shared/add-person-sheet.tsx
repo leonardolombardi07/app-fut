@@ -57,8 +57,7 @@ import {
   type FoundPerson,
   type NewPerson,
 } from '@/lib/data'
-import { Comparison } from './add-person/comparison'
-import { CopyFrom, hasSection, type CopySection } from './add-person/copy-button'
+import { CopyFrom, type CopySection } from './add-person/copy-button'
 import { FindExisting, PickedPerson } from './add-person/existing'
 import { BillingField } from './billing-field'
 import { LookAlikes } from './add-person/look-alikes'
@@ -119,13 +118,6 @@ type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 
 /* In the order of how often each is chosen. No default: the person adding says which (C21.9). */
 const roles = ['member', 'guest', 'admin'] as const satisfies readonly MemberRole[]
-
-type Copied = {
-  section: CopySection | 'all' | 'pro'
-  name: string
-  /** The position came along, as the new player had none. */
-  withPosition?: boolean
-}
 
 /** At most this many look-alikes are shown: more is a common first name, and a full name narrows it. */
 const lookAlikeLimit = 3
@@ -244,7 +236,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const [attributes, setAttributes] = useState<Attributes>({})
   const [playstyles, setPlaystyles] = useState<AnyPlaystyle[]>([])
   const [sourceId, setSourceId] = useState<Membership['id']>()
-  const [copied, setCopied] = useState<Copied>()
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
   const [added, setAdded] = useState<string>()
@@ -306,7 +297,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     [members],
   )
   const source = members.find((row) => row.membership.id === sourceId)
-  const sourceName = source === undefined ? undefined : displayName(source.player)
 
   const first = firstName.trim()
   const last = lastName.trim()
@@ -351,7 +341,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   }
 
   function copy(section: CopySection, from: Source): void {
-    const name = displayName(from.player)
     switch (section) {
       case 'position':
         choosePosition(from.player.position)
@@ -367,20 +356,16 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
         const main = position ?? from.player.position
         if (position === undefined && main !== undefined) choosePosition(main)
         setAttributes(copiedAttributes(from.membership.attributes, from.player.position, main))
-        setCopied({ section, name, withPosition: position === undefined && main !== undefined })
-        return
+        break
       }
     }
-    setCopied({ section, name })
   }
 
-  /** Only the scale: their attributes, and their position when the new player has none. */
-  function startFromPro(pro: Professional): void {
-    const main = position ?? pro.position
-    if (position === undefined) choosePosition(pro.position)
-    setAttributes(copiedAttributes(pro.attributes, pro.position, main))
+  /** All a professional has: their position and attributes, as "Copiar tudo" does for a group player. */
+  function copyPro(pro: Professional): void {
+    choosePosition(pro.position)
+    setAttributes(copiedAttributes(pro.attributes, pro.position, pro.position))
     setSourceId(undefined)
-    setCopied({ section: 'pro', name: pro.name, withPosition: position === undefined })
   }
 
   /** The look-alike is who they meant: that person, as if just added. */
@@ -404,22 +389,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       setPlaystyles([...(from.membership.playstyles ?? [])])
       setAttributes(copiedAttributes(from.membership.attributes, main, main))
     }
-    setCopied({ section: 'all', name: displayName(from.player) })
-  }
-
-  function copiedNote(section: Copied['section']) {
-    if (copied?.section !== section) return null
-    const id =
-      section === 'attributes' && copied.withPosition === true
-        ? 'create.player.copied.attributesPosition'
-        : section === 'pro' && copied.withPosition === true
-          ? 'create.player.copied.proPosition'
-          : (`create.player.copied.${section}` as const)
-    return (
-      <p role="status" className="text-sm text-text-muted" data-testid={`person-copied-${section}`}>
-        <FormattedMessage id={id} values={{ name: copied.name }} />
-      </p>
-    )
   }
 
   /** Back to an empty "Basico", for the next one: nothing of the last is carried. */
@@ -435,7 +404,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     setAttributes({})
     setPlaystyles([])
     setSourceId(undefined)
-    setCopied(undefined)
     setShowError(false)
     setClearedAlikes(undefined)
     setWarnedAlikes(undefined)
@@ -574,13 +542,10 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
           sourceId={sourceId}
           onSourceChange={(id) => {
             setSourceId(id)
-            setCopied(undefined)
           }}
           onCopyAll={copyAll}
-          onPickPro={startFromPro}
+          onCopyPro={copyPro}
         />
-        {copiedNote('all')}
-        {copiedNote('pro')}
       </div>
     )
 
@@ -731,7 +696,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
                   copyPicked('position', from)
                 }}
               />
-              {copiedNote('position')}
             </div>
           </div>
         </form>
@@ -751,27 +715,14 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
           <GuideHelp look="link" target="scale" className="-mr-4" />
         </div>
         <GuideOffer />
-        {source === undefined || sourceName === undefined || !hasSection('attributes', source) ? (
-          <CopyFrom
-            section="attributes"
-            source={undefined}
-            members={members}
-            onCopy={(from) => {
-              copyPicked('attributes', from)
-            }}
-          />
-        ) : (
-          <Comparison
-            name={sourceName}
-            theirs={source.membership.attributes}
-            yours={attributes}
-            position={position}
-            onCopy={() => {
-              copy('attributes', source)
-            }}
-          />
-        )}
-        {copiedNote('attributes')}
+        <CopyFrom
+          section="attributes"
+          source={source}
+          members={members}
+          onCopy={(from) => {
+            copyPicked('attributes', from)
+          }}
+        />
         <AttributeFields
           attributes={attributes}
           position={position}
@@ -800,7 +751,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
               copyPicked('playstyles', from)
             }}
           />
-          {copiedNote('playstyles')}
         </div>
       </div>
     ),
@@ -817,7 +767,6 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
               copyPicked('details', from)
             }}
           />
-          {copiedNote('details')}
         </div>
         <DetailsFields
           details={{

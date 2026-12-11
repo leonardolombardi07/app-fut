@@ -8,7 +8,7 @@ export function EmptyState({
 }: {
   title: string
   description?: string
-  /** The one action that fills this space, usually a button or a link. */
+  /** What fills this space next: usually one button or link; a dead end offers the way out (`NotFoundActions`). */
   action?: ReactNode
 }) {
   return (

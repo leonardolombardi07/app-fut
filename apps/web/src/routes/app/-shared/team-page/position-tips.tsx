@@ -11,7 +11,7 @@ import { CircleCheck, Info, Lightbulb, TriangleAlert, type LucideIcon } from 'lu
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { type Squad } from '../use-squad'
-import { ToolbarButton, ToolbarPanel } from '../team-editor/toolbar-panel'
+import { ToolbarButton, ToolbarSide } from '../team-editor/toolbar-panel'
 
 type Fit = {
   playerId: PlayerId
@@ -88,14 +88,19 @@ export function PositionTips({
   editable: boolean
 }) {
   const intl = useIntl()
-  const fits = fitsOf(team, squad).sort((a, b) => rank[a.fit] - rank[b.fit])
+  const fits = fitsOf(team, squad)
   const flagged = fits.filter(needsLook)
   const label = intl.formatMessage({ id: 'positionFit.tips' })
   return (
-    <ToolbarPanel
-      title={label}
-      {...(editable ? { help: intl.formatMessage({ id: 'positionFit.hint' }) } : {})}
+    <ToolbarSide
+      sideKey={`position-tips-${team.id}`}
       testId="team-position-tips"
+      {...(editable ? { help: intl.formatMessage({ id: 'positionFit.hint' }) } : {})}
+      content={{
+        value: { team, squad },
+        title: () => label,
+        body: (value: { team: BoardTeam; squad: Squad }) => <FitList {...value} />,
+      }}
       trigger={
         <ToolbarButton
           label={label}
@@ -114,22 +119,28 @@ export function PositionTips({
           }
         />
       }
-    >
-      {flagged.length === 0 ? (
-        <p className="flex items-center gap-2 text-sm text-text-muted">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
-          <FormattedMessage id="positionFit.none" />
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {flagged.map((fit) => (
-            <li key={fit.playerId}>
-              <FitLine fit={fit} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </ToolbarPanel>
+    />
+  )
+}
+
+/** Worst first, read again while the panel is open. */
+function FitList({ team, squad }: { team: BoardTeam; squad: Squad }) {
+  const flagged = fitsOf(team, squad)
+    .filter(needsLook)
+    .sort((a, b) => rank[a.fit] - rank[b.fit])
+  return flagged.length === 0 ? (
+    <p className="flex items-center gap-2 text-sm text-text-muted">
+      <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
+      <FormattedMessage id="positionFit.none" />
+    </p>
+  ) : (
+    <ul className="flex flex-col gap-2">
+      {flagged.map((fit) => (
+        <li key={fit.playerId}>
+          <FitLine fit={fit} />
+        </li>
+      ))}
+    </ul>
   )
 }
 

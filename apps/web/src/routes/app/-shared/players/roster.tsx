@@ -223,7 +223,8 @@ function MemberRoster({
         {tabs(
           place.people.length === 0 && place.noPeople !== undefined ? (
             place.noPeople
-          ) : (
+          ) : view === undefined ? null : (
+            /* Unknown only before the first layout effect, which is never painted (`useView`). */
             <>
               {place.sections === undefined ? null : (
                 <TeamChips sections={place.sections} value={team} onValueChange={setTeam} />
@@ -257,7 +258,7 @@ function MemberRoster({
                   setOpen(undefined)
                   setAttribute(next)
                 }}
-                view={view ?? 'auto'}
+                view={view}
                 lead={
                   <>
                     <ViewSwitch

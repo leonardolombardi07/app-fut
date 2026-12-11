@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
+import { NotFoundActions } from '@/lib/route-states'
 import { StageBracket } from '@/lib/competition/stage-bracket'
 import { FixtureRow } from '@/lib/competition/fixture-row'
 import { settledTies } from '@/lib/competition/tie-of'
@@ -97,7 +98,10 @@ function PublicCompetition() {
           <Loaded competition={competition} />
         </TeamNamesProvider>
       ) : (
-        <EmptyState title={intl.formatMessage({ id: 'competition.missing' })} />
+        <EmptyState
+          title={intl.formatMessage({ id: 'competition.missing' })}
+          action={<NotFoundActions home="/" />}
+        />
       )}
       <p className="mt-auto pt-6 text-center text-xs text-text-muted">
         <FormattedMessage id="competition.public.footer" />

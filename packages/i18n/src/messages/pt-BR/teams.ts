@@ -9,7 +9,8 @@ export const teams = {
   'board.card.up': 'Subir na lista',
   'board.card.down': 'Descer na lista',
   'board.moveTo': 'Mover para',
-  'board.shareTo': 'Também no gol de',
+  'board.shareTo': 'Também em',
+  'board.share.team': 'Também no {team}',
   'board.trade': 'Trocar com…',
   'board.trade.with': 'Trocar de lugar com',
   'board.trade.choose': 'Escolha alguém',
@@ -164,6 +165,15 @@ export const teams = {
   'teams.tips.headcount.uneven': '(número diferente dos outros)',
   'teams.tips.keeper':
     '{count, plural, one {{teams} está sem goleiro.} other {{teams} estão sem goleiro.}}',
+  'teams.tips.positions': 'Posições',
+  'teams.tips.positions.none': 'Todo mundo está numa posição em que costuma jogar.',
+  'teams.tips.position.never':
+    'No {team}, {count, plural, one {em posição onde não joga} other {em posições onde não jogam}}: {people}.',
+  'teams.tips.position.off': 'No {team}, fora da posição principal: {people}.',
+  'teams.tips.position.person': '{name} de {position}',
+  'teams.tips.position.person.main': '{name} de {position} (a principal é {main})',
+  'teams.tips.twice': '{name} está em {count, plural, one {# time} other {# times}}: {teams}.',
+  'teams.tips.twice.leave': 'Tirar do {team}',
   'teams.tips.unknown':
     '{count, plural, one {# jogador sem nota conta como nota média.} other {# jogadores sem nota contam como nota média.}}',
 

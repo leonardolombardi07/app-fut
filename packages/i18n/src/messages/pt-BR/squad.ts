@@ -121,6 +121,8 @@ export const squad = {
   'board.waiting': 'Esperando, sem time',
   'board.waiting.count': '{count, plural, =0 {Esperando} one {# esperando} other {# esperando}}',
   'board.waiting.none': 'Todo mundo tem time.',
+  'board.waiting.asRow': 'Esperando em linha, acima dos campos',
+  'board.waiting.asColumn': 'Esperando em coluna, ao lado dos campos',
   'board.waiting.word': 'esperando',
   'board.teams': 'Times',
   'board.average': 'Média',
