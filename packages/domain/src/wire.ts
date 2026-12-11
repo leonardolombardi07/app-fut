@@ -34,6 +34,29 @@ export const visitorAddressHeader = 'x-visitor-address'
  */
 export const pageQueryHeader = 'x-page-query'
 
+/**
+ * Beside a named answer's `ETag`: the subjects (and heads) the answer was read
+ * from, comma-separated, so a device asks it again when one of them moves
+ * (docs/design/data-loading.md section 17) without knowing the query. `*`:
+ * too many to name; ask again when anything moves.
+ */
+export const readsHeader = 'x-reads'
+
+/** The longest list `readsHeader` carries; a reader in many groups past it is told `*`. */
+const readsLimit = 2048
+
+export function readsValue(keys: readonly string[]): string {
+  const value = keys.join(',')
+  return value.length > readsLimit ? '*' : value
+}
+
+/** What `readsHeader` says: the subjects, `everything`, or nothing (an untagged answer, an older API). */
+export function readsOf(value: string | null): readonly string[] | 'everything' | undefined {
+  if (value === null || value === '') return undefined
+  if (value === '*') return 'everything'
+  return value.split(',')
+}
+
 /** `GET`, with `since`: which resources changed after that point. */
 export const changesPath = '/api/v1/changes'
 

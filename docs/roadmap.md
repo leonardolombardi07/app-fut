@@ -66,7 +66,7 @@ To do, decided by the owner on 2026-12-09:
   - [x] (C22.1, on local `main`, not released) Before stage B, a change of its own: new entity ids are time-ordered (UUID version 7), and an invite's code gets its own random generator (today it is the first eight characters of an id). Can start now.
   - [x] A (C22.2), the proof only, 2026-12-10: decisions 3, 12 and 14 proven, 13 in one tab with a proposal for a second tab (the plan, section 16); the owner confirms its five points before stage B. The baseline measurements are not done. Was: The baseline measurements, then the client proof on a throwaway branch against the mock (TanStack DB on its latest release candidate; the subject adapter, optimistic transactions, device storage, the durable outbox after a restart), not merged. Can start now.
   - [ ] B (C22.3). The server, whole: subjects and versions (a migration: watched alone), the read API, the named queries with `ETag`s, contract tests of who may read what (contract queue, after C20.7).
-  - [ ] C (C22.4). The signals: AWS AppSync Events tried for a day (Azure Web PubSub only if it fails), which needs an AWS account from the owner and can start now; then the port, tokens and publish after commit, on B's versions.
+  - [ ] C (C22.4). The signals: AWS AppSync Events tried for a day: passed 2026-12-11 (reconnect on a new token and on return to the screen); then the port, tokens and publish after commit, on B's versions.
   - [ ] D1 (C22.5). Screens move to served history, one area per pull request, as B's queries go live.
   - [ ] D2 (C22.6). The switch of live reads and writes: subjects, optimistic transactions, the durable outbox, device storage, signals; built beside the old layer, then one pull request moves everything and deletes it.
   - [ ] E (C22.7). Offline: a service worker, the day held on the device, proven on real phones (PowerSync only if that proof fails); then the old lists leave the contract.
@@ -76,7 +76,7 @@ To do, decided by the owner on 2026-12-09:
 
 ### Built on local `main` and the `staging` branch, not released
 
-Tracked as C21.23. Decided 2026-12-10: two releases. Release 1 is everything except the part twos, with a manual export first (C23.6) and C24.2 already in; release 2 is the part twos (C20.10, C21.17, the billing change, C21.19). Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
+Tracked as C21.23. The whole way from production to `staging` and the held branches, sixteen releases in order, is [release-plan.md](release-plan.md) (2026-12-11, for the owner to approve one release at a time). Decided 2026-12-10: two releases. Release 1 is everything except the part twos, with a manual export first (C23.6) and C24.2 already in; release 2 is the part twos (C20.10, C21.17, the billing change, C21.19). Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
 
 1. Scoped reads (C20.7): pull requests 25 (the invite page), 28 (a keeper's job), 27 (a public championship for a signed-in non-member), 29 (`leftAt`, release one).
 2. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.

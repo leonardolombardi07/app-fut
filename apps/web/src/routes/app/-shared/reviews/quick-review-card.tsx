@@ -3,30 +3,22 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { type GroupInsights, useMyReviews, useViewer } from '@/lib/data'
+import { usePlayerReviewsView, useReviewOptions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { ScoreChip } from '../skill/score-chip'
-import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
 /** Shown only to whoever may review them; the reviews themselves are on their own tab. */
-export function QuickReviewCard({
-  player,
-  groupId,
-  insights,
-}: {
-  player: Player
-  groupId: GroupId
-  insights: GroupInsights
-}) {
+export function QuickReviewCard({ player, groupId }: { player: Player; groupId: GroupId }) {
   const intl = useIntl()
   const format = useFormat()
-  const viewer = useViewer()
-  const mine = useMyReviews(groupId, viewer.playerId)
-  const refusal = useReviewRefusal(groupId, insights)(player.id)
+  /* Both asked of the API, which enforces the rule; the reviews tab reads the same answers. */
+  const options = useReviewOptions({ groupId, playerId: player.id })
+  const mine = usePlayerReviewsView(groupId, player.id)?.mine ?? []
   const [open, setOpen] = useState(false)
-  if (refusal !== null) return null
-  const counts = currentReviews(mine.filter((review) => review.playerId === player.id))[0]
+  /* No answer: the group refused the viewer, who may not review anyone in it. */
+  if (options === undefined || options.refusal !== undefined) return null
+  const counts = currentReviews(mine)[0]
 
   return (
     <Card className="flex flex-wrap items-center justify-between gap-3" data-testid="quick-review">

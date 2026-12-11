@@ -1,4 +1,7 @@
 import {
+  Moved,
+  heardBy,
+  readerChannels,
   goalTargetOf,
   rotationRulesOf,
   readdressed,
@@ -283,6 +286,7 @@ import {
   namedOutside,
   playerIn,
   playersOf,
+  readerOf,
   standingIn,
   type Actor,
 } from './standing'
@@ -306,6 +310,7 @@ import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
 import {
   answerHistoryPage,
   answerSubjects,
+  lookupIn,
   mockSubjectReader,
   mockSubjectSource,
   recordingDb,
@@ -465,6 +470,18 @@ function allowMatch(ctx: Context, match: Match): PlayerId {
 }
 
 /** Who was at a session: present, or on the pitch in one of its finished matches. */
+/**
+ * Whether the signed-in actor may vote in a day's polls: a member of its
+ * group, or someone whose day it is from outside (`hiredDays`: hired to play
+ * it, a keeper only where the group opens the day), as who may read them
+ * (the owner, 2026-12-11).
+ */
+function votesOnDay(ctx: Context, session: Session): boolean {
+  const actor = signedIn(ctx)
+  if (standingOf(ctx, session.groupId, actor) !== 'outsider') return true
+  return readerOf(ctx.db, actor).days.has(session.id)
+}
+
 function whoWasThere(ctx: Context, sessionId: SessionId): Set<PlayerId> {
   const there = new Set<PlayerId>(
     ctx.db
@@ -2623,11 +2640,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setGroupSlot(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    /* A stored group always has its usual days; only a face goes without. */
+    const usual = group.slots ?? []
     checkPlace(ctx, input.slot.venueId, input.slot.courtId)
-    const known = group.slots.some((slot) => slot.id === input.slot.id)
+    const known = usual.some((slot) => slot.id === input.slot.id)
     const next = known
-      ? group.slots.map((slot) => (slot.id === input.slot.id ? input.slot : slot))
-      : [...group.slots, input.slot]
+      ? usual.map((slot) => (slot.id === input.slot.id ? input.slot : slot))
+      : [...usual, input.slot]
     const slots = UsualSlots.safeParse(next)
     if (!slots.success) refuse('invalid', 'Too many usual days')
     ctx.db.put('groups', { ...group, slots: slots.data })
@@ -2636,11 +2655,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   removeGroupSlot(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const usual = group.slots ?? []
     found(
-      group.slots.find((slot) => slot.id === input.slotId),
+      usual.find((slot) => slot.id === input.slotId),
       'Slot',
     )
-    const slots = UsualSlots.safeParse(group.slots.filter((slot) => slot.id !== input.slotId))
+    const slots = UsualSlots.safeParse(usual.filter((slot) => slot.id !== input.slotId))
     if (!slots.success) refuse('conflict', 'A group keeps at least one usual day')
     ctx.db.put('groups', { ...group, slots: slots.data })
   },
@@ -2648,13 +2668,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setMainSlot(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const usual = group.slots ?? []
     const main = found(
-      group.slots.find((slot) => slot.id === input.slotId),
+      usual.find((slot) => slot.id === input.slotId),
       'Slot',
     )
     ctx.db.put('groups', {
       ...group,
-      slots: [main, ...group.slots.filter((slot) => slot.id !== input.slotId)],
+      slots: [main, ...usual.filter((slot) => slot.id !== input.slotId)],
     })
   },
 
@@ -2752,7 +2773,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ) ||
       ctx.db
         .rows('groups')
-        .some((group) => group.slots.some((slot) => slot.courtId === input.courtId))
+        .some((group) => (group.slots ?? []).some((slot) => slot.courtId === input.courtId))
     if (used) refuse('conflict', 'This court is in use')
     const held = ctx.db
       .rows('bookings')
@@ -4489,9 +4510,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
     const voter = actingIn(ctx, session.groupId)
-    if (standingOf(ctx, session.groupId, signedIn(ctx)) === 'outsider') {
-      refuse('forbidden', 'Only the group votes')
-    }
+    if (!votesOnDay(ctx, session))
+      refuse('forbidden', 'Only the group and who was hired for the day vote')
     const others = poll.votes.filter((vote) => vote.voterId !== voter)
     ctx.db.put('polls', {
       ...poll,
@@ -4505,6 +4525,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   submitBallot(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const voter = actingIn(ctx, session.groupId)
+    if (!votesOnDay(ctx, session))
+      refuse('forbidden', 'Only the group and who was hired for the day vote')
     if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
     const existing = ctx.db
       .rows('polls')
@@ -6595,6 +6617,15 @@ export type MockBackend = {
    */
   subjects: (body: unknown, actorId: string | null) => Promise<BodyResponse<SubjectsAnswer>>
   /**
+   * The subjects of `GET /api/v1/changes` (section 7, the poll): what moved
+   * after `since` that this reader hears, cut by their channels as the API
+   * cuts it. `everything` when the log was started again after `since`.
+   */
+  movedSince: (
+    since: number,
+    actorId: string | null,
+  ) => { seq: number; epoch: string; moved?: Moved[]; everything?: true } | undefined
+  /**
    * `POST /api/v1/commands`: the waiting commands in order, each applied or
    * refused on its own, with what each wrote into which subject.
    */
@@ -7021,6 +7052,25 @@ export function createMockBackend(options: {
         request.data,
       )
       return { status: 200, body: answer }
+    },
+
+    movedSince(since, actorId) {
+      const log = options.subjectLog
+      if (log === undefined) return undefined
+      db.sync()
+      const head = log.seq()
+      if (since > head) return { seq: head, epoch: log.epoch, everything: true }
+      const actor = actorFrom(db, actorId)
+      if (actor === undefined) return { seq: head, epoch: log.epoch, moved: [] }
+      const moved = log.movedBetween(since, head).flatMap((one) => {
+        const valid = Moved.safeParse(one)
+        return valid.success ? [valid.data] : []
+      })
+      return {
+        seq: head,
+        epoch: log.epoch,
+        moved: heardBy(moved, readerChannels(readerOf(db, actor)), lookupIn(db)),
+      }
     },
 
     async historyPage(resource, query, actorId) {

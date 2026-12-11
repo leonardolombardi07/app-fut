@@ -94,7 +94,8 @@ export function slotPlay(
 
 /** What a group usually plays: what its main usual day says (`slotPlay`). */
 export function groupPlay(group: Pick<Group, 'slots'>, venues: readonly Courts[]): Play {
-  return slotPlay(mainSlot(group), venues)
+  const main = mainSlot(group)
+  return main === undefined ? placePlay([], venues) : slotPlay(main, venues)
 }
 
 /**
@@ -107,7 +108,8 @@ export function sessionPlay(
   group: Pick<Group, 'slots'> | undefined,
   venues: readonly Courts[],
 ): Play {
-  const usual = group === undefined ? [] : [mainSlot(group)]
+  const main = group === undefined ? undefined : mainSlot(group)
+  const usual = main === undefined ? [] : [main]
   const play = placePlay([session, ...usual], venues)
   return { ...play, playersPerTeam: session.playersPerTeam }
 }

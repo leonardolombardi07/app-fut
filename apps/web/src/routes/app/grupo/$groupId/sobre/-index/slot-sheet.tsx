@@ -47,22 +47,36 @@ function dayOf(draft: Draft, place: Place, playersPerTeam: Draft['playersPerTeam
  * Changing a day that exists is live; adding one is a small form, since
  * nothing exists until it is sent.
  */
-export function SlotSheet({
-  group,
-  slot,
-  open,
-  onOpenChange,
-}: {
+export function SlotSheet(props: {
   group: Group
   /** Absent: a new day. */
   slot: UsualSlot | undefined
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  /* Only who edits the group opens it, who reads it whole: a face, without usual days, has none here. */
+  const main = mainSlot(props.group)
+  if (main === undefined) return null
+  return <SlotSheetFrom {...props} main={main} />
+}
+
+function SlotSheetFrom({
+  group,
+  slot,
+  main,
+  open,
+  onOpenChange,
+}: {
+  group: Group
+  slot: UsualSlot | undefined
+  /** The group's main day, where a new one starts from. */
+  main: UsualSlot
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const intl = useIntl()
   const formId = useId()
   const venues = useVenues()
-  const main = mainSlot(group)
   /* A new day starts from the main one: often the same place, another weekday. */
   const [draft, setDraft] = useState<Draft>(() => ({
     weekday: main.weekday,
