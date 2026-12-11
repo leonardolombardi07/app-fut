@@ -140,9 +140,10 @@ export function hiredKeeper(call: OpenCall, selves: ReadonlySet<string>): boolea
 export function hiredKeeperDays(input: {
   selves: ReadonlySet<string>
   calls: readonly OpenCall[]
-  groups: readonly Pick<Group, 'id' | 'keeperView'>[]
+  /* Any id will do: a group is told apart by it alone. */
+  groups: readonly { id: string; keeperView?: Group['keeperView'] }[]
 }): Set<string> {
-  const opened = new Set(
+  const opened = new Set<string>(
     input.groups.filter((group) => keeperViewOf(group) === 'day').map((group) => group.id),
   )
   const days = new Set<string>()
