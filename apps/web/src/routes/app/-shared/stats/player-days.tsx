@@ -12,7 +12,7 @@ import { useMemo, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
-import { unknownValue } from '@/lib/punctuation'
+import { dot, unknownValue } from '@/lib/punctuation'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { reveal } from '../reveal'
@@ -22,7 +22,7 @@ import { type BackFrom } from './back-to-player'
 import { useOpenDay } from './day-panel'
 import { DaysLayout } from './days-layout'
 import { Heatmap, type HeatCell, type HeatValue } from './heatmap'
-import { isDated, type DatedDay } from './occasion'
+import { isDated, opensOccasion, type ClosedDays, type DatedDay } from './occasion'
 import { type DayRange } from './overview'
 import { Sparkline } from './sparkline'
 
@@ -142,11 +142,14 @@ export function PlayerDays({
   playerId,
   range,
   backFrom,
+  closedDays,
 }: {
   stats: GroupStats
   playerId: PlayerId
   range: DayRange
   backFrom?: BackFrom
+  /** A career's days of groups the person is not in: shown, never opened. */
+  closedDays?: ClosedDays | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -218,6 +221,11 @@ export function PlayerDays({
         },
       )
     }
+    /* A day of a group they are not in says so, since it opens nothing. */
+    const outside = intl.formatMessage({ id: 'stats.day.outside' })
+    function closedLabel(label: string): string {
+      return `${label}${dot}${outside}`
+    }
     const cells = new Map<string, HeatCell>()
     const bars: DayBar[] = []
     for (const { key, list, played } of dates) {
@@ -226,26 +234,30 @@ export function PlayerDays({
         const absence = absenceOf(list)
         const [day] = list
         if (absence === undefined || !day) continue
+        const opens = opensOccasion(day.occasion, closedDays)
+        const label = intl.formatMessage(
+          {
+            id: absence.kind === 'missed' ? 'stats.player.day.missed' : 'stats.player.day.unknown',
+          },
+          { day: format.shortDay(day.startsAt) },
+        )
         cells.set(key, {
           occasion: day.occasion,
-          label: intl.formatMessage(
-            {
-              id:
-                absence.kind === 'missed' ? 'stats.player.day.missed' : 'stats.player.day.unknown',
-            },
-            { day: format.shortDay(day.startsAt) },
-          ),
+          label: opens ? label : closedLabel(label),
           value: absence,
+          opens,
         })
         continue
       }
       const { startsAt } = first.day
       const value = measureOf(played, measure)
-      const label = labelOf(startsAt, value)
+      const opens = opensOccasion(first.day.occasion, closedDays)
+      const label = opens ? labelOf(startsAt, value) : closedLabel(labelOf(startsAt, value))
       cells.set(key, {
         occasion: first.day.occasion,
         label,
         value: value === null ? { kind: 'unknown' } : { kind: 'value', value },
+        opens,
       })
       bars.push({
         key,
@@ -254,10 +266,11 @@ export function PlayerDays({
         value,
         text: value === null ? '' : valueText(value),
         label,
+        opens,
       })
     }
     return { cells, bars }
-  }, [dates, measure, intl, format])
+  }, [dates, measure, intl, format, closedDays])
 
   const trends = useMemo(
     () =>

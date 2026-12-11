@@ -384,6 +384,7 @@ export const stats = {
   'stats.player.day.played': '{day}: jogou',
   'stats.player.day.missed': '{day}: não jogou',
   'stats.player.day.unknown': '{day}: sem escalação nem presença marcada, não dá para saber',
+  'stats.day.outside': 'De um grupo em que você não está',
   'stats.player.days.hint':
     'Toque num dia para abrir a pelada ou os jogos do campeonato. Conta o dia em que entrou em campo, marcou ou teve presença marcada. Sem escalação nem presença, não dá para saber quem faltou.',
   'stats.heatmap.less': 'Menos',

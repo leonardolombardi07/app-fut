@@ -26,7 +26,13 @@ function levelOf(value: number, max: number): string {
  */
 export type HeatValue = { kind: 'value'; value: number } | { kind: 'unknown' } | { kind: 'missed' }
 
-export type HeatCell = { occasion: Occasion; label: string; value: HeatValue }
+export type HeatCell = {
+  occasion: Occasion
+  label: string
+  value: HeatValue
+  /** `false`: a day the viewer cannot open (a group they are not in), shown and not linked. */
+  opens?: boolean
+}
 
 type Slot = { date: Date; key: string; inRange: boolean }
 
@@ -123,24 +129,37 @@ export function Heatmap({
                     return <span key={slot.key} className={cn(cellClass, 'bg-surface-muted')} />
                   }
                   const { value } = cell
+                  const shade =
+                    value.kind === 'value'
+                      ? levelOf(value.value, max)
+                      : value.kind === 'missed'
+                        ? missedClass
+                        : unknownClass
                   return (
                     <Tooltip key={slot.key} label={cell.label}>
-                      <Link
-                        {...occasionLink(cell.occasion)}
-                        {...(openDay === undefined ? {} : { onClick: openDay(cell.occasion) })}
-                        aria-label={cell.label}
-                        data-testid={`heatmap-${slot.key}`}
-                        data-day={value.kind}
-                        className={cn(
-                          cellClass,
-                          'block focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action',
-                          value.kind === 'value'
-                            ? levelOf(value.value, max)
-                            : value.kind === 'missed'
-                              ? missedClass
-                              : unknownClass,
-                        )}
-                      />
+                      {cell.opens === false ? (
+                        <span
+                          role="img"
+                          aria-label={cell.label}
+                          data-testid={`heatmap-${slot.key}`}
+                          data-day={value.kind}
+                          data-outside=""
+                          className={cn(cellClass, 'block', shade)}
+                        />
+                      ) : (
+                        <Link
+                          {...occasionLink(cell.occasion)}
+                          {...(openDay === undefined ? {} : { onClick: openDay(cell.occasion) })}
+                          aria-label={cell.label}
+                          data-testid={`heatmap-${slot.key}`}
+                          data-day={value.kind}
+                          className={cn(
+                            cellClass,
+                            'block focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action',
+                            shade,
+                          )}
+                        />
+                      )}
                     </Tooltip>
                   )
                 })}

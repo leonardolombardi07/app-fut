@@ -26,6 +26,7 @@ import { GamesPanel } from '../../../-shared/stats/games-panel'
 import { RecentMatches } from '../../../-shared/stats/match-history'
 import { useMetricFormat } from '../../../-shared/stats/metric-format'
 import { metrics, type MetricId } from '../../../-shared/stats/metrics'
+import { type ClosedDays } from '../../../-shared/stats/occasion'
 import { type DayRange } from '../../../-shared/stats/overview'
 import { PlayerDays } from '../../../-shared/stats/player-days'
 import { PointsHelp, usePointsText } from '../../../-shared/stats/points'
@@ -104,6 +105,7 @@ export function Summary({
   groups,
   memberOf,
   closed,
+  closedDays,
   byGroup,
   range,
   onSeeGames,
@@ -119,6 +121,8 @@ export function Summary({
   memberOf: ReadonlySet<GroupId>
   /** The groups they are not in now: their days lead nowhere. */
   closed: ReadonlySet<GroupId>
+  /** The days of those groups: shown, never opened. */
+  closedDays: ClosedDays
   /** Not when one group is picked. */
   byGroup: boolean
   range: DayRange
@@ -138,7 +142,13 @@ export function Summary({
       const mine = stats.days.filter((day) => row.occasions.has(occasionKey(day.occasion)))
       return () => {
         openSide('career-days', (close) => (
-          <DaysPanel days={mine} title={tile.label} periodLabel={kicker} onClose={close} />
+          <DaysPanel
+            days={mine}
+            title={tile.label}
+            periodLabel={kicker}
+            closedDays={closedDays}
+            onClose={close}
+          />
         ))
       }
     }
@@ -318,7 +328,7 @@ export function Summary({
         </Section>
       ) : null}
 
-      <PlayerDays stats={stats} playerId={playerId} range={range} />
+      <PlayerDays stats={stats} playerId={playerId} range={range} closedDays={closedDays} />
     </div>
   )
 }
