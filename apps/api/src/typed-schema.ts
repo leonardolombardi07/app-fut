@@ -4,8 +4,10 @@ import {
   boolean,
   check,
   integer,
+  index,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -231,3 +233,34 @@ export const processedCommands = pgTable(processedTable, {
   commandId: text('command_id').primaryKey(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+/*
+ * Subjects and versions (docs/design/data-loading.md sections 4 and 14). A
+ * subject's version is the `seq` of the last write that moved it, kept by
+ * that write's transaction after it took the head, so versions commit in
+ * order. The indexes that read a subject's rows are made apart,
+ * `CONCURRENTLY` (migration `..._subject_indexes`).
+ */
+export const subjectHeads = pgTable('subject_heads', {
+  subject: text('subject').primaryKey(),
+  version: bigint('version', { mode: 'number' }).notNull(),
+})
+
+/** One row per write, subject and row it changed: `gone` when the row left the subject. */
+export const subjectChanges = pgTable(
+  'subject_changes',
+  {
+    subject: text('subject').notNull(),
+    seq: bigint('seq', { mode: 'number' }).notNull(),
+    resource: text('resource').notNull(),
+    key: text('key').notNull(),
+    gone: boolean('gone').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'subject_changes_pkey',
+      columns: [table.subject, table.seq, table.resource, table.key],
+    }),
+    index('subject_changes_seq').on(table.seq),
+  ],
+)

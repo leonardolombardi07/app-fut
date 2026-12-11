@@ -84,6 +84,8 @@ export type Facts = {
   reader?: string
   /** The budget a request was counted against when it was over it (`limit.ts`). */
   limit?: string
+  /** The subjects a read asked for and how each was answered (`key:whole`, `key:since`). */
+  subjects?: string
 }
 
 export type RequestContext = {

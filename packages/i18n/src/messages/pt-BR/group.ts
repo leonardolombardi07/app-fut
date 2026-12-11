@@ -359,6 +359,11 @@ export const group = {
   'group.icon.anchor': 'Âncora',
   'group.icon.bird': 'Pássaro',
   'group.icon.beer': 'Cerveja',
+  'settings.keeperView.title': 'Goleiro de fora',
+  'settings.keeperView.description':
+    'Um goleiro contratado de fora do grupo sempre vê o trabalho dele: quando e onde, o valor e como falar com quem organiza. Ligado, também vê as abas da pelada para a qual foi contratado: visão geral, partidas, times e os números do dia. Nunca o caixa, as outras peladas ou as avaliações do grupo.',
+  'settings.keeperView.day': 'Mostrar as abas da pelada',
+  'settings.keeperView.day.hint': 'Só da pelada para a qual ele foi contratado',
   'settings.entry.title': 'Quem pode entrar',
   'settings.entry.description':
     'Vale para quem não é do grupo. Você sempre pode liberar alguém na mão, e convites são exceções.',

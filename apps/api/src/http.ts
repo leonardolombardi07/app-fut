@@ -1,16 +1,19 @@
 import {
   ApiError,
+  CommandBatch,
   Instant,
+  SubjectsRequest,
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
   isPublicResource,
   publicRows,
   type ApiErrorCode,
+  type BatchOutcome,
   type ResourceName,
   type Row,
 } from '@repo/domain'
-import { type ApiResponse, type QueryResponse, type StoredFile } from '@repo/mocks'
+import { type ApiResponse, type QueryResponse, type StoredFile, type WroteUncut } from '@repo/mocks'
 import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
 import { note } from './context'
@@ -113,8 +116,9 @@ async function limited(
   request: Request,
   actor: string | null,
   kind: LimitKind,
+  weight = 1,
 ): Promise<Response | undefined> {
-  const seconds = await overLimit(request, actor, kind)
+  const seconds = await overLimit(request, actor, kind, weight)
   return seconds === null ? undefined : await limitedAnswer(request, seconds)
 }
 
@@ -168,6 +172,17 @@ async function answer(request: Request): Promise<Response> {
     return await countedRead(request, actor, 'feed', () => feed(url, actor, visiting, origin))
   }
 
+  if (first === 'subjects' && second === undefined && method === 'POST') {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'subjects', () => subjects(request, actor))
+  }
+
+  if (first === 'commands' && second === undefined && method === 'POST') {
+    note({ command: 'batch', durable: true })
+    if (actor === null) return signedOut()
+    return await batch(request, actor, origin, channel)
+  }
+
   if (first === 'commands' && second !== undefined && method === 'POST') {
     /* No session, no write: invites and guests wait for real sign-in. */
     if (actor === null) {
@@ -208,6 +223,108 @@ async function feed(
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
   })
+}
+
+async function bodyOf(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    return undefined
+  }
+}
+
+function issues(error: z.ZodError): string {
+  return error.issues.map((issue) => issue.message).join('; ')
+}
+
+/** `POST /subjects` (docs/design/data-loading.md section 4): whole, or since a version. */
+async function subjects(request: Request, actor: string): Promise<Response> {
+  const asked = SubjectsRequest.safeParse(await bodyOf(request))
+  if (!asked.success) return refusal(400, 'invalid', issues(asked.error))
+  const { readSubjects } = await import('./subjects')
+  return json(200, await readSubjects(asked.data, actor))
+}
+
+/**
+ * `POST /commands`: the waiting commands of a device, in order, each applied
+ * or refused on its own as `POST /commands/{name}` would (section 6), each
+ * answered with what it wrote, cut for the sender. A failure of the store
+ * stops the batch: the device sends it again and the commands already
+ * applied answer as repeats, with an empty `wrote` ("ask since").
+ */
+async function batch(
+  request: Request,
+  actor: string,
+  origin: string | null,
+  channel: Awaited<ReturnType<typeof callerOf>>['channel'],
+): Promise<Response> {
+  /* One counted before the body is read, so a flood is refused unparsed; the rest once its size is known. */
+  const wait = await limited(request, actor, 'commands')
+  if (wait !== undefined) return wait
+  const sent = CommandBatch.safeParse(await bodyOf(request))
+  if (!sent.success) return refusal(400, 'invalid', issues(sent.error))
+  const { commands } = sent.data
+  if (commands.length > 1) {
+    const rest = await limited(request, actor, 'commands', commands.length - 1)
+    if (rest !== undefined) return rest
+  }
+  const { applyCommand } = await import('./agent')
+  const outcomes: BatchOutcome[] = []
+  const written: WroteUncut[][] = []
+  for (const command of commands) {
+    let wrote: WroteUncut[] = []
+    const answered = await applyCommand(
+      command.name,
+      { commandId: command.commandId, input: command.input },
+      actor,
+      origin,
+      channel,
+      undefined,
+      (entries) => {
+        wrote = entries
+      },
+    )
+    if (answered.status === 200 || answered.status === 204) {
+      outcomes.push({ outcome: 'applied', commandId: command.commandId, wrote: [] })
+      written.push(wrote)
+    } else {
+      outcomes.push({
+        outcome: 'refused',
+        commandId: command.commandId,
+        status: answered.status,
+        error: answered.body.error,
+      })
+      written.push([])
+    }
+  }
+  const { wroteForActor } = await import('./subjects')
+  const cut = await wroteForActor(written, actor)
+  for (const [index, outcome] of outcomes.entries()) {
+    if (outcome.outcome === 'applied') outcome.wrote = cut[index] ?? []
+  }
+  note({ command: `batch:${String(commands.length)}` })
+  return json(200, { outcomes })
+}
+
+/** `GET /{resource}?subject=history:<group>`: a page of a group's history (section 4). */
+async function historyPage(url: URL, resource: string, actor: string): Promise<Response> {
+  const subject = url.searchParams.get('subject') ?? ''
+  const limit = Number(url.searchParams.get('limit') ?? '50')
+  if (!Number.isSafeInteger(limit)) return refusal(400, 'invalid', 'limit is not a number')
+  const { readHistoryPage } = await import('./subjects')
+  const page = await readHistoryPage(
+    resource,
+    subject,
+    url.searchParams.get('before'),
+    limit,
+    actor,
+  )
+  if (page.status !== 200) {
+    return page.status === 400
+      ? refusal(400, 'invalid', 'Not a page of a history subject')
+      : refusal(404, 'notFound', 'No such subject')
+  }
+  return json(200, page.body)
 }
 
 /** `POST /commands/{name}`, counted already: applied, or only tried (`dry`). */
@@ -377,6 +494,11 @@ async function rest(
     if (wait !== undefined) return wait
     const { confirm } = await import('./files')
     return await confirm(request, place, actor, origin)
+  }
+
+  if (second === undefined && method === 'GET' && url.searchParams.has('subject')) {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'subjects', () => historyPage(url, first, actor))
   }
 
   if (second === undefined && method === 'GET') {

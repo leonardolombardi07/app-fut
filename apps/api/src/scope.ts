@@ -5,6 +5,7 @@ import {
   readsCardPhoto,
   resourceNames,
   seesRow,
+  sessionAsRead,
   shownPhoto,
   type Instant,
   type Reader,
@@ -13,7 +14,7 @@ import {
   type RowFacts,
 } from '@repo/domain'
 import { listedRows, readerOf, visibleRows, type Db } from '@repo/mocks'
-import { scopeOfRow } from './typed-store'
+import { scopeOfRow, sessionOfRow } from './typed-store'
 
 /*
  * Who reads what (architecture.md section 10, "Who reads what"): the four
@@ -29,7 +30,8 @@ export { readerOf }
 
 /**
  * The scopes a reader hears of in the change feed: their groups' and
- * `to:<themself>` (an invitation or a membership of theirs). Every other scope
+ * `to:<themself>` (an invitation or a membership of theirs), and `day:<session>`
+ * for each day opened to them as a hired keeper. Every other scope
  * (a person's row, a venue, an open championship, `*` for groups and open
  * calls) is told to everyone, names of resources only.
  */
@@ -37,6 +39,7 @@ export function feedScopes(reader: Reader): string[] {
   return [
     ...[...reader.groups].map((group) => `g:${group}`),
     ...[...reader.selves].map((self) => `to:${self}`),
+    ...[...reader.days].map((day) => `day:${day}`),
   ].sort()
 }
 
@@ -107,6 +110,7 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
   function factsOf(resource: ResourceName, row: unknown): RowFacts {
     return {
       scope: scopeOf(db, resource, row),
+      session: sessionOfRow(resource, row, lookupIn(db)),
       named: namedIds,
       shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
@@ -130,7 +134,7 @@ export function visibleTo<Name extends ResourceName>(
 /**
  * A list as the reader gets it (`GET /api/v1/{resource}`): the rows they may
  * see, and of those each person and group cut to what they may read of it
- * (`playerAsRead`, `personAsRead`, `groupAsRead`).
+ * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`).
  */
 export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: Instant): unknown[] {
   if (resource === 'players') {
@@ -146,6 +150,11 @@ export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: I
   if (resource === 'groups') {
     return visibleTo(reader, db, 'groups', listedRows(db, 'groups'), at).map((row) =>
       groupAsRead(reader, row),
+    )
+  }
+  if (resource === 'sessions') {
+    return visibleTo(reader, db, 'sessions', listedRows(db, 'sessions'), at).map((row) =>
+      sessionAsRead(reader, row),
     )
   }
   return visibleTo(reader, db, resource, listedRows(db, resource), at)
