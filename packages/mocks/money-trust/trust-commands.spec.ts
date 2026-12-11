@@ -431,7 +431,8 @@ describe('age is ignored', () => {
     })
     /* How they play in the group is the group's to record, as for an adult. */
     world.ok('updatePlayer', { playerId: people.teen, position: 'striker' }, 'admin')
-    expect(world.query('networkCards', { playerIds: [people.teen] }, 'outsider')).toMatchObject({
+    /* Their post gives their card to whoever runs calls, as an adult's does (C24.20). */
+    expect(world.query('networkCards', { playerIds: [people.teen] }, 'otherAdmin')).toMatchObject({
       body: { result: { cards: [{ playerId: people.teen }] } },
     })
   })

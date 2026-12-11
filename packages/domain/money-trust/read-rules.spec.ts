@@ -1,0 +1,328 @@
+import { describe, expect, it } from 'vitest'
+import {
+  Group,
+  Instant,
+  Person,
+  Player,
+  groupAsRead,
+  personAsRead,
+  playerAsRead,
+  readerFrom,
+  readsCall,
+  readsNetworkCard,
+  seesRow,
+  type MemberFact,
+  type Reader,
+  type RowFacts,
+} from '../src/index'
+
+/*
+ * Who reads what (architecture.md section 10, "Who reads what"): the four
+ * read rules, deny by default, as the API applies them to every list, file
+ * and change (`apps/api/src/scope.ts`). The people are the section's own:
+ * Ana organizes Quinta, Bruno plays there, Carlos was hired once as its
+ * keeper from outside, Duda left it, Edu is signed in and plays only in
+ * Sabado.
+ */
+
+const today = Instant.parse('2026-12-11T12:00:00.000Z')
+const quinta = 'g-quinta'
+const sabado = 'g-sabado'
+
+const ana: MemberFact = { groupId: quinta, playerId: 'ana', role: 'admin' }
+const bruno: MemberFact = { groupId: quinta, playerId: 'bruno', role: 'member' }
+const edu: MemberFact = { groupId: sabado, playerId: 'edu', role: 'admin' }
+/* Only standing members count; Carlos and Duda are Players of Quinta but members of nothing. */
+const members = [ana, bruno, edu]
+/* Each Player of Quinta is linked to its Person; the Persons keep the same ids as their first Player. */
+const links = [
+  { id: 'ana', personId: 'ana' },
+  { id: 'bruno', personId: 'bruno' },
+  { id: 'carlos~quinta', personId: 'carlos' },
+  { id: 'duda', personId: 'duda' },
+  { id: 'edu', personId: 'edu' },
+]
+
+function readerAs(actor: string, players: string[] = [actor]): Reader {
+  return readerFrom({ actor, selves: new Set([actor, ...players]), members, links })
+}
+
+const as = {
+  ana: readerAs('ana'),
+  bruno: readerAs('bruno'),
+  carlos: readerAs('carlos', ['carlos~quinta']),
+  duda: readerAs('duda'),
+  edu: readerAs('edu'),
+}
+type Who = keyof typeof as
+const everyone: Who[] = ['ana', 'bruno', 'carlos', 'duda', 'edu']
+
+function facts(scope: string | null, more: Partial<RowFacts> = {}): RowFacts {
+  return {
+    scope,
+    named: () => new Set(),
+    shownPhotoOf: () => undefined,
+    avatarOf: () => undefined,
+    ...more,
+  }
+}
+
+/** Who among the five reads a row. */
+function readers(resource: string, row: unknown, rowFacts: RowFacts): Who[] {
+  return everyone.filter((who) => seesRow(as[who], resource, row, rowFacts))
+}
+
+const quintaRow = facts(`g:${quinta}`)
+
+describe('deny by default', () => {
+  it('reads nothing that is not a resource, and nothing whose group is gone', () => {
+    expect(readers('secrets', { id: 'x' }, quintaRow)).toEqual([])
+    expect(readers('sessions', { id: 's' }, facts(null))).toEqual([])
+    /* A scope no rule knows (a person's, as a group row would never be). */
+    expect(readers('sessions', { id: 's' }, facts('p:bruno'))).toEqual([])
+  })
+})
+
+describe('rule 1: a group data is read only by its members', () => {
+  it('lets the members of Quinta read its days, and nobody else', () => {
+    expect(readers('sessions', { id: 's' }, quintaRow)).toEqual(['ana', 'bruno'])
+    expect(readers('ledger', { id: 'l' }, quintaRow)).toEqual(['ana', 'bruno'])
+    expect(readers('reviews', { id: 'r' }, quintaRow)).toEqual(['ana', 'bruno'])
+  })
+
+  it('opens ties to who may see them (ties.view) and drafts to who may make them', () => {
+    expect(readers('ties', { id: 't' }, quintaRow)).toEqual(['ana'])
+    const draft = { id: 'd', context: { kind: 'session', sessionId: 's' } }
+    expect(readers('teamDrafts', draft, quintaRow)).toEqual(['ana'])
+  })
+
+  it('shows a group to someone outside it only as its face', () => {
+    const group = Group.parse({
+      id: quinta,
+      name: 'Quinta',
+      slots: [{ id: 'slot', weekday: 4, startTime: '20:00', venueId: 'v' }],
+      monthlyFee: 12000,
+      dropInFee: 2500,
+      entryPolicy: { kind: 'noDebt' },
+      createdAt: today,
+    })
+    /* Edu reads it only where a row of his names it (an invitation, say). */
+    expect(seesRow(as.edu, 'groups', group, facts(null))).toBe(false)
+    expect(seesRow(as.edu, 'groups', group, facts(null, { named: () => new Set([quinta]) }))).toBe(
+      true,
+    )
+    const face = groupAsRead(as.edu, group)
+    expect(face.name).toBe('Quinta')
+    expect(face.monthlyFee).toBe(0)
+    expect(face.entryPolicy).toEqual({ kind: 'open' })
+    expect(groupAsRead(as.bruno, group)).toEqual(group)
+  })
+})
+
+describe('rule 2: what is about you is yours', () => {
+  it('lets each read their own invitation, payment claim and availability', () => {
+    const invitation = { id: 'i', groupId: quinta, playerId: 'edu' }
+    /* Ana manages Quinta's roster (rule 1 behind a permission). */
+    expect(readers('groupInvitations', invitation, facts(null))).toEqual(['ana', 'edu'])
+    const claim = { id: 'c', groupId: quinta, playerId: 'bruno' }
+    expect(readers('paymentClaims', claim, facts(null))).toEqual(['ana', 'bruno'])
+    const free = { id: 'a', playerId: 'duda' }
+    /* A post to the organizers who hire: Ana and Edu manage calls. */
+    expect(readers('availabilities', free, facts(null))).toEqual(['ana', 'duda', 'edu'])
+  })
+
+  it('keeps Duda her own Player in the group she left, whole, and Carlos his', () => {
+    const duda = Player.parse({
+      id: 'duda',
+      groupId: quinta,
+      personId: 'duda',
+      firstName: 'Duda',
+      account: { kind: 'claimed', identityVerified: false },
+      ageBand: 'adult',
+      birthDate: '1990-05-01',
+      attributes: { pace: { kind: 'simple', value: 70 } },
+    })
+    expect(seesRow(as.duda, 'players', duda, facts(`g:${quinta}`))).toBe(true)
+    expect(playerAsRead(as.duda, duda, today)).toEqual(duda)
+    const carlos = Player.parse({
+      id: 'carlos~quinta',
+      groupId: quinta,
+      personId: 'carlos',
+      firstName: 'Carlos',
+      account: { kind: 'claimed', identityVerified: false },
+      ageBand: 'adult',
+    })
+    expect(playerAsRead(as.carlos, carlos, today)).toEqual(carlos)
+  })
+})
+
+describe('rule 3: what an organizer published is read by everyone', () => {
+  it('lets every signed-in person read an open championship and the venue directory', () => {
+    expect(readers('competitions', { id: 'k' }, facts('k:k'))).toEqual(everyone)
+    expect(readers('matches', { id: 'm' }, facts('k:k'))).toEqual(everyone)
+    expect(readers('venues', { id: 'v' }, facts('v:v'))).toEqual(everyone)
+  })
+})
+
+describe('rule 4: a card for anyone signed in, the profile for a group in common', () => {
+  const brunoPerson = Person.parse({
+    id: 'bruno',
+    firstName: 'Bruno',
+    lastName: 'Lima',
+    ageBand: 'adult',
+    adultFrom: '2008-03-01',
+    birthDate: '1990-03-01',
+    heightCm: 180,
+    code: 'BRUN2345',
+    photo: 'photo-bruno',
+    identityVerified: true,
+    contact: {
+      whatsapp: { value: '5521987654321', audience: 'groups' },
+      phone: { value: '5521912345678', audience: 'nobody' },
+    },
+  })
+  const namedBruno = facts('p:bruno', { named: () => new Set(['bruno']) })
+
+  it('shows Ana, in a group with Bruno, his profile: contact to its audience, never his code or birthday', () => {
+    expect(seesRow(as.ana, 'people', brunoPerson, facts('p:bruno'))).toBe(true)
+    const seen = personAsRead(as.ana, brunoPerson, today)
+    expect(seen.birthDate).toBe('1990-03-01')
+    expect(seen.heightCm).toBe(180)
+    expect(seen.contact).toEqual({ whatsapp: { value: '5521987654321', audience: 'groups' } })
+    expect(seen.code).toBeUndefined()
+    expect(seen.adultFrom).toBeUndefined()
+    expect(personAsRead(as.bruno, brunoPerson, today)).toEqual(brunoPerson)
+  })
+
+  it('shows Edu, in no group with Bruno, only the card, and only where a row of his names Bruno', () => {
+    expect(seesRow(as.edu, 'people', brunoPerson, facts('p:bruno'))).toBe(false)
+    expect(seesRow(as.edu, 'people', brunoPerson, namedBruno)).toBe(true)
+    expect(personAsRead(as.edu, brunoPerson, today)).toEqual({
+      id: 'bruno',
+      firstName: 'Bruno',
+      lastName: 'Lima',
+      photo: 'photo-bruno',
+      ageBand: 'withheld',
+      identityVerified: false,
+    })
+  })
+
+  it('opens no profile for one day as a hired keeper, in either direction', () => {
+    /* Carlos, hired by Quinta, reads Bruno as a card. */
+    expect(personAsRead(as.carlos, brunoPerson, today).contact).toBeUndefined()
+    expect(personAsRead(as.carlos, brunoPerson, today).birthDate).toBeUndefined()
+    /* Bruno reads Carlos's Player of Quinta as a card with Quinta's view of him, never his Person's details. */
+    const carlos = Player.parse({
+      id: 'carlos~quinta',
+      groupId: quinta,
+      personId: 'carlos',
+      firstName: 'Carlos',
+      account: { kind: 'claimed', identityVerified: true },
+      ageBand: 'adult',
+      birthDate: '1985-01-01',
+      contact: { whatsapp: { value: '5521911112222', audience: 'groups' } },
+      standing: { kind: 'visitor' },
+      attributes: { pace: { kind: 'simple', value: 60 } },
+    })
+    const seen = playerAsRead(as.bruno, carlos, today)
+    expect(seen.birthDate).toBeUndefined()
+    expect(seen.contact).toBeUndefined()
+    expect(seen.account).toEqual({ kind: 'withheld' })
+    expect(seen.attributes).toEqual({ pace: { kind: 'simple', value: 60 } })
+  })
+
+  it('reads a card picture only: the shown photo, not the others', () => {
+    const named = { named: () => new Set(['bruno']), shownPhotoOf: () => 'photo-bruno' }
+    expect(
+      seesRow(as.edu, 'photos', { id: 'photo-bruno', playerId: 'bruno' }, facts('p:bruno', named)),
+    ).toBe(true)
+    expect(
+      seesRow(as.edu, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno', named)),
+    ).toBe(false)
+    expect(
+      seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno')),
+    ).toBe(true)
+  })
+})
+
+describe('a group assessments and records never leave the group', () => {
+  it('cuts a Player of Quinta to its card for anyone outside Quinta, even a teammate elsewhere', () => {
+    const brunoInQuinta = Player.parse({
+      id: 'bruno',
+      groupId: quinta,
+      personId: 'bruno',
+      firstName: 'Bruno',
+      account: { kind: 'claimed', identityVerified: false },
+      ageBand: 'adult',
+      standing: { kind: 'member', role: 'member', billing: 'monthly', joinedAt: today },
+      attributes: { pace: { kind: 'simple', value: 70 } },
+      playstyles: [],
+    })
+    for (const who of ['carlos', 'duda', 'edu'] as const) {
+      const seen = playerAsRead(as[who], brunoInQuinta, today)
+      expect(seen.attributes).toBeUndefined()
+      expect(seen.playstyles).toBeUndefined()
+      expect(seen.standing).toBeUndefined()
+    }
+    expect(playerAsRead(as.ana, brunoInQuinta, today).attributes).toEqual(brunoInQuinta.attributes)
+  })
+})
+
+describe('minors, through isMinorOn', () => {
+  it('treats a teen as an adult while age is ignored: their teammates read their contact', () => {
+    const teen = Person.parse({
+      id: 'bruno',
+      firstName: 'Bruno',
+      ageBand: 'teen',
+      adultFrom: '2027-03-01',
+      identityVerified: false,
+      contact: { whatsapp: { value: '5521987654321', audience: 'groups' } },
+    })
+    expect(personAsRead(as.ana, teen, today).contact).toEqual(teen.contact)
+    expect(personAsRead(as.ana, teen, today).adultFrom).toBeUndefined()
+  })
+})
+
+describe('named queries: a call and a network card asked for by id', () => {
+  const quintaCall = { groupId: quinta, applications: [{ playerId: 'carlos' }] }
+
+  it('reads a call in its group, where it names you, or where the feed offers it', () => {
+    function offered() {
+      return true
+    }
+    function never() {
+      return false
+    }
+    expect(everyone.filter((who) => readsCall(as[who], quintaCall, never))).toEqual([
+      'ana',
+      'bruno',
+      'carlos',
+    ])
+    expect(everyone.filter((who) => readsCall(as[who], quintaCall, offered))).toEqual(everyone)
+  })
+
+  it('reads a network card as yourself, in a group in common, or as its applied or posted-to organizer', () => {
+    const nothing = { appliedTo: new Set<string>(), posted: false }
+    const brunoCard = { id: 'bruno', personId: 'bruno' }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], brunoCard, nothing))).toEqual([
+      'ana',
+      'bruno',
+    ])
+    /* Carlos played Quinta once as its keeper: no group in common, either way. */
+    const carlosCard = { id: 'carlos' }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, nothing))).toEqual([
+      'carlos',
+    ])
+    const applied = { appliedTo: new Set([quinta]), posted: false }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, applied))).toEqual([
+      'ana',
+      'carlos',
+    ])
+    const posted = { appliedTo: new Set<string>(), posted: true }
+    expect(everyone.filter((who) => readsNetworkCard(as[who], carlosCard, posted))).toEqual([
+      'ana',
+      'carlos',
+      'edu',
+    ])
+  })
+})

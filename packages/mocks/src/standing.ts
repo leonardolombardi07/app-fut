@@ -2,11 +2,13 @@ import {
   MembershipId,
   membershipOfPlayer,
   PlayerId,
+  readerFrom,
   type ArchivedMembership,
   type GroupId,
   type GroupInvitation,
   type Membership,
   type PersonId,
+  type Reader,
   type ResourceName,
   type Row,
   type Standing,
@@ -81,6 +83,25 @@ export function membershipsOf(db: Db): Membership[] {
 export function visibleMembershipsOf(db: Db): Membership[] {
   const hidden = hiddenOf(db)
   return membershipsOf(db).filter((row) => !isHidden('memberships', row, hidden))
+}
+
+/**
+ * What a signed-in person may read (`@repo/domain` `read-rules.ts`), worked
+ * out once per request: the API's lists and files and the named queries ask
+ * the same rules of it. An actor with no row reads as themself, in no group.
+ */
+export function readerOf(db: Db, actorId: string): Reader {
+  const found = actorFrom(db, actorId)
+  const actor = found ?? actorId
+  const selves = new Set<string>(found === undefined ? [] : playersOf(db, found))
+  selves.add(actor)
+  return readerFrom({
+    actor,
+    selves,
+    /* Standing members of live groups only: a visitor Player or one who left is not one. */
+    members: visibleMembershipsOf(db),
+    links: db.rows('players'),
+  })
 }
 
 /** Lists read as a view of what is stored. */

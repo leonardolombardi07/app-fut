@@ -23,7 +23,7 @@ import { type Agenda } from '../-shared/use-agenda'
 /** Name and days only: a venue page never shows a group's members or money. */
 export function WhoPlays({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const intl = useIntl()
-  /* Every group with usual days here, from the agenda: not only the viewer's own. */
+  /* Groups with usual days here, as the agenda tells them: the viewer's own (all, to managers). */
   const groups = [...agenda.groups.values()].filter((group) => group.slots.length > 0)
 
   return (

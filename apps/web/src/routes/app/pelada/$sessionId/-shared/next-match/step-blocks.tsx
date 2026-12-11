@@ -36,6 +36,7 @@ import { FillPlace, type FillTarget } from './fill-place'
 import { optionLabel } from './option-label'
 import { OutsideLine } from './outside-line'
 import { panelViews, setPanelView, usePanelView } from './panel-view'
+import { usePlaceMoves } from './place-moves'
 import { SideColumn, WinnerColumn } from './side-column'
 import { TeamMark } from '@/lib/team-mark'
 
@@ -289,7 +290,19 @@ export function StepBlocks({
 
   const selectedLabel = selected === undefined ? '' : optionLabel(intl, matchUp, selected)
   /* Both sides by hand owe nothing: what is still asked is answered first. */
-  const arrangeable = hasSides && !readOnly && (matchUp.startable || focused)
+  /*
+   * A move only says where people stand, or is a pick as a tap would be: the
+   * rules keep choosing around it (`adjust`), so places can be arranged
+   * whenever both sides are teams, owed or not.
+   */
+  const arrangeable =
+    hasSides &&
+    !readOnly &&
+    /* While a match is played the sides shown may be "as if it ended now": nothing to place yet. */
+    !matchUp.preparing &&
+    shown.home.kind === 'team' &&
+    shown.away.kind === 'team'
+  const moves = usePlaceMoves([pair.home, pair.away], squad, matchUp.adjust)
 
   return (
     <div
@@ -609,11 +622,10 @@ export function StepBlocks({
       >
         <div className="@container flex flex-col gap-2">
           {/*
-           * On the pitch, players are dragged (or tapped, or moved by keyboard)
-           * to another place with no mode to enter, once nothing is owed: a
-           * place is spelled out by hand, which would answer by accident what
-           * is still asked. The list keeps a tap as "out of this match".
+           * In both views players are dragged (or tapped, or moved by
+           * keyboard) to another place with no mode to enter.
            */}
+          {moves.ghost}
           {arrangeable && (view === 'pitch' || focused) ? (
             <>
               {/* The pitch has no team header to tap: the team coming in is changed here. */}
@@ -643,7 +655,13 @@ export function StepBlocks({
               />
             </>
           ) : (
-            <div className="grid min-w-0 grid-cols-1 gap-2 @3xs:grid-cols-2">
+            <div
+              className={cn(
+                'grid min-w-0 grid-cols-1 gap-2',
+                /* A list of places needs a name's width beside its position: side by side from wider. */
+                arrangeable && view === 'list' ? '@md:grid-cols-2' : '@3xs:grid-cols-2',
+              )}
+            >
               {(['home', 'away'] as const).map((side: Side) => {
                 const there: PreviewSide = shown[side]
                 return there.kind === 'winner' ? (
@@ -662,6 +680,7 @@ export function StepBlocks({
                     view={view}
                     onLeave={onAsk ? matchUp.leave : undefined}
                     onAsk={onAsk}
+                    moves={arrangeable && view === 'list' ? moves : undefined}
                     /*
                      * A place on the pitch is spelled out by hand, which a match still being
                      * played cannot be, and which would answer by accident what is still asked.

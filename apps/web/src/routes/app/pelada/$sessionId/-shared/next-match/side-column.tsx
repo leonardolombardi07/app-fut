@@ -1,5 +1,14 @@
-import { isReinforcement, squadOf, type PlayerId, type Side, type TeamSheet } from '@repo/domain'
-import { ChevronDown, Plus } from 'lucide-react'
+import {
+  isReinforcement,
+  positionsOf,
+  squadOf,
+  type PlayerId,
+  type Side,
+  type TeamSheet,
+} from '@repo/domain'
+import { ChevronDown, LogOut, Plus } from 'lucide-react'
+import { IconButton } from '@/components/ui/icon-button'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -9,6 +18,7 @@ import { PositionAbbreviation } from '../../../../-shared/position-abbreviation'
 import { levelOf } from '../../../../-shared/team-board/board-state'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type FillTarget } from './fill-place'
+import { placeKeys, type PlaceMoves } from './place-moves'
 import { SidePitch } from './side-pitch'
 import { TeamMark } from '@/lib/team-mark'
 
@@ -56,6 +66,8 @@ type SideProps = {
   onAsk: ((target: FillTarget) => void) | undefined
   /** Choose who goes in goal. Absent: only said. */
   onKeeper: (() => void) | undefined
+  /** The list is of places, whose people move by drag, tap or keyboard. Absent: a list of people. */
+  moves?: PlaceMoves | undefined
 }
 
 export function SideColumn({
@@ -71,6 +83,7 @@ export function SideColumn({
   onLeave,
   onAsk,
   onKeeper,
+  moves,
 }: SideProps) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -102,6 +115,45 @@ export function SideColumn({
       )}
     </>
   )
+  function bodyOf(id: PlayerId): ReactNode {
+    const player = squad.byId.get(id)
+    const lender = isReinforcement(team, id) ? lenderOf(id) : undefined
+    return (
+      <>
+        {player ? <PlayerAvatar player={player.player} size="sm" zoomable={false} /> : null}
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nameOf(squad, id)}</span>
+        {player?.position === undefined ? null : (
+          <PositionAbbreviation
+            position={player.position}
+            size="sm"
+            within={onLeave ? 'control' : undefined}
+          />
+        )}
+        {lender ? (
+          <span className="shrink-0" data-testid={`next-lent-${id}`}>
+            <TeamMark
+              team={lender}
+              name={teamName(lender)}
+              size="sm"
+              zoomable={onLeave === undefined}
+            />
+            <span className="sr-only">
+              <FormattedMessage id="nextMatch.fromTeam" values={{ team: teamName(lender) }} />
+            </span>
+          </span>
+        ) : null}
+        {entering.has(id) ? (
+          <span className="shrink-0 text-xs text-positive">
+            <FormattedMessage id="next.enters" />
+          </span>
+        ) : team.lineup.bench.includes(id) ? (
+          <span className="shrink-0 text-xs text-text-muted">
+            <FormattedMessage id="next.bench" />
+          </span>
+        ) : null}
+      </>
+    )
+  }
   return (
     <div
       className="flex min-w-0 flex-col rounded-2xl border-2 border-border p-1.5"
@@ -152,74 +204,46 @@ export function SideColumn({
       ) : (
         <>
           <ul className={cn('flex flex-col', view === 'pitch' && '@max-2xl:hidden')}>
-            {members.map((id) => {
-              const player = squad.byId.get(id)
-              const lender = isReinforcement(team, id) ? lenderOf(id) : undefined
-              const body = (
-                <>
-                  {player ? (
-                    <PlayerAvatar player={player.player} size="sm" zoomable={false} />
-                  ) : null}
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                    {nameOf(squad, id)}
-                  </span>
-                  {player?.position === undefined ? null : (
-                    <PositionAbbreviation
-                      position={player.position}
-                      size="sm"
-                      within={onLeave ? 'control' : undefined}
-                    />
-                  )}
-                  {lender ? (
-                    <span className="shrink-0" data-testid={`next-lent-${id}`}>
-                      <TeamMark
-                        team={lender}
-                        name={teamName(lender)}
-                        size="sm"
-                        zoomable={onLeave === undefined}
-                      />
-                      <span className="sr-only">
-                        <FormattedMessage
-                          id="nextMatch.fromTeam"
-                          values={{ team: teamName(lender) }}
-                        />
-                      </span>
-                    </span>
-                  ) : null}
-                  {entering.has(id) ? (
-                    <span className="shrink-0 text-xs text-positive">
-                      <FormattedMessage id="next.enters" />
-                    </span>
-                  ) : team.lineup.bench.includes(id) ? (
-                    <span className="shrink-0 text-xs text-text-muted">
-                      <FormattedMessage id="next.bench" />
-                    </span>
-                  ) : null}
-                </>
-              )
-              return (
-                <li key={id}>
-                  {onLeave ? (
-                    <button
-                      type="button"
-                      data-testid={`next-player-${id}`}
-                      onClick={() => {
-                        onLeave(id)
-                      }}
-                      className="flex min-h-11 w-full items-center gap-1.5 rounded-xl px-1 text-left hover:bg-surface-muted md:min-h-9"
-                    >
-                      {body}
-                      <span className="sr-only">
-                        <FormattedMessage id="nextMatch.act.out" />
-                      </span>
-                    </button>
-                  ) : (
-                    <div className="flex min-h-11 items-center gap-1.5 px-1 md:min-h-9">{body}</div>
-                  )}
-                </li>
-              )
-            })}
-            {Array.from({ length: empty }, (_, index) => (
+            {moves ? (
+              <ArrangedPlaces
+                side={side}
+                team={team}
+                name={name}
+                moves={moves}
+                bodyOf={bodyOf}
+                onLeave={onLeave}
+                onAsk={onAsk}
+              />
+            ) : null}
+            {moves
+              ? null
+              : members.map((id) => {
+                  const body = bodyOf(id)
+                  return (
+                    <li key={id}>
+                      {onLeave ? (
+                        <button
+                          type="button"
+                          data-testid={`next-player-${id}`}
+                          onClick={() => {
+                            onLeave(id)
+                          }}
+                          className="flex min-h-11 w-full items-center gap-1.5 rounded-xl px-1 text-left hover:bg-surface-muted md:min-h-9"
+                        >
+                          {body}
+                          <span className="sr-only">
+                            <FormattedMessage id="nextMatch.act.out" />
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex min-h-11 items-center gap-1.5 px-1 md:min-h-9">
+                          {body}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+            {(moves ? [] : Array.from({ length: empty })).map((_, index) => (
               <li key={`place-${index}`}>
                 {onAsk ? (
                   <button
@@ -261,5 +285,145 @@ export function SideColumn({
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * A side's places in pitch order, then its bench. A row is dragged onto
+ * another place, a teammate or the bench; or tapped, then where it goes is
+ * tapped; Enter and Space are taps. A free place takes whoever is selected,
+ * else asks who fills it. The selected player can also leave the match.
+ */
+function ArrangedPlaces({
+  side,
+  team,
+  name,
+  moves,
+  bodyOf,
+  onLeave,
+  onAsk,
+}: {
+  side: Side
+  team: TeamSheet
+  name: string
+  moves: PlaceMoves
+  bodyOf: (id: PlayerId) => ReactNode
+  onLeave: ((playerId: PlayerId) => void) | undefined
+  onAsk: ((target: FillTarget) => void) | undefined
+}) {
+  const intl = useIntl()
+  const positions = positionsOf(team.lineup)
+  const { picked, held, over } = moves
+  const row =
+    'flex min-h-11 w-full min-w-0 items-center gap-1.5 rounded-xl border-2 px-1 text-left md:min-h-9'
+
+  function person(playerId: PlayerId) {
+    const pick = { playerId, teamId: team.id }
+    const key = placeKeys.player(pick)
+    const selected = picked?.playerId === playerId && picked.teamId === team.id
+    const lifted = held?.playerId === playerId && held.teamId === team.id
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-0.5">
+        <button
+          type="button"
+          data-place-drop={key}
+          data-testid={`next-player-${playerId}`}
+          aria-pressed={selected}
+          onClick={() => {
+            moves.tap(pick)
+          }}
+          onPointerDown={(event) => {
+            moves.press(event, pick)
+          }}
+          className={cn(
+            row,
+            'drag-source cursor-grab hover:bg-surface-muted',
+            selected ? 'border-current' : 'border-transparent',
+            over === key && !lifted && 'border-dashed border-current',
+            lifted && 'opacity-30',
+          )}
+        >
+          {bodyOf(playerId)}
+        </button>
+        {selected && onLeave ? (
+          <IconButton
+            label={intl.formatMessage({ id: 'nextMatch.act.outSelected' })}
+            data-testid={`next-player-${playerId}-out`}
+            className="text-danger"
+            onClick={() => {
+              moves.unselect()
+              onLeave(playerId)
+            }}
+          >
+            <LogOut aria-hidden="true" className="size-4" />
+          </IconButton>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      {team.lineup.slots.map((playerId, index) => {
+        const key = placeKeys.slot(team.id, index)
+        const position = positions[index]
+        return (
+          <li key={key} data-place-drop={key} className="flex min-w-0 items-center gap-1">
+            <span className="w-9 shrink-0 text-center">
+              {position === undefined ? null : (
+                <PositionAbbreviation position={position} look="plain" size="sm" />
+              )}
+            </span>
+            {playerId === null ? (
+              <button
+                type="button"
+                data-testid={`next-place-${side}`}
+                aria-label={intl.formatMessage({ id: 'nextMatch.place.fill' }, { team: name })}
+                disabled={!picked && !onAsk}
+                onClick={() => {
+                  if (!moves.send(key)) onAsk?.({ kind: 'place', side })
+                }}
+                className={cn(
+                  row,
+                  'border-dashed text-sm text-text-muted hover:bg-surface-muted',
+                  over === key || picked ? 'border-current' : 'border-border',
+                )}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                <FormattedMessage id="nextMatch.place" />
+              </button>
+            ) : (
+              person(playerId)
+            )}
+          </li>
+        )
+      })}
+      <li
+        data-place-drop={placeKeys.bench(team.id)}
+        className={cn(
+          'mt-1 flex flex-col gap-0.5 rounded-xl',
+          over === placeKeys.bench(team.id) && 'bg-drop',
+        )}
+      >
+        {team.lineup.bench.length > 0 || picked ? (
+          <button
+            type="button"
+            data-testid={`next-bench-${side}`}
+            disabled={!picked}
+            onClick={() => {
+              moves.send(placeKeys.bench(team.id))
+            }}
+            className="flex min-h-9 items-center px-1 text-left text-xs font-semibold tracking-wide text-text-muted uppercase enabled:hover:bg-surface-muted"
+          >
+            <FormattedMessage id="board.bench" />
+          </button>
+        ) : null}
+        {team.lineup.bench.map((playerId) => (
+          <div key={playerId} className="flex min-w-0 items-center gap-1 pl-10">
+            {person(playerId)}
+          </div>
+        ))}
+      </li>
+    </>
   )
 }
