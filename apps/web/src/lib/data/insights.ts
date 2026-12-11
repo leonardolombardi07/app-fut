@@ -8,6 +8,7 @@ import {
   lastDiffs,
   lastOverallChanges,
   overallOf,
+  peerOf,
   peerScoresOf,
   reliabilityOf,
   rosterOf,
@@ -158,8 +159,8 @@ function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
       computeRating({
         /* No position is read as an all-round outfield player, never as an assumed one. */
         overall: overallOf(membership.attributes, players.get(membership.playerId)?.position),
-        peerScores: peerScoresOf(
-          reviews.filter((review) => review.playerId === membership.playerId),
+        peer: peerOf(
+          peerScoresOf(reviews.filter((review) => review.playerId === membership.playerId)),
         ),
         results: {
           won: record?.won ?? 0,
