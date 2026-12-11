@@ -158,3 +158,21 @@ export function slugProblem(slug: string, inUse?: SlugsInUse): SlugProblem | und
   if (inUse?.slugs.has(slug)) return 'taken'
   return undefined
 }
+
+/**
+ * What is taken for `owner`'s address: every other championship's and
+ * pelada's id, address and former addresses. Deleted ones count too: their
+ * addresses and ids may come back with them. The handler refuses by it, and
+ * `addressFree` answers by it.
+ */
+export function slugsInUseOf(rows: readonly Addressed[], owner: string): SlugsInUse {
+  const slugs = new Set<string>()
+  const ids = new Set<string>()
+  for (const row of rows) {
+    if (row.id === owner) continue
+    ids.add(row.id.toLowerCase())
+    if (row.slug !== undefined) slugs.add(row.slug.toLowerCase())
+    for (const former of row.formerSlugs ?? []) slugs.add(former.toLowerCase())
+  }
+  return { slugs, ids }
+}
