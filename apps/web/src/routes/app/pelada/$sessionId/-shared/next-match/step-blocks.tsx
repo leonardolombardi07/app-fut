@@ -650,7 +650,13 @@ export function StepBlocks({
               />
             </>
           ) : (
-            <div className="grid min-w-0 grid-cols-1 gap-2 @3xs:grid-cols-2">
+            <div
+              className={cn(
+                'grid min-w-0 grid-cols-1 gap-2',
+                /* A list of places needs a name's width beside its position: side by side from wider. */
+                arrangeable && view === 'list' ? '@md:grid-cols-2' : '@3xs:grid-cols-2',
+              )}
+            >
               {(['home', 'away'] as const).map((side: Side) => {
                 const there: PreviewSide = shown[side]
                 return there.kind === 'winner' ? (
