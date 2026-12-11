@@ -23,9 +23,13 @@ import { openAll, type RowsBy, type SubjectReader, type SubjectSource } from './
  * Shared by the mock and the API, as the subjects are.
  */
 
-/** A named query's answer with its tag, or "what you hold is current". */
+/**
+ * A named query's answer with its tag and the subjects it read (`readsHeader`),
+ * or "what you hold is current".
+ */
 export type TaggedQueryResponse =
-  (QueryResponse & { etag?: string }) | { status: 304; etag: string; body?: undefined }
+  | (QueryResponse & { etag?: string; reads?: readonly SubjectKey[] })
+  | { status: 304; etag: string; reads: readonly SubjectKey[]; body?: undefined }
 
 type QueryTag = { etag: string; keys: readonly SubjectKey[] }
 
@@ -254,10 +258,14 @@ export async function answerQueryBySubject(
   const keys =
     queryReads(name, input, { person: reader.person, groups: [...reader.standing.keys()] }) ?? []
   const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys, now)
-  if (tag !== undefined && holds(ifNoneMatch, tag.etag)) return { status: 304, etag: tag.etag }
+  if (tag !== undefined && holds(ifNoneMatch, tag.etag)) {
+    return { status: 304, etag: tag.etag, reads: tag.keys }
+  }
   /* Refused: only what the reader may open is read, so the query refuses as it does today. */
   const opened = tag === undefined ? [] : tag.keys
   const db = whole ?? sliceDb(await sliceOf(source, reader, opened, countsDays(name)))
   const answered = answerQuery(db, now, name, input, reader.person)
-  return answered.status === 200 && tag !== undefined ? { ...answered, etag: tag.etag } : answered
+  return answered.status === 200 && tag !== undefined
+    ? { ...answered, etag: tag.etag, reads: tag.keys }
+    : answered
 }

@@ -529,7 +529,9 @@ and 14), built and answering, used by no screen yet.
 - **Named queries read by subject** where the registry names the subjects a query reads
   (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
   never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
-  answered `304` before any row is read. On the rows engine they are answered as before,
+  answered `304` before any row is read. Both answers name the subjects and heads they were
+  read from in `x-reads` (comma-separated; `*` past 2 KB), so a page asks again only when one
+  of them moves (C22.6); the web's server passes it on like any header. On the rows engine they are answered as before,
   untagged. Each query moves when its own pull request does: `groupMoney` first, then
   `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
   (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
