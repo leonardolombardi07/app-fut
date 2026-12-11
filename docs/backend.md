@@ -646,6 +646,15 @@ nothing and its pages keep polling.
   fails: a Lambda authorizer, or Azure Web PubSub (the runner-up). Then `latency`, `expiry` (what
   an open connection does when its token ends: AppSync documents a 24-hour connection and no
   more), and `phone` (`signals/trial-phone.html`, a phone on 4G: the stage's "done when").
+  **Run on 2026-12-11 and passed, then deleted** (figures in `docs/design/data-loading.md`
+  section 7): the stack deploys in `sa-east-1`; our claims reach `onSubscribe` (the named channel
+  allowed, any other and the wildcard refused, a page's token cannot publish, a forged one cannot
+  connect); publish to arrival about 200 ms; a phone on 4G under one second (about 195 ms median,
+  360 ms p95, clock-corrected). Two things for the client (D2): **a token's end does not close
+  an open connection** (checked only at connect and subscribe), so a page reconnects with each
+  new token and a removed member hears a group's versions until then; and a phone's browser
+  drops the socket in the background (1006), so the page reconnects when it returns and asks
+  "since". The bill (whether keep-alives and handler runs count) is read a day later.
 - **Not yet**: the web client (D2: `lib/data/signals.ts` keeps polling every 1.5 s until then),
   publishing from an outbox worker (none exists), the public championship channel, and Expo.
 
