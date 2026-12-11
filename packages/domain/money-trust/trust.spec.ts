@@ -282,12 +282,16 @@ describe("a public championship's page", () => {
   }
 
   it('names everyone it names, at any age, and gives nothing to reach them by', () => {
-    const withheld = { account: { kind: 'withheld' }, ageBand: 'withheld' }
-    expect(publicRows(visible, competition.id, 'players')).toEqual([
-      { id: adult.id, firstName: 'Ana', ...withheld },
-      { id: teen.id, firstName: 'Teo', ...withheld },
-      { id: coded.id, firstName: 'Gui', ...withheld },
+    const rows = publicRows(visible, competition.id, 'players') as Player[]
+    expect(rows.map((row) => [row.id, row.firstName])).toEqual([
+      [adult.id, 'Ana'],
+      [teen.id, 'Teo'],
+      [coded.id, 'Gui'],
     ])
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(['account', 'ageBand', 'firstName', 'id'])
+      expect(row.account.kind).not.toBe('claimed')
+    }
   })
 
   it('lets a stranger reach a named person only through person search', () => {

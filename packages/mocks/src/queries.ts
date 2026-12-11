@@ -1210,9 +1210,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
 
     /* An actor whose row is gone is no player: offered nothing, not taken for anyone. */
-    const askerRow =
-      ctx.rows('players').find((row) => row.id === actor) ??
-      refuse('unauthenticated', 'This query needs a signed-in player')
+    const askerRow = ctx.rows('players').find((row) => row.id === actor)
+    if (askerRow === undefined) return { invitations: [], items: [], nextCursor: null }
     /** One card, if the feed offers the call to the asker (`offeredInFeed`): field by field. */
     function itemOf(call: OpenCall): DiscoverFeedItem | undefined {
       const group = groups.get(call.groupId)
@@ -1517,9 +1516,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         .map((row) => row.sessionId),
     )
     /* An actor whose row is gone is no player: offered nothing, not taken for anyone. */
-    const askerRow =
-      ctx.rows('players').find((row) => row.id === actor) ??
-      refuse('unauthenticated', 'This query needs a signed-in player')
+    const askerRow = ctx.rows('players').find((row) => row.id === actor)
+    if (askerRow === undefined) return { calls: [], groups: [] }
 
     /** An open call for a goalkeeper the feed offers the asker. */
     function offered(call: OpenCall): boolean {

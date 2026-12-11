@@ -716,11 +716,10 @@ through the agent channel.
     connected now asks for more and that what it asked is on, so Allow grants what was asked
     and the call is not challenged again. The person can still turn each off. The owner's to
     confirm ("Status").
-  - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
-    a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
-    grant made before an account became a minor's stops too. Guests may grant; the agent then
-    has exactly their role's permissions. No grants for minors is confirmed; guests granting is
-    the owner's to confirm ("Status").
+  - **Who may grant.** A signed-in person with a player who is not a minor (`isMinorOn`),
+    checked at consent and again on every token check. Age is ignored (C24.2), so today that
+    is anyone with a player. Guests may grant; the agent then has exactly their role's
+    permissions; guests granting is the owner's to confirm ("Status").
   - **Consent** at `/conectar` (web, real build only): who asks (the client's name, and the
     host that vouches for it when its id is a metadata document's address; "not verified"
     otherwise), where the person goes back to (only a registered redirect), what it may do, and
@@ -1371,7 +1370,7 @@ Guests may grant, with their role's permissions; `sensitive` is its own scope, o
 consent and on (with a line saying so) when a connected client asks for more; anonymous
 `/api/mcp` answers 401 when sign-in is configured; `offline_access` lets a grant outlive the
 browser session (30 days unused); an unverified client's name is shown as it gave it. No grants
-for minors is confirmed.
+for minors was confirmed, and holds for whoever `isMinorOn` names: nobody while age is ignored.
 
 ## Running it locally
 
