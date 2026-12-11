@@ -122,6 +122,66 @@ describe('invite links', () => {
     )
   })
 
+  /* A code is short, so a clash is possible: the caller's spares redraw it (C24.4). */
+  it("take the first free code of the caller's spares when theirs is taken", () => {
+    const world = harness()
+    world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd0002', groupId: ids.otherGroup, requires: 'nothing' },
+      'otherAdmin',
+    )
+    const clash = {
+      inviteId: 'abcd0001',
+      spares: ['abcd0002', 'abcd0003', 'abcd0004'],
+      groupId: ids.otherGroup,
+      requires: 'nothing',
+    }
+    world.ok('createInvite', clash, 'otherAdmin', 'clash-1')
+    /* The taken ones are untouched, the first free spare is the new invite. */
+    expect(world.db.get('invites', 'abcd0001')?.groupId).toBe(group)
+    expect(world.db.get('invites', 'abcd0003')).toMatchObject({
+      groupId: ids.otherGroup,
+      createdBy: people.otherAdmin,
+      uses: 0,
+    })
+    expect(world.db.get('invites', 'abcd0004')).toBeUndefined()
+    /* Sent again under its command id, it makes nothing more. */
+    const before = world.snapshot()
+    world.ok('createInvite', clash, 'otherAdmin', 'clash-1')
+    expect(world.snapshot()).toBe(before)
+
+    /* Every code taken, or none to spare (the previous web app's shape): refused. */
+    world.refused(
+      'createInvite',
+      {
+        inviteId: 'abcd0001',
+        spares: ['abcd0002', 'abcd0003'],
+        groupId: group,
+        requires: 'nothing',
+      },
+      'admin',
+      'conflict',
+    )
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0001', groupId: group, requires: 'nothing' },
+      'admin',
+      'conflict',
+    )
+    world.refused(
+      'createInvite',
+      {
+        inviteId: 'abcd0001',
+        spares: Array.from({ length: 8 }, (_, index) => `abcd010${String(index)}`),
+        groupId: group,
+        requires: 'nothing',
+      },
+      'admin',
+      'invalid',
+    )
+  })
+
   it('make a member with nothing to pay, and close when they expire or are revoked', () => {
     const world = harness()
     world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')

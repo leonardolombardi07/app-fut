@@ -26956,7 +26956,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Creates an invite link to join the group, optionally for one of the group's sessions, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId. Changes: invites.",
+        "description": "Creates an invite link to join the group, optionally for one of the group's sessions, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId, a short code (inviteCodeFrom: 4 random bytes as 8 hex). Send up to 7 more codes in spares: if inviteId is taken, the first free spare is used, so read the group's invites to learn the code; without spares a taken code is refused (conflict). Changes: invites.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -26997,6 +26997,14 @@
                       "inviteId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "spares": {
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
                       },
                       "groupId": {
                         "type": "string",

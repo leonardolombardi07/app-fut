@@ -39,6 +39,7 @@ import {
   GroupName,
   GroupShortName,
   Invite,
+  inviteCodeSpares,
   InviteRequirement,
   MemberRole,
   Membership,
@@ -776,6 +777,11 @@ export const commands = {
   createInvite: command({
     input: z.object({
       inviteId: InviteId,
+      /**
+       * More codes drawn like `inviteId`: if it is taken, the invite takes the
+       * first of these that is free. Without them a taken code is refused.
+       */
+      spares: z.array(InviteId).max(inviteCodeSpares).optional(),
       groupId: GroupId,
       sessionId: SessionId.optional(),
       requires: InviteRequirement,

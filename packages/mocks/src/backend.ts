@@ -2333,10 +2333,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   createInvite(ctx, input) {
     const actor = allow(ctx, input.groupId, 'session.manage')
     if (input.sessionId !== undefined) inviteSession(ctx, input.sessionId, input.groupId)
-    /* The caller picks the code: never let it replace an invite that exists, another group's included. */
-    if (ctx.db.get('invites', input.inviteId) !== undefined) refuse('conflict', 'This id is taken')
+    /*
+     * The caller draws the codes: never let one replace an invite that exists,
+     * another group's included. A taken one is redrawn from the caller's
+     * spares, in their order, so a replayed command takes the same code.
+     */
+    const code = [input.inviteId, ...(input.spares ?? [])].find(
+      (candidate) => ctx.db.get('invites', candidate) === undefined,
+    )
+    if (code === undefined) refuse('conflict', 'This id is taken')
     ctx.db.put('invites', {
-      id: input.inviteId,
+      id: code,
       groupId: input.groupId,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
       requires: input.requires,
