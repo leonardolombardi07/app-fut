@@ -16,7 +16,6 @@ import {
   usePlayers,
   useStanding,
   useViewer,
-  type GroupInsights,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
