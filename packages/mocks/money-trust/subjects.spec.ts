@@ -10,7 +10,7 @@ import {
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { answerQueryBySubject, type TaggedQueryResponse } from '../src/query-subjects'
-import { mockSubjectReader, mockSubjectSource } from '../src/subjects'
+import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -594,8 +594,9 @@ describe("the caixa's views", () => {
 
   it('answers a view from its subjects as the whole store does, with a tag of its own', async () => {
     const world = day()
-    const log = world.subjectLog
-    if (log === undefined) throw new Error('This world keeps no subjects')
+    const kept = world.subjectLog
+    if (kept === undefined) throw new Error('This world keeps no subjects')
+    const log: SubjectLog = kept
     async function ask(as: Person, input: object, held: string | null = null) {
       const now = world.now()
       return await answerQueryBySubject(
