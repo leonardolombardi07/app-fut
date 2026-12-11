@@ -1,5 +1,6 @@
 import {
   GroupInvitationId,
+  PersonId,
   playerCodeFrom,
   playerCodeLength,
   type PlayerCode,
@@ -24,7 +25,7 @@ import {
   PollId,
   PoolId,
   SessionId,
-  sessionTimesOf,
+  sessionTimingOf,
   matchTimesOf,
   TallyId,
   VouchId,
@@ -50,7 +51,7 @@ import {
   type GroupIcon,
   type InviteRequirement,
   type MatchLength,
-  type SessionTimes,
+  type SessionTiming,
   type MatchTimes,
   type MatchPlace,
   type MemberRole,
@@ -75,7 +76,7 @@ import { newId, now } from './clock'
 import { collections } from './collections'
 import { stamp } from './match-log'
 import { uploadPhoto } from './photos'
-import { currentPlayerIdIn } from './persona'
+import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
 import { reportStale, send, sendOptimistic } from './send'
 
@@ -177,7 +178,24 @@ export function updateMember(input: {
   position?: Position
   nickname?: string | null
 }): Promise<boolean> {
-  return send('updateMember', { ...input, membershipId: MembershipId.parse(input.membershipId) })
+  const { membershipId, ...change } = input
+  const playerId = memberPlayer(membershipId)
+  if (playerId === undefined) return reportGone()
+  return send('updatePlayer', { playerId, ...change })
+}
+
+/**
+ * The Player a membership is read from (P3): the web app names Players, the
+ * membership being a view of one.
+ */
+function memberPlayer(membershipId: string): PlayerId | undefined {
+  return collections().memberships.get(MembershipId.parse(membershipId))?.playerId
+}
+
+/** A member who is no longer there by the time the write is sent: said once, like a refusal. */
+function reportGone(): Promise<boolean> {
+  reportStale()
+  return Promise.resolve(false)
 }
 
 /** Asked about on screen before it is sent. */
@@ -207,7 +225,15 @@ export function updatePlayerDetails(input: {
   otherPositions?: Position[] | null
   photo?: PhotoId | null
 }): Promise<boolean> {
-  return send('updatePlayerDetails', input)
+  const { playerId: id, ...change } = input
+  const playerId = PlayerId.parse(id)
+  const viewer = currentPlayerId()
+  /* A Person's id is their first Player's (design section 2.5). */
+  const own =
+    playerId === viewer || collections().players.get(playerId)?.personId === PersonId.parse(viewer)
+  /* Who someone is, edited by them, is their Person's; anyone else edits the group's Player. */
+  if (own) return send('updatePerson', change)
+  return send('updatePlayer', { playerId, ...change })
 }
 
 /**
@@ -256,9 +282,11 @@ export function setAttributes(input: {
       by: currentPlayerIdIn(row.groupId),
       at: now(),
     })
+    /* On the Player, where the group's view lives: the membership is read from it. */
+    const player = collections().players.get(row.playerId)
     return Promise.all([
       logged,
-      collections().memberships.utils.writeUpsert({ ...row, attributes }),
+      player && collections().players.utils.writeUpsert({ ...player, attributes }),
     ])
   }).saved
 }
@@ -297,7 +325,8 @@ export function setPlaystyles(input: {
   if (row === undefined || sameValue(row.playstyles ?? [], next)) return Promise.resolve(true)
   return sendOptimistic('setPlaystyles', { membershipId, playstyles: next }, () => {
     const current = collections().memberships.get(membershipId)
-    return current && collections().memberships.utils.writeUpsert({ ...current, playstyles: next })
+    const player = current && collections().players.get(current.playerId)
+    return player && collections().players.utils.writeUpsert({ ...player, playstyles: next })
   }).saved
 }
 
@@ -406,8 +435,8 @@ export async function createSession(input: {
   /** More places than the default (architecture.md section 18, "Places"). */
   places?: VenueUse[]
   startsAt: string
-  /** When it is meant to end, after `startsAt`. Absent: not said. */
-  endsAt?: string
+  /** How long it lasts, in minutes. Absent: not said. */
+  durationMinutes?: number
   playersPerTeam: number
   matchMinutes: MatchLength
   /** Absent: no limit on places. */
@@ -462,20 +491,20 @@ export function setSessionDescription(input: {
 }
 
 /**
- * When the day is meant to be and when it really was, all four at once.
- * Compare-and-set: refused if someone changed the times since they were read.
+ * When the day is: its start and duration, both at once. Compare-and-set:
+ * refused if someone changed them since they were read.
  */
-export function setSessionTimes(input: {
+export function setSessionTiming(input: {
   sessionId: string
-  times: SessionTimes
+  timing: SessionTiming
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   const session = collections().sessions.get(sessionId)
   if (!session) return Promise.resolve(reportStale())
-  return send('setSessionTimes', {
+  return send('setSessionTiming', {
     sessionId,
-    before: sessionTimesOf(session),
-    after: input.times,
+    before: sessionTimingOf(session),
+    after: input.timing,
   })
 }
 
@@ -1136,10 +1165,9 @@ export function setMemberPosition(input: {
   membershipId: string
   position: Position | null
 }): Promise<boolean> {
-  return send('updateMember', {
-    membershipId: MembershipId.parse(input.membershipId),
-    position: input.position,
-  })
+  const playerId = memberPlayer(input.membershipId)
+  if (playerId === undefined) return reportGone()
+  return send('updatePlayer', { playerId, position: input.position })
 }
 
 /* ------------------------------ Court cost (C12.34) ------------------------- */
@@ -1161,38 +1189,23 @@ export function setSessionCourtCost(input: {
 /* ------------------------- People already in the app ------------------------ */
 
 /**
- * Bring someone already in the app into a group (C12.42). A profile nobody
- * claimed joins at once: `added`. Someone with an account is asked first and
- * joins when they accept: `invited`. `code` is the code they were found by,
- * when that is how. Confirmed by the API first, like every roster write.
+ * Ask someone already in the app to join a group (C12.42): they join when they
+ * accept. Only people with an account are found (a guest is one group's record
+ * and is never shared, design decision 6). `code` is the code they were found
+ * by, when that is how. Confirmed by the API first, like every roster write.
  */
 export async function addExistingPerson(input: {
   groupId: string
   playerId: string
-  /** Whether there is someone to ask, as the search said. */
-  account: 'guest' | 'claimed'
   role: MemberRole
   code?: PlayerCode | undefined
-  /** How they pay. Absent: not set. Only for someone added at once: an invitation does not carry it. */
-  billing?: Billing | undefined
-}): Promise<'added' | 'invited' | undefined> {
-  const base = {
+}): Promise<'invited' | undefined> {
+  const invited = await send('inviteToGroup', {
     groupId: GroupId.parse(input.groupId),
     playerId: PlayerId.parse(input.playerId),
     membershipId: MembershipId.parse(newId()),
     role: input.role,
     ...(input.code === undefined ? {} : { code: input.code }),
-  }
-  if (input.account === 'guest') {
-    return (await send('addExistingPlayer', {
-      ...base,
-      ...(input.billing === undefined ? {} : { billing: input.billing }),
-    }))
-      ? 'added'
-      : undefined
-  }
-  const invited = await send('inviteToGroup', {
-    ...base,
     invitationId: GroupInvitationId.parse(newId()),
   })
   return invited ? 'invited' : undefined
@@ -1225,7 +1238,7 @@ export function setPlayerCode(input: { code: 'new' | null }): Promise<boolean> {
     input.code === null
       ? null
       : playerCodeFrom([...crypto.getRandomValues(new Uint8Array(playerCodeLength))])
-  return send('setPlayerCode', { code })
+  return send('setPersonCode', { code })
 }
 
 /* ------------------------- Beyond normal time (C12.47) ----------------------- */

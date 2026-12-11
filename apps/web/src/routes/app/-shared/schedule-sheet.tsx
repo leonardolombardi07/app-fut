@@ -1,9 +1,8 @@
 import {
   SessionName,
-  mainSlot,
   placeList,
-  placePlay,
   sessionPlaces,
+  soleCourtSize,
   storedUses,
   parseCentavos,
   slotMinutes,
@@ -18,7 +17,6 @@ import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
@@ -29,6 +27,8 @@ import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
+import { DurationField } from './duration-field'
+import { sizeApartWarning } from './size-apart'
 import { VenueUsesField } from './places/venue-uses-field'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
@@ -76,19 +76,6 @@ function sourceKey(source: Source): string {
   return source.kind === 'usual' ? `usual:${source.slot.id}` : `past:${source.session.id}`
 }
 
-/** Quarter hours from half an hour to five, as a pelada usually lasts. */
-const lengths: readonly number[] = Array.from({ length: 19 }, (_, index) => 30 + index * 15)
-
-/** The option for a pelada whose end is not said. */
-const noLength = 'none'
-
-/** How long a past pelada was meant to last, when it said. */
-function lengthOf(session: Session): number | undefined {
-  if (session.endsAt === undefined) return undefined
-  const minutes = Math.round((Date.parse(session.endsAt) - Date.parse(session.startsAt)) / 60_000)
-  return minutes > 0 ? minutes : undefined
-}
-
 /** `follow`: the team size decides. */
 type Places = { kind: 'follow' } | { kind: 'set'; places: number } | { kind: 'open' }
 
@@ -103,7 +90,7 @@ type Draft = {
    * place keeps it.
    */
   keepSize: boolean
-  /** Minutes, from the start to when it is meant to end. Absent: not said. */
+  /** How long it lasts, in minutes. Absent: still to be chosen. */
   length: number | undefined
   matchMinutes: MatchLength
   capacity: Places
@@ -168,7 +155,7 @@ function draftFrom(
       ),
       size: session.playersPerTeam,
       keepSize: false,
-      length: lengthOf(session),
+      length: session.durationMinutes,
       matchMinutes: session.matchMinutes,
       capacity:
         session.capacity === undefined
@@ -189,7 +176,7 @@ function draftFrom(
     day: localDay(start),
     time: localTime(start),
     places: [{ venueId: slot.venueId, courtIds: courtId === undefined ? [] : [courtId] }],
-    /* The day's own number a side, else the court's (read when shown). */
+    /* The day's own number a side, else its one court's (read when shown). */
     size: slot.playersPerTeam,
     keepSize: slot.playersPerTeam !== undefined,
     length: slotMinutes(slot),
@@ -265,28 +252,23 @@ function ScheduleDrawer({
 
   const [main] = draft.places
   const mainCourtId = main?.courtIds[0]
-  /* Unless the draft has one, the team size is the court's: the one picked, else the usual day's. */
-  const size =
-    draft.size ??
-    placePlay(
-      [
-        ...(main === undefined ? [] : [{ venueId: main.venueId, courtId: mainCourtId }]),
-        mainSlot(group),
-      ],
-      venues,
-    ).playersPerTeam
+  /*
+   * Unless the draft has one, the team size is that of the one court chosen;
+   * with several or none, it starts empty and must be given.
+   */
+  const size = draft.size ?? soleCourtSize(draft.places, venues)
+  const sizeWarning = sizeApartWarning(intl, size, draft.places, venues)
+  const limited = draft.capacity.kind !== 'open'
   /* Two reserves over two full teams, following the size until set. */
   const capacity =
     draft.capacity.kind === 'open'
       ? undefined
       : draft.capacity.kind === 'set'
         ? draft.capacity.places
-        : size * 2 + 2
+        : size === undefined
+          ? undefined
+          : size * 2 + 2
   const startsAt = fromLocal(draft.day, draft.time)
-  const endsAt =
-    startsAt === undefined || draft.length === undefined
-      ? undefined
-      : new Date(Date.parse(startsAt) + draft.length * 60_000).toISOString()
   const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.parse(at)
   const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
   const costValid = cost !== undefined
@@ -296,7 +278,14 @@ function ScheduleDrawer({
   }
 
   async function submit(): Promise<void> {
-    if (!whenValid || cost === undefined || main === undefined) {
+    if (
+      !whenValid ||
+      cost === undefined ||
+      main === undefined ||
+      size === undefined ||
+      draft.length === undefined ||
+      (limited && capacity === undefined)
+    ) {
       setShowErrors(true)
       return
     }
@@ -315,7 +304,7 @@ function ScheduleDrawer({
       playersPerTeam: size,
       matchMinutes: draft.matchMinutes,
       startsAt,
-      ...(endsAt === undefined ? {} : { endsAt }),
+      durationMinutes: draft.length,
       ...(capacity === undefined ? {} : { capacity }),
       courtCost: cost,
     })
@@ -461,23 +450,20 @@ function ScheduleDrawer({
               data-testid="schedule-time"
             />
             <div className="@sm:col-span-2">
-              <Combobox
+              <DurationField
                 label={intl.formatMessage({ id: 'schedule.length' })}
                 help={intl.formatMessage({ id: 'schedule.length.help' })}
-                value={draft.length === undefined ? noLength : String(draft.length)}
-                options={[
-                  { value: noLength, label: intl.formatMessage({ id: 'schedule.length.none' }) },
-                  ...[
-                    ...new Set([...lengths, ...(draft.length === undefined ? [] : [draft.length])]),
-                  ]
-                    .sort((a, b) => a - b)
-                    .map((length) => ({ value: String(length), label: format.duration(length) })),
-                ]}
-                data-testid="schedule-length"
-                onValueChange={(next) => {
-                  change({ length: next === noLength ? undefined : Number(next) })
+                minutes={draft.length}
+                testId="schedule-length"
+                onChange={(length) => {
+                  change({ length })
                 }}
               />
+              {showErrors && draft.length === undefined ? (
+                <p role="alert" className="mt-1 text-sm text-danger">
+                  <FormattedMessage id="schedule.length.error" />
+                </p>
+              ) : null}
             </div>
           </div>
         </div>
@@ -521,11 +507,17 @@ function ScheduleDrawer({
             min={2}
             max={11}
             value={size}
+            {...(sizeWarning === undefined ? {} : { warning: sizeWarning })}
             testId="schedule-size"
             onValueChange={(next) => {
               change({ size: next, keepSize: true })
             }}
           />
+          {showErrors && size === undefined ? (
+            <p role="alert" className="-mt-2 text-sm text-danger">
+              <FormattedMessage id="schedule.size.error" />
+            </p>
+          ) : null}
           <Switch
             label={intl.formatMessage({ id: 'rules.timed' })}
             help={intl.formatMessage({ id: 'rules.timed.help' })}
@@ -559,12 +551,12 @@ function ScheduleDrawer({
           <Switch
             label={intl.formatMessage({ id: 'create.session.capacity.limited' })}
             help={intl.formatMessage({ id: 'rules.capacity.limited.help' })}
-            checked={capacity !== undefined}
+            checked={limited}
             onCheckedChange={(limited) => {
               change({ capacity: limited ? { kind: 'follow' } : { kind: 'open' } })
             }}
           />
-          {capacity === undefined ? null : (
+          {!limited ? null : (
             <Stepper
               label={intl.formatMessage({ id: 'schedule.capacity' })}
               help={intl.formatMessage({ id: 'create.session.capacity.help' })}

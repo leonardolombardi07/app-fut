@@ -56,7 +56,7 @@ import { Overview, type DayRange } from '../stats/overview'
 import { Personal } from '../stats/personal'
 import { RankingPanel, type OpenRanking } from '../stats/ranking-panel'
 import { useRankings } from '../stats/rankings'
-import { unitOf, type Sample } from '../stats/sample'
+import { type Sample } from '../stats/sample'
 import { StatsFilters, type PeriodFacet, type SourcesFacet } from '../stats/stats-filters'
 import { StatsTable } from '../stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../stats/use-boards'
@@ -241,9 +241,7 @@ export function Numbers({
   const minGames = needed.min
   const sample: Sample | undefined = oneDay
     ? { unit: 'matches', count: dayGames.min ?? 1 }
-    : place.scope === 'competition'
-      ? { unit: 'gameDays', count: minGames }
-      : undefined
+    : undefined
   const listed = useMemo(
     () => (oneDay ? playersByGames(stats, dayGames) : capPlayers(stats, needed.max)),
     [oneDay, stats, dayGames, needed.max],
@@ -254,7 +252,7 @@ export function Numbers({
       ? undefined
       : intl.formatMessage(
           { id: oneDay ? 'stats.dayGames.capNote' : 'stats.games.capNote' },
-          { unit: unitOf(place.scope), count: cap },
+          { count: cap },
         )
   const boards = useBoards(listed, players, minGames, capNote, sample, place.scope)
   /*
@@ -333,7 +331,7 @@ export function Numbers({
     ? `${label}${dot}${dayGamesLabel(intl, dayGames)}`
     : cap === undefined || oneDay
       ? label
-      : `${label}${dot}${intl.formatMessage({ id: 'stats.games.capLabel' }, { unit: unitOf(place.scope), count: cap })}`
+      : `${label}${dot}${intl.formatMessage({ id: 'stats.games.capLabel' }, { count: cap })}`
 
   function originOf(from: PlayersTab, more: Record<string, string> = {}): CardOrigin {
     const query = new URLSearchParams({

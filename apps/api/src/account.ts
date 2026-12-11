@@ -365,10 +365,11 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
       )
       if (taken.length > 0) throw new Refused('taken')
     }
+    /* A claim starts a Person with the Player's id (`claimProfile`), unless one is linked already. */
     await tx.query('UPDATE auth_user SET player_id = $2, person_id = $3 WHERE id = $1', [
       account.userId,
       used.playerId,
-      personId,
+      personId ?? used.playerId,
     ])
     return used
   })
@@ -435,7 +436,8 @@ async function createProfile(account: Account, body: unknown, request: Request):
   const player = { id: person.id }
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(
-    `UPDATE auth_user SET player_id = $2
+    /* Both columns: `player_id` for the release before, `person_id` for P3b, which reads it alone. */
+    `UPDATE auth_user SET player_id = $2, person_id = $2
      WHERE id = $1 AND player_id IS NULL AND person_id IS NULL RETURNING id`,
     [account.userId, player.id],
   )
@@ -448,7 +450,7 @@ async function createProfile(account: Account, body: unknown, request: Request):
   } catch (error) {
     /* No player was stored: the account goes back to having none. */
     await database().query(
-      'UPDATE auth_user SET player_id = NULL WHERE id = $1 AND player_id = $2',
+      'UPDATE auth_user SET player_id = NULL, person_id = NULL WHERE id = $1 AND player_id = $2',
       [account.userId, player.id],
     )
     throw error

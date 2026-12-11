@@ -1,4 +1,4 @@
-import { Membership } from '@repo/domain'
+import { Membership, Player } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { createDb } from '../src/db'
 import { planFold } from '../src/fold'
@@ -104,6 +104,63 @@ describe('the row upgrade', () => {
     const plan = planFold(world.db)
     expect(plan.problems).not.toEqual([])
     expect(world.snapshot()).toBe(before)
+  })
+
+  it('folds again what P1 wrote after a rollback, and moves no money (P3a)', () => {
+    const world = harness({ folded: true })
+    /* P1 back in production: a new member as a membership row, and a contact edited on an account's own Player. */
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-p1',
+        firstName: 'Pia',
+        account: { kind: 'claimed', identityVerified: false },
+        ageBand: 'adult',
+      }),
+    )
+    world.db.put(
+      'memberships',
+      Membership.parse({
+        id: 'm-p1',
+        groupId: group,
+        playerId: 'p-p1',
+        role: 'member',
+        billing: 'unset',
+        attributes: {},
+        joinedAt: '2026-12-12T12:00:00.000Z',
+      }),
+    )
+    const own = world.db.get('players', people.member)
+    if (own === undefined) throw new Error('The member has no Player')
+    world.db.put(
+      'players',
+      Player.parse({
+        ...own,
+        contact: { whatsapp: { value: '5521911112222', audience: 'groups' } },
+      }),
+    )
+    world.ok('addCharge', charge('fee-p1', group, 'p-p1', 2500), 'admin')
+    const ledger = JSON.stringify(world.ledger())
+
+    const plan = planFold(world.db)
+    expect(plan.problems).toEqual([])
+    plan.apply()
+    expect(world.db.rows('memberships')).toEqual([])
+    expect(world.db.get('players', 'p-p1')).toMatchObject({
+      groupId: group,
+      personId: 'p-p1',
+      standing: { kind: 'member', role: 'member' },
+    })
+    expect(world.db.get('people', people.member)?.contact).toMatchObject({
+      whatsapp: { value: '5521911112222' },
+    })
+    expect(world.db.get('players', people.member)?.contact).toBeUndefined()
+    /* The same rows and amounts: P1's charge still names the Player it was written to. */
+    expect(JSON.stringify(world.ledger())).toBe(ledger)
+    /* And then nothing is left to fold. */
+    const after = world.snapshot()
+    planFold(world.db).apply()
+    expect(world.snapshot()).toBe(after)
   })
 
   it("folds the prototype's own seed", () => {

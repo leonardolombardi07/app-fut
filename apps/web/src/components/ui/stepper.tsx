@@ -1,12 +1,14 @@
 import { Minus, Plus } from 'lucide-react'
 import { useId } from 'react'
-import { FieldHelp, RequiredMark } from './field'
+import { FieldHelp, FieldWarning, RequiredMark } from './field'
 import { IconButton } from './icon-button'
 import { NumberInput } from './number-input'
 
 type StepperProps = {
   label: string
   help?: string
+  /** A discreet warning beside the label: the value differs from what it usually follows. */
+  warning?: string
   required?: boolean
   decreaseLabel: string
   increaseLabel: string
@@ -23,6 +25,7 @@ type StepperProps = {
 export function Stepper({
   label,
   help,
+  warning,
   required = false,
   decreaseLabel,
   increaseLabel,
@@ -43,6 +46,7 @@ export function Stepper({
           {required ? <RequiredMark /> : null}
         </span>
         {help === undefined ? null : <FieldHelp label={label} help={help} />}
+        {warning === undefined ? null : <FieldWarning label={label} warning={warning} />}
       </span>
       <span className="flex shrink-0 items-center gap-1">
         <IconButton
