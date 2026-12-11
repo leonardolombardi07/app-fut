@@ -24,9 +24,13 @@ export const rosterViews: ViewNames = {
 const wideRem = 48
 
 /**
- * Until it has measured (on the server and in the first paint) it is
- * `undefined`, and the screen draws both and lets CSS show one, so the server
- * and the browser agree.
+ * `undefined` only on the server and in the render before the first layout
+ * effect, which measures before the browser paints. A screen that is never
+ * server-rendered (`/app`) draws its rows once the view is known: drawing both
+ * views in that first render cost as much as the screen itself (C25.2). One
+ * that is server-rendered draws both and lets CSS show one, so the server and
+ * the browser agree. Measured even while a view is asked for, so dropping the
+ * ask later never goes back to `undefined` and unmounts what was drawn.
  */
 export function useView(
   asked: ListView | undefined,
@@ -35,17 +39,29 @@ export function useView(
   const [measured, setMeasured] = useState<ListView>()
   useLayoutEffect(() => {
     const element = container.current
-    if (asked !== undefined || element === null) return
+    if (element === null) return
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    function viewOf(width: number): ListView {
+      return width >= wideRem * rem ? 'tabela' : 'lista'
+    }
+    /* Now, before paint: the observer's first answer comes after it. */
+    const style = getComputedStyle(element)
+    setMeasured(
+      viewOf(
+        element.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight),
+      ),
+    )
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
-      setMeasured(entry.contentRect.width >= wideRem * rem ? 'tabela' : 'lista')
+      setMeasured(viewOf(entry.contentRect.width))
     })
     observer.observe(element)
     return () => {
       observer.disconnect()
     }
-  }, [asked, container])
+  }, [container])
   return asked ?? measured
 }
 

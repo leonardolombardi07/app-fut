@@ -691,7 +691,8 @@ export function Numbers({
               />
             )}
           </>
-        ) : (
+        ) : view === undefined ? null : (
+          /* Unknown only before the first layout effect, which is never painted (`useView`). */
           <StatsTable
             key={ordem ?? 'goals'}
             stats={listed.players}
@@ -706,7 +707,7 @@ export function Numbers({
             openId={openPlayer?.playerId}
             fullscreen={tableFull}
             onFullscreenChange={setTableFull}
-            view={view ?? 'auto'}
+            view={view}
             lead={switcher}
           />
         )}
