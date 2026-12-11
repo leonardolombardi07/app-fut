@@ -20,14 +20,11 @@ import { shownView } from './person-player'
  * handler (`backend.ts`), every named query (`queries.ts`), the API's read
  * scoping (`scope.ts`) and its account flows decide it.
  *
- * Person and Player (docs/design/person-player.md), P1: it reads both shapes.
- * Today's: the actor is a player, one global row, whose groups are its
- * memberships and whose departures are the archive. P2's: the actor is a
- * Person, acting in a group through their Player there, whose standing (and
- * the group's view) sits on the Player. A membership row wins over a Player's
- * own standing for the same Player and group: only a build of today's shape
- * writes one, so it is the newer (a rollback from P2 to P1). Nothing here
- * writes; the writes stay in today's shape until P2.
+ * Person and Player (docs/design/person-player.md): the actor is a Person,
+ * acting in a group through their Player there, whose standing (and the
+ * group's view) sits on the Player. From P3b nothing reads the membership
+ * rows or the archive P1 wrote: only the row upgrade does, which folds them
+ * onto the Players (`fold.ts`). Nothing here writes.
  */
 
 /** Who acts: a Person once their account is one (P2), else today's player. */
@@ -72,25 +69,12 @@ export function isActor(db: Db, actor: Actor | undefined, playerId: string | und
   return db.get('players', playerId)?.personId === actor
 }
 
-function pairKey(groupId: string, playerId: string): string {
-  return `${groupId}\u0000${playerId}`
-}
-
 /**
- * Every membership, of both shapes: the rows, and each member Player of P2's
- * shape that has none. Deleted groups' too, as `db.rows('memberships')`.
+ * Every membership: each member Player's standing and the group's view of it
+ * (`membershipOfPlayer`). Deleted groups' too.
  */
 export function membershipsOf(db: Db): Membership[] {
-  const rows = db.rows('memberships')
-  const held = new Set(rows.map((row) => pairKey(row.groupId, row.playerId)))
-  const derived: Membership[] = []
-  for (const player of db.rows('players')) {
-    const membership = membershipOfPlayer(player)
-    if (membership !== undefined && !held.has(pairKey(membership.groupId, membership.playerId))) {
-      derived.push(membership)
-    }
-  }
-  return derived.length === 0 ? rows : [...rows, ...derived]
+  return db.rows('players').flatMap((player) => membershipOfPlayer(player) ?? [])
 }
 
 /** `membershipsOf` without the deleted groups', as `visibleRows(db, 'memberships')`. */
@@ -99,24 +83,19 @@ export function visibleMembershipsOf(db: Db): Membership[] {
   return membershipsOf(db).filter((row) => !isHidden('memberships', row, hidden))
 }
 
-/** Lists read in both shapes: each as the previous release's readers expect it. */
+/** Lists read as a view of what is stored. */
 const listedViews: { [Name in ResourceName]?: (db: Db) => Row<Name>[] } = {
-  memberships: visibleMembershipsOf,
-  /* A linked Player shows its Person (`person-player.ts`): P1's pages read who someone is there. */
+  /* A linked Player shows its Person (`person-player.ts`). */
   players: (db) => visibleRows(shownView(db), 'players'),
 }
 
-/**
- * A list as a reader gets it (`GET /api/v1/{resource}`): `visibleRows`, but
- * the memberships include those a Player of P2's shape holds as its standing,
- * so a page of the release before reads a group whole.
- */
+/** A list as a reader gets it (`GET /api/v1/{resource}`): `visibleRows`, through its view. */
 export function listedRows<Name extends ResourceName>(db: Db, name: Name): Row<Name>[] {
   const view = listedViews[name]
   return view === undefined ? visibleRows(db, name) : view(db)
 }
 
-/** The actor's membership in a group, of either shape. */
+/** The actor's membership in a group: their Player's there, while a member. */
 export function membershipIn(db: Db, groupId: GroupId, actor: Actor): Membership | undefined {
   const playerId = playerIn(db, groupId, actor)
   return membershipsOf(db).find((row) => row.groupId === groupId && row.playerId === playerId)
@@ -128,13 +107,10 @@ export function standingIn(db: Db, groupId: GroupId, actor: Actor | undefined): 
   return membershipIn(db, groupId, actor)?.role ?? 'outsider'
 }
 
-/**
- * The groups the actor left, of both shapes: the archive's rows of each of
- * their Players, and each Player of theirs whose standing is `left`.
- */
+/** The groups the actor left: each Player of theirs whose standing is `left`, as a removal. */
 export function departuresOf(db: Db, actor: Actor): ArchivedMembership[] {
   const mine = playersOf(db, actor)
-  const archived = [...mine].flatMap((playerId) => db.archivedMembershipsOf(playerId))
+  const archived: ArchivedMembership[] = []
   for (const playerId of mine) {
     const player = db.get('players', playerId)
     const standing = player?.standing

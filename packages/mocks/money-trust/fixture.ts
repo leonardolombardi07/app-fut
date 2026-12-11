@@ -170,15 +170,16 @@ type Refusal = { status: number; code: string }
 
 /**
  * The backend over a fresh copy of the world, with a clock the test moves.
- * `folded`: the world after P2's row upgrade (`foldedSeed`), with the member
- * in both groups: a Person, with a Player in each.
+ * The world is written as people had it before P2 and folded as production's
+ * rows were (`foldedSeed`): from P3b nothing reads it unfolded. `shared`: the
+ * member is in both groups too, a Person with a Player in each.
  */
-export function harness(options: { simulatedChecks?: boolean; folded?: boolean } = {}) {
+export function harness(options: { simulatedChecks?: boolean; shared?: boolean } = {}) {
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
   const db = createDb({
-    seed: options.folded === true ? () => foldedSeed(world(true)) : () => world(),
+    seed: () => foldedSeed(world(options.shared === true)),
   })
   const backend = createMockBackend({
     db,
@@ -246,7 +247,10 @@ export function harness(options: { simulatedChecks?: boolean; folded?: boolean }
       clock = Date.parse(instant)
     },
     ledger: () => db.rows('ledger'),
+    /** Their Player in the main group (the fold kept its id). */
     player: (who: Person) => db.get('players', people[who]),
+    /** Their Person: who they are, the same in every group. */
+    person: (who: Person) => db.get('people', people[who]),
   }
 }
 

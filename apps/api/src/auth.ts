@@ -449,13 +449,11 @@ function build(config: Configured) {
     },
     hooks: {
       after: createAuthMiddleware((context) => {
-        /* Who it was, once a sign-in made a session: the player id, never the address. */
+        /* Who it was, once a sign-in made a session: the Person's id, never the address. */
         const signedIn = context.context.newSession
         if (signedIn) {
           const personId: unknown = signedIn.user.personId
-          const playerId: unknown = signedIn.user.playerId
-          const actor = typeof personId === 'string' && personId !== '' ? personId : playerId
-          note({ actor: typeof actor === 'string' ? actor : null })
+          note({ actor: typeof personId === 'string' && personId !== '' ? personId : null })
         }
         return Promise.resolve()
       }),

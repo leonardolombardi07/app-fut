@@ -570,7 +570,7 @@ export const queries = {
 
   findPeople: query({
     description:
-      "People not yet in a group whom one of its organizers may bring in (then addExistingPlayer or inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+      "People not yet in a group whom one of its organizers may bring in (then inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
     input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
     output: z.object({
       people: z.array(

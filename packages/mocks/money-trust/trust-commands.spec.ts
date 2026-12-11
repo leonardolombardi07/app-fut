@@ -19,14 +19,15 @@ describe('checks only a provider can make', () => {
     const world = harness()
     world.refused('verifyIdentity', { playerId: people.member }, 'member', 'simulated')
     world.refused('verifyIdentity', { playerId: people.member }, 'admin', 'forbidden')
-    expect(world.player('member')?.account).toEqual({ kind: 'claimed', identityVerified: false })
+    expect(world.person('member')?.identityVerified).toBe(false)
   })
 
   it('lets the prototype pretend to verify, and only the person themself', () => {
     const world = harness({ simulatedChecks: true })
     world.refused('verifyIdentity', { playerId: people.member }, 'admin', 'forbidden')
     world.ok('verifyIdentity', { playerId: people.member }, 'member')
-    expect(world.player('member')?.account).toEqual({ kind: 'claimed', identityVerified: true })
+    /* Who someone is, verified or not, is their Person's (Person and Player). */
+    expect(world.person('member')?.identityVerified).toBe(true)
   })
 
   it("refuses a payer's word for their own Pix in production; an organizer records it", () => {
@@ -262,8 +263,12 @@ describe('invite links', () => {
       'unauthenticated',
     )
     world.ok('joinByInvite', join('abcd0003', 'p-new', { phoneConfirmed: true }), 'outsider')
-    /* Nobody is marked as having confirmed a phone: no code was ever sent. */
-    expect(world.db.get('players', 'p-new')?.account).toEqual({ kind: 'guest' })
+    /*
+     * They join as themself, their Player linked to their Person: the page's
+     * word that a phone was confirmed marks nothing, no code was ever sent.
+     */
+    expect(world.db.get('players', 'p-new')).toMatchObject({ personId: people.outsider })
+    expect(world.person('outsider')?.identityVerified).toBe(false)
   })
 
   it('that ask for a phone pass in the prototype only once its code step is done', () => {
@@ -284,9 +289,10 @@ describe('claiming a profile', () => {
     world.refused('claimProfile', { playerId: people.guest }, 'member', 'forbidden')
     world.ok('claimProfile', { playerId: people.guest }, 'guest')
     expect(world.player('guest')?.account).toEqual({ kind: 'claimed', identityVerified: false })
+    expect(world.person('guest')?.identityVerified).toBe(false)
     world.ok('verifyIdentity', { playerId: people.guest }, 'guest')
     world.ok('claimProfile', { playerId: people.guest }, 'guest')
-    expect(world.player('guest')?.account).toEqual({ kind: 'claimed', identityVerified: true })
+    expect(world.person('guest')?.identityVerified).toBe(true)
   })
 })
 
@@ -413,13 +419,18 @@ describe('age is ignored', () => {
   it('asks someone recorded as a minor what it asks an adult, years before their 18th', () => {
     const world = harness()
     world.ok('setContact', whatsapp, 'teen')
-    world.ok('setPlayerCode', { code: 'ABCD2345' }, 'teen')
+    world.ok('setPersonCode', { code: 'ABCD2345' }, 'teen')
     world.ok('postAvailability', availability, 'teen')
-    world.ok('updatePlayerDetails', { playerId: people.teen, heightCm: 170 }, 'teen')
-    world.ok('updatePlayerDetails', { playerId: people.teen, weightKg: 60 }, 'admin')
+    world.ok('updatePerson', { heightCm: 170, weightKg: 60 }, 'teen')
     /* The birth date is kept as it is said, as anyone's. */
-    world.ok('updatePlayerDetails', { playerId: people.teen, birthDate: '2012-06-15' }, 'admin')
-    expect(world.player('teen')).toMatchObject({ birthDate: '2012-06-15', heightCm: 170 })
+    world.ok('updatePerson', { birthDate: '2012-06-15' }, 'teen')
+    expect(world.person('teen')).toMatchObject({
+      birthDate: '2012-06-15',
+      heightCm: 170,
+      weightKg: 60,
+    })
+    /* How they play in the group is the group's to record, as for an adult. */
+    world.ok('updatePlayer', { playerId: people.teen, position: 'striker' }, 'admin')
     expect(world.query('networkCards', { playerIds: [people.teen] }, 'outsider')).toMatchObject({
       body: { result: { cards: [{ playerId: people.teen }] } },
     })
@@ -447,19 +458,13 @@ describe('a player named on a public page', () => {
     /* An organizer of another group holding only the id a public page shows. */
     const into = { groupId: ids.otherGroup, membershipId: 'm-new' }
     world.refused(
-      'addExistingPlayer',
-      { ...into, playerId: people.guest },
-      'otherAdmin',
-      'notFound',
-    )
-    world.refused(
       'inviteToGroup',
       { ...into, invitationId: 'inv-1', playerId: people.teen },
       'otherAdmin',
       'notFound',
     )
     /* The code the person handed over is the way in, at any age. */
-    world.ok('setPlayerCode', { code: 'ABCD2345' }, 'teen')
+    world.ok('setPersonCode', { code: 'ABCD2345' }, 'teen')
     world.ok(
       'inviteToGroup',
       { ...into, invitationId: 'inv-2', playerId: people.teen, code: 'ABCD2345' },
@@ -600,9 +605,11 @@ describe('ids the caller sends', () => {
       sessionId: ids.live,
       playerId: people.member,
     })
+    /* Accepted, the person gets a Player in the group, named by the membership id sent. */
+    expect(world.db.get('players', 'm-call')).toMatchObject({ personId: people.outsider })
     expect(world.db.get('attendances', 'a-call')).toMatchObject({
       sessionId: ids.ahead,
-      playerId: people.outsider,
+      playerId: 'm-call',
     })
   })
 

@@ -20,11 +20,13 @@ import { note } from './context'
 export type Account = {
   userId: string
   sessionId: string
-  /** The player this account acts as, once it has one (today's shape). */
-  playerId: string | null
-  /** Its Person, once P2 has made one (`auth_user.person_id`). */
+  /**
+   * Its Person (`auth_user.person_id`), once it named or claimed one. From
+   * P3b the only column read: `player_id` is still written, for the release
+   * before, and dropped later (docs/design/person-player.md, section 6.3).
+   */
   personId: string | null
-  /** Who it acts as: the Person when there is one, else the player. */
+  /** Who it acts as: its Person. */
   actor: string | null
   /** What the provider called the person, if it said. Only ever offered back to them. */
   name: string
@@ -50,14 +52,12 @@ export async function accountOf(request: Request): Promise<Account | null> {
   if (found === null) return null
   /* Every signed-in request passes here: its error report says which account it was. */
   note({ account: found.user.id })
-  const playerId = idOrNull(found.user.playerId)
   const personId = idOrNull(found.user.personId)
   return {
     userId: found.user.id,
     sessionId: found.session.id,
-    playerId,
     personId,
-    actor: personId ?? playerId,
+    actor: personId,
     name: found.user.name,
     email: found.user.email,
   }
@@ -67,7 +67,7 @@ function idOrNull(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
 }
 
-/** Who a request acts as, from its headers (`accountOf`): a Person's or a player's id. */
+/** Who a request acts as, from its headers (`accountOf`): a Person's id. */
 export async function actorOf(request: Request): Promise<string | null> {
   return (await accountOf(request))?.actor ?? null
 }

@@ -21,7 +21,7 @@ import {
   queries,
   queryNames,
   photoWidths,
-  resourceNames,
+  servedResourceNames,
   resources,
 } from '@repo/domain'
 import { z } from 'zod'
@@ -47,7 +47,7 @@ const errorResponse = {
 export function buildOpenApi(): JsonSchema {
   const paths: Record<string, unknown> = {}
 
-  for (const resource of resourceNames) {
+  for (const resource of servedResourceNames) {
     paths[apiPaths.resource(resource)] = {
       get: {
         operationId: `list_${resource}`,

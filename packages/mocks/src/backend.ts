@@ -259,6 +259,7 @@ import {
   extraTimeOf,
   shootoutState,
   type ShootoutStyle,
+  isServed,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -1530,7 +1531,6 @@ function refuseTakenIds(
   const membership =
     ids.membershipId !== undefined &&
     (membershipById(ctx.db, ids.membershipId) !== undefined ||
-      ctx.db.archivedMembership(ids.membershipId) !== undefined ||
       ctx.db.rows('players').some((row) => row.membershipId === ids.membershipId))
   if (player || membership) refuse('conflict', 'This id is taken')
 }
@@ -1778,8 +1778,8 @@ function personWithCode(ctx: Context, person: Person, code: PlayerCode | null): 
  * in by a call, a championship, an invitation or a link): a visitor, or a
  * member when `membership` is given, in which case a Player of theirs that
  * left or visited becomes a member again (design section 3.4: the same
- * Player). An actor of today's shape, with no Person, is named as before,
- * with a membership row.
+ * Player). An actor with no Person is refused: every account is one from
+ * P3b (`auth_user.person_id`).
  */
 function playerForPerson(
   ctx: Context,
@@ -1791,24 +1791,11 @@ function playerForPerson(
   function member(playerId: string): boolean {
     return membershipsOf(ctx.db).some((row) => row.groupId === groupId && row.playerId === playerId)
   }
-  if (person === undefined) {
-    const playerId = PlayerId.parse(actorId)
-    refuseUnwritable(ctx, playerId)
-    if (make.membership !== undefined && !member(playerId)) {
-      refuseTakenIds(ctx, { membershipId: make.membership.id })
-      ctx.db.put('memberships', { ...make.membership, playerId })
-    }
-    return playerId
-  }
+  if (person === undefined) refuse('forbidden', 'This needs a person')
   const own = ownPlayerIn(ctx.db, groupId, person.id)
   if (own !== undefined) {
     if (make.membership === undefined || member(own.id)) return own.id
     const membership = { ...make.membership, playerId: own.id, attributes: own.attributes ?? {} }
-    if (own.groupId === undefined) {
-      refuseTakenIds(ctx, { membershipId: membership.id })
-      ctx.db.put('memberships', membership)
-      return own.id
-    }
     ctx.db.put('players', {
       ...own,
       membershipId: own.membershipId ?? membership.id,
@@ -2254,13 +2241,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const { membershipId, playerId, groupId, icon, colour, ...group } = input
     if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
     const person = personOf(ctx.db, signedIn(ctx))
-    const founderId = person === undefined ? undefined : playerIdFor(membershipId, playerId)
-    refuseTakenIds(ctx, {
-      membershipId,
-      ...(founderId === undefined ? {} : { playerId: founderId }),
-    })
-    /* Who founds it: asked before anything is written (`actingIn`); a Person gets a Player there. */
-    const founder = founderId ?? actingIn(ctx, groupId)
+    if (person === undefined) refuse('forbidden', 'This needs a person')
+    const founder = playerIdFor(membershipId, playerId)
+    refuseTakenIds(ctx, { membershipId, playerId: founder })
     ctx.db.put('groups', {
       ...group,
       ...(icon === undefined ? {} : { icon }),
@@ -2279,10 +2262,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       billing: storedBilling('unset'),
       attributes: {},
       joinedAt: ctx.now,
-    }
-    if (person === undefined) {
-      ctx.db.put('memberships', membership)
-      return
     }
     ctx.db.put(
       'players',
@@ -2339,25 +2318,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
   },
 
-  updateMember(ctx, input) {
-    const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
-    allow(ctx, membership.groupId, 'roster.edit')
-    changeStanding(ctx, membership, input)
-    if (input.position !== undefined || input.nickname !== undefined) {
-      const player = found(ctx.db.get('players', membership.playerId), 'Player')
-      /* On the group's Player: over the Person's own values while linked. */
-      ctx.db.put(
-        'players',
-        Player.parse(
-          edited(player, {
-            ...(input.position === undefined ? {} : { position: input.position }),
-            ...(input.nickname === undefined ? {} : { nickname: input.nickname }),
-          }),
-        ),
-      )
-    }
-  },
-
   removeMember(ctx, input) {
     const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'roster.edit')
@@ -2380,25 +2340,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (back) refuse('conflict', 'Already in this group')
     /* Back as it was before it ended. */
     restoreDeparture(ctx.db, departure)
-  },
-
-  updatePlayerDetails(ctx, input) {
-    const { playerId, ...change } = input
-    const player = found(ctx.db.get('players', playerId), 'Player')
-    const actor = signedIn(ctx)
-    const person = personOf(ctx.db, actor)
-    /* The person editing themself edits their Person (P2): read as `updatePerson`. */
-    if (person !== undefined && isActor(ctx.db, actor, player.id)) {
-      ctx.db.put('people', editedPerson(ctx, person, change))
-      return
-    }
-    if (isActor(ctx.db, actor, player.id)) {
-      /* An account of today's shape, with no Person yet: its own row, as before. */
-      ctx.db.put('players', Player.parse(editedProfile(ctx, player, change, player.id)))
-      return
-    }
-    /* An organizer: read as `updatePlayer`. */
-    playerEdit(ctx, player, change)
   },
 
   updatePerson(ctx, input) {
@@ -3055,8 +2996,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, input.groupId, 'session.manage')
     refuseTakenId(ctx, 'sessions', input.sessionId)
     refuseIdThatIsAnAddress(ctx, input.sessionId)
-    const { sessionId, courtId, places: asked, endsAt, durationMinutes: asDuration, ...session } =
-      input
+    const {
+      sessionId,
+      courtId,
+      places: asked,
+      endsAt,
+      durationMinutes: asDuration,
+      ...session
+    } = input
     checkPlace(ctx, input.venueId, courtId)
     /* The previous release says how long with an end: stored as the duration. */
     const fromEnd = endsAt === undefined ? undefined : minutesBetween(input.startsAt, endsAt)
@@ -5632,15 +5579,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (split) refuse('conflict', 'The court was already split for this session')
     ctx.db.put('sessions', { ...session, courtCost: input.courtCost })
   },
-  addExistingPlayer(ctx, input) {
-    /*
-     * A guest is one group's record and is never shared (design decision 6):
-     * the same answer as for someone out of reach, whoever is asked for.
-     */
-    allow(ctx, input.groupId, 'roster.edit')
-    refuse('notFound', 'Player not found')
-  },
-
   inviteToGroup(ctx, input) {
     const actor = allow(ctx, input.groupId, 'roster.edit')
     const offered =
@@ -5723,29 +5661,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, invitation.groupId, 'roster.edit')
     if (invitation.status !== 'pending') refuse('conflict', 'This invitation is closed')
     ctx.db.put('groupInvitations', { ...invitation, status: 'withdrawn', closedAt: ctx.now })
-  },
-
-  setPlayerCode(ctx, input) {
-    const actor = personActing(ctx)
-    /* From P2 the code is the Person's: read as `setPersonCode`. */
-    const person = personOf(ctx.db, actor)
-    if (person !== undefined) {
-      if (isMinorOn(person, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
-      ctx.db.put('people', personWithCode(ctx, person, input.code))
-      return
-    }
-    const player = found(ctx.db.get('players', actor), 'Player')
-    if (isMinorOn(player, ctx.now)) refuse('forbidden', 'A minor is never found by a code')
-    if (player.account.kind !== 'claimed') refuse('forbidden', 'A code needs an account')
-    // Mock only: the real API mints the code itself instead of taking the client's.
-    const rest = Object.fromEntries(Object.entries(player).filter(([key]) => key !== 'code'))
-    if (input.code === null) {
-      ctx.db.put('players', Player.parse(rest))
-      return
-    }
-    const taken = ctx.db.rows('players').some((row) => row.id !== actor && row.code === input.code)
-    if (taken) refuse('conflict', 'This code is taken')
-    ctx.db.put('players', Player.parse({ ...rest, code: input.code }))
   },
 
   recordPeriod(ctx, input) {
@@ -6857,7 +6772,10 @@ export function createMockBackend(options: {
     downloadMedia: (id) => files.get(id),
 
     list(resource) {
-      if (!isResource(resource)) return refusal('notFound', `Unknown resource: ${resource}`)
+      /* A retired resource is stored for the row upgrade alone, never listed. */
+      if (!isResource(resource) || !isServed(resource)) {
+        return refusal('notFound', `Unknown resource: ${resource}`)
+      }
       db.sync()
       /* Read scoping by actor is NOT simulated: every row in sight is returned. */
       const rows: Row<ResourceName>[] = listedRows(db, resource)

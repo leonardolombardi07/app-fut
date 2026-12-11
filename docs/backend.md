@@ -338,8 +338,8 @@ Player fold (`20261211_person_player`) is written to run twice.
 Release N of three, in production, which started on `typed` (a store set up empty does). The
 design rests on what a measured run of the handlers showed: no handler changes a row it was
 handed; append-only resources only ever get new rows; a command writes inside one group, except
-`addPlayers` and `updateMember` (the group and a person), `setContact` and `setPlayerCode` (a
-person) and `createVenue` and `requestBooking` (a venue).
+`addPlayers` and `updateMember` (the group and a person; `updatePlayer` from P3b), `setContact`
+and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `requestBooking` (a venue).
 
 ### What stays and what changes
 
