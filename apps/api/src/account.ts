@@ -8,8 +8,10 @@ import {
   Instant,
   isMinorOn,
   signUpAgeOf,
+  GroupId,
   type Membership,
 } from '@repo/domain'
+import { actorFrom, membershipsOf, standingIn } from '@repo/mocks'
 import { z } from 'zod'
 import {
   claimPath,
@@ -166,10 +168,25 @@ export async function createClaim(
   }
 }
 
-/** Whether a player already belongs to an account. */
+/**
+ * Whether a player already belongs to an account: by the player's id, or
+ * (from P2, docs/design/person-player.md) by the Person it is linked to.
+ */
 export async function accountOfPlayer(playerId: string): Promise<boolean> {
-  const rows = await database().query('SELECT 1 FROM auth_user WHERE player_id = $1', [playerId])
+  const { result: personId } = await read((_backend, db) => {
+    const id = PlayerId.safeParse(playerId)
+    return id.success ? (db.get('players', id.data)?.personId ?? null) : null
+  })
+  const rows = await database().query(
+    'SELECT 1 FROM auth_user WHERE player_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)',
+    [playerId, personId],
+  )
   return rows.length > 0
+}
+
+/** Whether an account already acts as someone: a player of its own, or (from P2) a Person. */
+function hasPlayer(account: Pick<Account, 'playerId' | 'personId'>): boolean {
+  return account.playerId !== null || account.personId !== null
 }
 
 /**
@@ -217,11 +234,15 @@ async function claimLinkFor(actor: string, playerId: string): Promise<Response> 
     const id = PlayerId.safeParse(playerId)
     const player = id.success ? db.get('players', id.data) : undefined
     if (!player) return 'notFound'
-    const memberships = db.rows('memberships')
-    const home = homeGroups(memberships, player.id)
-    const organizes = memberships.some(
-      (row) => row.playerId === actor && home.has(row.groupId) && can(row.role, 'roster.edit'),
-    )
+    const home = homeGroups(membershipsOf(db), player.id)
+    /* The organizer may act as their Person (P2): their standing in each home group decides. */
+    const me = actorFrom(db, actor)
+    const organizes =
+      me !== undefined &&
+      [...home].some((groupId) => {
+        const standing = standingIn(db, GroupId.parse(groupId), me)
+        return standing !== 'outsider' && can(standing, 'roster.edit')
+      })
     /* The same answer as for someone who is not there: an outsider learns nothing. */
     if (!organizes) return 'notFound'
     return unclaimable(player, { kind: 'claim', madeBy: actor }) ?? 'ok'
@@ -254,12 +275,17 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
   )
   const claim = claimOf(record)
   if (claim === null) throw new Refused('badLink')
-  if (account.playerId === claim.playerId) return json(200, { state: 'yours' })
-  if (account.playerId !== null) throw new Refused('hasPlayer')
   const { result: player } = await read((_backend, db) => {
     const id = PlayerId.safeParse(claim.playerId)
     return id.success ? db.get('players', id.data) : undefined
   })
+  if (
+    account.playerId === claim.playerId ||
+    (account.personId !== null && player?.personId === account.personId)
+  ) {
+    return json(200, { state: 'yours' })
+  }
+  if (hasPlayer(account)) throw new Refused('hasPlayer')
   if (!player) throw new Refused('badLink')
   const refusal = unclaimable(player, claim)
   if (refusal !== null) throw new Refused(refusal)
@@ -286,6 +312,11 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
   if (waiting === null) throw new Refused('badLink')
   const refusal = await claimableNow(waiting)
   if (refusal !== null) throw new Refused(refusal)
+  /* The Person the profile is linked to, if any (P2's shape): it moves with the player. */
+  const { result: personId } = await read((_backend, db) => {
+    const id = PlayerId.safeParse(waiting.playerId)
+    return id.success ? (db.get('players', id.data)?.personId ?? null) : null
+  })
   const claim = await database().transaction(async (tx) => {
     const used = claimOf(
       (
@@ -299,17 +330,26 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
     )
     if (used === null) throw new Refused('badLink')
     /* Read again, locked: two links opened at once must not both pass. */
-    const [mine] = await tx.query('SELECT player_id FROM auth_user WHERE id = $1 FOR UPDATE', [
-      account.userId,
-    ])
+    const [mine] = await tx.query(
+      'SELECT player_id, person_id FROM auth_user WHERE id = $1 FOR UPDATE',
+      [account.userId],
+    )
     if (!mine) throw new Refused('signedOut')
     /* Thrown, so the link is not spent on an account that cannot take it. */
-    if (textOrNull(mine, 'player_id') !== null) throw new Refused('hasPlayer')
+    if (textOrNull(mine, 'player_id') !== null || textOrNull(mine, 'person_id') !== null) {
+      throw new Refused('hasPlayer')
+    }
     if (used.kind === 'rebind') {
       /* The account that had this player loses it, and every session it had. */
+      /*
+       * Its Person goes with it (a P2 row read back by this build): the
+       * account that had either loses both, and the new one is given both.
+       */
       const before = await tx.query(
-        'UPDATE auth_user SET player_id = NULL WHERE player_id = $1 RETURNING id',
-        [used.playerId],
+        `UPDATE auth_user SET player_id = NULL, person_id = NULL
+         WHERE player_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)
+         RETURNING id`,
+        [used.playerId, personId],
       )
       for (const record of before) {
         const userId = text(record, 'id')
@@ -318,12 +358,16 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
         await endAgentGrants(tx, userId)
       }
     } else {
-      const taken = await tx.query('SELECT 1 FROM auth_user WHERE player_id = $1', [used.playerId])
+      const taken = await tx.query(
+        'SELECT 1 FROM auth_user WHERE player_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)',
+        [used.playerId, personId],
+      )
       if (taken.length > 0) throw new Refused('taken')
     }
-    await tx.query('UPDATE auth_user SET player_id = $2 WHERE id = $1', [
+    await tx.query('UPDATE auth_user SET player_id = $2, person_id = $3 WHERE id = $1', [
       account.userId,
       used.playerId,
+      personId,
     ])
     return used
   })
@@ -371,7 +415,7 @@ const NewProfile = z.object({
  * age is ignored (C24.2).
  */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
-  if (account.playerId !== null) throw new Refused('hasPlayer')
+  if (hasPlayer(account)) throw new Refused('hasPlayer')
   if (signUpWay() === 'invite') throw new Refused('inviteOnly')
   const input = NewProfile.safeParse(body)
   if (!input.success) throw new Refused('invalid')
@@ -388,7 +432,8 @@ async function createProfile(account: Account, body: unknown, request: Request):
   })
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(
-    'UPDATE auth_user SET player_id = $2 WHERE id = $1 AND player_id IS NULL RETURNING id',
+    `UPDATE auth_user SET player_id = $2
+     WHERE id = $1 AND player_id IS NULL AND person_id IS NULL RETURNING id`,
     [account.userId, player.id],
   )
   if (bound.length === 0) throw new Refused('hasPlayer')
@@ -542,7 +587,7 @@ async function revokeAgent(account: Account, id: string): Promise<Response> {
     return clientId
   })
   if (removed === null) throw new Refused('notFound')
-  await keep('agentRevoked', account.playerId, {
+  await keep('agentRevoked', account.actor, {
     client: verifiedHostOf(removed) ?? removed.slice(0, 8),
   })
   return json(200, { revoked: true })
@@ -664,7 +709,7 @@ async function answer(request: Request): Promise<Response> {
   const [action = '', id] = url.pathname.replace(/^\/api\/account\//, '').split('/')
   const { method } = request
   const signedIn = authConfig() === null ? null : await accountOf(request)
-  note({ actor: signedIn?.playerId ?? null, caller: signedIn === null ? 'anonymous' : 'member' })
+  note({ actor: signedIn?.actor ?? null, caller: signedIn === null ? 'anonymous' : 'member' })
 
   if (action === 'state' && method === 'GET') {
     /* What `/entrar` draws, and where this browser stands: one read for the page. */
@@ -678,7 +723,7 @@ async function answer(request: Request): Promise<Response> {
           : {
               /* The account's own id: what an error report from this browser names it by (`lib/telemetry/sentry.ts`). */
               id: signedIn.userId,
-              playerId: signedIn.playerId,
+              playerId: signedIn.playerId ?? signedIn.actor,
               name: signedIn.name.slice(0, 80),
               /* Which account this browser is in, so a planted sign-in is seen and left. */
               email: signedIn.email,
@@ -707,14 +752,14 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (action === 'claim-links' && method === 'POST') {
-    if (signedIn.playerId === null) throw new Refused('forbidden')
+    if (signedIn.actor === null) throw new Refused('forbidden')
     const input = ClaimLink.safeParse(await bodyOf(request))
     if (!input.success) throw new Refused('invalid')
-    return await claimLinkFor(signedIn.playerId, input.data.playerId)
+    return await claimLinkFor(signedIn.actor, input.data.playerId)
   }
 
   if (action === 'claim' && (method === 'POST' || method === 'PUT')) {
-    const wait = await overLimit(request, signedIn.playerId ?? `user:${signedIn.userId}`, 'claims')
+    const wait = await overLimit(request, signedIn.actor ?? `user:${signedIn.userId}`, 'claims')
     if (wait !== null) return await limitedAnswer(request, wait)
     /* The secret comes in the body, never in an address: `POST` looks, `PUT` takes. */
     const input = ClaimSecret.safeParse(await bodyOf(request))
@@ -743,7 +788,7 @@ async function answer(request: Request): Promise<Response> {
       )
       return await tx.query(`DELETE FROM auth_session WHERE ${where} RETURNING id`, params)
     })
-    await keep('sessionsEnded', signedIn.playerId, { count: ended.length })
+    await keep('sessionsEnded', signedIn.actor, { count: ended.length })
     return json(200, { ended: ended.length })
   }
 
@@ -800,14 +845,18 @@ export function handleLanding(request: Request): Promise<Response> {
       headers.set('location', '/entrar?erro=sessao')
       return new Response(null, { status: 302, headers })
     }
-    note({ caller: 'member', actor: account.playerId })
+    note({ caller: 'member', actor: account.actor })
     const asked = returnPath(cookieValue(request.headers.get('cookie') ?? '', returnCookie))
-    if (account.playerId === null) {
+    if (account.actor === null) {
       /* Kept: the page after the name, or the claim, still needs to know where they were going. */
       headers.set('location', asked?.startsWith(claimPath) === true ? asked : '/entrar/perfil')
       return new Response(null, { status: 302, headers })
     }
-    headers.append('set-cookie', viewerCookieText(account.playerId, isSecure(request)))
+    /* The page knows people by a player id: the account's own while it has one (P1). */
+    headers.append(
+      'set-cookie',
+      viewerCookieText(account.playerId ?? account.actor, isSecure(request)),
+    )
     /* Used once: the next sign-in goes to the app. */
     headers.append('set-cookie', returnCookieGone)
     headers.set('location', asked ?? '/app')
@@ -837,7 +886,7 @@ export function handleSignOut(request: Request): Promise<Response> {
         const account = await accountOf(request)
         note({
           caller: account === null ? 'anonymous' : 'member',
-          actor: account?.playerId ?? null,
+          actor: account?.actor ?? null,
         })
         const ended = await instance.api.signOut({ headers: request.headers, returnHeaders: true })
         for (const cookie of ended.headers.getSetCookie()) headers.append('set-cookie', cookie)
@@ -919,11 +968,11 @@ export function handleAgentSignIn(request: Request): Promise<Response> {
       return new Response(null, { status: 302, headers })
     }
     const account = authConfig() === null ? null : await accountOf(request)
-    note({ caller: account === null ? 'anonymous' : 'member', actor: account?.playerId ?? null })
+    note({ caller: account === null ? 'anonymous' : 'member', actor: account?.actor ?? null })
     function cookie(value: string, seconds: number): string {
       return `${agentReturnCookie}=${value}; Path=/conectar; Max-Age=${String(seconds)}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`
     }
-    if ((account?.playerId ?? null) === null) {
+    if ((account?.actor ?? null) === null) {
       headers.append('set-cookie', cookie(encodeURIComponent(query.toString()), agentReturnSeconds))
       headers.append('set-cookie', returnCookieText('/conectar/entrar', secure))
       headers.set('location', account === null ? signInPath : '/entrar/perfil')

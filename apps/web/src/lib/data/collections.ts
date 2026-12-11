@@ -45,6 +45,18 @@ function createAll() {
         }),
       ),
     ),
+    /* Persons (docs/design/person-player.md): no screen reads them before P3. */
+    people: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'people',
+          queryKey: ['people'],
+          queryFn: () => load('people'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     venues: createCollection(
       whole(
         queryCollectionOptions({

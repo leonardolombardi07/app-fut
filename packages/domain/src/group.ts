@@ -14,6 +14,7 @@ import {
   VenueId,
 } from './ids'
 import { LedgerSettings, defaultLedgerSettings } from './ledger'
+import { Billing, MemberRole } from './player-standing'
 import { Centavos } from './money'
 import { RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
@@ -171,26 +172,19 @@ export function usualVenueIds(group: Pick<Group, 'slots'>): VenueId[] {
   return [...new Set(group.slots.map((slot) => slot.venueId))]
 }
 
-export const MemberRole = z.enum(['admin', 'member', 'guest'])
-export type MemberRole = z.infer<typeof MemberRole>
-
-/**
- * How a member pays: the monthly fee, the drop-in fee per day, a hired
- * goalkeeper who is paid, or `unset`: nobody said, so no fee is charged
- * (decided 2026-12-08, C20.4). Every way into a group starts at `unset`; only
- * an organizer marks the other three. Read it only through `billingOf`.
- *
- * `unset` was learned one release before it was stored (row shape 4). In
- * that release a billing not set was stored as `dropIn`; the row upgrade
- * `20261209_billing_unset` turned those rows into `unset`, and `dropIn` is a
- * real mark from then on (architecture.md section 20, "Members and how they
- * pay").
- */
-export const Billing = z.enum(['monthly', 'dropIn', 'hired', 'unset'])
-export type Billing = z.infer<typeof Billing>
-
 /** What an organizer may mark, in the order the screens offer it. */
-export const markedBillings = ['unset', 'monthly', 'dropIn', 'hired'] as const satisfies readonly Billing[]
+/*
+ * Kept in `player-standing.ts`, a leaf module, so `player.ts` can read a
+ * Player's standing without a cycle through this module's imports.
+ */
+export { Billing, MemberRole, PlayerStanding } from './player-standing'
+
+export const markedBillings = [
+  'unset',
+  'monthly',
+  'dropIn',
+  'hired',
+] as const satisfies readonly Billing[]
 
 /** How a member pays. Kept as the one reader while the release before still read `dropIn` as not set. */
 export function billingOf(membership: Pick<Membership, 'billing'>): Billing {

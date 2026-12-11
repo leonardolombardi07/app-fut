@@ -7,4 +7,13 @@ assume_in_transaction = true
 
 # The store keeps documents in jsonb and its ids are text made by the caller:
 # these two rules argue with decisions docs/backend.md already made.
-excluded_rules = ["prefer-bigint-over-int", "prefer-identity"]
+# The migrator sets lock_timeout and statement_timeout on its connection
+# before every file (scripts/migrate.mjs; none for a no-transaction file's
+# statements, rule 6), where Squawk cannot see them: a file that set them
+# again would only override the migrator's. So those two rules go too.
+excluded_rules = [
+  "prefer-bigint-over-int",
+  "prefer-identity",
+  "require-lock-timeout",
+  "require-statement-timeout",
+]

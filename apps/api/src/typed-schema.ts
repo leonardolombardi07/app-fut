@@ -66,9 +66,22 @@ function tombstoneCheck(name: string) {
 
 /* One per resource. Written out so Drizzle Kit sees each as a named export. */
 
+/*
+ * A Player is its group's once it says its group (docs/design/person-player.md,
+ * from P2); a row of today's shape names none and is its own person's. "One
+ * Player per group and Person" is a unique index made apart, `CONCURRENTLY`
+ * (migration `20261211025605_person_player_indexes`), so Kit does not declare it.
+ */
 export const players = pgTable('players', frame(tables.players), () => [
-  scopeCheck('players', `'p:' || key`),
+  scopeCheck('players', `COALESCE('g:' || (body #>> '{groupId}'), 'p:' || key)`),
   uniqueIndex('players_code')
+    .on(sql`code`)
+    .where(sql`NOT gone AND code IS NOT NULL`),
+])
+/** Who someone is, the same in every group: only someone with an account has one. Its own scope. */
+export const people = pgTable('people', frame(tables.people), () => [
+  scopeCheck('people', `'p:' || key`),
+  uniqueIndex('people_code')
     .on(sql`code`)
     .where(sql`NOT gone AND code IS NOT NULL`),
 ])

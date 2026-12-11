@@ -9,17 +9,23 @@ import { note } from './context'
  * stops working at once, on every instance. Nothing is remembered between
  * requests for that reason.
  *
- * `actorOf` is the one seam the rest of the server asks: a player id, or
- * `null` for nobody. An account that has not yet named or claimed a player
- * (`account.ts`) is nobody to the API.
+ * `actorOf` is the one seam the rest of the server asks: the account's Person
+ * once it has one (docs/design/person-player.md, from P2), else its player
+ * id, or `null` for nobody. An account that has not yet named or claimed a
+ * player (`account.ts`) is nobody to the API. The commands and queries
+ * resolve either to a group's Player through `@repo/mocks` `standing.ts`.
  */
 
 /** A signed-in account, as the server sees it. Never leaves the server whole. */
 export type Account = {
   userId: string
   sessionId: string
-  /** The player this account acts as, once it has one. */
+  /** The player this account acts as, once it has one (today's shape). */
   playerId: string | null
+  /** Its Person, once P2 has made one (`auth_user.person_id`). */
+  personId: string | null
+  /** Who it acts as: the Person when there is one, else the player. */
+  actor: string | null
   /** What the provider called the person, if it said. Only ever offered back to them. */
   name: string
   /** The address the account proves. Shown to its owner alone, never logged. */
@@ -44,19 +50,26 @@ export async function accountOf(request: Request): Promise<Account | null> {
   if (found === null) return null
   /* Every signed-in request passes here: its error report says which account it was. */
   note({ account: found.user.id })
-  const playerId: unknown = found.user.playerId
+  const playerId = idOrNull(found.user.playerId)
+  const personId = idOrNull(found.user.personId)
   return {
     userId: found.user.id,
     sessionId: found.session.id,
-    playerId: typeof playerId === 'string' && playerId !== '' ? playerId : null,
+    playerId,
+    personId,
+    actor: personId ?? playerId,
     name: found.user.name,
     email: found.user.email,
   }
 }
 
-/** The signed-in player of a request, from its headers (`accountOf`). */
+function idOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** Who a request acts as, from its headers (`accountOf`): a Person's or a player's id. */
 export async function actorOf(request: Request): Promise<string | null> {
-  return (await accountOf(request))?.playerId ?? null
+  return (await accountOf(request))?.actor ?? null
 }
 
 const oneYear = 60 * 60 * 24 * 365

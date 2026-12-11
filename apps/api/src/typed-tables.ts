@@ -53,6 +53,7 @@ const venueId = text('venue_id', 'venueId')
 
 export const tables = {
   players: { table: 'players', owner: 'player', derived: [text('code', 'code')] },
+  people: { table: 'people', owner: 'player', derived: [text('code', 'code')] },
   venues: { table: 'venues', owner: 'venue', deletable: 'venue' },
   venueChanges: { table: 'venue_changes', owner: 'venue', derived: [venueId] },
   clubs: { table: 'clubs', owner: 'club' },

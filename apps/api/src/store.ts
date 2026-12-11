@@ -106,8 +106,15 @@ const cache = {
  * Learned one release; the next raised `writes` to 6. Nothing writes it since
  * age is ignored (C24.2): a row that has one keeps it, read and kept by every
  * build since shape 6. No row upgrade.
+ *
+ * Shape 7: Person and Player (C24.14, docs/design/person-player.md). The
+ * `people` rows; a Player's `groupId`, `personId`, `membershipId`, `standing`,
+ * `attributes` and `playstyles`; a photo's `personId`; a group invitation's
+ * `personId` and `linkPlayerId`. Learned in P1, read everywhere through
+ * `@repo/mocks` `standing.ts`; written from P2, which raises `writes` to 7 and
+ * ships the row upgrade that moves the memberships onto the Players.
  */
-export const rowShape = { reads: 6, writes: 6 } as const
+export const rowShape = { reads: 7, writes: 6 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

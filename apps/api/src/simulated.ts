@@ -6,7 +6,7 @@ import {
   type PaymentEntry,
   type Player,
 } from '@repo/domain'
-import { type Db } from '@repo/mocks'
+import { membershipsOf, type Db } from '@repo/mocks'
 import { z } from 'zod'
 import { newEntityId } from './entity-id'
 import { execute, read } from './store'
@@ -37,9 +37,9 @@ function nameOf(db: Db, playerId: string): string {
 }
 
 function isOrganizer(db: Db, groupId: string, playerId: string): boolean {
-  return db
-    .rows('memberships')
-    .some((row) => row.groupId === groupId && row.playerId === playerId && row.role === 'admin')
+  return membershipsOf(db).some(
+    (row) => row.groupId === groupId && row.playerId === playerId && row.role === 'admin',
+  )
 }
 
 export type SimulatedCount = {
@@ -61,10 +61,17 @@ export type SimulatedCount = {
 }
 
 function countIn(db: Db): SimulatedCount {
-  const identity = db
-    .rows('players')
-    .filter((player) => player.account.kind === 'claimed' && player.account.identityVerified)
-    .map((player) => ({ playerId: player.id, name: displayName(player) }))
+  const identity: SimulatedCount['identity'] = [
+    ...db
+      .rows('players')
+      .filter((player) => player.account.kind === 'claimed' && player.account.identityVerified)
+      .map((player) => ({ playerId: player.id, name: displayName(player) })),
+    /* From P2 a verified identity is a Person's (docs/design/person-player.md). */
+    ...db
+      .rows('people')
+      .filter((person) => person.identityVerified)
+      .map((person) => ({ playerId: person.id, name: displayName(person) })),
+  ]
   const ledger = db.rows('ledger')
   const gone = supersededIds(ledger)
   const payments = ledger.filter(ownPix).map((entry) => ({

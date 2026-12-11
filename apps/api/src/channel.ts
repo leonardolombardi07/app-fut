@@ -98,14 +98,15 @@ export async function agentGrantOf(
     return { ok: false, reason: 'audience' }
   }
   const [found] = await database().query(
-    `SELECT u.player_id, c.name FROM auth_user u, auth_oauth_client c
+    /* Who the grant acts as: the account's Person once it has one (P2), else its player. */
+    `SELECT COALESCE(u.person_id, u.player_id) AS actor, c.name FROM auth_user u, auth_oauth_client c
      WHERE u.id = $1 AND c.client_id = $2`,
     [checked.userId, checked.clientId],
   )
-  const playerId = found === undefined ? null : textOrNull(found, 'player_id')
+  const playerId = found === undefined ? null : textOrNull(found, 'actor')
   if (found === undefined || playerId === null) return { ok: false, reason: 'noPlayer' }
   const { result: minor } = await read((_backend, db) => {
-    const player = db.rows('players').find((row) => row.id === playerId)
+    const player = db.get('people', playerId) ?? db.get('players', playerId)
     return player === undefined
       ? undefined
       : isMinorOn(player, Instant.parse(new Date().toISOString()))

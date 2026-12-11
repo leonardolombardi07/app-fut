@@ -11,6 +11,15 @@ import { z } from 'zod'
 export const PlayerId = z.string().min(1).brand<'PlayerId'>()
 export type PlayerId = z.infer<typeof PlayerId>
 
+/**
+ * Who someone is, the same in every group (docs/design/person-player.md). For
+ * someone who had an account before Person and Player, the same value as
+ * their player id: the two are told apart by the field's type, never by the
+ * value.
+ */
+export const PersonId = z.string().min(1).brand<'PersonId'>()
+export type PersonId = z.infer<typeof PersonId>
+
 export const GroupId = z.string().min(1).brand<'GroupId'>()
 export type GroupId = z.infer<typeof GroupId>
 

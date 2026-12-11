@@ -177,6 +177,7 @@ import {
   otherPositionLimit,
   BirthDate,
 } from './player'
+import { Person } from './person'
 import { NextMatchPlan } from './next-match'
 import { TeamDraft, TeamDraftName } from './team-draft'
 import { GoalTarget, RotationRules } from './rotation-rules'
@@ -223,6 +224,8 @@ import { SkillScore } from './score'
 
 export const resources = {
   players: Player,
+  /** Who someone is, the same in every group (docs/design/person-player.md). Written from P2. */
+  people: Person,
   venues: Venue,
   venueChanges: VenueChange,
   clubs: Club,

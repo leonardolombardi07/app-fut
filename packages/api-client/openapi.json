@@ -257,6 +257,727 @@
                           "code": {
                             "type": "string",
                             "pattern": "^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$"
+                          },
+                          "groupId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "personId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "membershipId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "standing": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "member"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "admin",
+                                      "member",
+                                      "guest"
+                                    ]
+                                  },
+                                  "billing": {
+                                    "type": "string",
+                                    "enum": [
+                                      "monthly",
+                                      "dropIn",
+                                      "hired",
+                                      "unset"
+                                    ]
+                                  },
+                                  "invitedBy": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "joinedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "role",
+                                  "billing",
+                                  "joinedAt"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "visitor"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "left"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "admin",
+                                      "member",
+                                      "guest"
+                                    ]
+                                  },
+                                  "billing": {
+                                    "type": "string",
+                                    "enum": [
+                                      "monthly",
+                                      "dropIn",
+                                      "hired",
+                                      "unset"
+                                    ]
+                                  },
+                                  "invitedBy": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "joinedAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "leftAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "role",
+                                  "billing",
+                                  "joinedAt"
+                                ]
+                              }
+                            ]
+                          },
+                          "attributes": {
+                            "type": "object",
+                            "properties": {
+                              "pace": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "acceleration": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "sprintSpeed": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "acceleration",
+                                          "sprintSpeed"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "shooting": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attackPositioning": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "finishing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "shotPower": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "longShots": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "volleys": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "penalties": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "attackPositioning",
+                                          "finishing",
+                                          "shotPower",
+                                          "longShots",
+                                          "volleys",
+                                          "penalties"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "passing": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "vision": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "crossing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "freeKickAccuracy": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "shortPassing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "longPassing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "curve": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "vision",
+                                          "crossing",
+                                          "freeKickAccuracy",
+                                          "shortPassing",
+                                          "longPassing",
+                                          "curve"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "dribbling": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "agility": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "balance": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "reactions": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "ballControl": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "closeControl": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "composure": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "agility",
+                                          "balance",
+                                          "reactions",
+                                          "ballControl",
+                                          "closeControl",
+                                          "composure"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "defending": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "interceptions": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "headingAccuracy": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "defensiveAwareness": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "standingTackle": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "slidingTackle": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "interceptions",
+                                          "headingAccuracy",
+                                          "defensiveAwareness",
+                                          "standingTackle",
+                                          "slidingTackle"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "physical": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "jumping": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "stamina": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "strength": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "aggression": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "jumping",
+                                          "stamina",
+                                          "strength",
+                                          "aggression"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "goalkeeping": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "diving": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "handling": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "kicking": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "reflexes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "keeperPositioning": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "diving",
+                                          "handling",
+                                          "kicking",
+                                          "reflexes",
+                                          "keeperPositioning"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "playstyles": {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "maestro",
+                                    "finisher",
+                                    "provider",
+                                    "trickster",
+                                    "rocket",
+                                    "cannon",
+                                    "longPasser",
+                                    "engine",
+                                    "wall",
+                                    "sheriff",
+                                    "aerial",
+                                    "shotStopper",
+                                    "sweeperKeeper"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 40
+                                    },
+                                    "about": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 280
+                                    },
+                                    "icon": {
+                                      "type": "string",
+                                      "enum": [
+                                        "star",
+                                        "sparkles",
+                                        "wand",
+                                        "bolt",
+                                        "flame",
+                                        "snowflake",
+                                        "rocket",
+                                        "target",
+                                        "ball",
+                                        "shield",
+                                        "bricks",
+                                        "crown",
+                                        "trophy",
+                                        "badgeCheck",
+                                        "brain",
+                                        "graduation",
+                                        "calculator",
+                                        "scale",
+                                        "shuffle",
+                                        "signpost",
+                                        "eye",
+                                        "eyeOff",
+                                        "glasses",
+                                        "smile",
+                                        "drama",
+                                        "ghost",
+                                        "skull",
+                                        "heart",
+                                        "handshake",
+                                        "megaphone",
+                                        "mic",
+                                        "volume",
+                                        "ban",
+                                        "clock",
+                                        "footprints",
+                                        "bike",
+                                        "bone",
+                                        "hospital",
+                                        "building",
+                                        "briefcase",
+                                        "money",
+                                        "ticket",
+                                        "pen",
+                                        "gamepad",
+                                        "wifiOff",
+                                        "beer",
+                                        "music"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label",
+                                    "icon"
+                                  ]
+                                }
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -264,6 +985,278 @@
                           "firstName",
                           "account",
                           "ageBand"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/people": {
+      "get": {
+        "operationId": "list_people",
+        "tags": [
+          "resources"
+        ],
+        "responses": {
+          "200": {
+            "description": "All people the actor may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "firstName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "lastName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "nickname": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "position": {
+                            "type": "string",
+                            "enum": [
+                              "goalkeeper",
+                              "centreBack",
+                              "rightBack",
+                              "leftBack",
+                              "defensiveMidfielder",
+                              "centralMidfielder",
+                              "attackingMidfielder",
+                              "rightMidfielder",
+                              "leftMidfielder",
+                              "rightWinger",
+                              "leftWinger",
+                              "secondStriker",
+                              "striker"
+                            ]
+                          },
+                          "ageBand": {
+                            "type": "string",
+                            "enum": [
+                              "adult",
+                              "teen",
+                              "withheld"
+                            ]
+                          },
+                          "adultFrom": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "birthDate": {
+                            "type": "string",
+                            "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                          },
+                          "country": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{2}$"
+                          },
+                          "foot": {
+                            "type": "string",
+                            "enum": [
+                              "right",
+                              "left",
+                              "both"
+                            ]
+                          },
+                          "weakFoot": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          "heightCm": {
+                            "type": "integer",
+                            "minimum": 120,
+                            "maximum": 230
+                          },
+                          "weightKg": {
+                            "type": "integer",
+                            "minimum": 30,
+                            "maximum": 200
+                          },
+                          "otherPositions": {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "goalkeeper",
+                                "centreBack",
+                                "rightBack",
+                                "leftBack",
+                                "defensiveMidfielder",
+                                "centralMidfielder",
+                                "attackingMidfielder",
+                                "rightMidfielder",
+                                "leftMidfielder",
+                                "rightWinger",
+                                "leftWinger",
+                                "secondStriker",
+                                "striker"
+                              ]
+                            }
+                          },
+                          "skillMoves": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          "club": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "contact": {
+                            "type": "object",
+                            "properties": {
+                              "whatsapp": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^[1-9]\\d{9,14}$"
+                                  },
+                                  "audience": {
+                                    "type": "string",
+                                    "enum": [
+                                      "nobody",
+                                      "groups",
+                                      "network"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "audience"
+                                ]
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^[1-9]\\d{9,14}$"
+                                  },
+                                  "audience": {
+                                    "type": "string",
+                                    "enum": [
+                                      "nobody",
+                                      "groups",
+                                      "network"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "audience"
+                                ]
+                              },
+                              "instagram": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^(?!.*\\.\\.)(?!\\.)(?!.*\\.$)[a-z0-9._]{1,30}$"
+                                  },
+                                  "audience": {
+                                    "type": "string",
+                                    "enum": [
+                                      "nobody",
+                                      "groups",
+                                      "network"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "audience"
+                                ]
+                              }
+                            }
+                          },
+                          "photo": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "code": {
+                            "type": "string",
+                            "pattern": "^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "identityVerified": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "firstName",
+                          "ageBand",
+                          "id",
+                          "identityVerified"
                         ]
                       }
                     }
@@ -8682,6 +9675,10 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "personId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "contentType": {
                             "type": "string",
                             "enum": [
@@ -14581,6 +15578,14 @@
                             "minLength": 1
                           },
                           "playerId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "personId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "linkPlayerId": {
                             "type": "string",
                             "minLength": 1
                           },

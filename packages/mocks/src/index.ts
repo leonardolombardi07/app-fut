@@ -12,3 +12,14 @@ export { answerQuery, type QueryResponse } from './queries'
 export { seedPhotoPath } from './macacos/seed'
 export { seedMediaPath } from './media-seed'
 export * from './seed'
+export {
+  actorFrom,
+  listedRows,
+  asksActor,
+  membershipsOf,
+  playerIn,
+  playersOf,
+  standingIn,
+  visibleMembershipsOf,
+  type Actor,
+} from './standing'

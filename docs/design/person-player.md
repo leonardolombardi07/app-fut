@@ -287,6 +287,21 @@ If the count is not zero, the design is reopened by name for those people (their
 
 Seed data, previews and local databases are made again from the seed, which is rewritten in the new shape.
 
+**Decided on 2026-12-11 (C24.14): one account holder in two live groups.** The owner deletes one small production group (Teste) with `deleteGroup` before P2 and keeps the other (Idish Fut), so one account holder is a member of two live groups: the main group and Idish Fut, an organizer in both. Idish Fut has only memberships: no day, attendance or ledger rows. The row upgrade resolves this by the rule of section 3.3 (one person, two groups), never by a group's name or id:
+
+- **Which Player keeps today's id.** An account holder becomes one Person, keeping today's id. Their Player in the group they joined first (the earliest `joinedAt`; on a tie, the group with more rows naming them) also keeps today's id. Live groups come before deleted ones.
+- **The other groups.** In each other group they get a new Player, linked to the Person, holding that group's standing. The new id is derived from today's id and the group's id, so a second run of the upgrade makes the same id.
+- **Re-pointing.** In each such group, only rows in that group's scope that name today's id are re-pointed: for Idish Fut, today, the membership alone. Rows outside any group (applications, availabilities, venues) keep naming the Person by today's id.
+- **A deleted group's memberships (Teste).** They fold like any group's: the group row stays, marked deleted, and its members get Players with their standing, by the same rule. `restoreGroup` after P2 then needs nothing more, since it only clears the mark and the Players are already there. Should a deleted group's memberships be left unfolded instead, P2 still reads a membership row as a member standing, and P3's second fold takes them.
+- **The count check.** It stays and still **fails, writing nothing**, but only for what the rule cannot resolve:
+  - someone with no account who is in two live groups (a guest is never shared, and copying a group's record is an organizer's choice, section 3.10);
+  - a group's rows naming someone with no membership, removal or attendance there;
+  - a row naming someone whose scope is not one group;
+  - a derived id that is already taken.
+- **The production count** (C24.13) passes this check as it stands.
+
+P1 already reads this shape: an actor that is a Person acts in each group as their Player there, and `players_person_once` allows one Player per Person and group (proved with the organizer's Players under new ids in three groups).
+
 ### 6.3 Three releases
 
 | Release | Contract and rows | Tables | The web app |
@@ -363,6 +378,22 @@ The eight questions this design asked, as answered.
 6. **A guest is never shared between groups** (`addExistingPlayer` goes). An organizer of both groups may start a Player from the other group's, copying anything from nothing to all of its record and view, with a warning before attributes or playstyles; never history, money, reviews or ties (section 3.10).
 7. **Vouches are in favour only and show who made them** (their minimal card and group) on the network card; the form says so before vouching. Not an assessment: a statement made for the network. Rejected: vouching against (an opinion nobody can answer, while the card's facts, such as show-up, already carry the bad news); counts without names (less credible, and nobody answers for a vouch).
 8. **Someone who comes back** gets their same Player, with the group's view as it was.
+
+## 10a. Added on 2026-12-11, while building P1 (C24.14)
+
+Conservative choices made in P1, for the owner to confirm. None changes what anyone sees today.
+
+- **The new shapes.** A Player's standing is a member's (with what a membership holds today), a visitor's, or a former member's (the same, and when they left). A Person holds who someone is and how they play, plus whether their identity is verified; never an account kind or a group. A photo and a group invitation keep naming a player, required, so the previous release reads every row; from P2 they may also name the Person, whose id then fills the player field too, and an invitation may name the Player it would link. P2 always fills the player field on both.
+- **A Player keeps `account` and `ageBand` in P2** (they stay required): the previous release reads them on every player.
+- **Rows outside any group keep their field names** (`playerId` on an application, an availability, a venue's `addedBy`) and hold the Person's id from P2. P2 renames them; P1 reads either id there.
+- **A Player that says its group is that group's scope** (`g:`), not its own: it holds the group's view, read only by the group. To anyone outside the group, its standing and the group's ratings are taken off (`playersAsRead`).
+- **A code is the Person's.** `players_code` and `people_code` are each unique, so the row upgrade keeps a code on the Person and on their first Player only, never on a second Player of the same person (the P1 proof hit this).
+- **P1 never writes a Person's id where today's shape names a Player.** After a rollback from P2, a Person whose id is not also a Player's id is refused (`notFound`) when they would be written into a group (founding one, being admitted from a call) or when they edit their own contact or code. With the ids of section 6.3 (a Person keeps today's player id) this never happens to an existing account holder; it only touches someone who became a Person in P2 with no Player of today's id.
+- **P1 serves `memberships` derived from Players** (`listedRows`): after a rollback, the previous web app still sees every member. A membership row wins over a Player's own standing for the same Player and group (only P1 writes one).
+- **Uploads**: a photo is uploaded by its Player's group's member Player or by the Person; group media by the uploader's Player in that group; a venue's media by the Person.
+- **Squawk**: the migrator sets `lock_timeout` and `statement_timeout` on its connection, so `.squawk.toml` leaves out the two rules that ask each file to set them.
+- **After a rollback to P1**, someone whose Person and Player share an id edits their contact or code on the Player row, while their own reads prefer the Person: the edit does not show until P2 is back. When P2 is put back, its row upgrade (written to run twice) must carry such newer personal values from the Player into the Person.
+- **Still for P2** (found in P1): the named queries' refresh lists (`apps/web/src/lib/data/named-queries.ts`) must add `players` and `people` wherever they list `memberships`; `simulated.ts` counts a verified identity on the Person as well as on a Player, so the row upgrade must not leave it on both; a command naming a P2 Player of another group locks that group's scope (`typed-store.ts`, the scopes an input names); the order of groups on one's own profile follows the rows, so it may change for an account in several groups.
 
 ## 11. What changes elsewhere
 

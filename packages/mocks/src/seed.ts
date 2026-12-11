@@ -30,6 +30,7 @@ import {
   OpenCall,
   PlayerAvailability,
   Review,
+  Person as PersonRow,
   Player,
   type Playstyles,
   PolicyOverride,
@@ -96,6 +97,8 @@ import { createVenueSeed } from './venue-seed'
 
 export const Seed = z.object({
   players: z.array(Player),
+  /* The seed is of today's shape: no Person yet (docs/design/person-player.md; P2 rewrites it). */
+  people: z.array(PersonRow).default([]),
   venues: z.array(Venue),
   venueChanges: z.array(VenueChange),
   clubs: z.array(Club),
