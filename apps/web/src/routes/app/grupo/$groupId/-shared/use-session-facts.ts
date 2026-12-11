@@ -4,7 +4,6 @@ import {
   rosterOf,
   summarizeDay,
   type DayDetail,
-  type GroupId,
   type QueryResult,
   type PlayerId,
   type Rating,
@@ -16,7 +15,6 @@ import { useMemo } from 'react'
 import {
   groupEventsByMatch,
   useAttendancesOfSessions,
-  useGroupForm,
   useMatchEvents,
   useMatches,
   usePollsOfSessions,
@@ -89,11 +87,11 @@ function levelOf(players: readonly PlayerId[], ratings: ReadonlyMap<PlayerId, Ra
  * pages read has none until its page is.
  */
 export function useSessionFacts(
-  groupId: GroupId,
   sessions: readonly Session[],
   pages: GroupFactsPages,
+  /** The group's ratings, for each day's level: read once by the screen (`useGroupForm`). */
+  ratings: ReadonlyMap<PlayerId, Rating>,
 ): ReadonlyMap<SessionId, SessionFacts> {
-  const { ratings } = useGroupForm(groupId)
   const { days, hasMore } = pages
   const here = useMemo(() => {
     const late = unserved(sessions, days, hasMore)

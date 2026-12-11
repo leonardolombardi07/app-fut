@@ -1,4 +1,10 @@
-import { type Competition, type GroupId, type Session } from '@repo/domain'
+import {
+  type Competition,
+  type GroupId,
+  type PlayerId,
+  type Rating,
+  type Session,
+} from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -9,7 +15,6 @@ import {
   useGroupSeries,
   usePlayers,
   useVenues,
-  type GroupInsights,
 } from '@/lib/data'
 import { AboutIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
@@ -38,14 +43,14 @@ const gridClass = '@xl/recent:grid-cols-2 @5xl/recent:grid-cols-3'
 export function Sessions({
   groupId,
   sessions,
-  insights,
+  ratings,
   onSchedule,
   children,
 }: {
   groupId: GroupId
   sessions: readonly Session[]
-  /** From the home's single insights pass. */
-  insights: GroupInsights
+  /** The group's ratings, for the best player's score (`useGroupForm`, read once on the home). */
+  ratings: ReadonlyMap<PlayerId, Rating>
   /** Opens the drawer that schedules one, for whoever may. */
   onSchedule?: (() => void) | undefined
   /** The lead pelada's card, when there is one. */
@@ -55,7 +60,7 @@ export function Sessions({
   const players = usePlayers()
   const venues = useVenues()
   const factsPages = useGroupFactsPages(groupId)
-  const facts = useSessionFacts(groupId, sessions, factsPages)
+  const facts = useSessionFacts(sessions, factsPages, ratings)
   const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
   const lead = children !== undefined && children !== null
   const cards = sessions.flatMap((session) => {
@@ -68,7 +73,7 @@ export function Sessions({
         session={session}
         facts={sessionFacts}
         venueName={venueNames.get(session.venueId)}
-        mvp={mvp ? { player: mvp, score: shownScore(insights.ratings.get(mvp.id)) } : undefined}
+        mvp={mvp ? { player: mvp, score: shownScore(ratings.get(mvp.id)) } : undefined}
       />,
     ]
   })

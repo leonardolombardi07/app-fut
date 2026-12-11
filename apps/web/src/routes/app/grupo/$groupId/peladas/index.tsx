@@ -89,7 +89,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
   const sessions = useSessions(groupId)
   const { ratings } = useGroupForm(groupId)
   const factsPages = useGroupFactsPages(groupId)
-  const facts = useSessionFacts(groupId, sessions, factsPages)
+  const facts = useSessionFacts(sessions, factsPages, ratings)
   const players = usePlayers()
   const venues = useVenues()
   const search = Route.useSearch()

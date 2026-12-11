@@ -8,6 +8,7 @@ import {
   PlayerId,
   Poll,
   Ruling,
+  SessionId,
   channelsOfSubject,
   cupsHead,
   placementOf,
@@ -1907,7 +1908,12 @@ describe('group facts by subject', () => {
       ['session-old-b', '2026-11-03T22:00:00.000Z'],
       ['session-old-c', '2026-10-27T22:00:00.000Z'],
     ] as const) {
-      world.db.put('sessions', { ...base, id, startsAt, status: 'finished' })
+      world.db.put('sessions', {
+        ...base,
+        id: SessionId.parse(id),
+        startsAt: Instant.parse(startsAt),
+        status: 'finished',
+      })
     }
     const whole = factsOf(await facts(world, 'member', null, { limit: 100 }))
     expect(whole.next).toBeNull()
