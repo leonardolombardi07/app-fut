@@ -14,8 +14,9 @@ import { buildCommit } from '@/lib/build'
  * real API with `VITE_SENTRY_DSN` set, and only once something failed. A bare
  * client: no global handlers (the listeners in `index.ts` hand errors over),
  * no breadcrumbs, no session, no tracing, no replay. An event carries the
- * error, the build's commit, the route as a pattern and a few ids that join it
- * to our own logs; never an address, a name or anything a person typed.
+ * error, the build's commit, the route as a pattern, a few ids that join it
+ * to our own logs, and of the person only the account's id (`user.id`);
+ * never an address, a name, an email or anything a person typed.
  */
 
 export type Failure = {
@@ -44,7 +45,7 @@ function scriptOf(filename: string): string {
   return /\/assets\/[^/]+\.js/.test(filename) ? scrub(filename) : '{page}'
 }
 
-/** What leaves the browser: only the fields named here survive (no `request`, `user`, `breadcrumbs`, `contexts`, `extra`). */
+/** What leaves the browser: only the fields named here survive (no `request`, `breadcrumbs`, `contexts`, `extra`), and of `user` its `id` alone. */
 const kept = new Set([
   'type',
   'event_id',
@@ -57,12 +58,17 @@ const kept = new Set([
   'tags',
   'message',
   'exception',
+  'user',
 ])
 
 function shape(event: ErrorEvent): ErrorEvent {
   for (const key of Object.keys(event)) {
     if (!kept.has(key)) Reflect.deleteProperty(event, key)
   }
+  /* Of the person, the account's id alone: whatever else the SDK put beside it goes. */
+  const id = event.user?.id
+  if (typeof id === 'string' && id !== '') event.user = { id }
+  else delete event.user
   if (event.message !== undefined) event.message = scrub(event.message)
   for (const exception of event.exception?.values ?? []) {
     if (exception.value !== undefined) exception.value = scrub(exception.value)
@@ -134,16 +140,62 @@ function start(dsn: string): Scope {
   return own
 }
 
+/** How long the server is given to say who is signed in before the report goes without it. */
+const askFor = 3000
+/** An answer serves the reports of a burst; past this, it is asked again (a sign-out, another account). */
+const answerLasts = 60_000
+
+/**
+ * The signed-in account's id (`auth_user.id`), asked of the server when a
+ * report is made: the page itself knows only the player, and asking here
+ * keeps the first script and the data layer out of it. `null` when nobody is
+ * signed in, or when the answer did not come (the report goes without it).
+ */
+async function askAccount(): Promise<string | null> {
+  try {
+    const response = await fetch('/api/account/state', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(askFor),
+    })
+    if (!response.ok) return null
+    const body: unknown = await response.json()
+    if (typeof body !== 'object' || body === null || !('account' in body)) return null
+    const { account } = body
+    if (typeof account !== 'object' || account === null || !('id' in account)) return null
+    const { id } = account
+    return typeof id === 'string' && /^[\w-]{1,100}$/.test(id) ? id : null
+  } catch {
+    return null
+  }
+}
+
+let asked: { at: number; id: Promise<string | null> } | undefined
+
+function accountId(): Promise<string | null> {
+  const at = Date.now()
+  if (asked === undefined || at - asked.at > answerLasts) asked = { at, id: askAccount() }
+  return asked.id
+}
+
 /** Never throws: reporting must not become the error. */
 export function capture(dsn: string, failure: Failure): void {
   try {
     scope ??= start(dsn)
+    const own = scope
     const tags: Record<string, string> = { source: failure.source, clientId: failure.clientId }
     if (failure.route !== null) tags.route = failure.route
     if (failure.lastRequestId !== null) tags.lastRequestId = failure.lastRequestId
-    const event = scope.clone()
-    event.setTags(tags)
-    event.captureException(failure.error)
+    void accountId().then((id) => {
+      try {
+        const event = own.clone()
+        event.setTags(tags)
+        if (id !== null) event.setUser({ id })
+        event.captureException(failure.error)
+      } catch {
+        /* Reporting must never become the error. */
+      }
+    })
   } catch {
     /* Reporting must never become the error. */
   }

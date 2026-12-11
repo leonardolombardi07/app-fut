@@ -9,7 +9,8 @@ import type { Failure } from './report'
  * no tracing, no logs, no breadcrumbs, and nothing of the request but what
  * `Failure` names. An event carries the error's name, message and stack, the
  * route as a pattern, the status, the outcome, the request id (which finds
- * the request's line and the person's id in our own logs) and the commit.
+ * the request's line in our own logs), the commit, and of the person only
+ * the account's id (`auth_user.id`) as `user.id`: no name, email or address.
  */
 
 /** How long a send may take before it is given up: it never holds a request. */
@@ -41,12 +42,17 @@ const kept = new Set([
   'fingerprint',
   'message',
   'exception',
+  'user',
 ])
 
 function shape(event: ErrorEvent): ErrorEvent {
   for (const key of Object.keys(event)) {
     if (!kept.has(key)) Reflect.deleteProperty(event, key)
   }
+  /* Of the person, the account's id alone: whatever else the SDK put beside it goes. */
+  const id = event.user?.id
+  if (typeof id === 'string' && id !== '') event.user = { id }
+  else delete event.user
   if (event.message !== undefined) event.message = scrub(event.message)
   for (const exception of event.exception?.values ?? []) {
     if (exception.value !== undefined) exception.value = scrub(exception.value)
@@ -134,6 +140,7 @@ export async function send(dsn: string, failure: Failure): Promise<void> {
       ...(failure.region === undefined ? {} : { region: failure.region }),
       ...(failure.deployment === undefined ? {} : { deployment: failure.deployment }),
     })
+    if (failure.account !== undefined) scope.setUser({ id: failure.account })
     if (failure.error === undefined) {
       /* A 5xx answered without a throw (the store did not answer): one issue per route and outcome. */
       scope.setFingerprint(['answer', failure.route, String(failure.status), failure.outcome])

@@ -2,6 +2,7 @@ import { Instant, isMinorOn } from '@repo/domain'
 import { auth, authConfig } from './auth'
 import { agentScopes, type AgentScope } from './oauth'
 import { resourceFor } from './oauth-http'
+import { note } from './context'
 import { actorOf } from './session'
 import { database, textOrNull } from './sql'
 import { read } from './store'
@@ -91,6 +92,8 @@ export async function agentGrantOf(
   if (config === null || instance === null) return { ok: false, reason: 'invalid' }
   const checked = await instance.api.checkAgentToken({ body: { token } })
   if (!checked.active) return { ok: false, reason: 'invalid' }
+  /* Whose grant it is, even when it is refused below: the same id a signed-in page's report carries. */
+  note({ account: checked.userId })
   if (!config.agentResources.includes(resource) || !checked.audience.includes(resource)) {
     return { ok: false, reason: 'audience' }
   }

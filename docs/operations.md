@@ -656,10 +656,28 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   (the router's pattern), `source` (`error`, `rejection`, `boundary`), `clientId` (the page's
   id) and `lastRequestId`; API: `requestId`, `method`, `route` (the pattern of the request
   line), `status`, `outcome`, `region`, `deployment`. From a request id, `backend.mjs find`
-  gives the line, and the person's id is there, not in Sentry.
+  gives the line.
+- **Of the person, the account's id alone** (owner's decision, 2026-12-10, C24.12): `user.id` is
+  `auth_user.id`, Better Auth's random id of the account, and the `user` object holds nothing
+  else (both filters rebuild it as `{ id }`). It is absent when nobody is signed in. API: noted
+  by `accountOf` (`src/session.ts`) for every signed-in request, and for an agent's call by
+  `agentGrantOf` (`src/channel.ts`), the account whose grant it is; a failure that escapes
+  `observe` has none. Browser: the page knows only the player, so `sentry.ts` asks
+  `/api/account/state` (its `account.id`) when it makes a report, at most every minute, and
+  sends without it if the answer does not come within 3 s. Why this id: it is never in a link,
+  a cookie the page reads or an agent's token (opaque, and `openid` is not offered), so on its
+  own it names nobody; the player id is in links and in the viewer cookie, the email and name
+  are the person. From a `user.id`, the account is `SELECT player_id FROM auth_user WHERE id =
+  ...` in Neon (no `backend.mjs` command for it yet). After the Person and Player change
+  (`docs/design/person-player.md`) it stays the same id: the account row stays, only what it
+  points at moves from `player_id` to `person_id`. A deleted account leaves its id in old
+  events, joined to nothing.
+- **Sentry's "users affected" undercounts**: the API sends the same failure once a minute per
+  instance, so a storm names only its first account; the browser sends each error once per
+  page load.
 - **Never in an event**: an address as visited (frames in the page itself say `{page}`), a
-  body, a cookie, a header, the person's id, breadcrumbs, local variables, source lines.
-  `infer_ip` is `never`. An error's message is scrubbed of a link's query and fragment, an
+  body, a cookie, a header, a name, an email, the player id, breadcrumbs, local variables,
+  source lines. `infer_ip` is `never`, and no IP address is sent. An error's message is scrubbed of a link's query and fragment, an
   invite's code (`/i/{inviteId}`), email addresses (`{email}`) and runs of eight or more digits
   (`{number}`: phones, documents, addresses); what else a message holds is what the code (or
   Postgres) wrote in it, so a message must never be built from what a person typed. The

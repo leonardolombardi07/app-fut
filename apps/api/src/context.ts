@@ -29,6 +29,12 @@ export type Outcome =
 /** Facts a handler adds along the way. All optional: a request may end before any is known. */
 export type Facts = {
   actor?: string | null
+  /**
+   * The signed-in account's id (`auth_user.id`), or the account whose grant
+   * an agent holds. The one thing of the person Sentry is sent (`report.ts`);
+   * never on stdout, where `actor` already says who.
+   */
+  account?: string
   caller?: Caller
   command?: string
   commandId?: string

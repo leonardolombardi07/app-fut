@@ -1,5 +1,6 @@
 import { viewerCookie } from '@repo/domain/wire'
 import { auth } from './auth'
+import { note } from './context'
 
 /*
  * Who a request is made by. The session is Better Auth's (`auth.ts`): an
@@ -41,6 +42,8 @@ export async function accountOf(request: Request): Promise<Account | null> {
     query: { disableRefresh: true },
   })
   if (found === null) return null
+  /* Every signed-in request passes here: its error report says which account it was. */
+  note({ account: found.user.id })
   const playerId: unknown = found.user.playerId
   return {
     userId: found.user.id,

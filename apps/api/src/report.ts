@@ -18,6 +18,11 @@ export type Failure = {
   outcome: string
   /** Name, message and stack only (`describeError`), never the object itself. */
   error: { name: string; message: string; stack?: string } | undefined
+  /**
+   * The caller's account id (`auth_user.id`), absent when nobody is signed
+   * in: Sentry's `user.id`, and nothing else of the person.
+   */
+  account: string | undefined
 } & ReturnType<typeof deployment>
 
 /**
