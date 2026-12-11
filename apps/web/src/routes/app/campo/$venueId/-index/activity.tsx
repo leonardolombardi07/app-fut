@@ -4,15 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import {
-  useAllSessions,
-  useGroups,
-  useMembershipsOf,
-  useNow,
-  usePlayers,
-  useVenueChanges,
-  useViewer,
-} from '@/lib/data'
+import { useMembershipsOf, useNow, usePlayers, useVenueChanges, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
@@ -73,13 +65,11 @@ export function ComingUp({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const format = useFormat()
   const viewer = useViewer()
   const memberships = useMembershipsOf(viewer.playerId)
-  const sessions = useAllSessions()
-  const groups = useGroups()
   const mine = new Set(memberships.map((membership) => membership.groupId))
-  const groupName = new Map(groups.map((group) => [group.id, group.name]))
   const from = useNow()
 
-  const upcoming = sessions
+  /* The peladas set here, from the agenda: every group's, of which the viewer's own are shown. */
+  const upcoming = [...agenda.sessions.values()]
     .filter(
       (session) =>
         session.venueId === venue.id &&
@@ -102,7 +92,7 @@ export function ComingUp({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
       <Card className="py-1">
         <ul className="divide-y divide-border" data-testid="venue-upcoming">
           {upcoming.map((session) => {
-            const group = groupName.get(session.groupId)
+            const group = agenda.groups.get(session.groupId)?.name
             return (
               /* The row opens the pelada; its group, named below, is a way of its own. */
               <li key={session.id} className="relative">

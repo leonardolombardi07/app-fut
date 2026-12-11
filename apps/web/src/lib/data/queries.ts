@@ -400,12 +400,13 @@ export function useCompetitions() {
   return useLiveQuery((q) => q.from({ row: collections().competitions })).data
 }
 
-/** The championships one group runs. */
-export function useGroupCompetitions(groupId: GroupId) {
+/** The championships one group runs; none while no group is named (a booking for the venue itself). */
+export function useGroupCompetitions(groupId: GroupId | undefined) {
   useReady('competitions')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
+  const { data } = useLiveQuery((q) =>
+    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId ?? '')),
+  )
+  return useMemo(() => (groupId === undefined ? [] : data), [data, groupId])
 }
 
 export function useCompetition(competitionId: CompetitionId) {

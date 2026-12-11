@@ -486,11 +486,9 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | `seriesTable` (done) | the core and the `cups:<group>` head |
 | `addressFree` (done), `networkCards` | no `ETag`: never remembered |
 
-The screens read them (C22.5): the reviews tab, the quick review card and the review sheet's form ask `playerReviews` and `reviewOptions`; the answer panel, Descobrir and the profile ask `trustProfile`. "May I review this row" on lists stays on the device, by the same domain rule, since one query per row is not acceptable.
+The screens read them (C22.5): the reviews tab, the quick review card and the review sheet's form ask `playerReviews` and `reviewOptions`; the answer panel, Descobrir and the profile ask `trustProfile`. A venue's page reads no list over history: its coming days are the agenda's (`venueAgenda`), and the booking sheet offers the booking group's own championships alone (`useGroupCompetitions`). "May I review this row" on lists stays on the device, by the same domain rule, since one query per row is not acceptable.
 
 A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. (Done.) A write to a championship a group hosts, to one of its games, to a game's events or to a ruling on it moves it, a championship no group hosts moves none; it is a version and not a subject: nobody opens it, subscribes to it or is told of it, so it has no log of its own, and a query that reads it reads the group's `core` too, which decides who may ask. Its rows are the group's championships, their games, the games' events and the rulings (`cupGames`, one statement), read only by a query that names the head.
-
-A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
 
 A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
 
