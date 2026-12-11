@@ -725,6 +725,40 @@ describe('a page of history, narrowed', () => {
     ])
   })
 
+  it('answers an edited entry where it is now, never where it was', async () => {
+    const world = harness({ subjects: true, folded: true })
+    for (const poolId of ['pool-a', 'pool-b']) {
+      world.ok(
+        'createPool',
+        { poolId, groupId: ids.group, name: poolId, members: [people.member] },
+        'admin',
+      )
+    }
+    const spend = {
+      groupId: ids.group,
+      category: 'food',
+      amount: 3000,
+      paidBy: 'pot',
+      date: '2026-12-01',
+      split: { method: 'equal', among: [people.member] },
+    }
+    world.ok('recordExpense', { ...spend, entryId: 'v1', poolId: 'pool-a' }, 'admin')
+    world.ok(
+      'recordExpense',
+      { ...spend, entryId: 'v2', poolId: 'pool-b', date: '2026-12-03', replacesId: 'v1' },
+      'admin',
+    )
+    expect(idsOf(await page(world, 'admin', 'ledger', 'pool=pool-a'))).toEqual([])
+    expect(idsOf(await page(world, 'admin', 'ledger', 'pool=pool-b'))).toEqual(['v2'])
+    expect(idsOf(await page(world, 'admin', 'ledger', 'from=2026-12-01&to=2026-12-01'))).toEqual(
+      [],
+    )
+    /* Unfiltered, the history is whole: the old version is still there. */
+    expect(idsOf(await page(world, 'admin', 'ledger', ''))).toEqual(
+      expect.arrayContaining(['v1', 'v2']),
+    )
+  })
+
   it("cuts by calendar day in the group's zone, an expense on its own date", async () => {
     /* 01:00 UTC on the 11th is still the evening of the 10th in Sao Paulo. */
     const world = harness({ subjects: true, folded: true })

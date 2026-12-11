@@ -75,6 +75,8 @@ const answeredFrom = {
   groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
   /* Each group's face, the reader's role and open days, and their balance there. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
+  /* What moves money or decides who may see it: the caixa's settings live on the group. */
+  groupMoney: ['ledger', 'paymentClaims', 'pools', 'memberships', 'groups', 'players', 'people'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -162,24 +164,30 @@ export function useNamedQueries<Name extends ScreenQuery>(
 /** The first answer of each key, settled either way: what a read that must not throw waits for. */
 const firstAnswers = new Map<string, Promise<void>>()
 
-/**
- * An answer the shell stands on, which must never take the page down: it
- * waits for the first answer as a list read waits for its rows, then keeps
- * the last answer while it asks again. When there is none (the first ask
- * failed), it is `undefined`, and the caller draws what it can without it
- * while the question is asked again.
+/** A kept answer, and whether a newer question (another view) is still on its way. */
+export type Kept<Value> = { data: Value | undefined; updating: boolean }
+
+/*
+ * Waits for the first answer of a key as a list read waits for its rows, never
+ * throwing, then keeps the last answer while the next is asked: a change of
+ * view shows the old numbers, marked as updating, rather than a blank screen.
+ * `keeps` says which earlier input's answer may stand in: never another
+ * group's money on this group's screen.
  */
-export function useNamedQueryKept<Name extends ScreenQuery>(
+function useKept<Name extends ScreenQuery>(
   name: Name,
   input: QueryInput<Name>,
-): QueryResult<Name> | undefined {
+  keeps: (earlier: unknown) => boolean,
+): Kept<QueryResult<Name>> {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input)
   const query = useQuery(
     {
       queryKey,
       queryFn: () => ask(name, input),
-      placeholderData: keepPreviousData,
+      placeholderData: (previous, previousQuery) => {
+        return previous !== undefined && keeps(previousQuery?.queryKey[3]) ? previous : undefined
+      },
       /* With nothing to show, ask again now and then rather than only on focus. */
       refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
     },
@@ -199,7 +207,35 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
     }
     use(first)
   }
-  return query.data
+  return { data: query.data, updating: query.isPlaceholderData }
+}
+
+/**
+ * An answer the shell stands on, which must never take the page down. When
+ * there is none (the first ask failed), it is `undefined`, and the caller
+ * draws what it can without it while the question is asked again.
+ */
+export function useNamedQueryKept<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name>,
+): QueryResult<Name> | undefined {
+  return useKept(name, input, () => true).data
+}
+
+/**
+ * A group's money in one view (`groupMoney`). Another view of the same group
+ * stands in while the new one is asked; another group's never does.
+ */
+export function useGroupMoney(input: QueryInput<'groupMoney'>): Kept<QueryResult<'groupMoney'>> {
+  return useKept(
+    'groupMoney',
+    input,
+    (earlier) =>
+      typeof earlier === 'object' &&
+      earlier !== null &&
+      'groupId' in earlier &&
+      earlier.groupId === input.groupId,
+  )
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */

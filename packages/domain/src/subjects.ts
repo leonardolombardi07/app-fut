@@ -648,19 +648,28 @@ export function ledgerDayOf(row: unknown, zone: string): string {
  * Whether a row of a group's history is in a filtered page. `entryOf`
  * finds another entry of the same history by id: the one a ledger reversal
  * takes back, which the reversal stands or falls with, and the fee a
- * payment settles.
+ * payment settles. `replaced` says whether a newer version of a ledger
+ * entry replaced it: a filtered page leaves the old version out and judges
+ * the new one on its own, because an edit may move an entry to another day,
+ * rateio or category, and a page that kept the old one would show it where
+ * it no longer is.
  */
 export function historyRowMatches(
   resource: HistoryResource,
   row: unknown,
   filter: HistoryFilter,
   entryOf: (id: string) => unknown,
+  replaced: (id: string) => boolean,
 ): boolean {
   const paths = historyFilterPaths[resource] ?? {}
+  if (resource === 'ledger' && isFiltered(filter)) {
+    const id = fieldAt(row, ['id'])
+    if (typeof id === 'string' && replaced(id)) return false
+  }
   if (resource === 'ledger' && fieldAt(row, ['kind']) === 'reversal') {
     const target = fieldAt(row, ['reversesId'])
     const entry = typeof target === 'string' ? entryOf(target) : undefined
-    return entry !== undefined && historyRowMatches(resource, entry, filter, entryOf)
+    return entry !== undefined && historyRowMatches(resource, entry, filter, entryOf, replaced)
   }
   const settles = fieldAt(row, ['settles'])
   const fee =

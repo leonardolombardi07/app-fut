@@ -123,7 +123,10 @@ function filterSql(resource: HistoryResource, filter: HistoryFilter, params: Par
     return parts.join(' AND ')
   }
   if (resource !== 'ledger') return `AND ${all('h')}`
-  return `AND (((h.body ->> 'kind') IS DISTINCT FROM 'reversal' AND ${all('h')})
+  /* A version an edit replaced is left out; the new one is judged on its own (historyRowMatches). */
+  return `AND NOT EXISTS (SELECT 1 FROM ${source} x
+      WHERE (x.body ->> 'replacesId') = h.key AND x.group_id = $1 AND NOT x.gone)
+    AND (((h.body ->> 'kind') IS DISTINCT FROM 'reversal' AND ${all('h')})
     OR ((h.body ->> 'kind') = 'reversal' AND EXISTS (SELECT 1 FROM ${source} r
       WHERE r.key = (h.body ->> 'reversesId') AND r.group_id = $1 AND NOT r.gone AND ${all('r')})))`
 }

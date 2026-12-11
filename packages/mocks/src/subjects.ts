@@ -1182,8 +1182,22 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       const all =
         mockRows(db, hidden, subjectKey('history', group), 'history', resource).get(resource) ?? []
       const byKey = new Map(all.map((row) => [rowKey(resource, row as never), row]))
+      const replaced = new Set(
+        all.flatMap((row) => {
+          const id = 'replacesId' in row ? row.replacesId : undefined
+          return typeof id === 'string' ? [id] : []
+        }),
+      )
       const keyed = all
-        .filter((row) => historyRowMatches(resource, row, filter, (id) => byKey.get(id)))
+        .filter((row) =>
+          historyRowMatches(
+            resource,
+            row,
+            filter,
+            (id) => byKey.get(id),
+            (id) => replaced.has(id),
+          ),
+        )
         .map((row) => ({ row, at: historyAt(resource, row), key: rowKey(resource, row as never) }))
         .filter(
           (entry) =>
