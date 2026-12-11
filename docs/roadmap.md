@@ -111,7 +111,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Decided by the owner on 2026-12-11
 
-- **One stored overall** (C25.3, 2.3): one number per player, the same at every position; its slider moves no group, and groups or details move it only in "Geral acompanha" (architecture.md, "One scale"). Two releases, as every row field: the first learns `Attributes.overall` (`rowShape.reads` 8), the next writes it (`writes` 8) and runs the row upgrade `20261211_stored_overall`, which stores each player's computed overall at their position. Until that second release the editor works as before the decision.
+- **One stored overall** (C25.3, 2.3): one number per player, the same at every position; its slider moves no group, and groups or details move it only in "Geral acompanha" (architecture.md, "One scale"). Two releases, as every row field: the first learns `Attributes.overall` (`rowShape.reads` 9), the next writes it (`writes` 9) and runs the row upgrade `20261211_stored_overall`, which stores each player's computed overall at their position. Until that second release the editor works as before the decision.
 - Set by the owner: the export's GitHub variables and secrets (C23.5) and the two Sentry DSNs in Vercel (C23.8); both wait on the release.
 
 ### For the owner to confirm
