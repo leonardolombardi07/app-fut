@@ -1,8 +1,7 @@
-import { sessionEndOf, sessionTimingOf, type Session, type SessionTiming } from '@repo/domain'
+import { sessionTimingOf, type Session, type SessionTiming } from '@repo/domain'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TextField } from '@/components/ui/field'
-import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { DurationField } from '../../../../-shared/duration-field'
 
@@ -40,7 +39,9 @@ export function readTimes(value: TimesDraft, session: Session): SessionTiming | 
 }
 
 export function sameTimes(a: SessionTiming, b: SessionTiming): boolean {
-  return Date.parse(a.startsAt) === Date.parse(b.startsAt) && a.durationMinutes === b.durationMinutes
+  return (
+    Date.parse(a.startsAt) === Date.parse(b.startsAt) && a.durationMinutes === b.durationMinutes
+  )
 }
 
 /** Whether the form holds something it cannot send. */
@@ -62,13 +63,8 @@ export function TimesForm({
   onChange: (next: TimesDraft) => void
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const [left, setLeft] = useState(false)
   const startsAt = fromLocal(value.day, value.time)
-  const end =
-    startsAt === undefined || value.durationMinutes === null
-      ? undefined
-      : sessionEndOf({ startsAt, durationMinutes: value.durationMinutes })
 
   return (
     <div
@@ -109,26 +105,15 @@ export function TimesForm({
         </div>
       </fieldset>
 
-      <div className="flex flex-col gap-2">
-        <DurationField
-          label={intl.formatMessage({ id: 'session.times.duration' })}
-          minutes={value.durationMinutes ?? undefined}
-          placeholder={intl.formatMessage({ id: 'session.times.duration.unsaid' })}
-          testId="times-duration"
-          onChange={(durationMinutes) => {
-            onChange({ ...value, durationMinutes })
-          }}
-        />
-        {/* Read, never typed: the end follows from the pair. */}
-        {end === undefined ? null : (
-          <p className="text-sm text-text-muted" data-testid="times-ends">
-            <FormattedMessage
-              id="session.times.ends"
-              values={{ date: format.date(end), time: format.time(end) }}
-            />
-          </p>
-        )}
-      </div>
+      <DurationField
+        label={intl.formatMessage({ id: 'session.times.duration' })}
+        minutes={value.durationMinutes ?? undefined}
+        placeholder={intl.formatMessage({ id: 'session.times.duration.unsaid' })}
+        testId="times-duration"
+        onChange={(durationMinutes) => {
+          onChange({ ...value, durationMinutes })
+        }}
+      />
 
       {/* Said once the field is left, not at each keystroke of a date half typed. */}
       {left && startsAt === undefined ? (

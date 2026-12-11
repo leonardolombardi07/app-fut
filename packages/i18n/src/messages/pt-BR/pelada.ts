@@ -509,7 +509,6 @@ export const pelada = {
   'session.times.start': 'Início',
   'session.times.duration': 'Duração',
   'session.times.duration.unsaid': 'Escolha a duração',
-  'session.times.ends': 'Termina {date}, às {time}.',
   'session.times.day': 'Dia',
   'session.times.time': 'Horário',
   'session.times.error.incomplete': 'Preencha o dia e o horário do início.',
