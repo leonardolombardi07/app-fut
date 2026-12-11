@@ -166,5 +166,9 @@ export const session = {
   'invite.missing.title': 'Convite não encontrado',
   'invite.missing.description': 'Confira se o link está completo.',
   'invite.who': 'Quem já vai',
+  'invite.who.none': 'Ninguém confirmou ainda.',
+  'invite.closed.yours':
+    'Você está nessa pelada: o link fechou, mas ela segue aberta para você no app.',
+  'invite.closed.open': 'Abrir a pelada',
   'invite.footer': 'Feito com Joga Bonito',
 } as const

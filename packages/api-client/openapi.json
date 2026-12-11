@@ -3952,6 +3952,15 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the attributeChanges about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -8583,6 +8592,33 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -9028,6 +9064,33 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -9757,6 +9820,33 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the media about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the media about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the media about this match (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -15031,6 +15121,51 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reviewer",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this reviewer (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this match (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -15175,6 +15310,24 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the overrides about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the overrides about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -86422,7 +86575,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state alone. For someone signed in, by invite id.",
+        "description": "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -86485,6 +86638,10 @@
                             "state": {
                               "type": "string",
                               "const": "expired"
+                            },
+                            "sessionId": {
+                              "type": "string",
+                              "minLength": 1
                             }
                           },
                           "required": [
@@ -86498,6 +86655,10 @@
                             "state": {
                               "type": "string",
                               "const": "exhausted"
+                            },
+                            "sessionId": {
+                              "type": "string",
+                              "minLength": 1
                             }
                           },
                           "required": [
@@ -86569,6 +86730,35 @@
                                       "type": "array",
                                       "items": {
                                         "type": "string"
+                                      }
+                                    },
+                                    "goingCards": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "firstName": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 40
+                                          },
+                                          "lastName": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 40
+                                          },
+                                          "nickname": {
+                                            "type": "string"
+                                          },
+                                          "photo": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        },
+                                        "required": [
+                                          "firstName"
+                                        ],
+                                        "additionalProperties": false
                                       }
                                     },
                                     "you": {

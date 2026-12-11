@@ -1,9 +1,9 @@
 import { InviteId, PlayerId, SessionId, displayName, type QueryResult } from '@repo/domain'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
 import { Meter } from '@/components/ui/meter'
@@ -21,8 +21,13 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
 import { NotFoundActions } from '@/lib/route-states'
+import { PlayerAvatar } from '@/routes/app/-shared/player-avatar'
 
-/* No account. Outsiders see this session only: no profiles, no group history, no ledger. */
+/*
+ * Someone signed in holding the link sees this session only, and who is going
+ * as minimal cards (read rule 4): no profiles, no group history, no ledger.
+ * Access to the pelada itself comes from taking part in it, not from the link.
+ */
 export const Route = createFileRoute('/i/$inviteId/')({
   ssr: false,
   params: { parse: (raw) => ({ inviteId: InviteId.parse(raw.inviteId) }) },
@@ -47,6 +52,12 @@ function GatedInvite() {
 type OpenView = Extract<QueryResult<'invite'>, { state: 'open' }>
 type InviteSession = NonNullable<OpenView['session']>
 type RosterPlace = NonNullable<InviteSession['you']> | { status: 'unanswered' }
+type GoingCard = NonNullable<InviteSession['goingCards']>[number]
+
+/** Who is going as cards; an API before C24.3 answers names alone. */
+function goingOf(session: InviteSession): GoingCard[] {
+  return session.goingCards ?? session.going.map((name) => ({ firstName: name }))
+}
 
 /**
  * Who joined through this link from this browser, and what they answered:
@@ -96,12 +107,41 @@ function Frame({ children }: { children: React.ReactNode }) {
   )
 }
 
-function Closed({ title, description }: { title: string; description?: string }) {
+function Closed({
+  title,
+  description,
+  sessionId,
+}: {
+  title: string
+  description?: string
+  /** The pelada the link led to, when the reader takes part in it. */
+  sessionId?: SessionId
+}) {
   return (
     <Frame>
       <h1 className="font-display text-5xl leading-none uppercase">{title}</h1>
-      {description === undefined ? null : <p className="text-lg text-text-muted">{description}</p>}
-      <NotFoundActions home="/" />
+      {sessionId === undefined ? (
+        <>
+          {description === undefined ? null : (
+            <p className="text-lg text-text-muted">{description}</p>
+          )}
+          <NotFoundActions home="/" />
+        </>
+      ) : (
+        <>
+          <p className="text-lg text-text-muted">
+            <FormattedMessage id="invite.closed.yours" />
+          </p>
+          <Link
+            to="/app/pelada/$sessionId"
+            params={{ sessionId }}
+            className={buttonClass({ size: 'court', fullWidth: true })}
+            data-testid="invite-open-session"
+          >
+            <FormattedMessage id="invite.closed.open" />
+          </Link>
+        </>
+      )}
     </Frame>
   )
 }
@@ -112,12 +152,15 @@ function InviteScreen() {
   const [joined, rememberJoined] = useJoined(inviteId)
   const view = useInviteView(inviteId, joined?.playerId)
 
-  /* A closed link answers its state alone, even to whoever joined through it. */
+  /* A closed link answers its state, and to someone in its pelada which one it is. */
   if (view.state !== 'open') {
     return (
       <Closed
         title={intl.formatMessage({ id: `invite.${view.state}.title` })}
         description={intl.formatMessage({ id: `invite.${view.state}.description` })}
+        {...(view.state !== 'missing' && view.sessionId !== undefined
+          ? { sessionId: view.sessionId }
+          : {})}
       />
     )
   }
@@ -494,17 +537,24 @@ function OpenInvite({
         <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
           <FormattedMessage id="invite.who" />
         </h2>
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {/* Names only, as the invite answers them: the same name twice is two people. */}
-          {session.going.map((person, index) => (
-            <li
-              key={`${String(index)}-${person}`}
-              className="rounded-full border border-border px-3 py-1 text-sm"
-            >
-              {person}
-            </li>
-          ))}
-        </ul>
+        {session.confirmed === 0 ? (
+          <p className="mt-2 text-sm text-text-muted">
+            <FormattedMessage id="invite.who.none" />
+          </p>
+        ) : (
+          <ul className="mt-2 flex flex-wrap gap-2" data-testid="invite-going">
+            {/* Cards without ids, as the invite answers them: the same name twice is two people. */}
+            {goingOf(session).map((card, index) => (
+              <li
+                key={`${String(index)}-${displayName(card)}`}
+                className="flex items-center gap-2 rounded-full border border-border py-1 ps-1 pe-3 text-sm"
+              >
+                <PlayerAvatar player={{ ...card, ageBand: 'withheld' }} size="sm" />
+                {displayName(card)}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </Frame>
   )

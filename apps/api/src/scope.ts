@@ -2,6 +2,7 @@ import {
   groupAsRead,
   personAsRead,
   playerAsRead,
+  readsCardPhoto,
   resourceNames,
   seesRow,
   sessionAsRead,
@@ -74,6 +75,13 @@ function naming(resource: ResourceName): boolean {
   )
 }
 
+/** The photo a Player shows: a linked Player shows its Person's (`shownView`), as the list does. */
+function shownPhotoOfIn(db: Db, playerId: string, at: Instant): string | undefined {
+  const player = db.get('players', playerId)
+  const shown = db.get('people', player?.personId ?? playerId) ?? player
+  return shown === undefined ? undefined : shownPhoto(shown, at)
+}
+
 /**
  * The facts a request's rules ask of the store. `named` (rule 4's cards: the
  * ids the rows the reader sees elsewhere name, the reader's own groups among
@@ -104,12 +112,7 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
       scope: scopeOf(db, resource, row),
       session: sessionOfRow(resource, row, lookupIn(db)),
       named: namedIds,
-      /* A linked Player shows its Person's photo (`shownView`), as the list does. */
-      shownPhotoOf: (playerId) => {
-        const player = db.get('players', playerId)
-        const shown = db.get('people', player?.personId ?? playerId) ?? player
-        return shown === undefined ? undefined : shownPhoto(shown, at)
-      },
+      shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
     }
   }
@@ -175,5 +178,7 @@ export function mayReadFile(
   const resource = fileRows[kind]
   const row = db.get(resource, id)
   if (row === undefined) return false
-  return visibleTo(reader, db, resource, [row], at).length === 1
+  if (visibleTo(reader, db, resource, [row], at).length === 1) return true
+  /* A card's face is anyone's who is signed in (rule 4), one file at a time. */
+  return kind === 'photos' && readsCardPhoto(row, (playerId) => shownPhotoOfIn(db, playerId, at))
 }

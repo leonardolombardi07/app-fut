@@ -253,6 +253,53 @@ describe('invite links', () => {
     )
   })
 
+  /* C24.3: who is going is a minimal card to anyone signed in, and only while the link is open. */
+  it('show who is going as minimal cards while open; once closed, only who takes part learns the pelada', () => {
+    const world = harness()
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd0007', groupId: group, sessionId: ids.live, requires: 'nothing' },
+      'admin',
+    )
+    expect(world.query('invite', { inviteId: 'abcd0007' }, null)).toMatchObject({
+      body: { error: { code: 'unauthenticated' } },
+    })
+    /* Someone in no group of ours: names alone, in roster order, no ids, no account, no age. */
+    const open = world.query('invite', { inviteId: 'abcd0007' }, 'outsider')
+    expect(open).toMatchObject({ status: 200, body: { result: { state: 'open' } } })
+    const going = ['Bruno', 'Caio', 'Davi', 'Edu', 'Fabio', 'Ada']
+    expect(open).toMatchObject({
+      body: {
+        result: {
+          session: { going, goingCards: going.map((firstName) => ({ firstName })) },
+        },
+      },
+    })
+    /* Exactly the card: nothing else rides along. */
+    const result: unknown = 'result' in open.body ? open.body.result : undefined
+    expect(result).toHaveProperty(
+      ['session', 'goingCards'],
+      going.map((firstName) => ({ firstName })),
+    )
+
+    world.ok('revokeInvite', { inviteId: 'abcd0007' }, 'admin')
+    /* Closed: the state alone to a stranger; the pelada to a member and to who answered for it. */
+    const stranger = world.query('invite', { inviteId: 'abcd0007' }, 'outsider')
+    expect('result' in stranger.body ? stranger.body.result : undefined).toEqual({
+      state: 'expired',
+    })
+    for (const as of ['member', 'guest'] as const) {
+      const closed = world.query('invite', { inviteId: 'abcd0007' }, as)
+      expect('result' in closed.body ? closed.body.result : undefined).toEqual({
+        state: 'expired',
+        sessionId: ids.live,
+      })
+    }
+    /* The other group's organizer takes no part in it. */
+    const other = world.query('invite', { inviteId: 'abcd0007' }, 'otherAdmin')
+    expect('result' in other.body ? other.body.result : undefined).toEqual({ state: 'expired' })
+  })
+
   it('that ask for a phone take a signed-in account in production, never the word of the page', () => {
     const world = harness()
     world.ok('createInvite', { inviteId: 'abcd0003', groupId: group, requires: 'phone' }, 'admin')

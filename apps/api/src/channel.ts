@@ -3,7 +3,7 @@ import { auth, authConfig } from './auth'
 import { agentScopes, type AgentScope } from './oauth'
 import { resourceFor } from './oauth-http'
 import { note } from './context'
-import { actorOf } from './session'
+import { actorOf, feedActorOf } from './session'
 import { database, textOrNull } from './sql'
 import { read } from './store'
 
@@ -145,6 +145,14 @@ export async function callerOf(request: Request): Promise<Caller> {
     return { actor: null, channel: { kind: 'agent', client: 'unknown' } }
   }
   return { actor: await actorOf(request), channel: { kind: 'web' } }
+}
+
+/** `callerOf` for the change feed's poll: its session lookup is remembered a while (`feedActorOf`). */
+export async function feedCallerOf(request: Request): Promise<Caller> {
+  if (bearerOf(request) !== undefined) {
+    return { actor: null, channel: { kind: 'agent', client: 'unknown' } }
+  }
+  return { actor: await feedActorOf(request), channel: { kind: 'web' } }
 }
 
 /** The caller of a request to the MCP endpoint. */

@@ -47,6 +47,18 @@ function waitAsked(response: Response): number {
   return Number.isFinite(asked) ? Math.min(300, Math.max(1, asked)) : 60
 }
 
+/** The longest a failing feed waits between two asks (data-loading.md section 7, "backoff on errors"). */
+const longestBackoff = 60_000
+
+/**
+ * After `failures` asks in a row that failed (offline, a 5xx, a broken
+ * answer), how long to wait: doubling from the usual turn, at most a minute.
+ */
+function backoffAfter(failures: number, every: number): number {
+  if (failures <= 0) return 0
+  return Math.min(longestBackoff, every * 2 ** failures)
+}
+
 /**
  * It never names what this page wrote itself (the server leaves out changes
  * by the same client id), so an optimistic command is not read back.
@@ -60,8 +72,11 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
    * gone, whatever the cursor says, so everything is read again.
    */
   let epoch: string | undefined
-  /** Over the API's budget for the feed (429): no asking before this moment. */
+  /** Over the API's budget for the feed (429), or failing: no asking before this moment. */
   let quietUntil = 0
+  /** Asks in a row that failed: each one waits longer before the next (`backoffAfter`). */
+  let failures = 0
+  const every = signedIn() ? signedInEvery : visitorEvery
   async function ask(): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
@@ -73,6 +88,9 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
       const response = await apiFetch(`${changesPath}?since=${String(since)}`)
       if (response.status === 429) quietUntil = Date.now() + waitAsked(response) * 1000
       const feed = response.ok ? Feed.safeParse(await response.json()) : undefined
+      /* A refusal over the budget waits as it asked; any other failure backs off. */
+      if (feed?.success === true || response.status === 429) failures = 0
+      else failed()
       if (feed?.success === true) {
         /* A list lowered the cursor meanwhile: this answer starts too late to be used. */
         if (moveCursor(since, feed.data.seq)) {
@@ -84,22 +102,34 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
         } else again = true
       }
     } catch {
-      /* Offline or a broken answer: the next turn asks again from the same point. */
+      /* Offline or a broken answer: a later turn asks again from the same point. */
+      failed()
     } finally {
       asking = false
     }
     if (again) await ask()
   }
+  function failed() {
+    failures += 1
+    quietUntil = Math.max(quietUntil, Date.now() + backoffAfter(failures, every))
+  }
   function askNow() {
     void ask()
   }
-  const timer = window.setInterval(askNow, signedIn() ? signedInEvery : visitorEvery)
+  function backOnScreen() {
+    /* Back on screen or back online is a reconnect: at once, whatever the backoff said. */
+    if (!document.hidden && failures > 0) quietUntil = 0
+    void ask()
+  }
+  const timer = window.setInterval(askNow, every)
   /* Back on screen: at once, not at the next turn. */
-  document.addEventListener('visibilitychange', askNow)
+  document.addEventListener('visibilitychange', backOnScreen)
+  window.addEventListener('online', backOnScreen)
   return function unsubscribe() {
     stopped = true
     window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', askNow)
+    document.removeEventListener('visibilitychange', backOnScreen)
+    window.removeEventListener('online', backOnScreen)
   }
 }
 

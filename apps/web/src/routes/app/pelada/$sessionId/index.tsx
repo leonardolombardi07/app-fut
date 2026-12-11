@@ -11,7 +11,7 @@ import {
   useInvites,
   useMemberships,
   usePlayers,
-  useMediaOf,
+  useNewestMediaOf,
   useSession,
 } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
@@ -74,7 +74,7 @@ function SessionDetail({ session }: { session: Session }) {
   const teamPages = useTeamPages(session)
   const recording = useRecording(day)
   const mediaScope = useSessionMediaScope(session, play)
-  const media = useMediaOf(groupId, mediaScope.context)
+  const media = useNewestMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
   const openParticipants = useOpenParticipants(sessionId)
   const tableRows = useMemo(() => {
