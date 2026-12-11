@@ -1,4 +1,11 @@
-import { dayOf, occasionKey, type DayStats, type Occasion } from '@repo/domain'
+import {
+  dayOf,
+  occasionKey,
+  type CompetitionId,
+  type DayStats,
+  type Occasion,
+  type SessionId,
+} from '@repo/domain'
 import { linkOptions } from '@tanstack/react-router'
 
 /**
@@ -18,6 +25,23 @@ export function occasionLink(occasion: Occasion) {
         params: { competitionId: occasion.competitionId },
       })
   }
+}
+
+/**
+ * The days whose pages the viewer cannot open: those of a group they are not
+ * in (left, or played in as a guest). They are shown, never linked.
+ */
+export type ClosedDays = {
+  sessions: ReadonlySet<SessionId>
+  competitions: ReadonlySet<CompetitionId>
+}
+
+/** Without `closed`, every day opens: a group's own screens are read by its members. */
+export function opensOccasion(occasion: Occasion, closed: ClosedDays | undefined): boolean {
+  if (closed === undefined) return true
+  return occasion.kind === 'session'
+    ? !closed.sessions.has(occasion.sessionId)
+    : !closed.competitions.has(occasion.competitionId)
 }
 
 export function startOf(days: readonly DayStats[], occasion: Occasion): string | undefined {

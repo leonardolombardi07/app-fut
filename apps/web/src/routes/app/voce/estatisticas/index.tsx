@@ -74,7 +74,7 @@ function CareerScreen() {
   const career = useCareer(viewer.playerId, period, grupo)
   const { stats, row, input } = career
   const days = useMemo(() => playerHistory(input, row), [input, row])
-  const { groupById, closed } = career
+  const { groupById, closed, closedDays } = career
   const memberOf = useMemo(
     () => new Set(memberships.map((membership) => membership.groupId)),
     [memberships],
@@ -291,6 +291,7 @@ function CareerScreen() {
                   groups={groupById}
                   memberOf={memberOf}
                   closed={closed}
+                  closedDays={closedDays}
                   byGroup={grupo === undefined}
                   range={range}
                   onSeeGames={() => {

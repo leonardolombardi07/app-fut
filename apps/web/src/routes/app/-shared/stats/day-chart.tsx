@@ -17,6 +17,8 @@ export type DayBar = {
   text: string
   /** The bar's name and tooltip. */
   label: string
+  /** `false`: a day the viewer cannot open (a group they are not in), shown and not linked. */
+  opens?: boolean
 }
 
 /** Sizes follow the nearest `@container`. */
@@ -42,48 +44,64 @@ export function DayChart({
       >
         {bars.map((bar) => {
           const height = bar.value === null ? 0 : Math.max(2, (bar.value / max) * 100)
+          const opens = bar.opens !== false
+          const figure = (
+            <>
+              {labelled && bar.value !== null ? (
+                /* Too tight for numbers above every bar in a narrow card. */
+                <span className="hidden text-center text-xs font-semibold whitespace-nowrap text-text-muted tabular-nums @2xl:block">
+                  {bar.text}
+                </span>
+              ) : null}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 10 100"
+                preserveAspectRatio="none"
+                className="min-h-0 w-full flex-1"
+              >
+                {bar.value === null ? (
+                  <line
+                    x1={0}
+                    x2={10}
+                    y1={99}
+                    y2={99}
+                    strokeDasharray="2 2"
+                    vectorEffect="non-scaling-stroke"
+                    className="stroke-text-muted"
+                  />
+                ) : (
+                  <rect
+                    x={0}
+                    y={100 - height}
+                    width={10}
+                    height={height}
+                    className={cn('fill-action', opens && 'group-hover:opacity-80')}
+                  />
+                )}
+              </svg>
+            </>
+          )
+          const barClass = 'flex min-w-0 flex-1 flex-col justify-end gap-1 rounded-sm'
           return (
             <li key={bar.key} className="flex max-w-16 min-w-0 flex-1">
               <Tooltip label={bar.label}>
-                <Link
-                  {...occasionLink(bar.occasion)}
-                  {...(openDay === undefined ? {} : { onClick: openDay(bar.occasion) })}
-                  aria-label={bar.label}
-                  className="group flex min-w-0 flex-1 flex-col justify-end gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-action"
-                >
-                  {labelled && bar.value !== null ? (
-                    /* Too tight for numbers above every bar in a narrow card. */
-                    <span className="hidden text-center text-xs font-semibold whitespace-nowrap text-text-muted tabular-nums @2xl:block">
-                      {bar.text}
-                    </span>
-                  ) : null}
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 10 100"
-                    preserveAspectRatio="none"
-                    className="min-h-0 w-full flex-1"
-                  >
-                    {bar.value === null ? (
-                      <line
-                        x1={0}
-                        x2={10}
-                        y1={99}
-                        y2={99}
-                        strokeDasharray="2 2"
-                        vectorEffect="non-scaling-stroke"
-                        className="stroke-text-muted"
-                      />
-                    ) : (
-                      <rect
-                        x={0}
-                        y={100 - height}
-                        width={10}
-                        height={height}
-                        className="fill-action group-hover:opacity-80"
-                      />
+                {opens ? (
+                  <Link
+                    {...occasionLink(bar.occasion)}
+                    {...(openDay === undefined ? {} : { onClick: openDay(bar.occasion) })}
+                    aria-label={bar.label}
+                    className={cn(
+                      barClass,
+                      'group focus-visible:outline-2 focus-visible:outline-action',
                     )}
-                  </svg>
-                </Link>
+                  >
+                    {figure}
+                  </Link>
+                ) : (
+                  <div role="img" aria-label={bar.label} data-outside="" className={barClass}>
+                    {figure}
+                  </div>
+                )}
               </Tooltip>
             </li>
           )

@@ -2,13 +2,47 @@ import { type DayStats } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { DayBody, DayFacts, DayFooter, DayHeading, DayIcon } from './day-panel'
 import { SideView } from '../side-view'
-import { dayKey, occasionLink } from './occasion'
+import { dayKey, occasionLink, opensOccasion, type ClosedDays } from './occasion'
 
-/** One day, opened in this panel; still a link to the day's page for a new tab. */
-function DayCard({ day, onOpen }: { day: DayStats; onOpen: () => void }) {
+const cardClass = 'flex items-start gap-3 rounded-2xl border border-border bg-surface p-4'
+
+function CardBody({ day, outside = false }: { day: DayStats; outside?: boolean }) {
+  return (
+    <>
+      <DayIcon day={day} className="mt-0.5 size-5 shrink-0 text-text-muted" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="truncate text-lg leading-tight font-semibold first-letter:uppercase">
+          <DayHeading day={day} />
+        </span>
+        <DayFacts day={day} />
+        {outside ? (
+          <span className="text-sm text-text-muted" data-testid="stats-days-panel-outside">
+            <FormattedMessage id="stats.day.outside" />
+          </span>
+        ) : null}
+      </span>
+    </>
+  )
+}
+
+/**
+ * One day, opened in this panel; still a link to the day's page for a new tab.
+ * A day of a group the viewer is not in is shown and opens nothing.
+ */
+function DayCard({ day, opens, onOpen }: { day: DayStats; opens: boolean; onOpen: () => void }) {
+  if (!opens) {
+    return (
+      <li className="min-w-0">
+        <div data-testid="stats-days-panel-day" data-outside="" className={cardClass}>
+          <CardBody day={day} outside />
+        </div>
+      </li>
+    )
+  }
   return (
     <li className="min-w-0">
       <Link
@@ -19,15 +53,12 @@ function DayCard({ day, onOpen }: { day: DayStats; onOpen: () => void }) {
           event.preventDefault()
           onOpen()
         }}
-        className="flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-action"
+        className={cn(
+          cardClass,
+          'transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-action',
+        )}
       >
-        <DayIcon day={day} className="mt-0.5 size-5 shrink-0 text-text-muted" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="truncate text-lg leading-tight font-semibold first-letter:uppercase">
-            <DayHeading day={day} />
-          </span>
-          <DayFacts day={day} />
-        </span>
+        <CardBody day={day} />
       </Link>
     </li>
   )
@@ -38,12 +69,15 @@ export function DaysPanel({
   days,
   title,
   periodLabel,
+  closedDays,
   onClose,
 }: {
   days: readonly DayStats[]
   /** What was pressed; "Dias de pelada" by default. */
   title?: string
   periodLabel: string | undefined
+  /** A career's days of groups the person is not in: listed, never opened. */
+  closedDays?: ClosedDays | undefined
   onClose: () => void
 }) {
   const intl = useIntl()
@@ -89,6 +123,7 @@ export function DaysPanel({
               <DayCard
                 key={dayKey(day)}
                 day={day}
+                opens={opensOccasion(day.occasion, closedDays)}
                 onOpen={() => {
                   setOpen(day)
                 }}

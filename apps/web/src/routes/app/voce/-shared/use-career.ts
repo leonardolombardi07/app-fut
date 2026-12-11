@@ -33,6 +33,7 @@ import {
   usePollsOfSessions,
   useTallies,
 } from '@/lib/data'
+import { type ClosedDays } from '../../-shared/stats/occasion'
 import { within, type Period } from '../../-shared/stats/period'
 
 /*
@@ -65,6 +66,8 @@ export type Career = {
   groupById: ReadonlyMap<GroupId, CareerGroup>
   /** The groups of `groupById` they are not in now: no page of theirs opens. */
   closed: ReadonlySet<GroupId>
+  /** The days of the `closed` groups: shown, never linked. */
+  closedDays: ClosedDays
   /** Years they played in, newest first: the period chips. */
   years: readonly number[]
   /** In any period or group. */
@@ -228,6 +231,22 @@ export function useCareer(
     [groupById],
   )
 
+  const closedDays = useMemo(
+    (): ClosedDays => ({
+      sessions: new Set(
+        sessions.flatMap((session) => (closed.has(session.groupId) ? [session.id] : [])),
+      ),
+      competitions: new Set(
+        competitions.flatMap((competition) =>
+          competition.groupId !== undefined && closed.has(competition.groupId)
+            ? [competition.id]
+            : [],
+        ),
+      ),
+    }),
+    [sessions, competitions, closed],
+  )
+
   /* Rows only: partners and rivals are a group's, and this reads one person. */
   const whole = useMemo(
     (): GroupStatsInput => ({
@@ -304,6 +323,7 @@ export function useCareer(
     groups: played,
     groupById,
     closed,
+    closedDays,
     years,
     everPlayed: wholeStats.players.get(playerId) !== undefined,
   }
