@@ -3,6 +3,10 @@ import {
   calendarDay,
   ledgerEntriesIn,
   ledgerSeenBy,
+  debtsAsRead,
+  monthlyStates,
+  monthSpending,
+  moneyPlaces,
   pairwiseDebts,
   positions,
   type LedgerAccess,
@@ -280,10 +284,12 @@ function moneyInView(
   function shown(party: string): boolean {
     return everything || party === me
   }
-  const debts = pairwiseDebts(whole).filter(
-    (debt) =>
-      (person === undefined || debt.from === person || debt.to === person) &&
-      (everything || debt.from === me || debt.to === me),
+  const debts = debtsAsRead(
+    me,
+    everything,
+    pairwiseDebts(whole).filter(
+      (debt) => person === undefined || debt.from === person || debt.to === person,
+    ),
   )
   return {
     entries: seen.length,
@@ -1013,11 +1019,16 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               reason: entry.reason,
               ...(entry.period === undefined ? {} : { period: entry.period }),
               ...(entry.sessionId === undefined ? {} : { sessionId: entry.sessionId }),
+              ...(entry.competitionId === undefined ? {} : { competitionId: entry.competitionId }),
             },
           ]
         : [],
     )
     const me = playerIn(ctx.db, group.id, actor)
+    const seen = ledgerSeenBy(me, access)
+    function dayOf(instant: string): string {
+      return calendarDay(Date.parse(instant), input.zone)
+    }
     return {
       groupId: group.id,
       sees: access.sees,
@@ -1031,6 +1042,13 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 .some((row) => row.groupId === group.id && billingOf(row) === 'monthly') &&
               !chargedPeriods(entries).has(input.month),
           }),
+      ...(input.month === undefined || !access.manage || group.monthlyFee <= 0
+        ? {}
+        : { monthly: monthlyStates(entries, input.month) }),
+      ...(input.month === undefined
+        ? {}
+        : { monthSpent: monthSpending(entries, seen, input.month, dayOf) }),
+      places: moneyPlaces(entries, seen, everything),
       ...(input.view === undefined
         ? {}
         : { inView: moneyInView(entries, input.view, input.zone, me, access) }),

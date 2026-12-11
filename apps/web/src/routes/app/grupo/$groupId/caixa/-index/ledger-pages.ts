@@ -34,5 +34,11 @@ export function useLedgerPages(groupId: GroupId, filters: Filters, zone: string,
     () => entriesIn(pages.rows, filters, dayOf),
     [pages.rows, filters, dayOf],
   )
-  return { entries, hasMore: pages.hasMore, loading: pages.loading, failed: pages.failed, more: pages.more }
+  return {
+    entries,
+    hasMore: pages.hasMore,
+    loading: pages.loading,
+    failed: pages.failed,
+    more: pages.more,
+  }
 }

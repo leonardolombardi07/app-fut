@@ -29,6 +29,7 @@ import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
 import { LedgerView } from './ledger-view'
+import { ExpenseCategory } from './expense-category'
 import { subjectKey, type SubjectKey } from './subjects'
 
 /*
@@ -611,7 +612,7 @@ export const queries = {
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    revision: 2,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({
@@ -620,7 +621,10 @@ export const queries = {
       view: LedgerView.optional(),
       /** The time zone a view's days and a recorded entry's day are read in. */
       zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
-      /** The asker's month (YYYY-MM): then `monthlyDue` says whether its fee is still to charge. */
+      /**
+       * The asker's month (YYYY-MM): then `monthSpent` is that month's
+       * spending, and `monthly` (and the older `monthlyDue`) its fee's state.
+       */
       month: BillingPeriod.optional(),
     }),
     output: z.object({
@@ -631,6 +635,38 @@ export const queries = {
        * monthly fee, someone pays monthly and that month is not charged yet.
        */
       monthlyDue: z.boolean().optional(),
+      /**
+       * Only with `month`, to who manages the caixa of a group with a monthly
+       * fee: that month's fee and the next's, charged (`done`) or not (`due`).
+       */
+      monthly: z
+        .array(z.object({ period: BillingPeriod, state: z.enum(['due', 'done']) }))
+        .optional(),
+      /**
+       * Only with `month`: what the caixa itself paid that month, and every
+       * expense of the month by category, of what the asker may see.
+       */
+      monthSpent: z
+        .object({
+          total: z.number().int(),
+          byCategory: z.array(z.object({ category: ExpenseCategory, amount: z.number().int() })),
+        })
+        .optional(),
+      /**
+       * Each pelada, championship and rateio with spending or money owed: what
+       * was spent there of what the asker may see, and, only to who sees
+       * everyone's money, what players still miss there.
+       */
+      places: z
+        .array(
+          z.object({
+            kind: z.enum(['session', 'competition', 'pool']),
+            id: z.string(),
+            spent: z.number().int(),
+            pending: z.number().int().optional(),
+          }),
+        )
+        .optional(),
       /**
        * Only with `view`: what counts in it, as the asker may see it. Balances
        * and debts are everyone's to who sees everything, else only the asker's.
@@ -668,6 +704,7 @@ export const queries = {
           /** The month a monthly fee is for, as YYYY-MM. */
           period: z.string().optional(),
           sessionId: z.string().optional(),
+          competitionId: z.string().optional(),
         }),
       ),
     }),

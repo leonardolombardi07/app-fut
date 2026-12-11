@@ -197,12 +197,10 @@ function useKept<Name extends ScreenQuery>(
     const id = JSON.stringify(queryKey)
     let first = firstAnswers.get(id)
     if (first === undefined) {
-      first = namedQueryClient
-        .query({ queryKey, queryFn: () => ask(name, input) })
-        .then(
-          () => undefined,
-          () => undefined,
-        )
+      first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
+        () => undefined,
+        () => undefined,
+      )
       firstAnswers.set(id, first)
     }
     use(first)
