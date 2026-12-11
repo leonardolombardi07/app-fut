@@ -41,6 +41,7 @@ import {
   rowAt,
   scoreOf,
   sessionTeamOrdinal,
+  shownPhoto,
   sideLabel,
   sideStart,
   slotsOf,
@@ -1621,14 +1622,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   invite(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
     const invite = ctx.rows('invites').find((row) => row.id === input.inviteId)
     if (!invite) return { state: 'missing' as const }
     const state = inviteState(invite, Instant.parse(ctx.now))
-    /* A closed link says so and nothing else: not whose it was, nor who went. */
-    if (state !== 'open') return { state }
-    const group = ctx.rows('groups').find((row) => row.id === invite.groupId)
-    if (!group) return { state: 'missing' as const }
     const session =
       invite.sessionId === undefined
         ? ctx
@@ -1641,6 +1638,23 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             )
             .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
         : ctx.rows('sessions').find((row) => row.id === invite.sessionId)
+    if (state !== 'open') {
+      /*
+       * A closed link says so and nothing else: not whose it was, nor who
+       * went. Someone who takes part in its pelada (a member of the group, or
+       * who answered for that day) is told which pelada it is: they read it
+       * there by rules 1 and 2, so closing the link takes nothing from them.
+       */
+      const takesPart =
+        session?.groupId === invite.groupId &&
+        (standingIn(ctx.db, session.groupId, actor) !== 'outsider' ||
+          ctx
+            .rows('attendances')
+            .some((row) => row.sessionId === session.id && ctx.mine().has(row.playerId)))
+      return takesPart ? { state, sessionId: session.id } : { state }
+    }
+    const group = ctx.rows('groups').find((row) => row.id === invite.groupId)
+    if (!group) return { state: 'missing' as const }
     const base = {
       state,
       groupId: group.id,
@@ -1653,10 +1667,24 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ctx.rows('attendances').filter((row) => row.sessionId === session.id),
     )
     const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
-    /* Names, never ids; a minor is in the count and nowhere else. */
-    const going = roster.confirmed.flatMap((attendance) => {
+    /*
+     * Who is going, as the minimal card (rule 4: anyone signed in reads it):
+     * names and the shown photo, never an id. The players read here are
+     * shown (`shownView`): a linked one wears its Person's names and photo.
+     */
+    const goingPlayers = roster.confirmed.flatMap((attendance) => {
       const player = players.get(attendance.playerId)
-      return player !== undefined && !isMinorOn(player, ctx.now) ? [displayName(player)] : []
+      return player === undefined ? [] : [player]
+    })
+    const going = goingPlayers.map((player) => displayName(player))
+    const goingCards = goingPlayers.map((player) => {
+      const photo = shownPhoto(player, ctx.now)
+      return {
+        firstName: player.firstName,
+        ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+        ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+        ...(photo === undefined ? {} : { photo }),
+      }
     })
     /*
      * Their own place, for the player this browser joined as. Nothing ties a
@@ -1703,6 +1731,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         confirmed: roster.confirmed.length,
         waitlisted: roster.waitlist.length,
         going,
+        goingCards,
         ...(you === undefined ? {} : { you }),
       },
     }

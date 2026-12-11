@@ -38,6 +38,11 @@ export const group = {
     'Toda vez que quem organiza coloca alguém na pelada apesar das exigências.',
   'settings.overrides.empty': 'Nenhuma liberação até agora.',
   'settings.overrides.row': '{by} liberou {player}',
+  /** The foot of a list of the group's history, served a page at a time. */
+  'historyPages.more': 'Ver mais antigos',
+  'historyPages.loading': 'Carregando mais...',
+  'historyPages.failed': 'Não deu para carregar mais.',
+  'historyPages.retry': 'Tentar de novo',
   'roster.count': '{count, plural, one {# pessoa} other {# pessoas}}',
   'roster.search': 'Buscar no elenco',
   'roster.searchPlaceholder': 'Nome ou apelido',

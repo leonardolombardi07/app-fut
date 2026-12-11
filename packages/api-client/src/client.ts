@@ -10,7 +10,10 @@ import {
   photoPixels,
   requestIdHeader,
   resources,
+  subjectKey,
   type ApiErrorCode,
+  type HistoryFilter,
+  type HistoryResource,
   type AttachmentId,
   type MediaFileId,
   type PhotoId,
@@ -96,8 +99,23 @@ export type CommandOptions = {
   commandId?: string
 }
 
+/** A page of a group's history: newest first, and where the next one starts (`null`: none). */
+export type HistoryPage<Name extends HistoryResource> = { rows: Row<Name>[]; next: string | null }
+
 export type ApiClient = {
   list: <Name extends ResourceName>(resource: Name) => Promise<Row<Name>[]>
+  /**
+   * A page of a group's history (`GET /{resource}?subject=history:<group>`),
+   * cut as the history subject is for the caller; `before` is the `next` of
+   * the page before, absent for the first; `filter` narrows it to what one
+   * player, day, championship, match or reviewer is in.
+   */
+  historyPage: <Name extends HistoryResource>(
+    resource: Name,
+    groupId: string,
+    before?: string,
+    filter?: HistoryFilter,
+  ) => Promise<HistoryPage<Name>>
   command: <Name extends CommandName>(
     name: Name,
     input: CommandInput<Name>,
@@ -243,6 +261,23 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         throw new ApiRequestError('contract', `Rows of ${resource} do not match the contract`)
       }
       return body.data.rows
+    },
+
+    async historyPage(resource, groupId, before, filter = {}) {
+      const query = new URLSearchParams({ subject: subjectKey('history', groupId) })
+      if (before !== undefined) query.set('before', before)
+      for (const [key, value] of Object.entries(filter)) query.set(key, value)
+      const response = await send(`${apiPaths.resource(resource)}?${query.toString()}`, {
+        method: 'GET',
+      })
+      if (!response.ok) throw await failure(response)
+      const body = z
+        .object({ rows: z.array(resources[resource]), next: z.string().nullable() })
+        .safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `A page of ${resource} does not match the contract`)
+      }
+      return body.data
     },
 
     async command(name, input, overrides) {

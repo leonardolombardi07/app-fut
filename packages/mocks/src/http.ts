@@ -235,7 +235,12 @@ export function createHttpHandlers(
       return answerOf(
         await backend.historyPage(
           String(params.resource),
-          { subject, before: query.get('before'), limit: Number(query.get('limit') ?? '50') },
+          {
+            subject,
+            before: query.get('before'),
+            limit: Number(query.get('limit') ?? '50'),
+            params: query,
+          },
           request.headers.get(actorHeader),
         ),
       )

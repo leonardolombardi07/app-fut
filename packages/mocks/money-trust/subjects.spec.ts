@@ -1,4 +1,5 @@
 import {
+  Attendance,
   Instant,
   PlayerCode,
   rowKey,
@@ -104,6 +105,34 @@ describe('opening a subject', () => {
     }
     const unknown = await read(world, 'member', [{ key: 'core:no-such-group' }])
     expect(unknown.subjects).toEqual([{ kind: 'missing', key: 'core:no-such-group' }])
+  })
+
+  it('opens a day to an outsider who plays it, with no money of the group: the court cost reads as none', async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.db.put(
+      'attendances',
+      Attendance.parse({
+        id: 'a-outsider-live',
+        sessionId: ids.live,
+        playerId: people.outsider,
+        answer: 'in',
+        answeredAt: '2026-12-09T13:00:00.000Z',
+        present: null,
+      }),
+    )
+    const played = await whole(world, 'outsider', day)
+    expect(played.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
+      0,
+    ])
+    expect(played.rows.ledger).toBeUndefined()
+    expect(played.rows.polls).toBeUndefined()
+    const member = await whole(world, 'member', day)
+    expect(member.rows.sessions?.map((row) => (row as { courtCost: number }).courtCost)).toEqual([
+      12000,
+    ])
+    /* Another outsider, who does not play it, is told nothing of it. */
+    const other = await read(world, 'otherAdmin', [{ key: day }])
+    expect(other.subjects).toEqual([{ kind: 'missing', key: day }])
   })
 
   it("answers someone's own subject to them alone", async () => {
@@ -478,5 +507,41 @@ describe('named queries by subject', () => {
     expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(304)
     world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
     expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(200)
+  })
+})
+
+describe('a page of history, narrowed', () => {
+  async function page(world: Harness, as: Person, resource: string, query: string) {
+    const params = new URLSearchParams(query)
+    return await world.backend.historyPage(
+      resource,
+      { subject: history, before: null, limit: 50, params },
+      people[as],
+    )
+  }
+  function idsOf(answer: Awaited<ReturnType<typeof page>>): string[] {
+    if (answer.status !== 200) return []
+    return keysOf('ledger', answer.body.rows).sort()
+  }
+
+  it("answers a player's money with the reversals of it, cut as the history is", async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.ok('registerPayment', payment('pay-member', people.member, 2400), 'admin')
+    world.ok('registerPayment', payment('pay-drop-in', people.dropIn, 2500), 'admin')
+    world.ok('reverseEntry', { entryId: 'rev-member', targetId: 'pay-member' }, 'admin')
+    world.ok('reverseEntry', { entryId: 'rev-drop-in', targetId: 'pay-drop-in' }, 'admin')
+    const theirs = idsOf(await page(world, 'admin', 'ledger', `player=${people.member}`))
+    expect(theirs).toEqual(['pay-member', 'rev-member'])
+    /* A member asking for someone else's money gets none of it: the cut still holds. */
+    const asked = idsOf(await page(world, 'member', 'ledger', `player=${people.dropIn}`))
+    expect(asked).not.toContain('pay-drop-in')
+    expect(asked).not.toContain('rev-drop-in')
+  })
+
+  it('refuses a filter the history does not take, never answering it unfiltered', async () => {
+    const world = harness({ subjects: true, folded: true })
+    expect((await page(world, 'admin', 'ledger', 'reviewer=x')).status).toBe(400)
+    expect((await page(world, 'admin', 'ledger', 'player=a&player=b')).status).toBe(400)
+    expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
   })
 })

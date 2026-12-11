@@ -2,7 +2,7 @@ import {
   MembershipId,
   membershipOfPlayer,
   PlayerId,
-  hiredKeeperDays,
+  hiredDays,
   readerFrom,
   type ArchivedMembership,
   type GroupId,
@@ -118,7 +118,7 @@ export function readerOf(db: Db, actorId: string): Reader {
     /* Standing members of live groups only: a visitor Player or one who left is not one. */
     members: visibleMembershipsOf(db),
     links: db.rows('players'),
-    days: hiredKeeperDays({
+    days: hiredDays({
       selves,
       calls: visibleRows(db, 'openCalls'),
       groups: visibleRows(db, 'groups'),

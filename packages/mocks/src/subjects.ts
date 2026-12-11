@@ -1,5 +1,6 @@
 import {
   HistoryCursor,
+  historyRowMatches,
   can,
   historyDayContent,
   historyOrder,
@@ -14,11 +15,13 @@ import {
   playerAsRead,
   readerFrom,
   rowKey,
+  sessionAsRead,
   sessionIsOpen,
   stableHash,
   subjectContent,
   subjectKey,
   subjectOf,
+  type HistoryFilter,
   type HistoryResource,
   type Instant,
   type MemberFact,
@@ -228,6 +231,10 @@ function cut(
   }
   if (resource === 'groups') {
     return (rows as Row<'groups'>[]).map((row) => groupAsRead(reader.rules, row))
+  }
+  /* What the court cost is is the group's money: an outsider playing the day reads it as none. */
+  if (resource === 'sessions') {
+    return (rows as Row<'sessions'>[]).map((row) => sessionAsRead(reader.rules, row))
   }
   if (resource === 'groupInvitations') {
     return kind === 'me' || allowed('roster.edit')
@@ -451,13 +458,15 @@ export type SubjectSource = {
   /**
    * Up to `limit` rows of a group's history, newest first on `historyOrder`
    * then key (both compared as plain code points, a missing date as empty),
-   * only those before `before`; deleted and hidden rows left out.
+   * only those before `before` and those `filter` asks for
+   * (`historyRowMatches`); deleted and hidden rows left out.
    */
   history: (
     resource: HistoryResource,
     group: string,
     before: HistoryCursor | undefined,
     limit: number,
+    filter: HistoryFilter,
   ) => Promise<unknown[]>
 }
 
@@ -836,6 +845,9 @@ function safeJson(value: string): unknown {
  * (section 4, "A page of history"): newest first, cut as the history
  * subject is. A cut that leaves a read short reads on, so a page is full
  * unless the history ends, and the cursor is always a row the reader got.
+ * `filter` narrows it (`player=`, `session=` and the rest, `historyFilterOf`):
+ * a filter the resource does not take is refused as invalid by the caller,
+ * so it arrives here already checked.
  */
 export async function answerHistoryPage(
   source: SubjectSource,
@@ -844,6 +856,7 @@ export async function answerHistoryPage(
   subject: string,
   before: string | null,
   limit: number,
+  filter: HistoryFilter = {},
 ): Promise<HistoryPageAnswer> {
   const asked = subjectOf(subject)
   if (!isHistoryResource(resource) || asked?.kind !== 'history') return { status: 400 }
@@ -860,7 +873,7 @@ export async function answerHistoryPage(
   const rows: unknown[] = []
   let from = cursor
   for (;;) {
-    const read = await source.history(resource, asked.id, from, historyScan)
+    const read = await source.history(resource, asked.id, from, historyScan, filter)
     const reversed = await reversedFor(source, resource === 'ledger' ? [read] : [])
     rows.push(...cutRows(reader, opening, 'history', context, resource, read, reversed))
     const last = read.at(-1)
@@ -1165,10 +1178,12 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       }
       return Promise.resolve(rows)
     },
-    history(resource, group, before, limit) {
+    history(resource, group, before, limit, filter) {
       const all =
         mockRows(db, hidden, subjectKey('history', group), 'history', resource).get(resource) ?? []
+      const byKey = new Map(all.map((row) => [rowKey(resource, row as never), row]))
       const keyed = all
+        .filter((row) => historyRowMatches(resource, row, filter, (id) => byKey.get(id)))
         .map((row) => ({ row, at: historyAt(resource, row), key: rowKey(resource, row as never) }))
         .filter(
           (entry) =>

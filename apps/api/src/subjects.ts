@@ -1,9 +1,13 @@
 import {
   Instant,
   historyDayContent,
+  historyFilterKeys,
+  historyFilterPaths,
   historyOrder,
   membershipOfPlayer,
   rowKey,
+  type HistoryFilter,
+  type HistoryResource,
   subjectContent,
   type MemberFact,
   type ResourceName,
@@ -32,7 +36,7 @@ import {
 } from '@repo/mocks'
 import { note } from './context'
 import { StoreUnavailable } from './store'
-import { database, text, whole, type Queryable } from './sql'
+import { database, text, whole, type Param, type Queryable } from './sql'
 import { directorySubject } from './typed-store'
 import { tables } from './typed-tables'
 
@@ -53,6 +57,36 @@ export class NotTyped extends StoreUnavailable {
 
 function table(resource: ResourceName): string {
   return tables[resource].table
+}
+
+/**
+ * A page's filter as SQL over the row's body, its values added to `params`
+ * (`historyFilterPaths`, the mock's `historyRowMatches`): every key given
+ * must match, a key with several fields on any. A ledger reversal matches
+ * through the entry it takes back. The paths are the domain's constants,
+ * never the request's text.
+ */
+function filterSql(resource: HistoryResource, filter: HistoryFilter, params: Param[]): string {
+  const paths = historyFilterPaths[resource] ?? {}
+  const keys: string[] = []
+  for (const key of historyFilterKeys) {
+    const wanted = filter[key]
+    const fields = paths[key]
+    if (wanted === undefined || fields === undefined) continue
+    params.push(wanted)
+    const at = `$${String(params.length)}`
+    const any = fields.map((field) =>
+      'path' in field
+        ? `(body #>> '{${field.path.join(',')}}') = ${at}`
+        : `(body -> '${field.each}') @> jsonb_build_array(jsonb_build_object('${field.field}', ${at}::text))`,
+    )
+    keys.push(`(${any.join(' OR ')})`)
+  }
+  if (keys.length === 0) return ''
+  const all = keys.join(' AND ')
+  if (resource !== 'ledger') return `AND ${all}`
+  return `AND ((${all}) OR ((body ->> 'kind') = 'reversal' AND (body ->> 'reversesId') IN
+    (SELECT key FROM ${table(resource)} WHERE group_id = $1 AND NOT gone AND ${all})))`
 }
 
 function deletable(resource: ResourceName): boolean {
@@ -307,15 +341,18 @@ function sqlSource(
         return rows
       })
     },
-    async history(resource, group, before, limit) {
+    async history(resource, group, before, limit, filter) {
       /* Byte order, as the mock compares: the index is built on the same expression. */
       const at = `COALESCE(body #>> '{${historyOrder[resource]}}', '') COLLATE "C"`
+      const params: Param[] = before === undefined ? [group] : [group, before.at, before.key]
+      const narrowed = filterSql(resource, filter, params)
       const found = await tx.query(
         `SELECT body FROM ${table(resource)}
          WHERE ${where('history', resource)} AND NOT gone
            ${before === undefined ? '' : `AND (${at}, key COLLATE "C") < ($2, $3)`}
+           ${narrowed}
          ORDER BY ${at} DESC, key COLLATE "C" DESC LIMIT ${String(limit)}`,
-        before === undefined ? [group] : [group, before.at, before.key],
+        params,
       )
       const rows = new Map<ResourceName, unknown[]>([[resource, bodies(found)]])
       hideChildren(hidden, rows)
@@ -579,6 +616,7 @@ export async function readHistoryPage(
   before: string | null,
   limit: number,
   actor: string,
+  filter: HistoryFilter,
 ): Promise<HistoryPageAnswer> {
   return await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
@@ -589,6 +627,7 @@ export async function readHistoryPage(
       subject,
       before,
       limit,
+      filter,
     )
   })
 }

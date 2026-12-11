@@ -578,14 +578,6 @@ export function useAttributeChanges(groupId: GroupId) {
   ).data
 }
 
-/** The log of people an admin let in although the entry policy said no. */
-export function useOverrides(groupId: GroupId) {
-  useReady('overrides')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().overrides }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
-}
-
 /**
  * What the group's home and the rail's Peladas and Campeonatos cards read:
  * one source, so the two never load or derive the list differently. `ready`

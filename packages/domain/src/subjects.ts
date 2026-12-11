@@ -491,3 +491,121 @@ export const HistoryCursor = z.object({ at: z.string().min(1).max(40), key: z.st
 export type HistoryCursor = z.infer<typeof HistoryCursor>
 
 export const historyPageLimit = 50
+
+/** What a page of history may be narrowed to, as query parameters of the same names. */
+export const historyFilterKeys = ['player', 'session', 'competition', 'match', 'reviewer'] as const
+export type HistoryFilterKey = (typeof historyFilterKeys)[number]
+/** Every key given must match (and); a key with several fields matches on any of them (or). */
+export type HistoryFilter = Partial<Record<HistoryFilterKey, string>>
+
+/**
+ * Where each filter looks in a row: a field path, or a list's items (`each`)
+ * and a field of each. Only the pairs listed here are accepted; any other
+ * is refused, so a screen never gets a silently unfiltered page. A ledger
+ * reversal names only the entry it takes back: it matches when that entry
+ * does (`historyRowMatches`).
+ */
+type FilterPath = { path: readonly string[] } | { each: string; field: string }
+
+export const historyFilterPaths: Readonly<
+  Partial<Record<HistoryResource, Partial<Record<HistoryFilterKey, readonly FilterPath[]>>>>
+> = {
+  ledger: {
+    player: [
+      { path: ['playerId'] },
+      { path: ['from'] },
+      { path: ['to'] },
+      { path: ['paidBy'] },
+      { each: 'shares', field: 'party' },
+    ],
+    session: [{ path: ['sessionId'] }],
+    competition: [{ path: ['competitionId'] }],
+  },
+  paymentClaims: {
+    player: [{ path: ['playerId'] }],
+    session: [{ path: ['sessionId'] }],
+    competition: [{ path: ['competitionId'] }],
+  },
+  attributeChanges: { player: [{ path: ['playerId'] }] },
+  reviews: {
+    player: [{ path: ['playerId'] }],
+    reviewer: [{ path: ['reviewerId'] }],
+    session: [{ path: ['about', 'sessionId'] }],
+    match: [{ path: ['about', 'matchId'] }],
+    competition: [{ path: ['about', 'competitionId'] }],
+  },
+  overrides: { player: [{ path: ['playerId'] }], session: [{ path: ['sessionId'] }] },
+  media: {
+    session: [{ path: ['context', 'sessionId'] }],
+    competition: [{ path: ['context', 'competitionId'] }],
+    match: [{ path: ['match', 'matchId'] }],
+  },
+}
+
+/**
+ * The filter a page's query asks for, or `undefined` when it names a key
+ * this resource is not filtered by (or one twice, or empty): refused as
+ * invalid, never answered unfiltered.
+ */
+export function historyFilterOf(
+  resource: HistoryResource,
+  query: { getAll: (name: string) => string[] },
+): HistoryFilter | undefined {
+  const allowed = historyFilterPaths[resource] ?? {}
+  const filter: HistoryFilter = {}
+  for (const key of historyFilterKeys) {
+    const values = query.getAll(key)
+    if (values.length === 0) continue
+    const [value] = values
+    if (values.length > 1 || value === undefined || value === '' || value.length > 100)
+      return undefined
+    if (allowed[key] === undefined) return undefined
+    filter[key] = value
+  }
+  return filter
+}
+
+function fieldAt(row: unknown, path: readonly string[]): unknown {
+  let value = row
+  for (const step of path) {
+    if (typeof value !== 'object' || value === null) return undefined
+    value = Reflect.get(value, step)
+  }
+  return value
+}
+
+function pathMatches(row: unknown, at: FilterPath, wanted: string): boolean {
+  if ('path' in at) return fieldAt(row, at.path) === wanted
+  const list = fieldAt(row, [at.each])
+  return Array.isArray(list) && list.some((item: unknown) => fieldAt(item, [at.field]) === wanted)
+}
+
+/**
+ * Whether a row of a group's history is in a filtered page. `reversed`
+ * finds the entry a ledger reversal takes back, which the reversal stands
+ * or falls with.
+ */
+export function historyRowMatches(
+  resource: HistoryResource,
+  row: unknown,
+  filter: HistoryFilter,
+  reversed: (id: string) => unknown,
+): boolean {
+  const paths = historyFilterPaths[resource] ?? {}
+  if (resource === 'ledger' && fieldAt(row, ['kind']) === 'reversal') {
+    const target = fieldAt(row, ['reversesId'])
+    const entry = typeof target === 'string' ? reversed(target) : undefined
+    return entry !== undefined && historyRowMatches(resource, entry, filter, reversed)
+  }
+  for (const key of historyFilterKeys) {
+    const wanted = filter[key]
+    if (wanted === undefined) continue
+    if (!(paths[key] ?? []).some((at) => pathMatches(row, at, wanted))) return false
+  }
+  return true
+}
+
+/** Whether a filter asks for anything. */
+export function isFiltered(filter: HistoryFilter): boolean {
+  return historyFilterKeys.some((key) => filter[key] !== undefined)
+}

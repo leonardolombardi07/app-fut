@@ -2,13 +2,14 @@ import { type Session } from '@repo/domain'
 import { useAttendances, useKeeperHire, useStanding, useViewer } from '@/lib/data'
 
 /**
- * - `keeper`: the goalkeeper hired from outside, when the group opens the day
- *   to its hired keepers (`KeeperView`): its overview, matches, teams and
- *   numbers, as the read rules open them; never its money, polls or media.
+ * - `participant`: hired from outside the group to play this session, through
+ *   a call: the day's overview, matches, teams and numbers, as the read rules
+ *   open them (rule 2); never its money, polls or media, nor the group's
+ *   ratings, attributes or history.
+ * - `keeper`: a participant hired as goalkeeper, where the group opens the day
+ *   to its hired keepers (`KeeperView`): the same, with their job inside it.
  * - `hired`: the goalkeeper hired from outside, when the group does not: their
  *   job alone, on the keeper page; no other area of the day is found.
- * - `participant`: from outside the group but playing this session; never the
- *   group's ratings, attributes or history.
  * - `visitor`: the overview and a finished day's resenha.
  */
 export type SessionAccess = 'member' | 'keeper' | 'hired' | 'participant' | 'visitor'

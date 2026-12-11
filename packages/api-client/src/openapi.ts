@@ -7,6 +7,7 @@ import {
   SubjectsAnswer,
   SubjectsRequest,
   historyPageLimit,
+  historyFilterPaths,
   historyResources,
   CommandEnvelope,
   CommandPreview,
@@ -477,6 +478,14 @@ export function buildOpenApi(): JsonSchema {
         required: false,
         schema: { type: 'integer', minimum: 1, maximum: historyPageLimit },
       },
+      /* Only the filters this resource takes; any other is refused as invalid. */
+      ...Object.keys(historyFilterPaths[resource] ?? {}).map((name) => ({
+        name,
+        in: 'query',
+        required: false,
+        description: `With a history subject: only the ${resource} about this ${name} (an id). Several filters must all match.`,
+        schema: { type: 'string' },
+      })),
     ]
   }
 

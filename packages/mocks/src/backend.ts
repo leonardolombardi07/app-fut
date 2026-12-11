@@ -263,6 +263,8 @@ import {
   extraTimeOf,
   shootoutState,
   type ShootoutStyle,
+  historyFilterOf,
+  isHistoryResource,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -6610,7 +6612,13 @@ export type MockBackend = {
   /** `GET /api/v1/{resource}?subject=history:<group>`: a page of a group's history, newest first. */
   historyPage: (
     resource: string,
-    query: { subject: string; before: string | null; limit: number },
+    query: {
+      subject: string
+      before: string | null
+      limit: number
+      /** The request's other parameters, where its filters are (`historyFilterOf`). */
+      params: { getAll: (name: string) => string[] }
+    },
     actorId: string | null,
   ) => Promise<BodyResponse<{ rows: unknown[]; next: string | null }>>
 }
@@ -7028,6 +7036,8 @@ export function createMockBackend(options: {
       db.sync()
       const actor = actorFrom(db, actorId)
       if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
+      const filter = isHistoryResource(resource) ? historyFilterOf(resource, query.params) : {}
+      if (filter === undefined) return refused('invalid', 'Not a filter this history takes')
       const page = await answerHistoryPage(
         mockSubjectSource(db, log),
         mockSubjectReader(db, actor, Instant.parse(options.now().toISOString())),
@@ -7035,6 +7045,7 @@ export function createMockBackend(options: {
         query.subject,
         query.before,
         query.limit,
+        filter,
       )
       if (page.status === 200) return page
       return page.status === 400
