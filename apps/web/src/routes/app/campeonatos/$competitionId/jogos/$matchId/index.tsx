@@ -163,7 +163,6 @@ function WithGroup({
   const viewer = useViewer()
   const { standing } = useStanding(groupId, viewer.playerId)
   const scope = useChampionshipMediaScope(championship)
-  const items = useMediaOfMatch(groupId, match.id)
   const candidates = useMemo(
     () => [...competitionPlayers(championship.competition), ...members.map((row) => row.playerId)],
     [championship.competition, members],
@@ -178,18 +177,12 @@ function WithGroup({
     member: standing !== 'outsider',
     media: undefined,
   }
-  return scope === undefined ? (
-    <Game {...props} />
-  ) : (
-    <WithMedia {...props} scope={scope} items={items} />
-  )
+  return scope === undefined ? <Game {...props} /> : <WithMedia {...props} scope={scope} />
 }
 
-function WithMedia({
-  scope,
-  items,
-  ...props
-}: GameProps & { scope: MediaScope; items: readonly Media[] }) {
+/** Only where the media is shown is it read: it is the group's history, which the server opens to members alone. */
+function WithMedia({ scope, ...props }: GameProps & { scope: MediaScope }) {
+  const items = useMediaOfMatch(scope.groupId, props.match.id)
   const lineMedia = useLineMedia(scope)
   return <Game {...props} media={{ scope, items, ...lineMedia }} />
 }
