@@ -315,6 +315,7 @@ describe('named queries by subject', () => {
     as: Person,
     name: QueryName,
     held: string | null = null,
+    input: object = { groupId: ids.group },
   ): Promise<TaggedQueryResponse> {
     const log = world.subjectLog
     if (log === undefined) throw new Error('This world keeps no subjects')
@@ -323,7 +324,7 @@ describe('named queries by subject', () => {
       mockSubjectSource(world.db, log),
       mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
       name,
-      { groupId: ids.group },
+      input,
       held,
       now,
     )
@@ -454,5 +455,28 @@ describe('named queries by subject', () => {
     expect(
       formOf(corrected).find((player) => player.playerId === people.member)?.record?.goals,
     ).toBe(3)
+  })
+
+  it("answers a person's groups from their subjects as the whole store does", async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
+    for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider', 'otherAdmin'] as const) {
+      const answer = await bySubject(world, as, 'myGroups', null, {})
+      const fromStore = world.query('myGroups', {}, as)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    }
+  })
+
+  it("moves a person's groups when a day is set or money moves, not on a day's taps", async () => {
+    const world = harness({ subjects: true, folded: true })
+    const first = tagOf(await bySubject(world, 'member', 'myGroups', null, {}))
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-g', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(304)
+    world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
+    expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(200)
   })
 })

@@ -468,7 +468,7 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | `groupMoney` (done) | the history, the core (the names) |
 | `playerReviews`, `reviewOptions` | the history, the core |
 | `trustProfile` | the history, the core (vouches) |
-| `myGroups` | the reader's `me`, and the core and history of each of their groups |
+| `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
 | `seriesTable` | the core, and each championship of the league |
 | `addressFree`, `networkCards` | no `ETag`: never remembered |
 
@@ -489,7 +489,7 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 | `networkCards` (exists) | `playerIds` | As today | `networkCardOf` | As today |
 | `career` | `playerId` (default: the reader), the same period fields as `groupStats`, an optional `groupId` | What `useCareer` returns today: the person's days and championships played, their numbers, per group and in all | The projection in `use-career.ts`, moved into `@repo/domain` | The reader's own, whole; another person's: only what happened in groups both are in |
 | `addressFree` | `address`, the `owner` id it may already belong to | `free`: yes or no | A lookup on the `slug` columns | Signed in |
-| `myGroups` | none | Per group of the reader: `groupId`, name, picture, role, the next session (id, start, status) or none, `myBalance` | Memberships, groups, the next scheduled or live session | The reader's own |
+| `myGroups` | none | Per group of the reader: `groupId`, name and face, role, `open` (every session still to play or being played: id, start, status), `myBalance`. The device picks the next one by its clock (a day stays next a while after kick-off), so the answer never goes stale while nothing moves | Memberships, groups, the next scheduled or live session | The reader's own |
 | `seriesTable` | `seriesId` | The league's seasons, each with its table and champion | The table functions the `ligas/$seriesId` screen calls today | Any member of the league's group |
 
 - **The peer part of a rating counts only from three reviewers, for everyone** (`minReviewersShown`), organizers included. Today `computeRating` counts it from the first review; served that way, anyone who knows a player's overall and results could work a lone review's score back out of the rating, and serving it to organizers only would give one player two ratings. `RatingInput.peerScores` becomes `peer: { mean, count } | null`; the weight still comes from the count and the value from the trimmed mean, so from three reviewers on the rating is the number it is today. Production has no reviews yet, so no rating moves.

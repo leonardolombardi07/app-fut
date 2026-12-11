@@ -2,6 +2,7 @@ import {
   queries,
   rowKey,
   subjectOf,
+  type QueryReader,
   type ResourceName,
   type Row,
   type SubjectKey,
@@ -25,15 +26,33 @@ export type TaggedQueryResponse =
 
 type QueryTag = { etag: string; keys: readonly SubjectKey[] }
 
-/** The subjects a query reads for this input, or undefined: it names none, or the input is not valid. */
-export function queryReads(name: string, input: unknown): readonly SubjectKey[] | undefined {
+type TaggedSpec = {
+  input: { safeParse: (value: unknown) => { success: boolean; data?: unknown } }
+} & {
+  reads?: (input: never, reader: QueryReader) => readonly SubjectKey[]
+}
+
+function parsedFor(name: string, input: unknown): { spec: TaggedSpec; input: unknown } | undefined {
   if (!(name in queries)) return undefined
-  const spec: { input: { safeParse: (value: unknown) => { success: boolean; data?: unknown } } } & {
-    reads?: (input: never) => readonly SubjectKey[]
-  } = queries[name as keyof typeof queries]
+  const spec: TaggedSpec = queries[name as keyof typeof queries]
   if (spec.reads === undefined) return undefined
   const parsed = spec.input.safeParse(input ?? {})
-  return parsed.success ? spec.reads(parsed.data as never) : undefined
+  return parsed.success ? { spec, input: parsed.data } : undefined
+}
+
+/** Whether a query names its subjects and this input is valid: then it is answered by subject. */
+export function isTaggedQuery(name: string, input: unknown): boolean {
+  return parsedFor(name, input) !== undefined
+}
+
+/** The subjects a query reads for this input and reader, or undefined: it names none, or the input is not valid. */
+export function queryReads(
+  name: string,
+  input: unknown,
+  reader: QueryReader,
+): readonly SubjectKey[] | undefined {
+  const found = parsedFor(name, input)
+  return found?.spec.reads?.(found.input as never, reader)
 }
 
 function revisionOf(name: string): number {
@@ -188,7 +207,8 @@ export async function answerQueryBySubject(
   now: Date,
   whole?: Db,
 ): Promise<TaggedQueryResponse> {
-  const keys = queryReads(name, input) ?? []
+  const keys =
+    queryReads(name, input, { person: reader.person, groups: [...reader.standing.keys()] }) ?? []
   const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, keys)
   if (tag !== undefined && holds(ifNoneMatch, tag.etag)) return { status: 304, etag: tag.etag }
   /* Refused: only what the reader may open is read, so the query refuses as it does today. */

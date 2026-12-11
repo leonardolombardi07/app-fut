@@ -14,7 +14,7 @@ import {
   type Row,
 } from '@repo/domain'
 import {
-  queryReads,
+  isTaggedQuery,
   type ApiResponse,
   type QueryResponse,
   type StoredFile,
@@ -385,7 +385,7 @@ async function rest(
     } catch {
       return refusal(400, 'invalid', 'The input is not JSON')
     }
-    if (actor !== null && queryReads(second, input) !== undefined) {
+    if (actor !== null && isTaggedQuery(second, input)) {
       const { NotTyped, readQuery } = await import('./subjects')
       try {
         const answered = await readQuery(second, input, actor, request.headers.get('if-none-match'))

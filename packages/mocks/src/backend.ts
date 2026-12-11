@@ -269,7 +269,7 @@ import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden } from './deletions'
 import { venueUsed } from './venue-use'
 import { answerQuery, type QueryResponse } from './queries'
-import { answerQueryBySubject, queryReads, type TaggedQueryResponse } from './query-subjects'
+import { answerQueryBySubject, isTaggedQuery, type TaggedQueryResponse } from './query-subjects'
 import {
   actorFrom,
   departuresOf,
@@ -6943,7 +6943,7 @@ export function createMockBackend(options: {
       db.sync()
       const log = options.subjectLog
       const actor = actorFrom(db, actorId)
-      if (log === undefined || actor === undefined || queryReads(name, input) === undefined) {
+      if (log === undefined || actor === undefined || !isTaggedQuery(name, input)) {
         return answerQuery(db, options.now(), name, input, actorId)
       }
       const now = options.now()

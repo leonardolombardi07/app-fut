@@ -6,6 +6,7 @@ import {
   Instant,
   InviteId,
   MatchId,
+  MediaFileId,
   OpenCallId,
   PhotoId,
   PlayerId,
@@ -25,6 +26,7 @@ import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
 import { EntryRule } from './trust'
+import { MemberRole } from './player-standing'
 import { subjectKey, type SubjectKey } from './subjects'
 
 /*
@@ -65,7 +67,7 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
    * already holds the answer is told so (`304`) before any row is read. Only
    * for an answer the clock does not change.
    */
-  reads?: (input: z.output<Input>) => readonly SubjectKey[]
+  reads?: (input: z.output<Input>, reader: QueryReader) => readonly SubjectKey[]
   /** Raised whenever how the answer is made changes, so every `ETag` held before changes with it. */
   revision?: number
   /**
@@ -74,6 +76,13 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
    * does not count them never reads them.
    */
   days?: true
+}
+
+/** Who asks, as far as which subjects a query reads: a query of the reader's own groups names them. */
+export type QueryReader = {
+  person: string
+  /** Every group where one of their Players is. */
+  groups: readonly string[]
 }
 
 function query<Input extends z.ZodType, Output extends z.ZodType>(
@@ -550,6 +559,48 @@ export const queries = {
               }),
             )
             .optional(),
+        }),
+      ),
+    }),
+  }),
+
+  myGroups: query({
+    forPages: true,
+    /* Who they are and where they play is their own; each group's face and open days, its core; their balance, its history. */
+    reads: (_input, reader) => [
+      subjectKey('me', reader.person),
+      ...reader.groups.flatMap((group) => [
+        subjectKey('core', group),
+        subjectKey('history', group),
+      ]),
+    ],
+    revision: 1,
+    description:
+      "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+    input: z.object({}),
+    output: z.object({
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          shortName: z.string().optional(),
+          icon: GroupIcon.optional(),
+          avatar: MediaFileId.optional(),
+          colour: GroupColour.optional(),
+          role: MemberRole,
+          /**
+           * Every session still to play or being played, earliest first: which is
+           * "next" is the device's to say by its clock (a day stays next a while after
+           * kick-off), so the answer never goes stale while nothing moves.
+           */
+          open: z.array(
+            z.object({
+              sessionId: SessionId,
+              startsAt: Instant,
+              status: z.enum(['scheduled', 'live']),
+            }),
+          ),
+          myBalance: z.number().int(),
         }),
       ),
     }),

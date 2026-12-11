@@ -26,7 +26,12 @@ export {
   visibleMembershipsOf,
   type Actor,
 } from './standing'
-export { answerQueryBySubject, queryReads, type TaggedQueryResponse } from './query-subjects'
+export {
+  answerQueryBySubject,
+  isTaggedQuery,
+  queryReads,
+  type TaggedQueryResponse,
+} from './query-subjects'
 export {
   answerHistoryPage,
   answerSubjects,
