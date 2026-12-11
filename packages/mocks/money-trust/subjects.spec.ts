@@ -725,7 +725,7 @@ describe('reviews and trust by subject', () => {
       .rows('matches')
       .find((row) => row.context.kind === 'competition' && row.context.competitionId === 'cup-r')
     const competition = world.db.get('competitions', 'cup-r')
-    if (game?.homeTeamId === undefined || game.awayTeamId === undefined || !competition) {
+    if (game === undefined || competition === undefined) {
       throw new Error('The first game was not scheduled')
     }
     const sides = new Map([

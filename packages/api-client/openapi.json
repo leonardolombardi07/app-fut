@@ -86986,6 +86986,17 @@
           "queries"
         ],
         "description": "Whether the asker may review one player of a group, and about what: an overall impression, a recent pelada both were at, a game of the pelada in hand, a championship and its days. A refusal says why (`self`, `neverPlayedTogether`, ...).",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the answer the caller holds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -87178,6 +87189,14 @@
         "responses": {
           "200": {
             "description": "The answer, as the caller may see it",
+            "headers": {
+              "ETag": {
+                "description": "The versions the answer is made of, for this caller. Sent back in If-None-Match, a `304` says the answer is the same.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -87312,6 +87331,17 @@
                     "result"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The answer the caller holds is current",
+            "headers": {
+              "ETag": {
+                "description": "The versions the answer is made of, for this caller. Sent back in If-None-Match, a `304` says the answer is the same.",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
