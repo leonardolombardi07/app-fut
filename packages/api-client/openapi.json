@@ -8118,6 +8118,422 @@
         }
       }
     },
+    "/api/v1/paymentClaims": {
+      "get": {
+        "operationId": "list_paymentClaims",
+        "tags": [
+          "resources"
+        ],
+        "responses": {
+          "200": {
+            "description": "All paymentClaims the actor may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "pix",
+                                  "cash"
+                                ]
+                              },
+                              "settles": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "poolId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "competitionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "attachments": {
+                                "default": [],
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "pending"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "amount",
+                              "at",
+                              "state"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "pix",
+                                  "cash"
+                                ]
+                              },
+                              "settles": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "poolId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "competitionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "attachments": {
+                                "default": [],
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "confirmed"
+                              },
+                              "decidedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "decidedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "entryId": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "amount",
+                              "at",
+                              "state",
+                              "decidedBy",
+                              "decidedAt",
+                              "entryId"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "pix",
+                                  "cash"
+                                ]
+                              },
+                              "settles": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "poolId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "competitionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "attachments": {
+                                "default": [],
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "refused"
+                              },
+                              "decidedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "decidedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "amount",
+                              "at",
+                              "state",
+                              "decidedBy",
+                              "decidedAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "pix",
+                                  "cash"
+                                ]
+                              },
+                              "settles": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "poolId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "competitionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "note": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "attachments": {
+                                "default": [],
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "withdrawn"
+                              },
+                              "decidedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "amount",
+                              "at",
+                              "state",
+                              "decidedAt"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attachments": {
       "get": {
         "operationId": "list_attachments",
@@ -45930,6 +46346,1197 @@
         }
       }
     },
+    "/api/v1/commands/claimPayment": {
+      "post": {
+        "operationId": "claimPayment",
+        "tags": [
+          "commands"
+        ],
+        "description": "Says that the signed-in player paid the group's pot an amount, by Pix or cash, optionally one of their own fees in full (settles) and with their own receipts. It is a pending claim, not money: nothing enters the ledger (caixa) and no balance moves until an organizer confirms it (confirmPaymentClaim). Anyone the group knows (organizer, member, guest); refused for a fee that is not theirs, already paid, reversed or already claimed. New ids: claimId. Changes: paymentClaims.",
+        "x-money": true,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "x-undone-by": "withdrawPaymentClaim",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "claimId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "pix",
+                          "cash"
+                        ]
+                      },
+                      "settles": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "poolId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "competitionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "attachments": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "required": [
+                      "claimId",
+                      "groupId",
+                      "amount"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/confirmPaymentClaim": {
+      "post": {
+        "operationId": "confirmPaymentClaim",
+        "tags": [
+          "commands"
+        ],
+        "description": "Confirms a player's pending payment claim: writes the one payment to the pot it describes (marking its fee paid when it names one) and closes the claim as confirmed with that entry. Organizers only. Refused when the claim is no longer pending, or the fee was paid or reversed meanwhile (refuse the claim instead). New ids: entryId. Changes: paymentClaims, ledger.",
+        "x-money": true,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "x-undone-by": "reverseEntry",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "claimId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "entryId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "claimId",
+                      "entryId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/refusePaymentClaim": {
+      "post": {
+        "operationId": "refusePaymentClaim",
+        "tags": [
+          "commands"
+        ],
+        "description": "Refuses a player's pending payment claim, optionally saying why: nothing enters the ledger (caixa) and the player sees the refusal. Organizers only; refused when the claim is no longer pending. Changes: paymentClaims.",
+        "x-money": true,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "claimId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "claimId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/withdrawPaymentClaim": {
+      "post": {
+        "operationId": "withdrawPaymentClaim",
+        "tags": [
+          "commands"
+        ],
+        "description": "Takes back a payment claim the signed-in player made, while nobody has confirmed or refused it. The claimant only. Changes: paymentClaims.",
+        "x-money": true,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "claimId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "claimId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/addCharge": {
       "post": {
         "operationId": "addCharge",
@@ -69991,7 +71598,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, bookings.",
+        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, bookings.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -70275,7 +71882,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides.",
+        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,

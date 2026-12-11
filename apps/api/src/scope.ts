@@ -30,6 +30,8 @@ export type Reader = {
   board: ReadonlySet<string>
   /** Groups whose championships they manage: they read a championship's team drafts there. */
   championships: ReadonlySet<string>
+  /** Groups whose caixa they manage: they read everyone's payment claims there. */
+  caixa: ReadonlySet<string>
   /** Everyone in one of their groups, themselves included. */
   teammates: ReadonlySet<string>
 }
@@ -40,6 +42,7 @@ export function readerOf(db: Db, actor: string): Reader {
   const roster = new Set<string>()
   const board = new Set<string>()
   const championships = new Set<string>()
+  const caixa = new Set<string>()
   let calls = false
   for (const membership of visibleRows(db, 'memberships')) {
     if (membership.playerId !== actor) continue
@@ -48,13 +51,14 @@ export function readerOf(db: Db, actor: string): Reader {
     if (can(membership.role, 'roster.edit')) roster.add(membership.groupId)
     if (can(membership.role, 'board.operate')) board.add(membership.groupId)
     if (can(membership.role, 'competition.manage')) championships.add(membership.groupId)
+    if (can(membership.role, 'ledger.edit')) caixa.add(membership.groupId)
     if (can(membership.role, 'call.manage')) calls = true
   }
   const teammates = new Set<string>([actor])
   for (const membership of db.rows('memberships')) {
     if (groups.has(membership.groupId)) teammates.add(membership.playerId)
   }
-  return { actor, groups, ties, roster, calls, board, championships, teammates }
+  return { actor, groups, ties, roster, calls, board, championships, caixa, teammates }
 }
 
 /**
@@ -194,6 +198,9 @@ const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   matches: 'group',
   matchEvents: 'group',
   ledger: 'group',
+  /* Who says they paid what is theirs and the caixa's managers' (`seesClaim`), not the group's. */
+  paymentClaims: (reader, _db, row) =>
+    fieldOf(row, 'playerId') === reader.actor || reader.caixa.has(String(fieldOf(row, 'groupId'))),
   attachments: 'group',
   media: 'group',
   mediaNotes: 'group',

@@ -46,6 +46,8 @@ export const navCards = {
   'nav.card.competitions.finished': 'Encerrados',
 
   'nav.card.ledger.owe': 'Você deve {amount}',
+  'nav.ledger.toConfirm':
+    '{count, plural, one {# pagamento a confirmar} other {# pagamentos a confirmar}}',
   'nav.card.ledger.oweHint': 'Acerte para o caixa fechar as contas.',
   'nav.card.ledger.pay': 'Pagar agora',
   'nav.card.ledger.owed': 'O grupo te deve {amount}',

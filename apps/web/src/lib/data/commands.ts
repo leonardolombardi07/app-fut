@@ -16,6 +16,7 @@ import {
   inviteCodeFrom,
   inviteCodeSpares,
   LedgerEntryId,
+  PaymentClaimId,
   MatchId,
   MembershipId,
   OpenCallId,
@@ -798,6 +799,53 @@ export function registerPayment(
     ...extras(input),
     entryId: LedgerEntryId.parse(newId()),
   })
+}
+
+/**
+ * The viewer says they paid the pot: a claim for an organizer to confirm, not
+ * money. Nothing in the caixa moves until then. Confirmed first.
+ */
+export function claimPayment(
+  input: {
+    groupId: string
+    amount: number
+    method?: PaymentMethod
+    settles?: string
+    poolId?: string
+    sessionId?: string
+    competitionId?: string
+  } & EntryExtras,
+): Promise<boolean> {
+  return send('claimPayment', {
+    groupId: input.groupId,
+    amount: input.amount,
+    ...(input.method === undefined ? {} : { method: input.method }),
+    ...(input.settles === undefined ? {} : { settles: input.settles }),
+    ...(input.poolId === undefined ? {} : { poolId: input.poolId }),
+    ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+    ...(input.competitionId === undefined ? {} : { competitionId: input.competitionId }),
+    ...extras(input),
+    claimId: PaymentClaimId.parse(newId()),
+  })
+}
+
+/** The money arrived: the claim becomes its payment in the caixa. */
+export function confirmPaymentClaim(input: { claimId: string }): Promise<boolean> {
+  return send('confirmPaymentClaim', {
+    claimId: input.claimId,
+    entryId: LedgerEntryId.parse(newId()),
+  })
+}
+
+/** The money did not arrive: the payer sees why, and nothing reaches the caixa. */
+export function refusePaymentClaim(input: { claimId: string; reason?: string }): Promise<boolean> {
+  const reason = input.reason?.trim()
+  return send('refusePaymentClaim', { claimId: input.claimId, ...(reason ? { reason } : {}) })
+}
+
+/** The payer takes back what they said, before anyone decided. */
+export function withdrawPaymentClaim(input: { claimId: string }): Promise<boolean> {
+  return send('withdrawPaymentClaim', { claimId: input.claimId })
 }
 
 export function addCharge(

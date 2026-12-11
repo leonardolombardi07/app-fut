@@ -792,11 +792,18 @@ The caixa is track-only, after Splitwise's model: what was spent, who paid it, w
 - An expense's split is sent as typed (`equal`, `amounts`, `units`) and **resolved by the server** with `resolveSplit` (the form previews with it). Shares are centavos and always add up; leftover centavos go to the parties listed first.
 - **Editing an expense or a payment** appends a new one with `replacesId`; the replaced one stops counting. Editing a version already replaced or reversed is refused. A payment that marks a fee paid (`settles`) is not edited: the fee is unmarked (its payment reversed).
 - An entry may carry a note and up to six attachments, and name its session or championship. A **rateio** (`Pool`) is a name and its members: its expenses and payments involve only them and the pot (checked by the server).
-- **Paid or not, no method assumed**: marking a fee paid is a payment from the player to the pot naming the charge; `paidCharges` projects which are paid.
+- **Paid or not, no method assumed**: marking a fee paid is a payment from the player to the pot naming the charge; `paidCharges` projects which are paid. A player saying they paid it is a claim, not this payment, until an organizer confirms it (below).
 - Monthly fees are keyed by calendar month, so charging a month twice is harmless (`chargeMonthly`); drop-in fees and the court split charge those present (`presentAt`: confirmed within the capacity, not marked absent), never the waiting list.
 - **A pelada's court price** (`Session.courtCost`, `setSessionCourtCost`) is not money until the day: a planned line outside every total. `finishSession` records it as the court split unless one already stands, nobody was present, or the actor may not edit the caixa. Once it stands, a different amount is a reversal in the caixa.
 - Projections, nothing stored: `positions`, `balances`, `potCash`, `summarize`, `chargedPeriods`, `pairwiseDebts`, `settlePlan` (fewest payments).
 - Money is confirmed first, never optimistic.
+
+### Paid, said and confirmed
+
+- **The caixa holds only money someone who manages it saw arrive.** A player who paid the pot says so ("Paguei"); that is a payment claim (`paymentClaims`, `payment-claim.ts`), a record of its own and never a ledger entry. Only an organizer confirms or refuses it; confirming writes the one payment an organizer would have recorded by hand, run through the same checks at that moment, and the claim names that entry. The ledger keeps its shape and stays append-only. This is permanent and the same for Pix and cash, not a stand-in for a missing provider.
+- **A claim moves once**: pending, then confirmed or refused by an organizer, or withdrawn by its payer, keeping who decided and when (a refusal may say why, for the payer). While pending, refused or withdrawn it moves no balance; the payer's balance stays as it is and the claim is shown beside it. A fee may carry one pending claim at a time; a refused fee may be claimed again.
+- **Who**: anyone in the group (a guest too) claims for themself, to the pot only; a claim is read by its payer and by whoever manages the caixa, never by the rest of the group. Organizers learn of one inside the app: the caixa's block of claims and a count on the caixa in the navigation. Nothing is sent outside the app.
+- **A provider confirms the same record.** Identity verification and automatic Pix confirmation stay out of production until each has a real provider; until then the real API refuses a payer's own word recorded as money (`simulated`). When a Pix provider exists, its confirmation moves the same pending claim to confirmed and writes the same payment; only who decided changes.
 
 ### Who may do and see what
 
