@@ -80,10 +80,23 @@ Rejected: full event sourcing for every aggregate; plain CRUD with an audit tabl
 
 ## 6. Identity and authentication
 
+**Decided by the owner on 2026-12-10, not built** (the design: [design/person-player.md](design/person-player.md); until it ships, the rest of this section is what is true now):
+
+- **A Person is who someone is**: the same in every group, made by the person when they sign up and edited only by them. Only someone with an account has one. It holds who they are, how they say they play, how to reach them and their code; nothing any group said about them.
+- **A Player is how one group sees and records someone**: made by the group, edited only by the group, belonging to that group for good. It absorbs the membership and is the anchor of the group's history, so it is never deleted: it is a member (with a role), a visitor (named in the group's rows without being a member, such as a hired keeper) or someone who left. Everything the group thinks of someone is the Player's.
+- **A Player may be linked to a Person**, at most one Player per group and Person. Linking and unlinking change only the link: no history, money or opinion moves and no id changes. A link takes both sides (the group offers, the person accepts, having seen what comes with it); either side alone may end it; every change is logged and the person told.
+- **A trait may exist at both levels**: the Person's value is the default and the Player's applies inside that group (position is one; how someone plays and what the group calls them are of this kind). Who someone is (names, face, birth, body, contact) is the Person's alone while linked; an unlinked Player holds the group's own record of it, and every Player keeps a name of its own, so an unlink never leaves it blank. One reader gives the shown value.
+- **A group's assessments never rise to the Person**: attributes, playstyles, reviews, ratings, ties and money stay with the Player and never leave the group. Facts and statements made for the network (days played, show-up, vouches) rise only as counts.
+- **On linking, what the group knew may complete the Person's empty fields** if the person ticks them; after that the Person rules them.
+- **Inside a group's rows a person is named by their Player there; outside any group, by their Person.** The actor is the Person, acting in a group through its Player there. Cross-group reads (the career, the network card, Descobrir, the person code, search, a hired keeper) go by the Person and its links, and follow the current link, never a past one.
+- **This replaces merging two profiles.** A guest record becomes linked instead of merged; two Players of one person in one group are prevented at the doors and never merged.
+
+What is true now:
+
 - **`Player` is separate from the account.** A `Player` is the person in the game and may have no account (`Player.account` is `guest` until someone claims it). Claiming links them (`claimProfile`). Admin-added guests and link-in guests are the same thing.
 - **Tiered first click on an invite link.** By default name only: `joinByInvite` makes a guest `Player`. A signed-in account (email link or Google) only when something needs it: the context's entry policy, claiming on another device, money, admin rights.
 - **Entry policy and invite are separate records.** A policy (`EntryRule`, a rule tree in `trust.ts`, evaluated by `evaluateEntry`) is set per context; each invite link carries its own requirements (nothing, phone or identity) and bypasses the policy. The policy binds by standing (`ruleForStanding`): trust rules apply to guests and outsiders; regular members answer only to the debt rule; admins are never gated. An admin confirming someone the policy would refuse is an override, appended to `overrides`.
-- **Merging two profiles of one person** is required but **not built**. It must not rewrite match or ledger rows: a merged id resolves to its canonical player at read time. Design open.
+- **Merging two profiles of one person** is not built, and is replaced by linking (the decision above).
 - **Auth: Better Auth, self-hosted inside the API**, tables in our Postgres. It only proves who signed in; guests, minors and guardian links are domain logic. The ways in are a link by email and Google, extensible to any OpenID Connect provider; there is no phone code. An account meets a `Player` by a claim link or by making one, never by matching an email (`docs/backend.md`, package 6).
 
 Rejected: OTP before confirming; Neon Auth (phone OTP signs in existing users only, beta); Clerk, WorkOS, Auth0.
@@ -98,7 +111,7 @@ Rejected: OTP before confirming; Neon Auth (phone OTP signs in existing users on
 - Someone removed and found again starts a fresh membership; `restoreMember` puts back a removal as it was. A removal keeps the day it happened (`leftAt` on the archived row); putting it back drops that day.
 - **Known gaps**: (1) `nickname` and `position` sit on `Player`, so one group's organizer renames or repositions a person for every group (`updateMember` writes them); a per-group display name is a change of its own. (2) Organizers may edit a person's details even after they have an account (`mayEditPlayer`); this should narrow to unclaimed profiles. (3) `joinByInvite` always creates a new `Player`, even for someone signed in. (4) Merging is not built.
 
-Rejected: a `Player` per group linked to an account (every cross-group read needs the link, and merging becomes the normal case); adding an account holder without asking; searching everyone by name; finding people by phone number (confirms an account to a stranger); a pending status on `Membership` (every reader would have to skip it).
+Rejected: one global `Player` per person with per-group corrections patched on (each group's view of someone would keep leaking onto the one row; replaced by the decision above, which reverses the earlier rejection of a `Player` per group linked to an account: the cross-group reads are few, named and served by the API, and linking replaces merging); adding an account holder without asking; searching everyone by name; finding people by phone number (confirms an account to a stranger); a pending status on `Membership` (every reader would have to skip it).
 
 ## 7. Authorization
 
