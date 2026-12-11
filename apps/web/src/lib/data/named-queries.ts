@@ -73,6 +73,14 @@ const answeredFrom = {
    * `sessions`; a correction to an old day arrives within the half minute.
    */
   groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  /*
+   * The same for the statistics: a pelada joins them when it is finished
+   * (`sessions`). Not `matches`: on a pelada night they change with every
+   * game, and the answer is the group's whole history. A championship game
+   * that ends, or a correction to an old day, shows once the answer is half a
+   * minute old and the screen is shown again or the window comes back.
+   */
+  groupStats: ['sessions', 'competitions'],
   /* Each group's face, the reader's role and open days, and their balance there. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
   venueAgenda: [

@@ -139,7 +139,7 @@ function SessionPlayers({
             routing={routing}
             tab={tab}
             items={items}
-            data={{ stats, input, range: undefined, oneDay: true }}
+            data={{ stats, days: { kind: 'input', input }, range: undefined, oneDay: true }}
             label={label}
             blank={
               played ? undefined : (

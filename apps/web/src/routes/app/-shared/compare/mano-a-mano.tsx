@@ -129,7 +129,7 @@ export function ManoAMano({
   const contenders = useContenders(groupId, insights, sessionId)
   const seesTies = can('ties.view')
   const bonds = useBonds(groupId, insights, seesTies)
-  const { stats } = useStats(groupId, insights, allTime, allSources)
+  const { stats } = useStats(groupId, allTime, allSources)
   const minGames = useMemo(() => gamesRange(automaticGames, stats).min, [stats])
   const periodLabel = intl.formatMessage({ id: 'stats.period.all' })
   /* Shared from here, it leads to the statistics' tab, which anyone who played can open. */
