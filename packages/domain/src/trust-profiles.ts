@@ -30,6 +30,20 @@ export type GroupTrustInput = {
 }
 
 /** One profile per player asked, in the order asked; `players` are those the group holds, shown. */
+/**
+ * The days a group's trust profiles count: its finished ones. The answer
+ * names them, so a device counts the rest itself, never a day twice or none
+ * while an older answer is still on screen.
+ */
+export function trustDaysOf(
+  groupId: string,
+  sessions: readonly Pick<Session, 'id' | 'groupId' | 'status'>[],
+): SessionId[] {
+  return sessions.flatMap((session) =>
+    session.groupId === groupId && session.status === 'finished' ? [session.id] : [],
+  )
+}
+
 export function groupTrustOf(
   groupId: string,
   players: readonly Pick<Player, 'id' | 'account'>[],
@@ -37,11 +51,7 @@ export function groupTrustOf(
   /** Whether the caixa shows the viewer this player's balance. */
   seesBalance: (playerId: PlayerId) => boolean,
 ): TrustProfileView[] {
-  const finished = new Set<SessionId>(
-    input.sessions.flatMap((session) =>
-      session.groupId === groupId && session.status === 'finished' ? [session.id] : [],
-    ),
-  )
+  const finished = new Set<SessionId>(trustDaysOf(groupId, input.sessions))
   const matches = input.matches.filter(
     (match) =>
       match.status === 'finished' &&
