@@ -1,7 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import { useState, type ReactNode, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
+import { firstField } from '@/lib/first-field'
 import { FieldHelp } from './field'
 import { IconButton } from './icon-button'
 import { useOpenChangeComplete } from './sheet'
@@ -40,7 +41,7 @@ type DrawerProps = {
   children: ReactNode
   /** Pinned below the scrolling body. */
   footer?: ReactNode
-  /** When it is not the first control (the close button). */
+  /** Where focus lands on opening, when not the body's first field (`firstField`), else the close button. */
   initialFocus?: RefObject<HTMLElement | null>
   testId?: string
 }
@@ -59,6 +60,7 @@ export function Drawer({
   testId,
 }: DrawerProps) {
   const onOpenChangeComplete = useOpenChangeComplete()
+  const body = useRef<HTMLDivElement>(null)
   return (
     <Dialog.Root
       open={open}
@@ -69,7 +71,11 @@ export function Drawer({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-action opacity-40 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           data-testid={testId}
-          {...(initialFocus === undefined ? {} : { initialFocus })}
+          initialFocus={
+            initialFocus ??
+            ((openedBy) =>
+              firstField(body.current, openedBy, { readFirst: description !== undefined }) ?? true)
+          }
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 flex h-dvh w-full flex-col bg-surface text-text transition-transform',
             'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
@@ -107,7 +113,10 @@ export function Drawer({
             </IconButton>
           </div>
           <ToastAnchor />
-          <div className="scroll-even flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
+          <div
+            ref={body}
+            className="scroll-even flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5"
+          >
             {children}
           </div>
           {footer === undefined ? null : (

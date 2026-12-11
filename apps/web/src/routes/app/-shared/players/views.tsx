@@ -3,6 +3,7 @@ import { List, Table2, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { Segmented } from '@/components/ui/segmented'
+import { useSideDock } from '@/lib/side-dock'
 import { HeaderAction } from '../screen'
 import { type ListView, type View } from './search'
 
@@ -33,19 +34,25 @@ export function useView(
   container: RefObject<HTMLElement | null>,
 ): ListView | undefined {
   const [measured, setMeasured] = useState<ListView>()
+  const dock = useSideDock()
   useLayoutEffect(() => {
     const element = container.current
     if (asked !== undefined || element === null) return
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
     const observer = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
-      setMeasured(entry.contentRect.width >= wideRem * rem ? 'tabela' : 'lista')
+      /* A docked side panel takes its room from here: counted in, opening one never flips the view. */
+      const docked = [...(dock?.children ?? [])].reduce(
+        (sum, panel) => sum + (panel instanceof HTMLElement ? panel.offsetWidth : 0),
+        0,
+      )
+      setMeasured(entry.contentRect.width + docked >= wideRem * rem ? 'tabela' : 'lista')
     })
     observer.observe(element)
     return () => {
       observer.disconnect()
     }
-  }, [asked, container])
+  }, [asked, container, dock])
   return asked ?? measured
 }
 

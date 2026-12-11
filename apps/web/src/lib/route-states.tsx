@@ -1,5 +1,5 @@
-import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { Link, useCanGoBack, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
+import { useEffect, type MouseEvent } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { reportCaught } from '@/lib/telemetry'
@@ -48,9 +48,42 @@ export function RouteNotFound() {
       <p className="text-text-muted">
         <FormattedMessage id="common.notFound.description" />
       </p>
-      <Link to="/" className={buttonClass()}>
+      <NotFoundActions home="/" />
+    </main>
+  )
+}
+
+/**
+ * The two ways out of anything that is not there or not yours to see: the
+ * start, and back where the person came from. Back falls to the start when
+ * this was the first page opened.
+ */
+export function NotFoundActions({ home }: { home: '/' | '/app' }) {
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
+
+  function onBack(event: MouseEvent<HTMLAnchorElement>) {
+    /* A modified click means a new tab or window: let the link do that. */
+    const plain =
+      event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+    if (!plain || !canGoBack) return
+    event.preventDefault()
+    router.history.back()
+  }
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row">
+      <Link to={home} className={buttonClass()} data-testid="not-found-home">
         <FormattedMessage id="common.notFound.action" />
       </Link>
-    </main>
+      <Link
+        to={home}
+        onClick={onBack}
+        className={buttonClass({ variant: 'secondary' })}
+        data-testid="not-found-back"
+      >
+        <FormattedMessage id="common.back" />
+      </Link>
+    </div>
   )
 }

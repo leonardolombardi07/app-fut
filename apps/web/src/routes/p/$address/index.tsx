@@ -1,12 +1,12 @@
-import { Link, Navigate, createFileRoute, redirect } from '@tanstack/react-router'
+import { Navigate, createFileRoute, redirect } from '@tanstack/react-router'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { DataGate, useMembershipsOf, useSessionAt, useViewer } from '@/lib/data'
 import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 import { pageHead } from '@/lib/head'
 import { messageText } from '@/lib/messages'
+import { NotFoundActions } from '@/lib/route-states'
 import { dot } from '@/lib/punctuation'
 
 /*
@@ -112,11 +112,7 @@ function NotYours() {
       <EmptyState
         title={intl.formatMessage({ id: 'session.address.missing' })}
         description={intl.formatMessage({ id: 'session.address.missing.hint' })}
-        action={
-          <Link to="/app" className={buttonClass({ size: 'court' })} data-testid="address-open-app">
-            {intl.formatMessage({ id: 'session.address.openApp' })}
-          </Link>
-        }
+        action={<NotFoundActions home="/app" />}
       />
     </main>
   )

@@ -20,6 +20,7 @@ import {
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
+import { NotFoundActions } from '@/lib/route-states'
 
 /* No account. Outsiders see this session only: no profiles, no group history, no ledger. */
 export const Route = createFileRoute('/i/$inviteId/')({
@@ -100,6 +101,7 @@ function Closed({ title, description }: { title: string; description?: string })
     <Frame>
       <h1 className="font-display text-5xl leading-none uppercase">{title}</h1>
       {description === undefined ? null : <p className="text-lg text-text-muted">{description}</p>}
+      <NotFoundActions home="/" />
     </Frame>
   )
 }

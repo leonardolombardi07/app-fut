@@ -9,7 +9,9 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
+import { useSideDock } from '@/lib/side-dock'
 import { Button } from './button'
 import { IconButton } from './icon-button'
 import { Sheet } from './sheet'
@@ -63,6 +65,15 @@ type SidePanelProps = {
   footer?: ReactNode
   testId?: string
   fill?: 'viewport' | 'parent'
+}
+
+/** What the column shares the room with: the scrolling column beside the dock, or its parent. */
+function roomOf(panel: HTMLElement, dock: HTMLElement | null): number {
+  if (dock !== null && panel.parentElement === dock) {
+    const list = dock.previousElementSibling
+    return (list instanceof HTMLElement ? list.offsetWidth : 0) + panel.offsetWidth
+  }
+  return panel.parentElement?.clientWidth ?? Number.POSITIVE_INFINITY
 }
 
 /** A screen asks so that gathering several things to compare does not open a sheet at every tap. */
@@ -135,6 +146,9 @@ function Column({
   fill = 'viewport',
 }: SidePanelProps) {
   const panel = useRef<HTMLElement>(null)
+  const dock = useSideDock()
+  /* Docked only where it fills the window; inside a box of its own it stays there. */
+  const docked = fill === 'viewport' ? dock : null
   const heading = useRef<HTMLHeadingElement>(null)
   const [width, setWidth] = useState(storedWidth)
   /* The room the panel shares with the list: its parent, which a side rail may already narrow. */
@@ -144,17 +158,21 @@ function Column({
   const shown = Math.min(Math.max(width, least), max)
 
   useLayoutEffect(() => {
-    const parent = panel.current?.parentElement
-    if (!open || !parent) return
+    const element = panel.current
+    const parent = element?.parentElement
+    if (!open || !element || !parent) return
+    /* Docked, the dock has no box of its own: the scrolling column beside it changes instead. */
+    const watched = parent === docked ? parent.previousElementSibling : parent
+    if (watched === null) return
     const observer = new ResizeObserver(() => {
-      setRoom(parent.clientWidth)
+      setRoom(roomOf(element, docked))
     })
-    observer.observe(parent)
-    setRoom(parent.clientWidth)
+    observer.observe(watched)
+    setRoom(roomOf(element, docked))
     return function stop() {
       observer.disconnect()
     }
-  }, [open])
+  }, [open, docked])
 
   /* The width follows the pointer, so it cannot be a class: it is set on the element. */
   useLayoutEffect(() => {
@@ -213,7 +231,7 @@ function Column({
   }
 
   if (!open) return null
-  return (
+  const column = (
     <aside
       ref={panel}
       aria-labelledby="side-panel-title"
@@ -285,7 +303,8 @@ function Column({
             <X aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="scroll-thin @container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {/* Positioned, so what is absolutely placed inside (screen-reader text) scrolls with it instead of the page. */}
+        <div className="scroll-thin @container relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {children}
         </div>
         {footer === undefined ? null : (
@@ -294,4 +313,5 @@ function Column({
       </div>
     </aside>
   )
+  return docked === null ? column : createPortal(column, docked)
 }
