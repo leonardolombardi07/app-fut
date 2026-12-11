@@ -146,7 +146,6 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 ### Not built (product)
 
 - Person and Player (C24.14 to C24.16): designed in [design/person-player.md](design/person-player.md); it replaces merging two profiles and the per-group display name.
-- Closing a pelada's best-of poll (no command), so new days never crown anyone.
 - Two matches at once in one session; reordering matches entered afterwards.
 - Moments feed no statistic (saves per keeper, chances missed).
 - Caixa: an opening balance; a payee outside the group named on an expense; recurring expenses on a schedule; comments on an entry; refunds (wait on the provider); monthly charges and reminders are buttons, not schedules.

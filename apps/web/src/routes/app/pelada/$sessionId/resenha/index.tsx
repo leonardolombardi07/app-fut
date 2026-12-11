@@ -4,6 +4,8 @@ import {
   displayName,
   fominhas,
   leadersBy,
+  pollClosesAt,
+  pollOverdue,
   statOutcomeOf,
   sameLeaders,
   sideStart,
@@ -14,26 +16,30 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { Check } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { Check, Lock } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FieldHelp } from '@/components/ui/field'
 import {
   castVote,
+  closePoll,
   submitBallot,
   useGroup,
   usePlayers,
   usePolls,
   useAttendances,
   useSession,
+  useNow,
   useStanding,
   useViewer,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
+import { ConfirmDelete } from '../../../-shared/confirm-delete'
 import { NotFound } from '../../../-shared/not-found'
 import { DayTableCard } from '../-shared/day-table'
 import { SessionHub } from '../-shared/session-hub'
@@ -110,10 +116,16 @@ function Opener({
 
 function PollCard({
   poll,
+  open,
+  until,
   candidates,
   viewerId,
 }: {
   poll: Extract<Poll, { kind: 'bestGoal' }>
+  /** Taking votes: open, and its deadline not reached. */
+  open: boolean
+  /** When it closes by itself, written out. */
+  until: string
   candidates: readonly PlayerId[]
   viewerId: PlayerId
 }) {
@@ -131,8 +143,8 @@ function PollCard({
         <FormattedMessage id="recap.poll.bestGoal" />
       </h2>
       <p className="mt-1 text-sm text-on-stage-muted">
-        {poll.status === 'open' ? (
-          <FormattedMessage id="recap.poll.hint" />
+        {open ? (
+          <FormattedMessage id="recap.poll.hintUntil" values={{ date: until }} />
         ) : (
           <FormattedMessage id="recap.poll.closed" />
         )}
@@ -153,7 +165,7 @@ function PollCard({
             >
               <button
                 type="button"
-                disabled={poll.status !== 'open'}
+                disabled={!open}
                 aria-pressed={voted}
                 data-testid={`vote-${playerId}`}
                 onClick={() => {
@@ -206,6 +218,8 @@ function Recap({ session }: { session: Session }) {
   const players = usePlayers()
   const polls = usePolls(sessionId)
   const { can, standing } = useStanding(groupId, viewer.playerId)
+  const now = useNow()
+  const [closing, setClosing] = useState(false)
   const { matches, eventsByMatch, day, leaders, numbers, table } = useSessionPlay(sessionId)
   const attendances = useAttendances(sessionId)
   const attendees = useMemo(
@@ -295,6 +309,38 @@ function Recap({ session }: { session: Session }) {
   const best = polls.find((row) => row.kind === 'bestPlayer')
   const bestGoal = polls.find((row) => row.kind === 'bestGoal')
   const mayVote = standing === 'admin' || summary.candidates.includes(viewer.playerId)
+  /* Past its deadline a poll takes no votes, even before the server writes the close. */
+  const overdue = pollOverdue(session, now)
+  const bestOpen = best?.status !== 'closed' && !overdue
+  const goalOpen = bestGoal?.status === 'open' && !overdue
+  const until = intl.formatDate(pollClosesAt(session), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const stillOpen = overdue ? [] : polls.filter((row) => row.status === 'open')
+  const closeAction =
+    can('session.manage') && stillOpen.length > 0 ? (
+      <div className="mt-3 flex items-center justify-center gap-1">
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stage-line px-4 text-sm font-semibold text-on-stage hover:border-volt focus-visible:outline-2 focus-visible:outline-volt"
+          data-testid="recap-vote-close"
+          onClick={() => {
+            setClosing(true)
+          }}
+        >
+          <Lock aria-hidden="true" className="size-4" />
+          <FormattedMessage id="recap.vote.close" />
+        </button>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'recap.vote.close' })}
+          help={intl.formatMessage({ id: 'recap.vote.close.help' })}
+        />
+      </div>
+    ) : undefined
 
   return (
     <SessionHub session={session} tab="recap">
@@ -455,16 +501,25 @@ function Recap({ session }: { session: Session }) {
               title: <FormattedMessage id="recap.best.title" />,
               ballot: intl.formatMessage({ id: 'ballot.title' }),
               cannot: <FormattedMessage id="recap.best.cannot" />,
+              open: <FormattedMessage id="recap.best.openUntil" values={{ date: until }} />,
             }}
             onSubmit={(ranking) => submitBallot({ sessionId, ranking })}
             poll={best?.kind === 'bestPlayer' ? best : undefined}
+            closed={!bestOpen}
+            {...(closeAction === undefined ? {} : { action: closeAction })}
             candidates={summary.candidates}
             players={players}
             viewerId={viewer.playerId}
             mayVote={mayVote}
           />
           {bestGoal?.kind === 'bestGoal' ? (
-            <PollCard poll={bestGoal} candidates={summary.candidates} viewerId={viewer.playerId} />
+            <PollCard
+              poll={bestGoal}
+              open={goalOpen}
+              until={until}
+              candidates={summary.candidates}
+              viewerId={viewer.playerId}
+            />
           ) : null}
 
           <Claims
@@ -477,6 +532,21 @@ function Recap({ session }: { session: Session }) {
           />
         </div>
       </div>
+      <ConfirmDelete
+        open={closing}
+        onOpenChange={setClosing}
+        title={intl.formatMessage({ id: 'recap.vote.close.title' })}
+        description={intl.formatMessage({ id: 'recap.vote.close.description' })}
+        confirm={intl.formatMessage({ id: 'recap.vote.close' })}
+        testId="recap-vote-close-dialog"
+        onConfirm={async () => {
+          /* Each of the day's open polls, one after the other: the first refusal is reported and stops. */
+          for (const poll of stillOpen) {
+            if (!(await closePoll({ pollId: poll.id }))) return false
+          }
+          return true
+        }}
+      />
     </SessionHub>
   )
 }
