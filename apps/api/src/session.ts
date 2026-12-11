@@ -7,7 +7,8 @@ import { note } from './context'
  * HTTP-only cookie whose token is looked up in `auth_session` on every
  * request, so a session that was ended (`/sair`, or from another device)
  * stops working at once, on every instance. Nothing is remembered between
- * requests for that reason.
+ * requests for that reason, but for the change feed's poll, which carries no
+ * rows (`feedActorOf`).
  *
  * `actorOf` is the one seam the rest of the server asks: the account's Person
  * once it has one (docs/design/person-player.md, from P2), else its player
@@ -70,6 +71,47 @@ function idOrNull(value: unknown): string | null {
 /** Who a request acts as, from its headers (`accountOf`): a Person's or a player's id. */
 export async function actorOf(request: Request): Promise<string | null> {
   return (await accountOf(request))?.actor ?? null
+}
+
+/**
+ * How long the change feed may go on trusting a session it looked up. The
+ * feed is asked every second and a half by every open page, and it answers
+ * only the names of resources that changed, never rows: a session ended
+ * meanwhile goes on hearing names for this long at most, while every other
+ * request looks the session up again (`actorOf`).
+ */
+const feedSessionFor = 30_000
+/** Sessions kept per instance; past it the oldest goes first. */
+const feedSessionsKept = 2_000
+const feedSessions = new Map<string, { actor: string | null; until: number }>()
+
+/** The cookies' digest: the token itself is never kept in memory as a key. */
+async function cookieKey(cookie: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cookie))
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * `actorOf` for the change feed's poll (data-loading.md section 7, "a cached
+ * session lookup"): the same answer, remembered for `feedSessionFor` per
+ * cookie on this instance, so a page left open does not read `auth_session`
+ * forty times a minute.
+ */
+export async function feedActorOf(request: Request): Promise<string | null> {
+  const cookie = request.headers.get('cookie')
+  if (cookie === null || cookie === '') return await actorOf(request)
+  const key = await cookieKey(cookie)
+  const now = Date.now()
+  const known = feedSessions.get(key)
+  if (known !== undefined && known.until > now) return known.actor
+  const actor = await actorOf(request)
+  feedSessions.delete(key)
+  if (feedSessions.size >= feedSessionsKept) {
+    const oldest = feedSessions.keys().next()
+    if (oldest.done !== true) feedSessions.delete(oldest.value)
+  }
+  feedSessions.set(key, { actor, until: now + feedSessionFor })
+  return actor
 }
 
 const oneYear = 60 * 60 * 24 * 365

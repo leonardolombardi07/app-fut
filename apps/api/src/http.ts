@@ -6,6 +6,8 @@ import {
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
+  historyFilterOf,
+  isHistoryResource,
   isPublicResource,
   publicRows,
   type ApiErrorCode,
@@ -20,7 +22,7 @@ import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
 import { observe } from './observe'
-import { callerOf } from './channel'
+import { callerOf, feedCallerOf } from './channel'
 import { FileStoreFailed, s3Place } from './s3'
 import { NotConfigured, database } from './sql'
 import {
@@ -149,7 +151,9 @@ async function answer(request: Request): Promise<Response> {
     .replace(/^\/api\/v1\//, '')
     .split('/')
     .map(decodeURIComponent)
-  const { actor, channel } = await callerOf(request)
+  /* The poll asks every second and a half: its session lookup is remembered a while. */
+  const polling = first === 'changes' && second === undefined && request.method === 'GET'
+  const { actor, channel } = polling ? await feedCallerOf(request) : await callerOf(request)
   const origin = request.headers.get(clientHeader)
   /* Only someone without a session is a visitor: a signed-in player reads as themself. */
   const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
@@ -311,6 +315,9 @@ async function historyPage(url: URL, resource: string, actor: string): Promise<R
   const subject = url.searchParams.get('subject') ?? ''
   const limit = Number(url.searchParams.get('limit') ?? '50')
   if (!Number.isSafeInteger(limit)) return refusal(400, 'invalid', 'limit is not a number')
+  /* A filter this history does not take is refused: never a page that only looks filtered. */
+  const filter = isHistoryResource(resource) ? historyFilterOf(resource, url.searchParams) : {}
+  if (filter === undefined) return refusal(400, 'invalid', 'Not a filter this history takes')
   const { readHistoryPage } = await import('./subjects')
   const page = await readHistoryPage(
     resource,
@@ -318,6 +325,7 @@ async function historyPage(url: URL, resource: string, actor: string): Promise<R
     url.searchParams.get('before'),
     limit,
     actor,
+    filter,
   )
   if (page.status !== 200) {
     return page.status === 400

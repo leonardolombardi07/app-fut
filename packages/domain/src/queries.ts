@@ -782,7 +782,7 @@ export const queries = {
 
   invite: query({
     description:
-      "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state alone. For someone signed in, by invite id.",
+      "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
     input: z.object({
       inviteId: InviteId,
       /**
@@ -794,8 +794,16 @@ export const queries = {
     output: z.discriminatedUnion('state', [
       /** No invite has this id. */
       z.object({ state: z.literal('missing') }),
-      z.object({ state: z.literal('expired') }),
-      z.object({ state: z.literal('exhausted') }),
+      z.object({
+        state: z.literal('expired'),
+        /** The pelada the link led to, only to someone who takes part in it: read it there. */
+        sessionId: SessionId.optional(),
+      }),
+      z.object({
+        state: z.literal('exhausted'),
+        /** As for `expired`. */
+        sessionId: SessionId.optional(),
+      }),
       z.object({
         state: z.literal('open'),
         groupId: GroupId,
@@ -813,8 +821,23 @@ export const queries = {
             confirmed: z.number().int(),
             /** How many wait for a place: a count. */
             waitlisted: z.number().int(),
-            /** Display names only, no ids: the adults among the confirmed. */
+            /** Display names only, no ids, in roster order: the previous release's form of `goingCards`. */
             going: z.array(z.string()),
+            /**
+             * Who is going, in roster order, each as the minimal card (read
+             * rule 4): names and the shown photo, no id, so nothing links to a
+             * profile. Absent from an API before C24.3.
+             */
+            goingCards: z
+              .array(
+                z.object({
+                  firstName: PersonName,
+                  lastName: PersonName.optional(),
+                  nickname: z.string().optional(),
+                  photo: PhotoId.optional(),
+                }),
+              )
+              .optional(),
             /**
              * The place of the player asked about, with no name. Absent when
              * they are not someone who joined through an invite of this

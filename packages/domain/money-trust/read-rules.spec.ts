@@ -13,6 +13,7 @@ import {
   readerFrom,
   readsCall,
   readsNetworkCard,
+  readsCardPhoto,
   seesRow,
   sessionAsRead,
   type MemberFact,
@@ -246,6 +247,17 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
     expect(
       seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno')),
     ).toBe(true)
+  })
+
+  /* A named query hands out cards (the invite's who is going): their faces are fetched one at a time. */
+  it('lets one card face be fetched by its id, and no other photo of the same person', () => {
+    function shownPhotoOf(playerId: string) {
+      return playerId === 'bruno' ? 'photo-bruno' : undefined
+    }
+    expect(readsCardPhoto({ id: 'photo-bruno', playerId: 'bruno' }, shownPhotoOf)).toBe(true)
+    expect(readsCardPhoto({ id: 'photo-old', playerId: 'bruno' }, shownPhotoOf)).toBe(false)
+    expect(readsCardPhoto({ id: 'photo-carlos', playerId: 'carlos' }, shownPhotoOf)).toBe(false)
+    expect(readsCardPhoto({ id: 'photo-bruno' }, shownPhotoOf)).toBe(false)
   })
 })
 

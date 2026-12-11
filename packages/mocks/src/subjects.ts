@@ -1,5 +1,6 @@
 import {
   HistoryCursor,
+  historyRowMatches,
   can,
   historyOrder,
   historyPageLimit,
@@ -18,6 +19,7 @@ import {
   subjectContent,
   subjectKey,
   subjectOf,
+  type HistoryFilter,
   type HistoryResource,
   type Instant,
   type MemberFact,
@@ -416,13 +418,15 @@ export type SubjectSource = {
   /**
    * Up to `limit` rows of a group's history, newest first on `historyOrder`
    * then key (both compared as plain code points, a missing date as empty),
-   * only those before `before`; deleted and hidden rows left out.
+   * only those before `before` and those `filter` asks for
+   * (`historyRowMatches`); deleted and hidden rows left out.
    */
   history: (
     resource: HistoryResource,
     group: string,
     before: HistoryCursor | undefined,
     limit: number,
+    filter: HistoryFilter,
   ) => Promise<unknown[]>
 }
 
@@ -672,6 +676,9 @@ function safeJson(value: string): unknown {
  * (section 4, "A page of history"): newest first, cut as the history
  * subject is. A cut that leaves a read short reads on, so a page is full
  * unless the history ends, and the cursor is always a row the reader got.
+ * `filter` narrows it (`player=`, `session=` and the rest, `historyFilterOf`):
+ * a filter the resource does not take is refused as invalid by the caller,
+ * so it arrives here already checked.
  */
 export async function answerHistoryPage(
   source: SubjectSource,
@@ -680,6 +687,7 @@ export async function answerHistoryPage(
   subject: string,
   before: string | null,
   limit: number,
+  filter: HistoryFilter = {},
 ): Promise<HistoryPageAnswer> {
   const asked = subjectOf(subject)
   if (!isHistoryResource(resource) || asked?.kind !== 'history') return { status: 400 }
@@ -697,7 +705,7 @@ export async function answerHistoryPage(
   const rows: unknown[] = []
   let from = cursor
   for (;;) {
-    const read = await source.history(resource, asked.id, from, historyScan)
+    const read = await source.history(resource, asked.id, from, historyScan, filter)
     rows.push(...(await cutRows(source, reader, opening, 'history', context, resource, read)))
     const last = read.at(-1)
     if (rows.length > size || read.length < historyScan || last === undefined) break
@@ -963,10 +971,12 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
           .some((row) => row.sessionId === sessionId && selves.has(row.playerId)),
       ),
     directorySince: (since) => Promise.resolve(log.directorySince(since)),
-    history(resource, group, before, limit) {
+    history(resource, group, before, limit, filter) {
       const all =
         mockRows(db, hidden, subjectKey('history', group), 'history', resource).get(resource) ?? []
+      const byKey = new Map(all.map((row) => [rowKey(resource, row as never), row]))
       const keyed = all
+        .filter((row) => historyRowMatches(resource, row, filter, (id) => byKey.get(id)))
         .map((row) => ({ row, at: historyAt(resource, row), key: rowKey(resource, row as never) }))
         .filter(
           (entry) =>

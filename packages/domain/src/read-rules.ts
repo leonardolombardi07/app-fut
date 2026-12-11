@@ -372,6 +372,23 @@ export function seesRow(reader: Reader, resource: string, row: unknown, facts: R
 }
 
 /**
+ * Whether one photo file, fetched by its id, is a card's face: the photo the
+ * Player it belongs to shows (`shownPhotoOf`, the linked Person's for a linked
+ * one). Rule 4 lets anyone signed in read a card, and a named query hands out
+ * cards whose faces no list of theirs names (the invite's who is going). The
+ * photo list stays bounded by what the reader sees (`photos` above); this
+ * answers a single file only.
+ */
+export function readsCardPhoto(
+  row: unknown,
+  shownPhotoOf: (playerId: string) => string | undefined,
+): boolean {
+  const id = fieldOf(row, 'id')
+  const playerId = fieldOf(row, 'playerId')
+  return id !== undefined && playerId !== undefined && shownPhotoOf(playerId) === id
+}
+
+/**
  * Whether the reader reads a Player or Person whole: it is them (rule 2), a
  * member of a group they are in (rule 4), or a Player of their group that no
  * Person stands behind (the group's own record, rule 1). A Player of another
