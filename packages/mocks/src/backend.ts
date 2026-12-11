@@ -237,7 +237,6 @@ import {
   invitationBlock,
   joinWayOf,
   reachOf as personReach,
-  adultFromOf,
   isMinorOn,
   type PlayerCode,
   deciderOf,
@@ -1829,30 +1828,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       player.otherPositions?.includes(promoted)
         ? { otherPositions: player.otherPositions.filter((other) => other !== promoted) }
         : {}
-    /*
-     * A minor's birth date is not kept: only the day they turn 18 (`adultFrom`),
-     * from which they are an adult with nobody acting. An edit never brings
-     * that day closer: a date that makes them an adult already, or sooner than
-     * the day kept, is refused, and so is clearing a kept day (it could then be
-     * set again sooner). Only the date makes a minor an adult.
-     */
-    let sent: [string, unknown][] = Object.entries({ ...input, ...others })
-    if (input.birthDate !== undefined && isMinorOn(player, ctx.now)) {
-      const adultFrom = input.birthDate === null ? null : adultFromOf(input.birthDate)
-      const kept = player.adultFrom
-      if (
-        adultFrom === null
-          ? kept !== undefined
-          : adultFrom <= ctx.now.slice(0, 10) || (kept !== undefined && adultFrom < kept)
-      ) {
-        refuse('invalid', 'A minor becomes an adult by the date alone')
-      }
-      sent = sent.map(([key, value]) =>
-        key === 'birthDate' ? ['adultFrom', adultFrom] : [key, value],
-      )
-    }
     /* `undefined` keeps what was there, `null` clears it. */
-    const given = sent.filter(([key, value]) => key !== 'playerId' && value !== undefined)
+    const given = Object.entries({ ...input, ...others }).filter(
+      ([key, value]) => key !== 'playerId' && value !== undefined,
+    )
     const changed = new Set(given.map(([key]) => key))
     const next = Object.fromEntries([
       ...Object.entries(player).filter(([key]) => !changed.has(key)),

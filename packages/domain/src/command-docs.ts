@@ -66,7 +66,7 @@ export const commandDocs = {
   },
   updatePlayerDetails: {
     description:
-      "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor. A minor's birth date is not kept: it sets the day they turn 18, and an edit never brings that day closer (one that makes them an adult already or sooner than the day kept, or null while one is kept, is refused).",
+      "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor.",
     trust: true,
   },
   setEntryPolicy: {

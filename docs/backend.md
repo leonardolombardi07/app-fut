@@ -774,8 +774,7 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   characters, never `/api`, `/sair` or a sign-in page (a claim link excepted). A claim link's
   secret never goes in a cookie: it waits in `localStorage` for the same quarter of an hour.
 - **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date: 18 or more is an
-  adult, whose date is kept; 12 to 17 a minor (`ageBand: 'teen'`), whose date is not kept, only
-  the day they turn 18 (`adultFrom`, C20.10: an adult from then, with nobody acting); under
+  adult, whose date is kept; 12 to 17 a minor (`ageBand: 'teen'`), whose date is not kept; under
   12 refused (LGPD art. 14: no parent's consent can be taken yet). Rules: `signUpAgeOf`,
   `player.ts`. Nothing checks the date someone types about themself.
 

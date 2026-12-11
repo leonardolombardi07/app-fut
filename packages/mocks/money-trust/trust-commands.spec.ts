@@ -331,35 +331,6 @@ describe('minors', () => {
     world.ok('updatePlayerDetails', { playerId: people.teen, heightCm: 170 }, 'teen')
   })
 
-  it('never come of age sooner by an edit of the birth date', () => {
-    const world = harness()
-    world.at(eve)
-    /* A date that makes them an adult already, or sooner than the day kept. */
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, birthDate: '2008-01-01' },
-      'admin',
-      'invalid',
-    )
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, birthDate: '2009-02-27' },
-      'admin',
-      'invalid',
-    )
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, birthDate: null },
-      'teen',
-      'invalid',
-    )
-    /* Later is allowed, and only the day they turn 18 is kept, never the birth date. */
-    world.ok('updatePlayerDetails', { playerId: people.teen, birthDate: '2009-06-15' }, 'admin')
-    const teen = world.player('teen')
-    expect(teen?.adultFrom).toBe('2027-06-15')
-    expect(teen?.birthDate).toBeUndefined()
-  })
-
   it('are reviewed by organizers only, until the day they turn 18', () => {
     const world = harness()
     /* The member and the teen both answered for this day: once it ends, they played together. */

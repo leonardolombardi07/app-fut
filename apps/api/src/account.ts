@@ -6,7 +6,6 @@ import {
   PlayerId,
   can,
   Instant,
-  adultFromOf,
   isMinorOn,
   signUpAgeOf,
   type Membership,
@@ -372,9 +371,8 @@ const NewProfile = z.object({
  * Someone new says their name and birth date: a player of their own, an
  * adult or a minor as the date makes them (`signUpAgeOf`). A minor gets every
  * protection the domain gives one, and their date is not kept (a minor's age
- * is never asked of others or shown): only the day they turn 18
- * (`adultFromOf`), from which they are an adult with nobody acting. A child
- * is refused, since a parent's consent cannot be given here.
+ * is never asked of others or shown); a child is refused, since a parent's
+ * consent cannot be given here.
  */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
   if (account.playerId !== null) throw new Refused('hasPlayer')
@@ -391,7 +389,7 @@ async function createProfile(account: Account, body: unknown, request: Request):
     /* They sign in, so the profile is theirs: nobody has to claim it. */
     account: { kind: 'claimed', identityVerified: false },
     ageBand: age,
-    ...(age === 'adult' ? { birthDate } : { adultFrom: adultFromOf(birthDate) }),
+    ...(age === 'adult' ? { birthDate } : {}),
   })
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(
