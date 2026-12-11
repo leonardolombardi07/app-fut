@@ -180,7 +180,9 @@ jobs:
         run: npx --yes vercel@68.7.0 build
 
       # The same check as the release's, so a pull request that brings the prototype
-      # back into a real build fails here first.
+      # back into a real build, or serves a source map, fails here first. A preview's maps
+      # are not sent to Sentry: they stay in apps/web/.source-maps on the runner, never
+      # deployed (docs/operations.md, "Errors to Sentry").
       - name: The web build holds nothing of the prototype
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         # Both places `vercel build` may leave it, as in release.yml; never apps/api's.

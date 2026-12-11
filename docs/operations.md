@@ -382,9 +382,11 @@ release at once, naming it.
    `vercel build` left it there; neither existing fails) stops it, naming the file, if what a
    browser can fetch holds `seed-photos/`, `seed-media/`, `mockServiceWorker.js`, or a string
    only `@repo/mocks`' backend and seed hold (the seed is the real group's data; the markers and
-   why they are those are in the script). Run after the API's promotion, a failure here also
-   rolls the API back; a marker that a real build comes to need is replaced in the script, never
-   dropped. Then deploy without the address, and ask `/api/health` through it: the
+   why they are those are in the script), or serves a source map. Run after the API's
+   promotion, a failure here also rolls the API back; a marker that a real build comes to need
+   is replaced in the script, never dropped. Then the browser's source maps go to Sentry (never
+   failing the release: "Errors to Sentry"). Then deploy without the address, and ask
+   `/api/health` through it: the
    answer must be this API commit and carry this web commit (`--web-commit`). Then load its home
    page as a browser would first (`backend.mjs page`): 200, HTML, the landing's
    `data-testid="landing-open"`, and every script and style of its own answering 200. A failure
@@ -650,7 +652,8 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   after 5 s; on Vercel the function is kept alive for it (`waitUntil`, `src/vercel.ts`). A
   failure outside a request (a crash on start) is not sent.
 - **An event carries**: the error's type, message and stack (frames: file, function, line,
-  column; no source lines, no variables); level, time, event id; `release` (the commit, 12
+  column; no source lines, no variables, though Sentry shows the lines of the browser's frames
+  from the source maps a release sends); level, time, event id; `release` (the commit, 12
   characters) and `environment` (the API: `VERCEL_ENV`; the browser: `production` on
   `VITE_SITE_URL`'s host, else `preview`); the SDK's name and version. Tags, browser: `route`
   (the router's pattern), `source` (`error`, `rejection`, `boundary`), `clientId` (the page's
@@ -677,7 +680,9 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   page load.
 - **Never in an event**: an address as visited (frames in the page itself say `{page}`), a
   body, a cookie, a header, a name, an email, the player id, breadcrumbs, local variables,
-  source lines. `infer_ip` is `never`, and no IP address is sent. An error's message is scrubbed of a link's query and fragment, an
+  source lines (the app's own source reaches Sentry once per release, in the maps, never in an
+  event). `infer_ip` is `never`, and no IP address is sent. An error's message is scrubbed of a
+  link's query and fragment, an
   invite's code (`/i/{inviteId}`), email addresses (`{email}`) and runs of eight or more digits
   (`{number}`: phones, documents, addresses); what else a message holds is what the code (or
   Postgres) wrote in it, so a message must never be built from what a person typed. The
@@ -685,10 +690,38 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
   request does.
 - **Ad blockers** drop many browsers' events: the browser's errors are complete only in
   `store_events`.
-- **Source maps are not uploaded**: browser stacks point into minified files. Uploading them
-  needs a Sentry auth token in the build (`SENTRY_AUTH_TOKEN`, Sentry's Vite plugin or
-  `sentry-cli sourcemaps upload` after `vite build`, with `release` = the commit), and the maps
-  kept off the public site.
+- **Source maps**: a browser stack points at source once the release has sent its maps.
+  - The web build writes the browser's maps hidden (no `sourceMappingURL` in a served script)
+    and moves them out of what is deployed as soon as they are written, to `apps/web/.source-maps`
+    with a copy of each script and the release (`apps/web/vite/source-maps.ts`). No map is
+    served: the output scan (`scripts/prototype-left-out.mjs`, release and previews) fails a
+    build that serves a `.map` file or a script that names one.
+  - The release sends them after the web build and its scan, before the deploy ("Source maps
+    to Sentry", `scripts/source-maps-upload.mjs`): under the release the events carry (the
+    commit, read from what the build wrote, never recomputed), to `SENTRY_WEB_PROJECT`, matched
+    by path (`~/assets/<file>`, a frame's address without its host). Not by debug id: the
+    browser client keeps no `debug_meta`, and debug ids would add a snippet to every script.
+    First the maps are checked to hold no module of `@repo/mocks` but `ids.ts` and none of the
+    seed's markers (the seed is personal data; the app's own source goes to Sentry whole).
+  - The sender is Sentry's CLI, the native binary of `@sentry/cli` 3.8.2 for the runner, fetched
+    from the npm registry and refused unless its bytes match the sha512 pinned in the script; no
+    package manager runs, so no install script or other package comes along, and nothing of it
+    is in the lockfile or the build. To move it: a version at least a week old, and its
+    `dist.integrity` (`npm view @sentry/cli-linux-x64@<version> dist.integrity`).
+  - **It never fails a release.** Without `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` or
+    `SENTRY_WEB_PROJECT` it is skipped with a notice. A failed or slow upload (each call gives up
+    after two minutes, the step after six) is a warning, and the release goes on: errors are still
+    reported, their browser stacks only stay minified. Its secret is not in the list of what a
+    release needs. To send a release's maps by hand: build it, then run the script with the
+    three set (the binary for Windows x64 is pinned too).
+  - **Previews send none**: their events say `preview` only if a DSN is set for Preview, and a
+    pull request's code would hold the token. Their maps stay on the runner.
+  - **The API needs none**: its bundle is not minified, so a frame names a readable function
+    and a line in `dist/chunks/<module>-<hash>.mjs`; its maps ship inside the function (never
+    served), and with them applied a frame names `src/<file>.ts` and the line (seen locally with
+    `node --enable-source-maps`). On Vercel the build asks the launcher to apply them
+    (`shouldAddSourcemapSupport`, `apps/api/scripts/build.mjs`); that is still to be seen on a
+    real event.
 
 ## Plugging in a vendor
 
@@ -846,12 +879,17 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the
    `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each
    Sentry project, Settings, Security and Privacy: "Prevent Storing of IP Addresses" on, and
-   "Data Scrubber" on. Done 2026-12-11: organization `app-fut` (us.sentry.io), projects `app-fut-web` (renamed
-   from `app-fut`, same DSN) and `app-fut-api`; at organization level "Require Data Scrubber",
-   "Require Using Default Scrubbers" and "Prevent Storing of IP Addresses" on, and "Additional
-   Sensitive Fields" `email` and `ip_address`; `user.id` (the internal account id) is kept. For
-   browser source maps (C24.18): GitHub Actions secret `SENTRY_AUTH_TOKEN` (organization token,
-   scope `org:ci`) and variables `SENTRY_ORG` and `SENTRY_WEB_PROJECT`.
+   "Data Scrubber" on. Done 2026-12-11: organization `app-fut` (us.sentry.io), projects
+   `app-fut-web` (renamed from `app-fut`, same DSN) and `app-fut-api`; at organization level
+   "Require Data Scrubber", "Require Using Default Scrubbers" and "Prevent Storing of IP
+   Addresses" on, and "Additional Sensitive Fields" `email` and `ip_address`; `user.id` (the
+   internal account id) is kept. For readable browser stacks, in GitHub: the secret
+   `SENTRY_AUTH_TOKEN`, an **organization token** (Sentry, Settings, Developer Settings,
+   Organization Tokens; its only scope is `org:ci`: releases and source maps, nothing else), used
+   by no other step; the variables `SENTRY_ORG` (`app-fut`) and `SENTRY_WEB_PROJECT`
+   (`app-fut-web`); all three set by the owner on 2026-12-11 (the organization is in the US
+   region; an organization token carries its own address, so no `SENTRY_URL` is set). Without
+   them a release skips its maps with a notice. Not for previews.
 5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
    (videos, large receipts) fail in production as before.
    1. Done 2026-12-11: bucket `app-fut-files` in `sa-east-1`, created with the settings and

@@ -322,6 +322,23 @@ jobs:
           done
           if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
 
+      # The browser's source maps, kept out of the output by the build (apps/web/.source-maps),
+      # to Sentry under the release the events carry, so a browser stack points at source
+      # (docs/operations.md, "Errors to Sentry"). Never fails the release: without its secret it
+      # is skipped with a notice, and a failed upload only leaves the stacks minified. It runs
+      # after the API's promotion, so a failure here must not roll anything back: the script
+      # exits 0 on every outcome, and continue-on-error and the timeout cover a crash or a hang.
+      # Not in the list of what the release needs, on purpose.
+      - name: Source maps to Sentry
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          # An organization token (scope org:ci), for this step alone.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_WEB_PROJECT: ${{ vars.SENTRY_WEB_PROJECT }}
+        run: node scripts/source-maps-upload.mjs apps/web/.source-maps
+
       - name: Deploy the web app, without its address yet
         id: web
         env:

@@ -7,6 +7,7 @@ import { nitro } from 'nitro/vite'
 import { defineConfig, loadEnv } from 'vite'
 import { messagesByArea } from './vite/messages-by-area.ts'
 import { serverBytes } from './vite/server-bytes.ts'
+import { sourceMaps } from './vite/source-maps.ts'
 
 /**
  * The tables are left out of React Compiler: their cells read state through
@@ -63,10 +64,13 @@ function publicFiles(mode: string): { dir: string; ignore?: string[] } {
   }
 }
 
+/* Computed once: the browser's commit and the release its source maps are sent under are one value. */
+const commit = commitOf()
+
 export default defineConfig(({ mode }) => ({
   server: { port: 3000 },
   define: {
-    'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(commitOf()),
+    'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(commit),
   },
   resolve: { tsconfigPaths: true },
   /* The map's worker is an ES module that imports a shared chunk. */
@@ -85,5 +89,6 @@ export default defineConfig(({ mode }) => ({
     babel({ presets: [compiler] }),
     messagesByArea(),
     serverBytes(),
+    sourceMaps(commit),
   ],
 }))

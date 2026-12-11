@@ -16,3 +16,6 @@ test-results/
 
 # Local development database (PGlite) and scratch files
 .data/
+
+# Source maps of the browser build, sent to Sentry and never served (apps/web/vite/source-maps.ts)
+.source-maps/
