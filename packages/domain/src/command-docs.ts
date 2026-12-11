@@ -212,13 +212,13 @@ export const commandDocs = {
   },
   createInvite: {
     description:
-      'Creates an invite link to join the group, optionally for one session, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId.',
+      "Creates an invite link to join the group, optionally for one of the group's sessions, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId.",
     trust: true,
     undoneBy: 'revokeInvite',
   },
   joinByInvite: {
     description:
-      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, or it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId.",
+      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, if the session is not one of the invite's group, or if it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId.",
     trust: true,
   },
   createSession: {

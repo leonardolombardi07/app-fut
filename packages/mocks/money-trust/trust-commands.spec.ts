@@ -1,4 +1,4 @@
-import { UploadDeclaration } from '@repo/domain'
+import { InviteId, SessionId, UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
@@ -142,6 +142,54 @@ describe('invite links', () => {
     fresh.ok('createInvite', { inviteId: 'abcd0002', groupId: group, requires: 'nothing' }, 'admin')
     fresh.ok('revokeInvite', { inviteId: 'abcd0002' }, 'admin')
     fresh.refused('joinByInvite', join('abcd0002', 'p-new'), null, 'conflict')
+  })
+
+  /* An attendance decides who pays the court and who may review whom (C24.9). */
+  it("answer only for a session of the invite's own group", () => {
+    const world = harness()
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0005', groupId: group, sessionId: ids.otherLive, requires: 'nothing' },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0005', groupId: group, sessionId: 'session-none', requires: 'nothing' },
+      'admin',
+      'notFound',
+    )
+    world.ok('createInvite', { inviteId: 'abcd0005', groupId: group, requires: 'nothing' }, 'admin')
+    world.refused(
+      'joinByInvite',
+      join('abcd0005', 'p-new', { sessionId: ids.otherLive }),
+      null,
+      'invalid',
+    )
+    world.refused(
+      'joinByInvite',
+      join('abcd0005', 'p-new', { sessionId: 'session-none' }),
+      null,
+      'notFound',
+    )
+    world.ok('joinByInvite', join('abcd0005', 'p-new'), null)
+    expect(world.db.get('attendances', 'a-p-new')?.sessionId).toBe(ids.ahead)
+
+    /* An invite stored before this was checked may name another group's session. */
+    const stored = world.db.get('invites', 'abcd0005')
+    if (stored === undefined) throw new Error('no invite')
+    world.db.put('invites', {
+      ...stored,
+      id: InviteId.parse('abcd0006'),
+      sessionId: SessionId.parse(ids.otherLive),
+    })
+    world.db.commit()
+    world.refused(
+      'joinByInvite',
+      join('abcd0006', 'p-other', { sessionId: undefined }),
+      null,
+      'invalid',
+    )
   })
 
   it('that ask for a phone take a signed-in account in production, never the word of the page', () => {

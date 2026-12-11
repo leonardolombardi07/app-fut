@@ -1274,6 +1274,17 @@ function competitionsTouched(ctx: Context, input: unknown): CompetitionId[] {
   return ids
 }
 
+/**
+ * The session an invite answers for: one of the invite's own group, not
+ * deleted (C24.9). An id is the caller's word, and an attendance there would
+ * count for another group's court and reviews.
+ */
+function inviteSession(ctx: Context, sessionId: SessionId, groupId: GroupId): void {
+  const session = found(ctx.db.get('sessions', sessionId), 'Session')
+  if (ctx.db.deletion('session', session.id)) refuse('notFound', 'Session not found')
+  if (session.groupId !== groupId) refuse('invalid', 'Not a session of this group')
+}
+
 /* --------------------------------- Discovery -------------------------------- */
 
 /** A championship the group runs, which its calls may point at. */
@@ -2321,6 +2332,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createInvite(ctx, input) {
     const actor = allow(ctx, input.groupId, 'session.manage')
+    if (input.sessionId !== undefined) inviteSession(ctx, input.sessionId, input.groupId)
     /* The caller picks the code: never let it replace an invite that exists, another group's included. */
     if (ctx.db.get('invites', input.inviteId) !== undefined) refuse('conflict', 'This id is taken')
     ctx.db.put('invites', {
@@ -2351,7 +2363,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
     /* An invite is an explicit exception to the entry policy, so no policy check here. */
     const sessionId = invite.sessionId ?? input.sessionId
-    if (sessionId !== undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
+    if (sessionId !== undefined) {
+      /* The stored one too: an invite made before this check may name another group's. */
+      inviteSession(ctx, sessionId, invite.groupId)
+      refuseTakenId(ctx, 'attendances', input.attendanceId)
+    }
     ctx.db.put('players', {
       id: input.playerId,
       firstName: input.firstName,
