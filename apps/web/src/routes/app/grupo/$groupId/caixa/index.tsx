@@ -131,9 +131,15 @@ function LedgerScreen() {
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
   const thisMonth = calendarDay(Date.parse(useNow()), timeZone).slice(0, 7)
   const view = viewOfFilters(filtersOf(search))
-  const whole = useGroupMoney({ groupId, view: {}, zone: timeZone, month: thisMonth })
-  /* The same question as the whole caixa's when no view is chosen: asked once. */
-  const current = useGroupMoney({ groupId, view, zone: timeZone, month: thisMonth })
+  const wholeInput = { groupId, view: {}, zone: timeZone, month: thisMonth }
+  const whole = useGroupMoney(wholeInput)
+  /*
+   * No view chosen: the very question the whole caixa asked, so it is asked
+   * once. A view leaves the month out: its totals are the whole caixa's.
+   */
+  const current = useGroupMoney(
+    Object.keys(view).length === 0 ? wholeInput : { groupId, view, zone: timeZone },
+  )
   const served = useMemo(
     () =>
       whole.data === undefined || current.data === undefined
