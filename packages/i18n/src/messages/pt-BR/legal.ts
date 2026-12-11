@@ -13,6 +13,6 @@ export const legal = {
   'legal.provider.label': 'Responsável',
   'legal.provider.contactLabel': 'Contato',
   /* Placeholders: the owner fills these in. Never a real name or address in the code before that. */
-  'legal.provider.name': '[A PREENCHER: nome do responsável]',
+  'legal.provider.name': 'Leonardo Lombardi',
   'legal.provider.email': '[A PREENCHER: email de contato]',
 } as const
