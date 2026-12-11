@@ -634,6 +634,8 @@ describe('a page of history, narrowed', () => {
       'from=2026-13-01',
       'to=yesterday',
       'from=2026-12-01&zone=Mars/Base',
+      'from=2026-12-01&zone=%2B03:00',
+      'from=2026-12-01&zone=EST',
       'zone=UTC',
     ]) {
       expect((await page(world, 'admin', 'ledger', query)).status, query).toBe(400)

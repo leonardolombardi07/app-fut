@@ -572,7 +572,14 @@ export const historySettledKeys: ReadonlySet<HistoryFilterKey> = new Set(['sessi
 
 const calendarDate = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 
+/*
+ * An IANA name ("America/Sao_Paulo") or UTC, never an offset or an
+ * abbreviation: Intl and Postgres read "+03:00" with opposite signs.
+ */
+const zoneName = /^(UTC|[A-Z][A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/
+
 function isTimeZone(zone: string): boolean {
+  if (!zoneName.test(zone)) return false
   try {
     new Intl.DateTimeFormat('en', { timeZone: zone })
     return true
