@@ -483,9 +483,9 @@ person) and `createVenue` and `requestBooking` (a venue).
     a member tells that person, though they are no longer in the group. Every scope
     but a group's and a `to:` is told to everyone, by resource name only. A write by the previous build has
     none and is told to everyone.
-  - One field-level rule is enforced already, on or off: a minor's `adultFrom` (their birthday,
-    in effect) reaches only themself; every other reader of `players` gets `playerForOthers`,
-    with `ageBand` answered for the day (`playersAsRead`, C20.10).
+  - One field-level rule is enforced already, on or off: an `adultFrom` (a birthday, in effect)
+    reaches only its person; every other reader of `players` gets `playerForOthers`
+    (`playersAsRead`, C20.10).
   - So is one row rule, on or off: a team draft reaches only whoever may make it, a day's
     whoever may operate that group's board (`board.operate`), a championship's whoever manages
     that group's championships (`competition.manage`); a plain member reads none (`seesDraft`,
@@ -716,11 +716,10 @@ through the agent channel.
     connected now asks for more and that what it asked is on, so Allow grants what was asked
     and the call is not challenged again. The person can still turn each off. The owner's to
     confirm ("Status").
-  - **Who may grant.** A signed-in person with a player who is not a minor. No agent grants for
-    a teen account (`ageBand: 'teen'`): refused at consent and again on every token check, so a
-    grant made before an account became a minor's stops too. Guests may grant; the agent then
-    has exactly their role's permissions. No grants for minors is confirmed; guests granting is
-    the owner's to confirm ("Status").
+  - **Who may grant.** A signed-in person with a player who is not a minor (`isMinorOn`),
+    checked at consent and again on every token check. Age is ignored (C24.2), so today that
+    is anyone with a player. Guests may grant; the agent then has exactly their role's
+    permissions; guests granting is the owner's to confirm ("Status").
   - **Consent** at `/conectar` (web, real build only): who asks (the client's name, and the
     host that vouches for it when its id is a metadata document's address; "not verified"
     otherwise), where the person goes back to (only a registered redirect), what it may do, and
@@ -773,11 +772,10 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
 - **Return after sign-in**: `return-to` (15 minutes) takes a path on this site only, at most 512
   characters, never `/api`, `/sair` or a sign-in page (a claim link excepted). A claim link's
   secret never goes in a cookie: it waits in `localStorage` for the same quarter of an hour.
-- **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date: 18 or more is an
-  adult, whose date is kept; 12 to 17 a minor (`ageBand: 'teen'`), whose date is not kept, only
-  the day they turn 18 (`adultFrom`, C20.10: an adult from then, with nobody acting); under
-  12 refused (LGPD art. 14: no parent's consent can be taken yet). Rules: `signUpAgeOf`,
-  `player.ts`. Nothing checks the date someone types about themself.
+- **Age** is asked at sign-up (the owner, 2026-12-08), as a whole birth date, and kept at any
+  age: age is ignored (C24.2, 2026-12-10), so nobody is refused and nobody is treated as a
+  minor. The date records an age band (`ageBand: 'teen'` under 18, `signUpAgeOf`), a record
+  that no rule reads. Nothing checks the date someone types about themself.
 
 ## Public addresses and link previews
 
@@ -1372,7 +1370,7 @@ Guests may grant, with their role's permissions; `sensitive` is its own scope, o
 consent and on (with a line saying so) when a connected client asks for more; anonymous
 `/api/mcp` answers 401 when sign-in is configured; `offline_access` lets a grant outlive the
 browser session (30 days unused); an unverified client's name is shown as it gave it. No grants
-for minors is confirmed.
+for minors was confirmed, and holds for whoever `isMinorOn` names: nobody while age is ignored.
 
 ## Running it locally
 

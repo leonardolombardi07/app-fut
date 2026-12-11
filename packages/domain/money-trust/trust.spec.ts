@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BirthDate,
   GroupId,
   Instant,
   LocalDate,
@@ -8,7 +9,6 @@ import {
   PlayerId,
   SessionId,
   actions,
-  adultFromOf,
   can,
   contactLookups,
   contactRelation,
@@ -26,6 +26,8 @@ import {
   reviewAccess,
   reviewRefusal,
   ruleForStanding,
+  shownAge,
+  signUpAgeOf,
   visibleContact,
   type EntryRule,
   type Player,
@@ -35,15 +37,13 @@ import {
 } from '../src/index'
 
 /*
- * Trust and minors (architecture.md sections 6, 7, 22 and 26): who may do
- * what by standing, the entry policy, and the one question every rule about a
- * minor asks, `isMinorOn`, which turns false on the day of `adultFrom` with
- * nobody acting.
+ * Trust and age (architecture.md sections 6, 7, 22 and 26): who may do what
+ * by standing, the entry policy, and age, which is ignored (C24.2): the one
+ * question every rule about a minor asks, `isMinorOn`, names nobody, so
+ * someone recorded as a minor gets what an adult gets.
  */
 
 const today = Instant.parse('2026-12-10T15:00:00.000Z')
-const eve = Instant.parse('2027-02-28T23:59:59.000Z')
-const birthday = Instant.parse('2027-03-01T00:00:00.000Z')
 
 const adult: Player = {
   id: PlayerId.parse('adult'),
@@ -56,75 +56,54 @@ const adult: Player = {
     instagram: { value: 'ana', audience: 'network' },
   },
 }
-/** Born 2009-03-01: a minor today, an adult from 2027-03-01. */
+/** Recorded as a minor (C20.10): turns 18 on 2027-03-01, by the date the row keeps. */
 const teen: Player = {
   ...adult,
   id: PlayerId.parse('teen'),
   firstName: 'Teo',
   ageBand: 'teen',
   adultFrom: LocalDate.parse('2027-03-01'),
+  birthDate: BirthDate.parse('2010-05-01'),
 }
+/** Recorded as a minor before any date was kept, as production's minors are. */
+const legacyTeen: Player = { ...adult, id: PlayerId.parse('legacy'), ageBand: 'teen' }
 
-describe('isMinorOn', () => {
-  it('turns a minor into an adult on the day of adultFrom, by the date alone', () => {
-    expect(isMinorOn(teen, today)).toBe(true)
-    expect(isMinorOn(teen, eve)).toBe(true)
-    expect(isMinorOn(teen, birthday)).toBe(false)
-  })
-
-  it('keeps a minor with no adultFrom a minor, and an adult an adult', () => {
-    /* Registered before the day was kept, or nobody gave a birth date. */
-    const unknown: Player = { ...adult, ageBand: 'teen' }
-    expect(isMinorOn(unknown, Instant.parse('2099-01-01T00:00:00.000Z'))).toBe(true)
-    expect(isMinorOn(adult, today)).toBe(false)
-  })
-
-  it('treats a withheld age band, served to a stranger, as a minor on every day', () => {
-    const withheld: Player = {
-      id: PlayerId.parse('withheld'),
-      firstName: 'Ana',
-      account: { kind: 'withheld' },
-      ageBand: 'withheld',
+describe('age is ignored', () => {
+  it('treats nobody as a minor, whatever the row records', () => {
+    for (const player of [adult, teen, legacyTeen]) {
+      expect(isMinorOn(player, today)).toBe(false)
+      expect(isMinorOn(player, Instant.parse('2010-01-01T00:00:00.000Z'))).toBe(false)
     }
-    expect(isMinorOn(withheld, today)).toBe(true)
-    expect(isMinorOn(withheld, Instant.parse('2099-01-01T00:00:00.000Z'))).toBe(true)
-    expect(mayHavePhoto(withheld, today)).toBe(false)
-    expect(visibleContact({ ...withheld, contact: adult.contact }, 'groups', today)).toEqual([])
   })
 
-  it('never makes anyone an adult early when only the year or month is known', () => {
-    expect(adultFromOf('2008')).toBe('2026-12-31')
-    expect(adultFromOf('2008-06')).toBe('2026-06-30')
-    expect(adultFromOf('2008-02-29')).toBe('2026-03-01')
-    expect(adultFromOf('2009-03-01')).toBe('2027-03-01')
-  })
-})
-
-describe('what a minor is never given', () => {
-  it('shows a minor no contact, no photo, no reach and no network card, until the day', () => {
-    for (const relation of ['groups', 'network'] as const) {
-      expect(visibleContact(teen, relation, eve)).toEqual([])
+  it('gives someone recorded as a minor what it gives an adult', () => {
+    for (const player of [teen, legacyTeen]) {
+      expect(visibleContact(player, 'network', today).map((link) => link.channel)).toEqual([
+        'instagram',
+      ])
+      expect(mayHavePhoto(player, today)).toBe(true)
+      const reach = {
+        viewerGroups: new Set([GroupId.parse('g')]),
+        playerGroups: new Set([GroupId.parse('g')]),
+        player,
+        at: today,
+      }
+      expect(reachOf(reach)).toBe('groups')
+      const network = { attendances: [], sessions: [], vouches: [] }
+      expect(networkCardOf(player, network, today)).toBeDefined()
+      expect(reviewAccess({ viewer: 'member', player, reviewers: 9, at: today })).toEqual({
+        kind: 'consensus',
+      })
+      const check = {
+        player: { id: player.id, standing: 'member' as const, minor: isMinorOn(player, today) },
+        sharedSessions: 3,
+      }
+      expect(reviewRefusal({ ...check, reviewer: { id: adult.id, standing: 'member' } })).toBe(null)
     }
-    expect(mayHavePhoto(teen, eve)).toBe(false)
-    const reach = {
-      viewerGroups: new Set([GroupId.parse('g')]),
-      playerGroups: new Set([GroupId.parse('g')]),
-      player: teen,
-    }
-    expect(reachOf({ ...reach, at: eve })).toBeUndefined()
-    const network = { attendances: [], sessions: [], vouches: [] }
-    expect(networkCardOf(teen, network, eve)).toBeUndefined()
-
-    /* The same rows, a second later. */
-    expect(visibleContact(teen, 'network', birthday).map((link) => link.channel)).toEqual([
-      'instagram',
-    ])
-    expect(mayHavePhoto(teen, birthday)).toBe(true)
-    expect(reachOf({ ...reach, at: birthday })).toBe('groups')
-    expect(networkCardOf(teen, network, birthday)).toBeDefined()
+    expect(shownAge(teen, today)).toBe(16)
   })
 
-  it('lets only organizers review a minor or read reviews of one', () => {
+  it('keeps the rule for whoever is a minor written, for an age rule to come back to', () => {
     const check = {
       player: { id: teen.id, standing: 'member' as const, minor: true },
       sharedSessions: 3,
@@ -133,22 +112,19 @@ describe('what a minor is never given', () => {
       'minor',
     )
     expect(reviewRefusal({ ...check, reviewer: { id: adult.id, standing: 'admin' } })).toBeNull()
-    expect(reviewAccess({ viewer: 'member', player: teen, reviewers: 9, at: eve })).toEqual({
-      kind: 'none',
-    })
-    expect(reviewAccess({ viewer: 'admin', player: teen, reviewers: 9, at: eve })).toEqual({
-      kind: 'everything',
-    })
-    expect(reviewAccess({ viewer: 'member', player: teen, reviewers: 9, at: birthday })).toEqual({
-      kind: 'consensus',
-    })
   })
 
-  it('tells others neither the day a minor turns 18 nor a stale age band', () => {
-    const seen = playerForOthers(teen, eve)
+  it('lets any age sign up, recording the band the date gives', () => {
+    expect(signUpAgeOf(BirthDate.parse('2000-01-01'), today)).toBe('adult')
+    expect(signUpAgeOf(BirthDate.parse('2016-01-01'), today)).toBe('teen')
+    expect(signUpAgeOf(BirthDate.parse('2026-12-11'), today)).toBe('implausible')
+    expect(signUpAgeOf(BirthDate.parse('2016'), today)).toBe('implausible')
+  })
+
+  it("tells others no one's adultFrom, and keeps the band as recorded", () => {
+    const seen = playerForOthers(teen)
     expect(seen.adultFrom).toBeUndefined()
     expect(seen.ageBand).toBe('teen')
-    expect(playerForOthers(teen, birthday).ageBand).toBe('adult')
   })
 })
 
@@ -281,7 +257,6 @@ describe('entry policy', () => {
 })
 
 describe("a public championship's page", () => {
-  /* Started 2026-12-01. */
   const fit = presetFor('league', 4, {
     league: 'Liga',
     groups: 'Grupos',
@@ -292,28 +267,42 @@ describe("a public championship's page", () => {
     doubleElimination: 'Dupla',
   })
   if (!fit.fits) throw new Error('A league of four fits')
-  /** A minor on its first day, an adult today: played it as a minor. */
-  const grownUp: Player = {
-    ...teen,
-    id: PlayerId.parse('grown-up'),
-    adultFrom: LocalDate.parse('2026-12-05'),
-  }
+  /** Recorded as a minor, with a code to be found by. */
+  const coded: Player = { ...legacyTeen, firstName: 'Gui', code: PlayerCode.parse('ABCD2345') }
   const competition = {
     ...trialCompetition(fit.stages, 4),
-    players: [adult.id, teen.id, grownUp.id],
+    players: [adult.id, teen.id, coded.id],
   }
   function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
     const rows: { [Key in ResourceName]?: Row<Key>[] } = {
       competitions: [competition],
-      players: [adult, teen, grownUp],
+      players: [adult, teen, coded],
     }
     return rows[name] ?? []
   }
 
-  it('names only who was an adult from its first day, and claims no account or age', () => {
-    expect(publicRows(visible, competition.id, 'players', today)).toEqual([
-      { id: adult.id, firstName: 'Ana', account: { kind: 'withheld' }, ageBand: 'withheld' },
+  it('names everyone it names, at any age, and gives nothing to reach them by', () => {
+    const rows = publicRows(visible, competition.id, 'players') as Player[]
+    expect(rows.map((row) => [row.id, row.firstName])).toEqual([
+      [adult.id, 'Ana'],
+      [teen.id, 'Teo'],
+      [coded.id, 'Gui'],
     ])
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(['account', 'ageBand', 'firstName', 'id'])
+      expect(row.account.kind).not.toBe('claimed')
+    }
+  })
+
+  it('lets a stranger reach a named person only through person search', () => {
+    const stranger = {
+      viewerGroups: new Set([GroupId.parse('other')]),
+      playerGroups: new Set([GroupId.parse('g')]),
+      player: coded,
+      at: today,
+    }
+    expect(reachOf(stranger)).toBeUndefined()
+    expect(reachOf({ ...stranger, code: PlayerCode.parse('ABCD2345') })).toBe('code')
   })
 })
 

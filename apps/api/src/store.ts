@@ -102,9 +102,9 @@ const cache = {
  * nothing to derive the day from, and stays valid without one.
  *
  * Shape 6: a player's `adultFrom`, a minor's first day as an adult (C20.10).
- * Learned one release, written from the next, which raised `writes` to 6: it
- * derives it from the birth date in `createProfile` and `updatePlayerDetails`.
- * No row upgrade: older minors' rows hold no birth date to derive it from.
+ * Learned one release; the next raised `writes` to 6. Nothing writes it since
+ * age is ignored (C24.2): a row that has one keeps it, read and kept by every
+ * build since shape 6. No row upgrade.
  */
 export const rowShape = { reads: 6, writes: 6 } as const
 

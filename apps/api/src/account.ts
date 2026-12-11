@@ -6,7 +6,6 @@ import {
   PlayerId,
   can,
   Instant,
-  adultFromOf,
   isMinorOn,
   signUpAgeOf,
   type Membership,
@@ -66,8 +65,9 @@ import { execute, operate, read } from './store'
  * name never gets a second player, because merging two is not built. An
  * account that already has a player is refused a claim, and told so.
  *
- * Minors: a profile marked as a minor's cannot be claimed. Their accounts
- * and guardian links are not built (roadmap), so nobody signs in as one.
+ * Minors: a minor's profile (`isMinorOn`) cannot be claimed, since their
+ * accounts and guardian links are not built. Age is ignored (C24.2), so
+ * nobody is one: any age claims and signs in.
  */
 
 const noStore = { 'cache-control': 'no-store' }
@@ -91,8 +91,6 @@ type Refusal =
   /** The player already belongs to an account. */
   | 'taken'
   | 'minor'
-  /** Too young to sign up alone (`youngestSignUpAge`). */
-  | 'child'
   /** Sign-up is by invitation here (`invite.ts`): a claim link is the way in. */
   | 'inviteOnly'
 
@@ -105,7 +103,6 @@ const statusOf: Record<Refusal, number> = {
   badLink: 410,
   taken: 409,
   minor: 403,
-  child: 403,
   inviteOnly: 403,
 }
 
@@ -192,7 +189,7 @@ function homeGroups(memberships: readonly Membership[], playerId: string): Set<s
 
 /** Why a player cannot be claimed now, or `null`: asked when a link is made and again when used. */
 function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Refusal | null {
-  /* Nobody signs in as a minor: their accounts and guardian links are not built. */
+  /* A minor (`isMinorOn`, nobody while age is ignored) does not sign in: guardian links are not built. */
   if (isMinorOn(player, Instant.parse(new Date().toISOString()))) return 'minor'
   /*
    * An organizer hands out only a guest's profile. The operator may also
@@ -369,12 +366,9 @@ const NewProfile = z.object({
 })
 
 /**
- * Someone new says their name and birth date: a player of their own, an
- * adult or a minor as the date makes them (`signUpAgeOf`). A minor gets every
- * protection the domain gives one, and their date is not kept (a minor's age
- * is never asked of others or shown): only the day they turn 18
- * (`adultFromOf`), from which they are an adult with nobody acting. A child
- * is refused, since a parent's consent cannot be given here.
+ * Someone new says their name and birth date: a player of their own, with
+ * the date kept and the age band it records (`signUpAgeOf`). Any age signs up:
+ * age is ignored (C24.2).
  */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
   if (account.playerId !== null) throw new Refused('hasPlayer')
@@ -384,14 +378,13 @@ async function createProfile(account: Account, body: unknown, request: Request):
   const { birthDate, ...name } = input.data
   const age = signUpAgeOf(birthDate, Instant.parse(new Date().toISOString()))
   if (age === 'implausible') throw new Refused('invalid')
-  if (age === 'child') throw new Refused('child')
   const player = Player.parse({
     id: newEntityId(),
     ...name,
     /* They sign in, so the profile is theirs: nobody has to claim it. */
     account: { kind: 'claimed', identityVerified: false },
     ageBand: age,
-    ...(age === 'adult' ? { birthDate } : { adultFrom: adultFromOf(birthDate) }),
+    birthDate,
   })
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(

@@ -61,7 +61,7 @@ export function joinWayOf(player: Pick<Player, 'account'>): 'now' | 'invitation'
  */
 export type PersonCard = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'photo'> & {
   playerId: PlayerId
-  /** Only adults are ever on a card. */
+  /** Always `adult`: what web builds before C24.2 expect; a minor (`isMinorOn`) is never on a card. */
   ageBand: 'adult'
   /** Whether there is someone to ask. */
   account: 'guest' | 'claimed'
@@ -84,7 +84,7 @@ function personCardOf(
     ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
     ...(photo === undefined ? {} : { photo }),
     ageBand: 'adult',
-    /* A withheld row is never stored, so never found (`reachOf` reads it as a minor). */
+    /* A withheld row is never stored, so never found. */
     account: player.account.kind === 'guest' ? 'guest' : 'claimed',
     reach,
     groupsInCommon,

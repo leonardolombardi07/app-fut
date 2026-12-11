@@ -6,14 +6,12 @@ import { harness, ids, people, type Harness, type Person } from './fixture'
  * Trust, run through the real handlers: what only a provider can check is
  * refused where checks are not simulated (production, C23.6) and passes only
  * in the prototype; who may claim a profile; invite links; the entry policy
- * and its logged overrides; ties for organizers only; and what is never
- * asked of or shown about a minor, until the day they turn 18 (`isMinorOn`).
+ * and its logged overrides; ties for organizers only; age, which is ignored
+ * (C24.2): someone recorded as a minor is asked and shown what an adult is;
+ * and a public page, which names people but is no way to reach them.
  */
 
 const group = ids.group
-/** The teen of the fixture turns 18 on 2027-03-01. */
-const eve = '2027-02-28T23:59:59.000Z'
-const birthday = '2027-03-01T00:00:00.000Z'
 
 describe('checks only a provider can make', () => {
   it('refuses identity verification in production, writing nothing', () => {
@@ -292,7 +290,7 @@ describe('ties', () => {
   })
 })
 
-describe('minors', () => {
+describe('age is ignored', () => {
   const whatsapp = { channel: 'whatsapp', entry: { value: '5521987654321', audience: 'groups' } }
   const availability = {
     availabilityId: 'free',
@@ -302,65 +300,22 @@ describe('minors', () => {
     area: 'Tijuca',
   }
 
-  it('are never asked for contact, a code, a post to the network or their measurements', () => {
+  it('asks someone recorded as a minor what it asks an adult, years before their 18th', () => {
     const world = harness()
-    world.at(eve)
-    world.refused('setContact', whatsapp, 'teen', 'forbidden')
-    world.refused('setPlayerCode', { code: 'ABCD2345' }, 'teen', 'forbidden')
-    world.refused('postAvailability', availability, 'teen', 'forbidden')
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, heightCm: 170 },
-      'teen',
-      'invalid',
-    )
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, weightKg: 60 },
-      'admin',
-      'invalid',
-    )
-  })
-
-  it('become adults on the day by the date alone, and the same commands pass', () => {
-    const world = harness()
-    world.at(birthday)
     world.ok('setContact', whatsapp, 'teen')
     world.ok('setPlayerCode', { code: 'ABCD2345' }, 'teen')
     world.ok('postAvailability', availability, 'teen')
     world.ok('updatePlayerDetails', { playerId: people.teen, heightCm: 170 }, 'teen')
+    world.ok('updatePlayerDetails', { playerId: people.teen, weightKg: 60 }, 'admin')
+    /* The birth date is kept as it is said, as anyone's. */
+    world.ok('updatePlayerDetails', { playerId: people.teen, birthDate: '2012-06-15' }, 'admin')
+    expect(world.player('teen')).toMatchObject({ birthDate: '2012-06-15', heightCm: 170 })
+    expect(world.query('networkCards', { playerIds: [people.teen] }, 'outsider')).toMatchObject({
+      body: { result: { cards: [{ playerId: people.teen }] } },
+    })
   })
 
-  it('never come of age sooner by an edit of the birth date', () => {
-    const world = harness()
-    world.at(eve)
-    /* A date that makes them an adult already, or sooner than the day kept. */
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, birthDate: '2008-01-01' },
-      'admin',
-      'invalid',
-    )
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, birthDate: '2009-02-27' },
-      'admin',
-      'invalid',
-    )
-    world.refused(
-      'updatePlayerDetails',
-      { playerId: people.teen, birthDate: null },
-      'teen',
-      'invalid',
-    )
-    /* Later is allowed, and only the day they turn 18 is kept, never the birth date. */
-    world.ok('updatePlayerDetails', { playerId: people.teen, birthDate: '2009-06-15' }, 'admin')
-    const teen = world.player('teen')
-    expect(teen?.adultFrom).toBe('2027-06-15')
-    expect(teen?.birthDate).toBeUndefined()
-  })
-
-  it('are reviewed by organizers only, until the day they turn 18', () => {
+  it('lets their group review them as it reviews an adult', () => {
     const world = harness()
     /* The member and the teen both answered for this day: once it ends, they played together. */
     world.ok(
@@ -368,24 +323,46 @@ describe('minors', () => {
       { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
       'admin',
     )
-    function review(reviewId: string, playerId: string) {
-      return { reviewId, groupId: group, playerId, overall: 70, attributes: {} }
-    }
-    world.at(eve)
-    /* Played together is enough for an adult: only the minor rule refuses below. */
-    world.ok('reviewPlayer', review('of-adult', people.dropIn), 'member')
-    world.refused('reviewPlayer', review('of-teen', people.teen), 'member', 'forbidden')
-    world.ok('reviewPlayer', review('by-organizer', people.teen), 'admin')
-    world.at(birthday)
-    world.ok('reviewPlayer', review('of-adult-now', people.teen), 'member')
+    world.ok(
+      'reviewPlayer',
+      { reviewId: 'of-teen', groupId: group, playerId: people.teen, overall: 70, attributes: {} },
+      'member',
+    )
+  })
+})
+
+describe('a player named on a public page', () => {
+  it('is reached only through person search: a shared group or their code', () => {
+    const world = harness()
+    /* An organizer of another group holding only the id a public page shows. */
+    const into = { groupId: ids.otherGroup, membershipId: 'm-new' }
+    world.refused(
+      'addExistingPlayer',
+      { ...into, playerId: people.guest },
+      'otherAdmin',
+      'notFound',
+    )
+    world.refused(
+      'inviteToGroup',
+      { ...into, invitationId: 'inv-1', playerId: people.teen },
+      'otherAdmin',
+      'notFound',
+    )
+    /* The code the person handed over is the way in, at any age. */
+    world.ok('setPlayerCode', { code: 'ABCD2345' }, 'teen')
+    world.ok(
+      'inviteToGroup',
+      { ...into, invitationId: 'inv-2', playerId: people.teen, code: 'ABCD2345' },
+      'otherAdmin',
+    )
   })
 })
 
 /*
  * A direct upload (C23.4): the API asks `admitUpload` before it signs, and
  * `recordUpload` writes the row once the file store holds the bytes. Both run
- * the upload's own checks, so a minor's photo, or a stranger's photo of
- * someone, is refused at either step and writes nothing.
+ * the upload's own checks, so a stranger's photo of someone is refused at
+ * either step and writes nothing.
  */
 describe('photos sent straight to the file store', () => {
   function photo(id: string, playerId: string) {
@@ -409,12 +386,8 @@ describe('photos sent straight to the file store', () => {
     expect(world.snapshot(), `a refused upload as ${as} wrote something`).toBe(before)
   }
 
-  it("never take a minor's photo, by anyone, until the day they turn 18", () => {
+  it('take the photo of someone recorded as a minor as of anyone', () => {
     const world = harness()
-    world.at(eve)
-    refusedBoth(world, photo('teen-1', people.teen), 'admin', 'invalid')
-    refusedBoth(world, photo('teen-2', people.teen), 'teen', 'invalid')
-    world.at(birthday)
     expect(world.backend.admitUpload(photo('teen-3', people.teen), people.teen)).toEqual({
       status: 204,
     })

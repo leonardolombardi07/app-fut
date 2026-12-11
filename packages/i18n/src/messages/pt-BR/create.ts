@@ -92,7 +92,7 @@ export const create = {
   'create.player.existing': 'Já está no app?',
   'create.player.existing.placeholder': 'Nome ou código da pessoa',
   'create.player.existing.help':
-    'Quem já usa o app não precisa ser cadastrado de novo. Pelo nome você encontra quem está em outro grupo com você. Qualquer outra pessoa, só pelo código que ela te passar (fica em Meu perfil). Antes de ela entrar, você vê apenas o nome, a foto e os grupos que vocês têm em comum. Menores de idade não aparecem na busca.',
+    'Quem já usa o app não precisa ser cadastrado de novo. Pelo nome você encontra quem está em outro grupo com você. Qualquer outra pessoa, só pelo código que ela te passar (fica em Meu perfil). Antes de ela entrar, você vê apenas o nome, a foto e os grupos que vocês têm em comum.',
   'create.player.existing.results': 'Pessoas encontradas',
   'create.player.existing.empty': 'Ninguém encontrado com esse nome ou código.',
   'create.player.existing.new': 'Cadastrar {name} como novo jogador',

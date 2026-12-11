@@ -135,15 +135,12 @@ function PostSheet({
       title={intl.formatMessage({ id: 'discover.mine.sheet' })}
       description={intl.formatMessage({ id: 'discover.mine.sheet.description' })}
       footer={
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col">
           <Button type="submit" form={formId} pending={pending} data-testid="post-submit">
             <FormattedMessage
               id={post === undefined ? 'discover.mine.publish' : 'discover.mine.save'}
             />
           </Button>
-          <p className="text-center text-xs text-text-muted">
-            <FormattedMessage id="discover.minors" />
-          </p>
         </div>
       }
     >

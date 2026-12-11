@@ -173,10 +173,6 @@ export function Feed({
           ) : null}
         </div>
       )}
-
-      <p className="text-center text-xs text-text-muted">
-        <FormattedMessage id="discover.minors" />
-      </p>
     </div>
   )
 }

@@ -9,7 +9,7 @@
 export const privacy = {
   'privacy.kicker': 'Privacidade',
   'privacy.title': 'Política de privacidade',
-  'privacy.updated': 'Última alteração: 8 de dezembro de 2026',
+  'privacy.updated': 'Última alteração: 10 de dezembro de 2026',
   'privacy.back': 'Ir para o app',
   'privacy.contents': 'Nesta página',
   /** Read after a section's "#" link by a screen reader. */
@@ -24,9 +24,9 @@ export const privacy = {
   'privacy.summary.3':
     'Não vendemos dados, não mostramos anúncios e não usamos ferramentas de análise de terceiros. Os únicos cookies servem para você entrar.',
   'privacy.summary.4':
-    'O que é do grupo fica com o grupo. Fora dele, só a página pública de um campeonato mostra nomes, e nunca o de um menor de idade.',
+    'O que é do grupo fica com o grupo. Fora dele, só a página pública de um campeonato mostra nomes.',
   'privacy.summary.5':
-    'Menores de 12 anos não podem criar conta. De 12 a 17 anos, a conta tem limites para proteger a pessoa.',
+    'Por enquanto, o app trata todas as idades do mesmo jeito: menores de idade seguem as mesmas regras que adultos.',
   'privacy.summary.6':
     'Você pode pedir para ver, corrigir ou apagar seus dados escrevendo para o contato abaixo.',
 
@@ -46,7 +46,7 @@ export const privacy = {
   'privacy.what.signIn.1':
     'Da sua conta Google: nome, email e foto do perfil. Pedimos só isso ao Google (os acessos "openid", "email" e "profile"). A foto do Google fica guardada com a conta, mas não vira a sua foto no app.',
   'privacy.what.signIn.2':
-    'Ao criar a conta, sua data de nascimento, para saber sua faixa de idade. A data de um adulto é guardada; a de quem tem de 12 a 17 anos, não (veja "Menores de idade").',
+    'Ao criar a conta, sua data de nascimento. Os grupos em que você está veem a sua idade.',
   'privacy.what.signIn.3':
     'De cada aparelho em que você entra: o navegador, o sistema e o endereço de internet (IP) no momento da entrada, para você ver e encerrar suas sessões.',
   'privacy.what.signIn.4':
@@ -104,16 +104,15 @@ export const privacy = {
     '<b>As avaliações</b> são anônimas para os jogadores: só aparece a média, e só depois de três pessoas avaliarem.',
   'privacy.see.4': '<b>Seus contatos</b> aparecem só para quem você escolheu.',
   'privacy.see.5':
-    '<b>Fora do grupo</b>, ninguém vê nada, com duas exceções. A página pública de um campeonato mostra o campeonato, os jogos, os resultados e o nome dos jogadores adultos, sem foto nem nada além do nome. E um link de pelada compartilhado numa conversa mostra só o nome da pelada e o do app.',
+    '<b>Fora do grupo</b>, ninguém vê nada, com duas exceções. A página pública de um campeonato mostra o campeonato, os jogos, os resultados e o nome dos jogadores, sem foto nem nada além do nome. E um link de pelada compartilhado numa conversa mostra só o nome da pelada e o do app.',
   'privacy.see.6':
     'Hoje o app é só para convidados. Essas regras valem nas telas, e a separação completa por grupo no servidor ainda está sendo terminada: até lá, quem tem conta pode tecnicamente ler mais do que as telas mostram.',
 
   'privacy.minors.title': 'Menores de idade',
-  'privacy.minors.1': 'Menores de 12 anos não podem criar conta.',
+  'privacy.minors.1':
+    'Por enquanto, o app não tem regras próprias para menores de 18 anos: qualquer idade pode usar o app, e tudo nesta política vale do mesmo jeito para todos.',
   'privacy.minors.2':
-    'De 12 a 17 anos, a pessoa entra como menor de idade, e o app protege essa conta: a data de nascimento não é guardada; ninguém acha a pessoa em buscas; não há foto de perfil; contatos não são guardados; ela não é marcada em fotos e vídeos; só os organizadores a avaliam e veem essas avaliações; o nome não aparece em páginas públicas; e ela não pode conectar um assistente.',
-  'privacy.minors.3':
-    'Um perfil criado por um organizador ainda não tem como ser marcado como de menor. Organizadores não devem cadastrar menores de 18 anos por conta própria. Se isso aconteceu, escreva para o contato acima.',
+    'Quem tem menos de 18 anos deve usar o app com o conhecimento de quem é responsável por ele. Um responsável pode pedir para ver, corrigir ou apagar os dados de um menor escrevendo para o contato acima.',
 
   'privacy.where.title': 'Onde os dados ficam e quem nos ajuda',
   'privacy.where.body': 'Os dados ficam em serviços contratados que os processam só para nós:',
@@ -168,7 +167,7 @@ export const privacy = {
 
   'privacy.agents.title': 'Assistentes conectados',
   'privacy.agents.body':
-    'Você pode conectar um assistente de inteligência artificial à sua conta. Ele age com as mesmas permissões que você e só enquanto você permitir; o que ele faz fica no histórico como feito por você. Desconecte quando quiser na página de entrada. Menores de idade não podem conectar assistentes.',
+    'Você pode conectar um assistente de inteligência artificial à sua conta. Ele age com as mesmas permissões que você e só enquanto você permitir; o que ele faz fica no histórico como feito por você. Desconecte quando quiser na página de entrada.',
 
   'privacy.changes.title': 'Mudanças nesta política',
   'privacy.changes.body':

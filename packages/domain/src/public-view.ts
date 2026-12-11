@@ -1,9 +1,6 @@
 import { rowAt } from './address'
 import { type Competition } from './competition'
-import { localDayOf } from './competition-dates'
 import { type ResourceName, type Row } from './contract'
-import { type Instant } from './ids'
-import { isMinorOn } from './minor'
 import { type Player } from './player'
 import { type Venue } from './venue'
 
@@ -66,10 +63,11 @@ function publicVenue(venue: Venue): Venue {
 }
 
 /**
- * A player as a stranger may see them: a name. No picture, contact, age or
- * anything else; their account and age band are `withheld`, claimed neither
- * way, so nothing offers to claim the profile or tells their age. Only for a
- * row already let through by `namedInPublic`, which reads the stored one.
+ * A player as a stranger may see them: a name, and nothing to reach them by.
+ * No picture, contact, code, age or anything else; their account and age band
+ * are `withheld`, claimed neither way, so nothing offers to claim the profile
+ * or tells their age. Whoever wants to bring them into a group finds them by
+ * person search (`reachOf`), which reads the stored row, never this one.
  */
 function publicPlayer(player: Player): Player {
   return {
@@ -82,23 +80,8 @@ function publicPlayer(player: Player): Player {
   }
 }
 
-/**
- * Whether a stranger may read someone's name on a championship's page: an
- * adult today who was an adult from its first day. Someone who played it as a
- * minor stays unnamed there after turning 18, as they were when they played.
- */
-function namedInPublic(player: Player, competition: Competition, at: Instant): boolean {
-  if (isMinorOn(player, at)) return false
-  return player.adultFrom === undefined || player.adultFrom <= localDayOf(competition.startsAt)
-}
-
-/** The rows of `resource` a visitor to this championship's page gets, on the day of `at`. */
-export function publicRows(
-  visible: Visible,
-  address: string,
-  resource: PublicResource,
-  at: Instant,
-): unknown[] {
+/** The rows of `resource` a visitor to this championship's page gets. */
+export function publicRows(visible: Visible, address: string, resource: PublicResource): unknown[] {
   const competition = competitionAt(visible, address)
   if (!competition) return []
   if (resource === 'competitions') return [competition]
@@ -124,8 +107,7 @@ export function publicRows(
       .filter((row) => named.has(row.id))
       .map(publicVenue)
   }
-  /* A minor is never named to a stranger. */
   return visible('players')
-    .filter((row) => named.has(row.id) && namedInPublic(row, competition, at))
+    .filter((row) => named.has(row.id))
     .map(publicPlayer)
 }

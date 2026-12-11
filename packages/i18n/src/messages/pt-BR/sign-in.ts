@@ -58,14 +58,10 @@ export const signIn = {
   'signIn.profile.lastName': 'Sobrenome',
   'signIn.profile.missing': 'Diga pelo menos o seu nome.',
   'signIn.profile.birthDate': 'Data de nascimento',
-  'signIn.profile.birthDate.help':
-    'Pedimos para proteger quem tem menos de 18 anos: menores não aparecem em buscas, não têm foto, contato nem idade à mostra, e só os organizadores avaliam. De um adulto, os grupos dele podem ver a idade.',
+  'signIn.profile.birthDate.help': 'Os grupos em que você está veem a sua idade.',
   'signIn.profile.birthDate.missing': 'Diga a sua data de nascimento.',
   'signIn.profile.birthDate.invalid': 'Confira a data: ela não parece certa.',
 
-  'signIn.child.title': 'Ainda não dá',
-  'signIn.child.body':
-    'Quem tem menos de 12 anos não pode criar uma conta sozinho: é preciso um responsável, e isso ainda não existe no app.',
   'signIn.invite.title': 'Por enquanto, só com convite',
   'signIn.invite.body':
     'Sua conta foi criada, mas para entrar no app você precisa do link de vínculo que o organizador do seu grupo manda. Abra o link neste aparelho, com esta conta, e você entra no seu perfil.',

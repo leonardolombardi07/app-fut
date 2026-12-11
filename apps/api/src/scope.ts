@@ -1,11 +1,4 @@
-import {
-  can,
-  playerForOthers,
-  type Instant,
-  type Player,
-  type ResourceName,
-  type Row,
-} from '@repo/domain'
+import { can, playerForOthers, type Player, type ResourceName, type Row } from '@repo/domain'
 import { visibleRows, type Db } from '@repo/mocks'
 import { scopeOfRow } from './typed-store'
 
@@ -247,13 +240,12 @@ export function draftsAsRead(db: Db, actor: string): Row<'teamDrafts'>[] {
 
 /**
  * A field-level rule, applied to every list of players whether `READ_SCOPE`
- * is on or not: a minor's `adultFrom` tells their birthday, so
- * only they read it; everyone else gets the row as `playerForOthers` makes it,
- * already an adult's from that day. A visitor's rows (`publicRows`) never had
- * the field.
+ * is on or not: an `adultFrom` tells a birthday, so only its person reads it;
+ * everyone else gets the row as `playerForOthers` makes it. A visitor's rows
+ * (`publicRows`) never had the field.
  */
-export function playersAsRead(rows: readonly Player[], actor: string, at: Instant): Player[] {
-  return rows.map((row) => (row.id === actor ? row : playerForOthers(row, at)))
+export function playersAsRead(rows: readonly Player[], actor: string): Player[] {
+  return rows.map((row) => (row.id === actor ? row : playerForOthers(row)))
 }
 
 /** The resource whose row describes a stored file, by the path it is read under. */
