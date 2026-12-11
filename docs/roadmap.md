@@ -100,7 +100,7 @@ While Vercel's free plan holds (about 100 deployments a day for the account): pu
 Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 - **No temporary measures.** Every solution is built in its final form; what must wait holds the feature that depends on it.
-- **Person and Player** (C24.1, a design before stage B): a Person is who someone is, the same everywhere and edited only by them; a Player is how one group sees and records them. It replaces merging fichas.
+- **Person and Player** (C24.1, designed in [design/person-player.md](design/person-player.md), the owner's eight answers in its section 10): a Person is who someone is, the same everywhere and edited only by them; a Player is how one group sees and records them. Two Players of one person in a group are joined; a guest is never shared between groups; whoever comes back gets the same Player. Built in three steps (C24.14 learns, C24.15 writes, C24.16 removes) after a count of production (C24.13); stage B waits for C24.15.
 - **Who reads what** (C24.6): a group's data is its members'; what is about you is yours; what an organizer published is everyone's; a Person's minimal card is any signed-in person's and the full profile only a group-mate's. No switch, no two modes.
 - **Live updates** come with stage D2 (C22.6): a public channel for a published championship, a personal channel for what is about a person; only the Descobrir list refreshes on focus.
 - **Stage B** (C22.3): the proof's five points are confirmed; it waits only for the Person and Player design.
@@ -153,7 +153,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Not built (product)
 
-- Merging two profiles of one person (design open); a per-group display name (architecture.md section 6, "One person, many groups").
+- Person and Player (C24.14 to C24.16): designed in [design/person-player.md](design/person-player.md); it replaces merging two profiles and the per-group display name.
 - Closing a pelada's best-of poll (no command), so new days never crown anyone.
 - Two matches at once in one session; reordering matches entered afterwards.
 - Moments feed no statistic (saves per keeper, chances missed).
