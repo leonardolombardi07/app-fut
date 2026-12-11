@@ -23,7 +23,7 @@ export function StripClock({
     events,
     { silent: true },
   )
-  const limit = useGoalLimit(match, events, { silent: true })
+  const limit = useGoalLimit(match, events)
   const { reached } = limit
   return (
     <span

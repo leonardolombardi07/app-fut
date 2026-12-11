@@ -21,7 +21,7 @@ import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../player-avatar'
 import { nameOf, type Squad } from '../../use-squad'
 import { buzz } from '../buzz'
-import { PickScreen, usePhone } from '../pick-screen'
+import { PickScreen } from '../pick-screen'
 import { KickSheet } from './kick-sheet'
 import { type BoardKick, type ShootoutModel } from './use-shootout'
 import { TeamMark } from '@/lib/team-mark'
@@ -117,8 +117,7 @@ export function ShootoutBoard({
   /* The kick just taken here, whose kicker may be named. */
   const [last, setLast] = useState<number>()
   const [editing, setEditing] = useState<number>()
-  /* On a phone, who kicked is asked on the whole screen after each kick; wider, chips beside. */
-  const phone = usePhone()
+  /* Who kicked is asked after each kick: the whole screen on a phone, the side panel wider. */
   const [askingTaker, setAskingTaker] = useState(false)
 
   const { state, kicks, style, bestOf } = model
@@ -347,21 +346,6 @@ export function ShootoutBoard({
                 </div>
               </>
             )}
-            {lastKick && !phone ? (
-              <TakerChips
-                kick={lastKick}
-                people={takersFor(lastKick.side)}
-                squad={squad}
-                onPick={(takerId) => {
-                  buzz()
-                  model.amend(lastKick.order, {
-                    outcome: lastKick.outcome,
-                    takerId,
-                    keeperId: lastKick.keeperId,
-                  })
-                }}
-              />
-            ) : null}
             {lastKick?.outcome === 'missed' ? (
               <Button
                 variant="secondary"
@@ -398,7 +382,7 @@ export function ShootoutBoard({
         )}
       </div>
 
-      {readOnly || !phone ? null : (
+      {readOnly ? null : (
         <PickScreen
           open={askingTaker && lastKick !== undefined}
           title={intl.formatMessage({ id: 'shootout.taker' })}
@@ -665,55 +649,6 @@ function KickColumn({
           )}
         </p>
       ) : null}
-    </div>
-  )
-}
-
-function TakerChips({
-  kick,
-  people,
-  squad,
-  onPick,
-}: {
-  kick: BoardKick
-  people: readonly PlayerId[]
-  squad: Squad
-  onPick: (takerId: PlayerId) => void
-}) {
-  if (people.length === 0) return null
-  return (
-    <div className="flex min-w-0 flex-col gap-1" data-testid="kick-taker-chips">
-      <p className="text-sm font-semibold">
-        <FormattedMessage id="shootout.taker" />
-      </p>
-      <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 @2xl:flex-wrap @2xl:overflow-visible">
-        {people.map((id) => {
-          const person = squad.byId.get(id)
-          const chosen = kick.takerId === id
-          return (
-            <li key={id} className="shrink-0">
-              <button
-                type="button"
-                aria-pressed={chosen}
-                className={cn(
-                  'inline-flex min-h-11 items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm font-semibold',
-                  chosen
-                    ? 'border-volt bg-volt text-on-volt'
-                    : 'border-stage-line text-on-stage hover:bg-stage-raised',
-                )}
-                onClick={() => {
-                  onPick(id)
-                }}
-              >
-                {person === undefined ? null : (
-                  <PlayerAvatar player={person.player} size="sm" zoomable={false} />
-                )}
-                <span className="max-w-32 truncate">{nameOf(squad, id)}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
     </div>
   )
 }

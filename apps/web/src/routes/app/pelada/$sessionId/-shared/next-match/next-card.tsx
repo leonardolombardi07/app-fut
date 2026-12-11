@@ -6,7 +6,6 @@ import { useTeamName } from '@/lib/team-label'
 import { type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { ChangeRows } from './change-rows'
-import { StartLabel } from './start-label'
 import { TeamMark } from '@/lib/team-mark'
 
 export function NextSide({
@@ -36,7 +35,8 @@ export function NextSide({
 
 /**
  * With nothing owed, the start is the big button: the default path stays one
- * tap. With something owed, the step is the big one, named by what it asks.
+ * tap. With something owed, the step is the big one, named by what it asks,
+ * during a match as after it: one card, one wording.
  */
 export function NextCard({
   matchUp,
@@ -52,7 +52,7 @@ export function NextCard({
 }) {
   const { shown, selected, needs } = matchUp
   const sameTeams = selected?.key === 'rematch'
-  const owes = start !== undefined && needs.some(holdsStart)
+  const owes = needs.some(holdsStart)
   const undecided = needs.some((need) => need.kind === 'stays')
   const owed = needs.reduce((sum, need) => sum + (need.kind === 'leaves' ? need.count : 0), 0)
   return (
@@ -93,12 +93,16 @@ export function NextCard({
           data-testid="play-start"
           onClick={start.onStart}
         >
-          <StartLabel matchUp={matchUp} start="play.start" />
+          {/* What is owed is said once, on the button above. */}
+          <FormattedMessage id="play.start" />
         </Button>
       )}
       {owes ? null : (
         <Button variant="secondary" fullWidth data-testid="next-step-open" onClick={onOpen}>
-          <FormattedMessage id="nextStep.open" />
+          {/* Before the first match nobody leaves or comes in: the step is the teams and places. */}
+          <FormattedMessage
+            id={matchUp.last === undefined ? 'nextStep.open.first' : 'nextStep.open'}
+          />
         </Button>
       )}
     </div>
