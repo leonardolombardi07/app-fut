@@ -362,8 +362,8 @@ const dayChildren = new Set<string>(['attendances', 'teams', 'nextMatches', 'tal
 /**
  * The pelada day a day's own row belongs to (the session itself, its matches
  * and their events, its teams, answers, next match and tally), else
- * undefined: what a goalkeeper hired from outside may be opened to
- * (`hiredKeeperDays` in `@repo/domain`).
+ * undefined: what someone hired from outside to play it reads
+ * (`hiredDays` in `@repo/domain`).
  */
 export function sessionOfRow(resource: string, row: unknown, lookup: Lookup): string | undefined {
   if (resource === 'sessions') return field(row, 'id')
