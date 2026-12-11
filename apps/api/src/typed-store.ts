@@ -639,6 +639,9 @@ class Overlay {
         this.own(removedName).set(membership.id, { row: membership })
       },
       archivedMembership: (id) => this.get(removedName, id) as ReturnType<Db['archivedMembership']>,
+      forgetArchivedMembership: (id) => {
+        this.own(removedName).set(id, { gone: true })
+      },
       /* A scan of the archived rows alone: removals are few next to any list. */
       archivedMembershipsOf: (playerId) =>
         (this.rows(removedName) as ReturnType<Db['archivedMembershipsOf']>).filter(
@@ -1036,6 +1039,18 @@ async function takeLocks(
 
 const maxAttempts = 4
 
+/*
+ * The commands that may join two Players of a group into one (Person and
+ * Player, design section 3.5): the kept Player takes over the other's rows,
+ * history included, so the append-only tables are rewritten. Their handlers
+ * check who may and when; nothing else passes the guard.
+ */
+const joining: ReadonlySet<string> = new Set([
+  'mergePlayers',
+  'linkPlayer',
+  'answerGroupInvitation',
+])
+
 /**
  * The typed engine's `write` (see `write` in `store.ts`, whose contract it
  * keeps): run `work` on a view of what this instance read, holding the locks
@@ -1153,6 +1168,9 @@ export async function typedWrite(
           return response
         }
         if (upgrade !== undefined) await tx.query(`SET LOCAL app.rewrite = 'upgrade'`)
+        else if (arrival !== undefined && joining.has(arrival.name)) {
+          await tx.query(`SET LOCAL app.rewrite = 'merge'`)
+        }
         await storeRows(tx, plan.writes)
         if (plan.processed.length > 0) {
           const taken = await tx.query(

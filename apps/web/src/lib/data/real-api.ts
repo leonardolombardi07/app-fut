@@ -71,7 +71,8 @@ function sessionLost(): void {
   if (pathname === '/entrar') return
   /* Back here once signed in again (`/entrar/pronto` reads it). */
   const back = returnPath(`${pathname}${window.location.search}`)
-  if (back !== undefined) document.cookie = returnCookieText(back, window.location.protocol === 'https:')
+  if (back !== undefined)
+    document.cookie = returnCookieText(back, window.location.protocol === 'https:')
   window.location.replace('/entrar')
 }
 

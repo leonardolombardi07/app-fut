@@ -35,7 +35,7 @@ import {
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
-import { currentPlayerId } from './persona'
+import { currentPlayerIdIn } from './persona'
 import { isLoan, sideTeamNow } from './side-teams'
 import { reportStale, send, sendOptimistic } from './send'
 import { showRemoved } from './toast-store'
@@ -57,7 +57,7 @@ export function stamp(matchId: MatchId) {
     matchId,
     at: now(),
     seq,
-    recordedBy: currentPlayerId(),
+    recordedBy: currentPlayerIdIn(),
     source: 'admin' as const,
     status: 'official' as const,
   }

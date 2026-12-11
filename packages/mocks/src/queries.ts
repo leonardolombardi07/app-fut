@@ -91,6 +91,7 @@ import {
   visibleMembershipsOf,
   type Actor,
 } from './standing'
+import { shownView } from './person-player'
 import { venueUsed, venueUsedBesidesBookings } from './venue-use'
 
 /*
@@ -408,6 +409,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               name: group.name,
               role: row.role,
               membershipId: row.id,
+              memberPlayerId: row.playerId,
               players: memberships.filter((other) => other.groupId === group.id).length,
             },
           ]
@@ -1960,13 +1962,15 @@ function isQuery(name: string): name is QueryName {
  * field the contract does not name never does.
  */
 export function answerQuery(
-  db: Db,
+  store: Db,
   now: Date,
   name: string,
   input: unknown,
   actorId: string | null,
 ): QueryResponse {
   if (!isQuery(name)) return refusal('notFound', `Unknown query: ${name}`)
+  /* Every answer shows a linked Player as its Person (`person-player.ts`). */
+  const db = shownView(store)
   const spec = queries[name]
   const parsed = spec.input.safeParse(input ?? {})
   if (!parsed.success) {

@@ -1,5 +1,6 @@
 import { InviteId, SessionId, UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
+import { membershipsOf } from '../src/standing'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
 /*
@@ -184,7 +185,8 @@ describe('invite links', () => {
     const world = harness()
     world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
     world.ok('joinByInvite', join('abcd0001', 'p-new'), null)
-    expect(world.db.get('memberships', 'm-p-new')).toMatchObject({
+    /* From P2 a newcomer is a Player of the group's that holds its membership. */
+    expect(membershipsOf(world.db).find((row) => row.id === 'm-p-new')).toMatchObject({
       groupId: group,
       role: 'member',
       billing: 'unset',

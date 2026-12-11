@@ -2,7 +2,7 @@ import { resourceNames, type CommandName, type QueryName } from '@repo/domain'
 import { expect } from 'vitest'
 import { createMockBackend, type ApiResponse } from '../src/backend'
 import { createDb } from '../src/db'
-import { Seed } from '../src/seed'
+import { Seed, foldedSeed } from '../src/seed'
 
 /*
  * A small world of its own for the money and trust suite: one group with
@@ -105,7 +105,12 @@ function answers(sessionId: string, inOrder: readonly string[], absent: readonly
   }))
 }
 
-function world(): Seed {
+/**
+ * The world as it was written before Person and Player (P2); `shared`: the
+ * member is also an organizer of `ids.otherGroup`, as one account holder is
+ * in both of production's live groups.
+ */
+function world(shared = false): Seed {
   const empty = Object.fromEntries(resourceNames.map((name) => [name, []]))
   const input: Record<string, unknown[]> = {
     players: [
@@ -129,6 +134,7 @@ function world(): Seed {
       membership(people.guest, 'guest', 'unset'),
       membership(people.teen, 'member', 'unset'),
       membership(people.otherAdmin, 'admin', 'unset', ids.otherGroup),
+      ...(shared ? [membership(people.member, 'admin', 'unset', ids.otherGroup)] : []),
     ],
     sessions: [
       session(ids.live, ids.group, { status: 'live', capacity: 6, courtCost: 12000 }),
@@ -162,12 +168,18 @@ function world(): Seed {
 
 type Refusal = { status: number; code: string }
 
-/** The backend over a fresh copy of the world, with a clock the test moves. */
-export function harness(options: { simulatedChecks?: boolean } = {}) {
+/**
+ * The backend over a fresh copy of the world, with a clock the test moves.
+ * `folded`: the world after P2's row upgrade (`foldedSeed`), with the member
+ * in both groups: a Person, with a Player in each.
+ */
+export function harness(options: { simulatedChecks?: boolean; folded?: boolean } = {}) {
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
-  const db = createDb({ seed: world })
+  const db = createDb({
+    seed: options.folded === true ? () => foldedSeed(world(true)) : () => world(),
+  })
   const backend = createMockBackend({
     db,
     now: () => new Date(clock),

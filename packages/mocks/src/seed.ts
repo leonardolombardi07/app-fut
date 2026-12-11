@@ -82,12 +82,15 @@ import {
   type TeamSheet,
   type TeamSize,
   defaultRotationRules,
+  resourceNames,
 } from '@repo/domain'
 import { z } from 'zod'
 import { macacosIds, seedIds } from './ids'
 import { createMacacosSeed } from './macacos/seed'
 import { createMediaSeed } from './media-seed'
 import { createVenueSeed } from './venue-seed'
+import { createDb } from './db'
+import { planFold } from './fold'
 
 /*
  * One seed scenario: a Thursday pelada in Rio with history, money, a small
@@ -2517,13 +2520,29 @@ export function createSeed(now: Date): Seed {
     groups: { thursday: seedIds.group, sunday: seedIds.otherGroup, macacos: macacosIds.group },
     nextSession: next ?? { id: seedIds.nextSession, venueId: '', startsAt: iso(kickoff) },
   })
-  return Seed.parse({
-    ...seed,
-    ...media,
-    mediaFiles: [...media.mediaFiles, ...places.mediaFiles],
-    bookings: places.bookings,
-    venueMedia: places.venueMedia,
-  })
+  /* Written as people had it before P2, then folded as production's rows are (`fold.ts`). */
+  return foldedSeed(
+    Seed.parse({
+      ...seed,
+      ...media,
+      mediaFiles: [...media.mediaFiles, ...places.mediaFiles],
+      bookings: places.bookings,
+      venueMedia: places.venueMedia,
+    }),
+  )
+}
+
+/**
+ * A seed of today's shape in P2's: a Person for each account holder, a Player
+ * per group (`planFold`). A seed the fold cannot resolve is a mistake in it.
+ */
+export function foldedSeed(seed: Seed): Seed {
+  const db = createDb({ seed: () => seed })
+  const plan = planFold(db)
+  if (plan.problems.length > 0)
+    throw new Error(`The seed does not fold: ${plan.problems.join('; ')}`)
+  plan.apply()
+  return Seed.parse(Object.fromEntries(resourceNames.map((name) => [name, db.rows(name)])))
 }
 
 /** For tests: a fixed "now" so output never changes. */

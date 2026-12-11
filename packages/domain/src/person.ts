@@ -19,6 +19,7 @@ export const Person = Player.omit({
   account: true,
   groupId: true,
   personId: true,
+  linkedAt: true,
   membershipId: true,
   standing: true,
   attributes: true,
@@ -29,3 +30,42 @@ export const Person = Player.omit({
   identityVerified: z.boolean(),
 })
 export type Person = z.infer<typeof Person>
+
+/**
+ * A trait a Person holds that a group's record of someone may also hold: what
+ * linking offers to complete the Person with (design section 2.3) and what an
+ * organizer may copy when starting a Player from another group's (section
+ * 3.10). Never contact, code or the account: they are the person's alone.
+ */
+export const PersonTrait = z.enum([
+  'firstName',
+  'lastName',
+  'nickname',
+  'photo',
+  'birthDate',
+  'country',
+  'heightCm',
+  'weightKg',
+  'club',
+  'position',
+  'otherPositions',
+  'foot',
+  'weakFoot',
+  'skillMoves',
+])
+export type PersonTrait = z.infer<typeof PersonTrait>
+
+/**
+ * What starting a Player from another group's may copy: their record, and the
+ * group's view if asked. Never the photo: a picture is uploaded for one Player
+ * and read by its group.
+ */
+export const CopiedPart = z.enum([
+  ...PersonTrait.exclude(['photo']).options,
+  'attributes',
+  'playstyles',
+])
+export type CopiedPart = z.infer<typeof CopiedPart>
+
+/** How long after a link an organizer may still undo it (design section 2.3). */
+export const organizerUnlinkDays = 30

@@ -13,6 +13,7 @@ import {
 } from '@repo/domain'
 import { type Db } from './db'
 import { hiddenOf, isHidden, visibleRows } from './deletions'
+import { shownView } from './person-player'
 
 /*
  * Who is acting, and how they stand in a group: the one place every command
@@ -119,6 +120,8 @@ export function visibleMembershipsOf(db: Db): Membership[] {
 /** Lists read in both shapes: each as the previous release's readers expect it. */
 const listedViews: { [Name in ResourceName]?: (db: Db) => Row<Name>[] } = {
   memberships: visibleMembershipsOf,
+  /* A linked Player shows its Person (`person-player.ts`): P1's pages read who someone is there. */
+  players: (db) => visibleRows(shownView(db), 'players'),
 }
 
 /**
