@@ -61,14 +61,10 @@ function RecapScreen() {
   return <RecapFor session={session} />
 }
 
-/* The resenha is the day's polls and celebration: a day opened to someone hired from outside opens neither. */
+/* The resenha is the day's polls and celebration: a keeper hired for his job alone reads neither. */
 function RecapFor({ session }: { session: Session }) {
   const access = useSessionAccess(session)
-  return access === 'keeper' || access === 'hired' || access === 'participant' ? (
-    <NotFound />
-  ) : (
-    <Recap session={session} />
-  )
+  return access === 'hired' ? <NotFound /> : <Recap session={session} />
 }
 
 function Fact({

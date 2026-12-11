@@ -1,4 +1,4 @@
-import { type Competition, type GroupId } from '@repo/domain'
+import { isPublished, type Competition, type GroupId } from '@repo/domain'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,7 @@ export function GeneralTab({ competition }: { competition: Competition }) {
         ownerId={competition.id}
         slug={competition.slug}
         edit="any"
+        unpublished={!isPublished(competition)}
         onSave={(slug) => setCompetitionAddress({ competitionId: competition.id, slug })}
       />
       {competition.groupId === undefined ? null : (

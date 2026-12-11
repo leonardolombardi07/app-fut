@@ -12,7 +12,11 @@ import {
   type LedgerAccess,
   type LedgerEntry,
   type LedgerView,
+  groupBondsOf,
   groupFormOf,
+  groupStatsAnswer,
+  groupStatsView,
+  playersAnswer,
   agreedPrice,
   balances,
   contactLookups,
@@ -36,6 +40,7 @@ import {
   groupStats,
   isMinorOn,
   isPublicResource,
+  isPublished,
   keeperViewOf,
   networkCardOf,
   ledgerAccess,
@@ -920,6 +925,42 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  groupStats(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const { detail, from, to, zone, weekdays, sessionIds, competitionIds } = input
+    const period = { from, to, zone, weekdays, sessionIds, competitionIds }
+    const view = groupStatsView(
+      group.id,
+      {
+        sessions: ctx.rows('sessions'),
+        competitions: ctx.rows('competitions'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        attendances: ctx.rows('attendances'),
+        polls: ctx.rows('polls'),
+      },
+      period,
+      detail,
+      input.playerId,
+    )
+    return {
+      groupId: group.id,
+      stats: groupStatsAnswer(view.stats),
+      ...(view.history === undefined
+        ? {}
+        : { history: view.history.map((day) => ({ ...day, matches: [...day.matches] })) }),
+      ...(view.allTime === undefined ? {} : { allTime: playersAnswer(view.allTime) }),
+      years: [...view.years],
+      everPlayed: view.everPlayed,
+      hasCompetitions: view.hasCompetitions,
+      options: {
+        sessions: [...view.options.sessions],
+        competitions: [...view.options.competitions],
+        weekdays: [...view.options.weekdays],
+      },
+    }
+  },
   groupForm(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const form = groupFormOf(group.id, {
@@ -951,6 +992,24 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
             }),
       })),
+    }
+  },
+
+  groupBonds(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const pairs = groupBondsOf(group.id, {
+      sessions: ctx.rows('sessions'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      attendances: ctx.rows('attendances'),
+      memberships: ctx.rows('memberships'),
+      vouches: ctx.rows('vouches'),
+      /* Organizers' word about a pair goes to whom may see ties, nobody else (architecture.md). */
+      ties: can(standing, 'ties.view') ? ctx.rows('ties') : [],
+    })
+    return {
+      groupId: group.id,
+      pairs: pairs.map(({ tie, ...pair }) => (tie === undefined ? pair : { ...pair, tie })),
     }
   },
 
@@ -1379,10 +1438,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           end: slot.end,
         })),
     )
-    /* A championship that only a booking names is told as the booking's own words are. */
+    /*
+     * A championship that only a booking names is told as the booking's own
+     * words are; a group's not yet published (rule 3) only to its group and
+     * the venue's managers: its games still take their courts, unnamed.
+     */
     const competitions = ctx
       .rows('competitions')
       .filter((row) => usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)))
+      .filter((row) => isPublished(row) || told(row.groupId))
       .map((row) => ({
         competitionId: row.id,
         ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
@@ -1405,7 +1469,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: row.name,
         ...(row.icon === undefined ? {} : { icon: row.icon }),
         ...(row.colour === undefined ? {} : { colour: row.colour }),
-        slots: told(row.id) ? row.slots.filter((slot) => slot.venueId === venue.id) : [],
+        slots: told(row.id) ? (row.slots ?? []).filter((slot) => slot.venueId === venue.id) : [],
       }))
     return {
       sessions,

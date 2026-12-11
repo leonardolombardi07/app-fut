@@ -41,6 +41,7 @@ export function AddressSetting({
   ownerId,
   slug,
   edit,
+  unpublished = false,
   onSave,
 }: {
   kind: Kind
@@ -49,6 +50,11 @@ export function AddressSetting({
   slug: string | undefined
   /** `remove`: only taking the address away, as for a pelada called off. */
   edit: 'any' | 'remove'
+  /**
+   * A group's championship with no address yet: no page outside the group, so
+   * no link to copy, and giving it one is publishing it.
+   */
+  unpublished?: boolean
   onSave: (slug: Slug | null) => Promise<boolean>
 }) {
   const intl = useIntl()
@@ -64,11 +70,22 @@ export function AddressSetting({
       </div>
       <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border py-1 pr-1 pl-3">
         {/* The address's own part first: the site's is the same everywhere and goes when room is short. */}
-        <span className="flex min-w-0 flex-1 font-mono text-sm" data-testid="address-current">
-          <span className="hidden shrink-0 text-text-muted @lg:inline">{siteOrigin()}</span>
-          <span className="truncate">{path}</span>
-        </span>
-        <CopyButton path={path} />
+        {unpublished ? (
+          <span
+            className="min-w-0 flex-1 text-sm text-text-muted"
+            data-testid="address-unpublished"
+          >
+            <FormattedMessage id="address.unpublished" />
+          </span>
+        ) : (
+          <>
+            <span className="flex min-w-0 flex-1 font-mono text-sm" data-testid="address-current">
+              <span className="hidden shrink-0 text-text-muted @lg:inline">{siteOrigin()}</span>
+              <span className="truncate">{path}</span>
+            </span>
+            <CopyButton path={path} />
+          </>
+        )}
         {edit === 'remove' ? (
           slug === undefined ? null : (
             <Button
@@ -95,7 +112,15 @@ export function AddressSetting({
               setEditing(true)
             }}
           >
-            <FormattedMessage id={slug === undefined ? 'address.choose' : 'address.change'} />
+            <FormattedMessage
+              id={
+                unpublished
+                  ? 'address.publish'
+                  : slug === undefined
+                    ? 'address.choose'
+                    : 'address.change'
+              }
+            />
           </Button>
         )}
       </div>
@@ -251,7 +276,7 @@ function AddressSheet({
             <Info aria-hidden className="size-5 shrink-0 text-text-muted" />
             <span>
               <FormattedMessage
-                id="address.oldKept"
+                id={`address.oldKept.${kind}`}
                 values={{
                   old: absoluteUrl(`${prefixOf(kind)}${slug}`),
                   id: absoluteUrl(`${prefixOf(kind)}${ownerId}`),

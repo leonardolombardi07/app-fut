@@ -28,7 +28,9 @@ export function PlacesTab({ group, editable }: { group: Group; editable: boolean
       >
         {usual.length === 0 ? (
           <p className="text-sm text-text-muted" data-testid="group-venues-empty">
-            <FormattedMessage id="group.venues.empty" />
+            <FormattedMessage
+              id={group.slots === undefined ? 'about.places.members' : 'group.venues.empty'}
+            />
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-2" data-testid="group-venues">

@@ -226,7 +226,7 @@ export type VenueChange = z.infer<typeof VenueChange>
 
 /** Whether a group usually plays at the venue. */
 export function playsAt(group: Pick<Group, 'slots'>, venueId: VenueId): boolean {
-  return group.slots.some((slot) => slot.venueId === venueId)
+  return (group.slots ?? []).some((slot) => slot.venueId === venueId)
 }
 
 /** Whether someone manages the venue: it is claimed, and they manage its club. */

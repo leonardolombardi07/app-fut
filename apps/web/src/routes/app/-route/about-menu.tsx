@@ -45,7 +45,7 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
         {group.name}
       </p>
       <ul className="flex flex-col">
-        {group.slots.map((slot) => {
+        {(group.slots ?? []).map((slot) => {
           const venue = venues.find((each) => each.id === slot.venueId)
           return (
             <li key={slot.id} className={rowClass}>
