@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto'
 import {
+  channelsOfSubject,
   LedgerEntry,
   positions,
   resourceNames,
   rowKey,
   type ResourceName,
   type Row,
+  type SignalChannel,
+  type SubjectKey,
   type SubjectLookup,
 } from '@repo/domain'
 import {
@@ -727,7 +730,10 @@ type RowWrite = {
 }
 
 /** What a write does to the subjects, and the rows as written, for `wrote`. */
-type SubjectPlan = ReturnType<typeof subjectWrites> & { after: Map<string, unknown> }
+type SubjectPlan = ReturnType<typeof subjectWrites> & {
+  after: Map<string, unknown>
+  channels: Map<SubjectKey, SignalChannel[]>
+}
 
 type Plan = {
   writes: RowWrite[]
@@ -921,7 +927,13 @@ function subjectPlanOf(
     written.push({ resource: write.resource, key: write.key, before, after: now })
     after.set(`${write.resource}\u0000${write.key}`, now)
   }
-  return { ...subjectWrites(written, subjectLookup(lookup)), after }
+  const placing = subjectLookup(lookup)
+  const placed = subjectWrites(written, placing)
+  /* Where each moved subject's signal goes, read while the write's rows are at hand. */
+  const channels = new Map<SubjectKey, SignalChannel[]>(
+    placed.moved.map((subject) => [subject, channelsOfSubject(subject, placing)]),
+  )
+  return { ...placed, after, channels }
 }
 
 /**
@@ -1206,6 +1218,7 @@ export async function typedWrite(
       effect: undefined,
       head: 0,
       wrote: [],
+      signals: [],
     }
     try {
       await afterLongWork()
@@ -1355,6 +1368,11 @@ export async function typedWrite(
           seq,
           (resource, key) => plan.subjects.after.get(`${resource}\u0000${key}`),
         )
+        written.signals = written.wrote.map((entry) => ({
+          subject: entry.subject,
+          version: entry.version,
+          channels: plan.subjects.channels.get(entry.subject) ?? [],
+        }))
         if (arrival) {
           await tx.query(
             `INSERT INTO store_commands

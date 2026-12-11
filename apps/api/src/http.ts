@@ -181,6 +181,11 @@ async function answer(request: Request): Promise<Response> {
     return await countedRead(request, actor, 'subjects', () => subjects(request, actor))
   }
 
+  if (first === 'signals' && second === undefined && method === 'GET') {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'queries', () => signals(actor))
+  }
+
   if (first === 'commands' && second === undefined && method === 'POST') {
     note({ command: 'batch', durable: true })
     if (actor === null) return signedOut()
@@ -239,6 +244,19 @@ async function bodyOf(request: Request): Promise<unknown> {
 
 function issues(error: z.ZodError): string {
   return error.issues.map((issue) => issue.message).join('; ')
+}
+
+/**
+ * `GET /signals` (docs/design/data-loading.md section 7): how this page
+ * listens, under a token for the channels of the groups the reader is in,
+ * their own and the days they were hired for. Never cached: a token is the
+ * reader's, and a membership change must reach the next one.
+ */
+async function signals(actor: string): Promise<Response> {
+  const { readerOf } = await import('./scope')
+  const reader = (await read((_backend, db) => readerOf(db, actor))).result
+  const { connectionFor } = await import('./signals')
+  return json(200, await connectionFor(reader, new Date()))
 }
 
 /** `POST /subjects` (docs/design/data-loading.md section 4): whole, or since a version. */

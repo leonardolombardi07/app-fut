@@ -5,6 +5,7 @@ import {
   CommandBatch,
   HistoryCursor,
   SubjectsAnswer,
+  SignalsConnection,
   SubjectsRequest,
   historyPageLimit,
   historyFilterPaths,
@@ -397,6 +398,23 @@ export function buildOpenApi(): JsonSchema {
         401: errorResponse,
         429: errorResponse,
         503: { description: 'This store does not read by subject yet' },
+      },
+    },
+  }
+
+  paths[apiPaths.signals] = {
+    get: {
+      operationId: 'listenForSignals',
+      tags: ['subjects'],
+      description:
+        "How this page listens for signals: the vendor, a token the API signed that lets it subscribe to exactly the channels of the caller's groups, their own and the days they were hired for, and each channel's name at the vendor. A signal is { subject, version, origin }: a device holding that subject at a lower version asks subjects since. Ask again before expiresAt and after the caller's own subject moves. none: no vendor here, the poll is all there is.",
+      responses: {
+        200: {
+          description: 'The vendor and a token, or none',
+          content: { 'application/json': { schema: schemaOf(SignalsConnection) } },
+        },
+        401: errorResponse,
+        429: errorResponse,
       },
     },
   }

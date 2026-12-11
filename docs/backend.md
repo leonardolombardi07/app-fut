@@ -158,7 +158,8 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
 | `caller.ts` | the caller's address, believed from the web app with `FORWARD_SECRET` | same, with the container's proxy |
 | `sendEmail` in `email.ts` | Resend over HTTP; the log in a development build | same |
 | `declaredProviders()` in `auth.ts` | Google, one OpenID Connect provider from the environment | one entry per provider |
-| `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
+| `subscribe` in `lib/data/signals.ts` | polling the change feed | the vendor's signals, the poll as fallback (stage D2) |
+| the `signals` port in `apps/api/src/signals.ts` | publishes after commit through `SIGNALS` (`appsync`, `fake`, none); signs the channel tokens | the vendor the trial chooses ("Signals") |
 | `@repo/domain/wire` | cookie and header names shared by the browser, the web app's server and the API | same |
 | `migrate.mjs` + `apps/api/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
 | `upgrades.ts` | the only way stored rows are reshaped | same |
@@ -564,6 +565,60 @@ and 14), built and answering, used by no screen yet.
 - **Still owed by C22.3**: the named queries with `ETag`s, after the four projections move into
   `@repo/domain`; the rating's new input; agents and the admin on the same reads; and the
   baseline of section 12 of the plan, measured before stage B ends.
+
+### Signals (stage C, C22.4)
+
+The `signals` port (`src/signals.ts`; plan: `docs/design/data-loading.md` section 7). Built and
+proven locally on 2026-12-11; no vendor is configured anywhere yet, so production publishes
+nothing and its pages keep polling.
+
+- **What travels**: `{ subject, version, origin }` per subject a committed write moved, nothing
+  else (no rows, no resource names). `origin` is the page that wrote (`x-client-id`).
+- **Channels**: one per group (its core, history, days and championships), one per person (their
+  `me:` subject) and one per day. The day's own is for a player hired from outside
+  (`Reader.days`), who may not hear the group's; a day's signal goes to both. A championship no
+  group hosts and the directory have none (the poll covers them; a published championship's
+  public channel comes with D2). `channelsOfSubject` in `@repo/domain` decides, read in the
+  write while its rows are at hand. A channel's name at the vendor is a digest of it
+  (`/signals/g/<40 hex>`): vendor-safe for any id, and it does not show the id.
+- **Published after commit**, from `write` in `store.ts` once the transaction returned: one
+  publish per channel (five signals at most each), after the answer (`keepWorking`, Vercel's
+  `waitUntil`), never awaited by the request, never failing it. A dry run, a refusal and a
+  repeated command id publish nothing. Each publish writes a line `signals.publish` (vendor,
+  channels, publishes, failed, `durationMs`, the request's id); a failure is a `warn` and costs
+  one turn of the poll.
+- **Tokens: the API is the issuer.** `GET /api/v1/signals` answers how the page listens
+  (`SignalsConnection`): the vendor's address, the channels with their names, and a JWT (ES256,
+  15 minutes, `aud` `app-fut-signals`, `channels` = exactly those names) signed with
+  `SIGNALS_KEY`. The page asks again before `expiresAt` and after its own subject moves (a
+  membership may have changed). The vendor checks the token against
+  `<issuer>/.well-known/openid-configuration` and `<issuer>/jwks`, which the API serves under
+  `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
+  `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
+  rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may
+  subscribe only (`signals/appsync-events.yaml`: OpenID Connect for connecting and subscribing,
+  the key for publishing, and an `onSubscribe` handler that allows exactly the channels the
+  token names).
+- **Adapters**: `appsync` (needs `SIGNALS_APPSYNC_HTTP`, `_REALTIME`, `_API_KEY`, `SIGNALS_KEY`
+  and an issuer, else it is off), `fake` (in this process: local runs and proofs, refused when
+  `VERCEL_ENV=production`), none. The prototype answers `{ vendor: 'none' }`: its tabs hear each
+  other through a `BroadcastChannel`.
+- **Proven locally** (2026-12-11, the real API in process on PGlite, typed engine,
+  `SIGNALS=fake`): discovery and keys answer; signed out is refused; the token verifies with the
+  published key and a token with a channel added does not; its channels are exactly the
+  reader's groups and their own; a day's answer is told on the group and the day channel with the
+  page as origin and the version a subjects read answers; a tie only on the group's; a repeat and
+  a refusal tell nothing; an unreachable vendor leaves the write standing (204) and writes a
+  `warn` line.
+- **The trial** (AppSync Events, the owner's to run, steps in `docs/operations.md`, "Signals
+  trial"): `scripts/signals-trial.mjs claims` is its first check (do our token's claims reach the
+  `onSubscribe` handler; AWS documents claims for Cognito but not for OpenID Connect). If it
+  fails: a Lambda authorizer, or Azure Web PubSub (the runner-up). Then `latency`, `expiry` (what
+  an open connection does when its token ends: AppSync documents a 24-hour connection and no
+  more), and `phone` (`signals/trial-phone.html`, a phone on 4G: the stage's "done when").
+- **Not yet**: the web client (D2: `lib/data/signals.ts` keeps polling every 1.5 s until then),
+  publishing from an outbox worker (none exists), the public championship channel, and Expo.
 
 ### Moving the data, and going back
 
@@ -1325,6 +1380,11 @@ its own app (built before 7).
 | `RATE_LIMIT_COMMANDS`, `RATE_LIMIT_LISTS`, `RATE_LIMIT_FEED`, `RATE_LIMIT_UPLOADS`, `RATE_LIMIT_QUERIES`, `RATE_LIMIT_PAGES`, `RATE_LIMIT_MCP`, `RATE_LIMIT_CLAIMS` | API | One kind's budget a minute, `<per account>,<per address>` (`300,1200`). Unset or malformed = the default in "Rate limits". |
 | `FILES_S3_BUCKET`, `FILES_S3_REGION`, `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY`, `FILES_S3_SESSION_TOKEN` | API | The file store ("Files"). Bucket and both keys set = uploads go straight to S3 and files are read from there; any unset = bytes in Postgres. Region unset = `sa-east-1`. The secret key is a secret. |
 | `FILES_S3_ENDPOINT` | API | Another address for the file store, path-style: the stand-in (`scripts/s3-stand-in.mjs`). Ignored when `VERCEL_ENV=production`. |
+| `SIGNALS` | API | Which signals vendor the API publishes to and makes tokens for ("Signals"): `appsync`, `fake` (this process only; refused in production), unset = none (pages poll). Read per use. |
+| `SIGNALS_KEY` | API | The private EC P-256 JWK tokens are signed with (`scripts/signals-key.mjs`). A secret. Unset = `appsync` is off; `fake` uses a key of its own process. |
+| `SIGNALS_KEY_PREVIOUS` | API | The previous key's public JWK, published beside the current one for a day after a rotation. |
+| `SIGNALS_ISSUER` | API | The tokens' issuer. Unset = `AUTH_URL` + `/api/signals`, which the API serves. Set only for the trial. |
+| `SIGNALS_APPSYNC_HTTP`, `SIGNALS_APPSYNC_REALTIME`, `SIGNALS_APPSYNC_API_KEY`, `SIGNALS_APPSYNC_NAMESPACE` | API | The Event API's two domains (the template's outputs), its publishing key (a secret) and the namespace (unset = `signals`). |
 | `STORE_GUARD_TIMEOUT_MS` | API | How long a request waits for an instance's cache before answering 503 `unavailable` (`store.guardTimeout`). Unset = 15000. Time spent waiting for long work (a cold load, a sync, a move) does not count. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `OPEN_BOOKINGS` | API | `1` opens court bookings (C24.11): `requestBooking`, and `decideBooking` confirming one. Unset = refused with the code `unavailable` (nothing written; an agent is told the area is not open). Cancelling or declining a booking is always allowed, so a stored booking never keeps a venue from being deleted. One variable per unfinished area the API closes, in step with the web build's `VITE_SHOW_BOOKINGS`: open both or neither. The prototype opens it exactly when it shows bookings. Read per write. |
