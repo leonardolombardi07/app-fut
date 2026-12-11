@@ -475,19 +475,11 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     const outcome = await addExistingPerson({
       groupId,
       playerId: person.playerId,
-      account: person.account,
       role,
       code: person.code,
-      ...(billing === 'unset' ? {} : { billing }),
     })
     setBringing(false)
     if (outcome === undefined) return
-    if (outcome === 'added') {
-      onEach?.(person.playerId)
-      onOpenChange(false)
-      onAdded?.(person.playerId)
-      return
-    }
     setInvited(displayName(person))
     setAdded(undefined)
     setPicked(undefined)

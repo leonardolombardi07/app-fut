@@ -8,6 +8,7 @@ import {
   defaultPosition,
   emptyLineup,
   groupValue,
+  minutesBetween,
   skillScore,
   storedBilling,
   maxMarkdownLength,
@@ -752,6 +753,18 @@ export function createMacacosSeed(): MacacosSeed {
     const name = text(session.name, 60)
     const description = text(session.descriptionMarkdown, maxMarkdownLength)
     const size = teamSize(session.playersPerTeam)
+    /* The old app kept no length for a day: it lasted until its last match ended. */
+    const lastEnd = Math.max(
+      ...session.matches.map((match) => {
+        const kickOff = Date.parse(match.actualStart ?? match.expectedStart)
+        return match.actualEnd === null
+          ? kickOff + session.matchMinutes * minute
+          : Date.parse(match.actualEnd)
+      }),
+    )
+    const durationMinutes = Number.isFinite(lastEnd)
+      ? minutesBetween(session.expectedStart, iso(lastEnd))
+      : undefined
     sessions.push({
       id: session.id,
       groupId: macacosIds.group,
@@ -760,6 +773,7 @@ export function createMacacosSeed(): MacacosSeed {
       venueId: macacosIds.venue,
       courtId: macacosIds.court,
       startsAt: session.expectedStart,
+      ...(durationMinutes === undefined ? {} : { durationMinutes }),
       playersPerTeam: size,
       matchMinutes: Math.min(180, Math.max(1, session.matchMinutes)),
       /* Whoever played had a place: nobody is left waiting in line. */

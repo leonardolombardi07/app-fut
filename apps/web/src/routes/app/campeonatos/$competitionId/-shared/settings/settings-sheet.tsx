@@ -1,15 +1,32 @@
 import { type Competition } from '@repo/domain'
+import { MapPin } from 'lucide-react'
+import { type ComponentType } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { useChampionship } from '@/lib/competition/use-championship'
+import {
+  AboutIcon,
+  RulesIcon,
+  ScheduleIcon,
+  SessionsIcon,
+} from '../../../../-shared/destination-icons'
 import { PlacesEditor } from '../../../../-shared/places/places-sheet'
 import { DatesTab } from './dates-tab'
 import { GeneralTab } from './general-tab'
 import { PlayTab } from './play-tab'
 import { RulesTab } from './rules-tab'
 import { type SettingsTab } from './settings-tab'
+
+/** The icons the app already draws for each of these things, the pelada's settings' too. */
+const tabIcons = {
+  general: AboutIcon,
+  dates: ScheduleIcon,
+  places: MapPin,
+  play: SessionsIcon,
+  rules: RulesIcon,
+} as const satisfies Record<SettingsTab, ComponentType>
 
 /**
  * Everything a championship holds that its organizers set, in one sheet with
@@ -64,11 +81,15 @@ export function SettingsSheet({
         label={title}
         value={tab}
         onValueChange={onTabChange}
-        items={(['general', 'dates', 'places', 'play', 'rules'] as const).map((value) => ({
-          value,
-          label: intl.formatMessage({ id: `championship.settings.tab.${value}` }),
-          testId: `championship-settings-${value}`,
-        }))}
+        items={(['general', 'dates', 'places', 'play', 'rules'] as const).map((value) => {
+          const Icon = tabIcons[value]
+          return {
+            value,
+            label: intl.formatMessage({ id: `championship.settings.tab.${value}` }),
+            icon: <Icon />,
+            testId: `championship-settings-${value}`,
+          }
+        })}
       >
         <TabPanel value="general" className="flex flex-col gap-6">
           <GeneralTab competition={competition} />

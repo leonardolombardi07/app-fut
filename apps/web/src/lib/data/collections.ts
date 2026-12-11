@@ -1,4 +1,10 @@
-import { noticesSeenKey, tieKey, type ResourceName } from '@repo/domain'
+import {
+  membershipOfPlayer,
+  noticesSeenKey,
+  tieKey,
+  type Membership,
+  type ResourceName,
+} from '@repo/domain'
 import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { QueryClient } from '@tanstack/react-query'
@@ -32,19 +38,30 @@ function whole<Options extends { sync: object }>(options: Options): Options {
  * Written out one by one on purpose: a generic helper loses the row types that
  * the query builder infers for each collection.
  */
-function createAll() {
-  return {
-    players: createCollection(
-      whole(
-        queryCollectionOptions({
-          id: 'players',
-          queryKey: ['players'],
-          queryFn: () => load('players'),
-          queryClient,
-          getKey: (row) => row.id,
-        }),
-      ),
+function createPlayers() {
+  return createCollection(
+    whole(
+      queryCollectionOptions({
+        id: 'players',
+        queryKey: ['players'],
+        queryFn: () => load('players'),
+        queryClient,
+        getKey: (row) => row.id,
+      }),
     ),
+  )
+}
+
+/** The Players' memberships, once the Players have arrived: what they show now, optimistic writes included. */
+async function membershipsFrom(players: ReturnType<typeof createPlayers>): Promise<Membership[]> {
+  await players.preload()
+  return players.toArray.flatMap((player) => membershipOfPlayer(player) ?? [])
+}
+
+function createAll() {
+  const players = createPlayers()
+  return {
+    players,
     /* Persons (docs/design/person-player.md): no screen reads them before P3. */
     people: createCollection(
       whole(
@@ -123,12 +140,18 @@ function createAll() {
         }),
       ),
     ),
+    /*
+     * Derived, never loaded (Person and Player, P3): a member Player is where a
+     * membership lives, so these are the loaded Players seen as memberships
+     * (`membershipOfPlayer`), read again whenever the Players change
+     * (`createAll`). The API's `memberships` list is no longer asked for.
+     */
     memberships: createCollection(
       whole(
         queryCollectionOptions({
           id: 'memberships',
           queryKey: ['memberships'],
-          queryFn: () => load('memberships'),
+          queryFn: () => membershipsFrom(players),
           queryClient,
           getKey: (row) => row.id,
         }),
@@ -507,6 +530,10 @@ export function collections(): Collections {
     throw new Error('Collections are browser-only: render this route with `ssr: false`.')
   }
   const all = createAll()
+  /* The derived memberships follow every change to the Players. */
+  all.players.subscribeChanges(() => {
+    void all.memberships.utils.refetch()
+  })
   cached = all
   if (hotData) hotData.collections = all
   return all
@@ -514,7 +541,9 @@ export function collections(): Collections {
 
 export async function refresh(names: readonly ResourceName[]): Promise<void> {
   const all = collections()
-  await Promise.all(names.map((name) => all[name].utils.refetch()))
+  /* Memberships are read from the Players: what changed one changed them (P3). */
+  const read = new Set(names.map((name) => (name === 'memberships' ? 'players' : name)))
+  await Promise.all([...read].map((name) => all[name].utils.refetch()))
   /* What a named query answered from these lists is asked again too. */
   askAgain(names)
 }

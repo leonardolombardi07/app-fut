@@ -1102,6 +1102,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         venueId: row.venueId,
         ...(row.courtId === undefined ? {} : { courtId: row.courtId }),
         startsAt: row.startsAt,
+        ...(row.durationMinutes === undefined ? {} : { durationMinutes: row.durationMinutes }),
         status: row.status,
         ...(row.name === undefined || !told(row.groupId) ? {} : { name: row.name }),
       }))
@@ -1526,6 +1527,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       session: {
         sessionId: session.id,
         startsAt: session.startsAt,
+        ...(session.durationMinutes === undefined
+          ? {}
+          : { durationMinutes: session.durationMinutes }),
         venueId: session.venueId,
         ...(session.capacity === undefined ? {} : { capacity: session.capacity }),
         confirmed: roster.confirmed.length,

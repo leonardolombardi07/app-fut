@@ -14,6 +14,10 @@ import {
   sameUses,
   sessionPlaces,
   sessionTimesOf,
+  sessionTimingOf,
+  timingOfTimes,
+  minutesBetween,
+  type SessionTiming,
   storedUses,
   type MatchPlace,
   type VenueUse,
@@ -229,7 +233,6 @@ import {
   type VenueChangeId,
   type VenueChangeKind,
   UsualSlots,
-  sessionTimesProblem,
   mayEditVenue,
   managesVenue,
   maxRates,
@@ -350,6 +353,20 @@ export type OpenAreas = {
 }
 
 type Handler<Name extends CommandName> = (ctx: Context, input: CommandData<Name>) => void
+
+/**
+ * A day with this start and duration. The previous release's four times go:
+ * the pair is the only word on when it is (architecture.md 18).
+ */
+function withTiming(session: Session, timing: SessionTiming): Session {
+  const next: Session = { ...session, startsAt: timing.startsAt }
+  delete next.endsAt
+  delete next.startedAt
+  delete next.endedAt
+  delete next.durationMinutes
+  if (timing.durationMinutes !== null) next.durationMinutes = timing.durationMinutes
+  return next
+}
 
 function found<T>(value: T | undefined, what: string): T {
   return value ?? refuse('notFound', `${what} not found`)
@@ -3049,19 +3066,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, input.groupId, 'session.manage')
     refuseTakenId(ctx, 'sessions', input.sessionId)
     refuseIdThatIsAnAddress(ctx, input.sessionId)
-    const { sessionId, courtId, places: asked, ...session } = input
+    const { sessionId, courtId, places: asked, endsAt, durationMinutes: asDuration, ...session } =
+      input
     checkPlace(ctx, input.venueId, courtId)
-    if (
-      input.endsAt !== undefined &&
-      sessionTimesProblem({
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        startedAt: null,
-        endedAt: null,
-      }) !== undefined
-    ) {
+    /* The previous release says how long with an end: stored as the duration. */
+    const fromEnd = endsAt === undefined ? undefined : minutesBetween(input.startsAt, endsAt)
+    if (asDuration === undefined && endsAt !== undefined && fromEnd === undefined) {
       refuse('invalid', 'A pelada ends after it starts, within a day')
     }
+    const durationMinutes = asDuration ?? fromEnd
     /* Checked as `setSessionPlaces` checks them, and stored the same way. */
     const main = matchPlaceAt(input.venueId, courtId)
     const places = { main, uses: asked ?? [] }
@@ -3072,6 +3085,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...session,
       ...(courtId === undefined ? {} : { courtId }),
       ...(uses.length === 0 ? {} : { places: uses }),
+      ...(durationMinutes === undefined ? {} : { durationMinutes }),
       id: sessionId,
       status: 'scheduled',
     })
@@ -3105,6 +3119,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  setSessionTiming(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const now = sessionTimingOf(session)
+    if (
+      now.startsAt !== input.before.startsAt ||
+      now.durationMinutes !== input.before.durationMinutes
+    ) {
+      refuse('conflict', 'Someone changed when this day is')
+    }
+    ctx.db.put('sessions', withTiming(session, input.after))
+  },
+
+  /* The previous release's four times: compared as that release saw the row, stored as the pair. */
   setSessionTimes(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
@@ -3119,29 +3148,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ) {
       refuse('conflict', 'Someone changed these times')
     }
-    /* By instant: the same time written another way (seconds, an offset) is not a move. */
-    function moved(a: string | null, b: string | null): boolean {
-      return a === null || b === null ? a !== b : Date.parse(a) !== Date.parse(b)
-    }
-    const planMoved = moved(after.startsAt, now.startsAt) || moved(after.endsAt, now.endsAt)
-    if (planMoved && session.status !== 'scheduled') {
-      refuse('conflict', 'When the day is meant to be changes only before it')
-    }
-    const playMoved = moved(after.startedAt, now.startedAt) || moved(after.endedAt, now.endedAt)
-    if (playMoved && session.status === 'scheduled') {
-      refuse('conflict', 'A day that has not started has no real start or end')
-    }
-    if (after.endedAt !== null && session.status !== 'finished') {
-      refuse('conflict', 'A day still being played has no end')
-    }
-    const next: Session = { ...session, startsAt: after.startsAt }
-    delete next.endsAt
-    delete next.startedAt
-    delete next.endedAt
-    if (after.endsAt !== null) next.endsAt = after.endsAt
-    if (after.startedAt !== null) next.startedAt = after.startedAt
-    if (after.endedAt !== null) next.endedAt = after.endedAt
-    ctx.db.put('sessions', next)
+    const timing = timingOfTimes(after)
+    /* That release shows no duration: an end it still says nothing of keeps the one stored. */
+    const unsaid =
+      timing.durationMinutes === null &&
+      (after.startedAt === null ? after.endsAt === null : after.endedAt === null)
+    ctx.db.put(
+      'sessions',
+      withTiming(session, {
+        startsAt: timing.startsAt,
+        durationMinutes: unsaid ? (session.durationMinutes ?? null) : timing.durationMinutes,
+      }),
+    )
   },
 
   renameSession(ctx, input) {
@@ -3325,8 +3343,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'live') return
     if (session.status !== 'scheduled') refuse('conflict', 'This session cannot start')
-    /* The real start, unless someone already said when it was. */
-    ctx.db.put('sessions', { ...session, status: 'live', startedAt: session.startedAt ?? ctx.now })
+    /* When the day is stays the organizers' word: a tap may come late (architecture.md 18). */
+    ctx.db.put('sessions', { ...session, status: 'live' })
   },
 
   finishSession(ctx, input) {
@@ -3352,8 +3370,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('sessions', {
       ...session,
       status: 'finished',
-      startedAt: session.startedAt ?? ctx.now,
-      endedAt: session.endedAt ?? ctx.now,
     })
     if (!hasPoll) {
       ctx.db.put('polls', {

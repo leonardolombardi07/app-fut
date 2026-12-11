@@ -6,7 +6,6 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { localDay } from '@/lib/local-time'
 import { type OpenDay } from './day-panel'
-import { useMinimumUnit } from './metric-scope'
 import { occasionLink } from './occasion'
 
 /* Sequential, one hue: more is darker. Level 0 is a day with nothing to count. */
@@ -75,7 +74,6 @@ export function Heatmap({
   /** Opens a cell's day beside the screen; else the cell leads to its page. */
   openDay?: OpenDay
 }) {
-  const minimumUnit = useMinimumUnit()
   const intl = useIntl()
   const scroller = useRef<HTMLDivElement>(null)
   const weeks = useMemo(() => weeksOf(from, to), [from, to])
@@ -183,7 +181,7 @@ export function Heatmap({
         </span>
         <span className="flex items-center gap-1">
           <span className={cn(cellClass, 'bg-surface-muted')} />
-          <FormattedMessage id="stats.heatmap.none" values={{ unit: minimumUnit }} />
+          <FormattedMessage id="stats.heatmap.none" />
         </span>
         {hasMissed ? (
           <span className="flex items-center gap-1">

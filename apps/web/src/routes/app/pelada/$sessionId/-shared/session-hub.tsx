@@ -175,12 +175,16 @@ export function SessionHub({
       values={{ date: format.date(session.startsAt), time: format.time(session.startsAt) }}
     />
   )
-  const until =
-    session.endsAt === undefined ? null : (
-      /* The end gives way on a narrow title block: the line must leave the place its room. */
+  /* A day is a start and a duration: its end is never shown (architecture.md 18). */
+  const lasts =
+    session.durationMinutes === undefined ? null : (
+      /* The duration gives way on a narrow title block: the line must leave the place its room. */
       <span className="@max-md/title:hidden">
         {dot}
-        <FormattedMessage id="hub.until" values={{ time: format.time(session.endsAt) }} />
+        <FormattedMessage
+          id="hub.lasts"
+          values={{ duration: format.duration(session.durationMinutes) }}
+        />
       </span>
     )
 
@@ -348,7 +352,7 @@ export function SessionHub({
                   {/* A named day still says when it is, whole; its date is then the way to change it. */}
                   {session.name === undefined ? (
                     <span className="shrink-0">
-                      {session.endsAt === undefined ? (
+                      {session.durationMinutes === undefined ? (
                         <FormattedMessage
                           id="hub.at"
                           values={{ time: format.time(session.startsAt) }}
@@ -358,7 +362,7 @@ export function SessionHub({
                           id="hub.span"
                           values={{
                             start: format.time(session.startsAt),
-                            end: format.time(session.endsAt),
+                            duration: format.duration(session.durationMinutes),
                           }}
                         />
                       )}
@@ -372,12 +376,12 @@ export function SessionHub({
                       className="shrink-0"
                     >
                       {when}
-                      {until}
+                      {lasts}
                     </TimesTrigger>
                   ) : (
                     <span className="shrink-0">
                       {when}
-                      {until}
+                      {lasts}
                     </span>
                   )}
                   {/* Apart from the date, so "+1" is never cut off with it. */}
