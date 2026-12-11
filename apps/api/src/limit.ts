@@ -23,7 +23,15 @@ import { database } from './sql'
 
 /** What is counted apart: each has a budget for an account and one for an address. */
 export type LimitKind =
-  'commands' | 'lists' | 'feed' | 'uploads' | 'queries' | 'pages' | 'mcp' | 'claims'
+  | 'commands'
+  | 'lists'
+  | 'feed'
+  | 'uploads'
+  | 'queries'
+  | 'pages'
+  | 'mcp'
+  | 'claims'
+  | 'subjects'
 
 type Budget = { person: number; address: number }
 
@@ -42,6 +50,11 @@ export const defaultBudgets: Readonly<Record<LimitKind, Budget>> = {
   pages: { person: 300, address: 300 },
   mcp: { person: 120, address: 30 },
   claims: { person: 10, address: 10 },
+  /*
+   * One subjects request replaces a page's lists (27 on the players screen):
+   * opening the app, a day or a championship, and a "since" after a signal.
+   */
+  subjects: { person: 300, address: 1200 },
 }
 
 /** The environment variable that overrides a kind's budgets: `RATE_LIMIT_FEED=300,1200`. */
@@ -148,6 +161,8 @@ export async function overLimit(
   request: Request,
   actor: string | null,
   kind: LimitKind,
+  /** How many it counts as: a batch of commands counts each. */
+  weight = 1,
 ): Promise<number | null> {
   if (!limitsOn()) return null
   const counted = kindOf(request, kind)
@@ -163,13 +178,13 @@ export async function overLimit(
   try {
     const [record] = await database().query(
       `INSERT INTO store_limits (caller, window_start, count)
-       VALUES ($1, date_trunc('minute', now()), 1)
-       ON CONFLICT (caller, window_start) DO UPDATE SET count = store_limits.count + 1
+       VALUES ($1, date_trunc('minute', now()), $2::integer)
+       ON CONFLICT (caller, window_start) DO UPDATE SET count = store_limits.count + $2::integer
        RETURNING count, 60 - extract(second FROM now())::integer AS left_seconds`,
-      [caller],
+      [caller, weight],
     )
     const count = Number(record?.count ?? 0)
-    if (count === 1 && Math.random() < 0.01) sweepLater()
+    if (count === weight && Math.random() < 0.01) sweepLater()
     if (count <= limit) return null
     const seconds = Math.max(1, Number(record?.left_seconds ?? 60))
     rememberOver(caller, seconds)

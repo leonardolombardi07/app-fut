@@ -6,13 +6,17 @@ import {
   rowKey,
   type ResourceName,
   type Row,
+  type SubjectLookup,
 } from '@repo/domain'
 import {
+  subjectWrites,
+  wroteOf,
   type ApiResponse,
   type Db,
   type Deletion,
   type DeletionKind,
   type MockBackend,
+  type WrittenRow,
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
@@ -45,7 +49,10 @@ import {
   deletionTables,
   processedTable,
   removedTable,
+  subjectChangesTable,
+  subjectHeadsTable,
   tables,
+  type SubjectColumn,
   type TableSpec,
 } from './typed-tables'
 
@@ -696,7 +703,12 @@ type RowWrite = {
   /** 0: the key was never stored. */
   version: number
   deletion?: { by: string; at: string } | null
+  /** The day and championship a row reaches through its parent (`TableSpec.stored`). */
+  columns?: Partial<Record<SubjectColumn, string | null>>
 }
+
+/** What a write does to the subjects, and the rows as written, for `wrote`. */
+type SubjectPlan = ReturnType<typeof subjectWrites> & { after: Map<string, unknown> }
 
 type Plan = {
   writes: RowWrite[]
@@ -708,6 +720,56 @@ type Plan = {
   /** Who the change feed tells: the scopes, and readers outside them (`audienceOf`). */
   audience: string[]
   changed: ResourceName[]
+  subjects: SubjectPlan
+}
+
+/** Which day or championship a context names. */
+function contextColumns(context: unknown): Record<SubjectColumn, string | null> {
+  return {
+    session_id: nested(context, 'context', 'sessionId') ?? null,
+    competition_id: nested(context, 'context', 'competitionId') ?? null,
+  }
+}
+
+/**
+ * The plain columns a row of `resource` reads its subjects by
+ * (`TableSpec.stored`): a match event's from its match, a media item's from
+ * its own context, a note's from its media item. Undefined where the
+ * resource has none.
+ */
+function subjectColumnsOf(
+  resource: string,
+  body: unknown,
+  lookup: (resource: ResourceName, key: string) => unknown,
+): Partial<Record<SubjectColumn, string | null>> | undefined {
+  if (!isResource(resource) || body === undefined || specOf(resource).stored === undefined) {
+    return undefined
+  }
+  if (resource === 'media') return contextColumns(body)
+  if (resource === 'matchEvents') {
+    const match = field(body, 'matchId')
+    return contextColumns(match === undefined ? undefined : lookup('matches', match))
+  }
+  if (resource === 'mediaNotes') {
+    const item = field(body, 'mediaId')
+    return contextColumns(item === undefined ? undefined : lookup('media', item))
+  }
+  return undefined
+}
+
+/** A lookup for placing rows into subjects, over what a write sees. */
+function subjectLookup(get: (resource: ResourceName, key: string) => unknown): SubjectLookup {
+  return {
+    get: ((name: ResourceName, key: string) => get(name, key)) as SubjectLookup['get'],
+    playersOfPerson(personId) {
+      const found: Row<'players'>[] = []
+      for (const entry of cache.rows.get('players')?.values() ?? []) {
+        const row = get('players', field(entry.row, 'id') ?? '') as Row<'players'> | undefined
+        if (row !== undefined && row.personId === personId) found.push(row)
+      }
+      return found
+    },
+  }
 }
 
 /**
@@ -773,6 +835,7 @@ function changesOf(overlay: Overlay): Plan {
           : isResource(resource)
             ? scopeOfRow(resource, body, lookup)
             : ''
+      const columns = subjectColumnsOf(resource, body, lookup)
       writes.set(`${resource}\u0000${key}`, {
         resource,
         key,
@@ -781,6 +844,7 @@ function changesOf(overlay: Overlay): Plan {
         data,
         scope,
         version: entry?.version ?? 0,
+        ...(columns === undefined ? {} : { columns }),
       })
       mirror.push({ r: resource === removedName ? removedRows : resource, k: key, d: data })
     }
@@ -838,6 +902,7 @@ function changesOf(overlay: Overlay): Plan {
   ]
   return {
     writes: sorted,
+    subjects: subjectPlanOf(sorted, lookup),
     processed,
     mirror,
     keys,
@@ -848,6 +913,67 @@ function changesOf(overlay: Overlay): Plan {
     changed,
   }
 }
+
+/**
+ * Each row a write changes, as it was and as it is for a reader (a row under
+ * its own tombstone is not there), placed into subjects
+ * (`subjectWrites`, shared with the mock).
+ */
+function subjectPlanOf(
+  writes: readonly RowWrite[],
+  lookup: (resource: ResourceName, key: string) => unknown,
+): SubjectPlan {
+  const written: WrittenRow[] = []
+  const after = new Map<string, unknown>()
+  for (const write of writes) {
+    if (!isResource(write.resource)) continue
+    const entry = cache.rows.get(write.resource)?.get(write.key)
+    const before = entry?.deletion === undefined ? entry?.row : undefined
+    const deleted =
+      write.deletion === undefined ? entry?.deletion !== undefined : write.deletion !== null
+    const now = deleted || write.gone ? undefined : (write.body ?? entry?.row)
+    if (canonical(before) === canonical(now)) continue
+    written.push({ resource: write.resource, key: write.key, before, after: now })
+    after.set(`${write.resource}\u0000${write.key}`, now)
+  }
+  return { ...subjectWrites(written, subjectLookup(lookup)), after }
+}
+
+/**
+ * Move the versions of the subjects a write touched and log what it did to
+ * each (docs/design/data-loading.md section 4), in the write's transaction
+ * after it took the head, so versions commit in order. Answers what each
+ * subject's version was before, for `wrote`.
+ */
+async function recordSubjects(
+  tx: Queryable,
+  seq: number,
+  plan: SubjectPlan,
+): Promise<Map<string, number>> {
+  const before = new Map<string, number>()
+  if (plan.moved.length === 0 && plan.directory.length === 0) return before
+  const log = [
+    ...plan.entries.map((entry) => ({ s: entry.subject, r: entry.resource, k: entry.key, g: entry.gone })),
+    ...plan.directory.map((entry) => ({ s: directorySubject, r: entry.resource, k: entry.key, g: entry.gone })),
+  ]
+  const old = await tx.query(
+    `WITH old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
+          heads AS (
+            INSERT INTO ${subjectHeadsTable} (subject, version) SELECT unnest($1::text[]), $2::bigint
+            ON CONFLICT (subject) DO UPDATE SET version = EXCLUDED.version),
+          log AS (
+            INSERT INTO ${subjectChangesTable} (subject, seq, resource, key, gone)
+            SELECT x.s, $2::bigint, x.r, x.k, x.g
+            FROM json_to_recordset(($3::text)::json) AS x(s text, r text, k text, g boolean))
+     SELECT subject, version FROM old`,
+    [pgArray(plan.moved), seq, JSON.stringify(log)],
+  )
+  for (const row of old) before.set(text(row, 'subject'), whole(row, 'version'))
+  return before
+}
+
+/** Where the directory's changes are logged: told to every "since" read. */
+export const directorySubject = 'directory'
 
 /* ------------------------------- Effects --------------------------------- */
 
@@ -949,13 +1075,14 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
     const table = tableName(resource)
     const withGroup = writesGroupId(resource)
     const tombstones = deletable.has(resource)
+    const subjectColumns = isResource(resource) && specOf(resource).stored !== undefined
     const inserts = list.filter((write) => write.version === 0)
     const updates = list.filter((write) => write.version > 0)
     if (inserts.length > 0) {
       const stored_ = await tx.query(
-        `INSERT INTO ${table} (key, scope, body${withGroup ? ', group_id' : ''}${tombstones ? ', deleted_by, deleted_at' : ''})
-         SELECT x.k, x.s, (x.b)::jsonb${withGroup ? ', x.g' : ''}${tombstones ? ', x.db, x.da::timestamptz' : ''}
-         FROM json_to_recordset(($1::text)::json) AS x(k text, s text, b text, g text, db text, da text)
+        `INSERT INTO ${table} (key, scope, body${withGroup ? ', group_id' : ''}${tombstones ? ', deleted_by, deleted_at' : ''}${subjectColumns ? ', session_id, competition_id' : ''})
+         SELECT x.k, x.s, (x.b)::jsonb${withGroup ? ', x.g' : ''}${tombstones ? ', x.db, x.da::timestamptz' : ''}${subjectColumns ? ', x.ss, x.cs' : ''}
+         FROM json_to_recordset(($1::text)::json) AS x(k text, s text, b text, g text, db text, da text, ss text, cs text)
          ON CONFLICT (key) DO NOTHING RETURNING key`,
         [
           JSON.stringify(
@@ -966,6 +1093,8 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
               g: groupIdOf(write.scope),
               db: write.deletion?.by ?? null,
               da: write.deletion?.at ?? null,
+              ss: write.columns?.session_id ?? null,
+              cs: write.columns?.competition_id ?? null,
             })),
           ),
         ],
@@ -981,8 +1110,12 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
                  ? `, deleted_by = CASE WHEN x.dt THEN x.db ELSE t.deleted_by END,
                     deleted_at = CASE WHEN x.dt THEN x.da::timestamptz ELSE t.deleted_at END`
                  : ''
+             }${
+               subjectColumns
+                 ? `, session_id = COALESCE(x.ss, t.session_id), competition_id = COALESCE(x.cs, t.competition_id)`
+                 : ''
              }
-         FROM json_to_recordset(($1::text)::json) AS x(k text, v integer, s text, b text, g text, gone boolean, dt boolean, db text, da text)
+         FROM json_to_recordset(($1::text)::json) AS x(k text, v integer, s text, b text, g text, gone boolean, dt boolean, db text, da text, ss text, cs text)
          WHERE t.key = x.k AND t.version = x.v
          RETURNING t.key`,
         [
@@ -997,6 +1130,8 @@ async function storeRows(tx: Queryable, writes: readonly RowWrite[]): Promise<vo
               dt: write.deletion !== undefined,
               db: write.deletion?.by ?? null,
               da: write.deletion?.at ?? null,
+              ss: write.columns?.session_id ?? null,
+              cs: write.columns?.competition_id ?? null,
             })),
           ),
         ],
@@ -1084,6 +1219,7 @@ export async function typedWrite(
       repeated: false,
       effect: undefined,
       head: 0,
+      wrote: [],
     }
     try {
       await afterLongWork()
@@ -1210,6 +1346,10 @@ export async function typedWrite(
             JSON.stringify(plan.keys),
             pgArray(plan.audience),
           ],
+        )
+        const from = await recordSubjects(tx, seq, plan.subjects)
+        written.wrote = wroteOf(plan.subjects.entries, plan.subjects.moved, from, seq, (resource, key) =>
+          plan.subjects.after.get(`${resource}\u0000${key}`),
         )
         if (arrival) {
           await tx.query(
@@ -1424,6 +1564,7 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
         { cause: error },
       )
     }
+    const columns = subjectColumnsOf(resource, body, lookup)
     writes.push({
       resource,
       key: record.key,
@@ -1432,6 +1573,7 @@ export async function ingest(tx: Queryable, records: readonly RowRecord[]): Prom
       data: record.data,
       scope,
       version: entry?.version ?? 0,
+      ...(columns === undefined ? {} : { columns }),
     })
   }
   for (const record of records) {
@@ -1533,7 +1675,7 @@ async function syncOnce(): Promise<{ from: number; to: number; rows: number }> {
             })),
           )
           await tx.query(
-            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1',
+            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1',
           )
           dropCache()
           note({ engine: 'typed', syncedRows: rows })
@@ -1704,7 +1846,7 @@ export async function moveToTyped(): Promise<MoveResult> {
             }
             const seq = whole(meta, 'seq')
             await tx.query(
-              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1`,
+              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1`,
             )
             dropCache()
             return { moved: true, seq, rows, digest: after.digest, counts: after.counts }

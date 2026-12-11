@@ -42,6 +42,10 @@ import {
   maxPhotoBytes,
   mayHavePhoto,
   CommandEnvelope,
+  CommandBatch,
+  SubjectsRequest,
+  type BatchOutcome,
+  type SubjectsAnswer,
   maxAttachmentBytes,
   CompetitionId as CompetitionIdSchema,
   Instant,
@@ -182,7 +186,7 @@ import {
   type PlayerCall,
   type TeamApplication,
   type Action,
-  type ApiError,
+  ApiError,
   type ApiErrorCode,
   type LedgerAccess,
   type Party,
@@ -292,6 +296,16 @@ import {
   without,
 } from './person-player'
 import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
+import {
+  answerHistoryPage,
+  answerSubjects,
+  mockSubjectReader,
+  mockSubjectSource,
+  recordingDb,
+  wroteFor,
+  type SubjectLog,
+  type WroteUncut,
+} from './subjects'
 
 /*
  * The mock server's behaviour: reads and commands over the store. Its input
@@ -6393,6 +6407,15 @@ export type ApiResponse =
   | { status: 204 }
   | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
 
+/** An answer of the subject reads: its body, or a refusal. */
+export type BodyResponse<Body> =
+  | { status: 200; body: Body }
+  | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
+
+function refused<Body>(code: ApiErrorCode, message: string): BodyResponse<Body> {
+  return { status: statusOf[code], body: { error: { code, message } } }
+}
+
 const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   invalid: 400,
   unauthenticated: 401,
@@ -6531,6 +6554,26 @@ export type MockBackend = {
    * same checks again: what was allowed when it was signed may not be now.
    */
   recordUpload: (declared: UploadDeclaration, actorId: string | null) => ApiResponse
+  /**
+   * `POST /api/v1/subjects` (docs/design/data-loading.md section 4): each
+   * subject whole or since a version. Answers 404 where the backend keeps no
+   * subject log (the API reads its own from Postgres).
+   */
+  subjects: (body: unknown, actorId: string | null) => Promise<BodyResponse<SubjectsAnswer>>
+  /**
+   * `POST /api/v1/commands`: the waiting commands in order, each applied or
+   * refused on its own, with what each wrote into which subject.
+   */
+  executeBatch: (
+    body: unknown,
+    actorId: string | null,
+  ) => Promise<BodyResponse<{ outcomes: BatchOutcome[] }>>
+  /** `GET /api/v1/{resource}?subject=history:<group>`: a page of a group's history, newest first. */
+  historyPage: (
+    resource: string,
+    query: { subject: string; before: string | null; limit: number },
+    actorId: string | null,
+  ) => Promise<BodyResponse<{ rows: unknown[]; next: string | null }>>
 }
 
 /** What an upload's checks found: why not, a repeat of the same upload, or the row to write. */
@@ -6578,8 +6621,12 @@ export function createMockBackend(options: {
   simulatedChecks?: boolean
   /** The areas open here. Each is closed unless asked for: the prototype opens what it shows. */
   open?: Partial<OpenAreas>
+  /** Keep subjects and versions in this log, and answer `subjects` and command batches from it. */
+  subjectLog?: SubjectLog
 }): MockBackend {
-  const { db } = options
+  const recorder =
+    options.subjectLog === undefined ? undefined : recordingDb(options.db, options.subjectLog)
+  const db = recorder?.db ?? options.db
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
   const open: OpenAreas = { bookings: options.open?.bookings === true }
@@ -6764,7 +6811,7 @@ export function createMockBackend(options: {
     return 'row' in admitted ? { row: { kind: 'media', row: admitted.row } } : admitted
   }
 
-  return {
+  const backend: MockBackend = {
     async upload(file, actorId) {
       db.sync()
       const admitted = admitAttachment(file, file.bytes.byteLength, actorId)
@@ -6898,5 +6945,93 @@ export function createMockBackend(options: {
       options.signals?.publish([...new Set([...commands[name].touches, ...alsoChanged])])
       return { status: 204 }
     },
+
+    async subjects(body, actorId) {
+      const log = options.subjectLog
+      if (log === undefined) return refused('notFound', 'This backend keeps no subjects')
+      const request = SubjectsRequest.safeParse(body)
+      if (!request.success) {
+        return refused('invalid', request.error.issues.map((issue) => issue.message).join('; '))
+      }
+      db.sync()
+      const actor = actorFrom(db, actorId)
+      if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
+      const answer = await answerSubjects(
+        mockSubjectSource(db, log),
+        mockSubjectReader(db, actor),
+        request.data,
+      )
+      return { status: 200, body: answer }
+    },
+
+    async historyPage(resource, query, actorId) {
+      const log = options.subjectLog
+      if (log === undefined) return refused('notFound', 'This backend keeps no subjects')
+      db.sync()
+      const actor = actorFrom(db, actorId)
+      if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
+      const page = await answerHistoryPage(
+        mockSubjectSource(db, log),
+        mockSubjectReader(db, actor),
+        resource,
+        query.subject,
+        query.before,
+        query.limit,
+      )
+      if (page.status === 200) return page
+      return page.status === 400
+        ? refused('invalid', 'Not a page of a history subject')
+        : refused('notFound', 'No such subject')
+    },
+
+    async executeBatch(body, actorId) {
+      const log = options.subjectLog
+      if (recorder === undefined || log === undefined) {
+        return refused('notFound', 'This backend keeps no subjects')
+      }
+      const batch = CommandBatch.safeParse(body)
+      if (!batch.success) {
+        return refused('invalid', batch.error.issues.map((issue) => issue.message).join('; '))
+      }
+      /* In order, each refused on its own as one command would be (section 6). */
+      const outcomes: BatchOutcome[] = []
+      const written = new Map<number, WroteUncut[]>()
+      for (const command of batch.data.commands) {
+        recorder.wrote()
+        const answered = backend.execute(
+          command.name,
+          { commandId: command.commandId, input: command.input },
+          actorId,
+        )
+        if (answered.status === 204) {
+          written.set(outcomes.length, recorder.wrote())
+          outcomes.push({ outcome: 'applied', commandId: command.commandId, wrote: [] })
+        } else {
+          const error = 'body' in answered ? ApiError.safeParse(answered.body) : undefined
+          outcomes.push({
+            outcome: 'refused',
+            commandId: command.commandId,
+            status: answered.status,
+            error: error?.success
+              ? error.data.error
+              : { code: 'invalid', message: 'Refused' },
+          })
+        }
+      }
+      /* Cut for the sender at one moment, after the batch, as the API does. */
+      const actor = actorFrom(db, actorId)
+      if (actor !== undefined && written.size > 0) {
+        const source = mockSubjectSource(db, log)
+        const reader = mockSubjectReader(db, actor)
+        for (const [index, outcome] of outcomes.entries()) {
+          const rows = written.get(index)
+          if (outcome.outcome === 'applied' && rows !== undefined) {
+            outcome.wrote = await wroteFor(source, reader, rows)
+          }
+        }
+      }
+      return { status: 200, body: { outcomes } }
+    },
   }
+  return backend
 }

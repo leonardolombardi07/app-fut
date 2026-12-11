@@ -1,10 +1,18 @@
 import { PhotoWidth, actorHeader, dryRunParam, fileNameHeader, photoPixels } from '@repo/domain'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
-import { type ApiResponse, type MockBackend, type StoredFile } from './backend'
+import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from './backend'
 
-function toResponse(response: ApiResponse): Response {
+function toResponse(response: ApiResponse | BodyResponse<unknown>): Response {
   if (response.status === 204) return new HttpResponse(null, { status: 204 })
   return HttpResponse.json(response.body, { status: response.status })
+}
+
+async function bodyOf(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -27,6 +35,16 @@ export function createHttpHandlers(
   /* A derived square never changes either: made once per photo and width. */
   const derived = new Map<string, Promise<StoredFile>>()
   return [
+    http.post('*/api/v1/subjects', async ({ request }) =>
+      toResponse(await backend.subjects(await bodyOf(request), request.headers.get(actorHeader))),
+    ),
+    http.post('*/api/v1/commands', async ({ request }) => {
+      const wait = options.latency?.() ?? 0
+      if (wait > 0) await delay(wait)
+      return toResponse(
+        await backend.executeBatch(await bodyOf(request), request.headers.get(actorHeader)),
+      )
+    }),
     http.post('*/api/v1/commands/:name', async ({ params, request }) => {
       const wait = options.latency?.() ?? 0
       if (wait > 0) await delay(wait)
@@ -194,8 +212,17 @@ export function createHttpHandlers(
         body: { error: { code: 'notFound', message: 'The prototype takes no direct uploads' } },
       }),
     ),
-    http.get('*/api/v1/:resource', ({ params }) => {
-      return toResponse(backend.list(String(params.resource)))
+    http.get('*/api/v1/:resource', async ({ params, request }) => {
+      const query = new URL(request.url).searchParams
+      const subject = query.get('subject')
+      if (subject === null) return toResponse(backend.list(String(params.resource)))
+      return toResponse(
+        await backend.historyPage(
+          String(params.resource),
+          { subject, before: query.get('before'), limit: Number(query.get('limit') ?? '50') },
+          request.headers.get(actorHeader),
+        ),
+      )
     }),
   ]
 }

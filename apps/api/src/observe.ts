@@ -272,6 +272,7 @@ export async function observe(
       syncedRows: facts.syncedRows,
       reader: facts.reader,
       limit: facts.limit,
+      subjects: facts.subjects,
       upload: facts.upload,
       size: facts.size,
       file: facts.file,

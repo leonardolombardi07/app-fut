@@ -1,0 +1,984 @@
+import {
+  HistoryCursor,
+  can,
+  historyOrder,
+  historyPageLimit,
+  idsNamedBy,
+  isHistoryResource,
+  involves,
+  ledgerAccess,
+  placementOf,
+  playerForOthers,
+  rowKey,
+  stableHash,
+  subjectContent,
+  subjectKey,
+  subjectOf,
+  type HistoryResource,
+  type MemberRole,
+  type ResourceName,
+  type Row,
+  type SubjectAnswer,
+  type SubjectKey,
+  type SubjectKind,
+  type SubjectLookup,
+  type SubjectsAnswer,
+  type SubjectsRequest,
+  type Wrote,
+} from '@repo/domain'
+import { type Db } from './db'
+import { hiddenOf, isHidden, type Hidden } from './deletions'
+
+/*
+ * Reading by subject (docs/design/data-loading.md sections 3, 4 and 14),
+ * answered by the same code in the mock and the API: each hands
+ * `answerSubjects` a `SubjectSource` (the mock its memory, the API one SQL
+ * snapshot) and a `SubjectReader`, and gets the same answer for the same
+ * rows. Who may open a subject and which fields travel are decided here,
+ * by the four read rules (architecture.md section 10; person-player.md
+ * section 8): a group's rows to its members, what is about you to you, what
+ * is published to everyone, a Person's profile to group-mates only.
+ */
+
+/* --------------------------------- Reader ---------------------------------- */
+
+/** Where the reader stands in a group: their role as a member, else a visitor or someone who left. */
+export type GroupStanding = MemberRole | 'visitor' | 'left'
+
+export type SubjectReader = {
+  /** The signed-in person: their Person's id, or a player id of the shape before Person and Player. */
+  person: string
+  /** The person and every Player linked to them: a row about any of them is theirs. */
+  selves: ReadonlySet<string>
+  /** Their standing in each group where one of their Players is. */
+  standing: ReadonlyMap<string, GroupStanding>
+}
+
+/**
+ * The reader from their Players (those linked to them, and a row of the old
+ * shape whose id is theirs) and the memberships of the old shape naming them.
+ */
+export function subjectReader(
+  person: string,
+  players: readonly Row<'players'>[],
+  memberships: readonly Row<'memberships'>[],
+): SubjectReader {
+  const selves = new Set<string>([person])
+  const standing = new Map<string, GroupStanding>()
+  for (const player of players) {
+    selves.add(player.id)
+    if (player.groupId === undefined || player.standing === undefined) continue
+    standing.set(
+      player.groupId,
+      player.standing.kind === 'member' ? player.standing.role : player.standing.kind,
+    )
+  }
+  for (const membership of memberships) {
+    if (selves.has(membership.playerId) && !standing.has(membership.groupId)) {
+      standing.set(membership.groupId, membership.role)
+    }
+  }
+  return { person, selves, standing }
+}
+
+function roleIn(reader: SubjectReader, group: string): MemberRole | undefined {
+  const standing = reader.standing.get(group)
+  return standing === 'visitor' || standing === 'left' || standing === undefined
+    ? undefined
+    : standing
+}
+
+/* --------------------------------- Access ---------------------------------- */
+
+/** What a subject is about: decided by its own row, read once per answer. */
+export type SubjectContext = {
+  /** The group whose rows these are; absent for a championship of no group and a person. */
+  group?: Row<'groups'>
+  session?: Row<'sessions'>
+  competition?: Row<'competitions'>
+}
+
+/**
+ * How the reader opens a subject: whole (a member; their own `me`; anyone
+ * signed in on a championship of no group, as its public page), as an
+ * outsider playing that day (its overview, matches and plain team lists),
+ * or not at all.
+ */
+type Opening = 'whole' | 'outsider'
+
+function openingOf(
+  reader: SubjectReader,
+  kind: SubjectKind,
+  id: string,
+  context: SubjectContext,
+  playedThatDay: boolean,
+): Opening | undefined {
+  if (kind === 'me') return reader.person === id ? 'whole' : undefined
+  if (kind === 'cup' && context.competition !== undefined && context.group === undefined) {
+    return 'whole'
+  }
+  const group = context.group?.id
+  if (group === undefined) return undefined
+  if (roleIn(reader, group) !== undefined) return 'whole'
+  if (kind === 'day' && playedThatDay) return 'outsider'
+  return undefined
+}
+
+/** What an outsider playing a day reads of it: no drafts, polls, media or plans. */
+const outsiderReads: ReadonlySet<ResourceName> = new Set([
+  'sessions',
+  'attendances',
+  'teams',
+  'matches',
+  'matchEvents',
+  'tallies',
+])
+
+/** Bumped when what a role reads changes, so every device reads its subjects whole again. */
+const rulesVersion = 1
+
+/**
+ * A short digest of what this reader may see in a subject (section 4,
+ * "access"): their standing, the permissions that cut rows, what the caixa
+ * lets them see and the rules' version. A change to any of them is not a row
+ * change "since" would show, so a device holding another digest gets the
+ * subject whole.
+ */
+function accessOf(reader: SubjectReader, opening: Opening, context: SubjectContext): string {
+  const group = context.group
+  const role = group === undefined ? undefined : roleIn(reader, group.id)
+  const parts = [
+    String(rulesVersion),
+    opening,
+    role ?? '-',
+    ...(role === undefined
+      ? []
+      : [
+          can(role, 'ties.view') ? 't' : '',
+          can(role, 'roster.edit') ? 'r' : '',
+          can(role, 'board.operate') ? 'b' : '',
+          can(role, 'competition.manage') ? 'c' : '',
+          can(role, 'ledger.edit') ? 'l' : '',
+          can(role, 'reviews.view') ? 'v' : '',
+          can(role, 'policy.edit') ? 'p' : '',
+        ]),
+    group === undefined || role === undefined ? '-' : ledgerAccess(role, group.ledger).sees,
+  ]
+  return `a${stableHash(parts.join('|')).toString(36)}`
+}
+
+/* ---------------------------------- Cuts ----------------------------------- */
+
+type RowsBy = Map<ResourceName, unknown[]>
+
+function own(reader: SubjectReader, id: string | undefined): boolean {
+  return id !== undefined && reader.selves.has(id)
+}
+
+/**
+ * The rows of one resource this reader receives, cut by the field and row
+ * rules (C20.7, architecture.md section 10). A row the rule refuses does not
+ * travel; a field it refuses is taken off.
+ */
+function cut(
+  reader: SubjectReader,
+  opening: Opening,
+  kind: SubjectKind,
+  context: SubjectContext,
+  resource: ResourceName,
+  rows: readonly unknown[],
+): unknown[] {
+  if (opening === 'outsider' && !outsiderReads.has(resource)) return []
+  const group = context.group
+  const role = group === undefined ? undefined : roleIn(reader, group.id)
+  function allowed(action: Parameters<typeof can>[1]): boolean {
+    return role !== undefined && can(role, action)
+  }
+  switch (resource) {
+    case 'players':
+      return (rows as Row<'players'>[]).map((row) =>
+        own(reader, row.id) || own(reader, row.personId) ? row : playerForOthers(row),
+      )
+    case 'people':
+      return (rows as Row<'people'>[]).map((row) => {
+        if (own(reader, row.id) || row.adultFrom === undefined) return row
+        const rest = { ...row }
+        delete rest.adultFrom
+        return rest
+      })
+    case 'ties':
+      return allowed('ties.view') ? [...rows] : []
+    case 'invites':
+      return allowed('roster.edit') ? [...rows] : []
+    case 'groupInvitations':
+      return kind === 'me' || allowed('roster.edit')
+        ? [...rows]
+        : (rows as Row<'groupInvitations'>[]).filter((row) => own(reader, row.playerId))
+    case 'teamDrafts':
+      return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate') ? [...rows] : []
+    case 'paymentClaims':
+      return allowed('ledger.edit')
+        ? [...rows]
+        : (rows as Row<'paymentClaims'>[]).filter((row) => own(reader, row.playerId))
+    case 'reviews':
+      return allowed('reviews.view')
+        ? [...rows]
+        : (rows as Row<'reviews'>[]).filter((row) => own(reader, row.reviewerId))
+    case 'overrides':
+      return allowed('policy.edit') ? [...rows] : []
+    case 'ledger':
+      return ledgerSeen(reader, context, role, rows as Row<'ledger'>[])
+    default:
+      return [...rows]
+  }
+}
+
+/** The caixa's visibility (`ledgerAccess`): everything, where the pot's money went, or one's own. */
+function ledgerSeen(
+  reader: SubjectReader,
+  context: SubjectContext,
+  role: MemberRole | undefined,
+  rows: readonly Row<'ledger'>[],
+): Row<'ledger'>[] {
+  if (context.group === undefined || role === undefined) return []
+  const access = ledgerAccess(role, context.group.ledger)
+  if (access.manage || access.sees === 'everything') return [...rows]
+  if (access.sees === 'none') return []
+  function mine(entry: Row<'ledger'>): boolean {
+    for (const self of reader.selves) if (involves(entry, self as never)) return true
+    return false
+  }
+  const seen = new Set<string>()
+  for (const entry of rows) {
+    if (entry.kind === 'reversal') continue
+    if (mine(entry) || (access.sees === 'spending' && entry.kind === 'expense')) seen.add(entry.id)
+  }
+  /* A reversal travels with what it reverses. */
+  return rows.filter((entry) =>
+    entry.kind === 'reversal' ? seen.has(entry.reversesId) : seen.has(entry.id),
+  )
+}
+
+/**
+ * `cut` for rows that may not hold everything a rule looks at: a reversal
+ * read without what it reverses (a "since", a command's rows, a page of
+ * history) is decided by the entry it reverses, read for it.
+ */
+async function cutRows(
+  source: SubjectSource,
+  reader: SubjectReader,
+  opening: Opening,
+  kind: SubjectKind,
+  context: SubjectContext,
+  resource: ResourceName,
+  rows: readonly unknown[],
+): Promise<unknown[]> {
+  if (resource !== 'ledger') return cut(reader, opening, kind, context, resource, rows)
+  const entries = rows as Row<'ledger'>[]
+  const have = new Set(entries.map((entry) => entry.id))
+  const missing = new Set<string>()
+  for (const entry of entries) {
+    if (entry.kind === 'reversal' && !have.has(entry.reversesId)) missing.add(entry.reversesId)
+  }
+  const reversed = missing.size === 0 ? [] : await source.byKeys('ledger', [...missing].sort())
+  const kept = new Set(
+    (cut(reader, opening, kind, context, resource, [...entries, ...reversed]) as Row<'ledger'>[]).map(
+      (entry) => entry.id,
+    ),
+  )
+  return entries.filter((entry) => kept.has(entry.id))
+}
+
+/** Every resource's rows cut, rows in key order, so every source answers alike. */
+async function cutAll(
+  source: SubjectSource,
+  reader: SubjectReader,
+  opening: Opening,
+  kind: SubjectKind,
+  context: SubjectContext,
+  rows: RowsBy,
+): Promise<Record<string, unknown[]>> {
+  const out: Record<string, unknown[]> = {}
+  for (const resource of subjectContent[kind]) {
+    const list = rows.get(resource)
+    if (list === undefined) continue
+    const kept = await cutRows(source, reader, opening, kind, context, resource, list)
+    if (kept.length > 0) out[resource] = sortedByKey(resource, kept)
+  }
+  return out
+}
+
+function sortedByKey(resource: ResourceName, rows: readonly unknown[]): unknown[] {
+  return rows
+    .map((row) => ({ row, key: rowKey(resource, row as never) }))
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map((entry) => entry.row)
+}
+
+/* ------------------------------- The source -------------------------------- */
+
+/** One entry of a subject's change log: the latest write of a row after `since`. */
+export type SubjectChange = { resource: ResourceName; key: string; gone: boolean }
+
+/**
+ * Where the answer reads from, all of it at one moment: the mock's memory,
+ * or one read-only snapshot of Postgres.
+ */
+export type SubjectSource = {
+  epoch: string
+  /** Each subject's version: the sequence number of the last write that moved it, 0 if none. */
+  heads: (keys: readonly SubjectKey[]) => Promise<Map<SubjectKey, number>>
+  /** What the subject is about, or undefined when it is not there (deleted included). */
+  context: (kind: SubjectKind, id: string) => Promise<SubjectContext | undefined>
+  /** Every row the subject holds now, deleted ones left out. */
+  rows: (kind: SubjectKind, id: string, context: SubjectContext) => Promise<RowsBy>
+  /** The latest change of each row after `since`, or undefined when the log no longer reaches it. */
+  changes: (key: SubjectKey, since: number) => Promise<SubjectChange[] | undefined>
+  /** The rows of `resource` with these keys, as they are now, deleted ones left out. */
+  byKeys: (resource: ResourceName, keys: readonly string[]) => Promise<unknown[]>
+  /** Whether one of the reader's Players answered or played on that day. */
+  playedOn: (sessionId: string, selves: ReadonlySet<string>) => Promise<boolean>
+  /** The directory's rows changed after `since` (venues, clubs, their media). */
+  directorySince: (since: number) => Promise<SubjectChange[]>
+  /**
+   * Up to `limit` rows of a group's history, newest first on `historyOrder`
+   * then key (both compared as plain code points, a missing date as empty),
+   * only those before `before`; deleted and hidden rows left out.
+   */
+  history: (
+    resource: HistoryResource,
+    group: string,
+    before: HistoryCursor | undefined,
+    limit: number,
+  ) => Promise<unknown[]>
+}
+
+/**
+ * The rows the answer names, cut (section 3, "rows a subject only names"):
+ * the Players its rows name, the Person behind a named member Player for a
+ * reader who is a member there (read rule 4: the full profile to group-mates
+ * only; anyone else sees the Player's own recorded name), their photos, and
+ * the venues named.
+ */
+async function namedOf(
+  source: SubjectSource,
+  reader: SubjectReader,
+  ids: ReadonlySet<string>,
+  extra: readonly SubjectChange[],
+  held: ReadonlySet<string>,
+): Promise<Record<string, unknown[]>> {
+  const wanted = (resource: ResourceName): string[] => [
+    ...new Set([
+      ...ids,
+      ...extra.filter((change) => change.resource === resource).map((change) => change.key),
+    ]),
+  ]
+  const players = (await source.byKeys('players', wanted('players'))) as Row<'players'>[]
+  const persons = new Set<string>()
+  for (const player of players) {
+    const group = player.groupId
+    if (player.personId === undefined || group === undefined) continue
+    if (player.standing?.kind === 'member' && roleIn(reader, group) !== undefined) {
+      persons.add(player.personId)
+    }
+  }
+  for (const change of extra) if (change.resource === 'people') persons.add(change.key)
+  const people = (
+    (await source.byKeys('people', [...persons].sort())) as Row<'people'>[]
+  ).filter((person) => persons.has(person.id))
+  const faces = new Set<string>()
+  for (const row of [...players, ...people]) if (row.photo !== undefined) faces.add(row.photo)
+  const photos = await source.byKeys('photos', [...faces].sort())
+  const venues = await source.byKeys('venues', wanted('venues'))
+  const out: Record<string, unknown[]> = {}
+  const opening: Opening = 'whole'
+  const context: SubjectContext = {}
+  for (const [resource, list] of [
+    ['players', players],
+    ['people', people],
+    ['photos', photos],
+    ['venues', venues],
+  ] as const) {
+    /* A row a subject of the answer already carries travels once, there. */
+    const fresh = list.filter((row) => !held.has(`${resource}:${rowKey(resource, row as never)}`))
+    const kept = cut(reader, opening, 'core', context, resource, fresh)
+    if (kept.length === 0) continue
+    out[resource] = sortedByKey(
+      resource,
+      resource === 'players'
+        ? kept.map((row) => outsideView(reader, row as Row<'players'>))
+        : kept,
+    )
+  }
+  return out
+}
+
+/** Each row an answer's subjects carry, as `resource:key`. */
+function heldBy(answers: readonly SubjectAnswer[]): Set<string> {
+  const held = new Set<string>()
+  for (const answer of answers) {
+    const rows = answer.kind === 'whole' ? answer.rows : answer.kind === 'since' ? answer.changed : {}
+    for (const [resource, list] of Object.entries(rows)) {
+      for (const row of list) held.add(`${resource}:${rowKey(resource as ResourceName, row as never)}`)
+    }
+  }
+  return held
+}
+
+/**
+ * A Player of a group where the reader is not a member loses the group's
+ * view of them (standing, attributes, playstyles): never leaves the group.
+ */
+function outsideView(reader: SubjectReader, row: Row<'players'>): Row<'players'> {
+  if (row.groupId === undefined || roleIn(reader, row.groupId) !== undefined) return row
+  if (own(reader, row.id) || own(reader, row.personId)) return row
+  const rest = { ...row }
+  delete rest.standing
+  delete rest.membershipId
+  delete rest.attributes
+  delete rest.playstyles
+  return rest
+}
+
+function idsOf(rows: Record<string, unknown[]>, into: Set<string>): void {
+  for (const list of Object.values(rows)) idsNamedBy(list, into)
+}
+
+/**
+ * `POST /api/v1/subjects` (section 4): each subject whole, or what changed
+ * since the version the device holds, read at one moment; a subject the
+ * reader may not open answers `missing`, as one that is not there.
+ */
+export async function answerSubjects(
+  source: SubjectSource,
+  reader: SubjectReader,
+  request: SubjectsRequest,
+): Promise<SubjectsAnswer> {
+  const sameEpoch = request.epoch === source.epoch
+  const keys = [...new Set(request.subjects.map((asked) => asked.key))]
+  const heads = await source.heads(keys)
+  const answers: SubjectAnswer[] = []
+  const named = new Set<string>()
+  const namedChanges: SubjectChange[] = []
+  let oldestSince: number | undefined
+  for (const asked of request.subjects) {
+    const subject = subjectOf(asked.key)
+    if (subject === undefined) {
+      answers.push({ kind: 'missing', key: asked.key })
+      continue
+    }
+    const context = await source.context(subject.kind, subject.id)
+    const played =
+      subject.kind === 'day' && context !== undefined
+        ? await source.playedOn(subject.id, reader.selves)
+        : false
+    const opening =
+      context === undefined
+        ? undefined
+        : openingOf(reader, subject.kind, subject.id, context, played)
+    if (context === undefined || opening === undefined) {
+      answers.push({ kind: 'missing', key: asked.key })
+      continue
+    }
+    const version = heads.get(asked.key) ?? 0
+    const access = accessOf(reader, opening, context)
+    const changes =
+      sameEpoch && asked.since !== undefined && asked.access === access
+        ? await source.changes(asked.key, asked.since)
+        : undefined
+    if (changes === undefined || asked.since === undefined) {
+      const rows = await cutAll(
+        source,
+        reader,
+        opening,
+        subject.kind,
+        context,
+        await source.rows(subject.kind, subject.id, context),
+      )
+      idsOf(rows, named)
+      answers.push({ kind: 'whole', key: asked.key, version, access, rows })
+      continue
+    }
+    oldestSince = Math.min(oldestSince ?? asked.since, asked.since)
+    const held = new Set<ResourceName>(subjectContent[subject.kind])
+    const put = new Map<ResourceName, string[]>()
+    const gone: Record<string, string[]> = {}
+    for (const change of changes) {
+      if (!held.has(change.resource)) {
+        namedChanges.push(change)
+        continue
+      }
+      if (change.gone) (gone[change.resource] ??= []).push(change.key)
+      else put.set(change.resource, [...(put.get(change.resource) ?? []), change.key])
+    }
+    const fetched: RowsBy = new Map()
+    for (const [resource, list] of put) {
+      const rows = await source.byKeys(resource, list)
+      fetched.set(resource, rows)
+      /* Written and then deleted, or hidden by a deletion: gone for the device. */
+      const found = new Set(rows.map((row) => rowKey(resource, row as never)))
+      for (const key of list) if (!found.has(key)) (gone[resource] ??= []).push(key)
+    }
+    const changed = await cutAll(source, reader, opening, subject.kind, context, fetched)
+    idsOf(changed, named)
+    answers.push({ kind: 'since', key: asked.key, version, access, changed, gone })
+  }
+  if (oldestSince !== undefined) namedChanges.push(...(await source.directorySince(oldestSince)))
+  for (const answer of answers) named.delete(answer.key)
+  return {
+    epoch: source.epoch,
+    subjects: answers,
+    named: await namedOf(source, reader, named, namedChanges, heldBy(answers)),
+  }
+}
+
+/**
+ * A command's `wrote`, cut for the person who sent it by the rules a read of
+ * the same subjects follows: a subject they may not open is left out, and so
+ * are the rows and fields they may not read. `access` is theirs after the
+ * write, so a device holding another reads the subject again.
+ */
+export async function wroteFor(
+  source: SubjectSource,
+  reader: SubjectReader,
+  written: readonly WroteUncut[],
+): Promise<Wrote[]> {
+  const out: Wrote[] = []
+  for (const entry of written) {
+    const subject = subjectOf(entry.subject)
+    if (subject === undefined) continue
+    const context = await source.context(subject.kind, subject.id)
+    if (context === undefined) continue
+    const played =
+      subject.kind === 'day' ? await source.playedOn(subject.id, reader.selves) : false
+    const opening = openingOf(reader, subject.kind, subject.id, context, played)
+    if (opening === undefined) continue
+    const rows: RowsBy = new Map()
+    for (const resource of subjectContent[subject.kind]) {
+      const list = entry.changed[resource]
+      if (list !== undefined) rows.set(resource, list)
+    }
+    out.push({
+      ...entry,
+      access: accessOf(reader, opening, context),
+      changed: await cutAll(source, reader, opening, subject.kind, context, rows),
+    })
+  }
+  return out
+}
+
+/* ------------------------------- History pages ------------------------------ */
+
+/** How many rows a page reads at a time while cuts leave it short. */
+const historyScan = 200
+
+export type HistoryPageAnswer =
+  | { status: 200; body: { rows: unknown[]; next: string | null } }
+  | { status: 400 | 404 }
+
+/** The date a history row is paged on, as the source compares it. */
+export function historyAt(resource: HistoryResource, row: unknown): string {
+  const value: unknown =
+    typeof row === 'object' && row !== null ? Reflect.get(row, historyOrder[resource]) : undefined
+  return typeof value === 'string' ? value : ''
+}
+
+function safeJson(value: string): unknown {
+  try {
+    return JSON.parse(value)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * `GET /api/v1/{resource}?subject=history:<group>&before=<cursor>&limit=<n>`
+ * (section 4, "A page of history"): newest first, cut as the history
+ * subject is. A cut that leaves a read short reads on, so a page is full
+ * unless the history ends, and the cursor is always a row the reader got.
+ */
+export async function answerHistoryPage(
+  source: SubjectSource,
+  reader: SubjectReader,
+  resource: string,
+  subject: string,
+  before: string | null,
+  limit: number,
+): Promise<HistoryPageAnswer> {
+  const asked = subjectOf(subject)
+  if (!isHistoryResource(resource) || asked?.kind !== 'history') return { status: 400 }
+  let cursor: HistoryCursor | undefined
+  if (before !== null) {
+    const parsed = HistoryCursor.safeParse(safeJson(before))
+    if (!parsed.success) return { status: 400 }
+    cursor = parsed.data
+  }
+  const size = Math.min(Math.max(1, limit), historyPageLimit)
+  const context = await source.context('history', asked.id)
+  const opening =
+    context === undefined ? undefined : openingOf(reader, 'history', asked.id, context, false)
+  if (context === undefined || opening === undefined) return { status: 404 }
+  const rows: unknown[] = []
+  let from = cursor
+  for (;;) {
+    const read = await source.history(resource, asked.id, from, historyScan)
+    rows.push(...(await cutRows(source, reader, opening, 'history', context, resource, read)))
+    const last = read.at(-1)
+    if (rows.length > size || read.length < historyScan || last === undefined) break
+    from = { at: historyAt(resource, last), key: rowKey(resource, last as never) }
+  }
+  const page = rows.slice(0, size)
+  const last = page.at(-1)
+  const next =
+    rows.length > size && last !== undefined
+      ? JSON.stringify({ at: historyAt(resource, last), key: rowKey(resource, last as never) })
+      : null
+  return { status: 200, body: { rows: page, next } }
+}
+
+/* ---------------------------- The mock's change log ------------------------- */
+
+type LogEntry = { seq: number; subject: SubjectKey; resource: ResourceName; key: string; gone: boolean }
+
+/**
+ * The mock's subjects and versions: a sequence per commit, each subject's
+ * head, and the change log `since` reads, kept in this tab's memory. The
+ * prototype stores its rows in one blob that tabs share; this log is not in
+ * it, so a reload starts a new epoch and devices read their subjects whole
+ * (the right answer to a store whose history it cannot tell).
+ */
+export type SubjectLog = {
+  epoch: string
+  seq: () => number
+  head: (subject: SubjectKey) => number
+  /** Record one commit's rows, before and after; answers what each subject's version moved by. */
+  record: (written: readonly WrittenRow[], lookup: SubjectLookup) => WroteUncut[]
+  changes: (subject: SubjectKey, since: number) => SubjectChange[]
+  directorySince: (since: number) => SubjectChange[]
+}
+
+/** A row a commit wrote: what it was and what it is (undefined: not there). */
+export type WrittenRow = {
+  resource: ResourceName
+  key: string
+  before: unknown
+  after: unknown
+}
+
+const directory: ReadonlySet<ResourceName> = new Set([
+  'venues',
+  'venueChanges',
+  'clubs',
+  'venueMedia',
+])
+
+/**
+ * Which subjects one write moves, and what each holds of it (section 14,
+ * "what each kind of write moves"): a row is changed in every subject it is
+ * in now, gone from those it was in before and is no longer, named in those
+ * whose rows may name it; `moves` raise the version alone. Shared by the
+ * mock's log and the API's write path.
+ */
+export function subjectWrites(
+  written: readonly WrittenRow[],
+  lookup: SubjectLookup,
+): { entries: Omit<LogEntry, 'seq'>[]; moved: SubjectKey[]; directory: SubjectChange[] } {
+  const entries = new Map<string, Omit<LogEntry, 'seq'>>()
+  const moved = new Set<SubjectKey>()
+  const dir: SubjectChange[] = []
+  function add(subject: SubjectKey, resource: ResourceName, key: string, gone: boolean): void {
+    moved.add(subject)
+    const tag = `${subject}\u0000${resource}\u0000${key}`
+    const was = entries.get(tag)
+    /* In now wins over gone: a row that left one subject's slot and is in it again is changed. */
+    if (was !== undefined && !was.gone) return
+    entries.set(tag, { subject, resource, key, gone })
+  }
+  for (const row of written) {
+    if (directory.has(row.resource)) {
+      dir.push({ resource: row.resource, key: row.key, gone: row.after === undefined })
+      continue
+    }
+    const before =
+      row.before === undefined ? undefined : placementOf(row.resource, row.before as never, lookup)
+    const after =
+      row.after === undefined ? undefined : placementOf(row.resource, row.after as never, lookup)
+    const now = new Set(after?.in ?? [])
+    for (const subject of now) add(subject, row.resource, row.key, false)
+    for (const subject of before?.in ?? []) {
+      if (!now.has(subject)) add(subject, row.resource, row.key, true)
+    }
+    for (const subject of new Set([...(before?.named ?? []), ...(after?.named ?? [])])) {
+      if (!now.has(subject)) add(subject, row.resource, row.key, row.after === undefined)
+    }
+    for (const subject of new Set([...(before?.moves ?? []), ...(after?.moves ?? [])])) {
+      moved.add(subject)
+    }
+  }
+  return { entries: [...entries.values()], moved: [...moved].sort(), directory: dir }
+}
+
+/**
+ * What a commit wrote into each subject, as the store saw it: every row,
+ * before `wroteFor` cuts it for the person who sent the command.
+ */
+export type WroteUncut = Omit<Wrote, 'access'>
+
+/** What a commit wrote into each subject, uncut. */
+export function wroteOf(
+  entries: readonly Omit<LogEntry, 'seq'>[],
+  moved: readonly SubjectKey[],
+  from: ReadonlyMap<SubjectKey, number>,
+  version: number,
+  rowOf: (resource: ResourceName, key: string) => unknown,
+): WroteUncut[] {
+  const bySubject = new Map<SubjectKey, WroteUncut>()
+  for (const subject of moved) {
+    bySubject.set(subject, {
+      subject,
+      from: from.get(subject) ?? 0,
+      version,
+      changed: {},
+      gone: {},
+    })
+  }
+  for (const entry of entries) {
+    const wrote = bySubject.get(entry.subject)
+    if (wrote === undefined) continue
+    if (entry.gone) (wrote.gone[entry.resource] ??= []).push(entry.key)
+    else {
+      const row = rowOf(entry.resource, entry.key)
+      if (row === undefined) (wrote.gone[entry.resource] ??= []).push(entry.key)
+      else (wrote.changed[entry.resource] ??= []).push(row)
+    }
+  }
+  return [...bySubject.values()]
+}
+
+export function createSubjectLog(epoch: string): SubjectLog {
+  let seq = 0
+  const heads = new Map<SubjectKey, number>()
+  const log: LogEntry[] = []
+  const dir: (SubjectChange & { seq: number })[] = []
+  function latest(
+    entries: readonly (SubjectChange & { seq: number })[],
+    since: number,
+  ): SubjectChange[] {
+    const last = new Map<string, SubjectChange>()
+    for (const entry of entries) {
+      if (entry.seq <= since) continue
+      last.set(`${entry.resource}\u0000${entry.key}`, {
+        resource: entry.resource,
+        key: entry.key,
+        gone: entry.gone,
+      })
+    }
+    return [...last.values()]
+  }
+  return {
+    epoch,
+    seq: () => seq,
+    head: (subject) => heads.get(subject) ?? 0,
+    record(written, lookup) {
+      const { entries, moved, directory: changedDirectory } = subjectWrites(written, lookup)
+      if (entries.length === 0 && moved.length === 0 && changedDirectory.length === 0) return []
+      seq += 1
+      const from = new Map(moved.map((subject) => [subject, heads.get(subject) ?? 0]))
+      for (const subject of moved) heads.set(subject, seq)
+      for (const entry of entries) log.push({ ...entry, seq })
+      for (const entry of changedDirectory) dir.push({ ...entry, seq })
+      const after = new Map(written.map((row) => [`${row.resource}\u0000${row.key}`, row.after]))
+      return wroteOf(entries, moved, from, seq, (resource, key) =>
+        after.get(`${resource}\u0000${key}`),
+      )
+    },
+    changes: (subject, since) =>
+      latest(
+        log.filter((entry) => entry.subject === subject),
+        since,
+      ),
+    directorySince: (since) => latest(dir, since),
+  }
+}
+
+/* ------------------------------- The mock's source ------------------------- */
+
+export function lookupIn(db: Db): SubjectLookup {
+  return {
+    get: (name, key) => db.get(name, key),
+    playersOfPerson: (personId) => db.rows('players').filter((row) => row.personId === personId),
+  }
+}
+
+/** The rows a subject holds in the mock: every visible row whose placement says so. */
+function mockRows(
+  db: Db,
+  hidden: Hidden,
+  subject: SubjectKey,
+  kind: SubjectKind,
+  only?: ResourceName,
+): RowsBy {
+  const lookup = lookupIn(db)
+  const rows: RowsBy = new Map()
+  for (const resource of subjectContent[kind]) {
+    if (only !== undefined && resource !== only) continue
+    const list = db
+      .rows(resource)
+      .filter(
+        (row) =>
+          !isHidden(resource, row as never, hidden) &&
+          placementOf(resource, row as never, lookup).in.includes(subject),
+      )
+    if (list.length > 0) rows.set(resource, list)
+  }
+  return rows
+}
+
+/** The mock as a `SubjectSource`: its memory, at the moment of the request. */
+export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
+  const hidden = hiddenOf(db)
+  function visible<Name extends ResourceName>(name: Name, key: string): Row<Name> | undefined {
+    const row = db.get(name, key)
+    return row === undefined || isHidden(name, row, hidden) ? undefined : row
+  }
+  return {
+    epoch: log.epoch,
+    heads: (keys) => Promise.resolve(new Map(keys.map((key) => [key, log.head(key)]))),
+    context(kind, id) {
+      if (kind === 'me') return Promise.resolve({})
+      if (kind === 'core' || kind === 'history') {
+        const group = visible('groups', id)
+        return Promise.resolve(group === undefined ? undefined : { group })
+      }
+      if (kind === 'day') {
+        const session = visible('sessions', id)
+        const group = session === undefined ? undefined : visible('groups', session.groupId)
+        return Promise.resolve(
+          session === undefined || group === undefined ? undefined : { group, session },
+        )
+      }
+      const competition = visible('competitions', id)
+      if (competition === undefined) return Promise.resolve(undefined)
+      if (competition.groupId === undefined) return Promise.resolve({ competition })
+      const group = visible('groups', competition.groupId)
+      return Promise.resolve(group === undefined ? undefined : { group, competition })
+    },
+    rows: (kind, id) => Promise.resolve(mockRows(db, hidden, subjectKey(kind, id), kind)),
+    changes: (key, since) => Promise.resolve(since > log.seq() ? undefined : log.changes(key, since)),
+    byKeys: (resource, keys) =>
+      Promise.resolve(
+        keys.map((key) => visible(resource, key)).filter((row) => row !== undefined),
+      ),
+    playedOn: (sessionId, selves) =>
+      Promise.resolve(
+        db
+          .rows('attendances')
+          .some((row) => row.sessionId === sessionId && selves.has(row.playerId)),
+      ),
+    directorySince: (since) => Promise.resolve(log.directorySince(since)),
+    history(resource, group, before, limit) {
+      const all =
+        mockRows(db, hidden, subjectKey('history', group), 'history', resource).get(resource) ?? []
+      const keyed = all
+        .map((row) => ({ row, at: historyAt(resource, row), key: rowKey(resource, row as never) }))
+        .filter(
+          (entry) =>
+            before === undefined ||
+            entry.at < before.at ||
+            (entry.at === before.at && entry.key < before.key),
+        )
+        .sort((a, b) =>
+          a.at !== b.at ? (a.at < b.at ? 1 : -1) : a.key < b.key ? 1 : a.key > b.key ? -1 : 0,
+        )
+      return Promise.resolve(keyed.slice(0, limit).map((entry) => entry.row))
+    },
+  }
+}
+
+/** The mock's reader: the actor's Players and the memberships of the old shape. */
+export function mockSubjectReader(db: Db, person: string): SubjectReader {
+  const players = db
+    .rows('players')
+    .filter((row) => row.id === person || row.personId === person)
+  const selves = new Set<string>([person, ...players.map((row) => row.id)])
+  return subjectReader(
+    person,
+    players,
+    db.rows('memberships').filter((row) => selves.has(row.playerId)),
+  )
+}
+
+const ownDeletion: Partial<Record<ResourceName, Parameters<Db['deletion']>[0]>> = {
+  sessions: 'session',
+  competitions: 'competition',
+  groups: 'group',
+  venues: 'venue',
+  teamDrafts: 'teamDraft',
+}
+
+const deletedResource: Record<Parameters<Db['deletion']>[0], ResourceName> = {
+  session: 'sessions',
+  competition: 'competitions',
+  group: 'groups',
+  venue: 'venues',
+  teamDraft: 'teamDrafts',
+}
+
+/**
+ * The mock's `Db` that tells its log what each commit wrote: every row put,
+ * removed or deleted since the last commit, as it was and as it is (a row
+ * under its own tombstone counts as not there). `wrote` takes the last
+ * commit's answer: empty when nothing was committed since (a repeated
+ * command id).
+ */
+export function recordingDb(db: Db, log: SubjectLog): { db: Db; wrote: () => WroteUncut[] } {
+  const touched = new Map<string, { resource: ResourceName; key: string; before: unknown }>()
+  let last: WroteUncut[] = []
+  function now(resource: ResourceName, key: string): unknown {
+    const kind = ownDeletion[resource]
+    if (kind !== undefined && db.deletion(kind, key) !== undefined) return undefined
+    return db.get(resource, key)
+  }
+  function touch(resource: ResourceName, key: string): void {
+    const tag = `${resource}\u0000${key}`
+    if (!touched.has(tag)) touched.set(tag, { resource, key, before: now(resource, key) })
+  }
+  return {
+    wrote() {
+      const taken = last
+      last = []
+      return taken
+    },
+    db: {
+      ...db,
+      put(name, row) {
+        touch(name, rowKey(name, row))
+        db.put(name, row)
+      },
+      remove(name, key) {
+        touch(name, key)
+        db.remove(name, key)
+      },
+      markDeleted(deletion) {
+        touch(deletedResource[deletion.kind], deletion.id)
+        db.markDeleted(deletion)
+      },
+      unmarkDeleted(kind, id) {
+        touch(deletedResource[kind], id)
+        db.unmarkDeleted(kind, id)
+      },
+      commit() {
+        db.commit()
+        const written: WrittenRow[] = []
+        for (const { resource, key, before } of touched.values()) {
+          const after = now(resource, key)
+          if (JSON.stringify(before) !== JSON.stringify(after)) {
+            written.push({ resource, key, before, after })
+          }
+        }
+        touched.clear()
+        last = log.record(written, lookupIn(db))
+      },
+    },
+  }
+}

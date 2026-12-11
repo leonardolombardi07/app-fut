@@ -25,3 +25,26 @@ export {
   visibleMembershipsOf,
   type Actor,
 } from './standing'
+export {
+  answerHistoryPage,
+  answerSubjects,
+  createSubjectLog,
+  historyAt,
+  lookupIn,
+  mockSubjectReader,
+  mockSubjectSource,
+  subjectReader,
+  subjectWrites,
+  wroteFor,
+  wroteOf,
+  type GroupStanding,
+  type HistoryPageAnswer,
+  type SubjectChange,
+  type SubjectContext,
+  type SubjectLog,
+  type SubjectReader,
+  type SubjectSource,
+  type WroteUncut,
+  type WrittenRow,
+} from './subjects'
+export { hiddenOf, isHidden, type Hidden } from './deletions'

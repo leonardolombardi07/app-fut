@@ -36,7 +36,17 @@ export type TableSpec = {
    * rest are shared things, each its own scope.
    */
   owner: 'group' | 'self' | 'parent' | 'player' | 'venue' | 'club'
+  /**
+   * Plain columns the store writes from the row's parent, for reading by
+   * subject (docs/design/data-loading.md section 14: a match event knows only
+   * its match). Plain, not generated: adding a generated column rewrites the
+   * table under a lock. Filled by `subjectColumnsOf`.
+   */
+  stored?: readonly SubjectColumn[]
 }
+
+/** A day's or a championship's id, kept beside a row that reaches it through a parent. */
+export type SubjectColumn = 'session_id' | 'competition_id'
 
 /** What `markDeleted` can name, and the table that holds its tombstone. */
 export type DeletionKind = 'session' | 'competition' | 'group' | 'venue' | 'teamDraft'
@@ -101,6 +111,7 @@ export const tables = {
     owner: 'parent',
     appendOnly: true,
     derived: [text('match_id', 'matchId')],
+    stored: ['session_id', 'competition_id'],
   },
   ledger: {
     table: 'ledger',
@@ -119,8 +130,18 @@ export const tables = {
     owner: 'parent',
     derived: [text('group_id', 'owner,groupId'), text('venue_id', 'owner,venueId')],
   },
-  media: { table: 'media', owner: 'group', derived: [groupId] },
-  mediaNotes: { table: 'media_notes', owner: 'parent', derived: [text('media_id', 'mediaId')] },
+  media: {
+    table: 'media',
+    owner: 'group',
+    derived: [groupId],
+    stored: ['session_id', 'competition_id'],
+  },
+  mediaNotes: {
+    table: 'media_notes',
+    owner: 'parent',
+    derived: [text('media_id', 'mediaId')],
+    stored: ['session_id', 'competition_id'],
+  },
   pools: { table: 'pools', owner: 'group', derived: [groupId] },
   /* Updated in place once (pending to decided): not append-only, unlike the ledger it feeds. */
   paymentClaims: { table: 'payment_claims', owner: 'group', derived: [groupId, playerId] },
@@ -155,6 +176,12 @@ export const tables = {
 
 /** Memberships taken out of a group, kept so `restoreMember` can put them back. */
 export const removedTable = 'removed_memberships'
+
+/** Each subject's version: the sequence number of the last write that moved it. */
+export const subjectHeadsTable = 'subject_heads'
+
+/** What each write did to each subject, for "since" (pruned after 30 days). */
+export const subjectChangesTable = 'subject_changes'
 
 /** Command ids applied: the key makes a second apply of one id impossible. */
 export const processedTable = 'processed_commands'

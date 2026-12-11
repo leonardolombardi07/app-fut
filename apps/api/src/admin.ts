@@ -202,7 +202,13 @@ async function answer(request: Request): Promise<Response> {
     return json(200, answer)
   }
 
-  /* The typed store (docs/operations.md, "Moving to the typed store"). */
+  /* The daily trim of the subjects' change log (docs/backend.md, "Reading by subject"). */
+  if (action === 'subjects/prune' && method === 'POST') {
+    const { pruneSubjectLog } = await import('./subjects')
+    return json(200, await pruneSubjectLog())
+  }
+
+    /* The typed store (docs/operations.md, "Moving to the typed store"). */
   if (action === 'store' && method === 'GET') {
     const typed = await import('./typed-store')
     return json(200, await typed.storeState(database()))

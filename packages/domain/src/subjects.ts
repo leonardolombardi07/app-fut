@@ -1,0 +1,453 @@
+import { z } from 'zod'
+import { type ResourceName, type Row } from './contract'
+
+/*
+ * Subjects (docs/design/data-loading.md sections 3, 4 and 14;
+ * docs/design/person-player.md section 7): what a screen opens, and so what
+ * travels together. A subject is a key beside a row's stored scope, never a
+ * new scope: the scope still decides who may read, which lock a write takes
+ * and who hears of it. Pure: the API and the mock both sort rows with these
+ * functions, which is what makes them answer alike.
+ */
+
+export const subjectKinds = ['core', 'day', 'cup', 'history', 'me'] as const
+export type SubjectKind = (typeof subjectKinds)[number]
+
+/** `core:<group>`, `day:<session>`, `cup:<competition>`, `history:<group>`, `me:<person>`. */
+export const SubjectKey = z
+  .string()
+  .max(200)
+  .regex(/^(core|day|cup|history|me):[^\s]+$/, 'A subject is kind:id')
+export type SubjectKey = z.infer<typeof SubjectKey>
+
+export function subjectKey(kind: SubjectKind, id: string): SubjectKey {
+  return `${kind}:${id}`
+}
+
+export function subjectOf(key: string): { kind: SubjectKind; id: string } | undefined {
+  const at = key.indexOf(':')
+  if (at <= 0) return undefined
+  const kind = key.slice(0, at)
+  const id = key.slice(at + 1)
+  if (id === '' || !(subjectKinds as readonly string[]).includes(kind)) return undefined
+  return { kind: kind as SubjectKind, id }
+}
+
+/**
+ * Where a row stands towards the subjects:
+ * - `in`: the subjects that hold it (a snapshot carries it, "since" tells of it);
+ * - `named`: subjects whose rows may name it, so a change to it reaches their
+ *   readers as a named row (a person, a photo, a Player who is not a member);
+ * - `moves`: subjects whose version a write of it moves though they do not
+ *   hold it (a history whose projections read memberships).
+ */
+export type SubjectPlacement = {
+  in: SubjectKey[]
+  named: SubjectKey[]
+  moves: SubjectKey[]
+}
+
+/**
+ * What placing a row may look up: a parent by key (an event's match, a
+ * note's media item), and a person's Players (whose groups their face
+ * appears in).
+ */
+export type SubjectLookup = {
+  get: <Name extends ResourceName>(name: Name, key: string) => Row<Name> | undefined
+  playersOfPerson: (personId: string) => readonly Row<'players'>[]
+}
+
+/** The resources each kind of subject holds, read by the stored column named. */
+export const subjectContent = {
+  core: [
+    'groups',
+    'players',
+    'memberships',
+    'invites',
+    'groupInvitations',
+    'ties',
+    'pools',
+    'series',
+    'vouches',
+    'bookings',
+    'openCalls',
+    'competitions',
+    'sessions',
+  ],
+  day: [
+    'sessions',
+    'attendances',
+    'teams',
+    'nextMatches',
+    'teamDrafts',
+    'matches',
+    'matchEvents',
+    'tallies',
+    'polls',
+    'media',
+    'mediaNotes',
+  ],
+  cup: [
+    'competitions',
+    'matches',
+    'matchEvents',
+    'rulings',
+    'competitionLog',
+    'noticesSeen',
+    'competitionPolls',
+    'teamDrafts',
+    'media',
+    'mediaNotes',
+  ],
+  history: [
+    'sessions',
+    'ledger',
+    'paymentClaims',
+    'attachments',
+    'attributeChanges',
+    'reviews',
+    'overrides',
+    'media',
+    'mediaNotes',
+    'mediaFiles',
+  ],
+  me: ['people', 'players', 'memberships', 'groupInvitations', 'availabilities', 'photos'],
+} as const satisfies Record<SubjectKind, readonly ResourceName[]>
+
+/** A session is the core's until it is over, then the history's. */
+export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
+  return row.status === 'scheduled' || row.status === 'live'
+}
+
+function contextSubject(
+  context: { kind: 'session'; sessionId: string } | { kind: 'competition'; competitionId: string },
+): SubjectKey {
+  return context.kind === 'session'
+    ? subjectKey('day', context.sessionId)
+    : subjectKey('cup', context.competitionId)
+}
+
+function none(): SubjectPlacement {
+  return { in: [], named: [], moves: [] }
+}
+
+function only(...keys: SubjectKey[]): SubjectPlacement {
+  return { in: keys, named: [], moves: [] }
+}
+
+/** The groups a person's face is seen in: every group where they have a Player. */
+function groupsOfPerson(lookup: SubjectLookup, personId: string): string[] {
+  const groups = new Set<string>()
+  for (const player of lookup.playersOfPerson(personId)) {
+    if (player.groupId !== undefined) groups.add(player.groupId)
+  }
+  return [...groups].sort()
+}
+
+function playerPlacement(row: Row<'players'>): SubjectPlacement {
+  const placed = none()
+  if (row.groupId === undefined) {
+    /* A person of the shape before Person and Player: their own subject. */
+    placed.in.push(subjectKey('me', row.id))
+    return placed
+  }
+  const core = subjectKey('core', row.groupId)
+  if (row.standing?.kind === 'member') placed.in.push(core)
+  else placed.named.push(core)
+  if (row.personId !== undefined) placed.in.push(subjectKey('me', row.personId))
+  /* The history's projections read who is a member: a Player's write moves it. */
+  placed.moves.push(subjectKey('history', row.groupId))
+  return placed
+}
+
+/**
+ * The subjects a row of `name` is in, is named by and moves (section 14's
+ * tables, over Person and Player). Decided by the row's own fields, and its
+ * parent's where the row cannot say (an event's match, a note's media item):
+ * so one write moves a known, small set of versions.
+ */
+export function placementOf<Name extends ResourceName>(
+  name: Name,
+  row: Row<Name>,
+  lookup: SubjectLookup,
+): SubjectPlacement {
+  /* One switch, exhaustive: a new resource does not compile until it is placed. */
+  const resource = name as ResourceName
+  switch (resource) {
+    case 'groups': {
+      const group = row as Row<'groups'>
+      return only(subjectKey('core', group.id))
+    }
+    case 'players':
+      return playerPlacement(row as Row<'players'>)
+    case 'people': {
+      const person = row as Row<'people'>
+      return {
+        in: [subjectKey('me', person.id)],
+        named: groupsOfPerson(lookup, person.id).map((group) => subjectKey('core', group)),
+        moves: [],
+      }
+    }
+    case 'photos': {
+      const photo = row as Row<'photos'>
+      const placed = none()
+      const person = photo.personId ?? (lookup.get('people', photo.playerId)?.id as string | undefined)
+      if (person !== undefined) {
+        placed.in.push(subjectKey('me', person))
+        for (const group of groupsOfPerson(lookup, person)) placed.named.push(subjectKey('core', group))
+      }
+      const player = lookup.get('players', photo.playerId)
+      if (player?.groupId !== undefined) placed.named.push(subjectKey('core', player.groupId))
+      else if (player !== undefined && person === undefined) {
+        placed.in.push(subjectKey('me', player.id))
+      }
+      placed.named = [...new Set(placed.named)].sort()
+      return placed
+    }
+    case 'memberships': {
+      const membership = row as Row<'memberships'>
+      return {
+        in: [subjectKey('core', membership.groupId), subjectKey('me', membership.playerId)],
+        named: [],
+        moves: [subjectKey('history', membership.groupId)],
+      }
+    }
+    case 'groupInvitations': {
+      const invitation = row as Row<'groupInvitations'>
+      return only(subjectKey('core', invitation.groupId), subjectKey('me', invitation.playerId))
+    }
+    case 'availabilities': {
+      const availability = row as Row<'availabilities'>
+      return only(subjectKey('me', availability.playerId))
+    }
+    case 'invites':
+    case 'ties':
+    case 'pools':
+    case 'series':
+    case 'vouches':
+    case 'openCalls': {
+      const owned = row as { groupId: string }
+      return only(subjectKey('core', owned.groupId))
+    }
+    case 'bookings': {
+      const booking = row as Row<'bookings'>
+      return booking.groupId === undefined ? none() : only(subjectKey('core', booking.groupId))
+    }
+    case 'competitions': {
+      const competition = row as Row<'competitions'>
+      const keys = [subjectKey('cup', competition.id)]
+      if (competition.groupId !== undefined) keys.push(subjectKey('core', competition.groupId))
+      return only(...keys)
+    }
+    case 'sessions': {
+      const session = row as Row<'sessions'>
+      return only(
+        subjectKey('day', session.id),
+        subjectKey(sessionIsOpen(session) ? 'core' : 'history', session.groupId),
+      )
+    }
+    case 'attendances':
+    case 'teams':
+    case 'nextMatches':
+    case 'tallies':
+    case 'polls': {
+      const daily = row as { sessionId: string }
+      return only(subjectKey('day', daily.sessionId))
+    }
+    case 'matches':
+    case 'teamDrafts': {
+      const placed = row as Row<'matches'> | Row<'teamDrafts'>
+      return only(contextSubject(placed.context))
+    }
+    case 'matchEvents': {
+      const event = row as Row<'matchEvents'>
+      const match = lookup.get('matches', event.matchId)
+      return match === undefined ? none() : only(contextSubject(match.context))
+    }
+    case 'rulings':
+    case 'competitionLog':
+    case 'noticesSeen':
+    case 'competitionPolls': {
+      const owned = row as { competitionId: string }
+      return only(subjectKey('cup', owned.competitionId))
+    }
+    case 'ledger':
+    case 'paymentClaims':
+    case 'attachments':
+    case 'attributeChanges':
+    case 'reviews':
+    case 'overrides': {
+      const owned = row as { groupId: string }
+      return only(subjectKey('history', owned.groupId))
+    }
+    case 'media': {
+      const item = row as Row<'media'>
+      return only(subjectKey('history', item.groupId), contextSubject(item.context))
+    }
+    case 'mediaNotes': {
+      const note = row as Row<'mediaNotes'>
+      const item = lookup.get('media', note.mediaId)
+      return item === undefined
+        ? none()
+        : only(subjectKey('history', item.groupId), contextSubject(item.context))
+    }
+    case 'mediaFiles': {
+      const file = row as Row<'mediaFiles'>
+      return 'groupId' in file.owner && file.owner.groupId !== undefined
+        ? only(subjectKey('history', file.owner.groupId))
+        : none()
+    }
+    /* The directory: no subject. A venue beside a subject is picked up at that subject's next read. */
+    case 'venues':
+    case 'venueChanges':
+    case 'clubs':
+    case 'venueMedia':
+      return none()
+  }
+}
+
+/** Resources that are the directory: their changes are told to every "since" read. */
+export const directoryResources = ['venues', 'venueChanges', 'clubs', 'venueMedia'] as const
+
+/**
+ * The resources a subject's answer may carry beside it, as rows its rows
+ * name (section 3, "rows a subject only names").
+ */
+export const namedResources = ['players', 'people', 'photos', 'venues'] as const
+export type NamedResource = (typeof namedResources)[number]
+
+/** Every string a row holds, at any depth: the ids it may name. */
+export function idsNamedBy(value: unknown, into: Set<string>): void {
+  if (typeof value === 'string') into.add(value)
+  else if (Array.isArray(value)) for (const inner of value) idsNamedBy(inner, into)
+  else if (typeof value === 'object' && value !== null) {
+    for (const inner of Object.values(value)) idsNamedBy(inner, into)
+  }
+}
+
+/* ------------------------------- The wire ---------------------------------- */
+
+/** What a device holds of a subject: the version, and the `access` it was read under. */
+export const SubjectAsked = z.object({
+  key: SubjectKey,
+  since: z.number().int().nonnegative().optional(),
+  access: z.string().max(64).optional(),
+})
+export type SubjectAsked = z.infer<typeof SubjectAsked>
+
+/** `POST /api/v1/subjects`. */
+export const SubjectsRequest = z.object({
+  /** The store's timeline the device holds; another one gets whole snapshots. */
+  epoch: z.string().max(64).optional(),
+  subjects: z.array(SubjectAsked).min(1).max(20),
+})
+export type SubjectsRequest = z.infer<typeof SubjectsRequest>
+
+const Rows = z.record(z.string(), z.array(z.unknown()))
+const Keys = z.record(z.string(), z.array(z.string()))
+
+export const SubjectAnswer = z.discriminatedUnion('kind', [
+  /** Every row the reader may see: replaces what the device held. */
+  z.object({
+    kind: z.literal('whole'),
+    key: SubjectKey,
+    version: z.number().int().nonnegative(),
+    access: z.string(),
+    rows: Rows,
+  }),
+  /** What changed after `since`: rows to put, keys to drop. */
+  z.object({
+    kind: z.literal('since'),
+    key: SubjectKey,
+    version: z.number().int().nonnegative(),
+    access: z.string(),
+    changed: Rows,
+    gone: Keys,
+  }),
+  /** Not there, or not this reader's: the device drops it. Never told apart. */
+  z.object({ kind: z.literal('missing'), key: SubjectKey }),
+])
+export type SubjectAnswer = z.infer<typeof SubjectAnswer>
+
+export const SubjectsAnswer = z.object({
+  epoch: z.string(),
+  subjects: z.array(SubjectAnswer),
+  /** The people, Players, photos and venues the answer's rows name, once per answer. */
+  named: Rows,
+})
+export type SubjectsAnswer = z.infer<typeof SubjectsAnswer>
+
+/**
+ * What one write did to one subject (section 6), cut for the person who sent
+ * it: the device that holds it at `from` and under the same `access` applies
+ * `changed` and `gone` and is at `version`; any other asks "since" (another
+ * `access`: the subject whole, as a read would answer it).
+ */
+export const Wrote = z.object({
+  subject: SubjectKey,
+  from: z.number().int().nonnegative(),
+  version: z.number().int().nonnegative(),
+  access: z.string(),
+  changed: Rows,
+  gone: Keys,
+})
+export type Wrote = z.infer<typeof Wrote>
+
+/** `POST /api/v1/commands`: the waiting commands, in the order they were made. */
+export const CommandBatch = z.object({
+  commands: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(80),
+        commandId: z.string().min(1).max(100),
+        input: z.unknown(),
+      }),
+    )
+    .min(1)
+    .max(100),
+})
+export type CommandBatch = z.infer<typeof CommandBatch>
+
+/**
+ * One command's outcome in a batch: applied with what it wrote (empty when
+ * the id was applied before: ask "since"), or refused as a single command is.
+ */
+export const BatchOutcome = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('applied'), commandId: z.string(), wrote: z.array(Wrote) }),
+  z.object({
+    outcome: z.literal('refused'),
+    commandId: z.string(),
+    status: z.number().int(),
+    error: z.object({ code: z.string(), message: z.string() }),
+  }),
+])
+export type BatchOutcome = z.infer<typeof BatchOutcome>
+
+/* ------------------------------ History pages ------------------------------ */
+
+/**
+ * The raw history a screen lists, newest first, paged on the row's own date
+ * with its key as tie-break (section 4, "A page of history"). Never the id
+ * alone: ids are not all time-ordered.
+ */
+export const historyOrder = {
+  sessions: 'startsAt',
+  ledger: 'at',
+  paymentClaims: 'at',
+  attachments: 'at',
+  attributeChanges: 'at',
+  reviews: 'at',
+  overrides: 'at',
+  media: 'addedAt',
+} as const satisfies Partial<Record<(typeof subjectContent.history)[number], string>>
+export type HistoryResource = keyof typeof historyOrder
+
+export function isHistoryResource(name: string): name is HistoryResource {
+  return Object.hasOwn(historyOrder, name)
+}
+
+/** Where the next page starts: the last row's date and key. */
+export const HistoryCursor = z.object({ at: z.string().min(1).max(40), key: z.string().min(1) })
+export type HistoryCursor = z.infer<typeof HistoryCursor>
+
+export const historyPageLimit = 50
