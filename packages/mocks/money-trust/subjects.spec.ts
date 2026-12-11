@@ -510,6 +510,219 @@ describe('named queries by subject', () => {
   })
 })
 
+describe('reviews and trust by subject', () => {
+  async function bySubject(
+    world: Harness,
+    as: Person,
+    name: QueryName,
+    input: object,
+    held: string | null = null,
+  ): Promise<TaggedQueryResponse> {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const now = world.now()
+    return await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+      name,
+      input,
+      held,
+      now,
+    )
+  }
+
+  function resultOf<Shape>(answer: TaggedQueryResponse): Shape {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return answer.body.result as Shape
+  }
+
+  /** The live day finished: everyone who came played together. */
+  function played(): Harness {
+    const world = harness({ subjects: true, folded: true })
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-1', courtEntryId: 'court-1' },
+      'admin',
+    )
+    return world
+  }
+
+  function review(world: Harness, id: string, as: Person, of: Person, overall: number): void {
+    world.ok(
+      'reviewPlayer',
+      {
+        reviewId: id,
+        groupId: ids.group,
+        playerId: people[of],
+        overall,
+        attributes: as === 'monthly' ? { pace: { kind: 'simple', value: 90 } } : {},
+      },
+      as,
+    )
+  }
+
+  const readers = ['admin', 'member', 'monthly', 'dropIn', 'guest', 'outsider'] as const
+  const asked = {
+    playerReviews: { groupId: ids.group, playerId: people.member },
+    reviewOptions: {
+      groupId: ids.group,
+      playerId: people.member,
+      anchor: { kind: 'session', sessionId: ids.live },
+    },
+    trustProfile: {
+      groupId: ids.group,
+      playerIds: [people.member, people.monthly, people.guest, people.outsider],
+    },
+  } as const
+
+  it('answers from their subjects and finished days what the whole store answers, to every reader', async () => {
+    const world = played()
+    review(world, 'r-1', 'monthly', 'member', 70)
+    review(world, 'r-2', 'dropIn', 'member', 74)
+    world.ok('vouchFor', { vouchId: 'v-1', groupId: ids.group, playerId: people.guest }, 'admin')
+    world.ok('registerPayment', payment('pay-t', people.monthly, 2400), 'admin')
+    for (const [name, input] of Object.entries(asked)) {
+      for (const as of readers) {
+        const answer = await bySubject(world, as, name as QueryName, input)
+        const fromStore = world.query(name as QueryName, input, as)
+        expect({ status: answer.status, body: answer.body }, `${name} as ${as}`).toEqual(fromStore)
+      }
+      expect((await bySubject(world, 'outsider', name as QueryName, input)).status).toBe(404)
+    }
+  })
+
+  type Reviews = {
+    access: string
+    reviewers?: number
+    overall?: { value: number; reviewers: number }
+    voices?: object
+    groups: { group: string }[]
+    attributesHeld: boolean
+    trend: { reviewers: number }[]
+    mine: { reviewerId: string }[]
+  }
+
+  it("gives a number only from three reviewers, each voice only to the organizers, and nobody's review but the asker's own", async () => {
+    const world = played()
+    review(world, 'r-1', 'monthly', 'member', 70)
+    review(world, 'r-2', 'dropIn', 'member', 74)
+    const few = resultOf<Reviews>(
+      await bySubject(world, 'hired', 'playerReviews', asked.playerReviews),
+    )
+    expect(few).toMatchObject({ access: 'tooFew', reviewers: 2, groups: [], trend: [] })
+    expect(few.overall).toBeUndefined()
+    expect(few.mine).toEqual([])
+    const admin = resultOf<Reviews>(
+      await bySubject(world, 'admin', 'playerReviews', asked.playerReviews),
+    )
+    expect(admin.access).toBe('everything')
+    expect(admin.overall?.reviewers).toBe(2)
+    expect(admin.voices).toBeDefined()
+    expect(admin.groups.map((row) => row.group)).toEqual(['pace'])
+    review(world, 'r-3', 'hired', 'member', 78)
+    const three = resultOf<Reviews>(
+      await bySubject(world, 'hired', 'playerReviews', asked.playerReviews),
+    )
+    expect(three).toMatchObject({ access: 'consensus', reviewers: 3, overall: { reviewers: 3 } })
+    expect(three.voices).toBeUndefined()
+    /* One person rated the pace: held back, said to be held. */
+    expect(three.groups).toEqual([])
+    expect(three.attributesHeld).toBe(true)
+    expect(three.trend.every((point) => point.reviewers >= 3)).toBe(true)
+    expect(three.mine.map((row) => row.reviewerId)).toEqual([people.hired])
+    /* The person reviewed reads the consensus of themself and nobody's review. */
+    const own = resultOf<Reviews>(
+      await bySubject(world, 'member', 'playerReviews', asked.playerReviews),
+    )
+    expect(own).toMatchObject({ access: 'consensus', mine: [] })
+  })
+
+  type Options = { refusal?: string; options: { about?: { kind: string } }[] }
+
+  it('offers only what a send would accept, and says why not', async () => {
+    const world = played()
+    const options = resultOf<Options>(
+      await bySubject(world, 'monthly', 'reviewOptions', asked.reviewOptions),
+    )
+    expect(options.refusal).toBeUndefined()
+    expect(options.options).toEqual([{}, { about: { kind: 'session', sessionId: ids.live } }])
+    for (const option of options.options) {
+      world.ok(
+        'reviewPlayer',
+        {
+          reviewId: `r-${option.about?.kind ?? 'overall'}`,
+          groupId: ids.group,
+          playerId: people.member,
+          overall: 60,
+          attributes: {},
+          ...option,
+        },
+        'monthly',
+      )
+    }
+    const self = resultOf<Options>(
+      await bySubject(world, 'member', 'reviewOptions', asked.reviewOptions),
+    )
+    expect(self).toEqual({
+      groupId: ids.group,
+      playerId: people.member,
+      refusal: 'self',
+      options: [],
+    })
+  })
+
+  type Trust = {
+    players: { playerId: string; vouched: boolean; hasDebt?: boolean; games: number }[]
+  }
+
+  it('says who owes only where the caixa shows that balance, and leaves out who the group does not hold', async () => {
+    const world = played()
+    world.ok('vouchFor', { vouchId: 'v-1', groupId: ids.group, playerId: people.guest }, 'admin')
+    const admin = resultOf<Trust>(
+      await bySubject(world, 'admin', 'trustProfile', asked.trustProfile),
+    )
+    expect(admin.players.map((row) => row.playerId)).toEqual([
+      people.member,
+      people.monthly,
+      people.guest,
+    ])
+    expect(admin.players.every((row) => row.hasDebt !== undefined)).toBe(true)
+    expect(admin.players.find((row) => row.playerId === people.guest)?.vouched).toBe(true)
+    /* The caixa shows a member only their own balance. */
+    const member = resultOf<Trust>(
+      await bySubject(world, 'member', 'trustProfile', asked.trustProfile),
+    )
+    expect(
+      member.players.filter((row) => row.hasDebt !== undefined).map((row) => row.playerId),
+    ).toEqual([people.member])
+  })
+
+  it("moves a player's reviews when a review is written, not on a day's taps", async () => {
+    const world = played()
+    const first = await bySubject(world, 'monthly', 'playerReviews', asked.playerReviews)
+    const tag = first.etag ?? ''
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-r', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect(
+      (await bySubject(world, 'monthly', 'playerReviews', asked.playerReviews, tag)).status,
+    ).toBe(304)
+    review(world, 'r-1', 'dropIn', 'member', 70)
+    expect(
+      (await bySubject(world, 'monthly', 'playerReviews', asked.playerReviews, tag)).status,
+    ).toBe(200)
+    /* Another day is another tag: who is a minor turns with the calendar. */
+    const today =
+      (await bySubject(world, 'monthly', 'playerReviews', asked.playerReviews)).etag ?? ''
+    world.at('2026-12-20T12:00:00.000Z')
+    expect(
+      (await bySubject(world, 'monthly', 'playerReviews', asked.playerReviews, today)).status,
+    ).toBe(200)
+  })
+})
+
 describe("the caixa's views", () => {
   const live = { scope: { kind: 'session', id: ids.live } }
 
