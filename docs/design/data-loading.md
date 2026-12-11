@@ -459,35 +459,38 @@ What each kind of write moves (the store works it out from the rows written, nev
 
 The registry stays `packages/domain/src/queries.ts`, answered by `packages/mocks/src/queries.ts` in both the mock and the API. It has 20 queries today, written for agents and public pages (names as text, ids as plain strings). The screens' queries below are added beside them, marked `forScreens`: ids are branded, people are ids (their names and faces come from the core's rows, so an answer never repeats them), maps are arrays of entries, and money is integer centavos. Three that the first write of this plan called new already exist and are reused: `groupMoney`, `networkCards`, `sessionAt`.
 
-Every answer travels with an `ETag` made of the versions of **every subject the query reads**, the query's input (another group, another view of the caixa), the reader's `access` to each, who the reader is (an answer may hold their own balance), the store's epoch and the query's revision (raised when how it is computed changes); the remembered reduction is keyed the same way. The history version alone is not enough: a finished championship game moves only its championship, and an edited tie only the core. A query names its subjects in the registry (`reads`), and whether it counts the history's finished days (`days`), whose rows stay in each day but whose corrections move the history too; the API answers it from those subjects' rows alone, read in one snapshot, and decides a `304` from the versions and the reader before any row is read. The contract tests hold that this answer is the one the whole store gives.
+Every answer travels with an `ETag` made of the versions of **every subject the query reads**, the query's input (another group, another view of the caixa), the reader's `access` to each, who the reader is (an answer may hold their own balance), the store's epoch and the query's revision (raised when how it is computed changes); the remembered reduction is keyed the same way. The history version alone is not enough: a finished championship game moves only its championship, and an edited tie only the core. A query names its subjects in the registry (`reads`), whether it asks who is a minor (`ages`: its tag holds the day `ageDayOf` gives, since a birthday turns the answer), and whether it counts the history's finished days (`days`), whose rows stay in each day but whose corrections move the history too; the API answers it from those subjects' rows alone, read in one snapshot, and decides a `304` from the versions and the reader before any row is read. The contract tests hold that this answer is the one the whole store gives.
 
 | Query | Subjects read (their versions make the `ETag`) |
 |---|---|
 | `groupForm` (done) | the history and the games, tallies and presence of its finished days, the core |
 | `groupStats`, `career` | the history, and each championship whose games fall in the input |
-| `groupBonds` | the history, the core (ties, vouches, invitations) |
-| `groupFacts` | the history, the core, the group's championships |
+| `groupBonds` (done) | the history and the games and presence of its finished days, the core (ties, vouches, invitations) |
+| `groupFacts` (done) | the core, the history and the presence, games, tallies and closed polls of its finished days, the cups head (the group's championships, their games and rulings) |
 | `groupMoney` (done) | the history, the core (the names) |
-| `playerReviews`, `reviewOptions` | the history, the core |
-| `trustProfile` | the history, the core (vouches) |
+| `playerReviews` (done) | the history, the core |
+| `reviewOptions` (done) | the history and its finished days, the core, and the games of the group's championships (`cups:<group>`) |
+| `trustProfile` (done) | the history and its finished days, the core (vouches) |
 | `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
 | `seriesTable` | the core, and each championship of the league |
 | `addressFree`, `networkCards` | no `ETag`: never remembered |
 
-A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup.
+A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. (Done.) A write to a championship a group hosts, to one of its games, to a game's events or to a ruling on it moves it, a championship no group hosts moves none; it is a version and not a subject: nobody opens it, subscribes to it or is told of it, so it has no log of its own, and a query that reads it reads the group's `core` too, which decides who may ask. Its rows are the group's championships, their games, the games' events and the rulings (`cupGames`, one statement), read only by a query that names the head.
+
+A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
 
 The reader's rules below are this plan's reading of architecture.md section 10; each is held against `scope.ts` by its contract test (decision 20), and where the two differ, section 10 wins.
 
 | Query | Input | Answer | Computed by | Reader's rule |
 |---|---|---|---|---|
 | `groupForm` | `groupId` | Per player of the group: `record` (games, won, drawn, lost, goals, assists, sessions, sessionIds), `peer` (`mean`, `count`), `reliability` (percent or absent), `overallChange` (from, to, delta, at) or absent, `attributeDiff` (per attribute: from, to, delta) or absent | `playerRecords`, the peer mean of `peerScoresOf`, `reliabilityOf` over `showUpHistory`, `lastOverallChanges`, `diffAttributes` | Any member, one answer for all: `peer` is the trimmed mean (`trimmedMean`, as today) and the count, present only from `minReviewersShown` reviewers; `overallChange` and `attributeDiff` as attributes in C20.7 |
-| `groupStats` | `groupId`; `from` and `to` as local days with the browser's `zone`, or none for all time; `sessionIds` and `competitionIds` to keep or leave out; `weekdays`; `detail`: `full` or `players` | `GroupStats` as it is: `totals`, `days`, `players`, `combos`, `rivalries`, `assistLinks`, `records` (lists empty for `players`) | `groupStats` | Any member |
-| `groupBonds` | `groupId` | Pairs with anything between them: `a`, `b`, `teammateMatches`, `sessionsTogether`, `invited`, `vouched`, and `tie` | `sharedBonds` | Any member; `tie` only with `ties.view` |
-| `groupFacts` | `groupId`, `limit` (the latest finished days, default 8) | `sessions`: per finished day its facts and recap; `competitions`: per championship its facts; `recent`: the ordered list the home shows | `SessionFacts`, `CompetitionFacts` and `recentSessions`, moved from `apps/web` into `@repo/domain` | Any member |
+| `groupStats` (done) | `groupId`; `from` and `to` as local days with the browser's `zone`, or none for all time; `sessionIds` and `competitionIds` to keep or leave out; `weekdays`; `detail`: `full` or `players` (`StatsPeriod`); a `playerId` of the group for that player's days (`history`, what `playerHistory` gives their games list) | `GroupStats` as it travels (`GroupStatsAnswer`, maps and sets as lists and records; `groupStatsFrom` gives the screens their `GroupStats` back): `totals`, `days`, `players`, `combos`, `rivalries`, `assistLinks`, `records` (lists empty for `players`); and what the statistics screen picks from: `years`, `options` (the peladas, championships and days of the week in the period), `everPlayed`, `hasCompetitions`, and with a period and `full` the whole history's players (`allTime`) | `groupStatsView` (`group-stats-view.ts`: the cut of `use-stats.ts`, by the device's days in its zone), `groupStats` | Any member |
+| `groupBonds` | `groupId` | Pairs with anything between them, in id order: `a`, `b`, `teammateMatches`, `sessionsTogether`, `invited`, `vouched`, and `tie` (absent when none). Finished days only, as `groupForm`: the pelada day adds tonight's own games on top | `groupBondsOf` (`group-bonds.ts`, over `pairBondsOf`, which `computeBonds` also uses) | Any member; `tie` only with `ties.view`, and a pair known by its tie alone is not in anyone else's answer |
+| `groupFacts` | `groupId`, `limit` (the latest finished days, newest first, 1 to 100, default 8) | `days`: per finished day its session, who played, places confirmed, games, goals, scorers, how much was logged and the best player of its closed poll; `championships`: per championship of the group its games, results so far, whether one is live, its span, last game played, dated games still on the schedule, goals and champion once decided. No clock: no `recent` order, phase or next game, which the device picks over these facts with its own clock (as `myGroups`); no day still open (its subject has it) | `groupFactsOf` (`group-facts.ts`) | Any member |
 | `groupMoney` (exists) | `groupId`; optionally a `view` (a pelada, championship or rateio, a period, a person, a category), the `zone` its days are read in, the asker's `month` | As today; with a `view`, `inView`: the entries the asker sees, spent, positions, balances, pairwise debts; with a `month`, `monthlyDue` | `ledgerEntriesIn` (the caixa's one cut, in `@repo/domain` `ledger-view.ts`), `positions`, `balances`, `pairwiseDebts`, `chargedPeriods` | As today; in a view, others' balances and debts only to who sees everything; `monthlyDue` only to who manages the caixa |
-| `playerReviews` | `groupId`, `playerId` | `summary` (consensus per group and per attribute, the reviewer count), `trend` (points by day), and the reader's own review of that player if any | `reviewSummary`, `reviewTrend` | Section 10's rule: under `minReviewersShown` reviewers only organizers get numbers; nobody gets another person's raw review except organizers, through history pages |
-| `reviewOptions` | `groupId`, `playerId` | Whether the reader may review that player (or the refusal: `self`, `neverPlayedTogether`, ...) and what about: the finished days, games and championships both were at | `checkReview` and the sheet's options (`review-sheet.tsx`), moved into `@repo/domain` | The reader's own |
-| `trustProfile` | `groupId`, `playerIds` (up to 40) | Per player: `phone`, `identity`, `vouched`, `games`, `reliability`, `hasDebt` | `trustProfileOf` | Any member; `hasDebt` by the caixa's visibility |
+| `playerReviews` (done) | `groupId`, `playerId` | `access` (`everything`, `consensus`, `tooFew`, `none`), the reviewer count, the consensus overall, per group and per detail, whether some were held back, `trend` (points by day), each voice and the last date for organizers, and the reader's own reviews of that player (withdrawn ones included) | `playerReviewsOf` (over `reviewSummary`, `reviewTrend`, `reviewAccess`) | Section 10's rule: under `minReviewersShown` reviewers only organizers get numbers, and the same for each group, detail and point of the trend; a minor's to organizers only; nobody gets another person's raw review, organizers included (they read them through history pages) |
+| `reviewOptions` (done) | `groupId`, `playerId`, the sheet's `prefill` and `anchor` (what it was opened about, what is in hand) | The refusal of an overall impression if any (`self`, `neverPlayedTogether`, ...), and every link a send would accept in the sheet's order: the recent finished peladas both were at, the games of the pelada in hand, the championships and the days of the one in hand | `reviewOptionsOf` (the sheet's options, moved into `@repo/domain` `review-options.ts`, over `reviewRefusal`) | The reader's own |
+| `trustProfile` (done) | `groupId`, `playerIds` (up to 40) | Per player the group holds (others left out), over its finished days: `phone`, `identity`, `vouched`, `games`, `reliability`, `hasDebt` | `groupTrustOf` (over `trustProfileOf`) | Any member; `hasDebt` only where the caixa shows the reader that balance |
 | `networkCards` (exists) | `playerIds` | As today | `networkCardOf` | As today |
 | `career` | `playerId` (default: the reader), the same period fields as `groupStats`, an optional `groupId` | What `useCareer` returns today: the person's days and championships played, their numbers, per group and in all | The projection in `use-career.ts`, moved into `@repo/domain` | The reader's own, whole; another person's: only what happened in groups both are in |
 | `addressFree` | `address`, the `owner` id it may already belong to | `free`: yes or no | A lookup on the `slug` columns | Signed in |
@@ -570,3 +573,56 @@ Nothing of stage B depends on the choice; D2 builds it.
 - Waiting commands sent in one request, so other devices' changes are not held behind a long queue (D2; the endpoint in B).
 - `wrote` carries the rows of the write, replacing section 6's "confirmed in place" from the local row.
 - Moving to rc.1.8, a release candidate under a day old at the proof.
+
+## 17. Stage D2's plan (C22.6, 2026-12-11)
+
+What stage B left on the server and the web does not use yet: subjects whole and "since" (`POST /api/v1/subjects`), `wrote` with rows on every command, the command batch (`POST /api/v1/commands`, H3), history pages, the named queries with `ETag`s, the signals port with tokens (`GET /api/v1/signals`, vendor `none` everywhere until the AWS trial). The owner decided section 16's five points on 2026-12-10 (H1 to H5): a tab that does not lead forwards its commands to the leader; only the leader runs the subject store; waiting commands go in one request; `wrote` carries rows; TanStack DB pinned at rc.1.8 exactly. And E1: a published championship has a public channel carrying only what its public page shows, live for anyone, signed out included; what is about a person (an application, a hiring) arrives on their personal channel; only the Descobrir list refreshes on focus or every 30 s.
+
+### One way in: "subject S is at version V"
+
+Everything live goes through one function on the device, `heard(subject, version, origin)`. Three things call it:
+
+| Source | When | Notes |
+|---|---|---|
+| A signal from the vendor | Another page wrote | `origin` is this page's: ignored |
+| A command's `wrote` | This page wrote | Applied in place when held at `from` (H4); an empty `wrote` asks "since" for what is on screen |
+| The poll | Every turn, at once on reconnect, on the tab coming back, on `online` | The same signals the vendor would have carried |
+
+Two things listen:
+
+- **A held subject** below `version` asks "since" (gathered: signals within 60 ms are one `POST /subjects`).
+- **A named answer** whose query reads `S` is asked again with `If-None-Match`. Which subjects a query reads is computed on the device from `queries[name].reads(input, reader)` in `@repo/domain`, the same function the API uses for the `ETag`. A `304` keeps the answer as it is: no parse, no render.
+
+**The cups head is signalled.** Today it moves with a group's championship writes but is never in `wrote`, so never signalled, and a `groupStats` or `groupFacts` answer would stay stale after a cup game. It becomes a signalled version on the group channel (not a subject: nothing holds it; `Signal.subject` accepts the head's key). Same for any later head.
+
+### The poll by subject, and its pace
+
+`GET /api/v1/changes?since=` adds `moved`: the `{ subject, version }` pairs that moved after `since`, cut by the same rule as the token's channels (the reader's groups, their person, the days they were hired for). Additive: `changed` (resource names) stays for today's client until the switch, then goes in stage E with the lists. Read from `subject_heads` by version, which the heads and the subjects a write only `moves` (a history moved by a membership) are in, though `subject_changes` is not (an index on `version`: a migration file, run by the owner only). Built 2026-12-11: a first ask and a visitor get none; a cursor ahead of the store or more than 1,000 moved answer `everything` instead of `moved`, and the device then asks "since" for all it holds; an API from before subjects answers neither, and nothing is told by subject.
+
+The pace is one rule, final, not a stopgap: **fast while no live connection is open, slow while one is.** With the vendor `none` (production today), or its socket down, the poll keeps today's pace (1.5 s signed in, 5 s a visitor) with its backoff, so the match day loses nothing while the trial waits. With a socket open, every 60 s as the fallback section 7 names. So D2 can ship before the trial, and the vendor's arrival only slows the poll down.
+
+### Building order
+
+Small first, each its own batch with `pnpm check` and a proof that needs no AWS:
+
+| # | Piece | Where | Proof | Waits on |
+|---|---|---|---|---|
+| 1 | The poll's `moved`, cut per reader; the cups head signalled | `@repo/domain` (`Signal`, the feed's wire), `@repo/mocks`, `apps/api` (`changesSince`, the write's signals), a migration file (index) | Suite: who hears which subject (the token's rule, one test per persona); PGlite: mock and API alike | Nothing |
+| 2 | The live channel: `heard`, its sources (the poll by subject; the vendor port with `none` and the prototype's `BroadcastChannel`; `wrote`), origin, gathering, the pace rule | `apps/web/src/lib/data/live.ts` (new) | The prototype in two tabs; `pnpm local` with two browsers | 1 |
+| 3 | Named answers by subject: the `ETag` kept and sent, re-asked by `reads`, `304` kept | `apps/web/src/lib/data/named-queries.ts` (C22.5's: agreed first) | The network panel: a goal re-asks nothing of `groupStats`; a cup game re-asks it; a `304` renders nothing | 2 |
+| 4 | The subject store and adapter on TanStack DB rc.1.8 (pinned, H5); readiness per subject (`useReady('day', id)`); the leader tab runs it (H2) | `apps/web/src/lib/data/subjects/` (new), a `/dev` route | The stage A proof's checks again, on the real API and the mock | The rc.1.8 bump (an install: the lockfile is shared) |
+| 5 | The outbox: optimistic transactions, the batch (H3), `wrote` applied (H4), forwarding to the leader (H1), a refusal undoing itself | same | Five taps with a refusal, two devices, a restart, two tabs | 4 |
+| 6 | Device storage per account (OPFS SQLite), cleared on sign-out and on a lost membership | same | Restore before any request; sign-out leaves nothing | 4 |
+| 7 | The public championship channel and the personal channel's deliveries (E1) | `@repo/domain` (`SignalChannel` gains `public`), `apps/api` (a signed-out token for public channels, published only with what the public page shows), the web | Suite: a public channel carries nothing a public page hides; a signed-out page hears a goal | 1 |
+| 8 | Prefetch on intent and when idle; public pages on named queries only; the production counters | the web | The counters in the logs | 4 |
+| 9 | **The switch**: every live read and write moves; `preloadAll`, `warm`, the read barrier and every whole-list hook go; AGENTS.md and docs/backend.md "Reading" rewritten | the web, docs | The row's "done when" | Everything above; the remaining queries (groupFacts, career, reviews) and C22.5's screens |
+
+The vendor adapter (AppSync's WebSocket) is built last, after the trial's first check, since that check may change how a token reaches AppSync. Until then the vendor answers `none` and the poll carries everything at today's pace.
+
+### What is shared with other sessions
+
+- C22.5 owns `named-queries.ts` (`answeredFrom`, `askAgain`) and moves screens to named answers: piece 3 changes how those answers are asked again, so it is agreed with C22.5 before it is touched; the resource-name map stays for the queries that have no `ETag` (C20.7's, the rows engine).
+- `signals.ts` in the web stays as it is until the switch; `live.ts` is new beside it.
+- The feed's contract change (piece 1) is one writer at a time.
+
+Approved by the coordinator on 2026-12-11, the pace rule included. The index on `subject_heads(version)` is a migration file; it runs on a real database only on the owner's word.

@@ -28,7 +28,7 @@ export function venueUsedBesidesBookings(rows: Rows, venueId: VenueId): boolean 
     rows('matches').some(
       (row) => row.context.kind === 'session' && row.context.place?.venueId === venueId,
     ) ||
-    rows('groups').some((row) => row.slots.some((slot) => slot.venueId === venueId)) ||
+    rows('groups').some((row) => (row.slots ?? []).some((slot) => slot.venueId === venueId)) ||
     rows('competitions').some(
       (row) => row.venueId === venueId || row.places?.some((use) => use.venueId === venueId),
     )

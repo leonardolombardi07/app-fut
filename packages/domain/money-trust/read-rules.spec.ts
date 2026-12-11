@@ -121,6 +121,9 @@ describe('rule 1: a group data is read only by its members', () => {
     expect(face.name).toBe('Quinta')
     expect(face.monthlyFee).toBe(0)
     expect(face.entryPolicy).toEqual({ kind: 'open' })
+    /* Its usual days are its members' (the owner, 2026-12-11): the face goes without. */
+    expect(face.slots).toBeUndefined()
+    expect('slots' in face).toBe(false)
     /* Its times are on its own clock, so the face keeps the zone. */
     expect(face.timeZone).toBe('America/Manaus')
     expect(groupAsRead(as.bruno, group)).toEqual(group)
@@ -390,10 +393,12 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
     expect(seesRow(player, 'matches', { id: 'm' }, dayRow(day))).toBe(true)
     expect(seesRow(player, 'matches', { id: 'm' }, dayRow(otherDay))).toBe(false)
     expect(seesRow(player, 'ledger', { id: 'l' }, dayRow(day))).toBe(false)
-    expect(seesRow(player, 'polls', { id: 'p' }, dayRow(day))).toBe(false)
+    /* The day's polls are theirs to read and vote in (the owner, 2026-12-11); another day's are not. */
+    expect(seesRow(player, 'polls', { id: 'p' }, dayRow(day))).toBe(true)
+    expect(seesRow(player, 'polls', { id: 'p' }, dayRow(otherDay))).toBe(false)
   })
 
-  it('opens that day own rows when the group opens them: the day, its matches, teams and answers', () => {
+  it('opens that day own rows when the group opens them: the day, its matches, teams, answers and polls', () => {
     expect(
       hiredDays({ selves: carlosSelves, calls: [keeperCall('accepted')], groups: opened }),
     ).toEqual(new Set([day]))
@@ -405,13 +410,14 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
       'attendances',
       'nextMatches',
       'tallies',
+      'polls',
     ]) {
       expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(day))).toBe(true)
       expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(otherDay))).toBe(false)
     }
   })
 
-  it('never opens the group money, assessments, drafts, polls or media, even on that day', () => {
+  it('never opens the group money, assessments, drafts or media, even on that day', () => {
     for (const resource of [
       'ledger',
       'attachments',
@@ -419,7 +425,6 @@ describe('someone hired from outside: the day they play is theirs (rule 2, Keepe
       'teamDrafts',
       'attributeChanges',
       'reviews',
-      'polls',
       'media',
       'memberships',
       'openCalls',

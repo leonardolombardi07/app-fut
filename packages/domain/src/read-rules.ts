@@ -24,8 +24,10 @@ import { type MemberRole } from './player-standing'
  *
  * A group's assessments and records never leave the group, whatever else
  * applies. A day someone from outside was hired to play is theirs (rule 2),
- * its own rows alone: a player's always, a goalkeeper's when the group opens
- * it to its hired keepers (`KeeperView`, the owner, 2026-12-10). Pure: the
+ * its own rows alone, its polls included but never its media or money: a
+ * player's always, a goalkeeper's when the group opens it to its hired
+ * keepers (`KeeperView`, the owner, 2026-12-10); with the switch off, the
+ * keeper reads his job alone on every path (the owner, 2026-12-11). Pure: the
  * API gathers the facts (`apps/api/src/scope.ts`) and asks here, on every
  * request; the named queries answer the same rules for what
  * they serve (`@repo/mocks` `queries.ts`).
@@ -205,8 +207,8 @@ export type RowFacts = {
   scope: string | null
   /**
    * The pelada day a day's own row belongs to: the session itself, its
-   * matches and their events, its teams, answers, next match and tally.
-   * Absent for any other row.
+   * matches and their events, its teams, answers, next match, tally and
+   * polls. Absent for any other row.
    */
   session?: string | undefined
   /** The ids the rows the reader sees elsewhere name: who gets a card (rule 4). Asked at most once a request. */
@@ -336,7 +338,7 @@ const access: Record<ResourceName, Decide> = {
   memberships: groupData,
   attributeChanges: groupData,
   invites: groupData,
-  /* A day's own rows; its polls, media and money stay the group's. */
+  /* A day's own rows, its polls included (the owner, 2026-12-11); its media and money stay the group's. */
   sessions: dayData,
   attendances: dayData,
   teams: dayData,
@@ -354,7 +356,7 @@ const access: Record<ResourceName, Decide> = {
   competitionLog: groupData,
   noticesSeen: groupData,
   series: groupData,
-  polls: groupData,
+  polls: dayData,
   competitionPolls: groupData,
   vouches: groupData,
   reviews: groupData,
@@ -508,12 +510,7 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     ...(row.icon === undefined ? {} : { icon: row.icon }),
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     ...(row.colour === undefined ? {} : { colour: row.colour }),
-    /*
-     * Usual days are the group's (rule 1), but the schema needs one and an
-     * older reader expects them, so the face still carries them: open until
-     * the face may go without (C24.20, the owner's call).
-     */
-    slots: row.slots,
+    /* Usual days are the group's (rule 1; the owner, 2026-12-11): a face goes without. */
     /* The clock its times are shown on, to whoever reads one of them (an invitation, a call). */
     ...(row.timeZone === undefined ? {} : { timeZone: row.timeZone }),
     monthlyFee: centavos(0),

@@ -1,4 +1,4 @@
-import { competitionPlayers, type Competition, type GroupId } from '@repo/domain'
+import { competitionPlayers, isPublished, type Competition, type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CornerUpLeft, Globe, ListChecks, MapPin, Settings, Share2, Star } from 'lucide-react'
 import { Suspense, useMemo, useState, type RefObject } from 'react'
@@ -6,7 +6,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/components/ui/menu'
 import { Sheet, lazySheet } from '@/components/ui/sheet'
-import { useGroupInsights } from '@/lib/data'
+import { useGroupForm } from '@/lib/data'
 import { MoreMenu } from '../../../-shared/confirm-delete'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { foldedTools, hubTool } from '../../../-shared/hub-fold'
@@ -29,10 +29,32 @@ const shareSheet = lazySheet(() =>
 export const championshipTools = ['settings', 'review', 'participants', 'places', 'level'] as const
 export type ChampionshipTool = (typeof championshipTools)[number]
 
-/** Sending its public page's link, and opening that page. */
+/**
+ * Sending its public page's link, and opening that page. A group's
+ * championship has none until it is published (an address): those who run it
+ * are offered to publish it, and no one else has anything to send.
+ */
 export function ShareChampionship({ competition }: { competition: Competition }) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)
+  const settings = useOpenSettings()
+  if (!isPublished(competition)) {
+    if (settings === undefined) return null
+    return (
+      <IconButton
+        label={intl.formatMessage({ id: 'championship.publish' })}
+        data-testid="competition-publish"
+        aria-haspopup="dialog"
+        className={hubTool}
+        onPointerEnter={settings.preload}
+        onClick={() => {
+          settings.open('general')
+        }}
+      >
+        <Globe aria-hidden="true" />
+      </IconButton>
+    )
+  }
   return (
     <>
       <Menu
@@ -135,11 +157,11 @@ export function PlayersButton({ competition }: { competition: Competition }) {
 
 /**
  * Its people from the group's own pool, with their ratings: only the group's
- * people see it. The group's insights are shared, so this reads them again
- * without deriving them again.
+ * people see it. The group's served form is kept per group, so this asks
+ * nothing the hub has not asked already.
  */
 function useChampionshipSquad(competition: Competition, groupId: GroupId): Squad {
-  const insights = useGroupInsights(groupId)
+  const insights = useGroupForm(groupId)
   const group = useGroupSquad(groupId, insights)
   const { players, teams } = competition
   return useMemo(() => {

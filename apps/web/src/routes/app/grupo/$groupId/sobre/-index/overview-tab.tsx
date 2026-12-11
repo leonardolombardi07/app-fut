@@ -114,10 +114,16 @@ function Days({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
   const venues = useVenues()
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
+  /* A face has none: the usual days are the group's (the owner, 2026-12-11). */
+  const slots = group.slots ?? []
 
   return (
     <SummaryCard tab="dias">
-      {group.slots.length === 0 ? (
+      {group.slots === undefined ? (
+        <span className="text-text-muted" data-testid="about-days-members">
+          <FormattedMessage id="about.days.members" />
+        </span>
+      ) : slots.length === 0 ? (
         <>
           <span className="text-text-muted">
             <FormattedMessage id="about.days.none" />
@@ -129,7 +135,7 @@ function Days({ group, editable }: { group: Group; editable: boolean }) {
           ) : null}
         </>
       ) : (
-        group.slots.map((slot) => {
+        slots.map((slot) => {
           const venue = byId.get(slot.venueId)
           return (
             <span key={slot.id} className="truncate">

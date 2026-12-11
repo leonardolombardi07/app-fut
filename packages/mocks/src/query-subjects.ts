@@ -1,4 +1,7 @@
 import {
+  ageDayOf,
+  groupOfCupsHead,
+  Instant,
   queries,
   rowKey,
   subjectOf,
@@ -66,9 +69,16 @@ function canonical(value: unknown): unknown {
   )
 }
 
-/** The parsed input as it goes in a tag: two inputs never share one (URI-encoded, so no quote or space). */
-function inputPart(name: string, input: unknown): string {
-  return encodeURIComponent(JSON.stringify(canonical(parsedFor(name, input)?.input ?? null)))
+/**
+ * The parsed input as it goes in a tag: 128 bits of its SHA-256, so two inputs
+ * never share a tag and a long list of ids never makes a long header.
+ */
+async function inputPart(name: string, input: unknown): Promise<string> {
+  const text = JSON.stringify(canonical(parsedFor(name, input)?.input ?? null))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest).slice(0, 16)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 function revisionOf(name: string): number {
@@ -79,6 +89,12 @@ function revisionOf(name: string): number {
 function countsDays(name: string): boolean {
   const spec: { days?: true } = queries[name as keyof typeof queries]
   return spec.days === true
+}
+
+/** The day an `ages` query's answer is good for, or nothing: who is a minor turns with the calendar. */
+function agePart(name: string, now: Date): string[] {
+  const spec: { ages?: true } = queries[name as keyof typeof queries]
+  return spec.ages === true ? [ageDayOf(Instant.parse(now.toISOString()))] : []
 }
 
 /**
@@ -94,8 +110,12 @@ async function tagOf(
   name: string,
   input: unknown,
   keys: readonly SubjectKey[],
+  now: Date,
 ): Promise<QueryTag | undefined> {
-  const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, keys)])
+  /* A `cups:` head is a version alone: who may ask is decided by the subjects read beside it. */
+  const subjects = keys.filter((key) => groupOfCupsHead(key) === undefined)
+  if (subjects.length === 0) return undefined
+  const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, subjects)])
   const access: string[] = []
   for (const open of opened) {
     if (open === undefined) return undefined
@@ -105,9 +125,10 @@ async function tagOf(
   const parts = [
     name,
     String(revisionOf(name)),
-    inputPart(name, input),
+    await inputPart(name, input),
     source.epoch,
     reader.person,
+    ...agePart(name, now),
     ...versions,
     ...access,
   ]
@@ -186,6 +207,11 @@ async function sliceOf(
       if (ref.kind === 'history') merge(rows, await source.historyDays(ref.id))
     }
   }
+  /* A group's championship games, counted by a query that reads its `cups:` head. */
+  for (const key of keys) {
+    const group = groupOfCupsHead(key)
+    if (group !== undefined) merge(rows, await source.cupGames(group))
+  }
   /* A row held by two subjects counts once. */
   for (const [resource, list] of rows) {
     rows.set(resource, [
@@ -227,7 +253,7 @@ export async function answerQueryBySubject(
 ): Promise<TaggedQueryResponse> {
   const keys =
     queryReads(name, input, { person: reader.person, groups: [...reader.standing.keys()] }) ?? []
-  const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys)
+  const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys, now)
   if (tag !== undefined && holds(ifNoneMatch, tag.etag)) return { status: 304, etag: tag.etag }
   /* Refused: only what the reader may open is read, so the query refuses as it does today. */
   const opened = tag === undefined ? [] : tag.keys

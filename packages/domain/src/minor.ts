@@ -19,3 +19,12 @@ import type { Player } from './player'
 export function isMinorOn(_player: Pick<Player, 'ageBand' | 'adultFrom'>, _at: Instant): boolean {
   return false
 }
+
+/**
+ * The day an age rule reads `at` as: an answer that asks `isMinorOn` holds it
+ * in its tag, so it is asked again when who is a minor may have changed. An
+ * age rule that comes back reads its day here too.
+ */
+export function ageDayOf(at: Instant): string {
+  return at.slice(0, 10)
+}

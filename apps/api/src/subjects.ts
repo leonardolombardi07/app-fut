@@ -1,9 +1,14 @@
 import {
   Instant,
+  cupGameContent,
   historyDayContent,
+  historyDayZone,
   historyFilterKeys,
   historyFilterPaths,
+  historyRanged,
+  historySettledKeys,
   historyOrder,
+  hiredDays,
   membershipOfPlayer,
   rowKey,
   type HistoryFilter,
@@ -62,31 +67,67 @@ function table(resource: ResourceName): string {
 /**
  * A page's filter as SQL over the row's body, its values added to `params`
  * (`historyFilterPaths`, the mock's `historyRowMatches`): every key given
- * must match, a key with several fields on any. A ledger reversal matches
- * through the entry it takes back. The paths are the domain's constants,
- * never the request's text.
+ * must match, a key with several fields on any. On the ledger a reversal
+ * matches through the entry it takes back, a payment's pelada or
+ * championship is its fee's, and a day range reads an expense's own date,
+ * else the day it was recorded in `zone`. Each condition names the row it
+ * reads (`h` the page's, `r` a reversed entry, `f` a settled fee), so a
+ * subquery never reads the wrong one. The paths are the domain's
+ * constants, never the request's text.
  */
 function filterSql(resource: HistoryResource, filter: HistoryFilter, params: Param[]): string {
   const paths = historyFilterPaths[resource] ?? {}
-  const keys: string[] = []
-  for (const key of historyFilterKeys) {
+  const source = table(resource)
+  function placeholder(value: string): string {
+    params.push(value)
+    return `$${String(params.length)}`
+  }
+  const asked = historyFilterKeys.flatMap((key) => {
     const wanted = filter[key]
     const fields = paths[key]
-    if (wanted === undefined || fields === undefined) continue
-    params.push(wanted)
-    const at = `$${String(params.length)}`
+    return wanted === undefined || fields === undefined
+      ? []
+      : [{ key, fields, at: placeholder(wanted) }]
+  })
+  const ranged = historyRanged.has(resource)
+  const from = ranged && filter.from !== undefined ? placeholder(filter.from) : undefined
+  const to = ranged && filter.to !== undefined ? placeholder(filter.to) : undefined
+  const zone =
+    from === undefined && to === undefined ? undefined : placeholder(filter.zone ?? historyDayZone)
+  if (asked.length === 0 && zone === undefined) return ''
+
+  function fieldsOn(row: string, fields: (typeof asked)[number]['fields'], at: string): string {
     const any = fields.map((field) =>
       'path' in field
-        ? `(body #>> '{${field.path.join(',')}}') = ${at}`
-        : `(body -> '${field.each}') @> jsonb_build_array(jsonb_build_object('${field.field}', ${at}::text))`,
+        ? `(${row}.body #>> '{${field.path.join(',')}}') = ${at}`
+        : `(${row}.body -> '${field.each}') @> jsonb_build_array(jsonb_build_object('${field.field}', ${at}::text))`,
     )
-    keys.push(`(${any.join(' OR ')})`)
+    return `(${any.join(' OR ')})`
   }
-  if (keys.length === 0) return ''
-  const all = keys.join(' AND ')
-  if (resource !== 'ledger') return `AND ${all}`
-  return `AND ((${all}) OR ((body ->> 'kind') = 'reversal' AND (body ->> 'reversesId') IN
-    (SELECT key FROM ${table(resource)} WHERE group_id = $1 AND NOT gone AND ${all})))`
+  function feeOf(row: string): string {
+    return `FROM ${source} f WHERE f.key = (${row}.body ->> 'settles') AND f.group_id = $1 AND NOT f.gone`
+  }
+  function all(row: string): string {
+    const parts = asked.map(({ key, fields, at }) =>
+      resource === 'ledger' && historySettledKeys.has(key)
+        ? `(CASE WHEN (${row}.body ->> 'kind') = 'payment' AND EXISTS (SELECT 1 ${feeOf(row)})
+             THEN EXISTS (SELECT 1 ${feeOf(row)} AND ${fieldsOn('f', fields, at)})
+             ELSE ${fieldsOn(row, fields, at)} END)`
+        : fieldsOn(row, fields, at),
+    )
+    if (zone !== undefined) {
+      const day = `(CASE WHEN (${row}.body ->> 'kind') = 'expense' AND (${row}.body ->> 'date') IS NOT NULL
+        THEN ${row}.body ->> 'date'
+        ELSE to_char(((${row}.body ->> 'at')::timestamptz) AT TIME ZONE ${zone}, 'YYYY-MM-DD') END)`
+      if (from !== undefined) parts.push(`${day} >= ${from}`)
+      if (to !== undefined) parts.push(`${day} <= ${to}`)
+    }
+    return parts.join(' AND ')
+  }
+  if (resource !== 'ledger') return `AND ${all('h')}`
+  return `AND (((h.body ->> 'kind') IS DISTINCT FROM 'reversal' AND ${all('h')})
+    OR ((h.body ->> 'kind') = 'reversal' AND EXISTS (SELECT 1 FROM ${source} r
+      WHERE r.key = (h.body ->> 'reversesId') AND r.group_id = $1 AND NOT r.gone AND ${all('r')})))`
 }
 
 function deletable(resource: ResourceName): boolean {
@@ -347,7 +388,7 @@ function sqlSource(
       const params: Param[] = before === undefined ? [group] : [group, before.at, before.key]
       const narrowed = filterSql(resource, filter, params)
       const found = await tx.query(
-        `SELECT body FROM ${table(resource)}
+        `SELECT h.body FROM ${table(resource)} AS h
          WHERE ${where('history', resource)} AND NOT gone
            ${before === undefined ? '' : `AND (${at}, key COLLATE "C") < ($2, $3)`}
            ${narrowed}
@@ -414,14 +455,6 @@ function sqlSource(
       )
       return bodies(found) as Row<'players'>[]
     },
-    async playedOn(sessionIds, selves) {
-      const found = await tx.query(
-        `SELECT DISTINCT session_id FROM attendances
-         WHERE session_id = ANY($1::text[]) AND player_id = ANY($2::text[]) AND NOT gone`,
-        [textArray(sessionIds), textArray(selves)],
-      )
-      return new Set(found.map((row) => text(row, 'session_id')))
-    },
     async historyDays(group) {
       /* The finished days, read once as an array so each child is an index lookup. */
       const days = `ARRAY(SELECT key FROM sessions WHERE group_id = $1 AND NOT gone
@@ -435,7 +468,10 @@ function sqlSource(
                    AND match_id = ANY(ARRAY(SELECT key FROM matches WHERE NOT gone
                      AND session_id = ANY(${days})))`
                 : `SELECT '${resource}' AS r, body FROM ${table(resource)}
-                   WHERE NOT gone AND session_id = ANY(${days})`,
+                   WHERE NOT gone AND session_id = ANY(${days})${
+                     /* countsInHistory: a poll once closed */
+                     resource === 'polls' ? ` AND (body #>> '{status}') = 'closed'` : ''
+                   }`,
             )
             .join('\nUNION ALL '),
           [group],
@@ -443,6 +479,35 @@ function sqlSource(
       )
       const rows = new Map<ResourceName, unknown[]>()
       for (const resource of historyDayContent) {
+        const list = found.get(`:${resource}`)
+        if (list !== undefined) rows.set(resource, list)
+      }
+      hideChildren(hidden, rows)
+      for (const [resource, list] of rows) {
+        const kept = visible(hidden, resource, list)
+        if (kept.length > 0) rows.set(resource, kept)
+        else rows.delete(resource)
+      }
+      return rows
+    },
+    async cupGames(group) {
+      /* The group's championships, read once as an array so each child is an index lookup. */
+      const cups = `ARRAY(SELECT key FROM competitions WHERE group_id = $1 AND NOT gone
+        AND deleted_at IS NULL)`
+      const games = `ARRAY(SELECT key FROM matches WHERE NOT gone AND competition_id = ANY(${cups}))`
+      const found = tagged(
+        await tx.query(
+          `SELECT 'competitions' AS r, body FROM competitions WHERE NOT gone AND key = ANY(${cups})
+           UNION ALL SELECT 'matches' AS r, body FROM matches WHERE NOT gone AND key = ANY(${games})
+           UNION ALL SELECT 'matchEvents' AS r, body FROM match_events WHERE NOT gone
+             AND match_id = ANY(${games})
+           UNION ALL SELECT 'rulings' AS r, body FROM rulings WHERE NOT gone
+             AND competition_id = ANY(${cups})`,
+          [group],
+        ),
+      )
+      const rows = new Map<ResourceName, unknown[]>()
+      for (const resource of cupGameContent) {
         const list = found.get(`:${resource}`)
         if (list !== undefined) rows.set(resource, list)
       }
@@ -518,7 +583,70 @@ async function readerFrom(
       members.push(membership)
     }
   }
-  return subjectReader(actor, players, memberships, { members, links: groupPlayers }, at)
+  const selves = new Set<string>([actor, ...players.map((row) => row.id)])
+  return subjectReader(
+    actor,
+    players,
+    memberships,
+    { members, links: groupPlayers, days: await hiredDaysOf(tx, selves, hidden) },
+    at,
+  )
+}
+
+/**
+ * The pelada days the reader was hired from outside to play (`hiredDays`, as
+ * the lists have it): the calls that accepted one of their selves, and those
+ * calls' groups for whether they open the day to a hired keeper.
+ */
+async function hiredDaysOf(
+  tx: Queryable,
+  selves: ReadonlySet<string>,
+  hidden: Hidden,
+): Promise<Set<string>> {
+  const found = tagged(
+    await tx.query(
+      `WITH hired AS (
+         SELECT body FROM open_calls WHERE NOT gone AND EXISTS (
+           SELECT 1 FROM jsonb_array_elements(body -> 'applications') AS answer
+           WHERE answer ->> 'status' = 'accepted' AND answer ->> 'playerId' = ANY($1::text[])))
+       SELECT 'calls' AS r, body FROM hired
+       UNION ALL SELECT 'groups', body FROM groups WHERE NOT gone
+         AND key = ANY(ARRAY(SELECT body #>> '{groupId}' FROM hired))`,
+      [textArray(selves)],
+    ),
+  )
+  const groups = ((found.get(':groups') ?? []) as Row<'groups'>[]).filter(
+    (row) => !hidden.groups.has(row.id),
+  )
+  const live = new Set(groups.map((row) => row.id))
+  const calls = ((found.get(':calls') ?? []) as Row<'openCalls'>[]).filter((row) =>
+    live.has(row.groupId),
+  )
+  return hiredDays({ selves, calls, groups })
+}
+
+/** The most subjects one poll names; past it the device asks "since" for all it holds. */
+export const movedLimit = 1000
+
+/**
+ * The subjects (and heads) whose version moved after `since` up to `head`,
+ * at their versions now (section 7, the poll). Versions commit in order, so
+ * nothing at or below `head` commits after this read. Undefined when more
+ * than `movedLimit` moved: anything held may have moved. The rows engine
+ * keeps no versions and answers none.
+ */
+export async function movedBetween(
+  since: number,
+  head: number,
+): Promise<{ subject: string; version: number }[] | undefined> {
+  const found = await database().query(
+    `SELECT subject, version FROM subject_heads
+     WHERE version > $1::bigint AND version <= $2::bigint
+     ORDER BY version LIMIT $3`,
+    [since, head, movedLimit + 1],
+  )
+  if (found.length > movedLimit) return undefined
+  return found.map((row) => ({ subject: text(row, 'subject'), version: whole(row, 'version') }))
 }
 
 /** The moment a read is made, for what is shown as of a time. */

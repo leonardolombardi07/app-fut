@@ -498,6 +498,8 @@ export const group = {
   'about.timeZone': 'Fuso horário',
   'about.timeZone.help':
     'Os dias do grupo seguem este fuso: os horários mostrados, as peladas, os calendários, as estatísticas e o dia e o mês de cada lançamento do caixa. Ao mudar, um pagamento ou uma cobrança feitos perto da meia-noite podem passar para outro dia ou mês; as despesas mantêm a própria data.',
+  'about.days.members': 'Os dias de pelada são só de quem está no grupo.',
+  'about.places.members': 'Os locais de costume são só de quem está no grupo.',
   'about.days.add': 'Adicionar o primeiro dia',
   'about.fees.none': 'Sem mensalidade nem avulso: por enquanto, de graça.',
   'about.fees.set': 'Definir valores',

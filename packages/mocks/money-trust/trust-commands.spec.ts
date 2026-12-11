@@ -1,4 +1,4 @@
-import { InviteId, OpenCall, SessionId, UploadDeclaration } from '@repo/domain'
+import { Attendance, InviteId, OpenCall, Poll, SessionId, UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { membershipsOf } from '../src/standing'
 import { harness, ids, people, start, type Harness, type Person } from './fixture'
@@ -484,6 +484,84 @@ describe('the pelada a keeper from outside was hired for', () => {
     })
     world.ok('setKeeperView', { groupId: group, keeperView: 'job' }, 'admin')
     expect(day()).toMatchObject({ body: { result: { state: 'booked', day: false } } })
+  })
+})
+
+describe("a day's polls, voted from outside the group", () => {
+  /** The outsider answered "in" for the day, hired through a call for it if `role` says so. */
+  function world(role?: 'outfield' | 'goalkeeper'): Harness {
+    const made = harness()
+    made.db.put(
+      'attendances',
+      Attendance.parse({
+        id: 'a-outsider-live',
+        sessionId: ids.live,
+        playerId: people.outsider,
+        answer: 'in',
+        answeredAt: start,
+        present: null,
+      }),
+    )
+    made.db.put(
+      'polls',
+      Poll.parse({
+        id: 'poll-goal',
+        sessionId: ids.live,
+        kind: 'bestGoal',
+        status: 'open',
+        votes: [],
+      }),
+    )
+    if (role !== undefined) {
+      made.db.put(
+        'openCalls',
+        OpenCall.parse({
+          id: `call-${role}`,
+          groupId: group,
+          policy: { kind: 'open' },
+          status: 'filled',
+          openedAt: start,
+          spots: 1,
+          kind: 'session',
+          sessionId: ids.live,
+          role,
+          ...(role === 'goalkeeper' ? { pays: 5000 } : {}),
+          applications: [{ playerId: people.outsider, status: 'accepted', at: start }],
+        }),
+      )
+    }
+    made.db.commit()
+    return made
+  }
+  const vote = { pollId: 'poll-goal', choiceId: people.member }
+  /* A ranking is taken only once the day is over: past the voter check, refused as unfinished. */
+  const ballot = { pollId: 'poll-best', sessionId: ids.live, ranking: [people.member] }
+
+  it('lets a player hired for the day vote in its polls, as its members do', () => {
+    const hired = world('outfield')
+    hired.ok('castVote', vote, 'outsider')
+    expect(hired.db.get('polls', 'poll-goal')).toMatchObject({
+      votes: [{ voterId: people.outsider, choiceId: people.member }],
+    })
+    hired.refused('submitBallot', ballot, 'outsider', 'conflict')
+    hired.ok('castVote', vote, 'member')
+  })
+
+  it('refuses whoever only answered for the day, and anyone of another group', () => {
+    const answered = world()
+    answered.refused('castVote', vote, 'outsider', 'forbidden')
+    answered.refused('submitBallot', ballot, 'outsider', 'forbidden')
+    answered.refused('castVote', vote, 'otherAdmin', 'forbidden')
+  })
+
+  it('lets a keeper hired from outside vote only where the group opens him the day', () => {
+    const keeper = world('goalkeeper')
+    keeper.refused('castVote', vote, 'outsider', 'forbidden')
+    keeper.refused('submitBallot', ballot, 'outsider', 'forbidden')
+    keeper.ok('setKeeperView', { groupId: group, keeperView: 'day' }, 'admin')
+    keeper.ok('castVote', vote, 'outsider')
+    keeper.ok('setKeeperView', { groupId: group, keeperView: 'job' }, 'admin')
+    keeper.refused('castVote', { ...vote, choiceId: null }, 'outsider', 'forbidden')
   })
 })
 

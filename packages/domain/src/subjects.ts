@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type ResourceName, type Row } from './contract'
+import { calendarDay } from './schedule'
 
 /*
  * Subjects (docs/design/data-loading.md sections 3, 4 and 14;
@@ -116,15 +117,51 @@ export const subjectContent = {
 
 /**
  * What of each finished day a group's history projections read (`groupForm`,
- * `groupStats`, `groupFacts`): its rows stay in the day, and a write to them
- * moves the history's version too (`ofDay`).
+ * `groupStats`, `groupFacts`, `career`): its rows stay in the day, and a write
+ * to them moves the history's version too (`ofDay`). A poll counts once it is
+ * closed (its crown): votes are taps on an open one, which stays the day's.
  */
 export const historyDayContent = [
   'attendances',
   'matches',
   'matchEvents',
   'tallies',
+  'polls',
 ] as const satisfies readonly ResourceName[]
+
+/**
+ * `cups:<group>`: a version, not a subject. It rises with every write to the
+ * games of the championships a group hosts, so a query that counts them
+ * (`groupStats`, `reviewOptions`) tags their state without a subject of its
+ * own. Nobody opens it: `subjectOf` does not know it, so a subject read and
+ * `wrote` pass it by. It is signalled on its group's channel
+ * (`channelsOfSubject`), so an answer that counts it is asked again when it
+ * moves. A query that reads it reads the group's `core` too, which decides
+ * who may ask.
+ */
+export function cupsHead(groupId: string): SubjectKey {
+  return `cups:${groupId}`
+}
+
+/** The group a `cups:` head counts, or undefined for any other key. */
+export function groupOfCupsHead(key: string): string | undefined {
+  return key.startsWith('cups:') && key.length > 'cups:'.length
+    ? key.slice('cups:'.length)
+    : undefined
+}
+
+/** What a group's championships hold that the projections over `cups:<group>` read: games, their events and the rulings on tables. */
+export const cupGameContent = [
+  'competitions',
+  'matches',
+  'matchEvents',
+  'rulings',
+] as const satisfies readonly ResourceName[]
+
+/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
+export function countsInHistory(resource: ResourceName, row: unknown): boolean {
+  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
+}
 
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
@@ -152,6 +189,14 @@ function only(...keys: SubjectKey[]): SubjectPlacement {
  * in the day, and once the day is over its write moves the group's history
  * too (section 14, "a day corrected after finishing").
  */
+/** A game of a championship, or a ruling on one: in the cup, and a write to it moves the hosting group's `cups:` head. */
+function ofCup(lookup: SubjectLookup, competitionId: string): SubjectPlacement {
+  const placed = only(subjectKey('cup', competitionId))
+  const groupId = lookup.get('competitions', competitionId)?.groupId
+  if (groupId !== undefined) placed.moves.push(cupsHead(groupId))
+  return placed
+}
+
 function ofDay(lookup: SubjectLookup, sessionId: string, keys: SubjectKey[]): SubjectPlacement {
   const session = lookup.get('sessions', sessionId)
   const placed = only(...keys)
@@ -263,8 +308,10 @@ export function placementOf<Name extends ResourceName>(
     case 'competitions': {
       const competition = row as Row<'competitions'>
       const keys = [subjectKey('cup', competition.id)]
-      if (competition.groupId !== undefined) keys.push(subjectKey('core', competition.groupId))
-      return only(...keys)
+      if (competition.groupId === undefined) return only(...keys)
+      const placed = only(...keys, subjectKey('core', competition.groupId))
+      placed.moves.push(cupsHead(competition.groupId))
+      return placed
     }
     case 'sessions': {
       const session = row as Row<'sessions'>
@@ -278,8 +325,12 @@ export function placementOf<Name extends ResourceName>(
       const daily = row as { sessionId: string }
       return ofDay(lookup, daily.sessionId, [subjectKey('day', daily.sessionId)])
     }
-    /* A vote after the game is a burst of taps: no history projection reads polls. */
-    case 'polls':
+    /* A vote after the game is a burst of taps, the day's alone; a closed poll's crown is the history's. */
+    case 'polls': {
+      const poll = row as Row<'polls'>
+      const day = [subjectKey('day', poll.sessionId)]
+      return countsInHistory('polls', poll) ? ofDay(lookup, poll.sessionId, day) : only(...day)
+    }
     case 'teams':
     case 'nextMatches': {
       const daily = row as { sessionId: string }
@@ -293,7 +344,7 @@ export function placementOf<Name extends ResourceName>(
       const placed = row as Row<'matches'>
       return placed.context.kind === 'session'
         ? ofDay(lookup, placed.context.sessionId, [contextSubject(placed.context)])
-        : only(contextSubject(placed.context))
+        : ofCup(lookup, placed.context.competitionId)
     }
     case 'matchEvents': {
       const event = row as Row<'matchEvents'>
@@ -301,9 +352,13 @@ export function placementOf<Name extends ResourceName>(
       if (match === undefined) return none()
       return match.context.kind === 'session'
         ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
-        : only(contextSubject(match.context))
+        : ofCup(lookup, match.context.competitionId)
     }
-    case 'rulings':
+    /* A ruling changes a table: it counts as a game does. */
+    case 'rulings': {
+      const owned = row as Row<'rulings'>
+      return ofCup(lookup, owned.competitionId)
+    }
     case 'competitionLog':
     case 'noticesSeen':
     case 'competitionPolls': {
@@ -493,17 +548,37 @@ export type HistoryCursor = z.infer<typeof HistoryCursor>
 export const historyPageLimit = 50
 
 /** What a page of history may be narrowed to, as query parameters of the same names. */
-export const historyFilterKeys = ['player', 'session', 'competition', 'match', 'reviewer'] as const
+export const historyFilterKeys = [
+  'player',
+  'session',
+  'competition',
+  'match',
+  'reviewer',
+  'pool',
+  'category',
+] as const
 export type HistoryFilterKey = (typeof historyFilterKeys)[number]
+
+/**
+ * A day range, on the ledger only: `from` and `to` are calendar days
+ * ("YYYY-MM-DD", inclusive), and `zone` the time zone a recorded instant is
+ * read in (the caixa's: the reader's, São Paulo when unsaid). An entry
+ * counts on an expense's own date, else on the day it was recorded.
+ */
+export const historyRangeKeys = ['from', 'to', 'zone'] as const
+export type HistoryRangeKey = (typeof historyRangeKeys)[number]
+export const historyDayZone = 'America/Sao_Paulo'
+
 /** Every key given must match (and); a key with several fields matches on any of them (or). */
-export type HistoryFilter = Partial<Record<HistoryFilterKey, string>>
+export type HistoryFilter = Partial<Record<HistoryFilterKey | HistoryRangeKey, string>>
 
 /**
  * Where each filter looks in a row: a field path, or a list's items (`each`)
  * and a field of each. Only the pairs listed here are accepted; any other
  * is refused, so a screen never gets a silently unfiltered page. A ledger
  * reversal names only the entry it takes back: it matches when that entry
- * does (`historyRowMatches`).
+ * does; a payment that settles a fee counts in the pelada or championship
+ * of the fee (`historyRowMatches`), as the caixa counts it.
  */
 type FilterPath = { path: readonly string[] } | { each: string; field: string }
 
@@ -520,11 +595,14 @@ export const historyFilterPaths: Readonly<
     ],
     session: [{ path: ['sessionId'] }],
     competition: [{ path: ['competitionId'] }],
+    pool: [{ path: ['poolId'] }],
+    category: [{ path: ['category'] }],
   },
   paymentClaims: {
     player: [{ path: ['playerId'] }],
     session: [{ path: ['sessionId'] }],
     competition: [{ path: ['competitionId'] }],
+    pool: [{ path: ['poolId'] }],
   },
   attributeChanges: { player: [{ path: ['playerId'] }] },
   reviews: {
@@ -542,10 +620,34 @@ export const historyFilterPaths: Readonly<
   },
 }
 
+/** The resources a day range applies to. */
+export const historyRanged: ReadonlySet<HistoryResource> = new Set(['ledger'])
+
+/** On a ledger payment that settles a fee, these keys are read on the fee. */
+export const historySettledKeys: ReadonlySet<HistoryFilterKey> = new Set(['session', 'competition'])
+
+const calendarDate = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+
+/*
+ * An IANA name ("America/Sao_Paulo") or UTC, never an offset or an
+ * abbreviation: Intl and Postgres read "+03:00" with opposite signs.
+ */
+const zoneName = /^(UTC|[A-Z][A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/
+
+function isTimeZone(zone: string): boolean {
+  if (!zoneName.test(zone)) return false
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * The filter a page's query asks for, or `undefined` when it names a key
- * this resource is not filtered by (or one twice, or empty): refused as
- * invalid, never answered unfiltered.
+ * this resource is not filtered by (or one twice, or empty, or a day or a
+ * zone that is not one): refused as invalid, never answered unfiltered.
  */
 export function historyFilterOf(
   resource: HistoryResource,
@@ -553,16 +655,24 @@ export function historyFilterOf(
 ): HistoryFilter | undefined {
   const allowed = historyFilterPaths[resource] ?? {}
   const filter: HistoryFilter = {}
-  for (const key of historyFilterKeys) {
+  for (const key of [...historyFilterKeys, ...historyRangeKeys]) {
     const values = query.getAll(key)
     if (values.length === 0) continue
     const [value] = values
     if (values.length > 1 || value === undefined || value === '' || value.length > 100)
       return undefined
-    if (allowed[key] === undefined) return undefined
     filter[key] = value
   }
-  return filter
+  for (const key of historyFilterKeys) {
+    if (filter[key] !== undefined && allowed[key] === undefined) return undefined
+  }
+  const { from, to, zone } = filter
+  if (from === undefined && to === undefined && zone === undefined) return filter
+  if (!historyRanged.has(resource) || (from === undefined && to === undefined)) return undefined
+  if (from !== undefined && !calendarDate.test(from)) return undefined
+  if (to !== undefined && !calendarDate.test(to)) return undefined
+  if (zone !== undefined && !isTimeZone(zone)) return undefined
+  return { ...filter, zone: zone ?? historyDayZone }
 }
 
 function fieldAt(row: unknown, path: readonly string[]): unknown {
@@ -580,32 +690,54 @@ function pathMatches(row: unknown, at: FilterPath, wanted: string): boolean {
   return Array.isArray(list) && list.some((item: unknown) => fieldAt(item, [at.field]) === wanted)
 }
 
+/** The day a ledger entry counts on: an expense's own date, else the day it was recorded. */
+export function ledgerDayOf(row: unknown, zone: string): string {
+  const date = fieldAt(row, ['date'])
+  if (fieldAt(row, ['kind']) === 'expense' && typeof date === 'string') return date
+  const at = fieldAt(row, ['at'])
+  return typeof at === 'string' ? calendarDay(Date.parse(at), zone) : ''
+}
+
 /**
- * Whether a row of a group's history is in a filtered page. `reversed`
- * finds the entry a ledger reversal takes back, which the reversal stands
- * or falls with.
+ * Whether a row of a group's history is in a filtered page. `entryOf`
+ * finds another entry of the same history by id: the one a ledger reversal
+ * takes back, which the reversal stands or falls with, and the fee a
+ * payment settles.
  */
 export function historyRowMatches(
   resource: HistoryResource,
   row: unknown,
   filter: HistoryFilter,
-  reversed: (id: string) => unknown,
+  entryOf: (id: string) => unknown,
 ): boolean {
   const paths = historyFilterPaths[resource] ?? {}
   if (resource === 'ledger' && fieldAt(row, ['kind']) === 'reversal') {
     const target = fieldAt(row, ['reversesId'])
-    const entry = typeof target === 'string' ? reversed(target) : undefined
-    return entry !== undefined && historyRowMatches(resource, entry, filter, reversed)
+    const entry = typeof target === 'string' ? entryOf(target) : undefined
+    return entry !== undefined && historyRowMatches(resource, entry, filter, entryOf)
   }
+  const settles = fieldAt(row, ['settles'])
+  const fee =
+    resource === 'ledger' && fieldAt(row, ['kind']) === 'payment' && typeof settles === 'string'
+      ? entryOf(settles)
+      : undefined
   for (const key of historyFilterKeys) {
     const wanted = filter[key]
     if (wanted === undefined) continue
-    if (!(paths[key] ?? []).some((at) => pathMatches(row, at, wanted))) return false
+    const on = fee !== undefined && historySettledKeys.has(key) ? fee : row
+    if (!(paths[key] ?? []).some((at) => pathMatches(on, at, wanted))) return false
+  }
+  if (historyRanged.has(resource) && (filter.from !== undefined || filter.to !== undefined)) {
+    const day = ledgerDayOf(row, filter.zone ?? historyDayZone)
+    if (filter.from !== undefined && day < filter.from) return false
+    if (filter.to !== undefined && day > filter.to) return false
   }
   return true
 }
 
 /** Whether a filter asks for anything. */
 export function isFiltered(filter: HistoryFilter): boolean {
-  return historyFilterKeys.some((key) => filter[key] !== undefined)
+  return [...historyFilterKeys, 'from' as const, 'to' as const].some(
+    (key) => filter[key] !== undefined,
+  )
 }

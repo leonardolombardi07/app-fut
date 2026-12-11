@@ -531,15 +531,19 @@ and 14), built and answering, used by no screen yet.
   never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
   answered `304` before any row is read. On the rows engine they are answered as before,
   untagged. Each query moves when its own pull request does: `groupMoney` first, then
-  `groupForm` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
+  `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
   (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
 - **A page of history can be narrowed** (C22.5) by `player=`, `session=`, `competition=`,
-  `match=` or `reviewer=`, each an id, each only on the resources that take it
-  (`historyFilterPaths` in `@repo/domain` `subjects.ts`: a ledger entry is a player's when it is
-  their fee, their payment or their share; a reversal goes with the entry it takes back). Several
-  filters must all match. A filter the resource does not take, or one given twice, is refused
+  `match=`, `reviewer=`, `pool=` or `category=` (an expense's), each only on the resources that take it
+  (`historyFilterPaths` in `@repo/domain` `subjects.ts`), and the ledger also by a day range,
+  `from=` and `to=` (calendar days, inclusive) read in `zone=` (São Paulo when absent). The ledger
+  is cut as the caixa cuts it: an entry is a player's when it is their fee, their payment or their
+  share; a payment that settles a fee counts in the fee's pelada or championship; a rateio holds
+  its spending and payments, never a fee; an expense counts on its own date, anything else on the
+  day it was recorded; a reversal goes with the entry it takes back. Several filters must all
+  match. A filter the resource does not take, or one given twice, is refused
   `400`: a screen never gets a page that only looks filtered. The cut is the same as unfiltered:
   a filter narrows what the reader may see, never widens it. The web app reads pages through
   `useHistoryPages` (`@/lib/data`), asked again when its resource is told changed. The change
@@ -590,7 +594,8 @@ nothing and its pages keep polling.
   `me:` subject) and one per day. The day's own is for a player hired from outside
   (`Reader.days`), who may not hear the group's; a day's signal goes to both. A championship no
   group hosts and the directory have none (the poll covers them; a published championship's
-  public channel comes with D2). `channelsOfSubject` in `@repo/domain` decides, read in the
+  public channel comes with D2). A head that is a version alone, `cups:<group>`, is signalled
+  on its group's channel too, so a named answer that counts it is asked again. `channelsOfSubject` in `@repo/domain` decides, read in the
   write while its rows are at hand. A channel's name at the vendor is a digest of it
   (`/signals/g/<40 hex>`): vendor-safe for any id, and it does not show the id.
 - **Published after commit**, from `write` in `store.ts` once the transaction returned: one
@@ -610,6 +615,13 @@ nothing and its pages keep polling.
   `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
   `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
   rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **The poll tells the same** (C22.6): `GET /api/v1/changes?since=` answers, beside the
+  resource names, `moved`: each subject and head whose version moved after `since` up to the
+  `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
+  `heardBy`: the token's own rule). Read from `subject_heads` by version (index
+  `subject_heads_by_version`, its own migration). A first ask and a visitor get none; a cursor
+  ahead of the store, or more than 1,000 moved, answer `everything` instead: the device asks
+  "since" for all it holds. The mock answers the same (`movedSince`).
 - **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may
   subscribe only (`signals/appsync-events.yaml`: OpenID Connect for connecting and subscribing,
   the key for publishing, and an `onSubscribe` handler that allows exactly the channels the
