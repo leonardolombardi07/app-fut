@@ -1,4 +1,4 @@
-import { displayName, overallOf, type Membership, type Player, type Position } from '@repo/domain'
+import { displayName, overallOf, type Membership, type Player } from '@repo/domain'
 import { Copy } from 'lucide-react'
 import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -38,12 +38,11 @@ function byRating(a: Ranked, b: Ranked): number {
  * professional, both chosen the same way: an autocomplete, then one button
  * that copies them at once. A professional gives the shape of the player and never the level: the group's
  * scale is its own (architecture.md, "Skill and friendship"). Whoever rates sees each group player's
- * overall at the position being added, best first; anyone else sees names and
+ * overall, one number whatever the position ("One scale"), best first; anyone else sees names and
  * positions only.
  */
 export function StartFrom({
   members,
-  position,
   rates,
   sourceId,
   onSourceChange,
@@ -51,8 +50,6 @@ export function StartFrom({
   onCopyPro,
 }: {
   members: readonly Source[]
-  /** For the overall each is shown with. */
-  position: Position | undefined
   rates: boolean
   sourceId: Membership['id'] | undefined
   onSourceChange: (id: Membership['id']) => void
@@ -69,10 +66,10 @@ export function StartFrom({
       members
         .map((source) => ({
           source,
-          overall: rates ? overallOf(source.membership.attributes, position) : null,
+          overall: rates ? overallOf(source.membership.attributes, source.player.position) : null,
         }))
         .sort(byRating),
-    [members, position, rates],
+    [members, rates],
   )
   const source = members.find((each) => each.membership.id === sourceId)
   return (

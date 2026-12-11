@@ -118,10 +118,11 @@ const cache = {
  * Shape 8: the stored overall, `Attributes.overall` (C25.3, "One scale" in
  * docs/architecture.md), wherever attributes are kept: a Player's, a
  * membership's, an attribute change's snapshots. Learned one release; the
- * next raises `writes` to 8 and ships the row upgrade that stores each
- * player's computed overall at their position, so nothing visibly changes.
+ * next raised `writes` to 8 and ships the row upgrade
+ * `20261211_stored_overall`, which stores each player's computed overall at
+ * their position, so nothing visibly changes.
  */
-export const rowShape = { reads: 8, writes: 7 } as const
+export const rowShape = { reads: 8, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

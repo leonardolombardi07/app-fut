@@ -108,6 +108,10 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - **Invites**: a clashing code is redrawn (C24.4); the page shows who is going (C24.3); `joinByInvite` stays in the invite's group (C24.9).
 - **Money**: a player says they paid and the organizer confirms (C24.8); identity and automatic Pix wait for real providers.
 - **Hidden areas**: the API refuses bookings while the agenda is hidden (C24.11). **Uploads** pace themselves under the limit (C24.10). **Sentry** gets the internal account id only (C24.12). An outside keeper's tabs are the organizer's to open (C24.5).
+
+### Decided by the owner on 2026-12-11
+
+- **One stored overall** (C25.3, 2.3): one number per player, the same at every position; its slider moves no group, and groups or details move it only in "Geral acompanha" (architecture.md, "One scale"). Two releases, as every row field: the first learns `Attributes.overall` (`rowShape.reads` 8), the next writes it (`writes` 8) and runs the row upgrade `20261211_stored_overall`, which stores each player's computed overall at their position. Until that second release the editor works as before the decision.
 - Set by the owner: the export's GitHub variables and secrets (C23.5) and the two Sentry DSNs in Vercel (C23.8); both wait on the release.
 
 ### For the owner to confirm

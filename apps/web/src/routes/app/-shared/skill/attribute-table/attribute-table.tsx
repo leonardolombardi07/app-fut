@@ -2,9 +2,9 @@ import {
   billingOf,
   fullName,
   displayName,
-  setDetail,
+  editDetail,
   setOverall,
-  setGroup,
+  editGroup,
   skillScore,
   type AttributeRef,
   type Attributes,
@@ -400,12 +400,13 @@ export function AttributeTable({
       if (!row.membership) return
       const from = row.attributes
       const score = skillScore(value)
+      /* No "Geral acompanha" here: the stored overall stays unless its own column moves. */
       const attributes =
         info.kind === 'general'
-          ? setOverall(from, row.player.position, score)
+          ? setOverall(from, score)
           : info.kind === 'group'
-            ? setGroup(from, info.group, score)
-            : setDetail(from, info.group, info.name, score)
+            ? editGroup(from, info.group, score, 'keep', row.player.position)
+            : editDetail(from, info.group, info.name, score, 'keep', row.player.position)
       setFrozen((current) => current ?? shown.map((each) => each.id))
       edit(row.membership, attributes)
     },

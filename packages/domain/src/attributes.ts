@@ -298,77 +298,56 @@ export function overallOf(
   return attributes.overall ?? computedOverall(attributes, position)
 }
 
-/** The quickest edit: one number. Rated groups move together and keep the player's profile. */
-export function setOverall(
-  attributes: Attributes,
-  position: Position | undefined,
-  target: SkillScore,
-): Attributes {
-  const groups = groupsFor(position)
-  let next = attributes
-  for (const group of groups) {
-    if (groupValue(next, group) === null) next = setGroup(next, group, target)
-  }
-  for (let step = 0; step <= 100; step++) {
-    const current = computedOverall(next, position) ?? target
-    if (current === target) break
-    const by = current < target ? 1 : -1
-    for (const group of groups) {
-      next = setGroup(next, group, skillScore((groupValue(next, group) ?? target) + by))
-    }
-  }
-  return next
+/**
+ * The overall's own slider: it sets that number and nothing else. No group
+ * moves ("One scale", docs/architecture.md).
+ */
+export function setOverall(attributes: Attributes, target: SkillScore): Attributes {
+  return { ...attributes, overall: target }
 }
 
 /**
- * What moving a detail does to the numbers above it, while editing.
- * `follow`: its group, and so the overall, follow the detail. `keep`: its
- * siblings in the same group move the other way, so the group (and the
- * overall) stay. Groups never move one another: a group is only ever changed
- * by its own slider, its own details or the overall's. An editing choice,
- * never stored with the player. `keep` comes first: it is the default and the
- * first option shown.
+ * What moving a group or a detail does to the stored overall, while editing.
+ * `keep` ("Geral fica"): it stays, never moved by them. `follow` ("Geral
+ * acompanha"): each move sets it to what the groups add up to at the
+ * player's position. Either way a slider moves only its own number: a group
+ * never moves another group, a detail never moves its siblings. An editing
+ * choice, never stored with the player. `keep` comes first: it is the
+ * default and the first option shown.
  */
 export const AttributeLink = z.enum(['keep', 'follow'])
 export type AttributeLink = z.infer<typeof AttributeLink>
 
 /**
- * Nudge `movable` one point at a time, all together, until `measure` reads
- * `target` or none can move further that way (each stops at 0 or 100). Each
- * step moves the rounded measure by one at most, so the target is never
- * jumped over.
+ * The overall after a group or detail moved from `before` to `moved`. With
+ * `keep`, the overall they had stays, stored now if it only stood in; with
+ * `follow`, the groups' sum at the position. Nothing to say (no group the
+ * position counts is rated): left as it was.
  */
-function nudgeUntil<Key>(
-  start: Attributes,
-  movable: readonly Key[],
-  read: (attributes: Attributes, key: Key) => SkillScore | null,
-  write: (attributes: Attributes, key: Key, value: SkillScore) => Attributes,
-  measure: (attributes: Attributes) => SkillScore | null,
-  target: SkillScore,
+function linked(
+  before: Attributes,
+  moved: Attributes,
+  link: AttributeLink,
+  position: Position | undefined,
 ): Attributes {
-  let next = start
-  for (let step = 0; step <= 100; step++) {
-    const current = measure(next)
-    if (current === null || current === target) break
-    const by = current < target ? 1 : -1
-    let moved = false
-    for (const key of movable) {
-      const value = read(next, key)
-      if (value === null) continue
-      const to = skillScore(value + by)
-      if (to === value) continue
-      next = write(next, key, to)
-      moved = true
-    }
-    if (!moved) break
-  }
-  return next
+  const overall = link === 'keep' ? overallOf(before, position) : computedOverall(moved, position)
+  return overall === null ? moved : { ...moved, overall }
+}
+
+/** Set one group as the link says: the group moves, the overall stays or follows. */
+export function editGroup(
+  attributes: Attributes,
+  group: AttributeGroup,
+  value: SkillScore,
+  link: AttributeLink,
+  position: Position | undefined,
+): Attributes {
+  return linked(attributes, setGroup(attributes, group, value), link, position)
 }
 
 /**
- * Set one detail as the link says. With `keep`, its siblings move the other
- * way until the group is back where it was, and so the overall too. Nothing
- * outside the group moves either way.
+ * Set one detail as the link says: the detail moves and so does its group
+ * (their weighted mean); the overall stays or follows.
  */
 export function editDetail(
   attributes: Attributes,
@@ -376,29 +355,17 @@ export function editDetail(
   name: AttributeName,
   value: SkillScore,
   link: AttributeLink,
+  position: Position | undefined,
 ): Attributes {
-  const moved = setDetail(attributes, group, name, value)
-  const before = groupValue(attributes, group)
-  if (link === 'follow' || before === null) return moved
-  const siblings = attributesIn(group)
-    .map((detail) => detail.name)
-    .filter((sibling) => sibling !== name)
-  return nudgeUntil(
-    moved,
-    siblings,
-    (from, sibling) => detailValue(from, group, sibling),
-    (from, sibling, to) => setDetail(from, group, sibling, to),
-    (from) => groupValue(from, group),
-    before,
-  )
+  return linked(attributes, setDetail(attributes, group, name, value), link, position)
 }
 
 /**
  * Someone's attributes, to start another player from. Everything they have
- * comes over as it is; a group the new player's position counts but they were
- * never rated in starts at their overall (at their own position), the way
- * `setOverall` starts an unrated group, so the copy leaves no blank where the
- * new player is read. Nobody rated: nothing to copy.
+ * comes over as it is, their overall stored (one number whatever the
+ * position); a group the new player's position counts but they were never
+ * rated in starts at that overall, so the copy leaves no blank where the new
+ * player is read. Nobody rated: nothing to copy.
  */
 export function copiedAttributes(
   source: Attributes,
@@ -407,7 +374,7 @@ export function copiedAttributes(
 ): Attributes {
   const overall = overallOf(source, sourcePosition)
   if (overall === null) return source
-  let next = source
+  let next: Attributes = { ...source, overall }
   for (const group of groupsFor(targetPosition)) {
     if (groupValue(next, group) === null) next = setGroup(next, group, overall)
   }

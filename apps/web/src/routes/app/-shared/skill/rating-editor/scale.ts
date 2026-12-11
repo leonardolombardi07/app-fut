@@ -2,7 +2,7 @@ import {
   groupValue,
   groupsFor,
   overallOf,
-  setGroup,
+  editGroup,
   setOverall,
   type AttributeGroup,
   type Attributes,
@@ -49,8 +49,9 @@ export function countsOn(position: Position | undefined, attribute: ScaleAttribu
 
 /**
  * The one move of the scale, whatever the hand (drag, tap, buttons, keys):
- * the domain's own edit of that number, so a detailed group keeps its shape
- * and the groups move together under the overall.
+ * the domain's own edit of that number, so a detailed group keeps its shape.
+ * The overall moves only itself, and a group never moves the stored overall
+ * ("Geral fica", "One scale" in architecture.md).
  */
 export function placedOn(
   attributes: Attributes,
@@ -59,8 +60,8 @@ export function placedOn(
   score: SkillScore,
 ): Attributes {
   return attribute === 'overall'
-    ? setOverall(attributes, position, score)
-    : setGroup(attributes, attribute, score)
+    ? setOverall(attributes, score)
+    : editGroup(attributes, attribute, score, 'keep', position)
 }
 
 /** The scale never shows less than this, so the band is in sight even in a tight group. */

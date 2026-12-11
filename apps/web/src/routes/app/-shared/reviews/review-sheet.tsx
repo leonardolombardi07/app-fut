@@ -7,7 +7,7 @@ import {
   gameDayOf,
   groupValue,
   groupsFor,
-  overallOf,
+  computedOverall,
   sameAbout,
   setDetail,
   setGroup,
@@ -371,7 +371,7 @@ const emptyDraft: Draft = {
 
 function overallOfDraft(draft: Draft, player: Player): SkillScore | null {
   if (!draft.followsAttributes || !draft.withAttributes) return draft.overall
-  return overallOf(draft.attributes, player.position) ?? draft.overall
+  return computedOverall(draft.attributes, player.position) ?? draft.overall
 }
 
 /** Older peladas are rarely what someone means. */
@@ -477,7 +477,7 @@ function PlayerReview({
   const following =
     draft.withAttributes &&
     draft.followsAttributes &&
-    overallOf(draft.attributes, player.position) !== null
+    computedOverall(draft.attributes, player.position) !== null
 
   async function send() {
     if (overall === null) return
