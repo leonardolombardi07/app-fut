@@ -287,6 +287,21 @@ If the count is not zero, the design is reopened by name for those people (their
 
 Seed data, previews and local databases are made again from the seed, which is rewritten in the new shape.
 
+**Decided on 2026-12-11 (C24.14): one account holder in two live groups.** The owner deletes one small production group (Teste) with `deleteGroup` before P2 and keeps the other (Idish Fut), so one account holder is a member of two live groups: the main group and Idish Fut, an organizer in both. Idish Fut has only memberships: no day, attendance or ledger rows. The row upgrade resolves this by the rule of section 3.3 (one person, two groups), never by a group's name or id:
+
+- **Which Player keeps today's id.** An account holder becomes one Person, keeping today's id. Their Player in the group they joined first (the earliest `joinedAt`; on a tie, the group with more rows naming them) also keeps today's id. Live groups come before deleted ones.
+- **The other groups.** In each other group they get a new Player, linked to the Person, holding that group's standing. The new id is derived from today's id and the group's id, so a second run of the upgrade makes the same id.
+- **Re-pointing.** In each such group, only rows in that group's scope that name today's id are re-pointed: for Idish Fut, today, the membership alone. Rows outside any group (applications, availabilities, venues) keep naming the Person by today's id.
+- **A deleted group's memberships (Teste).** They fold like any group's: the group row stays, marked deleted, and its members get Players with their standing, by the same rule. `restoreGroup` after P2 then needs nothing more, since it only clears the mark and the Players are already there. Should a deleted group's memberships be left unfolded instead, P2 still reads a membership row as a member standing, and P3's second fold takes them.
+- **The count check.** It stays and still **fails, writing nothing**, but only for what the rule cannot resolve:
+  - someone with no account who is in two live groups (a guest is never shared, and copying a group's record is an organizer's choice, section 3.10);
+  - a group's rows naming someone with no membership, removal or attendance there;
+  - a row naming someone whose scope is not one group;
+  - a derived id that is already taken.
+- **The production count** (C24.13) passes this check as it stands.
+
+P1 already reads this shape: an actor that is a Person acts in each group as their Player there, and `players_person_once` allows one Player per Person and group (proved with the organizer's Players under new ids in three groups).
+
 ### 6.3 Three releases
 
 | Release | Contract and rows | Tables | The web app |
