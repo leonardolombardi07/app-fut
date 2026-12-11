@@ -29,7 +29,7 @@ import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
-import { subjectKey, type SubjectKey } from './subjects'
+import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { AttributeGroup } from './attributes'
 import { Review, ReviewAbout } from './review'
 
@@ -729,11 +729,15 @@ export const queries = {
 
   reviewOptions: query({
     forPages: true,
-    /*
-     * Not read by subject yet: a championship's games are its own subject, and
-     * the group's championships come with `cups:<group>`. Until then it is
-     * answered from the whole store, untagged.
-     */
+    /* Finished days and the reviews' rule are the history's; who plays, the core's; championship games, `cups:<group>`. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 1,
+    days: true,
+    ages: true,
     description:
       'Whether the asker may review one player of a group, and about what: an overall impression, a recent pelada both were at, a game of the pelada in hand, a championship and its days. A refusal says why (`self`, `neverPlayedTogether`, ...).',
     input: z.object({

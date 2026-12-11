@@ -571,6 +571,11 @@ describe('reviews and trust by subject', () => {
   const readers = ['admin', 'member', 'monthly', 'dropIn', 'guest', 'outsider'] as const
   const asked = {
     playerReviews: { groupId: ids.group, playerId: people.member },
+    reviewOptions: {
+      groupId: ids.group,
+      playerId: people.member,
+      anchor: { kind: 'session', sessionId: ids.live },
+    },
     trustProfile: {
       groupId: ids.group,
       playerIds: [people.member, people.monthly, people.guest, people.outsider],
@@ -647,15 +652,17 @@ describe('reviews and trust by subject', () => {
     anchor: { kind: 'session', sessionId: ids.live },
   }
 
-  function optionsOf(world: Harness, as: Person): Options {
-    const answer = world.query('reviewOptions', reviewOptions, as)
-    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
-    return answer.body.result as Options
+  /** By subject, and checked against the whole store's answer. */
+  async function optionsOf(world: Harness, as: Person, input: object = reviewOptions) {
+    const answer = await bySubject(world, as, 'reviewOptions', input)
+    const fromStore = world.query('reviewOptions', input, as)
+    expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    return resultOf(answer) as Options
   }
 
-  it('offers only what a send would accept, and says why not', () => {
+  it('offers only what a send would accept, and says why not', async () => {
     const world = played()
-    const options = optionsOf(world, 'monthly')
+    const options = await optionsOf(world, 'monthly')
     expect(options.refusal).toBeUndefined()
     expect(options.options).toEqual([{}, { about: { kind: 'session', sessionId: ids.live } }])
     for (const option of options.options) {
@@ -672,13 +679,87 @@ describe('reviews and trust by subject', () => {
         'monthly',
       )
     }
-    const self = optionsOf(world, 'member')
+    const self = await optionsOf(world, 'member')
     expect(self).toEqual({
       groupId: ids.group,
       playerId: people.member,
       refusal: 'self',
       options: [],
     })
+  })
+
+  it('offers a championship both played and its days, read by its cups head, and moves with its games', async () => {
+    const world = played()
+    const fit = presetFor('knockout', 4, {
+      league: 'Liga',
+      groups: 'Grupos',
+      knockout: 'Mata-mata',
+      playoff: 'Play-off',
+      final: 'Final',
+      swiss: 'Suico',
+      doubleElimination: 'Dupla',
+    })
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-r',
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((key) => ({ teamId: `cup-r-${key}`, name: key })),
+      },
+      'admin',
+    )
+    const competitionAnchor = {
+      ...reviewOptions,
+      anchor: { kind: 'competition', competitionId: 'cup-r' },
+    }
+    /* No game is over: nothing about it is offered. */
+    const before = await bySubject(world, 'monthly', 'reviewOptions', competitionAnchor)
+    expect(JSON.stringify(resultOf(before))).not.toContain('cup-r')
+    const game = world.db
+      .rows('matches')
+      .find((row) => row.context.kind === 'competition' && row.context.competitionId === 'cup-r')
+    const competition = world.db.get('competitions', 'cup-r')
+    if (game?.homeTeamId === undefined || game.awayTeamId === undefined || !competition) {
+      throw new Error('The first game was not scheduled')
+    }
+    const sides = new Map([
+      [game.homeTeamId, people.member],
+      [game.awayTeamId, people.monthly],
+    ])
+    world.ok(
+      'changeCompetitionTeams',
+      {
+        competitionId: 'cup-r',
+        changes: competition.teams.flatMap((team) => {
+          const playerId = sides.get(team.id)
+          return playerId === undefined
+            ? []
+            : [
+                {
+                  teamId: team.id,
+                  before: team,
+                  after: { ...team, lineup: { ...team.lineup, bench: [playerId] } },
+                },
+              ]
+        }),
+      },
+      'admin',
+    )
+    world.ok('startMatch', { matchId: game.id, at: '2026-06-02T12:00:00.000Z' }, 'admin')
+    world.ok('finishMatch', { matchId: game.id, at: '2026-06-02T12:20:00.000Z' }, 'admin')
+    const after = await bySubject(world, 'monthly', 'reviewOptions', competitionAnchor, before.etag)
+    expect(after.status).toBe(200)
+    const offered = (await optionsOf(world, 'monthly', competitionAnchor)).options.map(
+      (option) => option.about?.kind ?? 'overall',
+    )
+    expect(offered).toContain('competition')
+    expect(offered).toContain('day')
   })
 
   type Trust = {
