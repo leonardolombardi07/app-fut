@@ -7,7 +7,9 @@ import {
   SubjectsAnswer,
   SubjectsRequest,
   historyPageLimit,
+  historyDayZone,
   historyFilterPaths,
+  historyRanged,
   historyResources,
   CommandEnvelope,
   CommandPreview,
@@ -457,6 +459,33 @@ export function buildOpenApi(): JsonSchema {
         description: `With a history subject: only the ${resource} about this ${name} (an id). Several filters must all match.`,
         schema: { type: 'string' },
       })),
+      ...(historyRanged.has(resource)
+        ? [
+            {
+              name: 'from',
+              in: 'query',
+              required: false,
+              description:
+                'With a history subject: only entries on or after this calendar day (YYYY-MM-DD). An expense counts on its own date, anything else on the day it was recorded, in `zone`.',
+              schema: { type: 'string', format: 'date' },
+            },
+            {
+              name: 'to',
+              in: 'query',
+              required: false,
+              description:
+                'With a history subject: only entries on or before this calendar day (YYYY-MM-DD), inclusive.',
+              schema: { type: 'string', format: 'date' },
+            },
+            {
+              name: 'zone',
+              in: 'query',
+              required: false,
+              description: `With from or to: the IANA time zone a recorded instant is read in (${historyDayZone} when absent).`,
+              schema: { type: 'string' },
+            },
+          ]
+        : []),
     ]
   }
 
