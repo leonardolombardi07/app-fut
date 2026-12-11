@@ -105,9 +105,9 @@ const tabs = [
  */
 const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
   member: ['overview', 'matches', 'teams', 'players', 'recap', 'media', 'ledger'],
-  keeper: ['overview', 'matches', 'teams', 'players'],
+  keeper: ['overview', 'matches', 'teams', 'players', 'recap'],
   hired: [],
-  participant: ['overview', 'matches', 'teams', 'players'],
+  participant: ['overview', 'matches', 'teams', 'players', 'recap'],
   visitor: ['overview', 'recap'],
 }
 

@@ -150,9 +150,11 @@ export const Group = z.object({
   rotation: RotationRules.optional(),
   /**
    * When and where the group usually plays, first the main one. A group that
-   * plays twice a week, or at two venues, has two.
+   * plays twice a week, or at two venues, has two. Always stored; absent on a
+   * group's face (`groupAsRead`): usual days are its members' (the owner,
+   * 2026-12-11). Read through `mainSlot` and `usualVenueIds`.
    */
-  slots: UsualSlots,
+  slots: UsualSlots.optional(),
   monthlyFee: Centavos,
   dropInFee: Centavos,
   entryPolicy: EntryRule,
@@ -179,14 +181,14 @@ export function slotMinutes(slot: Pick<UsualSlot, 'durationMinutes'>): SlotMinut
   return slot.durationMinutes ?? defaultSlotMinutes
 }
 
-/** The group's main usual day: the first. */
-export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot {
-  return group.slots[0]
+/** The group's main usual day: the first. None on a face, which goes without its usual days. */
+export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot | undefined {
+  return group.slots?.[0]
 }
 
-/** The venues the group usually plays at, main first, each once. */
+/** The venues the group usually plays at, main first, each once; none on a face. */
 export function usualVenueIds(group: Pick<Group, 'slots'>): VenueId[] {
-  return [...new Set(group.slots.map((slot) => slot.venueId))]
+  return [...new Set((group.slots ?? []).map((slot) => slot.venueId))]
 }
 
 /** What an organizer may mark, in the order the screens offer it. */

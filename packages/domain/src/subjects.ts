@@ -117,14 +117,16 @@ export const subjectContent = {
 
 /**
  * What of each finished day a group's history projections read (`groupForm`,
- * `groupStats`, `groupFacts`): its rows stay in the day, and a write to them
- * moves the history's version too (`ofDay`).
+ * `groupStats`, `groupFacts`, `career`): its rows stay in the day, and a write
+ * to them moves the history's version too (`ofDay`). A poll counts once it is
+ * closed (its crown): votes are taps on an open one, which stays the day's.
  */
 export const historyDayContent = [
   'attendances',
   'matches',
   'matchEvents',
   'tallies',
+  'polls',
 ] as const satisfies readonly ResourceName[]
 
 /**
@@ -146,14 +148,18 @@ export function groupOfCupsHead(key: string): string | undefined {
     : undefined
 }
 
-/** What a group's championships hold that the projections over `cups:<group>` read. */
+/** What a group's championships hold that the projections over `cups:<group>` read: games, their events and the rulings on tables. */
 export const cupGameContent = [
   'competitions',
   'matches',
   'matchEvents',
-  /* Withdrawals and decisions change a table and a champion as much as a goal does. */
   'rulings',
 ] as const satisfies readonly ResourceName[]
+
+/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
+export function countsInHistory(resource: ResourceName, row: unknown): boolean {
+  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
+}
 
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
@@ -181,7 +187,7 @@ function only(...keys: SubjectKey[]): SubjectPlacement {
  * in the day, and once the day is over its write moves the group's history
  * too (section 14, "a day corrected after finishing").
  */
-/** A game of a championship: in the cup, and a write to it moves the hosting group's `cups:` head. */
+/** A game of a championship, or a ruling on one: in the cup, and a write to it moves the hosting group's `cups:` head. */
 function ofCup(lookup: SubjectLookup, competitionId: string): SubjectPlacement {
   const placed = only(subjectKey('cup', competitionId))
   const groupId = lookup.get('competitions', competitionId)?.groupId
@@ -317,8 +323,12 @@ export function placementOf<Name extends ResourceName>(
       const daily = row as { sessionId: string }
       return ofDay(lookup, daily.sessionId, [subjectKey('day', daily.sessionId)])
     }
-    /* A vote after the game is a burst of taps: no history projection reads polls. */
-    case 'polls':
+    /* A vote after the game is a burst of taps, the day's alone; a closed poll's crown is the history's. */
+    case 'polls': {
+      const poll = row as Row<'polls'>
+      const day = [subjectKey('day', poll.sessionId)]
+      return countsInHistory('polls', poll) ? ofDay(lookup, poll.sessionId, day) : only(...day)
+    }
     case 'teams':
     case 'nextMatches': {
       const daily = row as { sessionId: string }
@@ -342,8 +352,11 @@ export function placementOf<Name extends ResourceName>(
         ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
         : ofCup(lookup, match.context.competitionId)
     }
-    case 'rulings':
-      return ofCup(lookup, (row as Row<'rulings'>).competitionId)
+    /* A ruling changes a table: it counts as a game does. */
+    case 'rulings': {
+      const owned = row as Row<'rulings'>
+      return ofCup(lookup, owned.competitionId)
+    }
     case 'competitionLog':
     case 'noticesSeen':
     case 'competitionPolls': {

@@ -76,7 +76,7 @@ To do, decided by the owner on 2026-12-09:
 
 ### Built on local `main` and the `staging` branch, not released
 
-Tracked as C21.23. Decided 2026-12-10: two releases. Release 1 is everything except the part twos, with a manual export first (C23.6) and C24.2 already in; release 2 is the part twos (C20.10, C21.17, the billing change, C21.19). Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
+Tracked as C21.23. The whole way from production to `staging` and the held branches, sixteen releases in order, is [release-plan.md](release-plan.md) (2026-12-11, for the owner to approve one release at a time). Decided 2026-12-10: two releases. Release 1 is everything except the part twos, with a manual export first (C23.6) and C24.2 already in; release 2 is the part twos (C20.10, C21.17, the billing change, C21.19). Nothing more goes to `main` until the owner has tested on this machine (`pnpm local`). Then one merge commit at a time, in the order of local `main`'s history (`git log --first-parent --merges origin/main..main`), health confirmed after each contract one:
 
 1. Scoped reads (C20.7): pull requests 25 (the invite page), 28 (a keeper's job), 27 (a public championship for a signed-in non-member), 29 (`leftAt`, release one).
 2. The bottom nav hidden under stepped flows (`claude/w21-flow-bottom-nav-183b11`) and explanations behind a "?" (`claude/w20-help-sweep-627f9d`), together.

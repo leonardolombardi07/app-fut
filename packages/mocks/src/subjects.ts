@@ -2,6 +2,7 @@ import {
   HistoryCursor,
   historyRowMatches,
   can,
+  countsInHistory,
   historyDayContent,
   historyOrder,
   historyPageLimit,
@@ -10,6 +11,7 @@ import {
   involves,
   ledgerAccess,
   groupAsRead,
+  hiredDays,
   personAsRead,
   placementOf,
   playerAsRead,
@@ -38,7 +40,7 @@ import {
   type Wrote,
 } from '@repo/domain'
 import { type Db } from './db'
-import { hiddenOf, isHidden, type Hidden } from './deletions'
+import { hiddenOf, isHidden, visibleRows, type Hidden } from './deletions'
 import { visibleMembershipsOf } from './standing'
 
 /*
@@ -86,6 +88,8 @@ export function subjectReader(
   groups: {
     members: readonly MemberFact[]
     links: readonly { id: string; personId?: string | undefined }[]
+    /** The pelada days they were hired from outside to play (`hiredDays`). */
+    days: Iterable<string>
   },
   at: Instant,
 ): SubjectReader {
@@ -104,7 +108,13 @@ export function subjectReader(
       standing.set(membership.groupId, membership.role)
     }
   }
-  const rules = readerFrom({ actor: person, selves, members: groups.members, links: groups.links })
+  const rules = readerFrom({
+    actor: person,
+    selves,
+    members: groups.members,
+    links: groups.links,
+    days: groups.days,
+  })
   return { person, selves, standing, rules, at }
 }
 
@@ -138,7 +148,6 @@ function openingOf(
   kind: SubjectKind,
   id: string,
   context: SubjectContext,
-  playedThatDay: boolean,
 ): Opening | undefined {
   if (kind === 'me') return reader.person === id ? 'whole' : undefined
   if (kind === 'cup' && context.competition !== undefined && context.group === undefined) {
@@ -147,11 +156,16 @@ function openingOf(
   const group = context.group?.id
   if (group === undefined) return undefined
   if (roleIn(reader, group) !== undefined) return 'whole'
-  if (kind === 'day' && playedThatDay) return 'outsider'
+  /*
+   * A day hired to play from outside (`hiredDays`), as the lists have it: a
+   * keeper's only where the group opens the day to its hired keepers, so with
+   * the switch off his job is all he reads (the owner, 2026-12-11).
+   */
+  if (kind === 'day' && reader.rules.days.has(id)) return 'outsider'
   return undefined
 }
 
-/** What an outsider playing a day reads of it: no drafts, polls, media or plans. */
+/** What an outsider playing a day reads of it: its polls too (the owner, 2026-12-11), no drafts, media or plans. */
 const outsiderReads: ReadonlySet<ResourceName> = new Set([
   'sessions',
   'attendances',
@@ -159,10 +173,11 @@ const outsiderReads: ReadonlySet<ResourceName> = new Set([
   'matches',
   'matchEvents',
   'tallies',
+  'polls',
 ])
 
 /** Bumped when what a role reads changes, so every device reads its subjects whole again. */
-const rulesVersion = 1
+const rulesVersion = 2
 
 /**
  * A short digest of what this reader may see in a subject (section 4,
@@ -446,8 +461,6 @@ export type SubjectSource = {
   byKeys: (wanted: ReadonlyMap<ResourceName, readonly string[]>) => Promise<RowsBy>
   /** The Players these People are, in every group. */
   playersOf: (persons: readonly string[]) => Promise<Row<'players'>[]>
-  /** The days among these on which one of the reader's Players answered or played. */
-  playedOn: (sessionIds: readonly string[], selves: ReadonlySet<string>) => Promise<Set<string>>
   /** The directory's rows changed after `since` (venues, clubs, their media). */
   directorySince: (since: number) => Promise<SubjectChange[]>
   /**
@@ -457,7 +470,7 @@ export type SubjectSource = {
   historyDays: (group: string) => Promise<RowsBy>
   /**
    * The games of the championships a group hosts (`cupGameContent`): the
-   * championships, their matches and those matches' events, deleted and
+   * championships, their matches, those matches' events and their rulings, deleted and
    * hidden ones left out. What a query reading `cups:<group>` counts.
    */
   cupGames: (group: string) => Promise<RowsBy>
@@ -497,14 +510,6 @@ export async function openAll(
   const parsed = keys.map((key) => ({ key, ref: subjectOf(key) }))
   const refs = parsed.flatMap((entry) => (entry.ref === undefined ? [] : [entry.ref]))
   const contexts = refs.length === 0 ? [] : await source.contexts(refs)
-  const days = refs.filter((ref, index) => ref.kind === 'day' && contexts[index] !== undefined)
-  const played =
-    days.length === 0
-      ? new Set<string>()
-      : await source.playedOn(
-          days.map((ref) => ref.id),
-          reader.selves,
-        )
   let at = 0
   return parsed.map((entry) => {
     if (entry.ref === undefined) return undefined
@@ -512,7 +517,7 @@ export async function openAll(
     at += 1
     if (context === undefined) return undefined
     const { kind, id } = entry.ref
-    const opening = openingOf(reader, kind, id, context, played.has(id))
+    const opening = openingOf(reader, kind, id, context)
     if (opening === undefined) return undefined
     return { key: entry.key, kind, context, opening, access: accessOf(reader, opening, context) }
   })
@@ -1151,14 +1156,6 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
         db.rows('players').filter((row) => row.personId !== undefined && wanted.has(row.personId)),
       )
     },
-    playedOn(sessionIds, selves) {
-      const days = new Set(sessionIds)
-      const found = new Set<string>()
-      for (const row of db.rows('attendances')) {
-        if (days.has(row.sessionId) && selves.has(row.playerId)) found.add(row.sessionId)
-      }
-      return Promise.resolve(found)
-    },
     directorySince: (since) => Promise.resolve(log.directorySince(since)),
     historyDays(group) {
       const lookup = lookupIn(db)
@@ -1178,6 +1175,7 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
           .filter(
             (row) =>
               !isHidden(resource, row as never, hidden) &&
+              countsInHistory(resource, row) &&
               placementOf(resource, row as never, lookup).in.some((key) => days.has(key)),
           )
         if (list.length > 0) rows.set(resource, list)
@@ -1243,7 +1241,15 @@ export function mockSubjectReader(db: Db, person: string, at: Instant): SubjectR
     person,
     players,
     db.rows('memberships').filter((row) => selves.has(row.playerId)),
-    { members: visibleMembershipsOf(db), links: db.rows('players') },
+    {
+      members: visibleMembershipsOf(db),
+      links: db.rows('players'),
+      days: hiredDays({
+        selves,
+        calls: visibleRows(db, 'openCalls'),
+        groups: visibleRows(db, 'groups'),
+      }),
+    },
     at,
   )
 }

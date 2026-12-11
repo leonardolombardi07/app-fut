@@ -8,6 +8,7 @@ import {
   historyRanged,
   historySettledKeys,
   historyOrder,
+  hiredDays,
   membershipOfPlayer,
   rowKey,
   type HistoryFilter,
@@ -454,14 +455,6 @@ function sqlSource(
       )
       return bodies(found) as Row<'players'>[]
     },
-    async playedOn(sessionIds, selves) {
-      const found = await tx.query(
-        `SELECT DISTINCT session_id FROM attendances
-         WHERE session_id = ANY($1::text[]) AND player_id = ANY($2::text[]) AND NOT gone`,
-        [textArray(sessionIds), textArray(selves)],
-      )
-      return new Set(found.map((row) => text(row, 'session_id')))
-    },
     async historyDays(group) {
       /* The finished days, read once as an array so each child is an index lookup. */
       const days = `ARRAY(SELECT key FROM sessions WHERE group_id = $1 AND NOT gone
@@ -475,7 +468,10 @@ function sqlSource(
                    AND match_id = ANY(ARRAY(SELECT key FROM matches WHERE NOT gone
                      AND session_id = ANY(${days})))`
                 : `SELECT '${resource}' AS r, body FROM ${table(resource)}
-                   WHERE NOT gone AND session_id = ANY(${days})`,
+                   WHERE NOT gone AND session_id = ANY(${days})${
+                     /* countsInHistory: a poll once closed */
+                     resource === 'polls' ? ` AND (body #>> '{status}') = 'closed'` : ''
+                   }`,
             )
             .join('\nUNION ALL '),
           [group],
@@ -587,7 +583,46 @@ async function readerFrom(
       members.push(membership)
     }
   }
-  return subjectReader(actor, players, memberships, { members, links: groupPlayers }, at)
+  const selves = new Set<string>([actor, ...players.map((row) => row.id)])
+  return subjectReader(
+    actor,
+    players,
+    memberships,
+    { members, links: groupPlayers, days: await hiredDaysOf(tx, selves, hidden) },
+    at,
+  )
+}
+
+/**
+ * The pelada days the reader was hired from outside to play (`hiredDays`, as
+ * the lists have it): the calls that accepted one of their selves, and those
+ * calls' groups for whether they open the day to a hired keeper.
+ */
+async function hiredDaysOf(
+  tx: Queryable,
+  selves: ReadonlySet<string>,
+  hidden: Hidden,
+): Promise<Set<string>> {
+  const found = tagged(
+    await tx.query(
+      `WITH hired AS (
+         SELECT body FROM open_calls WHERE NOT gone AND EXISTS (
+           SELECT 1 FROM jsonb_array_elements(body -> 'applications') AS answer
+           WHERE answer ->> 'status' = 'accepted' AND answer ->> 'playerId' = ANY($1::text[])))
+       SELECT 'calls' AS r, body FROM hired
+       UNION ALL SELECT 'groups', body FROM groups WHERE NOT gone
+         AND key = ANY(ARRAY(SELECT body #>> '{groupId}' FROM hired))`,
+      [textArray(selves)],
+    ),
+  )
+  const groups = ((found.get(':groups') ?? []) as Row<'groups'>[]).filter(
+    (row) => !hidden.groups.has(row.id),
+  )
+  const live = new Set(groups.map((row) => row.id))
+  const calls = ((found.get(':calls') ?? []) as Row<'openCalls'>[]).filter((row) =>
+    live.has(row.groupId),
+  )
+  return hiredDays({ selves, calls, groups })
 }
 
 /** The moment a read is made, for what is shown as of a time. */
