@@ -629,6 +629,9 @@ class Overlay {
         this.own(removedName).set(membership.id, { row: membership })
       },
       archivedMembership: (id) => this.get(removedName, id) as ReturnType<Db['archivedMembership']>,
+      forgetArchivedMembership: (id) => {
+        this.own(removedName).set(id, { gone: true })
+      },
       /* A scan of the archived rows alone: removals are few next to any list. */
       archivedMembershipsOf: (playerId) =>
         (this.rows(removedName) as ReturnType<Db['archivedMembershipsOf']>).filter(

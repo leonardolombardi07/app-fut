@@ -36,12 +36,12 @@ export type CommandDoc = {
 export const commandDocs = {
   createGroup: {
     description:
-      'Creates a new group with its name, fees and usual days, and makes the caller its first organizer (admin, billing not set). Anyone signed in. Entry policy starts open. New ids: groupId, membershipId, slots[].id.',
+      'Creates a new group with its name, fees and usual days, and makes the caller its first organizer (admin, billing not set): a new player of the group, linked to them. Anyone signed in. Entry policy starts open. New ids: groupId, membershipId, playerId (absent: the membershipId stands for it), slots[].id.',
     undoneBy: 'deleteGroup',
   },
   addPlayers: {
     description:
-      'Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updateMember takes it, else not set: no fee is charged until an organizer marks it). Use addExistingPlayer for someone already in the app. Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId.',
+      'Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updateMember takes it, else not set: no fee is charged until an organizer marks it). Someone with an account is invited instead (inviteToGroup). An entry may start from a player of another group the caller also organizes (from: the parts ticked are copied; never history, money, reviews or ties). Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId.',
     money: true,
     trust: true,
   },
@@ -66,8 +66,43 @@ export const commandDocs = {
   },
   updatePlayerDetails: {
     description:
-      "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor.",
+      "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor. Kept for the previous web app: the person editing themself is updatePerson, an organizer editing a group's player is updatePlayer.",
     trust: true,
+  },
+  updatePerson: {
+    description:
+      'Edits the signed-in person: who they are (names, photo, birth date, country, body, club) and how they play (positions, foot, skills, display name), the same in every group; a group may override how they play inside it. Only fields sent change; null clears. Only the person themself. Refused for a main position also among the other positions.',
+    trust: true,
+  },
+  updatePlayer: {
+    description:
+      "Edits how one group sees and records a player: role and billing, the name the group uses and how they play there (over the person's own values while linked; null follows the person again), and, while the player is linked to nobody, the group's record of who they are (names, photo, birth date, body, club). Organizers of the player's group only (roster.edit). Refuses who someone is on a linked player, and demoting the group's last organizer.",
+    money: true,
+    trust: true,
+  },
+  linkPlayer: {
+    description:
+      "The signed-in person takes a group's player record as theirs, accepting the group's offer (an invitation naming it, or a claim link). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without an offer, for a player already linked, or when the person already has a player in that group (the organizer offers it through an invitation, which joins the two).",
+    trust: true,
+    undoneBy: 'unlinkPlayer',
+  },
+  unlinkPlayer: {
+    description:
+      "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded.",
+    trust: true,
+    destructive: true,
+  },
+  mergePlayers: {
+    description:
+      "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two).",
+    trust: true,
+    destructive: true,
+  },
+  setPersonCode: {
+    description:
+      "Sets the signed-in person's code, which lets an organizer find and invite them, or null to have none; a new code ends the old one. Only the person themself. Refused if the code is taken.",
+    trust: true,
+    destructive: true,
   },
   setEntryPolicy: {
     description:
@@ -802,7 +837,7 @@ export const commandDocs = {
   },
   addExistingPlayer: {
     description:
-      'Adds to a group, at once, an existing profile nobody claimed (no account), as a member unless a role is given; billing as given, as updateMember takes it, else not set. Organizers only. Refused for someone with an account (use inviteToGroup), anyone the actor may not reach, or who is already in the group. New ids: membershipId.',
+      'Gone: a guest is one group\'s record and is never shared. Always answers not found. To start a player from one of another group the caller also organizes, use addPlayers with from.',
     money: true,
     trust: true,
     undoneBy: 'removeMember',
@@ -815,7 +850,7 @@ export const commandDocs = {
   },
   answerGroupInvitation: {
     description:
-      'Accepts or declines an invitation to join a group; accepting starts the membership with the invited role. Only the person invited. Refused if the invitation is no longer pending.',
+      'Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Only the person invited. Refused if the invitation is no longer pending.',
     trust: true,
   },
   withdrawGroupInvitation: {

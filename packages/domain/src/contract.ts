@@ -177,7 +177,7 @@ import {
   otherPositionLimit,
   BirthDate,
 } from './player'
-import { Person } from './person'
+import { CopiedPart, Person, PersonTrait } from './person'
 import { NextMatchPlan } from './next-match'
 import { TeamDraft, TeamDraftName } from './team-draft'
 import { GoalTarget, RotationRules } from './rotation-rules'
@@ -396,12 +396,40 @@ const groupScoped = [
   'overrides',
 ] as const satisfies readonly ResourceName[]
 
+/** What someone is and how they play, as `updatePlayerDetails`, `updatePerson` and `updatePlayer` take it. `null` clears. */
+const personFields = {
+  /**
+   * The main position, the same one `updateMember` sets: one value, on the
+   * player. `null` clears it. Never one of `otherPositions` (as sent, or as
+   * kept when not sent); a former other position taken as the main one
+   * leaves that list.
+   */
+  position: Position.nullable().optional(),
+  firstName: PersonName.optional(),
+  lastName: PersonName.nullable().optional(),
+  nickname: DisplayName.nullable().optional(),
+  birthDate: BirthDate.nullable().optional(),
+  country: CountryCode.nullable().optional(),
+  foot: Foot.nullable().optional(),
+  weakFoot: WeakFoot.nullable().optional(),
+  skillMoves: SkillMoves.nullable().optional(),
+  club: ClubName.nullable().optional(),
+  heightCm: HeightCm.nullable().optional(),
+  weightKg: WeightKg.nullable().optional(),
+  /** Replaces the list; the main position is refused. */
+  otherPositions: z.array(Position).max(otherPositionLimit).nullable().optional(),
+  /** A photo uploaded for this player. Refused for a minor; `null` takes it away. */
+  photo: PhotoId.nullable().optional(),
+}
+
 export const commands = {
   /* Groups and members */
   createGroup: command({
     input: z.object({
       groupId: GroupId,
       membershipId: MembershipId,
+      /** The founder's Player in the group (Person and Player, P2). Absent: the membership's id stands for it. */
+      playerId: PlayerId.optional(),
       name: GroupName,
       /** Absent: the group's initial. */
       icon: GroupIcon.optional(),
@@ -411,7 +439,7 @@ export const commands = {
       monthlyFee: Centavos,
       slots: UsualSlots,
     }),
-    touches: ['groups', 'memberships'],
+    touches: ['groups', 'memberships', 'players'],
   }),
   addPlayers: command({
     input: z.object({
@@ -446,6 +474,15 @@ export const commands = {
             playstyles: Playstyles.optional(),
             /** How they pay, as `updateMember` takes it. Absent: not set. */
             billing: Billing.optional(),
+            /**
+             * Started from a Player of another group the actor also organizes
+             * (docs/design/person-player.md, section 3.10): the parts ticked are
+             * copied from it, over what this entry says. Never its history, money,
+             * reviews or ties.
+             */
+            from: z
+              .object({ playerId: PlayerId, take: z.array(CopiedPart).max(CopiedPart.options.length) })
+              .optional(),
           }),
         )
         .min(1),
@@ -472,34 +509,81 @@ export const commands = {
     input: z.object({ membershipId: MembershipId }),
     touches: ['memberships'],
   }),
-  /** By the player, or by an organizer of a group they are in. `null` clears. */
+  /**
+   * By the player, or by an organizer of a group they are in. `null` clears.
+   * From P2 it is read as `updatePerson` when the actor is that Person, and as
+   * `updatePlayer` when an organizer edits a group's Player.
+   */
   updatePlayerDetails: command({
     input: z.object({
       playerId: PlayerId,
-      /**
-       * The main position, the same one `updateMember` sets: one value, on the
-       * player. `null` clears it. Never one of `otherPositions` (as sent, or as
-       * kept when not sent); a former other position taken as the main one
-       * leaves that list.
-       */
-      position: Position.nullable().optional(),
-      firstName: PersonName.optional(),
-      lastName: PersonName.nullable().optional(),
-      nickname: DisplayName.nullable().optional(),
-      birthDate: BirthDate.nullable().optional(),
-      country: CountryCode.nullable().optional(),
-      foot: Foot.nullable().optional(),
-      weakFoot: WeakFoot.nullable().optional(),
-      skillMoves: SkillMoves.nullable().optional(),
-      club: ClubName.nullable().optional(),
-      heightCm: HeightCm.nullable().optional(),
-      weightKg: WeightKg.nullable().optional(),
-      /** Replaces the list; the main position is refused. */
-      otherPositions: z.array(Position).max(otherPositionLimit).nullable().optional(),
-      /** A photo uploaded for this player. Refused for a minor; `null` takes it away. */
-      photo: PhotoId.nullable().optional(),
+      ...personFields,
     }),
     touches: ['players'],
+  }),
+  /*
+   * Person and Player (docs/design/person-player.md, section 4). A Person is
+   * edited only by its person; a Player only by its group; linking takes both
+   * sides, unlinking one.
+   */
+  /** By the person: who they are and how they play, the same in every group. `null` clears. */
+  updatePerson: command({
+    input: z.object(personFields),
+    touches: ['people'],
+  }),
+  /**
+   * By an organizer of the Player's group (`roster.edit`): its standing, the
+   * name and playing values the group uses (over the Person's, while linked),
+   * and, while unlinked, the group's record of who someone is. Who someone is
+   * is refused on a linked Player. `null` clears; on a linked Player a cleared
+   * playing value follows the Person again.
+   */
+  updatePlayer: command({
+    input: z.object({
+      playerId: PlayerId,
+      role: MemberRole.optional(),
+      billing: Billing.optional(),
+      ...personFields,
+    }),
+    touches: ['players', 'memberships'],
+  }),
+  /**
+   * By the person, accepting a group's offer of one of its Players: an
+   * invitation naming it, or a claim link (the account flow). The Person's
+   * empty fields among `take` are filled from the Player's record; nothing
+   * of history or money moves.
+   */
+  linkPlayer: command({
+    input: z.object({
+      playerId: PlayerId,
+      take: z.array(PersonTrait).max(PersonTrait.options.length).optional(),
+    }),
+    touches: ['players', 'people', 'groupInvitations'],
+  }),
+  /**
+   * By the person at any time, or by an organizer of the Player's group
+   * (`roster.edit`) within 30 days of the link. The Player keeps its
+   * history, money and the name the group recorded.
+   */
+  unlinkPlayer: command({
+    input: z.object({ playerId: PlayerId }),
+    touches: ['players'],
+  }),
+  /**
+   * Two Players of one group become one (`roster.edit`): every row of the
+   * group naming `merge` names `keep`, and `merge` goes. The one write that
+   * rewrites who append-only rows name. Refused when the two met on one day,
+   * or when either is linked (the person confirms that join by accepting an
+   * invitation that offers them the other Player).
+   */
+  mergePlayers: command({
+    input: z.object({ groupId: GroupId, keep: PlayerId, merge: PlayerId }),
+    touches: [...groupScoped, 'players'],
+  }),
+  /** The person's own code (`setPlayerCode`'s, on the Person). */
+  setPersonCode: command({
+    input: z.object({ code: PlayerCode.nullable() }),
+    touches: ['people'],
   }),
   setEntryPolicy: command({
     input: z.object({ groupId: GroupId, policy: EntryRule }),
@@ -2243,6 +2327,12 @@ export const commands = {
    * with an account (`inviteToGroup`), for a minor, and for anyone the actor
    * may not reach (`reachOf`).
    */
+  /**
+   * Gone with Person and Player (docs/design/person-player.md, decision 6): a
+   * guest is a group's record, never shared. From P2 it answers `notFound`
+   * always, as it answered for someone out of reach; P3 removes it. Start a
+   * Player from another group's with `addPlayers` (`from`).
+   */
   addExistingPlayer: command({
     input: z.object({
       groupId: GroupId,
@@ -2273,13 +2363,26 @@ export const commands = {
       /** Absent: a member. */
       role: MemberRole.optional(),
       code: PlayerCode.optional(),
+      /**
+       * An unlinked Player of the group the person is offered to take: accepting
+       * links it (`linkPlayer`), joining it with the Player they already have
+       * there, if any (docs/design/person-player.md, sections 3.2 and 3.9).
+       */
+      linkPlayerId: PlayerId.optional(),
     }),
     touches: ['groupInvitations'],
   }),
-  /** By the person invited. Accepting starts the membership. */
+  /**
+   * By the person invited. Accepting makes them a member Player, or links the
+   * Player offered, with the fields they `take` from it.
+   */
   answerGroupInvitation: command({
-    input: z.object({ invitationId: GroupInvitationId, accept: z.boolean() }),
-    touches: ['groupInvitations', 'memberships'],
+    input: z.object({
+      invitationId: GroupInvitationId,
+      accept: z.boolean(),
+      take: z.array(PersonTrait).max(PersonTrait.options.length).optional(),
+    }),
+    touches: [...groupScoped, 'players', 'people'],
   }),
   /** By an organizer of the group, while it waits. */
   withdrawGroupInvitation: command({
@@ -2294,7 +2397,8 @@ export const commands = {
    */
   setPlayerCode: command({
     input: z.object({ code: PlayerCode.nullable() }),
-    touches: ['players'],
+    /* From P2 the code is the Person's: read as `setPersonCode`. */
+    touches: ['players', 'people'],
   }),
 
   /* Beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): none of it is play. */

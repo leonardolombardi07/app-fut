@@ -70,6 +70,8 @@ export type Db = {
    * A restored membership keeps its archived row too: its live row wins.
    */
   archivedMembershipsOf: (playerId: string) => ArchivedMembership[]
+  /** Drop an archived membership: only the row upgrade does, once a Player holds it (`fold.ts`). */
+  forgetArchivedMembership: (id: string) => void
   /** Every tombstone, for reads to skip what they cover. */
   deletions: () => Deletion[]
   deletion: (kind: DeletionKind, id: string) => Deletion | undefined
@@ -273,6 +275,9 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
       removed.set(membership.id, membership)
     },
     archivedMembership: (id) => removed.get(id),
+    forgetArchivedMembership(id) {
+      removed.delete(id)
+    },
     archivedMembershipsOf: (playerId) =>
       [...removed.values()].filter((membership) => membership.playerId === playerId),
     deletions: () => [...deleted.values()],
