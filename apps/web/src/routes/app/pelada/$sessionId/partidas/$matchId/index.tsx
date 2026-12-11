@@ -8,6 +8,7 @@ import {
   squadOf,
   withReinforcement,
   type Match,
+  type Media,
   type Session,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -74,21 +75,32 @@ function MatchScreen() {
 
 function GuardedMatch({ session, matchId }: { session: Session; matchId: Match['id'] }) {
   const access = useSessionAccess(session)
-  return access === 'visitor' ? (
-    <NotFound />
+  if (access === 'visitor') return <NotFound />
+  return access === 'member' ? (
+    <MemberMatch session={session} matchId={matchId} />
   ) : (
-    <MatchDetail session={session} matchId={matchId} member={access === 'member'} />
+    <MatchDetail session={session} matchId={matchId} member={false} media={noMedia} />
   )
+}
+
+const noMedia: Media[] = []
+
+/** The match's photos and videos are its group's history: members alone read them. */
+function MemberMatch({ session, matchId }: { session: Session; matchId: Match['id'] }) {
+  const media = useMediaOfMatch(session.groupId, matchId)
+  return <MatchDetail session={session} matchId={matchId} member media={media} />
 }
 
 function MatchDetail({
   session,
   matchId,
   member,
+  media,
 }: {
   session: Session
   matchId: Match['id']
   member: boolean
+  media: Media[]
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
@@ -101,7 +113,6 @@ function MatchDetail({
   const [deleting, setDeleting] = useState(false)
   const teamPages = useTeamPages(session)
   const mediaScope = useSessionMediaScope(session, day.play)
-  const media = useMediaOfMatch(session.groupId, matchId)
   const venues = useVenues()
   const lineMedia = useLineMedia(mediaScope)
   const members = useMemberships(session.groupId)
@@ -218,14 +229,16 @@ function MatchDetail({
           className="-mt-3 self-center md:-mt-5"
         />
 
-        <MediaHighlights
-          scope={mediaScope}
-          media={media}
-          title={intl.formatMessage({ id: 'media.match.title' })}
-          all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId: session.id } }}
-          matchId={match.id}
-          offerWhenEmpty={match.status !== 'scheduled'}
-        />
+        {member ? (
+          <MediaHighlights
+            scope={mediaScope}
+            media={media}
+            title={intl.formatMessage({ id: 'media.match.title' })}
+            all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId: session.id } }}
+            matchId={match.id}
+            offerWhenEmpty={match.status !== 'scheduled'}
+          />
+        ) : null}
 
         <div className="lg:hidden">
           <Segmented
