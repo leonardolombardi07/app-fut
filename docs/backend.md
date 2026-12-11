@@ -533,7 +533,7 @@ and 14), built and answering, used by no screen yet.
   read from in `x-reads` (comma-separated; `*` past 2 KB), so a page asks again only when one
   of them moves (C22.6); the web's server passes it on like any header. On the rows engine they are answered as before,
   untagged. Each query moves when its own pull request does: `groupMoney` first, then
-  `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
+  `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review), then `career` and `seriesTable` (a query naming a group the reader left keeps it for their own rows: `unopened`). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
   (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
