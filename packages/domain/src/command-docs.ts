@@ -82,13 +82,13 @@ export const commandDocs = {
   },
   linkPlayer: {
     description:
-      "The signed-in person takes a group's player record as theirs, accepting the group's offer (an invitation naming it, or a claim link). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without an offer, for a player already linked, or when the person already has a player in that group (the organizer offers it through an invitation, which joins the two).",
+      "The signed-in person takes a group's player record as theirs, accepting the group's offer: a pending invitation naming it (inviteToGroup's linkPlayerId; a claim link is claimProfile). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without such an invitation or for a player already linked. When the person already has a player in that group the two are joined, refused if both appear on one day.",
     trust: true,
     undoneBy: 'unlinkPlayer',
   },
   unlinkPlayer: {
     description:
-      "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded.",
+      "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded. Never the account's own profile from before (the player with the person's id), and never the group's last organizer.",
     trust: true,
     destructive: true,
   },
@@ -578,7 +578,7 @@ export const commandDocs = {
   },
   claimProfile: {
     description:
-      'Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed.',
+      'Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group\'s player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked.',
     trust: true,
   },
   verifyIdentity: {

@@ -6,6 +6,8 @@
 export * from './backend'
 export * from './db'
 export { visibleRows } from './deletions'
+export { derivedPlayerId, planFold, type FoldPlan } from './fold'
+export { linkedPlayers, shownPlayer, shownView } from './person-player'
 export * from './http'
 export * from './ids'
 export { answerQuery, type QueryResponse } from './queries'

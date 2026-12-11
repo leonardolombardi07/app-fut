@@ -285,11 +285,13 @@ import {
   playerIdFor,
   putMembership,
   restoreDeparture,
+  identityTraits,
+  playingTraits,
   sameId,
   shownPlayer,
   without,
 } from './person-player'
-import { meetOnADay, repointGroup } from './fold'
+import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
 
 /*
  * The mock server's behaviour: reads and commands over the store. Its input
@@ -334,12 +336,6 @@ type Context = {
   simulatedChecks: boolean
   /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
   open: OpenAreas
-  /**
-   * A Player a claim link offered the actor, checked by the API's account
-   * flow (the link's secret): what lets `linkPlayer` take it without an
-   * invitation. Never set by a client.
-   */
-  offer?: PlayerId
 }
 
 /**
@@ -2416,13 +2412,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           row.linkPlayerId === player.id &&
           asksActor(ctx.db, row, person.id),
       )
-    if (invitation === undefined && ctx.offer !== player.id) {
-      refuse('forbidden', 'Nobody offered this player')
-    }
+    /* Both sides agree: the group by inviting, the person by linking (a claim link is `claimProfile`). */
+    if (invitation === undefined) refuse('forbidden', 'Nobody offered this player')
     linkTo(ctx, person, player, input.take ?? [])
-    if (invitation !== undefined) {
-      ctx.db.put('groupInvitations', { ...invitation, status: 'accepted', closedAt: ctx.now })
-    }
+    ctx.db.put('groupInvitations', { ...invitation, status: 'accepted', closedAt: ctx.now })
   },
 
   unlinkPlayer(ctx, input) {
@@ -4580,7 +4573,33 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     /* A Person's Player is theirs by its link (P2): its account is the Person's. */
     if (player.account.kind === 'claimed' || player.personId !== undefined) return
-    ctx.db.put('players', { ...player, account: { kind: 'claimed', identityVerified: false } })
+    const inAGroup =
+      membershipsOf(ctx.db).some((row) => row.playerId === player.id) ||
+      departuresOf(ctx.db, player.id).length > 0
+    if (player.groupId === undefined && inAGroup) {
+      /* Today's shape, in the window before the row upgrade: the fold makes its Person. */
+      ctx.db.put('players', { ...player, account: { kind: 'claimed', identityVerified: false } })
+      return
+    }
+    if (ctx.db.get('people', player.id) !== undefined) refuse('conflict', 'This id is taken')
+    const person = personFrom(player)
+    ctx.db.put('people', { ...person, identityVerified: false })
+    if (player.groupId === undefined) {
+      /* A profile made for someone (by an operator) and in no group: it becomes the Person. */
+      ctx.db.remove('players', player.id)
+      return
+    }
+    /*
+     * A Player of a group's (P2): claiming it starts the Person, with its id,
+     * who it says they are and how they play, and links it (the account is
+     * bound to that id by the API). The group keeps its names.
+     */
+    ctx.db.put('players', {
+      ...without(player, [...identityTraits, ...playingTraits, 'code']),
+      ...recordOfLinked(player),
+      personId: person.id,
+      linkedAt: ctx.now,
+    })
   },
 
   verifyIdentity(ctx, input) {
@@ -6454,13 +6473,7 @@ export type MockBackend = {
   /** `GET /api/v1/{resource}` */
   list: (resource: string) => ApiResponse
   /** `POST /api/v1/commands/{name}` */
-  execute: (
-    name: string,
-    body: unknown,
-    actorId: string | null,
-    /** What the API checked outside the command: a claim link's offered Player. */
-    extra?: { offer?: PlayerId },
-  ) => ApiResponse
+  execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
   /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
   query: (name: string, input: unknown, actorId: string | null) => QueryResponse
   /** `PUT /api/v1/files/{id}` */
@@ -6835,7 +6848,7 @@ export function createMockBackend(options: {
       return answerQuery(db, options.now(), name, input, actorId)
     },
 
-    execute(name, body, actorId, extra) {
+    execute(name, body, actorId) {
       if (!isCommand(name)) return refusal('notFound', `Unknown command: ${name}`)
       const envelope = CommandEnvelope.safeParse(body)
       if (!envelope.success) return refusal('invalid', 'Malformed command envelope')
@@ -6868,7 +6881,6 @@ export function createMockBackend(options: {
             newId: options.newId,
             simulatedChecks,
             open,
-            ...(extra?.offer === undefined ? {} : { offer: extra.offer }),
           },
           input.data,
         )

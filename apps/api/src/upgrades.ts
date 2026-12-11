@@ -1,5 +1,5 @@
-import { type Membership, type Player, type ResourceName } from '@repo/domain'
-import { type Db } from '@repo/mocks'
+import { resourceNames, type Membership, type Player, type ResourceName } from '@repo/domain'
+import { planFold, type Db } from '@repo/mocks'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -74,6 +74,27 @@ export const upgrades: readonly Upgrade[] = [
         }
       }
       return ['players']
+    },
+  },
+  {
+    /*
+     * C24.15, Person and Player P2 (docs/design/person-player.md, section 6.2):
+     * each account holder becomes a Person with their player's id; each
+     * membership folds into its Player, which says its group; an account
+     * holder in a second group gets a Player there (`<id>~<group>`), with
+     * that group's rows re-pointed. Planned whole before anything is written:
+     * anything the rule cannot resolve throws, and the transaction writes
+     * nothing. Rows P1 wrote while this ran are folded on the second run,
+     * which finds nothing else to do.
+     */
+    name: '20261211_person_player',
+    run(db) {
+      const plan = planFold(db)
+      if (plan.problems.length > 0) {
+        throw new Error(`Person and Player: the fold stops, writing nothing: ${plan.problems.join('; ')}`)
+      }
+      plan.apply()
+      return resourceNames
     },
   },
 ]

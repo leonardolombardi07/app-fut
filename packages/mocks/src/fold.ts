@@ -249,7 +249,8 @@ function standingOf(tie: Tie): PlayerStanding {
 }
 
 /** Who someone is and how they play, as a Person keeps it, from a player of today's shape. */
-function personFrom(player: Player): Person {
+/** The Person an account holder's Player starts: who they are, how they play, their code. */
+export function personFrom(player: Player): Person {
   const traits = Object.fromEntries(
     [...identityTraits, ...playingTraits, 'code' as const].flatMap((trait) =>
       player[trait] === undefined ? [] : [[trait, player[trait]]],
@@ -265,7 +266,7 @@ function personFrom(player: Player): Person {
 }
 
 /** The record a group keeps of a linked Player: its names, as recorded when it was made. */
-function recordOfLinked(player: Player): Pick<Player, 'firstName' | 'lastName' | 'account' | 'ageBand'> {
+export function recordOfLinked(player: Player): Pick<Player, 'firstName' | 'lastName' | 'account' | 'ageBand'> {
   return {
     firstName: player.firstName,
     ...(player.lastName === undefined ? {} : { lastName: player.lastName }),

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
   BirthDate,
   PersonName,
+  Person,
   Player,
   PlayerId,
   can,
@@ -410,9 +411,11 @@ const NewProfile = z.object({
 })
 
 /**
- * Someone new says their name and birth date: a player of their own, with
- * the date kept and the age band it records (`signUpAgeOf`). Any age signs up:
- * age is ignored (C24.2).
+ * Someone new says their name and birth date: a Person of their own (P2), with
+ * the date kept and the age band it records (`signUpAgeOf`). They have a
+ * Player only in a group they come into. Any age signs up: age is ignored
+ * (C24.2). The account keeps the id as its player too, as every account of
+ * today does: a Person's id is its account's actor.
  */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
   if (hasPlayer(account)) throw new Refused('hasPlayer')
@@ -422,14 +425,14 @@ async function createProfile(account: Account, body: unknown, request: Request):
   const { birthDate, ...name } = input.data
   const age = signUpAgeOf(birthDate, Instant.parse(new Date().toISOString()))
   if (age === 'implausible') throw new Refused('invalid')
-  const player = Player.parse({
+  const person = Person.parse({
     id: newEntityId(),
     ...name,
-    /* They sign in, so the profile is theirs: nobody has to claim it. */
-    account: { kind: 'claimed', identityVerified: false },
+    identityVerified: false,
     ageBand: age,
     birthDate,
   })
+  const player = { id: person.id }
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(
     `UPDATE auth_user SET player_id = $2
@@ -439,8 +442,8 @@ async function createProfile(account: Account, body: unknown, request: Request):
   if (bound.length === 0) throw new Refused('hasPlayer')
   try {
     await operate((db) => {
-      db.put('players', player)
-      return ['players']
+      db.put('people', person)
+      return ['people']
     })
   } catch (error) {
     /* No player was stored: the account goes back to having none. */
