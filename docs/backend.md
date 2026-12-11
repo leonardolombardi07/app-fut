@@ -433,7 +433,9 @@ person) and `createVenue` and `requestBooking` (a venue).
   cost one or two catch-ups, a connection each, and then run their (synchronous) answer under
   the guard without a connection. A read never joins a catch-up that asked before it arrived,
   so it sees every write committed before it came, on any instance. The round's statements
-  count into the request that started it; the others log the wait as `cacheWaitMs`.
+  count into the request that started it; the others log the wait as `cacheWaitMs`. A read
+  answers only from a cache whose last change was a finished catch-up: if the sync, the move
+  or a failed catch-up dropped or tore it in between, the read catches up again.
 - **One order: a connection, then the guard.** Every path that reads the database (writes,
   catch-ups, the sync, the move) opens its transaction first and only then waits for the cache's
   guard; the other order hung an instance for good once every connection was held by a write

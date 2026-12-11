@@ -113,6 +113,12 @@ const cache = {
   anchor: null as string | null,
   /** `store_meta.typed_generation` when this cache was filled. */
   generation: undefined as number | undefined,
+  /**
+   * The last thing that touched the cache was a catch-up that finished: not a
+   * drop (the sync, the move) and not a catch-up that failed halfway. A read
+   * answers only from such a cache.
+   */
+  whole: false,
 }
 
 const removedName = '_removed'
@@ -134,6 +140,7 @@ function dropCache(): void {
   cache.epoch = undefined
   cache.anchor = null
   cache.generation = undefined
+  cache.whole = false
   reader = undefined
 }
 
@@ -498,6 +505,7 @@ function Keys(encoded: string): [string, string][] {
  * write read), reading again only the rows the change feed names.
  */
 async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
+  cache.whole = false
   const records = await db.query(
     `SELECT m.seq AS head, m.epoch, m.shape, m.importing, m.engine, m.typed_seq, m.typed_generation,
             (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = $1::bigint) AS anchor,
@@ -569,6 +577,7 @@ async function catchUp(db: Queryable, allowBehind = false): Promise<Head> {
   cache.seq = head.seq
   cache.anchor = textOrNull(first, 'top_anchor')
   cache.generation = head.generation
+  cache.whole = true
   return head
 }
 
@@ -1306,21 +1315,31 @@ export async function typedRead<Result>(
   work: (backend: MockBackend, db: Db) => Result,
 ): Promise<{ result: Result; seq: number }> {
   const { createMockBackend } = await rules()
-  const { round, joined } = caughtUp()
-  const asked = performance.now()
-  await round.done
-  /* A read that joined waited for the cache; the one that started the round counts its own waits. */
-  if (joined) noteCacheWait(performance.now() - asked)
-  /*
-   * The guard without a connection: `work` is synchronous and asks for none,
-   * and no other catch-up is half taken in while it runs.
-   */
-  return await guarded(() => {
-    const db = new Overlay().db()
-    reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
-    note({ engine: 'typed' })
-    return Promise.resolve({ result: work(reader, db), seq: cache.seq })
-  })
+  for (let attempt = 1; ; attempt += 1) {
+    const { round, joined } = caughtUp()
+    const asked = performance.now()
+    await round.done
+    /* A read that joined waited for the cache; the one that started the round counts its own waits. */
+    if (joined) noteCacheWait(performance.now() - asked)
+    /*
+     * The guard without a connection: `work` is synchronous and asks for none,
+     * and no other catch-up is half taken in while it runs. Between the round
+     * and this turn the sync, the move or a failed catch-up may have left the
+     * cache empty or torn: then catch up again.
+     */
+    const answer = await guarded(() => {
+      if (!cache.whole) return Promise.resolve(undefined)
+      const db = new Overlay().db()
+      reader ??= createMockBackend({ db, now: () => new Date(), newId: newEntityId })
+      return Promise.resolve({ result: work(reader, db), seq: cache.seq })
+    })
+    if (answer !== undefined) {
+      note({ engine: 'typed' })
+      return answer
+    }
+    if (attempt >= 3)
+      throw new StoreUnavailable('notCaughtUp', 'The cache kept being dropped under reads')
+  }
 }
 
 /* ------------------------------- Taking rows in --------------------------- */
