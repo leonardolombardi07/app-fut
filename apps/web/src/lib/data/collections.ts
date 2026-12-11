@@ -255,6 +255,17 @@ function createAll() {
         }),
       ),
     ),
+    paymentClaims: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'paymentClaims',
+          queryKey: ['paymentClaims'],
+          queryFn: () => load('paymentClaims'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     pools: createCollection(
       whole(
         queryCollectionOptions({

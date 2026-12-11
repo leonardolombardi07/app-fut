@@ -93,6 +93,10 @@ import {
   mayAmend,
   mayRecordExpense,
   mayRecordPayment,
+  mayClaimPayment,
+  mayDecideClaim,
+  claimedCharges,
+  type PaymentClaim,
   resolveSplit,
   billingOf,
   storedBilling,
@@ -589,6 +593,55 @@ function inPool(ctx: Context, groupId: GroupId, poolId: PoolId, parties: readonl
   const pool = found(ctx.db.get('pools', poolId), 'Rateio')
   if (pool.groupId !== groupId) refuse('invalid', 'A rateio of another group')
   if (poolProblem(pool, parties) !== undefined) refuse('invalid', 'Not a member of this rateio')
+}
+
+/** What a payment names, checked the same whoever records it and whenever. */
+type PaymentFacts = {
+  from: Party
+  to: Party
+  amount: number
+  settles?: LedgerEntryId | undefined
+  poolId?: PoolId | undefined
+  sessionId?: SessionId | undefined
+  competitionId?: CompetitionId | undefined
+}
+
+/**
+ * The checks every payment passes, recorded by hand (`registerPayment`), said
+ * by its payer (`claimPayment`) or confirmed later (`confirmPaymentClaim`,
+ * which runs them again: a fee may have been paid or reversed meanwhile).
+ * Parties of the group; a fee is settled by its own player, to the pot, in
+ * full, once; a rateio, pelada or championship of the group.
+ */
+function checkPayment(ctx: Context, groupId: GroupId, payment: PaymentFacts): void {
+  knownParties(ctx, groupId, [payment.from, payment.to])
+  if (payment.settles !== undefined) {
+    const charge = found(ctx.db.get('ledger', payment.settles), 'Charge')
+    const matches =
+      charge.kind === 'charge' &&
+      charge.groupId === groupId &&
+      charge.playerId === payment.from &&
+      payment.to === 'pot' &&
+      charge.amount === payment.amount
+    if (!matches) refuse('invalid', 'A payment settles its own charge, to the pot, in full')
+    if (paidCharges(groupLedger(ctx, groupId)).has(charge.id)) {
+      refuse('conflict', 'This charge is already marked as paid')
+    }
+    if (supersededIds(groupLedger(ctx, groupId)).has(charge.id)) {
+      refuse('conflict', 'This charge was reversed')
+    }
+  }
+  if (payment.poolId !== undefined) {
+    inPool(ctx, groupId, payment.poolId, [payment.from, payment.to])
+  }
+  if (payment.sessionId !== undefined) groupSession(ctx, groupId, payment.sessionId)
+  if (payment.competitionId !== undefined) {
+    ledgerCompetition(ctx, groupId, payment.competitionId)
+  }
+}
+
+function groupClaims(ctx: Context, groupId: GroupId): PaymentClaim[] {
+  return ctx.db.rows('paymentClaims').filter((claim) => claim.groupId === groupId)
 }
 
 /** Attachments must have been uploaded to this group. */
@@ -3554,28 +3607,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       }
     }
     refuseTakenId(ctx, 'ledger', input.entryId)
-    knownParties(ctx, input.groupId, [input.from, input.to])
-    if (input.settles !== undefined) {
-      const charge = found(ctx.db.get('ledger', input.settles), 'Charge')
-      const matches =
-        charge.kind === 'charge' &&
-        charge.groupId === input.groupId &&
-        charge.playerId === input.from &&
-        input.to === 'pot' &&
-        charge.amount === input.amount
-      if (!matches) refuse('invalid', 'A payment settles its own charge, to the pot, in full')
-      if (paidCharges(groupLedger(ctx, input.groupId)).has(charge.id)) {
-        refuse('conflict', 'This charge is already marked as paid')
-      }
-      if (supersededIds(groupLedger(ctx, input.groupId)).has(charge.id)) {
-        refuse('conflict', 'This charge was reversed')
-      }
-    }
-    if (input.poolId !== undefined) inPool(ctx, input.groupId, input.poolId, [input.from, input.to])
-    if (input.sessionId !== undefined) groupSession(ctx, input.groupId, input.sessionId)
-    if (input.competitionId !== undefined) {
-      ledgerCompetition(ctx, input.groupId, input.competitionId)
-    }
+    checkPayment(ctx, input.groupId, input)
     if (input.replacesId !== undefined) {
       const target = found(ctx.db.get('ledger', input.replacesId), 'Entry')
       if (target.groupId !== input.groupId || target.kind !== 'payment') {
@@ -3597,6 +3629,89 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       kind: 'payment',
       attachments: groupAttachments(ctx, input.groupId, attachments),
     })
+  },
+
+  claimPayment(ctx, input) {
+    const { actor, access } = ledgerActor(ctx, input.groupId)
+    if (!mayClaimPayment(access)) refuse('forbidden', 'Not a member of this group')
+    refuseTakenId(ctx, 'paymentClaims', input.claimId)
+    const { claimId, attachments, ...facts } = input
+    checkPayment(ctx, input.groupId, { ...facts, from: actor, to: 'pot' })
+    if (input.settles !== undefined) {
+      if (claimedCharges(groupClaims(ctx, input.groupId)).has(input.settles)) {
+        refuse('conflict', 'This fee already has a claim waiting')
+      }
+    }
+    /* A receipt is the payer's own: never a file someone else uploaded. */
+    for (const id of groupAttachments(ctx, input.groupId, attachments)) {
+      if (ctx.db.get('attachments', id)?.uploadedBy !== actor) {
+        refuse('invalid', 'A receipt the payer did not upload')
+      }
+    }
+    ctx.db.put('paymentClaims', {
+      ...facts,
+      id: claimId,
+      playerId: actor,
+      attachments: [...(attachments ?? [])],
+      at: ctx.now,
+      state: 'pending',
+    })
+  },
+
+  confirmPaymentClaim(ctx, input) {
+    const claim = found(ctx.db.get('paymentClaims', input.claimId), 'Claim')
+    const { actor, access } = ledgerActor(ctx, claim.groupId)
+    if (!mayDecideClaim(access)) refuse('forbidden', 'Only an organizer confirms a payment')
+    if (claim.state !== 'pending') refuse('conflict', 'This claim was already decided')
+    refuseTakenId(ctx, 'ledger', input.entryId)
+    /* Run again: the fee may have been marked paid or reversed since the claim. */
+    checkPayment(ctx, claim.groupId, { ...claim, from: claim.playerId, to: 'pot' })
+    ctx.db.put('ledger', {
+      id: input.entryId,
+      groupId: claim.groupId,
+      at: ctx.now,
+      recordedBy: actor,
+      kind: 'payment',
+      from: claim.playerId,
+      to: 'pot',
+      amount: claim.amount,
+      ...(claim.method === undefined ? {} : { method: claim.method }),
+      ...(claim.settles === undefined ? {} : { settles: claim.settles }),
+      ...(claim.poolId === undefined ? {} : { poolId: claim.poolId }),
+      ...(claim.sessionId === undefined ? {} : { sessionId: claim.sessionId }),
+      ...(claim.competitionId === undefined ? {} : { competitionId: claim.competitionId }),
+      ...(claim.note === undefined ? {} : { note: claim.note }),
+      attachments: claim.attachments,
+    })
+    ctx.db.put('paymentClaims', {
+      ...claim,
+      state: 'confirmed',
+      decidedBy: actor,
+      decidedAt: ctx.now,
+      entryId: input.entryId,
+    })
+  },
+
+  refusePaymentClaim(ctx, input) {
+    const claim = found(ctx.db.get('paymentClaims', input.claimId), 'Claim')
+    const { actor, access } = ledgerActor(ctx, claim.groupId)
+    if (!mayDecideClaim(access)) refuse('forbidden', 'Only an organizer refuses a payment')
+    if (claim.state !== 'pending') refuse('conflict', 'This claim was already decided')
+    ctx.db.put('paymentClaims', {
+      ...claim,
+      state: 'refused',
+      decidedBy: actor,
+      decidedAt: ctx.now,
+      ...(input.reason === undefined ? {} : { reason: input.reason }),
+    })
+  },
+
+  withdrawPaymentClaim(ctx, input) {
+    const claim = found(ctx.db.get('paymentClaims', input.claimId), 'Claim')
+    const actor = signedIn(ctx)
+    if (claim.playerId !== actor) refuse('forbidden', 'Only who made the claim takes it back')
+    if (claim.state !== 'pending') refuse('conflict', 'This claim was already decided')
+    ctx.db.put('paymentClaims', { ...claim, state: 'withdrawn', decidedAt: ctx.now })
   },
 
   addCharge(ctx, input) {

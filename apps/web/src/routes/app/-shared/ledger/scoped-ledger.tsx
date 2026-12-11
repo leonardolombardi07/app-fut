@@ -55,6 +55,7 @@ import { Feed } from './feed'
 import { entriesIn } from './entries-in'
 import { noFilters, type Filters } from './filters'
 import { Mine } from './mine'
+import { ClaimsBlock, unpaidFeesOf, useVisibleClaims } from './claims'
 import { feedOf, moneyText, visibleTo, type EditableEntry, type FeedItem } from './model'
 import { usePartyNames } from './parties'
 import { PaymentSheet, editTarget, type PaymentTarget } from './payment-sheet'
@@ -130,6 +131,21 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     }),
     [sessionId, competitionId, personId],
   )
+
+  const visibleClaims = useVisibleClaims(groupId, viewer, access)
+  /* Only what was said about this pelada, championship or person. */
+  const claims = useMemo(
+    () =>
+      visibleClaims.filter((claim) =>
+        sessionId !== undefined
+          ? claim.sessionId === sessionId
+          : competitionId !== undefined
+            ? claim.competitionId === competitionId
+            : personId === undefined || claim.playerId === personId,
+      ),
+    [visibleClaims, sessionId, competitionId, personId],
+  )
+  const myFees = useMemo(() => unpaidFeesOf(ledger, viewer), [ledger, viewer])
 
   const seesBalances = access.sees === 'everything'
   const seesPerson = personId === undefined || personId === viewer || access.manage || seesBalances
@@ -629,11 +645,15 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     </Section>
   ) : personId === undefined || personId === viewer ? (
     <Mine
+      groupId={groupId}
       viewer={viewer}
       position={mine}
       plan={myPlan}
       access={access}
       nameOf={nameOf}
+      claims={visibleClaims}
+      fees={myFees}
+      place={{}}
       onPaid={setPaying}
     />
   ) : null
@@ -668,6 +688,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     <div className="@container flex flex-col gap-6" data-testid="scoped-ledger">
       {intro}
       {actions}
+      <ClaimsBlock claims={claims} viewer={viewer} access={access} nameOf={nameOf} now={at} quiet />
       {tiles}
       {/* Side by side where the caixa itself is wide (a panel beside it narrows it). */}
       {side === null ? (

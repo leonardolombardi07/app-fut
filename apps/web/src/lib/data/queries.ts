@@ -318,6 +318,17 @@ export function useLedger(groupId: GroupId) {
   ).data
 }
 
+/**
+ * The group's payment claims the viewer may read: their own, or all of them
+ * for whoever manages the caixa (`seesClaim`; the API serves only these).
+ */
+export function usePaymentClaims(groupId: GroupId) {
+  useReady('paymentClaims')
+  return useLiveQuery((q) =>
+    q.from({ row: collections().paymentClaims }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+}
+
 /** The group's rateios: people who share expenses apart from the pot. */
 export function usePools(groupId: GroupId) {
   useReady('pools')

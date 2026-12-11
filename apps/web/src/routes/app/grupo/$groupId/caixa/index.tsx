@@ -75,6 +75,7 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
+import { ClaimsBlock, unpaidFeesOf, useVisibleClaims } from '../../../-shared/ledger/claims'
 import { feedOf, moneyText, type EditableEntry, type FeedItem } from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
@@ -143,8 +144,12 @@ function LedgerScreen() {
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
 
+  const claims = useVisibleClaims(groupId, viewer, access)
+  const myFees = useMemo(() => unpaidFeesOf(ledger, viewer), [ledger, viewer])
+
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
-  const today = calendarDay(Date.parse(useNow()), timeZone)
+  const now = useNow()
+  const today = calendarDay(Date.parse(now), timeZone)
   const thisMonth = today.slice(0, 7)
   const dayOf = useMemo(
     () => (instant: string) => calendarDay(Date.parse(instant), timeZone),
@@ -560,13 +565,22 @@ function LedgerScreen() {
 
   const mineCard = access.manage ? null : (
     <Mine
+      groupId={groupId}
       viewer={viewer}
       position={mine}
       plan={myPlan}
       access={access}
       nameOf={nameOf}
+      claims={claims}
+      fees={myFees}
+      place={{}}
       onPaid={setPaying}
     />
+  )
+
+  /* Every view of the caixa shows it: what was said and waits is about the whole caixa. */
+  const claimsBlock = (
+    <ClaimsBlock claims={claims} viewer={viewer} access={access} nameOf={nameOf} now={now} />
   )
 
   /* One row at every width: the shortcuts shrink to their icon so nothing is left alone on a line. */
@@ -766,7 +780,12 @@ function LedgerScreen() {
 
   const main = home ? (
     <Dashboard
-      mine={wide ? null : mineCard}
+      mine={
+        <>
+          {wide ? null : mineCard}
+          {claimsBlock}
+        </>
+      }
       summary={summary}
       seesPot={access.sees !== 'own'}
       spentThisMonth={spentThisMonth}
@@ -788,6 +807,7 @@ function LedgerScreen() {
   ) : (
     <div className="flex flex-col gap-4">
       {wide ? null : mineCard}
+      {claimsBlock}
       <FilterBar
         key={scope.kind === 'session' || scope.kind === 'competition' ? scope.id : scope.kind}
         filters={filters}

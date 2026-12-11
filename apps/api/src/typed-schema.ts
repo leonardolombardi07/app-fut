@@ -134,7 +134,10 @@ export const matches = pgTable('matches', frame(tables.matches), () => [
   check('matches_one_context', sql`(session_id IS NULL) <> (competition_id IS NULL)`),
 ])
 export const matchEvents = pgTable('match_events', frame(tables.matchEvents), () => [
-  scopeCheck('match_events', `CASE WHEN group_id IS NULL THEN 'k:' || substr(scope, 3) ELSE 'g:' || group_id END`),
+  scopeCheck(
+    'match_events',
+    `CASE WHEN group_id IS NULL THEN 'k:' || substr(scope, 3) ELSE 'g:' || group_id END`,
+  ),
 ])
 export const ledger = pgTable('ledger', frame(tables.ledger), () => [
   scopeCheck('ledger', byGroup),
@@ -155,6 +158,9 @@ export const mediaNotes = pgTable('media_notes', frame(tables.mediaNotes), () =>
   scopeCheck('media_notes', byGroup),
 ])
 export const pools = pgTable('pools', frame(tables.pools), () => [scopeCheck('pools', byGroup)])
+export const paymentClaims = pgTable('payment_claims', frame(tables.paymentClaims), () => [
+  scopeCheck('payment_claims', byGroup),
+])
 export const competitions = pgTable('competitions', frame(tables.competitions), () => [
   scopeCheck('competitions', `COALESCE('g:' || group_id, 'k:' || key)`),
   tombstoneCheck('competitions'),
@@ -171,7 +177,9 @@ export const competitionLog = pgTable('competition_log', frame(tables.competitio
 export const noticesSeen = pgTable('notices_seen', frame(tables.noticesSeen), () => [
   scopeCheck('notices_seen', byCompetition),
 ])
-export const series = pgTable('series', frame(tables.series), () => [scopeCheck('series', `COALESCE('g:' || group_id, 's:' || key)`)])
+export const series = pgTable('series', frame(tables.series), () => [
+  scopeCheck('series', `COALESCE('g:' || group_id, 's:' || key)`),
+])
 export const polls = pgTable('polls', frame(tables.polls), () => [scopeCheck('polls', byGroup)])
 export const competitionPolls = pgTable('competition_polls', frame(tables.competitionPolls), () => [
   scopeCheck('competition_polls', byCompetition),

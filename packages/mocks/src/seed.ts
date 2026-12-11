@@ -19,6 +19,7 @@ import {
   Instant,
   Invite,
   LedgerEntry,
+  PaymentClaim,
   LogEntry,
   Match,
   MatchEvent,
@@ -116,6 +117,8 @@ export const Seed = z.object({
   matches: z.array(Match),
   matchEvents: z.array(MatchEvent),
   ledger: z.array(LedgerEntry),
+  /* Optional so a store saved before claims existed still loads. */
+  paymentClaims: z.array(PaymentClaim).default([]),
   pools: z.array(Pool),
   attachments: z.array(Attachment),
   photos: z.array(Photo),
@@ -2422,6 +2425,20 @@ export function createSeed(now: Date): Seed {
     },
   )
 
+  /* Nando says he paid his month by Pix; the organizer has not looked yet. */
+  const paymentClaims: SeedInput['paymentClaims'] = [
+    {
+      id: 'claim-month-nando',
+      groupId: seedIds.group,
+      playerId: pid('nando'),
+      amount: 12000,
+      method: 'pix',
+      settles: 'charge-month-nando',
+      at: iso(nowMs - day),
+      state: 'pending',
+    },
+  ]
+
   /* A real group's history, apart from everything invented above: no id is shared. */
   const real = createMacacosSeed()
   /*
@@ -2460,6 +2477,7 @@ export function createSeed(now: Date): Seed {
     matches: [...matches, ...real.matches],
     matchEvents: [...matchEvents, ...real.matchEvents],
     ledger,
+    paymentClaims,
     attachments: [],
     photos: real.photos,
     mediaFiles: [],

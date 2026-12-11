@@ -104,6 +104,7 @@ import {
   StaffId,
   VenueMediaId,
   GroupInvitationId,
+  PaymentClaimId,
 } from './ids'
 import {
   BillingPeriod,
@@ -118,6 +119,7 @@ import {
   PaymentMethod,
   SplitInput,
 } from './ledger'
+import { PaymentClaim } from './payment-claim'
 import { Lineup, TeamSize } from './lineup'
 import {
   AbandonDecision,
@@ -242,6 +244,8 @@ export const resources = {
   matches: Match,
   matchEvents: MatchEvent,
   ledger: LedgerEntry,
+  /** A player saying they paid the pot: never money until an organizer confirms it. */
+  paymentClaims: PaymentClaim,
   attachments: Attachment,
   photos: Photo,
   mediaFiles: MediaFile,
@@ -370,6 +374,7 @@ const groupScoped = [
   'matches',
   'matchEvents',
   'ledger',
+  'paymentClaims',
   'attachments',
   'mediaFiles',
   'media',
@@ -1380,6 +1385,43 @@ export const commands = {
         'A fee is marked paid or unpaid, not edited',
       ),
     touches: ['ledger'],
+  }),
+  /*
+   * A player says they paid the pot (architecture.md section 20, "Paid, said
+   * and confirmed"). The claim is not money: only an organizer's confirmation
+   * writes the payment. The claimant is the actor.
+   */
+  claimPayment: command({
+    input: z.object({
+      claimId: PaymentClaimId,
+      groupId: GroupId,
+      amount,
+      method: PaymentMethod.optional(),
+      /** A fee of the claimant's, paid in full. */
+      settles: LedgerEntryId.optional(),
+      poolId: PoolId.optional(),
+      sessionId: SessionId.optional(),
+      competitionId: CompetitionId.optional(),
+      note: EntryNote.optional(),
+      /** Receipts the claimant uploaded. */
+      attachments: AttachmentList.optional(),
+    }),
+    touches: ['paymentClaims'],
+  }),
+  /** The money arrived: the claim becomes the payment `entryId`, exactly as if recorded by hand. */
+  confirmPaymentClaim: command({
+    input: z.object({ claimId: PaymentClaimId, entryId: LedgerEntryId }),
+    touches: ['paymentClaims', 'ledger'],
+  }),
+  /** The money did not arrive: nothing reaches the caixa. */
+  refusePaymentClaim: command({
+    input: z.object({ claimId: PaymentClaimId, reason: EntryNote.optional() }),
+    touches: ['paymentClaims'],
+  }),
+  /** The claimant takes it back while nobody has decided. */
+  withdrawPaymentClaim: command({
+    input: z.object({ claimId: PaymentClaimId }),
+    touches: ['paymentClaims'],
   }),
   addCharge: command({
     input: z.object({

@@ -126,6 +126,10 @@ export type PhotoId = z.infer<typeof PhotoId>
 export const PoolId = z.string().min(1).brand<'PoolId'>()
 export type PoolId = z.infer<typeof PoolId>
 
+/** A player saying they paid the pot, waiting for an organizer (`payment-claim.ts`). */
+export const PaymentClaimId = z.string().min(1).brand<'PaymentClaimId'>()
+export type PaymentClaimId = z.infer<typeof PaymentClaimId>
+
 /** One of a group's usual days: a weekday, a time and a venue. */
 export const SlotId = z.string().min(1).brand<'SlotId'>()
 export type SlotId = z.infer<typeof SlotId>

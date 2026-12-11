@@ -1,8 +1,16 @@
-import { balances, type Centavos, type GroupId, type PlayerId } from '@repo/domain'
+import {
+  balances,
+  defaultLedgerSettings,
+  ledgerAccess,
+  mayDecideClaim,
+  type Centavos,
+  type GroupId,
+  type PlayerId,
+} from '@repo/domain'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { useLedger } from '@/lib/data'
+import { useGroup, useLedger, usePaymentClaims, useStanding } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 
 /*
@@ -18,6 +26,15 @@ function useOwed(groupId: GroupId, playerId: PlayerId): Centavos | 0 {
     const amount = balances(ledger).get(playerId) ?? 0
     return amount > 0 ? amount : 0
   }, [ledger, playerId])
+}
+
+/** How many payments players said they made and wait for this viewer to confirm. */
+function useToConfirm(groupId: GroupId, playerId: PlayerId): number {
+  const group = useGroup(groupId)
+  const { standing } = useStanding(groupId, playerId)
+  const claims = usePaymentClaims(groupId)
+  const decides = mayDecideClaim(ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings))
+  return decides ? claims.filter((claim) => claim.state === 'pending').length : 0
 }
 
 /** Rounded up: never less than is owed. */
@@ -52,7 +69,12 @@ export function NavDebt({
   const format = useFormat()
   const short = useShortMoney()
   const owed = useOwed(groupId, viewerId)
-  if (owed === 0) return null
+  const toConfirm = useToConfirm(groupId, viewerId)
+  if (owed === 0) {
+    return toConfirm === 0 ? null : (
+      <NavToConfirm count={toConfirm} place={place} railOpen={railOpen} />
+    )
+  }
   const pill = 'rounded-full bg-danger font-bold text-surface tabular-nums'
   if (place === 'end') {
     return railOpen ? (
@@ -89,6 +111,53 @@ export function NavDebt({
           <span className="sr-only">
             <FormattedMessage id="debt.nav.label" values={{ amount: format.money(owed) }} />
           </span>
+        </span>
+      )}
+    </>
+  )
+}
+
+/** What waits on the organizer, a count in the calm register: their debt, if any, comes first. */
+function NavToConfirm({
+  count,
+  place,
+  railOpen,
+}: {
+  count: number
+  place: 'corner' | 'end'
+  railOpen: boolean
+}) {
+  const pill = 'rounded-full bg-action font-bold text-on-action tabular-nums'
+  const label = <FormattedMessage id="nav.ledger.toConfirm" values={{ count }} />
+  if (place === 'end') {
+    return railOpen ? (
+      <span
+        data-testid="nav-ledger-to-confirm"
+        className={cn(pill, 'ml-auto hidden shrink-0 px-2 text-xs leading-5 md:inline-block')}
+      >
+        <span aria-hidden="true">{count}</span>
+        <span className="sr-only">{label}</span>
+      </span>
+    ) : null
+  }
+  return (
+    <>
+      <span
+        data-testid="nav-ledger-to-confirm-bar"
+        className={cn(
+          pill,
+          'absolute -top-2 left-3.5 px-1.5 text-xs leading-4 ring-2 ring-surface md:hidden',
+        )}
+      >
+        <span aria-hidden="true">{count}</span>
+        <span className="sr-only">{label}</span>
+      </span>
+      {railOpen ? null : (
+        <span
+          data-testid="nav-ledger-to-confirm-dot"
+          className="absolute -top-1 -right-1 hidden size-2.5 rounded-full bg-action ring-2 ring-surface md:block"
+        >
+          <span className="sr-only">{label}</span>
         </span>
       )}
     </>

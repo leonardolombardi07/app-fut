@@ -1,10 +1,17 @@
-import { balances, ledgerAccess, summarize, type GroupId, type PlayerId } from '@repo/domain'
+import {
+  balances,
+  ledgerAccess,
+  mayDecideClaim,
+  summarize,
+  type GroupId,
+  type PlayerId,
+} from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CircleCheck, Plus, ReceiptText } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { useGroup, useLedger, useStanding } from '@/lib/data'
+import { useGroup, useLedger, usePaymentClaims, useStanding } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 import { LedgerIcon } from '../-shared/destination-icons'
@@ -17,15 +24,20 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
   const group = useGroup(groupId)
   const ledger = useLedger(groupId)
   const { standing } = useStanding(groupId, viewerId)
+  const claims = usePaymentClaims(groupId)
   /* Positive: the viewer owes the group; negative: the group owes them. */
   const { owed, summary } = useMemo(
     () => ({ owed: balances(ledger).get(viewerId) ?? 0, summary: summarize(ledger) }),
     [ledger, viewerId],
   )
   if (!group) return null
-  const { sees, manage, recordOwn } = ledgerAccess(standing, group.ledger)
+  const access = ledgerAccess(standing, group.ledger)
+  const { sees, manage, recordOwn } = access
   /* A guest, or a member of a group that shows only one's own, sees no pot. */
   const seesPot = sees !== 'own' && sees !== 'none'
+  const toConfirm = mayDecideClaim(access)
+    ? claims.filter((claim) => claim.state === 'pending').length
+    : 0
   return (
     <div className="flex flex-col gap-2 px-2 pb-1">
       {owed > 0 ? (
@@ -71,6 +83,16 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
             <FormattedMessage id="nav.card.ledger.settled" />
           )}
         </p>
+      )}
+      {toConfirm === 0 ? null : (
+        <Link
+          to="/app/grupo/$groupId/caixa"
+          params={{ groupId }}
+          data-testid="nav-ledger-card-to-confirm"
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-action p-3 font-semibold text-action hover:underline focus-visible:outline-2 focus-visible:outline-action"
+        >
+          <FormattedMessage id="nav.ledger.toConfirm" values={{ count: toConfirm }} />
+        </Link>
       )}
       {seesPot ? (
         <dl className="grid grid-cols-2 gap-2" data-testid="nav-ledger-card-pot">

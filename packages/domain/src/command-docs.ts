@@ -449,6 +449,28 @@ export const commandDocs = {
     money: true,
     undoneBy: 'reverseEntry',
   },
+  claimPayment: {
+    description:
+      "Says that the signed-in player paid the group's pot an amount, by Pix or cash, optionally one of their own fees in full (settles) and with their own receipts. It is a pending claim, not money: nothing enters the ledger (caixa) and no balance moves until an organizer confirms it (confirmPaymentClaim). Anyone the group knows (organizer, member, guest); refused for a fee that is not theirs, already paid, reversed or already claimed. New ids: claimId.",
+    money: true,
+    undoneBy: 'withdrawPaymentClaim',
+  },
+  confirmPaymentClaim: {
+    description:
+      "Confirms a player's pending payment claim: writes the one payment to the pot it describes (marking its fee paid when it names one) and closes the claim as confirmed with that entry. Organizers only. Refused when the claim is no longer pending, or the fee was paid or reversed meanwhile (refuse the claim instead). New ids: entryId.",
+    money: true,
+    undoneBy: 'reverseEntry',
+  },
+  refusePaymentClaim: {
+    description:
+      "Refuses a player's pending payment claim, optionally saying why: nothing enters the ledger (caixa) and the player sees the refusal. Organizers only; refused when the claim is no longer pending.",
+    money: true,
+  },
+  withdrawPaymentClaim: {
+    description:
+      'Takes back a payment claim the signed-in player made, while nobody has confirmed or refused it. The claimant only.',
+    money: true,
+  },
   addCharge: {
     description:
       'Records in the ledger (caixa) that a player owes the group an amount (monthly fee, drop-in or other), optionally tied to a session or competition; it only records, no money moves. Organizers only. For the regular fees in bulk use chargeMonthly or chargeDropIns. New ids: entryId.',

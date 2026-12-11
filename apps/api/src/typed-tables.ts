@@ -121,6 +121,8 @@ export const tables = {
   media: { table: 'media', owner: 'group', derived: [groupId] },
   mediaNotes: { table: 'media_notes', owner: 'parent', derived: [text('media_id', 'mediaId')] },
   pools: { table: 'pools', owner: 'group', derived: [groupId] },
+  /* Updated in place once (pending to decided): not append-only, unlike the ledger it feeds. */
+  paymentClaims: { table: 'payment_claims', owner: 'group', derived: [groupId, playerId] },
   competitions: {
     table: 'competitions',
     owner: 'group',
