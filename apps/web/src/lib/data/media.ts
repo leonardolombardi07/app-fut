@@ -11,6 +11,7 @@ import {
   shownMedia,
   type CommandInput,
   type GroupId,
+  type HistoryFilter,
   type Markdown,
   type Media,
   type MediaContext,
@@ -31,6 +32,7 @@ import { useMemo } from 'react'
 import { api } from './backend'
 import { newId } from './clock'
 import { collections } from './collections'
+import { useHistoryPages, useWholeHistory } from './named-queries'
 import { useReady } from './ready'
 import { reportFailure } from './errors'
 import { send, sendUnreported } from './send'
@@ -44,37 +46,32 @@ import { queueBatch, uploadNow, type UploadPart } from './upload-queue'
  * bytes. Every change is confirmed first.
  */
 
-/** The live query is narrowed to its group; the context is picked out here. */
+/** The history filter of a pelada's or a championship's media. */
+function filterOf(context: MediaContext): HistoryFilter {
+  return context.kind === 'session'
+    ? { session: context.sessionId }
+    : { competition: context.competitionId }
+}
+
+/**
+ * A pelada's or a championship's media, from the group's served history
+ * (docs/design/data-loading.md, section 11): every page, since the gallery
+ * counts and filters what it shows.
+ */
 export function useMediaOf(groupId: GroupId, context: MediaContext): Media[] {
-  useReady('media')
-  const { data } = useLiveQuery((q) =>
-    q.from({ row: collections().media }).where(({ row }) => eq(row.groupId, groupId)),
-  )
-  const kind = context.kind
-  const id = context.kind === 'session' ? context.sessionId : context.competitionId
-  return useMemo(
-    () =>
-      shownMedia(
-        data.filter(
-          (row) =>
-            row.context.kind === kind &&
-            (row.context.kind === 'session' ? row.context.sessionId : row.context.competitionId) ===
-              id,
-        ),
-      ),
-    [data, kind, id],
-  )
+  const { rows } = useWholeHistory('media', groupId, filterOf(context))
+  return useMemo(() => shownMedia(rows), [rows])
+}
+
+/** Its newest media only, the first page: for a summary that shows a few and links to the rest. */
+export function useNewestMediaOf(groupId: GroupId, context: MediaContext): Media[] {
+  const { rows } = useHistoryPages('media', groupId, filterOf(context))
+  return useMemo(() => shownMedia(rows), [rows])
 }
 
 export function useMediaOfMatch(groupId: GroupId, matchId: MatchId): Media[] {
-  useReady('media')
-  const { data } = useLiveQuery((q) =>
-    q.from({ row: collections().media }).where(({ row }) => eq(row.groupId, groupId)),
-  )
-  return useMemo(
-    () => shownMedia(data.filter((row) => row.match?.matchId === matchId)),
-    [data, matchId],
-  )
+  const { rows } = useWholeHistory('media', groupId, { match: matchId })
+  return useMemo(() => shownMedia(rows), [rows])
 }
 
 /** Removed notes included: callers use `shownNotes`. */

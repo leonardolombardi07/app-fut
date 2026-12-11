@@ -1,9 +1,13 @@
 import {
+  type GroupId,
+  type HistoryFilter,
+  type HistoryResource,
   type PlayerId,
   type QueryInput,
   type QueryName,
   type QueryResult,
   type ResourceName,
+  type Row,
 } from '@repo/domain'
 import {
   QueryClient,
@@ -13,8 +17,9 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
 } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useViewer } from './persona'
+import { type HistoryPage } from '@repo/api-client'
 
 /*
  * Named queries asked by the screens, for what lies outside the reader's
@@ -76,12 +81,15 @@ const answeredFrom = {
 
 type ScreenQuery = keyof typeof answeredFrom
 
-/** Ask again the named queries answered from any of these lists. */
+/** Ask again the named queries answered from any of these lists, and the history pages of each. */
 export function askAgain(changed: readonly ResourceName[]): void {
   for (const [name, from] of Object.entries(answeredFrom)) {
     if (from.some((resource) => changed.includes(resource))) {
       void namedQueryClient.invalidateQueries({ queryKey: ['named', name] })
     }
+  }
+  for (const resource of changed) {
+    void namedQueryClient.invalidateQueries({ queryKey: ['history', resource] })
   }
 }
 
@@ -204,4 +212,82 @@ export function useNamedQueryPages(
       if (!stale) void query.fetchNextPage()
     },
   }
+}
+
+/** A group's history read page after page: `before` is the `next` of the page before. */
+async function historyPage<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  before: string | null,
+  filter: HistoryFilter,
+) {
+  const { api, ensureBackend } = await import('./backend')
+  await ensureBackend()
+  return api.historyPage(resource, groupId, before ?? undefined, filter)
+}
+
+/**
+ * A group's history of one kind, served a page at a time, newest first, cut
+ * for the reader as the history subject is (docs/design/data-loading.md,
+ * sections 3 and 11): what a screen that lists the history reads, never the
+ * whole list. Waits for the first page; `more` asks for the next. It is
+ * asked again, every page read, when its list is told changed (`askAgain`:
+ * this client's own writes, and the signals it hears). A page that fails
+ * leaves the ones already read on screen and says so (`failed`); a refused
+ * cursor starts again from the top.
+ */
+export function useHistoryPages<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  /** Only what one player, day, championship, match or reviewer is in (`historyFilterPaths`). */
+  filter: HistoryFilter = {},
+) {
+  const viewer = useViewer().playerId
+  const queryKey = ['history', resource, viewer, groupId, filter] as const
+  const query = useSuspenseInfiniteQuery(
+    {
+      queryKey,
+      queryFn: ({ pageParam }) => historyPage(resource, groupId, pageParam, filter),
+      initialPageParam: firstPage,
+      retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
+      getNextPageParam: (last: HistoryPage<Name>) => last.next,
+    },
+    namedQueryClient,
+  )
+  const stale = query.isFetchNextPageError && refusedAsInvalid(query.error)
+  useEffect(() => {
+    if (stale) void namedQueryClient.resetQueries({ queryKey, exact: true })
+  }, [stale, queryKey])
+  /* One list for the screen, kept the same while the pages are. */
+  const rows: Row<Name>[] = useMemo(
+    () => query.data.pages.flatMap((page) => page.rows),
+    [query.data.pages],
+  )
+  return {
+    rows,
+    hasMore: query.hasNextPage,
+    loading: query.isFetchingNextPage,
+    failed: query.isFetchNextPageError && !stale,
+    more: () => {
+      if (!stale) void query.fetchNextPage()
+    },
+  }
+}
+
+/**
+ * Every page of a narrowed history, read one after another until the last:
+ * for a screen that counts or filters what it lists (a day's gallery), over
+ * a history a filter keeps small. `complete` is false while pages come.
+ */
+export function useWholeHistory<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  filter: HistoryFilter,
+) {
+  const pages = useHistoryPages(resource, groupId, filter)
+  const { hasMore, loading, failed, more } = pages
+  useEffect(() => {
+    if (hasMore && !loading && !failed) more()
+  }, [hasMore, loading, failed, more])
+  return { rows: pages.rows, complete: !hasMore, failed, more }
 }

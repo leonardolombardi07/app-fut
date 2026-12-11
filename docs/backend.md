@@ -522,6 +522,16 @@ and 14), built and answering, used by no screen yet.
   (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
   each run in one `REPEATABLE READ, READ ONLY` transaction, one indexed query per resource of a
   subject. They answer only on the typed engine (`503` otherwise).
+- **A page of history can be narrowed** (C22.5) by `player=`, `session=`, `competition=`,
+  `match=` or `reviewer=`, each an id, each only on the resources that take it
+  (`historyFilterPaths` in `@repo/domain` `subjects.ts`: a ledger entry is a player's when it is
+  their fee, their payment or their share; a reversal goes with the entry it takes back). Several
+  filters must all match. A filter the resource does not take, or one given twice, is refused
+  `400`: a screen never gets a page that only looks filtered. The cut is the same as unfiltered:
+  a filter narrows what the reader may see, never widens it. The web app reads pages through
+  `useHistoryPages` (`@/lib/data`), asked again when its resource is told changed. The change
+  feed's poll remembers its session lookup for 30 seconds per cookie on each instance
+  (`feedActorOf`): it carries only resource names, and every other request looks the session up.
 - **The same code decides in the mock and the API.** Which rows a subject holds, who may open
   it, which rows and fields travel, the `access` digest and what is named live in `@repo/mocks`
   `subjects.ts` over a source (the mock's memory, or the SQL snapshot in `apps/api` `subjects.ts`);

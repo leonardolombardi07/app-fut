@@ -9,7 +9,7 @@ import { StageCard } from '@/components/ui/card'
 import {
   markNoticesSeen,
   useCompetitionLog,
-  useMediaOf,
+  useNewestMediaOf,
   useNoticesSeen,
   useNow,
   useViewer,
@@ -390,7 +390,7 @@ function ChampionshipMedia({ championship }: { championship: Championship }) {
 
 function Highlights({ scope }: { scope: MediaScope }) {
   const intl = useIntl()
-  const media = useMediaOf(scope.groupId, scope.context)
+  const media = useNewestMediaOf(scope.groupId, scope.context)
   const competitionId =
     scope.context.kind === 'competition' ? scope.context.competitionId : undefined
   return (
