@@ -28,7 +28,7 @@ import { CallRole, PlayerApplication, PostNote, TeamApplication } from './commun
 import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
-import { LedgerView } from './ledger-view'
+import { LedgerView, QueryZone } from './ledger-view'
 import { ExpenseCategory } from './expense-category'
 import { subjectKey, type SubjectKey } from './subjects'
 
@@ -620,7 +620,7 @@ export const queries = {
       /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
       view: LedgerView.optional(),
       /** The time zone a view's days and a recorded entry's day are read in. */
-      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+      zone: QueryZone.default('America/Sao_Paulo'),
       /**
        * The asker's month (YYYY-MM): then `monthSpent` is that month's
        * spending, and `monthly` (and the older `monthlyDue`) its fee's state.
