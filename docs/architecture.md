@@ -220,13 +220,15 @@ Rejected: own Server-Sent Events endpoint (Vercel's WebSockets were ruled out as
 3. **What an organizer published is read by everyone**, signed out included: a published championship's page, and the venue directory with its agenda.
 4. **A Person's minimal card** (names and the shown photo) **is read by any signed-in person; the full profile only by members of a group in common.** Playing one pelada as a hired keeper or a guest opens no profiles, in either direction.
 
+One reach of rule 1 past the members (the owner, 2026-12-10; C24.5): a goalkeeper hired from outside reads the day they were hired for, that day's own rows alone (the day without its court cost, its matches and their events, teams, answers, next match and tally), when the group opens it to its hired keepers (`keeperView`, off by default, set by an organizer under Autorizações). Never its polls, media or money, nor any other day of the group.
+
 Whatever else applies, **a group's assessments and records never leave the group** (attributes, playstyles, standing, ratings, reviews, ties, money). Outside a group its rows read as its face (name, picture, usual days). A person's code and the day they come of age are theirs alone; each contact channel goes only to its audience. There is no access list and no public or private profile setting; one is added only if someone asks. Postgres row security comes after beta.
 
 The people of these examples: Ana organizes Quinta, Bruno plays there, Carlos was hired once as Quinta's keeper from outside, Duda left Quinta, Edu is signed in and plays only in Sabado.
 
 - **Ana** reads all of Quinta, ties included, and Bruno's full profile with the contact he shows to his groups; never his code.
 - **Bruno** reads Quinta's days, matches and caixa as the caixa's visibility says, but not its ties or the board's drafts. He reads Carlos as a card, with what Quinta recorded of him, never Carlos's contact or birth date.
-- **Carlos** reads the day he was hired for (its facts, his fee, the organizers' contact for the job) by query, and his own record in Quinta. He reads Quinta's people as cards, and nothing else of Quinta.
+- **Carlos** reads the day he was hired for (its facts, his fee, the organizers' contact for the job) by query, and his own record in Quinta. If Quinta opens that day to its hired keepers, he also reads its matches, teams and answers and sees its tabs, never its caixa, polls or media. He reads Quinta's people as cards, and nothing else of Quinta.
 - **Duda** reads her own record in Quinta and her career there by query, never Quinta's days after she left or its people's profiles, unless she shares another group with them.
 - **Edu** reads Sabado whole, every published championship and the venues, and Bruno as a card only where something he reads names Bruno (an open championship, an invitation). An invitation from Quinta shows him Quinta's face, not its fees or rules.
 
@@ -255,7 +257,7 @@ This list is a backend requirement list. Everything here is crude or missing in 
   - **Media**: a pelada's to the group and whoever played it (an outsider who played: not served yet); a championship's to its group and its teams' players. A team's picture is a group media file that whoever may see the team must be able to read, without opening the group's other files.
   - **Team drafts**: only to whoever may operate the board (a championship's: whoever manages it). Enforced by the API (`read-rules.ts`).
   - **The invite page**: anyone holding a link sees the names of who is confirmed for its session, and nothing else (no profiles, history or money). Their own place only for a player who is the asker.
-  - **An outsider playing a session** (a hired keeper, someone from a call): its overview, matches and plain team lists; never the group's players' attributes, ratings or its list of sessions.
+  - **An outsider playing a session** (a hired keeper, someone from a call): its overview, matches and plain team lists; never the group's players' attributes, ratings or its list of sessions. A hired keeper reads them only where the group opens the day (`keeperView`), and their job by query otherwise; someone from a call for a player is not served the day yet (the prototype shows them the participant's tabs).
   - **Bookings**: a pelada's name and a booking's note only to that group's people and the venue's managers; the price and who asked only to managers and the group's organizers (`seesBookingPrice`). Not cut by the API yet: the agenda's bookings are the directory's (rule 3), and court bookings are a closed area in production.
 - **Authentication and sessions.** The actor is a header the client sets. No login, OTP delivery or guest session.
 - **Link-in guests.** A request with no actor may answer for, or claim, any unclaimed profile. The real API binds a guest to the browser that joined and never accepts this.

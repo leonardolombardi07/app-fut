@@ -98,6 +98,11 @@ export const commandDocs = {
       'Sets how people may join the group (its entry policy), replacing the current one. Organizers only. Invites are an exception to the policy.',
     trust: true,
   },
+  setKeeperView: {
+    description:
+      "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams and the day's numbers), never its money, polls or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only.",
+    trust: true,
+  },
   setAttributes: {
     description:
       "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. New ids: changeId.",

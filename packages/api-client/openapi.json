@@ -381,6 +381,11 @@
                           "attributes": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -2588,6 +2593,13 @@
                               "visibility"
                             ]
                           },
+                          "keeperView": {
+                            "type": "string",
+                            "enum": [
+                              "job",
+                              "day"
+                            ]
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -2784,6 +2796,739 @@
         }
       }
     },
+    "/api/v1/memberships": {
+      "get": {
+        "operationId": "list_memberships",
+        "tags": [
+          "resources"
+        ],
+        "responses": {
+          "200": {
+            "description": "All memberships the actor may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "groupId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "playerId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "admin",
+                              "member",
+                              "guest"
+                            ]
+                          },
+                          "billing": {
+                            "type": "string",
+                            "enum": [
+                              "monthly",
+                              "dropIn",
+                              "hired",
+                              "unset"
+                            ]
+                          },
+                          "attributes": {
+                            "type": "object",
+                            "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "pace": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "acceleration": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "sprintSpeed": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "acceleration",
+                                          "sprintSpeed"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "shooting": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attackPositioning": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "finishing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "shotPower": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "longShots": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "volleys": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "penalties": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "attackPositioning",
+                                          "finishing",
+                                          "shotPower",
+                                          "longShots",
+                                          "volleys",
+                                          "penalties"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "passing": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "vision": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "crossing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "freeKickAccuracy": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "shortPassing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "longPassing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "curve": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "vision",
+                                          "crossing",
+                                          "freeKickAccuracy",
+                                          "shortPassing",
+                                          "longPassing",
+                                          "curve"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "dribbling": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "agility": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "balance": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "reactions": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "ballControl": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "closeControl": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "composure": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "agility",
+                                          "balance",
+                                          "reactions",
+                                          "ballControl",
+                                          "closeControl",
+                                          "composure"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "defending": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "interceptions": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "headingAccuracy": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "defensiveAwareness": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "standingTackle": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "slidingTackle": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "interceptions",
+                                          "headingAccuracy",
+                                          "defensiveAwareness",
+                                          "standingTackle",
+                                          "slidingTackle"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "physical": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "jumping": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "stamina": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "strength": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "aggression": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "jumping",
+                                          "stamina",
+                                          "strength",
+                                          "aggression"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "goalkeeping": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "diving": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "handling": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "kicking": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "reflexes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "keeperPositioning": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "diving",
+                                          "handling",
+                                          "kicking",
+                                          "reflexes",
+                                          "keeperPositioning"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "playstyles": {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "maestro",
+                                    "finisher",
+                                    "provider",
+                                    "trickster",
+                                    "rocket",
+                                    "cannon",
+                                    "longPasser",
+                                    "engine",
+                                    "wall",
+                                    "sheriff",
+                                    "aerial",
+                                    "shotStopper",
+                                    "sweeperKeeper"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "label": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 40
+                                    },
+                                    "about": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 280
+                                    },
+                                    "icon": {
+                                      "type": "string",
+                                      "enum": [
+                                        "star",
+                                        "sparkles",
+                                        "wand",
+                                        "bolt",
+                                        "flame",
+                                        "snowflake",
+                                        "rocket",
+                                        "target",
+                                        "ball",
+                                        "shield",
+                                        "bricks",
+                                        "crown",
+                                        "trophy",
+                                        "badgeCheck",
+                                        "brain",
+                                        "graduation",
+                                        "calculator",
+                                        "scale",
+                                        "shuffle",
+                                        "signpost",
+                                        "eye",
+                                        "eyeOff",
+                                        "glasses",
+                                        "smile",
+                                        "drama",
+                                        "ghost",
+                                        "skull",
+                                        "heart",
+                                        "handshake",
+                                        "megaphone",
+                                        "mic",
+                                        "volume",
+                                        "ban",
+                                        "clock",
+                                        "footprints",
+                                        "bike",
+                                        "bone",
+                                        "hospital",
+                                        "building",
+                                        "briefcase",
+                                        "money",
+                                        "ticket",
+                                        "pen",
+                                        "gamepad",
+                                        "wifiOff",
+                                        "beer",
+                                        "music"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "label",
+                                    "icon"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "invitedBy": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "joinedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "groupId",
+                          "playerId",
+                          "role",
+                          "billing",
+                          "attributes",
+                          "joinedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attributeChanges": {
       "get": {
         "operationId": "list_attributeChanges",
@@ -2823,6 +3568,11 @@
                           "before": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -3326,6 +4076,11 @@
                           "after": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -3901,7 +4656,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's attributeChanges, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/invites": {
@@ -4314,7 +5099,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's sessions, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/attendances": {
@@ -8472,7 +9287,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's ledger, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/paymentClaims": {
@@ -8888,7 +9733,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's paymentClaims, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/attachments": {
@@ -9008,7 +9883,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's attachments, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/photos": {
@@ -9557,7 +10462,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's media, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/mediaNotes": {
@@ -14228,6 +15163,11 @@
                           "attributes": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -14795,7 +15735,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's reviews, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/overrides": {
@@ -14910,7 +15880,37 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "With history:<group>: a page of that group's overrides, newest first, cut as the history subject is. Answers { rows, next }.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The previous page's next, as given: where this page starts (JSON of [\"at\",\"key\"]).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ]
       }
     },
     "/api/v1/groupInvitations": {
@@ -15059,7 +16059,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Creates a new group with its name, fees and usual days, and makes the caller its first organizer (admin, billing not set): a new player of the group, linked to them. Anyone signed in. Entry policy starts open. New ids: groupId, membershipId, playerId (absent: the membershipId stands for it), slots[].id. Changes: groups, players.",
+        "description": "Creates a new group with its name, fees and usual days, and makes the caller its first organizer (admin, billing not set): a new player of the group, linked to them. Anyone signed in. Entry policy starts open. New ids: groupId, membershipId, playerId (absent: the membershipId stands for it), slots[].id. Changes: groups, memberships, players.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -15490,7 +16490,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updatePlayer takes it, else not set: no fee is charged until an organizer marks it). Someone with an account is invited instead (inviteToGroup). An entry may start from a player of another group the caller also organizes (from: the parts ticked are copied; never history, money, reviews or ties). Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId. Changes: players.",
+        "description": "Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updateMember takes it, else not set: no fee is charged until an organizer marks it). Someone with an account is invited instead (inviteToGroup). An entry may start from a player of another group the caller also organizes (from: the parts ticked are copied; never history, money, reviews or ties). Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId. Changes: players, memberships.",
         "x-money": true,
         "x-trust": true,
         "x-destructive": false,
@@ -15656,6 +16656,11 @@
                             "attributes": {
                               "type": "object",
                               "properties": {
+                                "overall": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
                                 "pace": {
                                   "oneOf": [
                                     {
@@ -16550,13 +17555,349 @@
         }
       }
     },
+    "/api/v1/commands/updateMember": {
+      "post": {
+        "operationId": "updateMember",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes a member's role or billing in a group (monthly, hired goalkeeper, or unset for not set; dropIn is stored as not set until the next release), and their nickname or position. Organizers only. Refused when it would demote the group's last organizer. Changes: memberships, players.",
+        "x-money": true,
+        "x-trust": true,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "membershipId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "admin",
+                          "member",
+                          "guest"
+                        ]
+                      },
+                      "billing": {
+                        "type": "string",
+                        "enum": [
+                          "monthly",
+                          "dropIn",
+                          "hired",
+                          "unset"
+                        ]
+                      },
+                      "position": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "goalkeeper",
+                              "centreBack",
+                              "rightBack",
+                              "leftBack",
+                              "defensiveMidfielder",
+                              "centralMidfielder",
+                              "attackingMidfielder",
+                              "rightMidfielder",
+                              "leftMidfielder",
+                              "rightWinger",
+                              "leftWinger",
+                              "secondStriker",
+                              "striker"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "nickname": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "membershipId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/removeMember": {
       "post": {
         "operationId": "removeMember",
         "tags": [
           "commands"
         ],
-        "description": "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Use restoreMember to put it back. Changes: players.",
+        "description": "Removes a member from a group: the membership is archived, the player and their history stay. Organizers only. Refused for the group's last organizer. Use restoreMember to put it back. Changes: memberships.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -16840,7 +18181,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Puts back a member removed with removeMember, exactly as it was (role, billing, ratings). Organizers only. Refused if the person is already in the group again. Changes: players.",
+        "description": "Puts back a membership removed with removeMember, exactly as it was (role, billing, ratings). Organizers only. Refused if the person is already in the group again. Changes: memberships.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -16885,6 +18226,480 @@
                     },
                     "required": [
                       "membershipId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/updatePlayerDetails": {
+      "post": {
+        "operationId": "updatePlayerDetails",
+        "tags": [
+          "commands"
+        ],
+        "description": "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor. Kept for the previous web app: the person editing themself is updatePerson, an organizer editing a group's player is updatePlayer. Changes: players.",
+        "x-money": false,
+        "x-trust": true,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "playerId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "position": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "goalkeeper",
+                              "centreBack",
+                              "rightBack",
+                              "leftBack",
+                              "defensiveMidfielder",
+                              "centralMidfielder",
+                              "attackingMidfielder",
+                              "rightMidfielder",
+                              "leftMidfielder",
+                              "rightWinger",
+                              "leftWinger",
+                              "secondStriker",
+                              "striker"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "lastName": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "nickname": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 24
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "birthDate": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "country": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Z]{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "foot": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "right",
+                              "left",
+                              "both"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "weakFoot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "skillMoves": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "club": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "heightCm": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 120,
+                            "maximum": 230
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "weightKg": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 30,
+                            "maximum": 200
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "otherPositions": {
+                        "anyOf": [
+                          {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "goalkeeper",
+                                "centreBack",
+                                "rightBack",
+                                "leftBack",
+                                "defensiveMidfielder",
+                                "centralMidfielder",
+                                "attackingMidfielder",
+                                "rightMidfielder",
+                                "leftMidfielder",
+                                "rightWinger",
+                                "leftWinger",
+                                "secondStriker",
+                                "striker"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "photo": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "playerId"
                     ]
                   }
                 },
@@ -17591,7 +19406,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Edits how one group sees and records a player: role and billing, the name the group uses and how they play there (over the person's own values while linked; null follows the person again), and, while the player is linked to nobody, the group's record of who they are (names, photo, birth date, body, club). Organizers of the player's group only (roster.edit). Refuses who someone is on a linked player, and demoting the group's last organizer. Changes: players.",
+        "description": "Edits how one group sees and records a player: role and billing, the name the group uses and how they play there (over the person's own values while linked; null follows the person again), and, while the player is linked to nobody, the group's record of who they are (names, photo, birth date, body, club). Organizers of the player's group only (roster.edit). Refuses who someone is on a linked player, and demoting the group's last organizer. Changes: players, memberships.",
         "x-money": true,
         "x-trust": true,
         "x-destructive": false,
@@ -18672,7 +20487,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, players.",
+        "description": "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, players.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -19663,13 +21478,304 @@
         }
       }
     },
+    "/api/v1/commands/setKeeperView": {
+      "post": {
+        "operationId": "setKeeperView",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams and the day's numbers), never its money, polls or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only. Changes: groups.",
+        "x-money": false,
+        "x-trust": true,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "keeperView": {
+                        "type": "string",
+                        "enum": [
+                          "job",
+                          "day"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "groupId",
+                      "keeperView"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/setAttributes": {
       "post": {
         "operationId": "setAttributes",
         "tags": [
           "commands"
         ],
-        "description": "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. New ids: changeId. Changes: players, attributeChanges.",
+        "description": "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. New ids: changeId. Changes: memberships, attributeChanges.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -19717,6 +21823,11 @@
                       "attributes": {
                         "type": "object",
                         "properties": {
+                          "overall": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
                           "pace": {
                             "oneOf": [
                               {
@@ -20461,7 +22572,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Saves many members' rating attributes in one group at once, all or none, each logged as a change in one batch. Use setAttributes for a single member. Organizers only. Every member must belong to the group. New ids: batchId, entries[].changeId. Changes: players, attributeChanges.",
+        "description": "Saves many members' rating attributes in one group at once, all or none, each logged as a change in one batch. Use setAttributes for a single member. Organizers only. Every member must belong to the group. New ids: batchId, entries[].changeId. Changes: memberships, attributeChanges.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -20524,6 +22635,11 @@
                             "attributes": {
                               "type": "object",
                               "properties": {
+                                "overall": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
                                 "pace": {
                                   "oneOf": [
                                     {
@@ -21276,7 +23392,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Replaces the list of playstyles a member is known for in the group. Organizers only. Changes: players.",
+        "description": "Replaces the list of playstyles a member is known for in the group. Organizers only. Changes: memberships.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -29622,7 +31738,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, if the session is not one of the invite's group, or if it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId. Changes: players, invites, attendances.",
+        "description": "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, if the session is not one of the invite's group, or if it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId. Changes: players, memberships, invites, attendances.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -53078,6 +55194,11 @@
                       "attributes": {
                         "type": "object",
                         "properties": {
+                          "overall": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
                           "pace": {
                             "oneOf": [
                               {
@@ -56089,7 +58210,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Accepts or declines a pending application to a call. Accepting books a session place, puts the player on the team's bench, or enters their team, making them a group guest if needed. Organizers only. Refused if full, already answered, or the price changed. New ids: attendanceId, membershipId, teamId. Changes: openCalls, attendances, players, competitions, matches.",
+        "description": "Accepts or declines a pending application to a call. Accepting books a session place, puts the player on the team's bench, or enters their team, making them a group guest if needed. Organizers only. Refused if full, already answered, or the price changed. New ids: attendanceId, membershipId, teamId. Changes: openCalls, attendances, memberships, competitions, matches.",
         "x-money": true,
         "x-trust": true,
         "x-destructive": false,
@@ -56695,7 +58816,7 @@
         "tags": [
           "commands"
         ],
-        "description": "The invited player accepts or declines an invitation to a call. Accepting books the place as an accepted application would; accepting with asks at another price turns it into a pending request for the group to decide. The invited player only. New ids: attendanceId, membershipId. Changes: openCalls, attendances, players, competitions.",
+        "description": "The invited player accepts or declines an invitation to a call. Accepting books the place as an accepted application would; accepting with asks at another price turns it into a pending request for the group to decide. The invited player only. New ids: attendanceId, membershipId. Changes: openCalls, attendances, memberships, competitions.",
         "x-money": true,
         "x-trust": true,
         "x-destructive": false,
@@ -73835,7 +75956,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, bookings.",
+        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, bookings.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -74119,7 +76240,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides.",
+        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -75537,13 +77658,328 @@
         }
       }
     },
+    "/api/v1/commands/addExistingPlayer": {
+      "post": {
+        "operationId": "addExistingPlayer",
+        "tags": [
+          "commands"
+        ],
+        "description": "Gone: a guest is one group's record and is never shared. Always answers not found. To start a player from one of another group the caller also organizes, use addPlayers with from. Changes: memberships.",
+        "x-money": true,
+        "x-trust": true,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "x-undone-by": "removeMember",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "playerId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "membershipId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "admin",
+                          "member",
+                          "guest"
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$"
+                      },
+                      "billing": {
+                        "type": "string",
+                        "enum": [
+                          "monthly",
+                          "dropIn",
+                          "hired",
+                          "unset"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "groupId",
+                      "playerId",
+                      "membershipId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/inviteToGroup": {
       "post": {
         "operationId": "inviteToGroup",
         "tags": [
           "commands"
         ],
-        "description": "Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (added with addPlayers), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId. Changes: groupInvitations.",
+        "description": "Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (use addExistingPlayer), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId. Changes: groupInvitations.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -75858,7 +78294,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Only the person invited. Refused if the invitation is no longer pending. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, players, people.",
+        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Only the person invited. Refused if the invitation is no longer pending. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, players, people.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -76212,6 +78648,296 @@
                     },
                     "required": [
                       "invitationId"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/setPlayerCode": {
+      "post": {
+        "operationId": "setPlayerCode",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets the actor's own person code, which lets an organizer find and add them, or null to have none; a new code ends the old one. Only the player themself, an adult with an account. Refused if the code is taken. Changes: players, people.",
+        "x-money": false,
+        "x-trust": true,
+        "x-destructive": true,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code"
                     ]
                   }
                 },
@@ -82743,7 +85469,7 @@
         "tags": [
           "queries"
         ],
-        "description": "People not yet in a group whom one of its organizers may bring in (then inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
+        "description": "People not yet in a group whom one of its organizers may bring in (then addExistingPlayer or inviteToGroup): by a name, those who share another group with the caller; by a person's code, the one person it belongs to. Each is only what recognises them: names, photo, whether they have an account, how they were reached and the groups in common. Never a minor. Organizers of the group only; text of at least two letters, or a code.",
         "requestBody": {
           "required": true,
           "content": {
@@ -86252,7 +88978,7 @@
         "tags": [
           "queries"
         ],
-        "description": "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), and the agreed fee. Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
+        "description": "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), the agreed fee, and whether the group opens the pelada's tabs to its hired goalkeepers (`day`). Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
         "requestBody": {
           "required": true,
           "content": {
@@ -86405,6 +89131,9 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "day": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -86413,7 +89142,8 @@
                             "groupId",
                             "sessionId",
                             "fee",
-                            "organizers"
+                            "organizers",
+                            "day"
                           ],
                           "additionalProperties": false
                         }
@@ -89976,6 +92706,650 @@
           },
           "503": {
             "description": "The file store did not answer; nothing was stored"
+          }
+        }
+      }
+    },
+    "/api/v1/subjects": {
+      "post": {
+        "operationId": "readSubjects",
+        "tags": [
+          "subjects"
+        ],
+        "description": "Reads subjects (a group's core, a day, a championship, a group's history, someone's own) at one moment: each whole, or only what changed since the version the device holds when its epoch and access are the ones given. A subject the caller may not open is answered missing, as one that is not there. The rows the answers name (people, Players, photos, venues) come once, in named. A read: never retried as a write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "epoch": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "subjects": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "pattern": "^(core|day|cup|history|me):[^\\s]+$"
+                        },
+                        "since": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "access": {
+                          "type": "string",
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "key"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "subjects"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Each subject whole, since, or missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "epoch": {
+                      "type": "string"
+                    },
+                    "subjects": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "whole"
+                              },
+                              "key": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "pattern": "^(core|day|cup|history|me):[^\\s]+$"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "access": {
+                                "type": "string"
+                              },
+                              "rows": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "array",
+                                  "items": {}
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "key",
+                              "version",
+                              "access",
+                              "rows"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "since"
+                              },
+                              "key": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "pattern": "^(core|day|cup|history|me):[^\\s]+$"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "access": {
+                                "type": "string"
+                              },
+                              "changed": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "array",
+                                  "items": {}
+                                }
+                              },
+                              "gone": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "key",
+                              "version",
+                              "access",
+                              "changed",
+                              "gone"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "missing"
+                              },
+                              "key": {
+                                "type": "string",
+                                "maxLength": 200,
+                                "pattern": "^(core|day|cup|history|me):[^\\s]+$"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "key"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "named": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "epoch",
+                    "subjects",
+                    "named"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "This store does not read by subject yet"
+          }
+        }
+      }
+    },
+    "/api/v1/commands": {
+      "post": {
+        "operationId": "sendCommands",
+        "tags": [
+          "commands"
+        ],
+        "description": "The waiting commands of a device, in order, each applied or refused on its own as its own path would, each with its commandId for idempotency. An applied command answers what it wrote into each subject, cut for the caller: a device holding the subject at from applies it and is at version; an empty wrote (a repeat) means ask since. A failure of the store stops the batch: send it again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commands": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "commandId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "input": {}
+                      },
+                      "required": [
+                        "name",
+                        "commandId",
+                        "input"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "commands"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One outcome per command, in order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "outcomes": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "outcome": {
+                                "type": "string",
+                                "const": "applied"
+                              },
+                              "commandId": {
+                                "type": "string"
+                              },
+                              "wrote": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "subject": {
+                                      "type": "string",
+                                      "maxLength": 200,
+                                      "pattern": "^(core|day|cup|history|me):[^\\s]+$"
+                                    },
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "version": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "access": {
+                                      "type": "string"
+                                    },
+                                    "changed": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "array",
+                                        "items": {}
+                                      }
+                                    },
+                                    "gone": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "subject",
+                                    "from",
+                                    "version",
+                                    "access",
+                                    "changed",
+                                    "gone"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "outcome",
+                              "commandId",
+                              "wrote"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "outcome": {
+                                "type": "string",
+                                "const": "refused"
+                              },
+                              "commandId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "error": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "outcome",
+                              "commandId",
+                              "status",
+                              "error"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "outcomes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The store failed during the batch; send it again"
           }
         }
       }

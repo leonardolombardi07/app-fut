@@ -1,19 +1,28 @@
 import { type Session } from '@repo/domain'
-import { useAttendances, useStanding, useViewer } from '@/lib/data'
+import { useAttendances, useKeeperHire, useStanding, useViewer } from '@/lib/data'
 
 /**
+ * - `keeper`: the goalkeeper hired from outside, when the group opens the day
+ *   to its hired keepers (`KeeperView`): its overview, matches, teams and
+ *   numbers, as the read rules open them; never its money, polls or media.
+ * - `hired`: the goalkeeper hired from outside, when the group does not: their
+ *   job alone, on the keeper page; no other area of the day is found.
  * - `participant`: from outside the group but playing this session; never the
  *   group's ratings, attributes or history.
  * - `visitor`: the overview and a finished day's resenha.
  */
-export type SessionAccess = 'member' | 'participant' | 'visitor'
+export type SessionAccess = 'member' | 'keeper' | 'hired' | 'participant' | 'visitor'
 
 export function useSessionAccess(session: Session): SessionAccess {
   const viewer = useViewer()
-  const { standing } = useStanding(session.groupId, viewer.playerId)
+  /* The pelada's own group decides, whatever group the viewer has picked. */
+  const playerId = viewer.playerInGroup(session.groupId)
+  const { standing } = useStanding(session.groupId, playerId)
   const attendances = useAttendances(session.id)
+  const hire = useKeeperHire(session.id, standing === 'outsider')
   if (standing !== 'outsider') return 'member'
-  return attendances.some((row) => row.playerId === viewer.playerId && row.answer === 'in')
+  if (hire !== 'none') return hire === 'day' ? 'keeper' : 'hired'
+  return attendances.some((row) => row.playerId === playerId && row.answer === 'in')
     ? 'participant'
     : 'visitor'
 }

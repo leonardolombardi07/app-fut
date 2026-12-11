@@ -22,6 +22,7 @@ import {
   groupStats,
   isMinorOn,
   isPublicResource,
+  keeperViewOf,
   networkCardOf,
   ledgerAccess,
   managesVenue,
@@ -1670,6 +1671,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       sessionId: call.sessionId,
       fee: agreedPrice(call, application) ?? null,
       organizers,
+      day: keeperViewOf(ctx.db.get('groups', call.groupId) ?? {}) === 'day',
     }
   },
 

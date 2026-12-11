@@ -1,7 +1,7 @@
-import { InviteId, SessionId, UploadDeclaration } from '@repo/domain'
+import { InviteId, OpenCall, SessionId, UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { membershipsOf } from '../src/standing'
-import { harness, ids, people, type Harness, type Person } from './fixture'
+import { harness, ids, people, start, type Harness, type Person } from './fixture'
 
 /*
  * Trust, run through the real handlers: what only a provider can check is
@@ -403,6 +403,46 @@ describe('ties', () => {
     expect(world.query('groupTies', { groupId: group }, 'otherAdmin')).toMatchObject({
       body: { error: { code: 'notFound' } },
     })
+  })
+})
+
+describe('the pelada a keeper from outside was hired for', () => {
+  it('is opened to them by an organizer alone, and stays shut by default', () => {
+    const world = harness()
+    world.db.put(
+      'openCalls',
+      OpenCall.parse({
+        id: 'call-keeper',
+        groupId: group,
+        policy: { kind: 'open' },
+        status: 'filled',
+        openedAt: start,
+        spots: 1,
+        kind: 'session',
+        sessionId: ids.ahead,
+        role: 'goalkeeper',
+        pays: 5000,
+        applications: [{ playerId: people.outsider, status: 'accepted', at: start }],
+      }),
+    )
+    world.db.commit()
+    function day(): unknown {
+      return world.query('keeperJob', { callId: 'call-keeper' }, 'outsider')
+    }
+    expect(day()).toMatchObject({ body: { result: { state: 'booked', day: false } } })
+    const open = { groupId: group, keeperView: 'day' }
+    for (const as of ['member', 'guest', 'outsider', 'otherAdmin'] as const) {
+      world.refused('setKeeperView', open, as, 'forbidden')
+    }
+    world.ok('setKeeperView', open, 'admin')
+    expect(world.db.get('groups', group)?.keeperView).toBe('day')
+    expect(day()).toMatchObject({ body: { result: { state: 'booked', day: true } } })
+    /* Nobody else hired through it learns anything of the day. */
+    expect(world.query('keeperJob', { callId: 'call-keeper' }, 'member')).toMatchObject({
+      body: { result: { state: 'none' } },
+    })
+    world.ok('setKeeperView', { groupId: group, keeperView: 'job' }, 'admin')
+    expect(day()).toMatchObject({ body: { result: { state: 'booked', day: false } } })
   })
 })
 

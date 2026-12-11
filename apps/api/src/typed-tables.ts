@@ -156,6 +156,12 @@ export const tables = {
 /** Memberships taken out of a group, kept so `restoreMember` can put them back. */
 export const removedTable = 'removed_memberships'
 
+/** Each subject's version: the sequence number of the last write that moved it. */
+export const subjectHeadsTable = 'subject_heads'
+
+/** What each write did to each subject, for "since" (pruned after 30 days). */
+export const subjectChangesTable = 'subject_changes'
+
 /** Command ids applied: the key makes a second apply of one id impossible. */
 export const processedTable = 'processed_commands'
 

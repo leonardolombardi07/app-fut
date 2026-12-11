@@ -54,6 +54,19 @@ export const storeMeta = pgTable(
      * the move, going back): every instance holding another drops what it read.
      */
     typedGeneration: integer('typed_generation').notNull().default(0),
+    /*
+     * The lowest version a "since" read is answered from the subject log
+     * (docs/design/data-loading.md section 4): raised by pruning and by every
+     * change of the typed tables outside a keyed write, so a device holding
+     * less reads its subjects whole.
+     */
+    subjectsFloor: bigint('subjects_floor', { mode: 'number' }).notNull().default(0),
+    /*
+     * The last write the subject log holds. A write that finds it behind the
+     * head (one that did not log, such as the previous build's) raises the
+     * floor; a read treats it the same way.
+     */
+    subjectsSeq: bigint('subjects_seq', { mode: 'number' }).notNull().default(0),
   },
   (table) => [
     check('store_meta_id_check', sql`${table.id} = 1`),

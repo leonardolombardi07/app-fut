@@ -146,17 +146,18 @@ Corrected by stage A (section 16): the request names the epoch the device holds,
 - **One request for any number of subjects**, each read at one version inside one database snapshot. Opening the app is one request: the person's subject, their group's core and the subjects last open, each "since" what the device holds.
 - **Which rows a subject holds** is section 14's table, resource by resource.
 - **Without `since`**: every row of the subject the reader may see, and the rows it names. **With `since`**: rows changed after that version and keys removed, from a new `subject_changes` table the write transaction fills (subject, sequence, resource, key, gone), and the named rows as section 3 says.
-- **A match event knows only its match**, and the store's generated columns derive from the row itself, so every table gets stored `session_id` and `competition_id` columns where they apply, filled by the write path as `group_id` is and backfilled by the migration (matches, attendances and the rest already have them). A snapshot is then one indexed query per resource, with no joins.
+- **A match event knows only its match**, and a media note only its media item: they are read through their parent (`match_id IN (the day's matches)`), and a media item by its context on an expression index. **Corrected in stage B**: not stored `session_id` and `competition_id` columns filled by the write path, because the previous build keeps writing during a release and after a rollback and would leave them empty for good, so a row it wrote would be missing even from a whole read. A snapshot is one indexed query per resource, the parent's a subquery.
 - **A full snapshot comes back instead** when `since` is older than what `subject_changes` keeps (30 days), or when `access` differs. `access` is a short digest of what this reader may see in the subject (their role, `ties.view`, the caixa's visibility); it changes with a role or a setting, which is not a row change the "since" read would show.
 - **A version** is the latest sequence number (`store_meta.seq`, already ordered by commit) of a write that touched the subject, kept in a new `subject_heads` table by the same transaction. It is a cursor, not a projection.
+- **A write the log did not see is never answered as "nothing changed".** The log is whole up to the last write that kept it (`store_meta.subjects_seq`, moved in the statement that takes the head). Anything else that moves the head (the previous build during a release or after a rollback, the rows engine, a move) leaves it behind; the next write, and every read meanwhile, then treats everything up to the head as before the floor (`subjects_floor`), so a device holding less reads its subjects whole. A version is never reported below the floor, in a read or in `wrote`.
 - **Versions stand on one fact: writes commit in sequence order.** The store takes the number with `UPDATE store_meta SET seq = seq + 1` inside the write's transaction (`apps/api/src/store.ts`), so every write in the app waits for the one before it to commit, and a reader that has seen 1907 can never later be handed 1905. That is also a ceiling: all groups' writes run one at a time. It is measured (how long a write waits for that row, stage A) and reopened by name when the wait passes 50 ms at the 95th percentile. The replacement is then a sequence per stored scope under the scope's own lock, with a subject's version taken from it; never a plain database sequence, whose numbers commit out of order.
 - **Every answer carries the store's `epoch`** (it changes when the database is restored to another timeline). A device holding another epoch drops what it knows of versions, reads its subjects whole, and holds its outbox until then; its queued commands are then sent as usual, safe because each carries its own id.
-- **`subject_changes` is pruned** past 30 days by a daily scheduled call to the API (Vercel's scheduler until the worker exists), in batches; never inside a person's write.
+- **`subject_changes` is pruned** past 30 days by a daily scheduled call to the API, in batches, raising the floor to what it dropped; never inside a person's write. **Corrected in stage B**: the schedule is a GitHub Actions workflow beside the nightly export (`subjects-prune.yml`, calling `POST /api/admin/subjects/prune` with the admin token the release already holds), not Vercel's scheduler, which would need a secret of its own; until the worker exists.
 - `POST` because the keys and versions are a body, not an address; it is a read and is never retried as a write.
 
 ### A page of history
 
-`GET /api/v1/{resource}?subject=history:<group>&before=<cursor>&limit=50` answers `{ rows, next }`, newest first. The cursor is the row's own date (a session's start, an entry's date, a change's time) with the id as tie-break, on an indexed column added in stage B. Not the id alone: `newId` makes random ids (`apps/web/src/lib/data/clock.ts`) and the imported group's are not UUIDs at all, though architecture.md section 5 calls ids time-ordered (a follow-up of its own). Used where a screen lists raw history: past sessions, the ledger's entries, the attribute log, media, reviews (organizers). Opening a past session opens its `day:` subject, exactly as a live one.
+`GET /api/v1/{resource}?subject=history:<group>&before=<cursor>&limit=50` answers `{ rows, next }`, newest first. The cursor is the row's own date (a session's start, an entry's date, a change's time) with the id as tie-break, both compared byte by byte, on an expression index added in stage B. A page is cut as the history subject is; where the cut leaves it short it reads on, so a page is full unless the history ends, and the cursor is always a row the reader got. Not the id alone: `newId` makes random ids (`apps/web/src/lib/data/clock.ts`) and the imported group's are not UUIDs at all, though architecture.md section 5 calls ids time-ordered (a follow-up of its own). Used where a screen lists raw history: past sessions, the ledger's entries, the attribute log, media, reviews (organizers). Opening a past session opens its `day:` subject, exactly as a live one.
 
 ### A named query
 
@@ -394,12 +395,14 @@ A baseline at stage A, then at stages B (the queries), D1 (per area), D2 and E, 
 
 ## 14. Stage B's spec: every resource and its subjects
 
-Read from `apps/api/src/typed-tables.ts` and the entity schemas on 2026-12-09. "Column" is the stored column the subject is read by. "Generated" is a new column the database derives from the row, like those there today. **New** is one the row cannot say (a match event knows only its match, a media note only its media item): stage B adds it, filled by the write path as `group_id` is today and backfilled by the migration. The last column is this plan's reading of architecture.md section 10 and C20.7; `scope.ts` decides, and where they differ it wins.
+Read from `apps/api/src/typed-tables.ts` and the entity schemas on 2026-12-09, **corrected by stage B** (2026-12-11) to the shape after Person and Player and to what was built. "Column" is what the subject is read by: a stored column, an expression index on the row, or the parent's rows (a match event knows only its match, a media note only its media item). No column is added for subjects (section 4 says why). The last column is this plan's reading of architecture.md section 10 and C20.7, as `subjects.ts` in `@repo/mocks` applies it to the mock and the API alike; the contract tests in the money and trust suite hold it.
 
 | Resource | Subjects a row is in | Column | Who may not see it whole |
 |---|---|---|---|
 | groups | `core:<id>` | `group_id` | - |
-| memberships | `core:<group>`; `me:<player>` | `group_id`, `player_id` | Attributes, billing and contact by C20.7's field rules |
+| players | `core:<group>` while a member; named in that core otherwise; `me:<person>` for a linked Player | `group_id`, `personId` (expression) | A minor's date to themself only; outside their group, a Player loses the group's view of them (standing, attributes) |
+| people | `me:<id>`; named in the core of each group where they have a Player | key | The profile to group-mates only (read rule 4); a minor's date to themself only |
+| memberships (today's shape, until P3) | `core:<group>`; `me:<player>` | `group_id`, `player_id` | Attributes, billing and contact by C20.7's field rules |
 | invites | `core:<group>` | `group_id` | Organizers only |
 | groupInvitations | `core:<group>`; `me:<player>` | `group_id`, `player_id` | In the core: organizers only |
 | ties | `core:<group>` | `group_id` | Only with `ties.view` |
@@ -411,19 +414,20 @@ Read from `apps/api/src/typed-tables.ts` and the entity schemas on 2026-12-09. "
 | sessions | `day:<id>` always; `core:<group>` while `scheduled` or `live`; `history:<group>` once `finished` or `cancelled` | key, `group_id`, a generated `status` | - |
 | attendances, teams, nextMatches, tallies, polls | `day:<session>` | `session_id` | The outsider's reduced day (section 3) |
 | matches | `day:<session>` or `cup:<competition>` | `session_id`, `competition_id` | - |
-| matchEvents | its match's day or championship | **new** `session_id`, `competition_id` | - |
+| matchEvents | its match's day or championship | its match's `session_id` or `competition_id` | - |
 | teamDrafts | `day:<session>` or `cup:<competition>` | `session_id`, `competition_id` | Organizers only |
 | rulings, competitionLog, competitionPolls | `cup:<competition>` | `competition_id` | - |
 | noticesSeen | `cup:<competition>` | `competition_id`, `player_id` | The reader's own only |
-| ledger | `history:<group>` | `group_id` | By the caixa's visibility: own entries, or all |
+| ledger | `history:<group>` | `group_id` | By the caixa's visibility: own entries, the spending, or all; a reversal travels with what it reverses |
+| paymentClaims | `history:<group>` | `group_id` | Whoever records money sees all; everyone else their own |
 | attachments | `history:<group>` | `group_id` | As the ledger |
 | attributeChanges | `history:<group>` | `group_id` | As attributes in C20.7 |
 | reviews | `history:<group>` | `group_id` | Organizers only, raw; everyone else through `playerReviews` |
 | overrides | `history:<group>` | `group_id` | Organizers only |
-| media | `history:<group>`; and its day or championship | `group_id`, generated `session_id`, `competition_id` (from its `context`) | - |
-| mediaNotes | as its media item | **new** `group_id`, `session_id`, `competition_id` | - |
+| media | `history:<group>`; and its day or championship | `group_id`, its context (expression) | - |
+| mediaNotes | as its media item | `group_id`; its media item's context | - |
 | mediaFiles | as its owner: `history:<group>`, or the directory for a venue's | `group_id`, `venue_id` | - |
-| players, photos | `me:<player>` for the reader's own; otherwise only beside a subject that names them | key, `player_id` | Cut to what the reader may see of that person |
+| photos | `me:<person>` for the reader's own; otherwise beside a row that names them | `personId` (expression), `player_id` | - |
 | availabilities | `me:<player>`; also the directory's queries | `player_id` | - |
 | venues, venueChanges, venueMedia, clubs | none (directory); a venue beside a subject that names it | - | - |
 
@@ -441,10 +445,10 @@ What each kind of write moves (the store works it out from the rows written, nev
 | A venue, a club | None: a venue beside a subject is picked up at that subject's next read |
 
 - **A core's version moving makes the browser also ask its open days and championships of that group "since"**, so a renamed person or a new photo reaches an open board without that write having to find every day that names them.
-- **The rows a subject names** are found from the schemas, not from a hand-kept list: every field of a row typed `PlayerId` or `VenueId` in `@repo/domain`, read once per resource when the API starts. A new field that names a person is then carried without anyone remembering to.
+- **The rows a subject names** are found without a hand-kept list. **Corrected in stage B**: every string a row holds, at any depth, is a candidate id, and the Players and venues with those ids travel (`idsNamedBy`); ids are unique across kinds, so a stray match costs a lookup and nothing else. Walking the schemas for fields typed `PlayerId` would miss ids inside unions and records the schema types as plain strings. A row a subject of the answer already carries is not named again.
 - **What a history page is ordered by** (an indexed generated column, the id as tie-break): a session's `startsAt`; `at` for a ledger entry, an attribute change, a review and an attachment; `addedAt` for a media item, whose notes and files come with it; an override's own time, to confirm when stage B reads its schema.
 - **Sizes to check in stage B on production data**: that a core with its bookings and calls stays under 100 KB for today's group, and that no day passes 50 KB. A resource that breaks either moves to history pages, by name.
-- **The backfill** fills the new columns from each row's parent (a match event from its match, a media note from its media item) in one migration, watched alone; rows whose parent is gone are reported, not guessed.
+- **No backfill.** The migration adds the two subject tables, two `store_meta` columns and, apart and `CONCURRENTLY`, the indexes the reads use; watched alone. A row whose parent is gone is in no day or championship, in the mock and the API alike.
 - **A subject's `access` digest** is a hash of: the reader's role in the group, `ties.view`, what the caixa lets them see, whether they are an outsider playing that day, and the version of C20.7's field rules. Nothing else changes what a snapshot contains for the same rows.
 
 ## 15. Stage B's spec: the named queries

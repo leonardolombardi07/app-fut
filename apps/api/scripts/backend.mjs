@@ -35,6 +35,9 @@
  *                                                     file run again picks up where it stopped
  *   node scripts/backend.mjs import --abandon         give up an import: empty what it loaded
  *   node scripts/backend.mjs upgrades                 which row upgrades are known and pending
+ *   node scripts/backend.mjs prune                    drop the subject log past 30 days (daily, by
+ *                                                     subjects-prune.yml); a device holding less
+ *                                                     reads its subjects whole
  *   node scripts/backend.mjs replay <file> --after <seq> [--skip <seq,seq>] [--dry]
  *                                                     send again the commands of an export that
  *                                                     came after <seq>, with the ids they got then;
@@ -128,7 +131,7 @@ function stop(message) {
 
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | page | setup | person <first> [last] | people | link <playerId> | seed
-  export [--out <file>] | import <file> | upgrades | epoch | store | verify | move [--back]
+  export [--out <file>] | import <file> | upgrades | prune | epoch | store | verify | move [--back]
   files copy|prune [--apply]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   simulated [--file <export>] | reverse-pix <entryId> --as <playerId> [--apply]
@@ -773,6 +776,11 @@ if (action === 'health') {
   console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
   for (const name of pending) console.log(`pending  ${name}`)
   if (pending.length > 0) console.log('Run them with: node scripts/migrate.mjs upgrade')
+} else if (action === 'prune') {
+  const pruned = await call('POST', 'subjects/prune')
+  console.log(
+    `${String(pruned.removed)} log rows dropped; "since" reaches back to ${String(pruned.floor)}.`,
+  )
 } else if (action === 'epoch') {
   const changed = await call('POST', 'epoch')
   console.log(`New epoch ${changed.epoch} at seq ${String(changed.seq)}.`)

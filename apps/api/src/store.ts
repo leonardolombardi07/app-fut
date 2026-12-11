@@ -17,6 +17,7 @@ import {
   type MockBackend,
   type OpenAreas,
   type StoredFile,
+  type WroteUncut,
 } from '@repo/mocks'
 import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
@@ -119,13 +120,19 @@ const cache = {
  * duration. Learned one release; the next raises `writes` to 8, stops writing
  * `endsAt`, `startedAt` and `endedAt`, and ships the row upgrade
  * `20261211_session_duration` that folds them into the pair.
+ *
+ * Shape 9: the stored overall, `Attributes.overall` (C25.3, "One scale" in
+ * docs/architecture.md), wherever attributes are kept: a Player's, a
+ * membership's, an attribute change's snapshots. Learned one release; the
+ * next raises `writes` to 9 and ships the row upgrade that stores each
+ * player's computed overall at their position, so nothing visibly changes.
  */
-export const rowShape = { reads: 8, writes: 8 } as const
+export const rowShape = { reads: 9, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
   constructor(
-    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp',
+    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp' | 'notTyped',
     message: string,
   ) {
     super(message)
@@ -590,6 +597,13 @@ export type Written = {
   effect: Effect | undefined
   /** How far the store had got when this ran. */
   head: number
+  /**
+   * What it wrote into each subject, as a command's answer carries it
+   * (docs/design/data-loading.md section 6). Empty when nothing was written
+   * (a repeated command id: the device asks "since"), and from the rows
+   * engine, which keeps no subjects.
+   */
+  wrote: WroteUncut[]
 }
 
 /**
@@ -620,6 +634,7 @@ async function rowsWrite(
     repeated: false,
     effect: undefined,
     head: 0,
+    wrote: [],
   }
   const response = await exclusive(() =>
     database().transaction(async (tx) => {
@@ -876,6 +891,8 @@ export async function execute(
   channel: Channel,
   /** For a confirmed command: the digest of the effect that was confirmed. */
   confirmed?: { effect: string },
+  /** Told what the command wrote into each subject, once it is stored (a batch's answer). */
+  onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
   const written = await write(
     origin,
@@ -885,6 +902,7 @@ export async function execute(
     },
     (backend) => backend.execute(name, body, actor),
   )
+  onWrote?.(written.wrote)
   return written.response
 }
 

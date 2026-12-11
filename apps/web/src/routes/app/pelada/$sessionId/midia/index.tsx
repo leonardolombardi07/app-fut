@@ -26,7 +26,12 @@ function MediaScreen() {
 
 function Guarded({ session }: { session: Session }) {
   const access = useSessionAccess(session)
-  return access === 'visitor' ? <NotFound /> : <Media session={session} />
+  /* A pelada's media is its group's and its players' (a hired keeper's day opens no media). */
+  return access === 'visitor' || access === 'keeper' || access === 'hired' ? (
+    <NotFound />
+  ) : (
+    <Media session={session} />
+  )
 }
 
 function Media({ session }: { session: Session }) {

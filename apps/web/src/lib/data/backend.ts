@@ -113,6 +113,8 @@ async function startMockServer(): Promise<void> {
       indexedDbFiles(),
       (id) => mocks.seedPhotoPath(id) ?? mocks.seedMediaPath(id),
     ),
+    /* Subjects and versions as the API keeps them; each tab is its own epoch, so a reload reads whole. */
+    subjectLog: mocks.createSubjectLog(newId()),
   })
   const worker = setupWorker(
     ...mocks.createHttpHandlers(backend, {

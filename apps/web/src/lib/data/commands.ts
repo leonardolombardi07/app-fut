@@ -44,6 +44,7 @@ import {
   type Billing,
   type CountryCode,
   type EntryRule,
+  type KeeperView,
   type Foot,
   type RotationRules,
   type GroupColour,
@@ -253,6 +254,16 @@ export async function setPlayerPhoto(input: {
 
 export function setEntryPolicy(input: { groupId: string; policy: EntryRule }): Promise<boolean> {
   return send('setEntryPolicy', { groupId: GroupId.parse(input.groupId), policy: input.policy })
+}
+
+export function setKeeperView(input: {
+  groupId: string
+  keeperView: KeeperView
+}): Promise<boolean> {
+  return send('setKeeperView', {
+    groupId: GroupId.parse(input.groupId),
+    keeperView: input.keeperView,
+  })
 }
 
 /**
