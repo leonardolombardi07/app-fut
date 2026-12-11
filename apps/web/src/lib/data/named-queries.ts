@@ -202,18 +202,18 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
-  if (query.data === undefined && query.isPending) {
-    const id = JSON.stringify(queryKey)
-    let first = firstAnswers.get(id)
-    if (first === undefined) {
-      first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
-        () => undefined,
-        () => undefined,
-      )
-      firstAnswers.set(id, first)
-    }
-    use(first)
+  const id = JSON.stringify(queryKey)
+  let first = firstAnswers.get(id)
+  if (first === undefined && query.data === undefined && query.isPending) {
+    first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
+      () => undefined,
+      () => undefined,
+    )
+    firstAnswers.set(id, first)
   }
+  /* Once a key has waited, every render of it reads the same promise: React wants the render that
+     suspended on it to call `use` again when it resumes, and a settled promise no longer suspends. */
+  if (first !== undefined) use(first)
   return query.data
 }
 
