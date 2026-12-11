@@ -1,4 +1,5 @@
 import {
+  groupFormOf,
   agreedPrice,
   balances,
   contactLookups,
@@ -857,6 +858,83 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               assists: stats?.assists ?? 0,
               days: stats?.days ?? 0,
             },
+          },
+        ]
+      }),
+    }
+  },
+
+  groupForm(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const form = groupFormOf(group.id, {
+      sessions: ctx.rows('sessions'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      tallies: ctx.rows('tallies'),
+      attendances: ctx.rows('attendances'),
+      members: ctx.rows('memberships').filter((row) => row.groupId === group.id),
+      players: ctx.rows('players'),
+      reviews: ctx.rows('reviews'),
+      attributeChanges: ctx.rows('attributeChanges'),
+    })
+    return {
+      groupId: group.id,
+      players: form.map((entry) => ({
+        playerId: entry.playerId,
+        ...(entry.record === undefined
+          ? {}
+          : { record: { ...entry.record, sessionIds: [...entry.record.sessionIds].sort() } }),
+        ...(entry.peer === null ? {} : { peer: entry.peer }),
+        ...(entry.reliability === null ? {} : { reliability: entry.reliability }),
+        ...(entry.overallChange === null ? {} : { overallChange: entry.overallChange }),
+        ...(entry.attributeDiff === null
+          ? {}
+          : {
+              attributeDiff: [...entry.attributeDiff]
+                .map(([key, diff]) => ({ key, ...diff }))
+                .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+            }),
+      })),
+    }
+  },
+
+  myGroups(ctx) {
+    signedIn(ctx)
+    const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+    const mine = ctx
+      .rows('memberships')
+      .filter((row) => names(ctx, row.playerId) && groups.has(row.groupId))
+      .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.groupId.localeCompare(b.groupId))
+    const seen = new Set<string>()
+    return {
+      groups: mine.flatMap((membership) => {
+        const group = groups.get(membership.groupId)
+        if (group === undefined || seen.has(group.id)) return []
+        seen.add(group.id)
+        const open = ctx
+          .rows('sessions')
+          .flatMap((session) =>
+            session.groupId === group.id &&
+            (session.status === 'scheduled' || session.status === 'live')
+              ? [{ sessionId: session.id, startsAt: session.startsAt, status: session.status }]
+              : [],
+          )
+          .sort(
+            (a, b) =>
+              a.startsAt.localeCompare(b.startsAt) || a.sessionId.localeCompare(b.sessionId),
+          )
+        const ledger = ctx.rows('ledger').filter((entry) => entry.groupId === group.id)
+        return [
+          {
+            groupId: group.id,
+            name: group.name,
+            ...(group.shortName === undefined ? {} : { shortName: group.shortName }),
+            ...(group.icon === undefined ? {} : { icon: group.icon }),
+            ...(group.avatar === undefined ? {} : { avatar: group.avatar }),
+            ...(group.colour === undefined ? {} : { colour: group.colour }),
+            role: membership.role,
+            open,
+            myBalance: balances(ledger).get(membership.playerId) ?? 0,
           },
         ]
       }),

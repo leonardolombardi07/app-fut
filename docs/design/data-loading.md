@@ -368,15 +368,17 @@ A baseline at stage A, then at stages B (the queries), D1 (per area), D2 and E, 
 
 | Measure | Today | Target |
 |---|---|---|
-| Requests and bytes to the first screen, signed in, on a phone | Not measured (39 lists, about 224 KB raw) | One subjects request |
+| Requests and bytes to the first screen, signed in, on a phone | Data: 40 lists, 458 KB raw at today's size, 582 KB at ten times; subjects: one request, 161 KB. The scripts' bytes are owed (a production build) | One subjects request |
 | Time to the first screen, first visit and returning | Not measured | Returning: from the device, no skeleton |
-| Opening a day: first time, and again | In memory after the full load | One request, prefetched; again: instant |
+| Opening a day: first time, and again | In memory after the full load. Every list on a fresh instance: 3.2 s (4.2 s at 20 ms); 10.5 s at ten times (14.4 s at 20 ms); warm, 0.2 to 0.9 s. Subjects, all five opened together: on a fresh instance 0.4 s (0.5 s at 20 ms), 0.6 s at ten times; warm 0.11 to 0.14 s (0.28 to 0.34 s at 20 ms); "since" with nothing new 80 to 100 ms (240 to 270 ms at 20 ms), 1 KB | One request, prefetched; again: instant |
 | A goal reaching another phone | Up to the poll's 1.5 s plus a whole list | Under 1 s with the vendor |
 | Polls and database-awake hours a day | 2,400 polls per tab-hour; 7.9 h awake of 38.6 | The database sleeps when nobody plays |
-| A named query, cold, remembered and unchanged | Not measured | Cold under 300 ms; remembered under 50 ms; unchanged: a `304` |
-| How long a write waits for its sequence number | Not measured | Under 50 ms at the 95th percentile, or the rule in section 4 is reopened |
+| A named query, cold, remembered and unchanged | `groupMoney` on a fresh instance 1.9 s (it loads every row first), 3.6 s at ten times and 20 ms; asked again 45 to 65 ms (130 to 170 ms at 20 ms); no `304` yet | Cold under 300 ms; remembered under 50 ms; unchanged: a `304` |
+| How long a write waits for its sequence number | One writer: 7 ms. What holds the head for the others: 3 statements and the commit after it, as many as before stage B | Under 50 ms at the 95th percentile, or the rule in section 4 is reopened |
 | In production, through `/api/v1/telemetry`, from D2 | Nothing | Counted: unsent commands and their age, commands refused on replay, whole re-reads forced (and why), time from a write to its signal arriving, devices running from memory |
-| API cold start and memory per instance | Every row; about 3 s from a laptop to Neon for the seed (docs/backend.md), not measured in production | No load for reads; per group for writes after stage F |
+| API cold start and memory per instance | Every row: heap +32 MB, 353 MB resident at today's size; +104 MB, 459 MB at ten times. A subjects read alone: heap +30 to 37 MB, about 305 MB resident. Production not measured | No load for reads; per group for writes after stage F |
+
+**How the API's numbers were taken (2026-12-11, stage B).** The API in one process on a PGlite copy of the seed, at today's size and ten times it, with a pool of five and a modelled round trip of 5 ms per statement (and 20 ms, in brackets). Production runs in São Paulo next to the database, so 5 ms is on the safe side. Each statement costs a round trip, so a read is as fast as it has few of them: subjects take about ten whatever they ask, and three run before any read (the session, its user, the rate limit). Not measured here: the phone's side (scripts, the first screen, a goal on another phone, over 4G), polls and the database's awake hours (production's own figures above), and writes waiting on each other: the model reproduces no row locks, so a busy head is counted in statements, not in time.
 
 ## 13. What this plan reopened or changed, by name
 
@@ -457,18 +459,18 @@ What each kind of write moves (the store works it out from the rows written, nev
 
 The registry stays `packages/domain/src/queries.ts`, answered by `packages/mocks/src/queries.ts` in both the mock and the API. It has 20 queries today, written for agents and public pages (names as text, ids as plain strings). The screens' queries below are added beside them, marked `forScreens`: ids are branded, people are ids (their names and faces come from the core's rows, so an answer never repeats them), maps are arrays of entries, and money is integer centavos. Three that the first write of this plan called new already exist and are reused: `groupMoney`, `networkCards`, `sessionAt`.
 
-Every answer travels with an `ETag` made of the versions of **every subject the query reads** and the reader's `access`; the remembered reduction is keyed the same way. The history version alone is not enough: a finished championship game moves only its championship, and an edited tie only the core.
+Every answer travels with an `ETag` made of the versions of **every subject the query reads**, the reader's `access` to each, who the reader is (an answer may hold their own balance), the store's epoch and the query's revision (raised when how it is computed changes); the remembered reduction is keyed the same way. The history version alone is not enough: a finished championship game moves only its championship, and an edited tie only the core. A query names its subjects in the registry (`reads`), and whether it counts the history's finished days (`days`), whose rows stay in each day but whose corrections move the history too; the API answers it from those subjects' rows alone, read in one snapshot, and decides a `304` from the versions and the reader before any row is read. The contract tests hold that this answer is the one the whole store gives.
 
 | Query | Subjects read (their versions make the `ETag`) |
 |---|---|
-| `groupForm` | the history, the core |
+| `groupForm` (done) | the history and the games, tallies and presence of its finished days, the core |
 | `groupStats`, `career` | the history, and each championship whose games fall in the input |
 | `groupBonds` | the history, the core (ties, vouches, invitations) |
 | `groupFacts` | the history, the core, the group's championships |
-| `groupMoney` | the history |
+| `groupMoney` (done) | the history, the core (the names) |
 | `playerReviews`, `reviewOptions` | the history, the core |
 | `trustProfile` | the history, the core (vouches) |
-| `myGroups` | the reader's `me`, and the core and history of each of their groups |
+| `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
 | `seriesTable` | the core, and each championship of the league |
 | `addressFree`, `networkCards` | no `ETag`: never remembered |
 
@@ -489,7 +491,7 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 | `networkCards` (exists) | `playerIds` | As today | `networkCardOf` | As today |
 | `career` | `playerId` (default: the reader), the same period fields as `groupStats`, an optional `groupId` | What `useCareer` returns today: the person's days and championships played, their numbers, per group and in all | The projection in `use-career.ts`, moved into `@repo/domain` | The reader's own, whole; another person's: only what happened in groups both are in |
 | `addressFree` | `address`, the `owner` id it may already belong to | `free`: yes or no | A lookup on the `slug` columns | Signed in |
-| `myGroups` | none | Per group of the reader: `groupId`, name, picture, role, the next session (id, start, status) or none, `myBalance` | Memberships, groups, the next scheduled or live session | The reader's own |
+| `myGroups` | none | Per group of the reader: `groupId`, name and face, role, `open` (every session still to play or being played: id, start, status), `myBalance`. The device picks the next one by its clock (a day stays next a while after kick-off), so the answer never goes stale while nothing moves | Memberships, groups, the next scheduled or live session | The reader's own |
 | `seriesTable` | `seriesId` | The league's seasons, each with its table and champion | The table functions the `ligas/$seriesId` screen calls today | Any member of the league's group |
 
 - **The peer part of a rating counts only from three reviewers, for everyone** (`minReviewersShown`), organizers included. Today `computeRating` counts it from the first review; served that way, anyone who knows a player's overall and results could work a lone review's score back out of the rating, and serving it to organizers only would give one player two ratings. `RatingInput.peerScores` becomes `peer: { mean, count } | null`; the weight still comes from the count and the value from the trimmed mean, so from three reviewers on the rating is the number it is today. Production has no reviews yet, so no rating moves.
@@ -505,7 +507,7 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 
 Run on branch `claude/w22-client-proof-8cb659`, throwaway, never merged: a `/dev/proof` route on the prototype build, in the desktop app's browser pane, against `@repo/mocks`. The "API" was a SharedWorker running the mock's own command handlers and seed, with section 4's subjects, versions, "since" and `wrote` added on top and its state kept in IndexedDB, so two tabs shared one server as two devices would and it outlived every tab closing. Latency 1.5 s per request unless said. Packages: `@tanstack/db` and `@tanstack/react-db` 1.0.0-rc.1.8 (one copy installed), `@tanstack/browser-db-sqlite-persistence` 1.0.0-rc.1.8 with `@journeyapps/wa-sqlite` 1.7.2, `@tanstack/offline-transactions` 1.2.1. Their own docs were read from the installed packages (`skills/`, READMEs).
 
-**Not done: section 12's baseline measurements.** They need a production build in CI or on a preview, and this run pushed nothing. They are still owed before stage B ends.
+**Section 12's baseline:** the API's side was taken in stage B (2026-12-11, section 12). The phone's side needs a production build in CI or on a preview and is still owed.
 
 ### What was run, and what happened
 

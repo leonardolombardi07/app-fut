@@ -29,8 +29,13 @@ export type Rating = {
 export type RatingInput = {
   /** The overall of the attributes the organizers set. */
   overall: SkillScore | null
-  /** The main score of each reviewer's latest review (`peerScoresOf`), 0 to 100. */
-  peerScores: readonly number[]
+  /**
+   * What the reviewers say (`peerOf`): the trimmed mean of each reviewer's
+   * latest main score, 0 to 100, and how many they are. `null` under
+   * `minReviewersShown` reviewers, for everyone: a lone review folded into a
+   * rating anyone sees could be worked back out of it.
+   */
+  peer: { mean: number; count: number } | null
   results: { won: number; drawn: number; lost: number }
 }
 
@@ -53,9 +58,8 @@ export function trimmedMean(values: readonly number[]): number | null {
 
 export function computeRating(input: RatingInput): Rating {
   const games = input.results.won + input.results.drawn + input.results.lost
-  const peers = input.peerScores
-  const peerMean = trimmedMean(peers)
-  const peerValue = peerMean === null ? null : skillScore(peerMean)
+  const peers = input.peer?.count ?? 0
+  const peerValue = input.peer === null ? null : skillScore(input.peer.mean)
   const base = input.overall ?? neutralScore
   /*
    * Results say better or worse than expected, not how good: winning half the
@@ -66,7 +70,7 @@ export function computeRating(input: RatingInput): Rating {
       ? skillScore(base + ((input.results.won + input.results.drawn / 2) / games - 0.5) * formRange)
       : null
 
-  const peerWeight = (maxPeerWeight * peers.length) / (peers.length + peerHalfLife)
+  const peerWeight = (maxPeerWeight * peers) / (peers + peerHalfLife)
   const resultsWeight = (maxResultsWeight * games) / (games + resultsHalfLife)
   const adminWeight = 1 - peerWeight - resultsWeight
 
@@ -75,7 +79,7 @@ export function computeRating(input: RatingInput): Rating {
 
   return {
     value: skillScore(value),
-    provisional: input.overall === null && games === 0 && peers.length === 0,
+    provisional: input.overall === null && games === 0 && peers === 0,
     parts: [
       { source: 'admin', value: input.overall, weight: adminWeight },
       { source: 'peer', value: peerValue, weight: peerWeight },

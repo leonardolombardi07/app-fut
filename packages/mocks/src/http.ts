@@ -103,8 +103,16 @@ export function createHttpHandlers(
       }
       const input =
         typeof body === 'object' && body !== null && 'input' in body ? body.input : undefined
-      const answered = backend.query(String(params.name), input, request.headers.get(actorHeader))
-      return HttpResponse.json(answered.body, { status: answered.status })
+      const answered = await backend.taggedQuery(
+        String(params.name),
+        input,
+        request.headers.get(actorHeader),
+        request.headers.get('if-none-match'),
+      )
+      const headers: Record<string, string> =
+        answered.etag === undefined ? {} : { etag: answered.etag }
+      if (answered.status === 304) return new HttpResponse(null, { status: 304, headers })
+      return HttpResponse.json(answered.body, { status: answered.status, headers })
     }),
     http.put('*/api/v1/files/:id', async ({ params, request }) => {
       const name = request.headers.get(fileNameHeader)

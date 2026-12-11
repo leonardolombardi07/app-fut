@@ -942,13 +942,19 @@ function subjectPlanOf(
  * after it took the head, so versions commit in order. Answers what each
  * subject's version was before, for `wrote`.
  */
-async function recordSubjects(
+/**
+ * The write's change-feed entry and its subject log, in one statement: both
+ * come after the head, which every write in the store waits behind until the
+ * commit, so each statement here is a round trip added to that wait.
+ * Answers each moved subject's version before this write.
+ */
+async function recordChanges(
   tx: Queryable,
   seq: number,
+  change: { origin: string | null; resources: string; keys: string; audience: string },
   plan: SubjectPlan,
 ): Promise<Map<string, number>> {
   const before = new Map<string, number>()
-  if (plan.moved.length === 0 && plan.directory.length === 0) return before
   const log = [
     ...plan.entries.map((entry) => ({
       s: entry.subject,
@@ -964,7 +970,10 @@ async function recordSubjects(
     })),
   ]
   const old = await tx.query(
-    `WITH old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
+    `WITH changes AS (
+            INSERT INTO store_changes (seq, origin, resources, keys, scopes)
+            VALUES ($2::bigint, $4, $5, $6, $7::text[])),
+          old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
           heads AS (
             INSERT INTO ${subjectHeadsTable} (subject, version) SELECT unnest($1::text[]), $2::bigint
             ON CONFLICT (subject) DO UPDATE SET version = EXCLUDED.version),
@@ -973,7 +982,15 @@ async function recordSubjects(
             SELECT x.s, $2::bigint, x.r, x.k, x.g
             FROM json_to_recordset(($3::text)::json) AS x(s text, r text, k text, g boolean))
      SELECT subject, version FROM old`,
-    [pgArray(plan.moved), seq, JSON.stringify(log)],
+    [
+      pgArray(plan.moved),
+      seq,
+      JSON.stringify(log),
+      change.origin,
+      change.resources,
+      change.keys,
+      change.audience,
+    ],
   )
   for (const row of old) before.set(text(row, 'subject'), whole(row, 'version'))
   return before
@@ -1344,18 +1361,17 @@ export async function typedWrite(
            DO UPDATE SET data = EXCLUDED.data, gone = EXCLUDED.gone, seq = EXCLUDED.seq`,
           [JSON.stringify(plan.mirror), seq],
         )
-        await tx.query(
-          `INSERT INTO store_changes (seq, origin, resources, keys, scopes)
-           VALUES ($1::bigint, $2, $3, $4, $5::text[])`,
-          [
-            seq,
+        const heads = await recordChanges(
+          tx,
+          seq,
+          {
             origin,
-            JSON.stringify([...changed]),
-            JSON.stringify(plan.keys),
-            pgArray(plan.audience),
-          ],
+            resources: JSON.stringify([...changed]),
+            keys: JSON.stringify(plan.keys),
+            audience: pgArray(plan.audience),
+          },
+          plan.subjects,
         )
-        const heads = await recordSubjects(tx, seq, plan.subjects)
         /* A subject's version is never below the floor: as a read reports it. */
         const floor = whole(moved, 'subjects_floor')
         const from = new Map(
