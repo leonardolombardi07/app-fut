@@ -31,7 +31,7 @@ import {
 } from '@repo/mocks'
 import { note } from './context'
 import { StoreUnavailable } from './store'
-import { database, text, whole, type Queryable } from './sql'
+import { database, text, whole, type Param, type Queryable } from './sql'
 import { directorySubject } from './typed-store'
 import { tables } from './typed-tables'
 
@@ -61,7 +61,7 @@ function table(resource: ResourceName): string {
  * through the entry it takes back. The paths are the domain's constants,
  * never the request's text.
  */
-function filterSql(resource: HistoryResource, filter: HistoryFilter, params: unknown[]): string {
+function filterSql(resource: HistoryResource, filter: HistoryFilter, params: Param[]): string {
   const paths = historyFilterPaths[resource] ?? {}
   const keys: string[] = []
   for (const key of historyFilterKeys) {
@@ -273,7 +273,7 @@ function sqlSource(
     async history(resource, group, before, limit, filter) {
       /* Byte order, as the mock compares: the index is built on the same expression. */
       const at = `COALESCE(body #>> '{${historyOrder[resource]}}', '') COLLATE "C"`
-      const params: unknown[] = before === undefined ? [group] : [group, before.at, before.key]
+      const params: Param[] = before === undefined ? [group] : [group, before.at, before.key]
       const narrowed = filterSql(resource, filter, params)
       const found = await tx.query(
         `SELECT body FROM ${table(resource)}

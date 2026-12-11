@@ -4685,6 +4685,15 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the attributeChanges about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -9316,6 +9325,33 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -9761,6 +9797,33 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -10490,6 +10553,33 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the media about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the media about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the media about this match (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -15764,6 +15854,51 @@
               "minimum": 1,
               "maximum": 50
             }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reviewer",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this reviewer (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this match (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "competition",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the reviews about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -15908,6 +16043,24 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50
+            }
+          },
+          {
+            "name": "player",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the overrides about this player (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the overrides about this session (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
             }
           }
         ]
