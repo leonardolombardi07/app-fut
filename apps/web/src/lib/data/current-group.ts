@@ -26,6 +26,11 @@ export function setCurrentGroup(groupId: string): void {
   window.dispatchEvent(new Event(changeEvent))
 }
 
+/** The group picked, for code outside React. It may no longer be one of the viewer's. */
+export function pickedGroupId(): string | null {
+  return read()
+}
+
 /** It may no longer be one of the viewer's. */
 export function usePickedGroupId(): string | null {
   return useSyncExternalStore(subscribe, read, () => null)

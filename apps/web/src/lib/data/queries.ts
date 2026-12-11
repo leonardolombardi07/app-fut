@@ -13,7 +13,8 @@ import {
   type MatchId,
   type Play,
   type Player,
-  type PlayerId,
+  PersonId,
+  PlayerId,
   type RotationRules,
   type Session,
   type SessionId,
@@ -36,14 +37,31 @@ export function usePlayers(): Map<PlayerId, Player> {
   return useMemo(() => new Map(data.map((player) => [player.id, player])), [data])
 }
 
-export function usePlayer(playerId: PlayerId) {
-  useReady('players')
-  return useLiveQuery((q) =>
+/**
+ * A player by id; for an account's own id with no Player of that id (someone
+ * who signed up after Person and Player, in no group yet), their Person, read
+ * as their profile.
+ */
+export function usePlayer(playerId: PlayerId): Player | undefined {
+  useReady('players', 'people')
+  const personId = PersonId.parse(playerId)
+  const player = useLiveQuery((q) =>
     q
       .from({ row: collections().players })
       .where(({ row }) => eq(row.id, playerId))
       .findOne(),
   ).data
+  const person = useLiveQuery((q) =>
+    q
+      .from({ row: collections().people })
+      .where(({ row }) => eq(row.id, personId))
+      .findOne(),
+  ).data
+  return useMemo(() => {
+    if (player !== undefined || person === undefined) return player
+    const { identityVerified, ...rest } = person
+    return { ...rest, id: playerId, account: { kind: 'claimed', identityVerified } }
+  }, [player, person, playerId])
 }
 
 export function useVenues() {
@@ -115,11 +133,36 @@ export function useMemberships(groupId: GroupId) {
   ).data
 }
 
-/** Every membership of one player, across groups. */
+/**
+ * Every Player of the person a Player or an account is: the id itself, its
+ * Person's, and each Player linked to that Person (one per group, P2).
+ */
+function useSamePerson(playerId: PlayerId): PlayerId[] {
+  useReady('players')
+  const self = useLiveQuery((q) =>
+    q
+      .from({ row: collections().players })
+      .where(({ row }) => eq(row.id, playerId))
+      .findOne(),
+  ).data
+  const personId = self?.personId ?? playerId
+  const { data: linked } = useLiveQuery((q) =>
+    q.from({ row: collections().players }).where(({ row }) => eq(row.personId, personId)),
+  )
+  return useMemo(
+    () => [
+      ...new Set<PlayerId>([playerId, PlayerId.parse(personId), ...linked.map((row) => row.id)]),
+    ],
+    [playerId, personId, linked],
+  )
+}
+
+/** Every membership of one person, across groups: through each of their Players. */
 export function useMembershipsOf(playerId: PlayerId) {
   useReady('memberships')
+  const ids = useSamePerson(playerId)
   return useLiveQuery((q) =>
-    q.from({ row: collections().memberships }).where(({ row }) => eq(row.playerId, playerId)),
+    q.from({ row: collections().memberships }).where(({ row }) => inArray(row.playerId, ids)),
   ).data
 }
 
@@ -181,8 +224,9 @@ export function useAttendancesOfSessions(sessionIds: SessionId[]) {
 /** One person's answers everywhere: the peladas they were on the list of, in any group. */
 export function useAttendancesOf(playerId: PlayerId) {
   useReady('attendances')
+  const ids = useSamePerson(playerId)
   return useLiveQuery((q) =>
-    q.from({ row: collections().attendances }).where(({ row }) => eq(row.playerId, playerId)),
+    q.from({ row: collections().attendances }).where(({ row }) => inArray(row.playerId, ids)),
   ).data
 }
 

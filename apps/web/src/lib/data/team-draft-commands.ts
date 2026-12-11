@@ -15,7 +15,7 @@ import {
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
-import { currentPlayerId } from './persona'
+import { currentPlayerIdIn } from './persona'
 import { reportStale, sendOptimistic } from './send'
 import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
@@ -53,7 +53,7 @@ export function createTeamDraft(input: {
         [],
         input.teams.map((team) => ({ teamId: team.id, before: null, after: boardTeam(team) })),
       ) ?? [],
-    createdBy: currentPlayerId(),
+    createdBy: currentPlayerIdIn(),
     createdAt: now(),
   }
   const body = {

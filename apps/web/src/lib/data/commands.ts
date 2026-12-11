@@ -75,7 +75,7 @@ import { newId, now } from './clock'
 import { collections } from './collections'
 import { stamp } from './match-log'
 import { uploadPhoto } from './photos'
-import { currentPlayerId } from './persona'
+import { currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
 import { reportStale, send, sendOptimistic } from './send'
 
@@ -253,7 +253,7 @@ export function setAttributes(input: {
       playerId: row.playerId,
       before: row.attributes,
       after: attributes,
-      by: currentPlayerId(),
+      by: currentPlayerIdIn(row.groupId),
       at: now(),
     })
     return Promise.all([

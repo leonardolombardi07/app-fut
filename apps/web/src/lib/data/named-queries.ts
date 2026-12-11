@@ -37,8 +37,8 @@ const namedQueryClient = new QueryClient({
 
 /** The lists each named query the screens ask is answered from, on the server. */
 const answeredFrom = {
-  findPeople: ['players', 'memberships'],
-  networkCards: ['players', 'attendances', 'sessions', 'vouches'],
+  findPeople: ['players', 'memberships', 'people'],
+  networkCards: ['players', 'attendances', 'sessions', 'vouches', 'people'],
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   /*
@@ -46,7 +46,7 @@ const answeredFrom = {
    * and a goal logged anywhere would ask it again. A removal is told to the
    * person removed (`memberships`).
    */
-  careerOutside: ['memberships', 'groups'],
+  careerOutside: ['memberships', 'groups', 'players', 'people'],
   discoverFeed: [
     'openCalls',
     'sessions',
@@ -55,10 +55,12 @@ const answeredFrom = {
     'memberships',
     'groups',
     'venues',
+    'players',
+    'people',
   ],
-  invite: ['invites', 'groups', 'sessions', 'attendances', 'players'],
-  keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances'],
-  myCalls: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'groups'],
+  invite: ['invites', 'groups', 'sessions', 'attendances', 'players', 'people'],
+  keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'people'],
+  myCalls: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'groups', 'people'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -67,6 +69,8 @@ const answeredFrom = {
     'bookings',
     'memberships',
     'clubs',
+    'players',
+    'people',
   ],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
