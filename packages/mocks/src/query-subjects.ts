@@ -1,4 +1,5 @@
 import {
+  groupOfCupsHead,
   queries,
   rowKey,
   subjectOf,
@@ -102,7 +103,10 @@ async function tagOf(
   input: unknown,
   keys: readonly SubjectKey[],
 ): Promise<QueryTag | undefined> {
-  const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, keys)])
+  /* A `cups:` head is a version alone: who may ask is decided by the subjects read beside it. */
+  const subjects = keys.filter((key) => groupOfCupsHead(key) === undefined)
+  if (subjects.length === 0) return undefined
+  const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, subjects)])
   const access: string[] = []
   for (const open of opened) {
     if (open === undefined) return undefined
@@ -192,6 +196,11 @@ async function sliceOf(
     for (const ref of refs) {
       if (ref.kind === 'history') merge(rows, await source.historyDays(ref.id))
     }
+  }
+  /* A group's championship games, counted by a query that reads its `cups:` head. */
+  for (const key of keys) {
+    const group = groupOfCupsHead(key)
+    if (group !== undefined) merge(rows, await source.cupGames(group))
   }
   /* A row held by two subjects counts once. */
   for (const [resource, list] of rows) {

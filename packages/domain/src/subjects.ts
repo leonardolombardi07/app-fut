@@ -126,6 +126,32 @@ export const historyDayContent = [
   'tallies',
 ] as const satisfies readonly ResourceName[]
 
+/**
+ * `cups:<group>`: a version, not a subject. It rises with every write to the
+ * games of the championships a group hosts, so a query that counts them
+ * (`groupStats`, `reviewOptions`) tags their state without a subject of its
+ * own. Nobody subscribes to it, opens it or is told of it: `subjectOf` does
+ * not know it, so a subject read, a signal and `wrote` pass it by. A query
+ * that reads it reads the group's `core` too, which decides who may ask.
+ */
+export function cupsHead(groupId: string): SubjectKey {
+  return `cups:${groupId}`
+}
+
+/** The group a `cups:` head counts, or undefined for any other key. */
+export function groupOfCupsHead(key: string): string | undefined {
+  return key.startsWith('cups:') && key.length > 'cups:'.length
+    ? key.slice('cups:'.length)
+    : undefined
+}
+
+/** What a group's championships hold that the projections over `cups:<group>` read. */
+export const cupGameContent = [
+  'competitions',
+  'matches',
+  'matchEvents',
+] as const satisfies readonly ResourceName[]
+
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
   return row.status === 'scheduled' || row.status === 'live'
@@ -152,6 +178,14 @@ function only(...keys: SubjectKey[]): SubjectPlacement {
  * in the day, and once the day is over its write moves the group's history
  * too (section 14, "a day corrected after finishing").
  */
+/** A game of a championship: in the cup, and a write to it moves the hosting group's `cups:` head. */
+function ofCup(lookup: SubjectLookup, competitionId: string): SubjectPlacement {
+  const placed = only(subjectKey('cup', competitionId))
+  const groupId = lookup.get('competitions', competitionId)?.groupId
+  if (groupId !== undefined) placed.moves.push(cupsHead(groupId))
+  return placed
+}
+
 function ofDay(lookup: SubjectLookup, sessionId: string, keys: SubjectKey[]): SubjectPlacement {
   const session = lookup.get('sessions', sessionId)
   const placed = only(...keys)
@@ -263,8 +297,10 @@ export function placementOf<Name extends ResourceName>(
     case 'competitions': {
       const competition = row as Row<'competitions'>
       const keys = [subjectKey('cup', competition.id)]
-      if (competition.groupId !== undefined) keys.push(subjectKey('core', competition.groupId))
-      return only(...keys)
+      if (competition.groupId === undefined) return only(...keys)
+      const placed = only(...keys, subjectKey('core', competition.groupId))
+      placed.moves.push(cupsHead(competition.groupId))
+      return placed
     }
     case 'sessions': {
       const session = row as Row<'sessions'>
@@ -293,7 +329,7 @@ export function placementOf<Name extends ResourceName>(
       const placed = row as Row<'matches'>
       return placed.context.kind === 'session'
         ? ofDay(lookup, placed.context.sessionId, [contextSubject(placed.context)])
-        : only(contextSubject(placed.context))
+        : ofCup(lookup, placed.context.competitionId)
     }
     case 'matchEvents': {
       const event = row as Row<'matchEvents'>
@@ -301,7 +337,7 @@ export function placementOf<Name extends ResourceName>(
       if (match === undefined) return none()
       return match.context.kind === 'session'
         ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
-        : only(contextSubject(match.context))
+        : ofCup(lookup, match.context.competitionId)
     }
     case 'rulings':
     case 'competitionLog':

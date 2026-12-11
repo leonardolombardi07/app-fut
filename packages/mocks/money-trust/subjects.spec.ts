@@ -1,8 +1,15 @@
 import {
   Attendance,
   Instant,
+  MatchEvent,
   PlayerCode,
+  channelsOfSubject,
+  cupsHead,
+  placementOf,
+  presetFor,
   rowKey,
+  type StageNames,
+  type SubjectLookup,
   type QueryName,
   type ResourceName,
   type SubjectAnswer,
@@ -676,5 +683,92 @@ describe('a page of history, narrowed', () => {
     expect((await page(world, 'admin', 'ledger', 'reviewer=x')).status).toBe(400)
     expect((await page(world, 'admin', 'ledger', 'player=a&player=b')).status).toBe(400)
     expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
+  })
+})
+
+describe("a group's championships, counted by its cups head", () => {
+  const cups = cupsHead(ids.group)
+  const names: StageNames = {
+    league: 'Liga',
+    groups: 'Grupos',
+    knockout: 'Mata-mata',
+    playoff: 'Play-off',
+    final: 'Final',
+    swiss: 'Suico',
+    doubleElimination: 'Dupla',
+  }
+
+  function created(world: Harness, competitionId: string, groupId?: string): void {
+    const fit = presetFor('knockout', 4, names)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId,
+        name: 'Copa',
+        format: 'society',
+        ...(groupId === undefined ? {} : { groupId }),
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: [
+          { teamId: `${competitionId}-a`, name: 'Um' },
+          { teamId: `${competitionId}-b`, name: 'Dois' },
+          { teamId: `${competitionId}-c`, name: 'Tres' },
+          { teamId: `${competitionId}-d`, name: 'Quatro' },
+        ],
+      },
+      'admin',
+    )
+  }
+
+  it("moves with the group's championships, never with one no group hosts", () => {
+    const world = harness({ subjects: true })
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    expect(log.head(cups)).toBe(0)
+    created(world, 'cup-group', ids.group)
+    const moved = log.head(cups)
+    expect(moved).toBeGreaterThan(0)
+    created(world, 'cup-alone')
+    expect(log.head(cups)).toBe(moved)
+  })
+
+  it("places a game's goal in the cup and moves the hosting group's head, two steps away", () => {
+    const world = harness({ subjects: true })
+    created(world, 'cup-group', ids.group)
+    const match = world.db
+      .rows('matches')
+      .find(
+        (row) => row.context.kind === 'competition' && row.context.competitionId === 'cup-group',
+      )
+    if (match === undefined) throw new Error('The final was not scheduled')
+    const goal = MatchEvent.parse({
+      id: 'e-cup',
+      matchId: match.id,
+      at: '2026-06-02T12:00:00.000Z',
+      seq: 0,
+      recordedBy: people.admin,
+      source: 'admin',
+      status: 'official',
+      type: 'goal',
+      teamId: match.homeTeamId,
+    })
+    const lookup: SubjectLookup = { get: world.db.get, playersOfPerson: () => [] }
+    const placed = placementOf('matchEvents', goal, lookup)
+    expect(placed.in).toEqual(['cup:cup-group'])
+    expect(placed.moves).toEqual([cups])
+  })
+
+  it('is no subject: not opened, not signalled', async () => {
+    const world = harness({ subjects: true })
+    created(world, 'cup-group', ids.group)
+    const answered = await world.backend.subjects(
+      { epoch: subjectEpoch, subjects: [{ key: cups }] },
+      people.admin,
+    )
+    const kinds = answered.status === 200 ? answered.body.subjects.map((one) => one.kind) : []
+    expect(kinds).not.toContain('whole')
+    expect(channelsOfSubject(cups, { get: () => undefined })).toEqual([])
   })
 })

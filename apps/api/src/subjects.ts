@@ -1,5 +1,6 @@
 import {
   Instant,
+  cupGameContent,
   historyDayContent,
   historyFilterKeys,
   historyFilterPaths,
@@ -443,6 +444,33 @@ function sqlSource(
       )
       const rows = new Map<ResourceName, unknown[]>()
       for (const resource of historyDayContent) {
+        const list = found.get(`:${resource}`)
+        if (list !== undefined) rows.set(resource, list)
+      }
+      hideChildren(hidden, rows)
+      for (const [resource, list] of rows) {
+        const kept = visible(hidden, resource, list)
+        if (kept.length > 0) rows.set(resource, kept)
+        else rows.delete(resource)
+      }
+      return rows
+    },
+    async cupGames(group) {
+      /* The group's championships, read once as an array so each child is an index lookup. */
+      const cups = `ARRAY(SELECT key FROM competitions WHERE group_id = $1 AND NOT gone
+        AND deleted_at IS NULL)`
+      const games = `ARRAY(SELECT key FROM matches WHERE NOT gone AND competition_id = ANY(${cups}))`
+      const found = tagged(
+        await tx.query(
+          `SELECT 'competitions' AS r, body FROM competitions WHERE NOT gone AND key = ANY(${cups})
+           UNION ALL SELECT 'matches' AS r, body FROM matches WHERE NOT gone AND key = ANY(${games})
+           UNION ALL SELECT 'matchEvents' AS r, body FROM match_events WHERE NOT gone
+             AND match_id = ANY(${games})`,
+          [group],
+        ),
+      )
+      const rows = new Map<ResourceName, unknown[]>()
+      for (const resource of cupGameContent) {
         const list = found.get(`:${resource}`)
         if (list !== undefined) rows.set(resource, list)
       }
