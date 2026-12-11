@@ -509,6 +509,44 @@ person) and `createVenue` and `requestBooking` (a venue).
     to its owner only, ballots, the caixa's `visibility`, booking prices and notes, and call
     applications. Each is a rule on a row already visible, added in `scope.ts`.
 
+### Reading by subject (stage B, C22.3)
+
+The reads the web app moves to in stages D and E (`docs/design/data-loading.md`, sections 3, 4
+and 14), built and answering, used by no screen yet.
+
+- **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
+  (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
+  each run in one `REPEATABLE READ, READ ONLY` transaction, one indexed query per resource of a
+  subject. They answer only on the typed engine (`503` otherwise).
+- **The same code decides in the mock and the API.** Which rows a subject holds, who may open
+  it, which rows and fields travel, the `access` digest and what is named live in `@repo/mocks`
+  `subjects.ts` over a source (the mock's memory, or the SQL snapshot in `apps/api` `subjects.ts`);
+  the contract tests in the money and trust suite hold them. The API's half is only the queries,
+  which follow the placement rules of `@repo/domain` `subjects.ts`.
+- **Every typed write keeps the versions** in its own transaction, after it takes the head:
+  `subject_heads` (each subject's version) and `subject_changes` (what each write did to each
+  subject, for "since"), worked out from the rows written, never from the command's name. Venues
+  and the rest of the directory are logged under one subject every "since" reads.
+- **The log knows when it missed a write.** `store_meta.subjects_seq` is the last write that
+  kept it, moved in the statement that takes the head. Anything else that moves the head (the
+  previous build during a release or after a rollback, the rows engine) leaves it behind, and
+  the next write and every read meanwhile raise the floor (`subjects_floor`) to the head: a
+  device holding less reads its subjects whole. Bulk rewrites of the typed tables (the sync, the
+  move) raise it too. A version is never reported below the floor.
+- **The day's and the championship's rows that know only their parent** (a match event, a media
+  note) are read through it, so whatever build wrote them is found; no column was added for
+  subjects, and the migration has no backfill.
+- **A command batch** (`POST /api/v1/commands`) runs each command as `POST /commands/{name}`
+  would, in order, each refused on its own, and answers what each wrote, cut for the sender at
+  one moment after the batch. A store failure stops the batch; sent again, the commands already
+  applied answer as repeats with an empty `wrote` ("ask since"). It counts as one command per
+  entry against the `commands` budget.
+- **The log keeps 30 days.** `POST /api/admin/subjects/prune` (`backend.mjs prune`) drops what
+  is older in batches and raises the floor to it; `subjects-prune.yml` calls it daily.
+- **Still owed by C22.3**: the named queries with `ETag`s, after the four projections move into
+  `@repo/domain`; the rating's new input; agents and the admin on the same reads; and the
+  baseline of section 12 of the plan, measured before stage B ends.
+
 ### Moving the data, and going back
 
 Through release N the truth stays `store_rows`, so the previous build keeps working at every
@@ -876,6 +914,7 @@ a card in a few seconds, and every phone watching hears of it.
 | --- | --- | --- | --- | --- |
 | `commands` | `POST /commands/*` | 180 | 60 | Commands go one at a time per tab. Busiest minute measured from the screens: marking 30 arrivals (`markPresence`, optimistic) and moving players between teams, about 60. Three times that. Nobody signed out may write, so the address budget is never reached today. |
 | `lists` | `GET /{resource}` | 600 | 2400 | A load reads up to 39 lists (every resource). A confirmed match command reads back up to 4 (`matchEvents`, `matches`, `competitions`, `competitionLog`): a scorer at 30 commands a minute reads 120. Each other tab or device of the same account hears each change on its 1.5 s poll and reads the same 4: up to 160 a minute each. Phone, tablet and a scoreboard: 120 + 2 x 160 + a reload (39) = about 480. A visitor reads only the 7 public lists; 50 spectators behind one carrier NAT or a field's Wi-Fi, 10 changes a minute, 3 lists each, plus a load each: about 1850. |
+| `subjects` | `POST /subjects`, history pages | 300 | 1200 | Stage B's reads, used by no screen yet. Opening the app is one request; each change heard on the poll is one "since" for the subjects on screen (40 a minute a tab, about 120 for three devices), plus history pages as a list scrolls. Spectators behind one address read as the `feed` does. |
 | `feed` | `GET /changes` | 300 | 1200 | A signed-in tab asks every 1.5 s (40 a minute), only while visible: four tabs, 160. A visitor's tab every 5 s (12): 50 behind one address, 600. |
 | `uploads` | `PUT /files`, `/photos`, `/media` | 30 | 10 | A batch of photos picked at once. Signed-out uploads are refused anyway. |
 | `queries` | named queries, dry runs | 600 | 300 | A mounted named query is asked again whenever a list it is answered from changes (`answeredFrom` in `named-queries.ts`): on a match day `attendances`, `sessions` and `matches` change and up to 3 mounted queries a screen depend on them. 40 feed batches a minute x 3 queries x 3 devices = 360, plus about ten a screen opened. A dry run is an agent's or a script's. The old address budget, 30, was too low for spectators sharing one address. |

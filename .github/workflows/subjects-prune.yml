@@ -1,0 +1,65 @@
+name: Subjects prune
+
+# The subject log (`subject_changes`) keeps 30 days: past that a device reads
+# its subjects whole (docs/design/data-loading.md section 4). Once a day the
+# API is asked to drop what is older, in batches, raising the floor to it
+# (`backend.mjs prune`, `POST /api/admin/subjects/prune`). Never inside a
+# person's write; until the worker exists it is this scheduled call.
+#
+# Daily, beside the export: a run is about a minute of the Actions allowance
+# (docs/operations.md, "Uptime", for the sum). A missed day costs nothing
+# but a larger next run.
+#
+# Skipped, with a notice, while the address or the admin token is unset.
+on:
+  schedule:
+    # 06:40 UTC: 03:40 in Sao Paulo, when nobody plays, after the export.
+    - cron: '40 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: subjects-prune
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Not secret: the API's own address, as the export uses.
+      APP_URL: ${{ vars.API_PRODUCTION_URL }}
+    steps:
+      - name: Can it run
+        id: gate
+        env:
+          # Only to see whether it is set.
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          missing=""
+          for name in APP_URL ADMIN_TOKEN; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Prune skipped: not set:$missing (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      # The script is plain Node with no package: no install, only its folder.
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          sparse-checkout: apps/api/scripts
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24
+      - name: Prune
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: node apps/api/scripts/backend.mjs prune

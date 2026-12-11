@@ -170,6 +170,7 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors and each page's web vitals | `store_events` (`client.error`, `client.vitals`) | 30 days |
+| What each write did to each subject, for the devices' "since" reads | `subject_changes` | 30 days: `subjects-prune.yml` calls `backend.mjs prune` daily; a device away longer reads whole |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
 are only on stdout: durable storage is for what someone may come asking about. Old events are
@@ -878,7 +879,10 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    `app-fut-api`: GET every 60 s, timeout 10 s, down after 3 failures, response capture off (the
    one monitor the free plan includes). `uptime.yml` stays as the check that does not depend on
    Sentry.
-4. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
+4. **The subject log's daily prune** (`subjects-prune.yml`) uses the export's `API_PRODUCTION_URL`
+   and the release's `ADMIN_TOKEN` secret, nothing new, and runs once it is on `main`. Missed
+   days cost nothing but a larger next run; `backend.mjs prune` does the same by hand.
+5. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
    `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the
    `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each
    Sentry project, Settings, Security and Privacy: "Prevent Storing of IP Addresses" on, and
@@ -893,7 +897,7 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    (`app-fut-web`); all three set by the owner on 2026-12-11 (the organization is in the US
    region; an organization token carries its own address, so no `SENTRY_URL` is set). Without
    them a release skips its maps with a notice. Not for previews.
-5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
+6. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
    (videos, large receipts) fail in production as before.
    1. Done 2026-12-11: bucket `app-fut-files` in `sa-east-1`, created with the settings and
       CLI commands in "Bucket settings" and read back. The CORS rule's origins are
