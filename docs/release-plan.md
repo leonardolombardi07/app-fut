@@ -416,6 +416,7 @@ A rollback never touches the database.
   - C22.3 batches 1 and 2 (`groupForm`, `myGroups` and `groupMoney` by subject, ETags);
   - C22.4 part one (the signals port, off: `SIGNALS` is unset, so production publishes nothing);
   - C24.22 (pelada and championship pages act as the viewer's Player in the page's group).
+  - C24.23 (every page outside the sidebar's group reads as the viewer there; championship media for members) and C22.5's history pages read as the reader.
 
   Anything merged into `staging` after today rides here. Before this release, the coordinator lists what came in and checks it for a migration, a row upgrade or a shape change. Any of those gets its own release.
 - **Built from:** `staging` at the time.
