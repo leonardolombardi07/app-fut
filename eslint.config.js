@@ -119,6 +119,8 @@ export default tseslint.config(
       '**/.tanstack/**',
       '**/.vercel/**',
       '**/dist/**',
+      // The browser build's source maps and copies of its scripts (apps/web/vite/source-maps.ts).
+      '**/.source-maps/**',
       '**/routeTree.gen.ts',
       // Parked tests (AGENTS.md): not linted or type-checked. The money and trust
       // suite, `money-trust/*.spec.ts` in domain and mocks, is linted like code.
@@ -147,7 +149,12 @@ export default tseslint.config(
     // Plain Node scripts, run as they are.
     files: ['**/scripts/**/*.mjs'],
     languageOptions: {
-      globals: { process: 'readonly', console: 'readonly', fetch: 'readonly' },
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        AbortSignal: 'readonly',
+      },
     },
   },
   {

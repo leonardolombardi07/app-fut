@@ -3,7 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".output/**", ".vercel/output/**", "dist/**"]
+      "outputs": [".output/**", ".vercel/output/**", ".source-maps/**", "dist/**"]
     },
     "typecheck": {
       "dependsOn": ["^typecheck", "build"]

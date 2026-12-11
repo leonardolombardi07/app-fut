@@ -23,23 +23,47 @@
  * that a real build needs one day would fail a release, after the API was
  * promoted (the release then rolls it back): pick a new one here, never
  * weaken the check.
+ *
+ * It also fails a served source map: a `.map` file, or a script or style that
+ * names one (`sourceMappingURL`). The browser's maps are written hidden and
+ * moved out of the output during the build (`apps/web/vite/source-maps.ts`);
+ * served, they would hand anyone the source.
+ *
+ *   node scripts/prototype-left-out.mjs --maps <folder>
+ *
+ * checks those maps before they go to Sentry (`scripts/source-maps-upload.mjs`):
+ * no source of `@repo/mocks` but `ids.ts`, and none of the seed's markers in
+ * their text (the seed is personal data, and Sentry is a third party).
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-/** What is looked for in the text of each file, and what finding it means. */
+/** What is looked for in the text of each file, and what finding it means: the seed's data. */
 const markers = [
-  ['mockServiceWorker', "the mock server's worker (msw)"],
-  ['mock:db:v', "the mock server's start (backend.ts startMockServer)"],
-  ['simulatedChecks', "the mock backend (@repo/mocks' createMockBackend)"],
   ['membership-macacos-leo', "the seed (@repo/mocks' seed.ts)"],
   ['series-macacos-sunday', "the seed's bookings (@repo/mocks' venue-seed.ts)"],
   ['bestPlayersRankingIds', "the real group's export (@repo/mocks' macacos/)"],
   ['weakFootAbility', "the real group's export (@repo/mocks' macacos/)"],
   ['nationalPhoneNumber', "the real group's export (@repo/mocks' macacos/)"],
+]
+
+/*
+ * The mock server's code, looked for in served files only. A map's
+ * `sourcesContent` holds the app's own source whole, and
+ * `src/lib/data/backend.ts` names the mock server's start in a branch a real
+ * build drops; its `sources` list `ids.ts`, in the app on purpose. The maps
+ * are checked by the modules they hold instead (`checkMaps`).
+ */
+const servedOnly = [
+  ['mockServiceWorker', "the mock server's worker (msw)"],
+  ['mock:db:v', "the mock server's start (backend.ts startMockServer)"],
+  ['simulatedChecks', "the mock backend (@repo/mocks' createMockBackend)"],
   ['packages/mocks/src/', 'a source path of @repo/mocks (a source map)'],
 ]
+
+/** A comment that points a browser at a map, at the start of a line (as bundlers write it). */
+const mapComment = /^(?:\/\/|\/\*)[#@] sourceMappingURL=/m
 
 /** Folders and files of `public` that serve only the prototype. */
 const prototypeFolders = new Set(['seed-photos', 'seed-media'])
@@ -53,8 +77,55 @@ function stop(message) {
   process.exit(1)
 }
 
-const [output] = process.argv.slice(2)
-if (output === undefined) stop('Usage: node scripts/prototype-left-out.mjs <build output>')
+const usage =
+  'Usage: node scripts/prototype-left-out.mjs <build output> | --maps <source maps folder>'
+const args = process.argv.slice(2)
+if (args[0] === '--maps') {
+  if (args[1] === undefined) stop(usage)
+  checkMaps(args[1])
+  process.exit(0)
+}
+const [output] = args
+if (output === undefined) stop(usage)
+
+/** The maps that are to leave for Sentry: none may carry the prototype. */
+function checkMaps(folder) {
+  if (!existsSync(folder)) stop(`${folder} does not exist: no maps to check`)
+  const files = []
+  walk(folder, files, [])
+  const maps = files.filter((path) => path.endsWith('.map'))
+  if (maps.length === 0) stop(`${folder} holds no map: not a finished build`)
+  const problems = []
+  for (const path of maps) {
+    const name = relative(folder, path).split(sep).join('/')
+    const text = readFileSync(path, 'utf8')
+    const found = markers
+      .filter(([marker]) => text.includes(marker))
+      .map(([m, what]) => `${m} (${what})`)
+    let sources = []
+    try {
+      const parsed = JSON.parse(text)
+      if (Array.isArray(parsed.sources)) sources = parsed.sources
+    } catch {
+      found.push('not a JSON source map')
+    }
+    for (const source of sources) {
+      if (typeof source !== 'string') continue
+      const path = source.split('\\').join('/')
+      if (path.includes('packages/mocks/src/') && !path.endsWith('packages/mocks/src/ids.ts')) {
+        /* The file's name only: it says which module came along, never its text. */
+        found.push(`a source of @repo/mocks (${path.slice(path.indexOf('packages/mocks/src/'))})`)
+      }
+    }
+    if (found.length > 0) problems.push(`${name}: ${found.join(', ')}`)
+  }
+  if (problems.length > 0) {
+    stop(
+      `The source maps carry what only the prototype may (${String(problems.length)}); nothing is sent to Sentry:\n${problems.map((line) => `  ${line}`).join('\n')}`,
+    )
+  }
+  console.log(`Nothing of the prototype in the ${String(maps.length)} maps of ${folder}.`)
+}
 
 /* Fail closed: a missing or empty output proves nothing and must not pass. */
 const served = ['static', 'public'].map((name) => join(output, name)).find((dir) => existsSync(dir))
@@ -83,6 +154,7 @@ const scripts = files.filter((path) => /\.m?js$/i.test(path))
 if (scripts.length === 0) stop(`${served} holds no script: not a finished build`)
 
 const problems = []
+const servedMaps = []
 
 for (const folder of folders) {
   /* Counted, not listed: the photos' names carry players' ids. */
@@ -99,19 +171,29 @@ for (const path of files) {
     problems.push(`${name}: a prototype file`)
     continue
   }
+  if (/\.map$/i.test(path)) servedMaps.push(`${name}: a source map`)
   if (!textFile.test(path) || statSync(path).size > 50_000_000) continue
   const text = readFileSync(path, 'utf8')
-  const found = markers.filter(([marker]) => text.includes(marker))
+  if (/\.(?:m?js|cjs|css)$/i.test(path) && mapComment.test(text)) {
+    servedMaps.push(`${name}: names a source map (sourceMappingURL)`)
+  }
+  const found = [...markers, ...servedOnly].filter(([marker]) => text.includes(marker))
   if (found.length > 0) {
     problems.push(`${name}: ${found.map(([marker, what]) => `${marker} (${what})`).join(', ')}`)
   }
 }
 
+if (servedMaps.length > 0) {
+  console.error(
+    `The build serves source maps (${String(servedMaps.length)}):\n${servedMaps.map((line) => `  ${line}`).join('\n')}\nThe browser's maps are written hidden and moved to apps/web/.source-maps by apps/web/vite/source-maps.ts.`,
+  )
+}
 if (problems.length > 0) {
   stop(
     `The build serves what only the prototype may (${String(problems.length)}):\n${problems.map((line) => `  ${line}`).join('\n')}\nA real build is made with VITE_PROTOTYPE=0 (apps/web/vite.config.ts, src/lib/data/backend.ts ensureBackend).`,
   )
 }
+if (servedMaps.length > 0) process.exit(1)
 console.log(
-  `Nothing of the prototype in ${served}: ${String(files.length)} files, ${String(scripts.length)} scripts.`,
+  `Nothing of the prototype and no source map in ${served}: ${String(files.length)} files, ${String(scripts.length)} scripts.`,
 )
