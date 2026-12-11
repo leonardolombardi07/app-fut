@@ -18,8 +18,9 @@ export const session = {
   'schedule.error': 'Escolha uma data e hora no futuro.',
   'schedule.length': 'Duração',
   'schedule.length.help':
-    'Quanto tempo a pelada dura, do início ao fim. Vem do dia de pelada escolhido; muda depois, na própria pelada.',
-  'schedule.length.none': 'Não informar',
+    'Quanto tempo a pelada dura. Vem do dia de pelada escolhido; muda depois, na própria pelada.',
+  'schedule.length.error': 'Escolha quanto tempo a pelada dura.',
+  'schedule.size.error': 'Diga quantos jogam por time.',
   'home.debt.title': 'Você deve {amount}',
   'home.debt.description': 'Acerte agora para o caixa do grupo fechar as contas.',
   'home.debt.action': 'Pagar agora',

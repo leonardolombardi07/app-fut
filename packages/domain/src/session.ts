@@ -27,6 +27,17 @@ export type MatchLength = z.infer<typeof MatchLength>
 export const SessionName = z.string().trim().min(1).max(60)
 export type SessionName = z.infer<typeof SessionName>
 
+/** The longest a day can last, scheduled or played: past it, a date was typed wrong. */
+export const maxSessionHours = 24
+
+/** How long a day lasts, in minutes: at least one, at most `maxSessionHours`. */
+export const SessionMinutes = z
+  .number()
+  .int()
+  .min(1)
+  .max(maxSessionHours * 60)
+export type SessionMinutes = z.infer<typeof SessionMinutes>
+
 /** One match day: a pool of players, many teams formed and re-formed, many matches. */
 export const Session = z.object({
   id: SessionId,
@@ -44,10 +55,20 @@ export const Session = z.object({
   courtId: CourtId.optional(),
   /** More venues and courts the day uses, for matches played elsewhere. Absent: only the default. */
   places: VenueUses.optional(),
+  /**
+   * A day is a start and a duration (architecture.md 18, "When a day is played"): one pair, the
+   * organizers' word on when it is, edited before or after it is played. Nothing stamps it.
+   */
   startsAt: Instant,
-  /** When it is meant to end. Absent: not said. */
+  /** How long the day lasts. Absent: not said (rows from before it was asked). */
+  durationMinutes: SessionMinutes.optional(),
+  /**
+   * The previous release's four times, known so a row of that shape still parses and that
+   * release's `setSessionTimes` still compares: nothing writes them and the row upgrade
+   * `20261211_session_duration` folds them into the pair. Removed once no release before it is
+   * served (docs/backend.md, rule 2: stop writing, then stop knowing).
+   */
   endsAt: Instant.optional(),
-  /** When it really started and ended (section 18, "When a day is played"). Absent: not known. */
   startedAt: Instant.optional(),
   endedAt: Instant.optional(),
   /**
@@ -71,8 +92,9 @@ export const Session = z.object({
 export type Session = z.infer<typeof Session>
 
 /**
- * When a day is meant to be and when it really was, as one value, so
- * `setSessionTimes` compares and sets all four together. `null` is not known.
+ * The previous release's times of a day, as `setSessionTimes` compares and
+ * sets them: kept for that release's web app only (version skew). The day
+ * itself is `SessionTiming`. `null` is not known.
  */
 export const SessionTimes = z
   .object({
@@ -87,8 +109,60 @@ export const SessionTimes = z
   })
 export type SessionTimes = z.infer<typeof SessionTimes>
 
-/** The longest a day can last, scheduled or played: past it, a date was typed wrong. */
-export const maxSessionHours = 24
+/**
+ * When a day is: its start and how long it lasts, as one value, so
+ * `setSessionTiming` compares and sets both together. `null`: not said.
+ */
+export const SessionTiming = z.object({
+  startsAt: Instant,
+  durationMinutes: SessionMinutes.nullable(),
+})
+export type SessionTiming = z.infer<typeof SessionTiming>
+
+/** A day's start and duration as the value `setSessionTiming` compares and sets. */
+export function sessionTimingOf(session: Pick<Session, 'startsAt' | 'durationMinutes'>): SessionTiming {
+  return { startsAt: session.startsAt, durationMinutes: session.durationMinutes ?? null }
+}
+
+/** When a day ends, derived from its start and duration. Absent: its duration is not said. */
+export function sessionEndOf(
+  session: Pick<Session, 'startsAt' | 'durationMinutes'>,
+): Instant | undefined {
+  if (session.durationMinutes === undefined) return undefined
+  return Instant.parse(
+    new Date(Date.parse(session.startsAt) + session.durationMinutes * 60_000).toISOString(),
+  )
+}
+
+/**
+ * The whole minutes from one moment to another, when that is a duration a
+ * day may have: what the previous release's start-and-end pair becomes.
+ */
+export function minutesBetween(start: string, end: string): SessionMinutes | undefined {
+  const parsed = SessionMinutes.safeParse(Math.round((Date.parse(end) - Date.parse(start)) / 60_000))
+  return parsed.success ? parsed.data : undefined
+}
+
+/**
+ * The previous release's four times read as the one pair: the real start
+ * when it was recorded, else the planned one, and the length of that same
+ * pair (the owner, 2026-12-11). Used by the row upgrade and by that
+ * release's `setSessionTimes`.
+ */
+export function timingOfTimes(times: SessionTimes): SessionTiming {
+  if (times.startedAt !== null) {
+    return {
+      startsAt: times.startedAt,
+      durationMinutes:
+        times.endedAt === null ? null : (minutesBetween(times.startedAt, times.endedAt) ?? null),
+    }
+  }
+  return {
+    startsAt: times.startsAt,
+    durationMinutes:
+      times.endsAt === null ? null : (minutesBetween(times.startsAt, times.endsAt) ?? null),
+  }
+}
 
 /** What is wrong with a day's times, if anything: an end before its start, or a day too long. */
 export function sessionTimesProblem(times: {

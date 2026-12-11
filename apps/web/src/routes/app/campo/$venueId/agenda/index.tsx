@@ -102,7 +102,7 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
     return {
       courtId,
       start,
-      end: start + sessionBlockMinutes * 60_000,
+      end: start + (session.durationMinutes ?? sessionBlockMinutes) * 60_000,
       sessionId: session.id,
     }
   })

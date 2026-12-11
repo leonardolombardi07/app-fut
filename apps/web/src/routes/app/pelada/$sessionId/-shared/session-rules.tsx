@@ -1,10 +1,12 @@
-import { SessionName, type MatchLength, type Session } from '@repo/domain'
+import { SessionName, type MatchLength, type Session, type VenueUse } from '@repo/domain'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/field'
+import { useVenues } from '@/lib/data'
+import { sizeApartWarning } from '../../../-shared/size-apart'
 
 const fallbackMinutes = 10
 
@@ -36,14 +38,19 @@ export function nameOf(draft: RulesDraft): string | null {
 /** A part of the settings' form: nothing is sent until it is saved. */
 export function SessionRules({
   session,
+  uses,
   value,
   onChange,
 }: {
   session: Session
+  /** The places the day is played at, as the settings show them: the warning compares with them. */
+  uses: readonly VenueUse[]
   value: RulesDraft
   onChange: (next: RulesDraft) => void
 }) {
   const intl = useIntl()
+  const venues = useVenues()
+  const sizeWarning = sizeApartWarning(intl, value.playersPerTeam, uses, venues)
   /* Turning the clock back on brings back the length it had. */
   const [lastTimed, setLastTimed] = useState(
     value.matchMinutes ?? session.matchMinutes ?? fallbackMinutes,
@@ -70,6 +77,7 @@ export function SessionRules({
         min={2}
         max={11}
         value={value.playersPerTeam}
+        {...(sizeWarning === undefined ? {} : { warning: sizeWarning })}
         testId="rules-size"
         onValueChange={(playersPerTeam) => {
           onChange({ ...value, playersPerTeam })

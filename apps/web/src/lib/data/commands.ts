@@ -25,7 +25,7 @@ import {
   PollId,
   PoolId,
   SessionId,
-  sessionTimesOf,
+  sessionTimingOf,
   matchTimesOf,
   TallyId,
   VouchId,
@@ -51,7 +51,7 @@ import {
   type GroupIcon,
   type InviteRequirement,
   type MatchLength,
-  type SessionTimes,
+  type SessionTiming,
   type MatchTimes,
   type MatchPlace,
   type MemberRole,
@@ -435,8 +435,8 @@ export async function createSession(input: {
   /** More places than the default (architecture.md section 18, "Places"). */
   places?: VenueUse[]
   startsAt: string
-  /** When it is meant to end, after `startsAt`. Absent: not said. */
-  endsAt?: string
+  /** How long it lasts, in minutes. Absent: not said. */
+  durationMinutes?: number
   playersPerTeam: number
   matchMinutes: MatchLength
   /** Absent: no limit on places. */
@@ -491,20 +491,20 @@ export function setSessionDescription(input: {
 }
 
 /**
- * When the day is meant to be and when it really was, all four at once.
- * Compare-and-set: refused if someone changed the times since they were read.
+ * When the day is: its start and duration, both at once. Compare-and-set:
+ * refused if someone changed them since they were read.
  */
-export function setSessionTimes(input: {
+export function setSessionTiming(input: {
   sessionId: string
-  times: SessionTimes
+  timing: SessionTiming
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   const session = collections().sessions.get(sessionId)
   if (!session) return Promise.resolve(reportStale())
-  return send('setSessionTimes', {
+  return send('setSessionTiming', {
     sessionId,
-    before: sessionTimesOf(session),
-    after: input.times,
+    before: sessionTimingOf(session),
+    after: input.timing,
   })
 }
 
