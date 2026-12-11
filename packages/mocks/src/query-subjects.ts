@@ -41,6 +41,11 @@ function revisionOf(name: string): number {
   return spec.revision ?? 0
 }
 
+function countsDays(name: string): boolean {
+  const spec: { days?: true } = queries[name as keyof typeof queries]
+  return spec.days === true
+}
+
 /**
  * The `ETag` of a query's answer for this reader: the store's epoch, the
  * query's revision, who asks (an answer holds their own balance or their own
@@ -130,6 +135,7 @@ async function sliceOf(
   source: SubjectSource,
   reader: SubjectReader,
   keys: readonly SubjectKey[],
+  days: boolean,
 ): Promise<RowsBy> {
   const refs = keys.flatMap((key) => {
     const ref = subjectOf(key)
@@ -137,6 +143,12 @@ async function sliceOf(
   })
   const rows: RowsBy = new Map()
   for (const held of await source.rows(refs)) merge(rows, held)
+  /* A history's projections count its finished days, whose rows stay in each day. */
+  if (days) {
+    for (const ref of refs) {
+      if (ref.kind === 'history') merge(rows, await source.historyDays(ref.id))
+    }
+  }
   /* A row held by two subjects counts once. */
   for (const [resource, list] of rows) {
     rows.set(resource, [
@@ -147,7 +159,9 @@ async function sliceOf(
   for (const player of (rows.get('players') ?? []) as Row<'players'>[]) {
     if (player.personId !== undefined) persons.add(player.personId)
   }
-  const have = new Set<string>(((rows.get('players') ?? []) as Row<'players'>[]).map((row) => row.id))
+  const have = new Set<string>(
+    ((rows.get('players') ?? []) as Row<'players'>[]).map((row) => row.id),
+  )
   const own = [...reader.selves].filter((id) => !have.has(id)).sort()
   const extra = await source.byKeys(
     new Map<ResourceName, readonly string[]>([
@@ -179,7 +193,7 @@ export async function answerQueryBySubject(
   if (tag !== undefined && holds(ifNoneMatch, tag.etag)) return { status: 304, etag: tag.etag }
   /* Refused: only what the reader may open is read, so the query refuses as it does today. */
   const opened = tag === undefined ? [] : tag.keys
-  const db = whole ?? sliceDb(await sliceOf(source, reader, opened))
+  const db = whole ?? sliceDb(await sliceOf(source, reader, opened, countsDays(name)))
   const answered = answerQuery(db, now, name, input, reader.person)
   return answered.status === 200 && tag !== undefined ? { ...answered, etag: tag.etag } : answered
 }

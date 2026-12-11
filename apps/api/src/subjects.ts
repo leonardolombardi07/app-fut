@@ -1,5 +1,6 @@
 import {
   Instant,
+  historyDayContent,
   historyOrder,
   membershipOfPlayer,
   rowKey,
@@ -383,6 +384,38 @@ function sqlSource(
         [textArray(sessionIds), textArray(selves)],
       )
       return new Set(found.map((row) => text(row, 'session_id')))
+    },
+    async historyDays(group) {
+      /* The finished days, read once as an array so each child is an index lookup. */
+      const days = `ARRAY(SELECT key FROM sessions WHERE group_id = $1 AND NOT gone
+        AND deleted_at IS NULL AND (body #>> '{status}') IN ('finished', 'cancelled'))`
+      const found = tagged(
+        await tx.query(
+          historyDayContent
+            .map((resource) =>
+              resource === 'matchEvents'
+                ? `SELECT 'matchEvents' AS r, body FROM match_events WHERE NOT gone
+                   AND match_id = ANY(ARRAY(SELECT key FROM matches WHERE NOT gone
+                     AND session_id = ANY(${days})))`
+                : `SELECT '${resource}' AS r, body FROM ${table(resource)}
+                   WHERE NOT gone AND session_id = ANY(${days})`,
+            )
+            .join('\nUNION ALL '),
+          [group],
+        ),
+      )
+      const rows = new Map<ResourceName, unknown[]>()
+      for (const resource of historyDayContent) {
+        const list = found.get(`:${resource}`)
+        if (list !== undefined) rows.set(resource, list)
+      }
+      hideChildren(hidden, rows)
+      for (const [resource, list] of rows) {
+        const kept = visible(hidden, resource, list)
+        if (kept.length > 0) rows.set(resource, kept)
+        else rows.delete(resource)
+      }
+      return rows
     },
     async directorySince(since) {
       const found = await tx.query(

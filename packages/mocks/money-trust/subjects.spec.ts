@@ -2,6 +2,7 @@ import {
   Instant,
   PlayerCode,
   rowKey,
+  type QueryName,
   type ResourceName,
   type SubjectAnswer,
   type SubjectsAnswer,
@@ -308,10 +309,11 @@ describe('what a command wrote', () => {
 })
 
 describe('named queries by subject', () => {
-  /** `groupMoney` as the API answers it: from the rows of its subjects alone, never the whole store. */
-  async function money(
+  /** A query as the API answers it: from the rows of its subjects alone, never the whole store. */
+  async function bySubject(
     world: Harness,
     as: Person,
+    name: QueryName,
     held: string | null = null,
   ): Promise<TaggedQueryResponse> {
     const log = world.subjectLog
@@ -320,11 +322,19 @@ describe('named queries by subject', () => {
     return await answerQueryBySubject(
       mockSubjectSource(world.db, log),
       mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
-      'groupMoney',
+      name,
       { groupId: ids.group },
       held,
       now,
     )
+  }
+
+  async function money(
+    world: Harness,
+    as: Person,
+    held: string | null = null,
+  ): Promise<TaggedQueryResponse> {
+    return await bySubject(world, as, 'groupMoney', held)
   }
 
   function tagOf(answer: TaggedQueryResponse): string {
@@ -372,5 +382,77 @@ describe('named queries by subject', () => {
       'admin',
     )
     expect((await money(world, 'admin', tagOf(paid))).status).toBe(200)
+  })
+
+  /** A tally of the live day, as the organizer saves it: the latest by `seq` stands. */
+  function tally(world: Harness, id: string, seq: number, goals: number): void {
+    world.ok(
+      'saveTally',
+      {
+        tallyId: id,
+        sessionId: ids.live,
+        at: world.now().toISOString(),
+        seq,
+        totalGoals: goals,
+        scorers: [{ playerId: people.member, goals }],
+      },
+      'admin',
+    )
+  }
+
+  function formOf(answer: TaggedQueryResponse): { playerId: string; record?: { goals: number } }[] {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return (answer.body.result as { players: { playerId: string; record?: { goals: number } }[] })
+      .players
+  }
+
+  it("answers a group's form from its subjects and finished days as the whole store does", async () => {
+    const world = harness({ subjects: true, folded: true })
+    tally(world, 'tally-1', 0, 2)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-1', courtEntryId: 'court-1' },
+      'admin',
+    )
+    for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
+      const answer = await bySubject(world, as, 'groupForm')
+      const fromStore = world.query('groupForm', { groupId: ids.group }, as)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    }
+    expect((await bySubject(world, 'outsider', 'groupForm')).status).toBe(404)
+    /* Not an empty answer agreeing with an empty answer: the finished day counts. */
+    const scorer = formOf(await bySubject(world, 'admin', 'groupForm')).find(
+      (player) => player.playerId === people.member,
+    )
+    expect(scorer?.record?.goals).toBe(2)
+  })
+
+  it("moves a group's form when a day finishes or is corrected after, never on tonight's taps", async () => {
+    const world = harness({ subjects: true, folded: true })
+    const before = tagOf(await bySubject(world, 'admin', 'groupForm'))
+    /* Tonight's tally is the day's: the form counts finished days only. */
+    tally(world, 'tally-1', 0, 2)
+    expect((await bySubject(world, 'admin', 'groupForm', before)).status).toBe(304)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-1', courtEntryId: 'court-1' },
+      'admin',
+    )
+    const finished = await bySubject(world, 'admin', 'groupForm', before)
+    expect(finished.status).toBe(200)
+    /* Another day's answer moves only that day. */
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-f', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect((await bySubject(world, 'admin', 'groupForm', tagOf(finished))).status).toBe(304)
+    /* A correction of the finished day is a new answer. */
+    tally(world, 'tally-2', 1, 3)
+    const corrected = await bySubject(world, 'admin', 'groupForm', tagOf(finished))
+    expect(corrected.status).toBe(200)
+    expect(
+      formOf(corrected).find((player) => player.playerId === people.member)?.record?.goals,
+    ).toBe(3)
   })
 })

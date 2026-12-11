@@ -1,4 +1,5 @@
 import {
+  groupFormOf,
   agreedPrice,
   balances,
   contactLookups,
@@ -859,6 +860,40 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           },
         ]
       }),
+    }
+  },
+
+  groupForm(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const form = groupFormOf(group.id, {
+      sessions: ctx.rows('sessions'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      tallies: ctx.rows('tallies'),
+      attendances: ctx.rows('attendances'),
+      members: ctx.rows('memberships').filter((row) => row.groupId === group.id),
+      players: ctx.rows('players'),
+      reviews: ctx.rows('reviews'),
+      attributeChanges: ctx.rows('attributeChanges'),
+    })
+    return {
+      groupId: group.id,
+      players: form.map((entry) => ({
+        playerId: entry.playerId,
+        ...(entry.record === undefined
+          ? {}
+          : { record: { ...entry.record, sessionIds: [...entry.record.sessionIds].sort() } }),
+        ...(entry.peer === null ? {} : { peer: entry.peer }),
+        ...(entry.reliability === null ? {} : { reliability: entry.reliability }),
+        ...(entry.overallChange === null ? {} : { overallChange: entry.overallChange }),
+        ...(entry.attributeDiff === null
+          ? {}
+          : {
+              attributeDiff: [...entry.attributeDiff]
+                .map(([key, diff]) => ({ key, ...diff }))
+                .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+            }),
+      })),
     }
   },
 

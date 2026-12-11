@@ -19,6 +19,7 @@ import { Competition } from './competition'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
+import { SkillScore } from './score'
 import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
@@ -67,6 +68,12 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
   reads?: (input: z.output<Input>) => readonly SubjectKey[]
   /** Raised whenever how the answer is made changes, so every `ETag` held before changes with it. */
   revision?: number
+  /**
+   * Counts the finished days of the history it reads: their games, tallies
+   * and presence (`historyDayContent`), which stay in each day. A query that
+   * does not count them never reads them.
+   */
+  days?: true
 }
 
 function query<Input extends z.ZodType, Output extends z.ZodType>(
@@ -494,6 +501,55 @@ export const queries = {
           role,
           membershipId: z.string(),
           stats: playStats,
+        }),
+      ),
+    }),
+  }),
+
+  groupForm: query({
+    forPages: true,
+    /* The finished days and their logs are the history's; who is a member, the core's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    days: true,
+    description:
+      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, and the organizers' last change to their numbers.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: GroupId,
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          record: z
+            .object({
+              games: z.number().int(),
+              won: z.number().int(),
+              drawn: z.number().int(),
+              lost: z.number().int(),
+              goals: z.number().int(),
+              assists: z.number().int(),
+              sessions: z.number().int(),
+              sessionIds: z.array(SessionId),
+            })
+            .optional(),
+          /** The trimmed mean of the reviewers' scores and how many they are; absent under three. */
+          peer: z.object({ mean: z.number(), count: z.number().int() }).optional(),
+          /** Show-up rate in percent, for members with history. */
+          reliability: z.number().optional(),
+          overallChange: z
+            .object({ from: SkillScore, to: SkillScore, delta: z.number().int(), at: Instant })
+            .optional(),
+          /** Each number known on both sides of the last change, by key. */
+          attributeDiff: z
+            .array(
+              z.object({
+                key: z.string(),
+                from: SkillScore,
+                to: SkillScore,
+                delta: z.number().int(),
+              }),
+            )
+            .optional(),
         }),
       ),
     }),

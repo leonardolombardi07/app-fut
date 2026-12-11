@@ -1,6 +1,7 @@
 import {
   HistoryCursor,
   can,
+  historyDayContent,
   historyOrder,
   historyPageLimit,
   idsNamedBy,
@@ -13,6 +14,7 @@ import {
   playerAsRead,
   readerFrom,
   rowKey,
+  sessionIsOpen,
   stableHash,
   subjectContent,
   subjectKey,
@@ -441,6 +443,11 @@ export type SubjectSource = {
   playedOn: (sessionIds: readonly string[], selves: ReadonlySet<string>) => Promise<Set<string>>
   /** The directory's rows changed after `since` (venues, clubs, their media). */
   directorySince: (since: number) => Promise<SubjectChange[]>
+  /**
+   * The rows of every finished day of a group that its history's projections
+   * read (`historyDayContent`), deleted and hidden ones left out.
+   */
+  historyDays: (group: string) => Promise<RowsBy>
   /**
    * Up to `limit` rows of a group's history, newest first on `historyOrder`
    * then key (both compared as plain code points, a missing date as empty),
@@ -1134,6 +1141,30 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       return Promise.resolve(found)
     },
     directorySince: (since) => Promise.resolve(log.directorySince(since)),
+    historyDays(group) {
+      const lookup = lookupIn(db)
+      const days = new Set(
+        db
+          .rows('sessions')
+          .filter(
+            (row) =>
+              row.groupId === group && !sessionIsOpen(row) && !isHidden('sessions', row, hidden),
+          )
+          .map((row) => subjectKey('day', row.id)),
+      )
+      const rows: RowsBy = new Map()
+      for (const resource of historyDayContent) {
+        const list = db
+          .rows(resource)
+          .filter(
+            (row) =>
+              !isHidden(resource, row as never, hidden) &&
+              placementOf(resource, row as never, lookup).in.some((key) => days.has(key)),
+          )
+        if (list.length > 0) rows.set(resource, list)
+      }
+      return Promise.resolve(rows)
+    },
     history(resource, group, before, limit) {
       const all =
         mockRows(db, hidden, subjectKey('history', group), 'history', resource).get(resource) ?? []

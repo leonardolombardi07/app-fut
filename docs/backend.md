@@ -529,7 +529,9 @@ and 14), built and answering, used by no screen yet.
   (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
   never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
   answered `304` before any row is read. On the rows engine they are answered as before,
-  untagged. Each query moves when its own pull request does: `groupMoney` first.
+  untagged. Each query moves when its own pull request does: `groupMoney` first, then
+  `groupForm`. Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
+  (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
 - **The same code decides in the mock and the API.** Which rows a subject holds, who may open

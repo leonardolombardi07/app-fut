@@ -457,11 +457,11 @@ What each kind of write moves (the store works it out from the rows written, nev
 
 The registry stays `packages/domain/src/queries.ts`, answered by `packages/mocks/src/queries.ts` in both the mock and the API. It has 20 queries today, written for agents and public pages (names as text, ids as plain strings). The screens' queries below are added beside them, marked `forScreens`: ids are branded, people are ids (their names and faces come from the core's rows, so an answer never repeats them), maps are arrays of entries, and money is integer centavos. Three that the first write of this plan called new already exist and are reused: `groupMoney`, `networkCards`, `sessionAt`.
 
-Every answer travels with an `ETag` made of the versions of **every subject the query reads**, the reader's `access` to each, who the reader is (an answer may hold their own balance), the store's epoch and the query's revision (raised when how it is computed changes); the remembered reduction is keyed the same way. The history version alone is not enough: a finished championship game moves only its championship, and an edited tie only the core. A query names its subjects in the registry (`reads`); the API answers it from those subjects' rows alone, read in one snapshot, and decides a `304` from the versions and the reader before any row is read. The contract tests hold that this answer is the one the whole store gives.
+Every answer travels with an `ETag` made of the versions of **every subject the query reads**, the reader's `access` to each, who the reader is (an answer may hold their own balance), the store's epoch and the query's revision (raised when how it is computed changes); the remembered reduction is keyed the same way. The history version alone is not enough: a finished championship game moves only its championship, and an edited tie only the core. A query names its subjects in the registry (`reads`), and whether it counts the history's finished days (`days`), whose rows stay in each day but whose corrections move the history too; the API answers it from those subjects' rows alone, read in one snapshot, and decides a `304` from the versions and the reader before any row is read. The contract tests hold that this answer is the one the whole store gives.
 
 | Query | Subjects read (their versions make the `ETag`) |
 |---|---|
-| `groupForm` | the history, the core |
+| `groupForm` (done) | the history and the games, tallies and presence of its finished days, the core |
 | `groupStats`, `career` | the history, and each championship whose games fall in the input |
 | `groupBonds` | the history, the core (ties, vouches, invitations) |
 | `groupFacts` | the history, the core, the group's championships |
