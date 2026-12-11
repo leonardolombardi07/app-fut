@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PositionAbbreviation } from '../../../../-shared/position-abbreviation'
 import { levelOf } from '../../../../-shared/team-board/board-state'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type FillTarget } from './fill-place'
@@ -162,6 +163,13 @@ export function SideColumn({
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                     {nameOf(squad, id)}
                   </span>
+                  {player?.position === undefined ? null : (
+                    <PositionAbbreviation
+                      position={player.position}
+                      size="sm"
+                      within={onLeave ? 'control' : undefined}
+                    />
+                  )}
                   {lender ? (
                     <span className="shrink-0" data-testid={`next-lent-${id}`}>
                       <TeamMark

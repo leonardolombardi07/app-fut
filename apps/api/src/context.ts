@@ -99,6 +99,10 @@ export type RequestContext = {
   facts: Facts
   db: { queries: number; ms: number }
   lockWaitMs: number
+  /** Waiting for a connection of the pool, its BEGIN included (`sql.ts`). */
+  poolWaitMs: number
+  /** Waiting for this instance's typed cache (`guarded` in `typed-store.ts`). */
+  cacheWaitMs: number
 }
 
 export const requests = new AsyncLocalStorage<RequestContext>()
@@ -124,6 +128,18 @@ export function noteQuery(ms: number): void {
 export function noteLockWait(ms: number): void {
   const context = requests.getStore()
   if (context) context.lockWaitMs += ms
+}
+
+/** Time spent waiting for a connection before a transaction's first statement. */
+export function notePoolWait(ms: number): void {
+  const context = requests.getStore()
+  if (context) context.poolWaitMs += ms
+}
+
+/** Time spent waiting for this instance's cache while another request held it. */
+export function noteCacheWait(ms: number): void {
+  const context = requests.getStore()
+  if (context) context.cacheWaitMs += ms
 }
 
 export function elapsed(context: RequestContext): number {

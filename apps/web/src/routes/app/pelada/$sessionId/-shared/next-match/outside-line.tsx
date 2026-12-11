@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PositionAbbreviation } from '../../../../-shared/position-abbreviation'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 
 /** "De fora": everyone who is not in the next match, in the order they come in. */
@@ -97,6 +98,13 @@ export function OutsideLine({
                 <span className="min-w-0 flex-1 truncate font-semibold">
                   {nameOf(squad, row.playerId)}
                 </span>
+                {player?.position === undefined ? null : (
+                  <PositionAbbreviation
+                    position={player.position}
+                    size="sm"
+                    within={onPick ? 'control' : undefined}
+                  />
+                )}
                 <span className="shrink-0 text-sm text-text-muted tabular-nums">
                   <FormattedMessage id="nextMatch.line.games" values={{ count: row.games }} />
                 </span>

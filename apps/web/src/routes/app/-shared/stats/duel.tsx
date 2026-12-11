@@ -25,6 +25,7 @@ import { space, unknownValue, versus } from '@/lib/punctuation'
 import { type CardOrigin } from './highlight-card'
 import { metricFamiliesFor, metrics, qualifies, type MetricId } from './metrics'
 import { useMetricScope } from './metric-scope'
+import { unitOf } from './sample'
 import { PosterShare, posterFace } from './poster-share'
 import { useMetricFormat } from './metric-format'
 import { PlayerAvatar } from '../player-avatar'
@@ -145,7 +146,9 @@ export function Duel({
   onFocusChange?: (focus: CompareFocus) => void
 }) {
   /* What is compared: the catalogue, in its order and families, as far as it means something here. */
-  const families = metricFamiliesFor('duel', useMetricScope())
+  const metricScope = useMetricScope()
+  const families = metricFamiliesFor('duel', metricScope)
+  const minimumUnit = unitOf(metricScope)
   const compared: readonly MetricId[] = families.flatMap((family) => family.ids)
   const intl = useIntl()
   const format = useFormat()
@@ -536,7 +539,7 @@ export function Duel({
             <p className="mt-3 text-sm text-text-muted">
               <FormattedMessage
                 id="stats.duel.hint"
-                values={{ count: minGames, dash: unknownValue }}
+                values={{ unit: minimumUnit, count: minGames, dash: unknownValue }}
               />
             </p>
           </Card>
