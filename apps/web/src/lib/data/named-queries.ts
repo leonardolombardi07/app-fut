@@ -1,5 +1,6 @@
 import {
   type GroupId,
+  type HistoryFilter,
   type HistoryResource,
   type PlayerId,
   type QueryInput,
@@ -218,10 +219,11 @@ async function historyPage<Name extends HistoryResource>(
   resource: Name,
   groupId: GroupId,
   before: string | null,
+  filter: HistoryFilter,
 ) {
   const { api, ensureBackend } = await import('./backend')
   await ensureBackend()
-  return api.historyPage(resource, groupId, before ?? undefined)
+  return api.historyPage(resource, groupId, before ?? undefined, filter)
 }
 
 /**
@@ -234,13 +236,18 @@ async function historyPage<Name extends HistoryResource>(
  * leaves the ones already read on screen and says so (`failed`); a refused
  * cursor starts again from the top.
  */
-export function useHistoryPages<Name extends HistoryResource>(resource: Name, groupId: GroupId) {
+export function useHistoryPages<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  /** Only what one player, day, championship, match or reviewer is in (`historyFilterPaths`). */
+  filter: HistoryFilter = {},
+) {
   const viewer = useViewer().playerId
-  const queryKey = ['history', resource, viewer, groupId] as const
+  const queryKey = ['history', resource, viewer, groupId, filter] as const
   const query = useSuspenseInfiniteQuery(
     {
       queryKey,
-      queryFn: ({ pageParam }) => historyPage(resource, groupId, pageParam),
+      queryFn: ({ pageParam }) => historyPage(resource, groupId, pageParam, filter),
       initialPageParam: firstPage,
       retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
       getNextPageParam: (last: HistoryPage<Name>) => last.next,
@@ -265,4 +272,22 @@ export function useHistoryPages<Name extends HistoryResource>(resource: Name, gr
       if (!stale) void query.fetchNextPage()
     },
   }
+}
+
+/**
+ * Every page of a narrowed history, read one after another until the last:
+ * for a screen that counts or filters what it lists (a day's gallery), over
+ * a history a filter keeps small. `complete` is false while pages come.
+ */
+export function useWholeHistory<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  filter: HistoryFilter,
+) {
+  const pages = useHistoryPages(resource, groupId, filter)
+  const { hasMore, loading, failed, more } = pages
+  useEffect(() => {
+    if (hasMore && !loading && !failed) more()
+  }, [hasMore, loading, failed, more])
+  return { rows: pages.rows, complete: !hasMore, failed, more }
 }
