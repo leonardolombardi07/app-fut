@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { SubjectKey, subjectOf, type SubjectLookup } from './subjects'
+import { resourceNames } from './contract'
+import { groupOfCupsHead, subjectOf, type SubjectLookup } from './subjects'
 
 /*
  * Signals (docs/design/data-loading.md section 7; docs/architecture.md
@@ -10,9 +11,19 @@ import { SubjectKey, subjectOf, type SubjectLookup } from './subjects'
  * hold it does nothing. Pure: the API and the mock place signals alike.
  */
 
+/**
+ * What a signal may name: a subject, or a head that is a version alone
+ * (`cups:<group>`), which a named answer's `ETag` reads though nothing holds it.
+ */
+export const SignalSubject = z
+  .string()
+  .max(200)
+  .regex(/^(core|day|cup|history|me|cups):[^\s]+$/, 'A signal names kind:id')
+export type SignalSubject = z.infer<typeof SignalSubject>
+
 /** One subject's new version, and the page that wrote it (`x-client-id`), so a page ignores its own writes. */
 export const Signal = z.object({
-  subject: SubjectKey,
+  subject: SignalSubject,
   version: z.number().int().nonnegative(),
   origin: z.string().max(200).nullable(),
 })
@@ -45,6 +56,8 @@ export function channelsOfSubject(
   subject: string,
   lookup: Pick<SubjectLookup, 'get'>,
 ): SignalChannel[] {
+  const head = groupOfCupsHead(subject)
+  if (head !== undefined) return [{ kind: 'group', id: head }]
   const parsed = subjectOf(subject)
   if (parsed === undefined) return []
   switch (parsed.kind) {
@@ -64,6 +77,61 @@ export function channelsOfSubject(
     }
   }
 }
+
+/**
+ * The channels a reader hears: their groups', their own, and the days they
+ * were hired for. The token names exactly these, and the poll cuts by them.
+ */
+export function readerChannels(reader: {
+  actor: string
+  groups: Iterable<string>
+  days: Iterable<string>
+}): SignalChannel[] {
+  return [
+    ...[...reader.groups].sort().map((id): SignalChannel => ({ kind: 'group', id })),
+    { kind: 'person', id: reader.actor },
+    ...[...reader.days].sort().map((id): SignalChannel => ({ kind: 'day', id })),
+  ]
+}
+
+/** A subject's version, as the poll tells it: what a signal would have carried, without its origin. */
+export const Moved = z.object({
+  subject: SignalSubject,
+  version: z.number().int().nonnegative(),
+})
+export type Moved = z.infer<typeof Moved>
+
+/**
+ * What moved that this reader hears (section 7): each subject whose channels
+ * meet theirs, as a signal on those channels would have reached them.
+ */
+export function heardBy(
+  moved: readonly Moved[],
+  channels: readonly SignalChannel[],
+  lookup: Pick<SubjectLookup, 'get'>,
+): Moved[] {
+  const mine = new Set(channels.map(channelTag))
+  return moved.filter((one) =>
+    channelsOfSubject(one.subject, lookup).some((channel) => mine.has(channelTag(channel))),
+  )
+}
+
+/**
+ * `GET /api/v1/changes?since=`: the store's head and timeline; the resources
+ * that changed after `since` (today's client, until the switch); and the
+ * subjects that moved, with their versions, cut for the reader. A visitor
+ * hears no subject. `everything`: the store cannot say what moved since that
+ * cursor (it was replaced, or too much moved), so anything held may have.
+ * Neither (an API from before subjects): nothing is told by subject.
+ */
+export const ChangeFeed = z.object({
+  seq: z.number().int(),
+  epoch: z.string().optional(),
+  changed: z.array(z.enum(resourceNames)),
+  moved: z.array(Moved).optional(),
+  everything: z.literal(true).optional(),
+})
+export type ChangeFeed = z.infer<typeof ChangeFeed>
 
 /**
  * How a page listens (`GET /api/v1/signals`): the vendor's address, a
