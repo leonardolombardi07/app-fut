@@ -989,6 +989,7 @@ describe('reviews and trust by subject', () => {
 
   type Trust = {
     players: { playerId: string; vouched: boolean; hasDebt?: boolean; games: number }[]
+    sessionIds: string[]
   }
 
   it('says who owes only where the caixa shows that balance, and leaves out who the group does not hold', async () => {
@@ -1004,6 +1005,13 @@ describe('reviews and trust by subject', () => {
     ])
     expect(admin.players.every((row) => row.hasDebt !== undefined)).toBe(true)
     expect(admin.players.find((row) => row.playerId === people.guest)?.vouched).toBe(true)
+    /* It names the days it counted: the finished ones, so a device counts the rest itself. */
+    const finished = world.db
+      .rows('sessions')
+      .filter((row) => row.groupId === ids.group && row.status === 'finished')
+      .map((row) => row.id)
+    expect([...admin.sessionIds].sort()).toEqual([...finished].sort())
+    expect(finished.length).toBeGreaterThan(0)
     /* The caixa shows a member only their own balance. */
     const member = resultOf(
       await bySubject(world, 'member', 'trustProfile', asked.trustProfile),

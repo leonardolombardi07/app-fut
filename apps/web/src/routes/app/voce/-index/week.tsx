@@ -23,7 +23,6 @@ import {
   useAllSessions,
   useAttendancesOfSessions,
   useCompetitions,
-  useGroupInsights,
   useGroups,
   useMatches,
   useMembershipsOf,
@@ -294,10 +293,7 @@ export function Week({
   )
 }
 
-/**
- * The same panel as on the group's home, with the same entry rules, so that
- * group's insights are computed here, once, and only while the sheet is open.
- */
+/** The same panel as on the group's home, with the same entry rules. */
 function AnswerSheet({
   session,
   group,
@@ -309,7 +305,6 @@ function AnswerSheet({
   viewerId: PlayerId
   onClose: () => void
 }) {
-  const insights = useGroupInsights(group.id)
   const roster = useRoster(session.id, session.capacity)
   const venues = useVenues()
   const intl = useIntl()
@@ -338,13 +333,7 @@ function AnswerSheet({
           roster={roster}
           venue={venues.find((venue) => venue.id === session.venueId)}
         />
-        <AnswerPanel
-          session={session}
-          group={group}
-          roster={roster}
-          viewerId={viewerId}
-          insights={insights}
-        />
+        <AnswerPanel session={session} group={group} roster={roster} viewerId={viewerId} />
       </div>
     </Sheet>
   )
