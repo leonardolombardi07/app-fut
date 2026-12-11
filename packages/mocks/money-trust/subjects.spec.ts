@@ -564,11 +564,6 @@ describe('reviews and trust by subject', () => {
   const readers = ['admin', 'member', 'monthly', 'dropIn', 'guest', 'outsider'] as const
   const asked = {
     playerReviews: { groupId: ids.group, playerId: people.member },
-    reviewOptions: {
-      groupId: ids.group,
-      playerId: people.member,
-      anchor: { kind: 'session', sessionId: ids.live },
-    },
     trustProfile: {
       groupId: ids.group,
       playerIds: [people.member, people.monthly, people.guest, people.outsider],
@@ -639,11 +634,21 @@ describe('reviews and trust by subject', () => {
 
   type Options = { refusal?: string; options: { about?: { kind: string } }[] }
 
-  it('offers only what a send would accept, and says why not', async () => {
+  const reviewOptions = {
+    groupId: ids.group,
+    playerId: people.member,
+    anchor: { kind: 'session', sessionId: ids.live },
+  }
+
+  function optionsOf(world: Harness, as: Person): Options {
+    const answer = world.query('reviewOptions', reviewOptions, as)
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return answer.body.result as Options
+  }
+
+  it('offers only what a send would accept, and says why not', () => {
     const world = played()
-    const options = resultOf<Options>(
-      await bySubject(world, 'monthly', 'reviewOptions', asked.reviewOptions),
-    )
+    const options = optionsOf(world, 'monthly')
     expect(options.refusal).toBeUndefined()
     expect(options.options).toEqual([{}, { about: { kind: 'session', sessionId: ids.live } }])
     for (const option of options.options) {
@@ -660,9 +665,7 @@ describe('reviews and trust by subject', () => {
         'monthly',
       )
     }
-    const self = resultOf<Options>(
-      await bySubject(world, 'member', 'reviewOptions', asked.reviewOptions),
-    )
+    const self = optionsOf(world, 'member')
     expect(self).toEqual({
       groupId: ids.group,
       playerId: people.member,
