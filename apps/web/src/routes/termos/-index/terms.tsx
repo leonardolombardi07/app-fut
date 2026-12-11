@@ -6,7 +6,7 @@ const parts: LegalPart[] = [
   {
     anchor: 'quem-oferece',
     title: 'terms.who.title',
-    blocks: [{ kind: 'text', id: 'terms.who.body' }, { kind: 'provider' }],
+    blocks: [{ kind: 'text', id: 'terms.who.body' }, { kind: 'contact' }],
   },
   {
     anchor: 'aceitacao',

@@ -13,7 +13,7 @@ const parts: LegalPart[] = [
     title: 'privacy.who.title',
     blocks: [
       { kind: 'text', id: 'privacy.who.body' },
-      { kind: 'provider' },
+      { kind: 'contact' },
       { kind: 'text', id: 'privacy.who.groups' },
     ],
   },

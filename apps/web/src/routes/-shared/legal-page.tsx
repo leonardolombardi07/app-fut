@@ -16,11 +16,11 @@ import { cn } from '@/lib/cn'
  * shared `legal.*` area and neither page loads the other's text.
  */
 
-/** A paragraph, a list of items, who answers for the app, or a link to the other legal page. */
+/** A paragraph, a list of items, the app's contact, or a link to the other legal page. */
 export type LegalBlock =
   | { kind: 'text'; id: MessageKey }
   | { kind: 'list'; ids: MessageKey[] }
-  | { kind: 'provider' }
+  | { kind: 'contact' }
   | { kind: 'link'; to: '/privacidade' | '/termos'; id: MessageKey; testId: string }
 
 export type LegalPart = {
@@ -40,26 +40,24 @@ function Rich({ id }: { id: MessageKey }) {
   return <FormattedMessage id={id} values={rich} />
 }
 
-/** Who answers for the app: still placeholders, drawn so they cannot pass for the real thing. */
-function Provider({ testId }: { testId: string }) {
+/** The app's contact address, a mail link with a touch-sized target. */
+function Contact({ testId }: { testId: string }) {
+  const intl = useIntl()
+  const email = intl.formatMessage({ id: 'legal.contact.email' })
   return (
-    <dl className="grid grid-cols-1 gap-3 rounded-2xl border border-border p-4 sm:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-1">
-        <dt className="text-sm text-text-muted">
-          <FormattedMessage id="legal.provider.label" />
-        </dt>
-        <dd className="font-semibold break-words" data-testid={`${testId}-provider`}>
-          <FormattedMessage id="legal.provider.name" />
-        </dd>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <dt className="text-sm text-text-muted">
-          <FormattedMessage id="legal.provider.contactLabel" />
-        </dt>
-        <dd className="font-semibold break-words" data-testid={`${testId}-contact`}>
-          <FormattedMessage id="legal.provider.email" />
-        </dd>
-      </div>
+    <dl className="flex flex-col gap-1 rounded-2xl border border-border p-4">
+      <dt className="text-sm text-text-muted">
+        <FormattedMessage id="legal.contact.label" />
+      </dt>
+      <dd className="min-w-0">
+        <a
+          href={`mailto:${email}`}
+          data-testid={`${testId}-contact`}
+          className="inline-flex min-h-11 items-center font-semibold break-all text-text underline underline-offset-4 hover:text-text-muted"
+        >
+          {email}
+        </a>
+      </dd>
     </dl>
   )
 }
@@ -77,8 +75,8 @@ function Body({ blocks, testId }: { blocks: LegalBlock[]; testId: string }) {
             ))}
           </ul>
         )
-      case 'provider':
-        return <Provider key="provider" testId={testId} />
+      case 'contact':
+        return <Contact key="contact" testId={testId} />
       case 'link':
         return (
           <Link
