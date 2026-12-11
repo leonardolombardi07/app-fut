@@ -294,7 +294,7 @@ import {
   shownPlayer,
   without,
 } from './person-player'
-import { withStoredOverall, writtenAttributes } from './stored-overall'
+import { shownPosition, withStoredOverall, writtenAttributes } from './stored-overall'
 import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
 
 /*
@@ -2497,7 +2497,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const attributes = writtenAttributes(
       membership.attributes,
       input.attributes,
-      ctx.db.get('players', membership.playerId)?.position,
+      shownPosition(ctx.db, membership.playerId),
     )
     putMembership(ctx.db, { ...membership, attributes })
     /* Append-only: what it was and what it is now, so the overall's rise or fall can be read. */
@@ -2533,7 +2533,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       const attributes = writtenAttributes(
         membership.attributes,
         entry.attributes,
-        ctx.db.get('players', membership.playerId)?.position,
+        shownPosition(ctx.db, membership.playerId),
       )
       putMembership(ctx.db, { ...membership, attributes })
       /* One line per player, all with the save's batch and time: one snapshot each. */
@@ -3066,8 +3066,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, input.groupId, 'session.manage')
     refuseTakenId(ctx, 'sessions', input.sessionId)
     refuseIdThatIsAnAddress(ctx, input.sessionId)
-    const { sessionId, courtId, places: asked, endsAt, durationMinutes: asDuration, ...session } =
-      input
+    const {
+      sessionId,
+      courtId,
+      places: asked,
+      endsAt,
+      durationMinutes: asDuration,
+      ...session
+    } = input
     checkPlace(ctx, input.venueId, courtId)
     /* The previous release says how long with an end: stored as the duration. */
     const fromEnd = endsAt === undefined ? undefined : minutesBetween(input.startsAt, endsAt)

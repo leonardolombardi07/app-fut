@@ -12,11 +12,21 @@ import {
   type SkillScore,
 } from '@repo/domain'
 import { type Db } from './db'
+import { linkedPerson, shownPlayer } from './person-player'
 
 /*
  * The stored overall ("One scale", docs/architecture.md), written once for
  * the API's row upgrade (`apps/api/src/upgrades.ts`) and the seed.
  */
+
+/**
+ * A player's position as shown: a linked Player's comes from its Person
+ * unless the group gave it one (`shownPlayer`).
+ */
+export function shownPosition(db: Db, playerId: string): Position | undefined {
+  const player = db.get('players', playerId)
+  return player === undefined ? undefined : shownPlayer(player, linkedPerson(db, player)).position
+}
 
 /**
  * Attributes with their overall stored: the one they have, else what their
@@ -58,14 +68,14 @@ export function writtenAttributes(
 export function storeOveralls(db: Db): readonly ResourceName[] {
   for (const row of db.rows('players')) {
     if (row.attributes === undefined) continue
-    const attributes = withStoredOverall(row.attributes, row.position)
+    const attributes = withStoredOverall(row.attributes, shownPosition(db, row.id))
     if (attributes !== row.attributes) {
       const next: Player = { ...row, attributes }
       db.put('players', next)
     }
   }
   for (const row of db.rows('memberships')) {
-    const attributes = withStoredOverall(row.attributes, db.get('players', row.playerId)?.position)
+    const attributes = withStoredOverall(row.attributes, shownPosition(db, row.playerId))
     if (attributes !== row.attributes) {
       const next: Membership = { ...row, attributes }
       db.put('memberships', next)
