@@ -828,9 +828,12 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    "Data Scrubber" on.
 5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
    (videos, large receipts) fail in production as before.
-   1. In AWS, `sa-east-1`: create the bucket with the settings and CLI commands in "Bucket
-      settings". The CORS rule's origins are `PRODUCTION_URL` and any custom domain.
-   2. Create an IAM user with only the policy in "IAM policy", and an access key for it.
+   1. Done 2026-12-11: bucket `app-fut-files` in `sa-east-1`, created with the settings and
+      CLI commands in "Bucket settings" and read back. The CORS rule's origins are
+      `PRODUCTION_URL` and any custom domain (only `PRODUCTION_URL` today).
+   2. Done 2026-12-11: IAM user `app-fut-api-files` with only the inline policy
+      `app-fut-files-least` ("IAM policy"). Its access key is created by the owner in the IAM
+      console and goes straight into Vercel; it is never written anywhere else.
    3. In the Vercel project `app-fut-api`, Production only: `FILES_S3_BUCKET`,
       `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` (a secret), and optionally
       `FILES_S3_REGION`. Never `FILES_S3_ENDPOINT`. A release, or a redeploy of the API,
