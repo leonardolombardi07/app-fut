@@ -50,6 +50,18 @@ function eventsOf(matchId: MatchId): MatchEvent[] {
   return collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
 }
 
+/** The group a match is played for: its pelada's or its championship's, as far as loaded. */
+function groupOfMatch(matchId: MatchId): string | null {
+  const { matches, sessions, competitions } = collections()
+  const context = matches.get(matchId)?.context
+  if (context === undefined) return null
+  const group =
+    context.kind === 'session'
+      ? sessions.get(context.sessionId)?.groupId
+      : competitions.get(context.competitionId)?.groupId
+  return group ?? null
+}
+
 export function stamp(matchId: MatchId) {
   const seq = eventsOf(matchId).reduce((max, event) => Math.max(max, event.seq), -1) + 1
   return {
@@ -57,7 +69,8 @@ export function stamp(matchId: MatchId) {
     matchId,
     at: now(),
     seq,
-    recordedBy: currentPlayerIdIn(),
+    /* Who the server records: the viewer's Player in the match's group, not the one picked. */
+    recordedBy: currentPlayerIdIn(groupOfMatch(matchId)),
     source: 'admin' as const,
     status: 'official' as const,
   }

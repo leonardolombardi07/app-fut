@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { ToastAnchor } from '@/components/ui/toast'
 import {
   DataBoundary,
+  PageGroup,
   useLoadGrace,
   useGroupIdBehind,
   useHomeGroupId,
@@ -105,22 +106,25 @@ function Shell() {
           </Suspense>
         )}
         <SideDock value={dock}>
-          <PeekHost groupId={groupId} full={immersive}>
-            {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
-            <div
-              className="scroll-page min-w-0 flex-1"
-              data-shell-scroller=""
-              data-scroll-restoration-id="shell"
-            >
-              {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
-              <ToastAnchor at="sticky" />
-              <Suspense fallback={<SkeletonFor pathname={pathname} />}>
-                <Outlet />
-              </Suspense>
-            </div>
-            {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
-            <div ref={setDock} className="contents" />
-          </PeekHost>
+          {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
+          <PageGroup value={behind}>
+            <PeekHost groupId={groupId} full={immersive}>
+              {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+              <div
+                className="scroll-page min-w-0 flex-1"
+                data-shell-scroller=""
+                data-scroll-restoration-id="shell"
+              >
+                {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+                <ToastAnchor at="sticky" />
+                <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+                  <Outlet />
+                </Suspense>
+              </div>
+              {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
+              <div ref={setDock} className="contents" />
+            </PeekHost>
+          </PageGroup>
         </SideDock>
         {/* Files still on their way, on whichever screen the person went to meanwhile. */}
         <UploadsIndicator />
