@@ -20,7 +20,7 @@ import {
   type MatchEvent,
   type Side,
 } from './match'
-import { type NextMatchPlan, type NextPick } from './next-match'
+import { placedBy, type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
 import { arrangeLineup, substituteInto } from './seating'
 import { type EntersRule, type LeavesRule, type RotationRules } from './rotation-rules'
@@ -1125,6 +1125,20 @@ export function holdsStart(need: NextNeed): boolean {
  * lineups) and no sides by hand.
  */
 export function resolveNext(
+  plan: NextMatchPlan | null | undefined,
+  input: ResolveInput,
+): NextPreview | undefined {
+  const preview = resolveByRules(plan, input)
+  if (!preview || plan?.sides || (plan?.lineups?.length ?? 0) === 0) return preview
+  /* Where people were placed by hand is laid over whoever the rules pick. */
+  function placed(side: PreviewSide): PreviewSide {
+    if (side.kind === 'team') return { ...side, sheet: placedBy(plan, side.sheet) }
+    return { ...side, of: [placedBy(plan, side.of[0]), placedBy(plan, side.of[1])] }
+  }
+  return { ...preview, home: placed(preview.home), away: placed(preview.away) }
+}
+
+function resolveByRules(
   plan: NextMatchPlan | null | undefined,
   input: ResolveInput,
 ): NextPreview | undefined {

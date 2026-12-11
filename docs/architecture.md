@@ -550,6 +550,7 @@ Rejected: a per-group or per-session recording mode; a stored score for lazy res
 - **One live match per session**: `startSessionMatch` refuses a second.
 - **The plan** (`next-match.ts`, resource `nextMatches`, at most one row per session, keyed by `sessionId`): with none stored the next match is the proposal; the first change stores a `NextMatchPlan` of overrides only.
 - **Resolved late** (`resolveNext(plan, input)`): while a match is played the plan is resolved for each possible result and what they share is shown; hence overrides, not two team sheets.
+- **Where people stand is not who plays** (`lineups`, `standingAs`): moving people between places in Posicoes (list or pitch) stores only how that team stands, laid over whatever the rules pick; someone moved to the other side, in or out is a pick or a rest, as a tap. Only what those cannot say (another shirt, an older match) makes both sides `sides`, which the rules no longer touch.
 - **Read tolerantly**: a pick for someone who left, a deleted team, a `stays` for a team that did not play are ignored, never refused. The server checks nothing in the plan against the day.
 - **It lives one match**: `startSessionMatch` deletes it. The client sends the resolved sheets, so the server never guesses a lineup.
 - **Written by `planNextMatch`** (compare-and-set, `board.operate`, optimistic, refused once the session is finished or cancelled).

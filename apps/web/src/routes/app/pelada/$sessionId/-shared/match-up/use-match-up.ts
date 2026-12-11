@@ -4,6 +4,7 @@ import {
   movePlayer,
   outsideTeamNeeds,
   paletteColours,
+  placedBy,
   recordRotationRules,
   reinforcementsOf,
   repeatMatch,
@@ -22,6 +23,7 @@ import {
   type EntersRule,
   type LeavesRule,
   type NextChange,
+  type NextLineup,
   type NextLots,
   type NextMatch,
   type NextMatchPlan,
@@ -120,6 +122,7 @@ function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan
     ...(plan.leaves !== undefined && kept('leaves') ? { leaves: plan.leaves } : {}),
     ...(plan.enters !== undefined && kept('enters') ? { enters: plan.enters } : {}),
     ...(plan.count !== undefined && kept('count') ? { count: plan.count } : {}),
+    ...(plan.lineups !== undefined && kept('lineups') ? { lineups: plan.lineups } : {}),
     ...(plan.sides !== undefined && kept('sides') ? { sides: plan.sides } : {}),
   }
 }
@@ -378,7 +381,10 @@ export function useMatchUp({
    * Whoever is on a side without being of its board team is marked as a
    * reforco of this match, however the side was put together.
    */
-  const { home: homeSheet, away: awaySheet, keepAsTeams } = plan.sides ?? proposed
+  const { home: ruledHome, away: ruledAway, keepAsTeams } = plan.sides ?? proposed
+  /* Where people were placed by hand stands over whoever the rules pick. */
+  const homeSheet = plan.sides ? ruledHome : placedBy(plan, ruledHome)
+  const awaySheet = plan.sides ? ruledAway : placedBy(plan, ruledAway)
   const pair = useMemo<MatchUpPair>(() => {
     /*
      * One person never plays for both sides of one match, though the board may
@@ -512,9 +518,56 @@ export function useMatchUp({
     session,
   ])
 
+  /**
+   * An edit of the sides from the lineup editor. Moving people between places
+   * only says where they stand (`lineups`), and moving someone to the other
+   * side, in from outside or out is a pick or a rest, as a tap would be: the
+   * rules keep choosing around it. Only what those cannot say, such as
+   * another team's shirt, makes both sides "by hand".
+   */
   function adjust([home, away]: readonly TeamSheet[]): void {
     if (!home || !away) return
-    setPlan({ ...plan, sides: { home, away, keepAsTeams: pair.keepAsTeams } })
+    const sameTeams = home.id === pair.home.id && away.id === pair.away.id
+    const before = { home: squadOf(pair.home.lineup), away: squadOf(pair.away.lineup) }
+    const after = { home: squadOf(home.lineup), away: squadOf(away.lineup) }
+    const sameSides = (['home', 'away'] as const).every(
+      (side) =>
+        before[side].length === after[side].length &&
+        after[side].every((id) => before[side].includes(id)),
+    )
+    /* Picks and rests are read by the rules' own proposals; an older match or two teams picked here are not. */
+    const followsRules =
+      selected?.choice.kind === 'winner' ||
+      (selected?.choice.kind === 'plan' && selected.choice.plan.kind !== 'repeat')
+    if (plan.sides || !sameTeams || (!sameSides && !followsRules)) {
+      setPlan({ ...plan, sides: { home, away, keepAsTeams: pair.keepAsTeams } })
+      return
+    }
+    const sheets = { home, away }
+    const lineups: NextLineup[] = (['home', 'away'] as const).flatMap((side) => {
+      const sheet = sheets[side]
+      if (JSON.stringify(sheet.lineup) !== JSON.stringify(pair[side].lineup)) {
+        return [{ teamId: sheet.id, lineup: sheet.lineup }]
+      }
+      const earlier = plan.lineups?.find((entry) => entry.teamId === sheet.id)
+      return earlier ? [earlier] : []
+    })
+    const playing = new Set([...after.home, ...after.away])
+    const joined = (['home', 'away'] as const).flatMap((side) =>
+      after[side]
+        .filter((id) => !before[side].includes(id))
+        .map((playerId) => ({ teamId: sheets[side].id, playerId })),
+    )
+    const left = [...before.home, ...before.away].filter((id) => !playing.has(id))
+    const moved = new Set([...joined.map((pick) => pick.playerId), ...left])
+    const picks = [...(plan.picks ?? []).filter((pick) => !moved.has(pick.playerId)), ...joined]
+    const out = [...(plan.out ?? []).filter((id) => !moved.has(id)), ...left]
+    setPlan({
+      ...without(plan, 'picks', 'out', 'lineups'),
+      ...(picks.length === 0 ? {} : { picks }),
+      ...(out.length === 0 ? {} : { out }),
+      ...(lineups.length === 0 ? {} : { lineups }),
+    })
   }
 
   function byHandWith(

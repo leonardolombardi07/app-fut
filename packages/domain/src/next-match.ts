@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { PlayerId, SessionId, TeamId } from './ids'
+import { Lineup, squadOf } from './lineup'
 import { EntersRule, LeavesRule } from './rotation-rules'
 import { TeamSheet } from './session'
 
@@ -19,6 +20,15 @@ export type NextRule = z.infer<typeof NextRule>
 /** Someone named for a side beyond its own team. */
 export const NextPick = z.object({ teamId: TeamId, playerId: PlayerId })
 export type NextPick = z.infer<typeof NextPick>
+
+/**
+ * How one team stands in the next match, set by hand in "Posicoes": its
+ * formation, who holds which place and who waits on its bench. Only where
+ * people stand: who plays is still the rules' and the other fields' to say,
+ * so a move never turns the match "by hand" (owner, 2026-12-11).
+ */
+export const NextLineup = z.object({ teamId: TeamId, lineup: Lineup })
+export type NextLineup = z.infer<typeof NextLineup>
 
 /** What the organizer said about the next match. Every field is an override of the proposal. */
 export const NextMatchPlan = z.object({
@@ -54,6 +64,8 @@ export const NextMatchPlan = z.object({
    * named by hand (`picks`) is never counted.
    */
   count: z.number().int().min(0).max(22).optional(),
+  /** Where people stand on a team that plays, laid over whatever the rules pick (`standingAs`). */
+  lineups: z.array(NextLineup).max(2).optional(),
   /** Both sides spelled out by hand ("Escolher times" then edited): wins over everything above. */
   sides: z.object({ home: TeamSheet, away: TeamSheet, keepAsTeams: z.boolean() }).optional(),
 })
@@ -72,8 +84,51 @@ export function isEmptyNextPlan(plan: NextMatchPlan): boolean {
     (plan.draw ?? 0) === 0 &&
     (plan.entering?.length ?? 0) === 0 &&
     (plan.picks?.length ?? 0) === 0 &&
-    (plan.out?.length ?? 0) === 0
+    (plan.out?.length ?? 0) === 0 &&
+    (plan.lineups?.length ?? 0) === 0
   )
+}
+
+/**
+ * A lineup the rules made, standing as someone placed that team: whoever of
+ * the placed people still plays keeps their place, formation and spots; a
+ * newcomer takes the place the rules gave them where it is free, else the
+ * first free one, else the bench. Read tolerantly: a placing for another
+ * team size, or with none of its people left, is not read.
+ */
+export function standingAs(lineup: Lineup, placed: Lineup): Lineup {
+  if (placed.slots.length !== lineup.slots.length) return lineup
+  const present = new Set(squadOf(lineup))
+  const slots = placed.slots.map((id) => (id !== null && present.has(id) ? id : null))
+  const bench = placed.bench.filter((id) => present.has(id))
+  const kept = new Set([...slots.filter((id) => id !== null), ...bench])
+  if (kept.size === 0) return lineup
+  const waiting: PlayerId[] = []
+  lineup.slots.forEach((id, index) => {
+    if (id === null || kept.has(id)) return
+    if (slots[index] === null) slots[index] = id
+    else waiting.push(id)
+  })
+  for (const id of [...waiting, ...lineup.bench.filter((other) => !kept.has(other))]) {
+    const free = slots.indexOf(null)
+    if (free === -1) bench.push(id)
+    else slots[free] = id
+  }
+  return {
+    formation: [...placed.formation],
+    slots,
+    bench,
+    ...(placed.spots === undefined ? {} : { spots: placed.spots }),
+  }
+}
+
+/** A team's sheet as the plan placed its people, when it did. */
+export function placedBy<Sheet extends { id: TeamId; lineup: Lineup }>(
+  plan: Pick<NextMatchPlan, 'lineups'> | null | undefined,
+  sheet: Sheet,
+): Sheet {
+  const placed = plan?.lineups?.find((entry) => entry.teamId === sheet.id)
+  return placed ? { ...sheet, lineup: standingAs(sheet.lineup, placed.lineup) } : sheet
 }
 
 /** A value written the same way whatever order its keys were set in. */
