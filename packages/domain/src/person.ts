@@ -19,6 +19,7 @@ export const Person = Player.omit({
   account: true,
   groupId: true,
   personId: true,
+  linkedAt: true,
   membershipId: true,
   standing: true,
   attributes: true,

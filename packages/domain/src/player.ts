@@ -3,7 +3,7 @@ import { PlayerContact } from './contact'
 import { CountryCode } from './country'
 import { Attributes } from './attributes'
 import { PlayerStanding } from './player-standing'
-import { GroupId, LocalDate, MembershipId, PersonId, PhotoId, PlayerId, type Instant } from './ids'
+import { GroupId, Instant, LocalDate, MembershipId, PersonId, PhotoId, PlayerId } from './ids'
 import { Playstyles } from './playstyle'
 import { isMinorOn } from './minor'
 
@@ -224,8 +224,15 @@ export const Player = z.object({
    */
   /** The one group this Player belongs to, for good. */
   groupId: GroupId.optional(),
-  /** The Person behind it, while linked. Linking and unlinking change only this. */
+  /** The Person behind it, while linked. Linking and unlinking change only this and `linkedAt`. */
   personId: PersonId.optional(),
+  /**
+   * When the link was made: an organizer may unlink only within 30 days of it
+   * (docs/design/person-player.md, section 2.3). Every link P2 makes sets
+   * it, a Player made for its Person included. Absent on a linked Player:
+   * linked by the row upgrade, older than any window an organizer has.
+   */
+  linkedAt: Instant.optional(),
   /** The membership it absorbed: old attribute changes, and P2's widened commands, name it. */
   membershipId: MembershipId.optional(),
   /** Member (with role and billing), visitor or left. */
