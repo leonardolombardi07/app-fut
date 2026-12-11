@@ -27,6 +27,8 @@ import { Foot, PersonName, Position } from './player'
 import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
 import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
+import { BillingPeriod } from './ledger'
+import { LedgerView } from './ledger-view'
 import { subjectKey, type SubjectKey } from './subjects'
 
 /*
@@ -612,10 +614,41 @@ export const queries = {
     revision: 1,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
-    input: z.object({ groupId: GroupId }),
+    input: z.object({
+      groupId: GroupId,
+      /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
+      view: LedgerView.optional(),
+      /** The time zone a view's days and a recorded entry's day are read in. */
+      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+      /** The asker's month (YYYY-MM): then `monthlyDue` says whether its fee is still to charge. */
+      month: BillingPeriod.optional(),
+    }),
     output: z.object({
       groupId: z.string(),
       sees: moneyVisibility,
+      /**
+       * Only with `month`, to who manages the caixa: whether the group charges a
+       * monthly fee, someone pays monthly and that month is not charged yet.
+       */
+      monthlyDue: z.boolean().optional(),
+      /**
+       * Only with `view`: what counts in it, as the asker may see it. Balances
+       * and debts are everyone's to who sees everything, else only the asker's.
+       * With a `person`, their position in the whole caixa and the debts that
+       * involve them, as the caixa shows a person.
+       */
+      inView: z
+        .object({
+          /** The entries the asker sees in the view. */
+          entries: z.number().int(),
+          spent: z.number().int(),
+          positions: z.array(z.object({ party: z.string(), amount: z.number().int() })),
+          balances: z.array(z.object({ playerId: PlayerId, balance: z.number().int() })),
+          pairwiseDebts: z.array(
+            z.object({ from: z.string(), to: z.string(), amount: z.number().int() }),
+          ),
+        })
+        .optional(),
       myBalance: z.number().int(),
       /** The group's cash: what was paid in, what it spent, what it should hold. */
       pot: z
