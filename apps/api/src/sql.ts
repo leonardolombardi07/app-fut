@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type * as Pglite from '@electric-sql/pglite'
 import postgres from 'postgres'
-import { currentRequest, noteQuery, writeLine } from './context'
+import { currentRequest, notePoolWait, noteQuery, writeLine } from './context'
 
 /*
  * The one connection to Postgres. Server only: reached through a dynamic
@@ -72,7 +72,7 @@ function open(url: string): Database {
     /*
      * Fluid compute answers several requests in one instance, and the typed
      * store runs writes to different groups at once: each holds a connection
-     * until it commits, and a read takes one more.
+     * until it commits, and reads arriving together share one more.
      */
     max: 5,
     idle_timeout: 20,
@@ -88,9 +88,11 @@ function open(url: string): Database {
     async transaction(work) {
       /* The driver's own type unwraps arrays of queries; `work` returns a plain value. */
       let result: { value: Awaited<ReturnType<typeof work>> } | undefined
+      const asked = performance.now()
       /* Bound, so the request's context reaches the statements even when the driver queues the callback. */
       await sql.begin(
         AsyncLocalStorage.bind(async (tx: postgres.TransactionSql) => {
+          notePoolWait(performance.now() - asked)
           result = {
             value: await work({
               async query(text, params = []) {
@@ -134,15 +136,17 @@ function openLocal(folder: string): Database {
     },
     async transaction(work) {
       const local = await opening
+      const asked = performance.now()
       /* One connection: a query made outside while this runs waits for it to end. */
       return await local.transaction(
-        AsyncLocalStorage.bind((tx: Pglite.Transaction) =>
-          work({
+        AsyncLocalStorage.bind((tx: Pglite.Transaction) => {
+          notePoolWait(performance.now() - asked)
+          return work({
             async query(text, params = []) {
               return await timed(text, async () => (await tx.query<Row>(text, [...params])).rows)
             },
-          }),
-        ),
+          })
+        }),
       )
     },
   }

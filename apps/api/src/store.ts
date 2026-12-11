@@ -120,7 +120,7 @@ export const rowShape = { reads: 7, writes: 7 } as const
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
   constructor(
-    readonly reason: 'guardTimeout' | 'syncFailing',
+    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp',
     message: string,
   ) {
     super(message)
