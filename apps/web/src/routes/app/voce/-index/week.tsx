@@ -29,6 +29,7 @@ import {
   useMembershipsOf,
   useRoster,
   useVenues,
+  useViewer,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
@@ -76,6 +77,8 @@ export function Week({
 }) {
   const intl = useIntl()
   const format = useFormat()
+  /* A person is someone else in each group (P2): each pelada asks for their Player there. */
+  const { playerInGroup } = useViewer()
   const groups = useGroups()
   const memberships = useMembershipsOf(viewerId)
   const sessions = useAllSessions()
@@ -100,7 +103,7 @@ export function Week({
     const list: Item[] = []
     for (const session of upcoming) {
       const answers = attendances.filter((row) => row.sessionId === session.id)
-      const place = placeOf(rosterOf(session.capacity, answers), viewerId)
+      const place = placeOf(rosterOf(session.capacity, answers), playerInGroup(session.groupId))
       if (place.status === 'out') continue
       /* Another group's pelada is mine only once I am on its list. */
       if (place.status === 'unanswered' && !mine.has(session.groupId)) continue
@@ -115,7 +118,8 @@ export function Week({
     }
     for (const competition of competitions) {
       if (competition.status !== 'running') continue
-      const team = competition.teams.find((each) => teamRoster(each).includes(viewerId))
+      const me = playerInGroup(competition.groupId)
+      const team = competition.teams.find((each) => teamRoster(each).includes(me))
       if (!team) continue
       const names = new Map(
         competition.teams.map((each) => [each.id, competitionTeamName(intl, competition, each)]),
@@ -139,7 +143,7 @@ export function Week({
       }
     }
     return list.sort((a, b) => a.at.localeCompare(b.at)).slice(0, shown)
-  }, [groups, memberships, attendances, upcoming, competitions, matches, viewerId, from])
+  }, [groups, memberships, attendances, upcoming, competitions, matches, playerInGroup, from])
 
   /*
    * Looked up among the coming peladas, not the rows: saying no takes the row
@@ -280,7 +284,7 @@ export function Week({
         <AnswerSheet
           session={openSession}
           group={openGroup}
-          viewerId={viewerId}
+          viewerId={playerInGroup(openGroup.id)}
           onClose={() => {
             setAnswering(undefined)
           }}

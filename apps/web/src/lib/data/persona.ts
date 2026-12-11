@@ -1,6 +1,7 @@
-import { PersonId, PlayerId } from '@repo/domain'
+import { GroupId, PersonId, PlayerId } from '@repo/domain'
 import { personas, type Persona } from '@repo/mocks/ids'
 import { eq, useLiveQuery } from '@tanstack/react-db'
+import { useParams } from '@tanstack/react-router'
 import { useMemo, useSyncExternalStore } from 'react'
 import { collections } from './collections'
 import { pickedGroupId, usePickedGroupId } from './current-group'
@@ -46,9 +47,11 @@ export type Viewer = {
   playerId: PlayerId
   /** The account's own id: their Person's, the one a code, a profile and a sign-in name. */
   accountId: PlayerId
+  /** Who they are in any group: for screens across groups (their week, their invitations). */
+  playerInGroup: (groupId: string | undefined) => PlayerId
 }
 
-type Account = Omit<Viewer, 'playerId'>
+type Account = Omit<Viewer, 'playerId' | 'playerInGroup'>
 
 function accountOf(stored: string): Account {
   if (!prototypeEnabled) {
@@ -119,7 +122,10 @@ export function useViewer(): Viewer {
     prototypeEnabled ? defaultPersona : '',
   )
   const account = accountOf(stored)
-  const groupId = usePickedGroupId()
+  /* The group of the page when it has one in its address, else the one picked. */
+  const routeGroup = useParams({ strict: false, select: (params) => params.groupId })
+  const picked = usePickedGroupId()
+  const groupId = routeGroup ?? picked
   /*
    * Not waited for: the shell holds every page until the lists are in
    * (`useLoadGrace`), and an account of today's shape has no linked Player.
@@ -128,10 +134,16 @@ export function useViewer(): Viewer {
   const { data: linked } = useLiveQuery((q) =>
     q.from({ row: collections().players }).where(({ row }) => eq(row.personId, personId)),
   )
-  const here = linked.find((player) => player.groupId === groupId)
-  const playerId = here?.id ?? account.accountId
-  return useMemo(
-    () => ({ persona: account.persona, accountId: account.accountId, playerId }),
-    [account.persona, account.accountId, playerId],
-  )
+  return useMemo(() => {
+    const byGroup = new Map(linked.map((player) => [player.groupId, player.id]))
+    function playerInGroup(id: string | undefined): PlayerId {
+      return (id === undefined ? undefined : byGroup.get(GroupId.parse(id))) ?? account.accountId
+    }
+    return {
+      persona: account.persona,
+      accountId: account.accountId,
+      playerId: playerInGroup(groupId ?? undefined),
+      playerInGroup,
+    }
+  }, [account.persona, account.accountId, linked, groupId])
 }
