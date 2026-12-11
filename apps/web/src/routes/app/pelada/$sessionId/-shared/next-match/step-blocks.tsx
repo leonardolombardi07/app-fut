@@ -296,7 +296,12 @@ export function StepBlocks({
    * whenever both sides are teams, owed or not.
    */
   const arrangeable =
-    hasSides && !readOnly && shown.home.kind === 'team' && shown.away.kind === 'team'
+    hasSides &&
+    !readOnly &&
+    /* While a match is played the sides shown may be "as if it ended now": nothing to place yet. */
+    !matchUp.preparing &&
+    shown.home.kind === 'team' &&
+    shown.away.kind === 'team'
   const moves = usePlaceMoves([pair.home, pair.away], squad, matchUp.adjust)
 
   return (
