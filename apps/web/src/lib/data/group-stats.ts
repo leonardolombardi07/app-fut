@@ -9,7 +9,7 @@ import {
   type QueryResult,
   type StatsOptions,
 } from '@repo/domain'
-import { useDeferredValue } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { useNamedQueries } from './named-queries'
 
 /**
@@ -32,6 +32,22 @@ export type ServedStats = {
 }
 
 type Answer = QueryResult<'groupStats'>
+type DayAnswer = NonNullable<Answer['history']>[number]
+
+/* The wire leaves out what is absent; the games list reads it as `undefined`. */
+function dayFrom(day: DayAnswer): PlayerHistoryDay {
+  return {
+    ...day,
+    session: day.session,
+    competition: day.competition,
+    matches: day.matches.map((played) => ({
+      ...played,
+      teams: { home: played.teams.home, away: played.teams.away },
+      side: played.side,
+      minutes: played.minutes,
+    })),
+  }
+}
 
 /* One reading per answer: a screen and the player opened beside it get the same maps. */
 const read = new WeakMap<Answer, ServedStats>()
@@ -43,7 +59,7 @@ function readAnswer(answer: Answer): ServedStats {
     stats: groupStatsFrom(answer.stats),
     allTime: answer.allTime === undefined ? undefined : playersFrom(answer.allTime),
     years: answer.years,
-    history: answer.history,
+    history: answer.history?.map(dayFrom),
     everPlayed: answer.everPlayed,
     hasCompetitions: answer.hasCompetitions,
     options: answer.options,
@@ -60,6 +76,8 @@ function readAnswer(answer: Answer): ServedStats {
  */
 export function useGroupStats(input: QueryInput<'groupStats'>): ServedStats {
   const asked = useDeferredValue(input)
-  const [answer] = useNamedQueries('groupStats', [asked])
+  const inputs = useMemo(() => [asked], [asked])
+  const [answer] = useNamedQueries('groupStats', inputs)
+  if (answer === undefined) throw new Error('groupStats: no answer')
   return readAnswer(answer)
 }
