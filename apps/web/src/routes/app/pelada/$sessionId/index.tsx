@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/cn'
 import {
   answerSession,
   setSessionDescription,
@@ -223,10 +224,10 @@ function SessionDetail({ session }: { session: Session }) {
   /* The teams have no card of their own: the day's table already names them. */
   const cards: ReactNode[] =
     session.status === 'scheduled'
-      ? [actions, ledger, coming, about, keeper, matches, table, numbers]
+      ? [ledger, coming, about, keeper, matches, table, numbers]
       : session.status === 'live'
-        ? [outside, actions, ledger, matches, table, numbers, about, keeper]
-        : [outside, actions, ledger, reviews, matches, about, table, numbers, keeper]
+        ? [outside, ledger, matches, table, numbers, about, keeper]
+        : [outside, ledger, reviews, matches, about, table, numbers, keeper]
 
   return (
     <SessionHub session={session} tab="overview" squad={squad}>
@@ -234,15 +235,31 @@ function SessionDetail({ session }: { session: Session }) {
         <DayStripCard day={day} />
       ) : null}
       {/*
-        Columns that each fill from the top, so a short card never leaves a
-        hole beside a tall one. They run down, then across: the order above is
+        What to do next leads, in a column of its own that is wider than the
+        others, so its buttons have room; beside it the cards run down in
+        columns that each fill from the top, so a short card never leaves a
+        hole beside a tall one and no column is left near empty. The order is
         also the order a phone, a reader and the keyboard go through them.
       */}
       <div
-        className="columns-1 gap-4 @3xl/hub:columns-2 @6xl/hub:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0"
+        className={cn(
+          'flex flex-col gap-4',
+          actions !== null &&
+            '@3xl/hub:grid @3xl/hub:grid-cols-2 @3xl/hub:items-start @6xl/hub:grid-cols-5',
+        )}
         data-testid="session-cards"
       >
-        {cards}
+        {actions === null ? null : <div className="@6xl/hub:col-span-2">{actions}</div>}
+        <div
+          className={cn(
+            'columns-1 gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0',
+            actions === null
+              ? '@3xl/hub:columns-2 @6xl/hub:columns-3'
+              : '@6xl/hub:col-span-3 @6xl/hub:columns-2',
+          )}
+        >
+          {cards}
+        </div>
       </div>
 
       {seesDay ? (

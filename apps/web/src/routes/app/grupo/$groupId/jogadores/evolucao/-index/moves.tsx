@@ -285,10 +285,13 @@ export function Moves({
               </MenuRadioGroup>
             ))}
           </Menu>
-          <FieldHelp
-            label={intl.formatMessage({ id: 'moves.title' })}
-            help={intl.formatMessage({ id: 'moves.help' })}
-          />
+          {/* Its own 44px: beside controls, the "?" must not reach into their touch area. */}
+          <span className="flex size-11 shrink-0 items-center justify-center md:size-8">
+            <FieldHelp
+              label={intl.formatMessage({ id: 'moves.title' })}
+              help={intl.formatMessage({ id: 'moves.help' })}
+            />
+          </span>
           <div className="@3xl/screen:hidden">
             <Segmented
               label={intl.formatMessage({ id: 'moves.direction' })}

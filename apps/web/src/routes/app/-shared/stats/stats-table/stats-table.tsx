@@ -21,6 +21,7 @@ import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
 import { standings as allStandings } from '../../skill/attribute-table/filters'
 import { metricIds, metrics, qualifies, type MetricId } from '../metrics'
+import { useMetricScope } from '../metric-scope'
 import { columns, features, playerSearch, type TableMeta, type TableRow } from './columns'
 import { daysSample, type Sample } from '../sample'
 import { ColumnsSheet } from './columns-sheet'
@@ -167,7 +168,8 @@ export function StatsTable({
   }
 
   const columnFilters = useMemo(() => columnFiltersOf(filters), [filters])
-  const columnVisibility = useMemo(() => visibilityOf(hidden), [hidden])
+  const scope = useMetricScope()
+  const columnVisibility = useMemo(() => visibilityOf(hidden, scope), [hidden, scope])
 
   const places = new Map<string, number>()
   const primary = sorting[0]

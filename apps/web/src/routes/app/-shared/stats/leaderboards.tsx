@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 import { metricFamiliesFor, metrics, type MetricId, type Ranked } from './metrics'
+import { useMetricScope } from './metric-scope'
 import { type OpenRanking } from './ranking-panel'
 import { useMetricFormat } from './metric-format'
 import { PointsHelp } from './points'
@@ -291,9 +292,10 @@ export function Leaderboards({
 }) {
   const intl = useIntl()
   const said = sample ?? daysSample(minGames)
+  const scope = useMetricScope()
   const families = useMemo(
     () =>
-      metricFamiliesFor('leaders').flatMap(({ group, ids }) => {
+      metricFamiliesFor('leaders', scope).flatMap(({ group, ids }) => {
         const boards = ids.flatMap((id) => {
           const entries = rankings.of(id)
           const leads = entries.length === 1 || entries.some((entry) => entry.place > 1)
@@ -301,7 +303,7 @@ export function Leaderboards({
         })
         return boards.length === 0 ? [] : [{ group, boards }]
       }),
-    [rankings],
+    [rankings, scope],
   )
 
   if (families.length === 0) {

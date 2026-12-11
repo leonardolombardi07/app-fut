@@ -26,7 +26,10 @@ export function ScaleButton({ onClick }: { onClick: () => void }) {
         {...ratingEditor.intent}
       >
         <Ruler aria-hidden="true" className="size-4" />
-        <FormattedMessage id="attribute.scale.open" />
+        {/* On a phone only the ruler shows, so the search and filters beside it keep their room. */}
+        <span className="max-md:sr-only">
+          <FormattedMessage id="attribute.scale.open" />
+        </span>
       </button>
     </Tooltip>
   )

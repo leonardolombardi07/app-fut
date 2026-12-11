@@ -5,9 +5,14 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { type Standing } from '../../skill/attribute-table/filters'
-import { metricIds, metricOrder, metrics, type MetricId } from '../metrics'
-
-export { metricGroupIds, metricGroups, type MetricGroup } from '../metrics'
+import {
+  inScope,
+  metricIds,
+  metricOrder,
+  metrics,
+  type MetricId,
+  type MetricScope,
+} from '../metrics'
 
 export type { Standing }
 
@@ -53,13 +58,17 @@ export function columnFiltersOf(filters: Filters): ColumnFiltersState {
   return state
 }
 
-export function visibilityOf(hidden: ReadonlySet<HideableColumnId>): ColumnVisibilityState {
+/** What is hidden by hand, and what means nothing where the numbers are counted. */
+export function visibilityOf(
+  hidden: ReadonlySet<HideableColumnId>,
+  scope: MetricScope,
+): ColumnVisibilityState {
   const visibility: ColumnVisibilityState = {
     standing: false,
     positions: false,
     form: !hidden.has('form'),
   }
-  for (const id of metricIds) visibility[id] = !hidden.has(id)
+  for (const id of metricIds) visibility[id] = !hidden.has(id) && inScope(scope, id)
   return visibility
 }
 

@@ -3,8 +3,9 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { metrics } from '../metrics'
-import { metricGroupIds, metricGroups, toggled, type HideableColumnId } from './filters'
+import { metricFamiliesFor, metrics } from '../metrics'
+import { useMetricScope } from '../metric-scope'
+import { toggled, type HideableColumnId } from './filters'
 
 /** Closed, it costs the screen nothing. */
 export function ColumnsSheet(props: ComponentProps<typeof ColumnsSheetContent>) {
@@ -28,6 +29,7 @@ function ColumnsSheetContent({
   onChange: (next: ReadonlySet<HideableColumnId>) => void
 }) {
   const intl = useIntl()
+  const scope = useMetricScope()
 
   function toggle(id: HideableColumnId, label: string) {
     return (
@@ -76,8 +78,7 @@ function ColumnsSheetContent({
     >
       <div className="flex flex-col gap-6" data-testid="stats-columns">
         <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
-          {metricGroupIds.map((group) => {
-            const ids = metricGroups[group]
+          {metricFamiliesFor('table', scope).map(({ group, ids }) => {
             const allShown = ids.every((id) => !hidden.has(id))
             return (
               <fieldset key={group} className="flex flex-col">
