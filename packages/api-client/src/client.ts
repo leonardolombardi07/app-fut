@@ -12,6 +12,7 @@ import {
   resources,
   subjectKey,
   type ApiErrorCode,
+  type HistoryFilter,
   type HistoryResource,
   type AttachmentId,
   type MediaFileId,
@@ -106,12 +107,14 @@ export type ApiClient = {
   /**
    * A page of a group's history (`GET /{resource}?subject=history:<group>`),
    * cut as the history subject is for the caller; `before` is the `next` of
-   * the page before, absent for the first.
+   * the page before, absent for the first; `filter` narrows it to what one
+   * player, day, championship, match or reviewer is in.
    */
   historyPage: <Name extends HistoryResource>(
     resource: Name,
     groupId: string,
     before?: string,
+    filter?: HistoryFilter,
   ) => Promise<HistoryPage<Name>>
   command: <Name extends CommandName>(
     name: Name,
@@ -260,9 +263,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return body.data.rows
     },
 
-    async historyPage(resource, groupId, before) {
+    async historyPage(resource, groupId, before, filter = {}) {
       const query = new URLSearchParams({ subject: subjectKey('history', groupId) })
       if (before !== undefined) query.set('before', before)
+      for (const [key, value] of Object.entries(filter)) query.set(key, value)
       const response = await send(`${apiPaths.resource(resource)}?${query.toString()}`, {
         method: 'GET',
       })

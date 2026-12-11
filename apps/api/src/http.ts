@@ -6,6 +6,8 @@ import {
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
+  historyFilterOf,
+  isHistoryResource,
   isPublicResource,
   publicRows,
   type ApiErrorCode,
@@ -313,6 +315,9 @@ async function historyPage(url: URL, resource: string, actor: string): Promise<R
   const subject = url.searchParams.get('subject') ?? ''
   const limit = Number(url.searchParams.get('limit') ?? '50')
   if (!Number.isSafeInteger(limit)) return refusal(400, 'invalid', 'limit is not a number')
+  /* A filter this history does not take is refused: never a page that only looks filtered. */
+  const filter = isHistoryResource(resource) ? historyFilterOf(resource, url.searchParams) : {}
+  if (filter === undefined) return refusal(400, 'invalid', 'Not a filter this history takes')
   const { readHistoryPage } = await import('./subjects')
   const page = await readHistoryPage(
     resource,
@@ -320,6 +325,7 @@ async function historyPage(url: URL, resource: string, actor: string): Promise<R
     url.searchParams.get('before'),
     limit,
     actor,
+    filter,
   )
   if (page.status !== 200) {
     return page.status === 400

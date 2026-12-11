@@ -303,3 +303,39 @@ describe('what a command wrote', () => {
     expect(world.ledger().some((row) => row.id === 'pay-x')).toBe(false)
   })
 })
+
+describe('a page of history, narrowed', () => {
+  async function page(world: Harness, as: Person, resource: string, query: string) {
+    const params = new URLSearchParams(query)
+    return await world.backend.historyPage(
+      resource,
+      { subject: history, before: null, limit: 50, params },
+      people[as],
+    )
+  }
+  function idsOf(answer: Awaited<ReturnType<typeof page>>): string[] {
+    if (answer.status !== 200) return []
+    return keysOf('ledger', answer.body.rows).sort()
+  }
+
+  it("answers a player's money with the reversals of it, cut as the history is", async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.ok('registerPayment', payment('pay-member', people.member, 2400), 'admin')
+    world.ok('registerPayment', payment('pay-drop-in', people.dropIn, 2500), 'admin')
+    world.ok('reverseEntry', { entryId: 'rev-member', targetId: 'pay-member' }, 'admin')
+    world.ok('reverseEntry', { entryId: 'rev-drop-in', targetId: 'pay-drop-in' }, 'admin')
+    const theirs = idsOf(await page(world, 'admin', 'ledger', `player=${people.member}`))
+    expect(theirs).toEqual(['pay-member', 'rev-member'])
+    /* A member asking for someone else's money gets none of it: the cut still holds. */
+    const asked = idsOf(await page(world, 'member', 'ledger', `player=${people.dropIn}`))
+    expect(asked).not.toContain('pay-drop-in')
+    expect(asked).not.toContain('rev-drop-in')
+  })
+
+  it('refuses a filter the history does not take, never answering it unfiltered', async () => {
+    const world = harness({ subjects: true, folded: true })
+    expect((await page(world, 'admin', 'ledger', 'reviewer=x')).status).toBe(400)
+    expect((await page(world, 'admin', 'ledger', 'player=a&player=b')).status).toBe(400)
+    expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
+  })
+})
