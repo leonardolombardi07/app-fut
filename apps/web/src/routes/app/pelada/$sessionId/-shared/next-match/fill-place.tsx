@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PositionAbbreviation } from '../../../../-shared/position-abbreviation'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { TeamMark } from '@/lib/team-mark'
@@ -118,6 +119,14 @@ export function FillPlace({
           </span>
         ) : null}
         {nameOf(squad, playerId)}
+        {player?.position === undefined ? null : (
+          <PositionAbbreviation
+            position={player.position}
+            size="sm"
+            within="control"
+            className="ml-1.5"
+          />
+        )}
       </Row>
     )
   }
