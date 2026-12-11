@@ -366,15 +366,17 @@ A baseline at stage A, then at stages B (the queries), D1 (per area), D2 and E, 
 
 | Measure | Today | Target |
 |---|---|---|
-| Requests and bytes to the first screen, signed in, on a phone | Not measured (39 lists, about 224 KB raw) | One subjects request |
+| Requests and bytes to the first screen, signed in, on a phone | Data: 40 lists, 458 KB raw at today's size, 582 KB at ten times; subjects: one request, 161 KB. The scripts' bytes are owed (a production build) | One subjects request |
 | Time to the first screen, first visit and returning | Not measured | Returning: from the device, no skeleton |
-| Opening a day: first time, and again | In memory after the full load | One request, prefetched; again: instant |
+| Opening a day: first time, and again | In memory after the full load. Every list on a fresh instance: 3.2 s (4.2 s at 20 ms); 10.5 s at ten times (14.4 s at 20 ms); warm, 0.2 to 0.9 s. Subjects, all five opened together: on a fresh instance 0.4 s (0.5 s at 20 ms), 0.6 s at ten times; warm 0.11 to 0.14 s (0.28 to 0.34 s at 20 ms); "since" with nothing new 80 to 100 ms (240 to 270 ms at 20 ms), 1 KB | One request, prefetched; again: instant |
 | A goal reaching another phone | Up to the poll's 1.5 s plus a whole list | Under 1 s with the vendor |
 | Polls and database-awake hours a day | 2,400 polls per tab-hour; 7.9 h awake of 38.6 | The database sleeps when nobody plays |
-| A named query, cold, remembered and unchanged | Not measured | Cold under 300 ms; remembered under 50 ms; unchanged: a `304` |
-| How long a write waits for its sequence number | Not measured | Under 50 ms at the 95th percentile, or the rule in section 4 is reopened |
+| A named query, cold, remembered and unchanged | `groupMoney` on a fresh instance 1.9 s (it loads every row first), 3.6 s at ten times and 20 ms; asked again 45 to 65 ms (130 to 170 ms at 20 ms); no `304` yet | Cold under 300 ms; remembered under 50 ms; unchanged: a `304` |
+| How long a write waits for its sequence number | One writer: 7 ms. What holds the head for the others: 3 statements and the commit after it, as many as before stage B | Under 50 ms at the 95th percentile, or the rule in section 4 is reopened |
 | In production, through `/api/v1/telemetry`, from D2 | Nothing | Counted: unsent commands and their age, commands refused on replay, whole re-reads forced (and why), time from a write to its signal arriving, devices running from memory |
-| API cold start and memory per instance | Every row; about 3 s from a laptop to Neon for the seed (docs/backend.md), not measured in production | No load for reads; per group for writes after stage F |
+| API cold start and memory per instance | Every row: heap +32 MB, 353 MB resident at today's size; +104 MB, 459 MB at ten times. A subjects read alone: heap +30 to 37 MB, about 305 MB resident. Production not measured | No load for reads; per group for writes after stage F |
+
+**How the API's numbers were taken (2026-12-11, stage B).** The API in one process on a PGlite copy of the seed, at today's size and ten times it, with a pool of five and a modelled round trip of 5 ms per statement (and 20 ms, in brackets). Production runs in São Paulo next to the database, so 5 ms is on the safe side. Each statement costs a round trip, so a read is as fast as it has few of them: subjects take about ten whatever they ask, and three run before any read (the session, its user, the rate limit). Not measured here: the phone's side (scripts, the first screen, a goal on another phone, over 4G), polls and the database's awake hours (production's own figures above), and writes waiting on each other: the model reproduces no row locks, so a busy head is counted in statements, not in time.
 
 ## 13. What this plan reopened or changed, by name
 
@@ -503,7 +505,7 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 
 Run on branch `claude/w22-client-proof-8cb659`, throwaway, never merged: a `/dev/proof` route on the prototype build, in the desktop app's browser pane, against `@repo/mocks`. The "API" was a SharedWorker running the mock's own command handlers and seed, with section 4's subjects, versions, "since" and `wrote` added on top and its state kept in IndexedDB, so two tabs shared one server as two devices would and it outlived every tab closing. Latency 1.5 s per request unless said. Packages: `@tanstack/db` and `@tanstack/react-db` 1.0.0-rc.1.8 (one copy installed), `@tanstack/browser-db-sqlite-persistence` 1.0.0-rc.1.8 with `@journeyapps/wa-sqlite` 1.7.2, `@tanstack/offline-transactions` 1.2.1. Their own docs were read from the installed packages (`skills/`, READMEs).
 
-**Not done: section 12's baseline measurements.** They need a production build in CI or on a preview, and this run pushed nothing. They are still owed before stage B ends.
+**Section 12's baseline:** the API's side was taken in stage B (2026-12-11, section 12). The phone's side needs a production build in CI or on a preview and is still owed.
 
 ### What was run, and what happened
 
