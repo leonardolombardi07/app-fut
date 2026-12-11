@@ -13,6 +13,7 @@ import {
   QueryClient,
   keepPreviousData,
   skipToken,
+  usePrefetchQuery,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
@@ -123,6 +124,18 @@ async function ask<Name extends ScreenQuery>(
 }
 
 /**
+ * Start asking now, without waiting: called before a read that suspends, so
+ * the answers a screen needs travel together instead of one after another.
+ */
+export function useAskAhead<Name extends ScreenQuery>(name: Name, input: QueryInput<Name>): void {
+  const viewer = useViewer().playerId
+  usePrefetchQuery(
+    { queryKey: keyOf(name, viewer, input), queryFn: () => ask(name, input) },
+    namedQueryClient,
+  )
+}
+
+/**
  * An answer that follows what is typed: never suspends, keeps the last answer
  * on screen while the next one comes, and is `undefined` before the first or
  * while `input` is `undefined`.
@@ -195,12 +208,10 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
     const id = JSON.stringify(queryKey)
     let first = firstAnswers.get(id)
     if (first === undefined) {
-      first = namedQueryClient
-        .query({ queryKey, queryFn: () => ask(name, input) })
-        .then(
-          () => undefined,
-          () => undefined,
-        )
+      first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
+        () => undefined,
+        () => undefined,
+      )
       firstAnswers.set(id, first)
     }
     use(first)

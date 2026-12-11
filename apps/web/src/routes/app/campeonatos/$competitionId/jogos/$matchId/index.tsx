@@ -44,6 +44,7 @@ import {
   editCompetitionTeams,
   planGames,
   restoreGame,
+  useAskGroupFormAndBonds,
   useGroupBonds,
   useGroupForm,
   useGroupInsights,
@@ -157,6 +158,8 @@ function WithGroup({
   manages: boolean
   groupId: GroupId
 }) {
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(groupId)
   const form = useGroupForm(groupId)
   const squad = useGroupSquad(groupId, form)
   const bonds = useGroupBonds(groupId, false)

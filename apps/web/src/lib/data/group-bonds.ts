@@ -9,11 +9,21 @@ import {
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
-import { useNamedQueries } from './named-queries'
+import { useAskAhead, useNamedQueries } from './named-queries'
 import { useAttendancesOfSessions, useMatchEvents, useSessions, useTies } from './queries'
 import { useReady } from './ready'
 
 const noIds: SessionId[] = []
+
+/**
+ * Asks for a group's form and bonds at once. A screen that reads both
+ * (`useGroupForm`, then `useGroupBonds`) calls this first, so it waits for one
+ * round trip and not two: each read suspends until its own answer is in.
+ */
+export function useAskGroupFormAndBonds(groupId: GroupId): void {
+  useAskAhead('groupForm', { groupId })
+  useAskAhead('groupBonds', { groupId })
+}
 
 /**
  * Who in a group has anything between them: the served bonds of its finished

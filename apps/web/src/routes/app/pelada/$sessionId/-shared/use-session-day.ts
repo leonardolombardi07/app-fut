@@ -1,5 +1,12 @@
 import { type Session } from '@repo/domain'
-import { useGroupBonds, useGroupForm, useRoster, useStanding, useViewer } from '@/lib/data'
+import {
+  useAskGroupFormAndBonds,
+  useGroupBonds,
+  useGroupForm,
+  useRoster,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { useSessionPlay } from './use-session-play'
 import { useSquad } from '../../../-shared/use-squad'
 
@@ -9,6 +16,8 @@ import { useSquad } from '../../../-shared/use-squad'
  * device as they end (`useGroupForm`, `useGroupBonds`).
  */
 export function useSessionDay(session: Session) {
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(session.groupId)
   const viewer = useViewer()
   const { standing, can } = useStanding(session.groupId, viewer.playerId)
   const form = useGroupForm(session.groupId)

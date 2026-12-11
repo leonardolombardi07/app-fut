@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import {
   competitionTeams,
   editCompetitionTeams,
+  useAskGroupFormAndBonds,
   useGroupBonds,
   useGroupForm,
   useStanding,
@@ -19,6 +20,8 @@ export function useChampionshipTeams(
   groupId: GroupId,
   manages: boolean,
 ) {
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(groupId)
   const { competition } = championship
   const viewer = useViewer()
   const { can } = useStanding(groupId, viewer.playerId)
