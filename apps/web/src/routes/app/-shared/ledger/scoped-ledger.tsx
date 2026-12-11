@@ -16,6 +16,7 @@ import {
   type LedgerEntryId,
   type PlayerId,
   type Session,
+  groupTimeZone,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, ChevronDown, ListPlus, Plus } from 'lucide-react'
@@ -108,7 +109,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
-  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
+  const timeZone = groupTimeZone(group)
   const today = calendarDay(Date.parse(at), timeZone)
   const dayOf = useMemo(
     () => (instant: string) => calendarDay(Date.parse(instant), timeZone),

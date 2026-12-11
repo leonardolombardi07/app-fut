@@ -14,7 +14,7 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { useFormat } from '@/lib/format'
-import { localDay } from '@/lib/local-time'
+import { useClockZone, wallClockIn } from '@/lib/local-time'
 import { reveal } from '../reveal'
 import { Section } from '../screen'
 import { DayChart, type DayBar } from './day-chart'
@@ -153,6 +153,7 @@ export function PlayerDays({
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const timeZone = useClockZone()
   /* A measure with bars, so the chart is there from the start; presence is one tap away. */
   const [measure, setMeasure] = useState<Measure>('goals')
   const days = useRef<HTMLDivElement>(null)
@@ -162,7 +163,7 @@ export function PlayerDays({
   const dates = useMemo(() => {
     const byDate = new Map<string, DatedDay[]>()
     for (const day of stats.days.filter(isDated)) {
-      const key = localDay(new Date(day.startsAt))
+      const key = wallClockIn(day.startsAt, timeZone).day
       const list = byDate.get(key)
       if (list) list.push(day)
       else byDate.set(key, [day])
@@ -175,7 +176,7 @@ export function PlayerDays({
         return mine ? [{ day, mine }] : []
       }),
     }))
-  }, [stats.days, row])
+  }, [stats.days, row, timeZone])
 
   /* Peladas only: a championship has no attendance to miss. */
   const attendance = useMemo(() => {

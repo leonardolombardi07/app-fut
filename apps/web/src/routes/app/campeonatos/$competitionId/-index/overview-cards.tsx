@@ -12,6 +12,7 @@ import {
   type ReviewAbout,
   type StageState,
   type TeamId,
+  groupTimeZone,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
@@ -468,7 +469,7 @@ function GroupLedger({
   const ledger = useLedger(groupId)
   const { standing } = useStanding(groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
-  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
+  const timeZone = groupTimeZone(group)
   const inView = useMemo(() => {
     const filters: Filters = { ...noFilters, scope: { kind: 'competition', id: competitionId } }
     return entriesIn(ledger, filters, (instant) => calendarDay(Date.parse(instant), timeZone))

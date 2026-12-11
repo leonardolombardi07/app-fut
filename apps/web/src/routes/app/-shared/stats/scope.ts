@@ -1,4 +1,5 @@
 import { CompetitionId, SessionId } from '@repo/domain'
+import { calendarDateIn } from '@/lib/local-time'
 import { z } from 'zod'
 
 /* `dias`: the weekdays as digits, Sunday 0 (`46` is Thursday and Saturday). */
@@ -100,10 +101,10 @@ export function allows<Id extends string>(choice: Choice<Id>, id: Id): boolean {
   return choice.kind === 'all' || (choice.kind === 'some' && choice.ids.has(id))
 }
 
-/** In the browser's calendar. */
-export function onWeekday(sources: Sources, instant: string): boolean {
+/** On a clock's calendar (`groupTimeZone`). */
+export function onWeekday(sources: Sources, instant: string, timeZone: string): boolean {
   if (sources.weekdays.size === 0) return true
-  const day = new Date(instant).getDay()
+  const day = calendarDateIn(instant, timeZone).getDay()
   return isWeekday(day) && sources.weekdays.has(day)
 }
 

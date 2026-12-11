@@ -495,6 +495,9 @@ export const group = {
   'group.overview.members': 'Jogadores',
   'group.overview.since': 'Desde',
   'about.days.none': 'Nenhum dia de pelada ainda.',
+  'about.timeZone': 'Fuso horário',
+  'about.timeZone.help':
+    'Os dias do grupo seguem este fuso: os horários mostrados, as peladas, os calendários, as estatísticas e o dia e o mês de cada lançamento do caixa. Ao mudar, um pagamento ou uma cobrança feitos perto da meia-noite podem passar para outro dia ou mês; as despesas mantêm a própria data.',
   'about.days.add': 'Adicionar o primeiro dia',
   'about.fees.none': 'Sem mensalidade nem avulso: por enquanto, de graça.',
   'about.fees.set': 'Definir valores',

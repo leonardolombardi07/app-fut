@@ -20,6 +20,7 @@ import {
   useSessions,
   type GroupInsights,
 } from '@/lib/data'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { within, type Period } from './period'
 import { allows, onWeekday, weekdays, type Sources, type Weekday } from './scope'
 
@@ -98,6 +99,7 @@ export function useStats(
   detail: 'full' | 'players' = 'full',
 ): StatsView {
   const sessions = useSessions(groupId)
+  const timeZone = useClockZone()
   const finishedIds = useMemo(() => [...insights.history.finished], [insights.history.finished])
   const polls = usePollsOfSessions(finishedIds)
   const { matches, eventsByMatch, tallies, attendances } = insights.history
@@ -119,9 +121,10 @@ export function useStats(
   const chosenSessions = useMemo(
     () =>
       finished.filter(
-        (session) => allows(sources.sessions, session.id) && onWeekday(sources, session.startsAt),
+        (session) =>
+          allows(sources.sessions, session.id) && onWeekday(sources, session.startsAt, timeZone),
       ),
-    [finished, sources],
+    [finished, sources, timeZone],
   )
   const chosenCompetitions = useMemo(
     () =>
@@ -135,9 +138,9 @@ export function useStats(
     (match: Match): boolean => {
       if (match.context.kind === 'session') return true
       const at = playedAt(match)
-      return at === undefined ? sources.weekdays.size === 0 : onWeekday(sources, at)
+      return at === undefined ? sources.weekdays.size === 0 : onWeekday(sources, at, timeZone)
     },
-    [sources],
+    [sources, timeZone],
   )
   const chosenMatches = useMemo(() => allMatches.filter(onDay), [allMatches, onDay])
   const years = useMemo(() => {
@@ -153,22 +156,33 @@ export function useStats(
               : [],
           )),
     ]
-    return [...new Set(dates.map((date) => new Date(date).getFullYear()))].sort((a, b) => b - a)
-  }, [chosenSessions, chosenCompetitions, championships.matches, sources.competitions, onDay])
+    return [...new Set(dates.map((date) => calendarDateIn(date, timeZone).getFullYear()))].sort(
+      (a, b) => b - a,
+    )
+  }, [
+    chosenSessions,
+    chosenCompetitions,
+    championships.matches,
+    sources.competitions,
+    onDay,
+    timeZone,
+  ])
   const options = useMemo((): SourceOptions => {
-    const today = new Date(now())
+    const today = calendarDateIn(now(), timeZone)
     const sessionsInPeriod = finished
-      .filter((session) => within(period, session.startsAt, today))
+      .filter((session) => within(period, session.startsAt, today, timeZone))
       .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
     const latest = new Map<string, string>()
     const days = new Set<number>(
-      sessionsInPeriod.map((session) => new Date(session.startsAt).getDay()),
+      sessionsInPeriod.map((session) => calendarDateIn(session.startsAt, timeZone).getDay()),
     )
     for (const match of championships.matches) {
       if (match.context.kind !== 'competition') continue
       const at = playedAt(match)
-      if (at === undefined || (period.kind !== 'all' && !within(period, at, today))) continue
-      days.add(new Date(at).getDay())
+      if (at === undefined || (period.kind !== 'all' && !within(period, at, today, timeZone))) {
+        continue
+      }
+      days.add(calendarDateIn(at, timeZone).getDay())
       const id = match.context.competitionId
       const known = latest.get(id)
       if (known === undefined || at > known) latest.set(id, at)
@@ -180,17 +194,17 @@ export function useStats(
         .sort((a, b) => (latest.get(b.id) ?? '').localeCompare(latest.get(a.id) ?? '')),
       weekdays: weekdaysIn(days),
     }
-  }, [finished, championships.matches, championships.competitions, period])
+  }, [finished, championships.matches, championships.competitions, period, timeZone])
   const input = useMemo((): GroupStatsInput => {
-    const today = new Date(now())
+    const today = calendarDateIn(now(), timeZone)
     const inPeriod: Session[] = chosenSessions.filter((session) =>
-      within(period, session.startsAt, today),
+      within(period, session.startsAt, today, timeZone),
     )
     /* A period cuts a championship by the date of each game, not as a whole. */
     const periodMatches = chosenMatches.filter((match) => {
       if (match.context.kind === 'session') return true
       const at = playedAt(match)
-      return period.kind === 'all' || (at !== undefined && within(period, at, today))
+      return period.kind === 'all' || (at !== undefined && within(period, at, today, timeZone))
     })
     return {
       sessions: inPeriod,
@@ -212,6 +226,7 @@ export function useStats(
     tallies,
     attendances,
     polls,
+    timeZone,
   ])
   const stats = useMemo(() => sharedGroupStats(input), [input])
   const allTime = useMemo(

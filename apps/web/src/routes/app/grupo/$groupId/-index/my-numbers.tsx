@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { type GroupInsights, useNow } from '@/lib/data'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { useOpenSide } from '../../../-shared/player-peek'
@@ -50,7 +51,7 @@ export function MyNumbers({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const year = new Date(useNow()).getFullYear()
+  const year = calendarDateIn(useNow(), useClockZone()).getFullYear()
   const period: Period = useMemo(() => ({ kind: 'year', year }), [year])
   const { stats, input } = useStats(groupId, insights, period, allSources, 'players')
   const row = stats.players.get(viewerId)

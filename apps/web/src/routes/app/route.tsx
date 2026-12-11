@@ -17,6 +17,7 @@ import { watchPageKeys } from './-shared/page-scroll'
 import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
+import { PageClock } from './-route/page-clock'
 import { UploadsIndicator } from './-route/uploads-indicator'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
@@ -113,22 +114,25 @@ function Shell() {
         <SideDock value={dock}>
           {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
           <PageGroup value={pageGroup}>
-            <PeekHost groupId={groupId} full={immersive}>
-              {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
-              <div
-                className="scroll-page min-w-0 flex-1"
-                data-shell-scroller=""
-                data-scroll-restoration-id="shell"
-              >
-                {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
-                <ToastAnchor at="sticky" />
-                <Suspense fallback={<SkeletonFor pathname={pathname} />}>
-                  <Outlet />
-                </Suspense>
-              </div>
-              {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
-              <div ref={setDock} className="contents" />
-            </PeekHost>
+            {/* So do the clock its times are shown on and the days they fall on. */}
+            <PageClock groupId={params.groupId ?? behind}>
+              <PeekHost groupId={groupId} full={immersive}>
+                {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+                <div
+                  className="scroll-page min-w-0 flex-1"
+                  data-shell-scroller=""
+                  data-scroll-restoration-id="shell"
+                >
+                  {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+                  <ToastAnchor at="sticky" />
+                  <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+                    <Outlet />
+                  </Suspense>
+                </div>
+                {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
+                <div ref={setDock} className="contents" />
+              </PeekHost>
+            </PageClock>
           </PageGroup>
         </SideDock>
         {/* Files still on their way, on whichever screen the person went to meanwhile. */}

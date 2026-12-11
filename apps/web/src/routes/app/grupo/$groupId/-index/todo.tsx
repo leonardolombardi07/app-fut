@@ -16,6 +16,7 @@ import {
   type Poll,
   type Roster,
   type Session,
+  groupTimeZone,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, type LinkProps } from '@tanstack/react-router'
@@ -118,7 +119,7 @@ export function useTodos({
       }
     }
     if (access.manage && group.monthlyFee > 0) {
-      const month = calendarDay(at, intl.timeZone ?? 'America/Sao_Paulo').slice(0, 7)
+      const month = calendarDay(at, groupTimeZone(group)).slice(0, 7)
       const someoneMonthly = memberships.some((row) => billingOf(row) === 'monthly')
       if (someoneMonthly && !chargedPeriods(ledger).has(month)) {
         todos.push({

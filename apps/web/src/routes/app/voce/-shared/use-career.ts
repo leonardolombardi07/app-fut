@@ -1,5 +1,6 @@
 import {
   careerOutsideInput,
+  defaultTimeZone,
   currentTallies,
   groupStats,
   occasionKey,
@@ -300,14 +301,14 @@ export function useCareer(
       sessions: whole.sessions.filter(
         (session) =>
           (groupId === undefined || session.groupId === groupId) &&
-          within(period, session.startsAt, today),
+          within(period, session.startsAt, today, defaultTimeZone),
       ),
       competitions: chosenCompetitions,
       /* A period cuts a championship by the date of each game, as the group's screen does. */
       matches: whole.matches.filter((match) => {
         if (match.context.kind === 'session' || period.kind === 'all') return true
         const at = playedAt(match)
-        return at !== undefined && within(period, at, today)
+        return at !== undefined && within(period, at, today, defaultTimeZone)
       }),
     }
   }, [whole, period, groupId])
