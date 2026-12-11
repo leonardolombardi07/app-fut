@@ -191,7 +191,7 @@ function accessOf(reader: SubjectReader, opening: Opening, context: SubjectConte
 
 /* ---------------------------------- Cuts ----------------------------------- */
 
-type RowsBy = Map<ResourceName, unknown[]>
+export type RowsBy = Map<ResourceName, unknown[]>
 
 function own(reader: SubjectReader, id: string | undefined): boolean {
   return id !== undefined && reader.selves.has(id)
@@ -455,7 +455,7 @@ export type SubjectSource = {
 }
 
 /** A subject the reader may open, with what decides how it travels. */
-type Opened = {
+export type Opened = {
   key: SubjectKey
   kind: SubjectKind
   context: SubjectContext
@@ -467,7 +467,7 @@ type Opened = {
  * Each subject resolved for this reader, in order: undefined where it is
  * not there or they may not open it. Two reads for all of them.
  */
-async function openAll(
+export async function openAll(
   source: SubjectSource,
   reader: SubjectReader,
   keys: readonly string[],

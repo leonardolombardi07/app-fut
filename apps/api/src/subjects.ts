@@ -15,6 +15,7 @@ import {
 } from '@repo/domain'
 import {
   answerHistoryPage,
+  answerQueryBySubject,
   answerSubjects,
   isHidden,
   subjectReader,
@@ -25,6 +26,7 @@ import {
   type SubjectContext,
   type SubjectReader,
   type SubjectSource,
+  type TaggedQueryResponse,
   type WroteUncut,
 } from '@repo/mocks'
 import { note } from './context'
@@ -505,6 +507,33 @@ export async function wroteForActor(
   return await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
     return await wroteForEach(sqlSource(tx, meta, hidden), reader, written)
+  })
+}
+
+/* ------------------------------- Named queries ------------------------------ */
+
+/**
+ * A named query that names its subjects (`answerQueryBySubject`), read in one
+ * snapshot: `304` from the versions and the reader when the device holds the
+ * answer, else the answer from those subjects' rows, with its `ETag`.
+ */
+export async function readQuery(
+  name: string,
+  input: unknown,
+  actor: string,
+  ifNoneMatch: string | null,
+): Promise<TaggedQueryResponse> {
+  return await snapshot(async (tx, meta, hidden) => {
+    const at = nowInstant()
+    const reader = await readerFrom(tx, actor, hidden, at)
+    return await answerQueryBySubject(
+      sqlSource(tx, meta, hidden),
+      reader,
+      name,
+      input,
+      ifNoneMatch,
+      new Date(at),
+    )
   })
 }
 

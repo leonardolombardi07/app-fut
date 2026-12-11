@@ -525,6 +525,11 @@ and 14), built and answering, used by no screen yet.
   subject asked (their rows in one `UNION ALL` of indexed queries, their logs in one, the rows
   a "since" names in one): a request costs about ten statements whatever it asks. They answer
   only on the typed engine (`503` otherwise).
+- **Named queries read by subject** where the registry names the subjects a query reads
+  (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
+  never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
+  answered `304` before any row is read. On the rows engine they are answered as before,
+  untagged. Each query moves when its own pull request does: `groupMoney` first.
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
 - **The same code decides in the mock and the API.** Which rows a subject holds, who may open

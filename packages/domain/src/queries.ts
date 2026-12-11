@@ -24,6 +24,7 @@ import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
 import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
 import { EntryRule } from './trust'
+import { subjectKey, type SubjectKey } from './subjects'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -56,6 +57,16 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
   public?: true
   /** Asked by the web app's own pages: not offered to agents as a tool. */
   forPages?: true
+  /**
+   * The subjects whose rows the answer is made from (data-loading.md section
+   * 15). A query that names them is answered from those rows alone, inside
+   * one snapshot, and travels with an `ETag` of their versions: a device that
+   * already holds the answer is told so (`304`) before any row is read. Only
+   * for an answer the clock does not change.
+   */
+  reads?: (input: z.output<Input>) => readonly SubjectKey[]
+  /** Raised whenever how the answer is made changes, so every `ETag` held before changes with it. */
+  revision?: number
 }
 
 function query<Input extends z.ZodType, Output extends z.ZodType>(
@@ -489,6 +500,9 @@ export const queries = {
   }),
 
   groupMoney: query({
+    /* Players and their names are the core's; the ledger is the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({ groupId: GroupId }),

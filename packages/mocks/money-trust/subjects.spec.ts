@@ -1,4 +1,5 @@
 import {
+  Instant,
   PlayerCode,
   rowKey,
   type ResourceName,
@@ -6,6 +7,8 @@ import {
   type SubjectsAnswer,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
+import { answerQueryBySubject, type TaggedQueryResponse } from '../src/query-subjects'
+import { mockSubjectReader, mockSubjectSource } from '../src/subjects'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -301,5 +304,73 @@ describe('what a command wrote', () => {
     /* A member records no money: refused on its own, and nothing written. */
     expect(refused).toMatchObject({ outcome: 'refused', commandId: 'c-2', status: 403 })
     expect(world.ledger().some((row) => row.id === 'pay-x')).toBe(false)
+  })
+})
+
+describe('named queries by subject', () => {
+  /** `groupMoney` as the API answers it: from the rows of its subjects alone, never the whole store. */
+  async function money(
+    world: Harness,
+    as: Person,
+    held: string | null = null,
+  ): Promise<TaggedQueryResponse> {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const now = world.now()
+    return await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+      'groupMoney',
+      { groupId: ids.group },
+      held,
+      now,
+    )
+  }
+
+  function tagOf(answer: TaggedQueryResponse): string {
+    if (answer.etag === undefined) throw new Error(`untagged: ${String(answer.status)}`)
+    return answer.etag
+  }
+
+  it('answers from its subjects what the whole store answers, to every reader', async () => {
+    const world = harness({ subjects: true, folded: true })
+    world.ok('registerPayment', payment('pay-1', people.member, 2400), 'admin')
+    world.ok('reverseEntry', { entryId: 'rev-1', targetId: 'pay-1' }, 'admin')
+    for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
+      const bySubject = await money(world, as)
+      const fromStore = world.query('groupMoney', { groupId: ids.group }, as)
+      expect({ status: bySubject.status, body: bySubject.body }, as).toEqual(fromStore)
+    }
+    /* A refusal travels untagged. */
+    expect((await money(world, 'outsider')).etag).toBeUndefined()
+  })
+
+  it('tells a device that holds the answer so, until something it is made of moves', async () => {
+    const world = harness({ subjects: true, folded: true })
+    const first = tagOf(await money(world, 'admin'))
+    expect(await money(world, 'admin', first)).toEqual({ status: 304, etag: first })
+    /* Another reader holds another answer: never theirs. */
+    const member = tagOf(await money(world, 'member'))
+    expect(member).not.toBe(first)
+    expect((await money(world, 'member', first)).status).toBe(200)
+    /* A day's answer moves only the day: the caixa is the same. */
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-q', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect((await money(world, 'admin', first)).status).toBe(304)
+    /* Money moves the history: a new answer, a new tag. */
+    world.ok('registerPayment', payment('pay-q', people.member, 2400), 'admin')
+    const paid = await money(world, 'admin', first)
+    expect(paid.status).toBe(200)
+    expect(tagOf(paid)).not.toBe(first)
+    /* A tie moves the core, which the answer's names come from. */
+    world.ok(
+      'setTie',
+      { groupId: ids.group, a: people.member, b: people.hired, kind: 'apart' },
+      'admin',
+    )
+    expect((await money(world, 'admin', tagOf(paid))).status).toBe(200)
   })
 })

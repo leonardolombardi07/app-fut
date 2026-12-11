@@ -269,6 +269,7 @@ import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden } from './deletions'
 import { venueUsed } from './venue-use'
 import { answerQuery, type QueryResponse } from './queries'
+import { answerQueryBySubject, queryReads, type TaggedQueryResponse } from './query-subjects'
 import {
   actorFrom,
   departuresOf,
@@ -6531,6 +6532,17 @@ export type MockBackend = {
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
   /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
   query: (name: string, input: unknown, actorId: string | null) => QueryResponse
+  /**
+   * The same, for a device that may hold the answer: a query that names its
+   * subjects carries an `ETag`, and `ifNoneMatch` naming it answers `304`
+   * (`query-subjects.ts`). The mock computes the answer from its whole store.
+   */
+  taggedQuery: (
+    name: string,
+    input: unknown,
+    actorId: string | null,
+    ifNoneMatch: string | null,
+  ) => Promise<TaggedQueryResponse>
   /** `PUT /api/v1/files/{id}` */
   upload: (
     file: {
@@ -6925,6 +6937,25 @@ export function createMockBackend(options: {
     query(name, input, actorId) {
       db.sync()
       return answerQuery(db, options.now(), name, input, actorId)
+    },
+
+    async taggedQuery(name, input, actorId, ifNoneMatch) {
+      db.sync()
+      const log = options.subjectLog
+      const actor = actorFrom(db, actorId)
+      if (log === undefined || actor === undefined || queryReads(name, input) === undefined) {
+        return answerQuery(db, options.now(), name, input, actorId)
+      }
+      const now = options.now()
+      return await answerQueryBySubject(
+        mockSubjectSource(db, log),
+        mockSubjectReader(db, actor, Instant.parse(now.toISOString())),
+        name,
+        input,
+        ifNoneMatch,
+        now,
+        db,
+      )
     },
 
     execute(name, body, actorId) {
