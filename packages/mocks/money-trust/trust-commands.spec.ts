@@ -1,4 +1,4 @@
-import { UploadDeclaration } from '@repo/domain'
+import { InviteId, SessionId, UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
@@ -120,6 +120,66 @@ describe('invite links', () => {
     )
   })
 
+  /* A code is short, so a clash is possible: the caller's spares redraw it (C24.4). */
+  it("take the first free code of the caller's spares when theirs is taken", () => {
+    const world = harness()
+    world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd0002', groupId: ids.otherGroup, requires: 'nothing' },
+      'otherAdmin',
+    )
+    const clash = {
+      inviteId: 'abcd0001',
+      spares: ['abcd0002', 'abcd0003', 'abcd0004'],
+      groupId: ids.otherGroup,
+      requires: 'nothing',
+    }
+    world.ok('createInvite', clash, 'otherAdmin', 'clash-1')
+    /* The taken ones are untouched, the first free spare is the new invite. */
+    expect(world.db.get('invites', 'abcd0001')?.groupId).toBe(group)
+    expect(world.db.get('invites', 'abcd0003')).toMatchObject({
+      groupId: ids.otherGroup,
+      createdBy: people.otherAdmin,
+      uses: 0,
+    })
+    expect(world.db.get('invites', 'abcd0004')).toBeUndefined()
+    /* Sent again under its command id, it makes nothing more. */
+    const before = world.snapshot()
+    world.ok('createInvite', clash, 'otherAdmin', 'clash-1')
+    expect(world.snapshot()).toBe(before)
+
+    /* Every code taken, or none to spare (the previous web app's shape): refused. */
+    world.refused(
+      'createInvite',
+      {
+        inviteId: 'abcd0001',
+        spares: ['abcd0002', 'abcd0003'],
+        groupId: group,
+        requires: 'nothing',
+      },
+      'admin',
+      'conflict',
+    )
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0001', groupId: group, requires: 'nothing' },
+      'admin',
+      'conflict',
+    )
+    world.refused(
+      'createInvite',
+      {
+        inviteId: 'abcd0001',
+        spares: Array.from({ length: 8 }, (_, index) => `abcd010${String(index)}`),
+        groupId: group,
+        requires: 'nothing',
+      },
+      'admin',
+      'invalid',
+    )
+  })
+
   it('make a member with nothing to pay, and close when they expire or are revoked', () => {
     const world = harness()
     world.ok('createInvite', { inviteId: 'abcd0001', groupId: group, requires: 'nothing' }, 'admin')
@@ -140,6 +200,54 @@ describe('invite links', () => {
     fresh.ok('createInvite', { inviteId: 'abcd0002', groupId: group, requires: 'nothing' }, 'admin')
     fresh.ok('revokeInvite', { inviteId: 'abcd0002' }, 'admin')
     fresh.refused('joinByInvite', join('abcd0002', 'p-new'), null, 'conflict')
+  })
+
+  /* An attendance decides who pays the court and who may review whom (C24.9). */
+  it("answer only for a session of the invite's own group", () => {
+    const world = harness()
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0005', groupId: group, sessionId: ids.otherLive, requires: 'nothing' },
+      'admin',
+      'invalid',
+    )
+    world.refused(
+      'createInvite',
+      { inviteId: 'abcd0005', groupId: group, sessionId: 'session-none', requires: 'nothing' },
+      'admin',
+      'notFound',
+    )
+    world.ok('createInvite', { inviteId: 'abcd0005', groupId: group, requires: 'nothing' }, 'admin')
+    world.refused(
+      'joinByInvite',
+      join('abcd0005', 'p-new', { sessionId: ids.otherLive }),
+      null,
+      'invalid',
+    )
+    world.refused(
+      'joinByInvite',
+      join('abcd0005', 'p-new', { sessionId: 'session-none' }),
+      null,
+      'notFound',
+    )
+    world.ok('joinByInvite', join('abcd0005', 'p-new'), null)
+    expect(world.db.get('attendances', 'a-p-new')?.sessionId).toBe(ids.ahead)
+
+    /* An invite stored before this was checked may name another group's session. */
+    const stored = world.db.get('invites', 'abcd0005')
+    if (stored === undefined) throw new Error('no invite')
+    world.db.put('invites', {
+      ...stored,
+      id: InviteId.parse('abcd0006'),
+      sessionId: SessionId.parse(ids.otherLive),
+    })
+    world.db.commit()
+    world.refused(
+      'joinByInvite',
+      join('abcd0006', 'p-other', { sessionId: undefined }),
+      null,
+      'invalid',
+    )
   })
 
   it('that ask for a phone take a signed-in account in production, never the word of the page', () => {

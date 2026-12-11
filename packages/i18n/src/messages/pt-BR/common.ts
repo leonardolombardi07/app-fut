@@ -18,6 +18,7 @@ export const common = {
   /** A check only a partner can make (identity, a Pix) that is not connected yet. */
   'failure.simulated':
     'Isso ainda não está disponível no app. Um pagamento ao caixa é registrado por quem organiza.',
+  'failure.unavailable': 'Isso ainda não está disponível no app.',
   'failure.dismiss': 'Fechar aviso',
   /** Under a failure: the start of the request's id, for the person to read out to whoever helps. */
   'failure.reference': 'Código {code}',

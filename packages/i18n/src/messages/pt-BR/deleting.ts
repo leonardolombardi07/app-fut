@@ -31,6 +31,12 @@ export const deleting = {
   'delete.venue.title': 'Excluir {name}?',
   'delete.venue.description':
     '{bookings, select, true {O local some da busca, do mapa e da agenda para todos.} other {O local some da busca e do mapa para todos.}} Não dá para desfazer.',
+  'delete.venue.held':
+    'Uma reserva ainda segura um campo aqui. Cancele as reservas abaixo para poder excluir o local.',
+  'delete.venue.held.title': '{count, plural, one {# reserva} other {# reservas}} neste local',
+  'delete.venue.held.when': '{when} · {court}{weekly, select, true { · toda semana} other {}}',
+  'delete.venue.held.others':
+    'Quem fez a reserva, o local ou quem organiza o grupo dela também pode cancelar.',
   'delete.venue.inUse':
     '{bookings, select, true {Peladas, dias fixos, campeonatos ou reservas usam este local.} other {Peladas, dias fixos ou campeonatos usam este local.}} Só dá para excluir um local que ninguém usa.',
 

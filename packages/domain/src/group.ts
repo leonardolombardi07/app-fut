@@ -264,6 +264,13 @@ export type Invite = z.infer<typeof Invite>
 export const inviteCodeBytes = 4
 
 /**
+ * Codes a caller may send beside its first, drawn the same way: the invite
+ * takes the first one free, so a clash is redrawn instead of refused (C24.4).
+ * Eight draws of 32 bits all taken is beyond any number of invites we hold.
+ */
+export const inviteCodeSpares = 7
+
+/**
  * An invite's code, which is its id and the public slug of its link. Its own
  * random bytes, never a piece of another id: the start of a time-ordered id is
  * the clock, shared by every id made in the same minute and easy to guess. The

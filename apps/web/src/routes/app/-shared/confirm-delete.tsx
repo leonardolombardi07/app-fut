@@ -16,6 +16,7 @@ export function ConfirmDelete({
   blocked,
   onConfirm,
   testId,
+  children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,6 +30,8 @@ export function ConfirmDelete({
   /** Resolves to whether it was deleted; the dialog closes either way. */
   onConfirm: () => Promise<boolean>
   testId: string
+  /** What stands in the way and can be given up from here; with it the sheet comes from the side. */
+  children?: ReactNode
 }) {
   const intl = useIntl()
   const [busy, setBusy] = useState(false)
@@ -40,6 +43,7 @@ export function ConfirmDelete({
       title={title}
       description={blocked ?? description}
       testId={testId}
+      {...(children === undefined ? {} : { children })}
       footer={
         <div className="flex flex-col gap-2">
           {blocked === undefined ? (

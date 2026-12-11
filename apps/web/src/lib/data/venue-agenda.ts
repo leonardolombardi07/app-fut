@@ -10,5 +10,14 @@ import { useNamedQueries } from './named-queries'
 export function useVenueAgenda(venueId: VenueId): QueryResult<'venueAgenda'> {
   const inputs = useMemo(() => [{ venueId }], [venueId])
   const [answer] = useNamedQueries('venueAgenda', inputs)
-  return answer ?? { sessions: [], competitions: [], games: [], groups: [], inUse: false }
+  return (
+    answer ?? {
+      sessions: [],
+      competitions: [],
+      games: [],
+      groups: [],
+      inUse: false,
+      usedBesidesBookings: false,
+    }
+  )
 }

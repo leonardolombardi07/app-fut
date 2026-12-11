@@ -10,9 +10,11 @@ import {
   TeamId,
   type CommandInput,
   GroupId,
+  type Invite,
   type InviteId,
   inviteCodeBytes,
   inviteCodeFrom,
+  inviteCodeSpares,
   LedgerEntryId,
   MatchId,
   MembershipId,
@@ -347,9 +349,28 @@ export async function createInvite(input: {
   sessionId?: string
   requires: InviteRequirement
 }): Promise<InviteId | undefined> {
-  const inviteId = inviteCodeFrom([...crypto.getRandomValues(new Uint8Array(inviteCodeBytes))])
-  const applied = await send('createInvite', { ...input, inviteId })
-  return applied ? inviteId : undefined
+  const inviteId = drawInviteCode()
+  const spares = Array.from({ length: inviteCodeSpares }, drawInviteCode)
+  const groupId = GroupId.parse(input.groupId)
+  if (!(await send('createInvite', { ...input, groupId, inviteId, spares }))) return undefined
+  /*
+   * The API took the first of the codes that was free, and answers nothing:
+   * ours is the one now in this group, the newest if an older one of the
+   * group's had the same code.
+   */
+  const invites = collections().invites
+  await invites.preload()
+  let made: Invite | undefined
+  for (const code of [inviteId, ...spares]) {
+    const row = invites.get(code)
+    if (row?.groupId !== groupId) continue
+    if (made === undefined || row.expiresAt > made.expiresAt) made = row
+  }
+  return made?.id
+}
+
+function drawInviteCode(): InviteId {
+  return inviteCodeFrom([...crypto.getRandomValues(new Uint8Array(inviteCodeBytes))])
 }
 
 /**

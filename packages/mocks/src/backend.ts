@@ -287,6 +287,18 @@ type Context = {
    * prototype only; the real API refuses them (`simulated`).
    */
   simulatedChecks: boolean
+  /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
+  open: OpenAreas
+}
+
+/**
+ * Areas the prototype shows but production cannot honour yet (C23.7, C24.11):
+ * the web app hides each one in a real build (`apps/web/src/lib/unfinished.ts`)
+ * and the API refuses its commands until it is opened there too.
+ */
+export type OpenAreas = {
+  /** Holding a court: asking for a booking and confirming one. Giving one up is always open. */
+  bookings: boolean
 }
 
 type Handler<Name extends CommandName> = (ctx: Context, input: CommandData<Name>) => void
@@ -1273,6 +1285,26 @@ function competitionsTouched(ctx: Context, input: unknown): CompetitionId[] {
   return ids
 }
 
+/**
+ * The session an invite answers for: one of the invite's own group, not
+ * deleted (C24.9). An id is the caller's word, and an attendance there would
+ * count for another group's court and reviews.
+ */
+function inviteSession(ctx: Context, sessionId: SessionId, groupId: GroupId): void {
+  const session = found(ctx.db.get('sessions', sessionId), 'Session')
+  if (ctx.db.deletion('session', session.id)) refuse('notFound', 'Session not found')
+  if (session.groupId !== groupId) refuse('invalid', 'Not a session of this group')
+}
+
+/**
+ * Bookings are not real yet (no venue answers outside the app, nothing is
+ * paid), so where the area is closed nothing new holds a court (C24.11).
+ * Cancelling and declining stay open: a stored booking never traps a venue.
+ */
+function bookingsOpen(ctx: Context): void {
+  if (!ctx.open.bookings) refuse('unavailable', 'Court bookings are not open yet')
+}
+
 /* --------------------------------- Discovery -------------------------------- */
 
 /** A championship the group runs, which its calls may point at. */
@@ -2179,6 +2211,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   requestBooking(ctx, input) {
     const actor = signedIn(ctx)
+    bookingsOpen(ctx)
     const venue = found(ctx.db.get('venues', input.venueId), 'Venue')
     checkPlace(ctx, input.venueId, input.courtId)
     const manages = managesVenue(venue, reachOf(ctx, actor).managerOf)
@@ -2238,6 +2271,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('forbidden', 'Only the venue answers a booking')
     }
     if (booking.status !== 'requested') refuse('conflict', 'This booking was already answered')
+    /* A no gives the court back, so a request never holds a venue while the area is closed. */
+    if (input.decision === 'confirmed') bookingsOpen(ctx)
     ctx.db.put('bookings', {
       ...booking,
       status: input.decision,
@@ -2300,10 +2335,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createInvite(ctx, input) {
     const actor = allow(ctx, input.groupId, 'session.manage')
-    /* The caller picks the code: never let it replace an invite that exists, another group's included. */
-    if (ctx.db.get('invites', input.inviteId) !== undefined) refuse('conflict', 'This id is taken')
+    if (input.sessionId !== undefined) inviteSession(ctx, input.sessionId, input.groupId)
+    /*
+     * The caller draws the codes: never let one replace an invite that exists,
+     * another group's included. A taken one is redrawn from the caller's
+     * spares, in their order, so a replayed command takes the same code.
+     */
+    const code = [input.inviteId, ...(input.spares ?? [])].find(
+      (candidate) => ctx.db.get('invites', candidate) === undefined,
+    )
+    if (code === undefined) refuse('conflict', 'This id is taken')
     ctx.db.put('invites', {
-      id: input.inviteId,
+      id: code,
       groupId: input.groupId,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
       requires: input.requires,
@@ -2330,7 +2373,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     refuseTakenIds(ctx, { playerId: input.playerId, membershipId: input.membershipId })
     /* An invite is an explicit exception to the entry policy, so no policy check here. */
     const sessionId = invite.sessionId ?? input.sessionId
-    if (sessionId !== undefined) refuseTakenId(ctx, 'attendances', input.attendanceId)
+    if (sessionId !== undefined) {
+      /* The stored one too: an invite made before this check may name another group's. */
+      inviteSession(ctx, sessionId, invite.groupId)
+      refuseTakenId(ctx, 'attendances', input.attendanceId)
+    }
     ctx.db.put('players', {
       id: input.playerId,
       firstName: input.firstName,
@@ -5609,6 +5656,7 @@ const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   notFound: 404,
   conflict: 409,
   simulated: 403,
+  unavailable: 403,
   // Only the real API counts requests (`apps/api/src/limit.ts`).
   limited: 429,
 }
@@ -5784,10 +5832,13 @@ export function createMockBackend(options: {
    * prototype in the browser turns it on.
    */
   simulatedChecks?: boolean
+  /** The areas open here. Each is closed unless asked for: the prototype opens what it shows. */
+  open?: Partial<OpenAreas>
 }): MockBackend {
   const { db } = options
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
+  const open: OpenAreas = { bookings: options.open?.bookings === true }
 
   function at(): Instant {
     return Instant.parse(options.now().toISOString())
@@ -5877,7 +5928,7 @@ export function createMockBackend(options: {
      */
     const player = db.get('players', declared.data.playerId)
     if (player) {
-      const ctx: Context = { db, actor, now: at(), newId: options.newId, simulatedChecks }
+      const ctx: Context = { db, actor, now: at(), newId: options.newId, simulatedChecks, open }
       if (!mayEditPlayer(ctx, player)) return { refused: refusal('forbidden', 'Not your profile') }
       if (!mayHavePhoto(player, ctx.now)) {
         return { refused: refusal('invalid', 'No photos of a minor') }
@@ -6086,6 +6137,7 @@ export function createMockBackend(options: {
             now: Instant.parse(options.now().toISOString()),
             newId: options.newId,
             simulatedChecks,
+            open,
           },
           input.data,
         )

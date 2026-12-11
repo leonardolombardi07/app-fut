@@ -175,18 +175,18 @@ export const commandDocs = {
   },
   requestBooking: {
     description:
-      "Books a court for one or more spans (weekly repeats), priced from the venue's list, for a group's session, championship or other use. A group organizer, or a venue manager for its own hold. Refused on a clash. Requested at a claimed venue unless a manager asks. New ids: spans[].bookingId, seriesId.",
+      "Books a court for one or more spans (weekly repeats), priced from the venue's list, for a group's session, championship or other use. A group organizer, or a venue manager for its own hold. Refused on a clash. Requested at a claimed venue unless a manager asks. Bookings are not open yet on the real API: refused there (code unavailable) until they open. New ids: spans[].bookingId, seriesId.",
     money: true,
     undoneBy: 'cancelBooking',
   },
   decideBooking: {
     description:
-      "The venue's answer to a requested booking: confirm it or decline it. Venue managers (managers of the club that claimed it) only. Refused once the booking was answered; a decline is final.",
+      "The venue's answer to a requested booking: confirm it or decline it. Venue managers (managers of the club that claimed it) only. Refused once the booking was answered; a decline is final. Confirming is refused where bookings are not open (code unavailable); declining always works.",
     money: true,
   },
   cancelBooking: {
     description:
-      "Gives up or takes back a booking that still holds its court; following also cancels the later bookings of its weekly series. The venue's managers, organizers of the booking's group, or whoever requested it.",
+      "Gives up or takes back a booking that still holds its court; following also cancels the later bookings of its weekly series. The venue's managers, organizers of the booking's group, or whoever requested it. Always open, even where new bookings are refused.",
     money: true,
     destructive: true,
   },
@@ -212,13 +212,13 @@ export const commandDocs = {
   },
   createInvite: {
     description:
-      'Creates an invite link to join the group, optionally for one session, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId.',
+      "Creates an invite link to join the group, optionally for one of the group's sessions, asking for nothing, a confirmed phone or identity. Bypasses the entry policy; 30 uses, expires in 7 days. Organizers only. New ids: inviteId, a short code (inviteCodeFrom: 4 random bytes as 8 hex). Send up to 7 more codes in spares: if inviteId is taken, the first free spare is used, so read the group's invites to learn the code; without spares a taken code is refused (conflict).",
     trust: true,
     undoneBy: 'revokeInvite',
   },
   joinByInvite: {
     description:
-      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, or it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId.",
+      "Joins a group through an open invite: creates a new player and a membership (role member, billing not set), and answers in or out for the invite's session or a given one. Anyone, even signed out. Refused if the invite expired or is used up, if the session is not one of the invite's group, or if it asks for a phone not confirmed; on the real API, which sends no codes, a signed-in account stands for the phone and phoneConfirmed is not trusted. New ids: playerId, membershipId, attendanceId.",
     trust: true,
   },
   createSession: {
@@ -758,7 +758,7 @@ export const commandDocs = {
   },
   deleteVenue: {
     description:
-      'Deletes a venue nobody uses, as a tombstone restoreVenue can undo. Whoever added it or who may edit it (a manager of its club once claimed, else an organizer of a group playing there). Refused while any session, match, group slot or booking points at it.',
+      'Deletes a venue nobody uses, as a tombstone restoreVenue can undo. Whoever added it or who may edit it (a manager of its club once claimed, else an organizer of a group playing there). Refused while any session, match, group slot, championship or booking that holds a court points at it; cancel such bookings first with cancelBooking.',
     destructive: true,
     undoneBy: 'restoreVenue',
   },

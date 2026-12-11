@@ -794,7 +794,11 @@ settings are as the switch-over set them down that day, except where a date says
   verification, court bookings; `docs/backend.md`, "Configuration") are hidden in both; to show
   one on previews, add it as `1` to the web project's Preview variables (`vercel pull` hands them
   to the build, as it does `VITE_PROTOTYPE`'s production value) or to `preview.yml`'s build step,
-  and build again. The web project holds
+  and build again. The API refuses what such an area would send until its own variable opens it
+  (`OPEN_BOOKINGS=1` for bookings, set on the API project's same environment, C24.11): open an
+  area on both projects or neither, or its screens are shown and every booking is refused. A
+  booking already stored can be cancelled either way, from the venue's delete sheet in any build.
+  The web project holds
   no database address, `ADMIN_TOKEN` or `AUTH_SECRET`.
 - **GitHub Actions** secrets: `NEON_API_KEY`, `DATABASE_URL_UNPOOLED` (the direct address of
   `production`), `ADMIN_TOKEN`, `PREVIEW_ADMIN_TOKEN`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,

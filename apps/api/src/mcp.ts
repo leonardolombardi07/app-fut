@@ -134,6 +134,8 @@ const nextStep: Record<ApiError['error']['code'], string> = {
   conflict: 'The data moved on: read it again with a query, then decide whether to retry.',
   simulated:
     'This check is not available yet (no provider is connected): tell the person, do not retry. A payment to the pot is recorded by an organizer.',
+  unavailable:
+    'This part of the app is not open yet: tell the person, do not retry. A court is booked with the venue directly for now; a booking already made can still be cancelled.',
   limited: 'Too many requests this minute: wait the seconds the answer gives, then retry once.',
 }
 
