@@ -98,7 +98,13 @@ export function TeamBoard({
   fill,
   status,
   teamTips,
+  shares = false,
 }: {
+  /**
+   * Whether someone may be in two teams at once: a pelada's board, where a
+   * player may play for both sides. A championship's rosters never share.
+   */
+  shares?: boolean
   /** Read-only marks. Absent: only the teams. */
   status?: BoardStatus | undefined
   /** A team's own suggestions, in its column's head. */
@@ -332,6 +338,10 @@ export function TeamBoard({
             const edit = inserted(teams, squad, pick, teamId, index)
             if (edit) onEdit(edit)
           },
+        }
+      : {}),
+    ...(onEdit && shares
+      ? {
           share(pick, teamId) {
             const edit = sharedInto(teams, squad, pick, teamId)
             if (edit) onEdit(edit)

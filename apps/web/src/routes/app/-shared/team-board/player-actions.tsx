@@ -155,12 +155,21 @@ export function PlayerMenu({
           ))}
         </MenuGroup>
       ) : null}
-      {share && pick.teamId !== null && person.position === 'goalkeeper' && open.length > 0 ? (
+      {share && pick.teamId !== null && open.length > 0 ? (
         <MenuGroup heading={<FormattedMessage id="board.shareTo" />}>
           {open.map((team) => (
             <MenuItem
               key={team.id}
               testId={`share-${team.id}`}
+              icon={
+                <TeamMark
+                  team={team}
+                  name={teamName(team)}
+                  size="sm"
+                  zoomable={false}
+                  className="size-4"
+                />
+              }
               onSelect={() => {
                 share(pick, team.id)
               }}
@@ -229,7 +238,7 @@ export function PlayerPanelActions({
   const intl = useIntl()
   const teamName = useTeamName()
   const peek = usePeek()
-  const { groupId, sessionId, teams, move, ties } = commands
+  const { groupId, sessionId, teams, move, share, ties } = commands
   const own = teams.find((team) => team.id === pick.teamId)
   const inSquad = own ? squadOf(own.lineup) : []
   const others = teams.flatMap((team) =>
@@ -260,6 +269,22 @@ export function PlayerPanelActions({
               <FormattedMessage id="board.move.team" values={{ team: teamName(team) }} />
             </Button>
           ))}
+          {share && own
+            ? destinations(teams, pick).map((team) => (
+                <Button
+                  key={team.id}
+                  variant="secondary"
+                  data-testid={`share-to-${team.id}`}
+                  onClick={() => {
+                    share(pick, team.id)
+                    onDone()
+                  }}
+                >
+                  <TeamMark team={team} name={teamName(team)} size="sm" zoomable={false} />
+                  <FormattedMessage id="board.share.team" values={{ team: teamName(team) }} />
+                </Button>
+              ))
+            : null}
           {own && !own.lineup.bench.includes(pick.playerId) ? (
             <Button
               variant="secondary"
