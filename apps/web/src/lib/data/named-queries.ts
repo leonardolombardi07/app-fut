@@ -48,11 +48,13 @@ const answeredFrom = {
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   /*
-   * Not the days' own lists: a group one is not in is told to nobody here,
-   * and a goal logged anywhere would ask it again. A removal is told to the
-   * person removed (`memberships`).
+   * Not the games, tallies or presence, for the reason given at `groupForm`:
+   * a day joins a career when it is finished, a change to `sessions`, and a
+   * championship's games come with `competitions`; a group one is not in is
+   * told to nobody here. A removal is told to the person removed
+   * (`memberships`).
    */
-  careerOutside: ['memberships', 'groups', 'players', 'people'],
+  career: ['sessions', 'competitions', 'memberships', 'groups', 'players', 'people'],
   discoverFeed: [
     'openCalls',
     'sessions',

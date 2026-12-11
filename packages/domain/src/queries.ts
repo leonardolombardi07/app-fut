@@ -322,6 +322,8 @@ const careerPelada = z.object({
   crowns: count,
   bestGoals: count,
   matches: z.array(servedMatch),
+  /** The day's finished matches, theirs or not ("3 of 9"). Absent from an API before it. */
+  dayMatches: count.optional(),
 })
 
 /** A championship of a career: its own games they played. */
@@ -332,6 +334,16 @@ const careerChampionship = z.object({
   /** What a game's date is read in, as the championship's own pages read it. */
   timeZone: z.string(),
   matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
+  /**
+   * Per day they played (in `timeZone`; `null`: undated games), its first
+   * game's start and its finished games, theirs or not ("3 of 9"). Absent
+   * from an API before it.
+   */
+  days: z
+    .array(
+      z.object({ day: z.string().nullable(), startsAt: Instant.nullable(), dayMatches: count }),
+    )
+    .optional(),
 })
 
 /** A career's numbers, as a player's row of the statistics counts them. */
@@ -1404,7 +1416,7 @@ export const queries = {
       ]),
     unopened: (input, reader) =>
       input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
-    revision: 1,
+    revision: 2,
     days: true,
     description:
       "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",

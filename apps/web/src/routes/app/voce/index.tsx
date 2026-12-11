@@ -1,6 +1,7 @@
 import { displayName, lineOf } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
+import { Suspense } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { buttonClass } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import { Numbers } from './-index/numbers'
 import { Reviews } from './-index/reviews'
 import { Week } from './-index/week'
 import { PlayerAvatar } from '../-shared/player-avatar'
+import { Block } from '../-shared/screen-skeleton'
 import { UserSwitcher } from '../-shared/user-switcher'
 import { pageHead } from '@/lib/head'
 
@@ -26,6 +28,9 @@ export const Route = createFileRoute('/app/voce/')({
   head: () => pageHead({ title: 'meta.you.title' }),
   component: YouScreen,
 })
+
+/* Title and the card of four figures. */
+const numbersSkeleton = <Block className="h-44" />
 
 /** Its header is led by them, never by a group. It is also where someone in no group lands. */
 function YouScreen() {
@@ -113,7 +118,10 @@ function YouScreen() {
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           {keeper ? <KeeperCard playerId={viewer.playerId} /> : null}
-          <Numbers viewerId={viewer.playerId} quiet={mine.length === 0} />
+          {/* The server's answer: the rest of the screen does not wait for it. */}
+          <Suspense fallback={numbersSkeleton}>
+            <Numbers viewerId={viewer.playerId} quiet={mine.length === 0} />
+          </Suspense>
           {firstGroup === undefined ? null : <Reviews groupIds={[firstGroup, ...otherGroups]} />}
           <Beyond keeper={keeper} />
         </div>
