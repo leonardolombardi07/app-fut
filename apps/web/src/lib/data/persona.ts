@@ -119,9 +119,9 @@ export function currentPlayerIdIn(groupId: string | null = pickedGroupId()): Pla
 
 /**
  * The group a page belongs to when its address names something of a group
- * (a pelada, a championship) rather than the group: set by that page's layout.
- * Who the viewer is there follows it, not the group picked, which a pelada or
- * championship opened by link leaves as it was.
+ * (a pelada, a championship) rather than the group: set by the shell, around
+ * the screen and its side panel. Who the viewer is there follows it, not the
+ * group picked, which a pelada or championship opened by link leaves as it was.
  */
 export const PageGroup = createContext<GroupId | undefined>(undefined)
 

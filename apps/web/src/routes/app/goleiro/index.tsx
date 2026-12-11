@@ -56,8 +56,7 @@ type Row = {
 function KeeperScreen() {
   const intl = useIntl()
   const viewer = useViewer()
-  /* A person's own agenda, across groups: their answers to calls carry the account's id. */
-  const player = usePlayer(viewer.accountId)
+  const player = usePlayer(viewer.playerId)
   const { calls } = useMyCalls()
   if (!player) return <NotFound />
   const involved = calls.some(
