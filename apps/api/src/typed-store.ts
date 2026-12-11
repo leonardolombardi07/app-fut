@@ -350,6 +350,28 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup)
   return groupOf(lookup, 'sessions', field(row, 'sessionId'))
 }
 
+/** A day's own rows besides the session itself: they say their session. */
+const dayChildren = new Set<string>(['attendances', 'teams', 'nextMatches', 'tallies'])
+
+/**
+ * The pelada day a day's own row belongs to (the session itself, its matches
+ * and their events, its teams, answers, next match and tally), else
+ * undefined: what a goalkeeper hired from outside may be opened to
+ * (`hiredKeeperDays` in `@repo/domain`).
+ */
+export function sessionOfRow(resource: string, row: unknown, lookup: Lookup): string | undefined {
+  if (resource === 'sessions') return field(row, 'id')
+  if (dayChildren.has(resource)) return field(row, 'sessionId')
+  if (resource === 'matches') return nested(row, 'context', 'sessionId')
+  if (resource === 'matchEvents') {
+    const match = field(row, 'matchId')
+    return match === undefined
+      ? undefined
+      : nested(lookup('matches', match), 'context', 'sessionId')
+  }
+  return undefined
+}
+
 const competitionChildren = new Set<ResourceName>([
   'rulings',
   'competitionLog',
@@ -722,15 +744,17 @@ type Plan = {
  * removal is no longer in the group the row belongs to. Tombstones count too.
  * The feed tells these, or their screens would keep what is gone. A person is
  * named `to:<player>`, told to that reader only (`feedScopes`), not `p:`,
- * which is a row's scope and told to everyone.
+ * which is a row's scope and told to everyone. A day's own row is also told
+ * as `day:<session>`, to a goalkeeper from outside it is opened to.
  */
-function audienceOf(resource: string, row: unknown): string[] {
+function audienceOf(resource: string, row: unknown, lookup: Lookup): string[] {
   if (resource === 'groups' || resource === 'openCalls') return ['*']
   if (resource === 'groupInvitations' || resource === 'memberships') {
     const person = field(row, 'playerId')
     return person === undefined ? [] : [`to:${person}`]
   }
-  return []
+  const day = sessionOfRow(resource, row, lookup)
+  return day === undefined ? [] : [`day:${day}`]
 }
 
 function lookupThrough(overlay: Overlay): Lookup {
@@ -746,7 +770,7 @@ function changesOf(overlay: Overlay): Plan {
   for (const [resource, puts] of overlay.puts) {
     for (const [key, put] of puts) {
       const entry = cache.rows.get(resource)?.get(key)
-      for (const reader of audienceOf(resource, 'row' in put ? put.row : entry?.row))
+      for (const reader of audienceOf(resource, 'row' in put ? put.row : entry?.row, lookup))
         audience.add(reader)
       if ('gone' in put) {
         if (entry?.row === undefined) continue
@@ -790,7 +814,7 @@ function changesOf(overlay: Overlay): Plan {
     const resource = deletionTables[kind as DeletionKind]
     const entry = cache.rows.get(resource)?.get(id)
     const before = entry?.deletion
-    for (const reader of audienceOf(resource, entry?.row)) audience.add(reader)
+    for (const reader of audienceOf(resource, entry?.row, lookup)) audience.add(reader)
     if (
       (before === undefined && deletion === null) ||
       (before !== undefined && deletion !== null && canonical(before) === canonical(deletion))

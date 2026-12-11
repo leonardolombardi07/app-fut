@@ -1,5 +1,5 @@
-import { takesPrice, type SessionId } from '@repo/domain'
-import { useMemo } from 'react'
+import { takesPrice, type Session, type SessionId } from '@repo/domain'
+import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -15,6 +15,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
+import { SessionHub } from '../../-shared/session-hub'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { KeeperJob } from './keeper-view'
 
@@ -22,9 +23,10 @@ import { KeeperJob } from './keeper-view'
  * A keeper from outside the group, who reads none of its rows: their own
  * offers for this pelada and the group's name from `myCalls`, the pelada from
  * `callSessions`, the organizers' contact from `keeperJob`. Anyone the calls
- * never named finds nothing.
+ * never named finds nothing. When the group opens the day to them, `session`
+ * is the day they read, and the job sits inside its tabs.
  */
-export function OutsideKeeper({ sessionId }: { sessionId: SessionId }) {
+export function OutsideKeeper({ sessionId, session }: { sessionId: SessionId; session?: Session }) {
   const { calls, groups } = useMyCalls()
   /* Newest first, closed ones last, as the group's own page lists them. */
   const mine = useMemo(
@@ -47,21 +49,50 @@ export function OutsideKeeper({ sessionId }: { sessionId: SessionId }) {
   )
   const day = useCallSessions(mine).get(sessionId)
   if (day === undefined) return <NotFound />
-  return <OutsidePage day={day} calls={mine} group={groups.get(day.groupId)} />
+  const job = <Job day={day} calls={mine} />
+  if (session !== undefined) {
+    return (
+      <SessionHub session={session} tab={null}>
+        {job}
+      </SessionHub>
+    )
+  }
+  return (
+    <OutsidePage day={day} group={groups.get(day.groupId)}>
+      {job}
+    </OutsidePage>
+  )
+}
+
+function Job({ day, calls }: { day: CallSession; calls: readonly KeeperCall[] }) {
+  const intl = useIntl()
+  const viewer = useViewer()
+  return (
+    <>
+      <h2 className="font-display text-3xl uppercase" data-testid="keeper-page-title">
+        <FormattedMessage id="hire.page.title" />
+      </h2>
+      <KeeperJob
+        calls={calls}
+        viewerId={viewer.playerId}
+        playersPerTeam={day.playersPerTeam}
+        record={{ groupDays: day.groupDays, groupHired: day.groupHired }}
+        booked={<EmptyState title={intl.formatMessage({ id: 'hire.booked.groupOnly' })} />}
+      />
+    </>
+  )
 }
 
 function OutsidePage({
   day,
-  calls,
   group,
+  children,
 }: {
   day: CallSession
-  calls: readonly KeeperCall[]
   group: CallGroup | undefined
+  children: ReactNode
 }) {
-  const intl = useIntl()
   const format = useFormat()
-  const viewer = useViewer()
   const venue = useVenues().find((row) => row.id === day.venueId)
   return (
     /* The pelada's areas are its group's: the way back is the keeper's own agenda. */
@@ -96,16 +127,7 @@ function OutsidePage({
           </>
         )}
       </p>
-      <h2 className="font-display text-3xl uppercase" data-testid="keeper-page-title">
-        <FormattedMessage id="hire.page.title" />
-      </h2>
-      <KeeperJob
-        calls={calls}
-        viewerId={viewer.playerId}
-        playersPerTeam={day.playersPerTeam}
-        record={{ groupDays: day.groupDays, groupHired: day.groupHired }}
-        booked={<EmptyState title={intl.formatMessage({ id: 'hire.booked.groupOnly' })} />}
-      />
+      {children}
     </Screen>
   )
 }

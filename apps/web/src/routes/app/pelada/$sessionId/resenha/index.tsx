@@ -38,6 +38,7 @@ import { NotFound } from '../../../-shared/not-found'
 import { DayTableCard } from '../-shared/day-table'
 import { SessionHub } from '../-shared/session-hub'
 import { useTeamPages } from '../-shared/team-link'
+import { useSessionAccess } from '../-shared/use-session-access'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { BestOfCard } from '../../../-shared/best-of/best-of-card'
@@ -57,7 +58,13 @@ function RecapScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <Recap session={session} />
+  return <RecapFor session={session} />
+}
+
+/* The resenha is the day's polls and celebration: a hired keeper's day opens neither. */
+function RecapFor({ session }: { session: Session }) {
+  const access = useSessionAccess(session)
+  return access === 'keeper' || access === 'hired' ? <NotFound /> : <Recap session={session} />
 }
 
 function Fact({

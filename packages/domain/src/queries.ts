@@ -839,7 +839,7 @@ export const queries = {
 
   keeperJob: query({
     description:
-      "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), and the agreed fee. Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
+      "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), the agreed fee, and whether the group opens the pelada's tabs to its hired goalkeepers (`day`). Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
     input: z.object({ callId: OpenCallId }),
     output: z.discriminatedUnion('state', [
       /** The caller is not hired through this call, or there is no such call. */
@@ -857,6 +857,8 @@ export const queries = {
          * who to look for.
          */
         organizers: z.array(z.object({ name: z.string(), contact: z.array(ContactLink) })),
+        /** The group opens the pelada's tabs to its hired goalkeepers (`KeeperView` is `day`). */
+        day: z.boolean(),
       }),
     ]),
     forPages: true,

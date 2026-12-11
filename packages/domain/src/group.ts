@@ -113,6 +113,16 @@ export const UsualSlots = z
 export type UsualSlots = z.infer<typeof UsualSlots>
 
 /**
+ * What a goalkeeper hired from outside the group reads of the pelada they were
+ * hired for (owner, 2026-12-10). `job`, the default: their job alone (when,
+ * where, the fee, the organizers' contact). `day`: that pelada's tabs too, its
+ * overview, matches, teams and the day's numbers; never its money, the group's
+ * other peladas or its assessments (architecture.md section 10, "Who reads what").
+ */
+export const KeeperView = z.enum(['job', 'day'])
+export type KeeperView = z.infer<typeof KeeperView>
+
+/**
  * The Group is the root: a set of people who play together. It has no format
  * of its own: that is a fact of the court it plays on, read through
  * `groupPlay` (`play.ts`). A usual day may say how many a side it plays,
@@ -148,9 +158,16 @@ export const Group = z.object({
   entryPolicy: EntryRule,
   /** What members may do and see in the caixa. */
   ledger: LedgerSettings.default(defaultLedgerSettings),
+  /** Absent: `job`. Read only through `keeperViewOf`. */
+  keeperView: KeeperView.optional(),
   createdAt: Instant,
 })
 export type Group = z.infer<typeof Group>
+
+/** What a goalkeeper hired from outside reads of their pelada (`KeeperView`). */
+export function keeperViewOf(group: Pick<Group, 'keeperView'>): KeeperView {
+  return group.keeperView ?? 'job'
+}
 
 /** The group's name for a tight spot: its short name, or its name when it has none. */
 export function shortNameOf(group: Pick<Group, 'name' | 'shortName'>): string {

@@ -41,6 +41,7 @@ import {
   Invite,
   inviteCodeSpares,
   InviteRequirement,
+  KeeperView,
   MemberRole,
   Membership,
   UsualSlot,
@@ -592,6 +593,15 @@ export const commands = {
   }),
   setEntryPolicy: command({
     input: z.object({ groupId: GroupId, policy: EntryRule }),
+    touches: ['groups'],
+  }),
+  /**
+   * What a goalkeeper hired from outside reads of the pelada they were hired
+   * for: their job alone, or that pelada's tabs too (`KeeperView`). Takes
+   * effect at once for every hire, past and to come.
+   */
+  setKeeperView: command({
+    input: z.object({ groupId: GroupId, keeperView: KeeperView }),
     touches: ['groups'],
   }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
