@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { Screen } from '../screen'
+import { MetricScopeContext } from '../stats/metric-scope'
 import { type PlayersPlace } from './scope'
 
 /**
@@ -43,17 +44,23 @@ export function PlayersFrame({
       </div>
     )
   }
-  /* It opens with its tabs: a hub puts them right under its header on a phone. */
+  /*
+   * It opens with its tabs: a hub puts them right under its header on a phone.
+   * Its statistics count one pelada or one championship, so the metrics that
+   * count days, peladas or titles leave its lists, tables and duels.
+   */
   return (
-    <div
-      ref={containerRef}
-      className="@container/views lg:flex lg:items-start lg:gap-6"
-      data-testid="scoped-players"
-      data-lead=""
-    >
-      <div className="min-w-0 flex-1">{children}</div>
-      {side}
-    </div>
+    <MetricScopeContext value={place.scope}>
+      <div
+        ref={containerRef}
+        className="@container/views lg:flex lg:items-start lg:gap-6"
+        data-testid="scoped-players"
+        data-lead=""
+      >
+        <div className="min-w-0 flex-1">{children}</div>
+        {side}
+      </div>
+    </MetricScopeContext>
   )
 }
 
