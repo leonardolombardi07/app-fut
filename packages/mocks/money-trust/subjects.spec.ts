@@ -134,14 +134,14 @@ describe('what travels', () => {
     if (stored === undefined) throw new Error('fixture: no member Person')
     world.db.put('people', {
       ...stored,
-      code: PlayerCode.parse('MBR2CODE'),
+      code: PlayerCode.parse('MBR2KQDE'),
       contact: {
         whatsapp: { value: '5521990000001', audience: 'groups' },
         instagram: { value: 'bruno', audience: 'nobody' },
       },
     })
     const own = (await whole(world, 'member', `me:${people.member}`)).rows.people ?? []
-    expect(own[0]).toMatchObject({ code: 'MBR2CODE', contact: { instagram: { value: 'bruno' } } })
+    expect(own[0]).toMatchObject({ code: 'MBR2KQDE', contact: { instagram: { value: 'bruno' } } })
     const named = (await read(world, 'admin', [{ key: core }])).named.people ?? []
     const member = named.find((row) => rowKey('people', row as never) === people.member)
     expect(member).toBeDefined()
