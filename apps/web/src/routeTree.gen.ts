@@ -24,6 +24,7 @@ import { Route as EntrarIndexRouteImport } from './routes/entrar/index'
 import { Route as EntrarPassoRouteImport } from './routes/entrar/$passo'
 import { Route as EntrarProntoRouteImport } from './routes/entrar/pronto'
 import { Route as PrivacidadeIndexRouteImport } from './routes/privacidade/index'
+import { Route as TermosIndexRouteImport } from './routes/termos/index'
 import { Route as AppCampeonatosCompetitionIdRouteRouteImport } from './routes/app/campeonatos/$competitionId/route'
 import { Route as AppCampoVenueIdRouteRouteImport } from './routes/app/campo/$venueId/route'
 import { Route as AppDescobrirIndexRouteImport } from './routes/app/descobrir/index'
@@ -163,6 +164,11 @@ const EntrarProntoRoute = EntrarProntoRouteImport.update({
 const PrivacidadeIndexRoute = PrivacidadeIndexRouteImport.update({
   id: '/privacidade/',
   path: '/privacidade/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosIndexRoute = TermosIndexRouteImport.update({
+  id: '/termos/',
+  path: '/termos/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCampeonatosCompetitionIdRouteRoute =
@@ -554,6 +560,7 @@ export interface FileRoutesByFullPath {
   '/dev/': typeof DevIndexRoute
   '/entrar/': typeof EntrarIndexRoute
   '/privacidade/': typeof PrivacidadeIndexRoute
+  '/termos/': typeof TermosIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
@@ -635,6 +642,7 @@ export interface FileRoutesByTo {
   '/dev': typeof DevIndexRoute
   '/entrar': typeof EntrarIndexRoute
   '/privacidade': typeof PrivacidadeIndexRoute
+  '/termos': typeof TermosIndexRoute
   '/app/descobrir': typeof AppDescobrirIndexRoute
   '/app/goleiro': typeof AppGoleiroIndexRoute
   '/app/perfil': typeof AppPerfilIndexRoute
@@ -714,6 +722,7 @@ export interface FileRoutesById {
   '/dev/': typeof DevIndexRoute
   '/entrar/': typeof EntrarIndexRoute
   '/privacidade/': typeof PrivacidadeIndexRoute
+  '/termos/': typeof TermosIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
@@ -798,6 +807,7 @@ export interface FileRouteTypes {
     | '/dev/'
     | '/entrar/'
     | '/privacidade/'
+    | '/termos/'
     | '/app/campeonatos/$competitionId'
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
@@ -879,6 +889,7 @@ export interface FileRouteTypes {
     | '/dev'
     | '/entrar'
     | '/privacidade'
+    | '/termos'
     | '/app/descobrir'
     | '/app/goleiro'
     | '/app/perfil'
@@ -957,6 +968,7 @@ export interface FileRouteTypes {
     | '/dev/'
     | '/entrar/'
     | '/privacidade/'
+    | '/termos/'
     | '/app/campeonatos/$competitionId'
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
@@ -1039,6 +1051,7 @@ export interface RootRouteChildren {
   DevIndexRoute: typeof DevIndexRoute
   EntrarIndexRoute: typeof EntrarIndexRoute
   PrivacidadeIndexRoute: typeof PrivacidadeIndexRoute
+  TermosIndexRoute: typeof TermosIndexRoute
   CAddressIndexRoute: typeof CAddressIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
   PAddressIndexRoute: typeof PAddressIndexRoute
@@ -1150,6 +1163,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade/'
       preLoaderRoute: typeof PrivacidadeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos/': {
+      id: '/termos/'
+      path: '/termos'
+      fullPath: '/termos/'
+      preLoaderRoute: typeof TermosIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/campeonatos/$competitionId': {
@@ -1824,6 +1844,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevIndexRoute: DevIndexRoute,
   EntrarIndexRoute: EntrarIndexRoute,
   PrivacidadeIndexRoute: PrivacidadeIndexRoute,
+  TermosIndexRoute: TermosIndexRoute,
   CAddressIndexRoute: CAddressIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
   PAddressIndexRoute: PAddressIndexRoute,

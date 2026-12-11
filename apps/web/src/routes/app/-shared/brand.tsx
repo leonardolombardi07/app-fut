@@ -54,7 +54,7 @@ export function Brand({
 
 /**
  * The foot of the person's own screen. The brand itself on phones only, where
- * there is no rail to carry it; the privacy policy at every width.
+ * there is no rail to carry it; the privacy policy and the terms at every width.
  */
 export function BrandFooter() {
   return (
@@ -68,13 +68,22 @@ export function BrandFooter() {
           <FormattedMessage id="meta.tagline" />
         </p>
       </div>
-      <Link
-        to="/privacidade"
-        data-testid="you-privacy"
-        className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text md:min-h-0"
-      >
-        <FormattedMessage id="nav.privacy" />
-      </Link>
+      <div className="flex flex-wrap items-center justify-center gap-x-4 md:justify-start">
+        <Link
+          to="/privacidade"
+          data-testid="you-privacy"
+          className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text md:min-h-0"
+        >
+          <FormattedMessage id="nav.privacy" />
+        </Link>
+        <Link
+          to="/termos"
+          data-testid="you-terms"
+          className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text md:min-h-0"
+        >
+          <FormattedMessage id="nav.terms" />
+        </Link>
+      </div>
     </footer>
   )
 }

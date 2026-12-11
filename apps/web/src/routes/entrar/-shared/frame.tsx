@@ -19,13 +19,22 @@ export function Frame({
       <h1 className="font-display text-4xl leading-none uppercase md:text-5xl">{title}</h1>
       {children}
       {/* Read before an account is made, and asked for by the sign-in providers. */}
-      <a
-        href="/privacidade"
-        data-testid="sign-in-privacy"
-        className="self-start text-sm text-text-muted underline underline-offset-4 hover:text-text"
-      >
-        <FormattedMessage id="nav.privacy" />
-      </a>
+      <div className="flex flex-wrap gap-x-4">
+        <a
+          href="/privacidade"
+          data-testid="sign-in-privacy"
+          className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text"
+        >
+          <FormattedMessage id="nav.privacy" />
+        </a>
+        <a
+          href="/termos"
+          data-testid="sign-in-terms"
+          className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text"
+        >
+          <FormattedMessage id="nav.terms" />
+        </a>
+      </div>
     </main>
   )
 }

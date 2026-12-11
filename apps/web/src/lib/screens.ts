@@ -33,6 +33,7 @@ export const screenGroups: ScreenGroup[] = [
     screens: [
       { title: 'Entry page', path: '/', persona: 'organizer', public: true },
       { title: 'Privacy policy', path: '/privacidade', persona: 'guest', public: true },
+      { title: 'Terms of use', path: '/termos', persona: 'guest', public: true },
       /* Real API only: the prototype sends these to /app. */
       {
         title: 'Sign in: email link and providers (real API only)',

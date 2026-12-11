@@ -1,175 +1,140 @@
 /*
- * The privacy policy (`/privacidade`), written from what the system does
- * (docs/architecture.md sections 6 to 10, docs/backend.md "Sign-in",
- * docs/operations.md "What is kept"). Named only by the page's own module, so
- * the area loads with that page and never in another page's first script.
- * `<b>` marks emphasis; the two `controller` messages are placeholders the
- * owner fills in before the policy is published.
+ * The privacy policy (`/privacidade`). Generic on purpose (the owner,
+ * 2026-12-11): categories of data, purposes and kinds of providers, never
+ * vendors, mechanisms or numbers, so the text stays true while the app
+ * changes. Named only by the page's own module, so the area loads with that
+ * page and never in another page's first script. `<b>` marks emphasis.
+ * `privacy.updated` is the day of the last change to this text.
  */
 export const privacy = {
   'privacy.kicker': 'Privacidade',
   'privacy.title': 'Política de privacidade',
-  'privacy.updated': 'Última alteração: 10 de dezembro de 2026',
-  'privacy.back': 'Ir para o app',
-  'privacy.contents': 'Nesta página',
-  /** Read after a section's "#" link by a screen reader. */
-  'privacy.anchor': 'Link para esta seção',
-  'privacy.toTop': 'Voltar ao topo',
+  'privacy.updated': 'Última alteração: 11 de dezembro de 2026',
 
   'privacy.summary.title': 'Em resumo',
   'privacy.summary.1':
-    'O app organiza peladas e campeonatos de grupos de futebol amador: lista de presença, times, placar, caixa e estatísticas.',
+    'O app ajuda grupos de futebol amador a organizar seus jogos. Para isso, trata dados de quem usa o app e de quem joga nos grupos.',
   'privacy.summary.2':
-    'Guardamos o que você e os organizadores do seu grupo registram no app, e o nome, o email e a foto da sua conta Google quando você entra.',
+    'Tratamos dados para prestar o serviço, mantê-lo seguro, melhorá-lo e cumprir a lei.',
   'privacy.summary.3':
-    'Não vendemos dados, não mostramos anúncios e não usamos ferramentas de análise de terceiros. Os únicos cookies servem para você entrar.',
+    'O que é registrado num grupo é visto pelas pessoas desse grupo, conforme as regras do app e as escolhas do grupo e de cada pessoa.',
   'privacy.summary.4':
-    'O que é do grupo fica com o grupo. Fora dele, só a página pública de um campeonato mostra nomes.',
+    'Contamos com prestadores de serviço para operar o app, que podem tratar dados no Brasil ou no exterior.',
   'privacy.summary.5':
-    'Por enquanto, o app trata todas as idades do mesmo jeito: menores de idade seguem as mesmas regras que adultos.',
-  'privacy.summary.6':
-    'Você pode pedir para ver, corrigir ou apagar seus dados escrevendo para o contato abaixo.',
+    'Você tem os direitos que a Lei Geral de Proteção de Dados (LGPD) garante e pode exercê-los pelo contato abaixo.',
 
-  'privacy.who.title': 'Quem cuida dos seus dados',
+  'privacy.who.title': 'Quem é o responsável',
   'privacy.who.body':
-    'O responsável pelos seus dados (o controlador, nos termos da Lei Geral de Proteção de Dados, a LGPD) é:',
-  'privacy.who.controller': 'Controlador',
-  'privacy.who.contact': 'Contato para assuntos de privacidade',
-  /* Placeholders: the owner fills these in. Never a real name or address in the code before that. */
-  'privacy.controller.name': '[A PREENCHER: nome do controlador]',
-  'privacy.controller.email': '[A PREENCHER: email de contato]',
+    'O responsável pelo tratamento dos seus dados (o controlador, nos termos da LGPD) e o canal para assuntos de privacidade são:',
   'privacy.who.groups':
-    'Cada grupo é organizado pelos próprios organizadores, que decidem quem entra e o que registram sobre as peladas. Para dúvidas sobre o que foi registrado no seu grupo, você também pode falar direto com eles.',
+    'Cada grupo é organizado pelos seus próprios organizadores, que decidem quem participa e o que registram. Para dúvidas sobre o que foi registrado num grupo, você também pode falar com eles.',
 
-  'privacy.what.title': 'O que guardamos',
-  'privacy.what.signIn.title': 'Quando você entra',
-  'privacy.what.signIn.1':
-    'Da sua conta Google: nome, email e foto do perfil. Pedimos só isso ao Google (os acessos "openid", "email" e "profile"). A foto do Google fica guardada com a conta, mas não vira a sua foto no app.',
-  'privacy.what.signIn.2':
-    'Ao criar a conta, sua data de nascimento. Os grupos em que você está veem a sua idade.',
-  'privacy.what.signIn.3':
-    'De cada aparelho em que você entra: o navegador, o sistema e o endereço de internet (IP) no momento da entrada, para você ver e encerrar suas sessões.',
-  'privacy.what.signIn.4':
-    'Não guardamos senha (não existe senha no app) nem as chaves de acesso que o Google nos entrega.',
-  'privacy.what.group.title': 'O que é registrado sobre você no grupo',
-  'privacy.what.group.body':
-    'Os organizadores, e em parte os outros participantes, registram no app:',
-  'privacy.what.group.1':
-    'Seu perfil: nome, sobrenome, apelido, posições, pé preferido, altura, peso, nacionalidade, clube e foto, quando alguém preenche.',
-  'privacy.what.group.2':
-    'Sua participação: presença e respostas às peladas, times em que jogou, e os lances das partidas (gols, assistências, cartões e momentos como uma defesa ou uma lesão).',
-  'privacy.what.group.3':
-    'Avaliações: notas e atributos dados pelos organizadores, e as avaliações que outros jogadores fazem de você depois de jogarem juntos.',
-  'privacy.what.group.4':
-    'Fotos e vídeos das peladas e campeonatos, com as pessoas marcadas neles.',
-  'privacy.what.group.5':
-    'O caixa do grupo: quanto você deve, quanto pagou e os comprovantes enviados.',
-  'privacy.what.yours.title': 'O que só você coloca',
-  'privacy.what.yours.1':
-    'Seus contatos (WhatsApp, telefone, Instagram), cada um com quem pode ver: ninguém, seus grupos ou a rede de jogadores.',
-  'privacy.what.yours.2':
-    'Seu código de jogador, que você cria e troca quando quiser, para alguém de fora dos seus grupos achar você.',
-  'privacy.what.tech.title': 'Registros técnicos',
-  'privacy.what.tech.1':
-    'Cada alteração feita no app (quem fez, o quê e quando), como histórico para auditoria.',
-  'privacy.what.tech.2':
-    'Erros e pedidos recusados, e medidas de desempenho das páginas, para corrigir problemas. Esses registros identificam o jogador por um código, nunca pelo nome.',
+  'privacy.what.title': 'Que dados tratamos',
+  'privacy.what.body': 'Conforme o uso que você e o seu grupo fazem do app, podemos tratar:',
+  'privacy.what.1':
+    '<b>Dados de cadastro e da conta</b>, como nome, email, foto e data de nascimento, inclusive os que recebemos de um serviço de login que você escolhe usar (por exemplo, sua conta Google).',
+  'privacy.what.2':
+    '<b>Dados de perfil</b> que você ou o seu grupo informam, como apelido, características de jogo, foto e formas de contato.',
+  'privacy.what.3':
+    '<b>Dados de participação</b>, como presenças, times, partidas, resultados, estatísticas, avaliações e opiniões, e fotos e vídeos em que você aparece.',
+  'privacy.what.4':
+    '<b>Registros financeiros do grupo</b>, como cobranças, pagamentos, despesas, dados para recebimento e comprovantes.',
+  'privacy.what.5':
+    '<b>Dados de local</b> que você ou o grupo informam, como endereços de onde se joga.',
+  'privacy.what.6':
+    '<b>Dados técnicos e de uso</b>, como endereço IP, aparelho, navegador, datas e horários de acesso, registros de atividade e de erros, e cookies.',
+  'privacy.what.7':
+    '<b>Comunicações</b> que você troca conosco, como pedidos e mensagens enviadas ao nosso contato.',
 
-  'privacy.added.title': 'Quando alguém cadastra você antes',
+  'privacy.added.title': 'Dados registrados por outras pessoas',
   'privacy.added.1':
-    'Um organizador pode criar o seu perfil no grupo antes de você entrar no app, para registrar presença, times e jogos. Esse perfil fica com o que o grupo registrou, mesmo que você nunca entre.',
+    'Organizadores e participantes de um grupo podem registrar dados sobre você, inclusive antes de você usar o app ou mesmo que você nunca o use, como seu nome, sua presença e seus jogos.',
   'privacy.added.2':
-    'Para assumir esse perfil, peça a um organizador do grupo um link de vínculo. O link vale por 7 dias, funciona uma vez, e quem abre e entra passa a ser aquele perfil, com o histórico dele. Uma conta nunca é ligada a um perfil só porque o email é parecido.',
-  'privacy.added.3':
-    'Se um perfil foi criado em seu nome sem você querer, ou se algo nele está errado, fale com um organizador do grupo ou escreva para o contato acima. Ainda não há um botão para isso dentro do app.',
+    'Quem registra dados de outra pessoa deve ter o direito de fazê-lo. Se algo foi registrado sobre você sem o seu acordo ou está errado, fale com um organizador do grupo ou com o nosso contato.',
 
   'privacy.why.title': 'Para que usamos e com que base',
-  'privacy.why.body':
-    'Usamos os dados só para fazer o app funcionar para você e para o seu grupo. Não vendemos dados, não mostramos anúncios e não fazemos perfis para terceiros.',
-  'privacy.why.1':
-    '<b>Para prestar o serviço</b> (LGPD, art. 7º, V): sua conta, os grupos, as peladas, os times, o placar, as estatísticas e o caixa.',
-  'privacy.why.2':
-    '<b>Pelo interesse legítimo do grupo e seu</b> (art. 7º, IX): o que os organizadores registram sobre quem joga, as avaliações entre jogadores, as fotos e vídeos das peladas, e os registros de segurança e de auditoria.',
-  'privacy.why.3':
-    '<b>Para cumprir a lei</b> (art. 7º, II): guardar registros de acesso quando a lei exigir e responder a pedidos de autoridades.',
-  'privacy.why.4':
-    'Um momento de lesão registrado numa partida pode revelar algo sobre a sua saúde. Ele aparece só para o grupo e serve só para contar o jogo.',
+  'privacy.why.body': 'Usamos os dados para:',
+  'privacy.why.use.1':
+    'prestar o serviço: contas, grupos, jogos, times, estatísticas, caixa e as demais funções do app;',
+  'privacy.why.use.2': 'mostrar a cada pessoa o que lhe cabe ver, conforme as regras do app;',
+  'privacy.why.use.3':
+    'manter o app seguro, prevenir fraudes e abusos e investigar problemas e erros;',
+  'privacy.why.use.4': 'melhorar o app e desenvolver novas funções;',
+  'privacy.why.use.5': 'comunicar-nos com você sobre o serviço;',
+  'privacy.why.use.6':
+    'cumprir obrigações legais e regulatórias e exercer direitos em processos e pedidos de autoridades.',
+  'privacy.why.bases':
+    'Conforme o caso, as bases legais são as do art. 7º da LGPD: a execução do contrato com você (estes termos de uso), o legítimo interesse nosso e dos grupos, o cumprimento de obrigação legal ou regulatória, o exercício regular de direitos e, quando o pedirmos, o seu consentimento.',
+  'privacy.why.sensitive':
+    'O app não pede dados sensíveis. Se algum for registrado (por exemplo, uma lesão durante um jogo), ele é tratado apenas nas hipóteses permitidas pelo art. 11 da LGPD.',
 
-  'privacy.see.title': 'Quem vê o quê',
+  'privacy.see.title': 'Quem vê os dados',
   'privacy.see.1':
-    '<b>As pessoas do seu grupo</b> veem as peladas, os times, os jogos, as estatísticas e o seu perfil no grupo.',
+    'As pessoas de um grupo veem o que é registrado nele, conforme o papel de cada uma no grupo, as configurações do grupo e as escolhas que você fizer sobre os seus dados.',
   'privacy.see.2':
-    '<b>Os organizadores</b> veem também quem avaliou quem, as afinidades entre jogadores e o caixa inteiro. Do caixa, os outros veem o que o grupo decidir: só os próprios lançamentos, também os gastos do grupo, ou tudo.',
+    'Parte do conteúdo pode ficar visível fora do grupo, inclusive para quem não usa o app, quando um organizador o publica ou compartilha um link (por exemplo, a página de um campeonato).',
   'privacy.see.3':
-    '<b>As avaliações</b> são anônimas para os jogadores: só aparece a média, e só depois de três pessoas avaliarem.',
-  'privacy.see.4': '<b>Seus contatos</b> aparecem só para quem você escolheu.',
-  'privacy.see.5':
-    '<b>Fora do grupo</b>, ninguém vê nada, com duas exceções. A página pública de um campeonato mostra o campeonato, os jogos, os resultados e o nome dos jogadores, sem foto nem nada além do nome. E um link de pelada compartilhado numa conversa mostra só o nome da pelada e o do app.',
-  'privacy.see.6':
-    'Hoje o app é só para convidados. Essas regras valem nas telas, e a separação completa por grupo no servidor ainda está sendo terminada: até lá, quem tem conta pode tecnicamente ler mais do que as telas mostram.',
+    'Algumas informações, como o nome e a foto, podem ser vistas por outras pessoas do app, para que elas possam encontrar você e convidá-lo.',
 
   'privacy.minors.title': 'Menores de idade',
   'privacy.minors.1':
-    'Por enquanto, o app não tem regras próprias para menores de 18 anos: qualquer idade pode usar o app, e tudo nesta política vale do mesmo jeito para todos.',
+    'O app é destinado a maiores de 18 anos. Quem tem menos de 18 anos só deve usá-lo com o consentimento e a supervisão dos pais ou do responsável legal.',
   'privacy.minors.2':
-    'Quem tem menos de 18 anos deve usar o app com o conhecimento de quem é responsável por ele. Um responsável pode pedir para ver, corrigir ou apagar os dados de um menor escrevendo para o contato acima.',
+    'Os pais ou o responsável legal podem exercer, em nome do menor, os direitos descritos nesta política, pelo contato acima.',
 
-  'privacy.where.title': 'Onde os dados ficam e quem nos ajuda',
-  'privacy.where.body': 'Os dados ficam em serviços contratados que os processam só para nós:',
-  'privacy.where.1': '<b>Vercel</b>: hospeda o site e o servidor do app, em São Paulo.',
+  'privacy.where.title': 'Com quem compartilhamos',
+  'privacy.where.body': 'Podemos compartilhar dados com:',
+  'privacy.where.1':
+    '<b>Prestadores de serviço</b> que tratam dados por nossa conta para operar o app, como hospedagem e infraestrutura em nuvem, banco de dados, armazenamento de arquivos, envio de emails, monitoramento de erros e serviços de mapas e endereços.',
   'privacy.where.2':
-    '<b>Neon</b>: guarda o banco de dados, com fotos e vídeos dentro dele, na Amazon Web Services em São Paulo.',
-  'privacy.where.3': '<b>Google</b>: confirma quem você é quando você entra com a conta Google.',
+    '<b>Serviços que você escolhe usar</b> com o app, como um serviço de login ou um assistente que você conecta à sua conta. Eles tratam os dados conforme as suas próprias políticas.',
+  'privacy.where.3': '<b>Outros usuários</b>, conforme descrito em "Quem vê os dados".',
   'privacy.where.4':
-    '<b>Resend</b>: envia o email com o link de entrada, quando a entrada por email estiver ligada (hoje não está).',
+    '<b>Autoridades</b>, quando a lei exigir ou para exercer ou defender direitos.',
   'privacy.where.5':
-    '<b>OpenStreetMap e OpenFreeMap</b>: quando você procura o endereço de um local ou abre um mapa, seu navegador pede a eles o endereço digitado ou as imagens do mapa.',
-  'privacy.where.transfer':
-    'Algumas dessas empresas ficam fora do Brasil e podem tratar dados no exterior, sempre para prestar o serviço e com as garantias que a LGPD pede.',
+    '<b>Quem vier a suceder o app</b>, em caso de reorganização, venda ou transferência do serviço, que seguirá tratando os dados conforme esta política e a lei.',
 
-  'privacy.keep.title': 'Por quanto tempo',
+  'privacy.transfer.title': 'Transferência internacional',
+  'privacy.transfer.body':
+    'Alguns prestadores de serviço ficam ou guardam dados fora do Brasil. Nesses casos, a transferência é feita nas hipóteses do art. 33 da LGPD e com as garantias que ela exige.',
+
+  'privacy.keep.title': 'Por quanto tempo guardamos',
   'privacy.keep.1':
-    '<b>Sua conta e o que o grupo registrou</b>: enquanto o app existir ou até você pedir para apagar.',
+    'Guardamos os dados pelo tempo necessário para as finalidades desta política: em geral, enquanto a conta existir ou o grupo usar o app.',
   'privacy.keep.2':
-    '<b>Apagar dentro do app esconde, não apaga</b>: uma pelada, um campeonato ou um grupo apagado some das telas, mas continua guardado, para poder ser recuperado e para que as contas do caixa continuem certas.',
+    'Depois disso, podemos guardar dados pelo prazo exigido por lei ou necessário para o exercício regular de direitos, como permite o art. 16 da LGPD.',
   'privacy.keep.3':
-    '<b>O histórico de alterações</b> é guardado sem prazo, como registro de auditoria.',
-  'privacy.keep.4': '<b>Erros, pedidos recusados e medidas de desempenho</b>: 30 dias.',
-  'privacy.keep.5':
-    '<b>Sessões</b>: 60 dias a partir da entrada, ou até você encerrar. Links de vínculo: 7 dias. Links de entrada por email: 10 minutos.',
-  'privacy.keep.6':
-    '<b>Cópias de segurança</b>: o banco de dados guarda o próprio histórico de mudanças por algumas horas, para recuperação em caso de falha.',
+    'Registros que pertencem também a outras pessoas, como o caixa e o histórico de jogos de um grupo, podem continuar com o grupo após a sua saída, sem o vínculo com a sua conta quando isso for possível.',
 
-  'privacy.cookies.title': 'Cookies e o que fica no seu aparelho',
+  'privacy.cookies.title': 'Cookies e tecnologias semelhantes',
   'privacy.cookies.1':
-    'Usamos só cookies necessários para você entrar: o da sua sessão, um que diz ao app qual jogador está usando aquele navegador, e outros que duram minutos durante a entrada (para voltar à página em que você estava, por exemplo).',
+    'Usamos cookies e tecnologias semelhantes, como o armazenamento do navegador, para o app funcionar, manter você conectado, lembrar suas preferências, proteger o serviço e entender como ele é usado.',
   'privacy.cookies.2':
-    'O navegador também guarda preferências suas, como tema claro ou escuro, tamanho dos painéis e o último grupo aberto. Isso fica só no seu aparelho.',
-  'privacy.cookies.3':
-    'Não há cookies de anúncios, de redes sociais ou de ferramentas de análise de terceiros.',
+    'Você pode gerenciá-los nas configurações do navegador. Se bloquear os necessários, partes do app podem deixar de funcionar.',
+
+  'privacy.security.title': 'Segurança',
+  'privacy.security.body':
+    'Adotamos medidas técnicas e administrativas razoáveis para proteger os dados. Nenhum sistema é totalmente seguro, e o app pode passar por fases de teste em que algumas funções, inclusive controles de acesso, ainda estão sendo concluídas.',
 
   'privacy.rights.title': 'Seus direitos',
-  'privacy.rights.body': 'Pela LGPD (art. 18), você pode pedir:',
+  'privacy.rights.body': 'Nos termos do art. 18 da LGPD, você pode pedir:',
   'privacy.rights.1': 'confirmação de que tratamos seus dados, e acesso a eles;',
-  'privacy.rights.2': 'correção de dados incompletos, errados ou desatualizados;',
+  'privacy.rights.2': 'correção de dados incompletos, inexatos ou desatualizados;',
   'privacy.rights.3':
-    'anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desacordo com a lei;',
+    'anonimização, bloqueio ou eliminação de dados desnecessários, excessivos ou tratados em desacordo com a lei;',
   'privacy.rights.4': 'portabilidade dos seus dados;',
-  'privacy.rights.5': 'informação sobre com quem compartilhamos seus dados;',
-  'privacy.rights.6': 'revisão de decisões tomadas só de forma automática;',
-  'privacy.rights.7': 'oposição a um tratamento que você considere irregular.',
+  'privacy.rights.5': 'eliminação dos dados tratados com o seu consentimento;',
+  'privacy.rights.6': 'informação sobre com quem compartilhamos seus dados;',
+  'privacy.rights.7':
+    'informação sobre a possibilidade de não dar consentimento e sobre o que acontece se você não der;',
+  'privacy.rights.8': 'revogação do consentimento;',
+  'privacy.rights.9': 'revisão de decisões tomadas apenas de forma automatizada.',
   'privacy.rights.how':
-    'Para isso, escreva para o contato no começo desta página. Respondemos em até 15 dias. Apagar ou anonimizar dados ainda é feito por nós, a pedido, e não por um botão no app. Algumas coisas não podem sumir de vez, como lançamentos do caixa que outras pessoas precisam para fechar as contas; nesse caso, tiramos o que identifica você.',
-  'privacy.rights.app':
-    'No próprio app você já pode corrigir seu perfil e seus contatos, encerrar sessões em outros aparelhos e desconectar assistentes, na página de entrada.',
-  'privacy.rights.anpd':
-    'Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
-
-  'privacy.agents.title': 'Assistentes conectados',
-  'privacy.agents.body':
-    'Você pode conectar um assistente de inteligência artificial à sua conta. Ele age com as mesmas permissões que você e só enquanto você permitir; o que ele faz fica no histórico como feito por você. Desconecte quando quiser na página de entrada.',
+    'Para exercer seus direitos, escreva para o contato no começo desta página. Podemos pedir informações para confirmar quem você é. Responderemos nos prazos da lei. Alguns dados podem ser mantidos quando a lei permitir, como descrito em "Por quanto tempo guardamos".',
+  'privacy.rights.object':
+    'Você também pode se opor a um tratamento feito sem o seu consentimento, quando ele estiver em desacordo com a lei, e reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
 
   'privacy.changes.title': 'Mudanças nesta política',
   'privacy.changes.body':
-    'Quando esta política mudar, a data no topo muda junto. Se a mudança for importante, avisamos no app antes de ela valer.',
+    'Podemos alterar esta política a qualquer momento. A versão em vigor é a publicada nesta página, com a data da última alteração no topo. Quando a lei exigir, informaremos você antes de a mudança valer.',
 } as const

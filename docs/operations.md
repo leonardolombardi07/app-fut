@@ -722,7 +722,9 @@ How it works is in `docs/backend.md`, "Sign-in". **Production today** (the owner
 Google only (no Resend variables, so the email form is not drawn; no sending domain bought),
 invite only, on `app-fut-beta.vercel.app`. The Google client is in "Testing", so each person
 must be listed as a test user until the app is published, which needs a privacy policy page:
-`<site>/privacidade`, linked from the home page `<site>/` (its two placeholders filled first).
+`<site>/privacidade`, linked from the home page `<site>/` beside the terms of use at
+`<site>/termos` (the consent screen takes both addresses; the two placeholders they share are
+filled first).
 
 Every secret below goes into **the API's Vercel project** (Environment Variables, marked
 **Sensitive**); none goes into the web project or GitHub. `<site>` is the web app's public

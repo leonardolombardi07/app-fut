@@ -32,14 +32,23 @@ function Landing() {
         {/* Seeded data and the screen index exist only in the prototype. */}
         {prototypeEnabled ? <PrototypeLinks /> : null}
       </div>
-      {/* The home page names the policy: Google's review of the sign-in client asks for it. */}
-      <Link
-        to="/privacidade"
-        data-testid="landing-privacy"
-        className="self-start text-sm text-text-muted underline underline-offset-4 hover:text-text"
-      >
-        <FormattedMessage id="nav.privacy" />
-      </Link>
+      {/* The home page names the policy and the terms: Google's review of the sign-in client asks for them. */}
+      <div className="flex flex-wrap gap-x-4">
+        <Link
+          to="/privacidade"
+          data-testid="landing-privacy"
+          className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text"
+        >
+          <FormattedMessage id="nav.privacy" />
+        </Link>
+        <Link
+          to="/termos"
+          data-testid="landing-terms"
+          className="flex min-h-11 items-center text-sm text-text-muted underline underline-offset-4 hover:text-text"
+        >
+          <FormattedMessage id="nav.terms" />
+        </Link>
+      </div>
     </main>
   )
 }
