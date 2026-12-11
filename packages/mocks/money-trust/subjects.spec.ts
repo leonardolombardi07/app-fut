@@ -1,8 +1,15 @@
 import {
   Attendance,
   Instant,
+  MatchEvent,
   PlayerCode,
+  channelsOfSubject,
+  cupsHead,
+  placementOf,
+  presetFor,
   rowKey,
+  type StageNames,
+  type SubjectLookup,
   type QueryName,
   type ResourceName,
   type SubjectAnswer,
@@ -802,6 +809,16 @@ describe("the caixa's views", () => {
     expect(owesDropIn('admin')).toBe(true)
   })
 
+  it('refuses a time zone it does not know, rather than failing on the first day it reads', () => {
+    const world = day()
+    const answer = world.query(
+      'groupMoney',
+      { groupId: ids.group, view: live, zone: 'Mars/Olympus' },
+      'admin',
+    )
+    expect(answer.status).toBe(400)
+  })
+
   it("tells who manages the caixa whether this month's fee is still to charge, nobody else", () => {
     const world = day()
     expect(viewOf(world, 'admin', { month: '2026-12' }).monthlyDue).toBe(true)
@@ -835,6 +852,12 @@ describe("the caixa's views", () => {
         expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
       }
     }
+    /* However long the input, the tag stays short: it holds a digest of it. */
+    const long = await ask('admin', {
+      view: { from: '2026-01-01', to: '2026-12-31', person: people.member, category: 'court' },
+      zone: 'America/Argentina/Buenos_Aires',
+    })
+    expect(long.etag?.length ?? 0).toBeLessThan(200)
     /* A tag held for the whole caixa never answers for a day of it. */
     const whole = await ask('admin', {})
     const held = whole.etag ?? ''
@@ -980,5 +1003,92 @@ describe('a page of history, narrowed', () => {
     }
     expect((await page(world, 'admin', 'overrides', 'from=2026-12-01')).status).toBe(400)
     expect((await page(world, 'admin', 'reviews', 'pool=x')).status).toBe(400)
+  })
+})
+
+describe("a group's championships, counted by its cups head", () => {
+  const cups = cupsHead(ids.group)
+  const names: StageNames = {
+    league: 'Liga',
+    groups: 'Grupos',
+    knockout: 'Mata-mata',
+    playoff: 'Play-off',
+    final: 'Final',
+    swiss: 'Suico',
+    doubleElimination: 'Dupla',
+  }
+
+  function created(world: Harness, competitionId: string, groupId?: string): void {
+    const fit = presetFor('knockout', 4, names)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId,
+        name: 'Copa',
+        format: 'society',
+        ...(groupId === undefined ? {} : { groupId }),
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: [
+          { teamId: `${competitionId}-a`, name: 'Um' },
+          { teamId: `${competitionId}-b`, name: 'Dois' },
+          { teamId: `${competitionId}-c`, name: 'Tres' },
+          { teamId: `${competitionId}-d`, name: 'Quatro' },
+        ],
+      },
+      'admin',
+    )
+  }
+
+  it("moves with the group's championships, never with one no group hosts", () => {
+    const world = harness({ subjects: true })
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    expect(log.head(cups)).toBe(0)
+    created(world, 'cup-group', ids.group)
+    const moved = log.head(cups)
+    expect(moved).toBeGreaterThan(0)
+    created(world, 'cup-alone')
+    expect(log.head(cups)).toBe(moved)
+  })
+
+  it("places a game's goal in the cup and moves the hosting group's head, two steps away", () => {
+    const world = harness({ subjects: true })
+    created(world, 'cup-group', ids.group)
+    const match = world.db
+      .rows('matches')
+      .find(
+        (row) => row.context.kind === 'competition' && row.context.competitionId === 'cup-group',
+      )
+    if (match === undefined) throw new Error('The final was not scheduled')
+    const goal = MatchEvent.parse({
+      id: 'e-cup',
+      matchId: match.id,
+      at: '2026-06-02T12:00:00.000Z',
+      seq: 0,
+      recordedBy: people.admin,
+      source: 'admin',
+      status: 'official',
+      type: 'goal',
+      teamId: match.homeTeamId,
+    })
+    const lookup: SubjectLookup = { get: world.db.get, playersOfPerson: () => [] }
+    const placed = placementOf('matchEvents', goal, lookup)
+    expect(placed.in).toEqual(['cup:cup-group'])
+    expect(placed.moves).toEqual([cups])
+  })
+
+  it('is no subject: not opened, not signalled', async () => {
+    const world = harness({ subjects: true })
+    created(world, 'cup-group', ids.group)
+    const answered = await world.backend.subjects(
+      { epoch: subjectEpoch, subjects: [{ key: cups }] },
+      people.admin,
+    )
+    const kinds = answered.status === 200 ? answered.body.subjects.map((one) => one.kind) : []
+    expect(kinds).not.toContain('whole')
+    expect(channelsOfSubject(cups, { get: () => undefined })).toEqual([])
   })
 })
