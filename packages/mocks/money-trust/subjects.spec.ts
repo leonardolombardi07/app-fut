@@ -1,3 +1,4 @@
+import { readsOf, readsValue } from '@repo/domain/wire'
 import {
   Attendance,
   Instant,
@@ -470,7 +471,7 @@ describe('named queries by subject', () => {
   it('tells a device that holds the answer so, until something it is made of moves', async () => {
     const world = harness({ subjects: true, folded: true })
     const first = tagOf(await money(world, 'admin'))
-    expect(await money(world, 'admin', first)).toEqual({ status: 304, etag: first })
+    expect(await money(world, 'admin', first)).toMatchObject({ status: 304, etag: first })
     /* Another reader holds another answer: never theirs. */
     const member = tagOf(await money(world, 'member'))
     expect(member).not.toBe(first)
@@ -702,6 +703,57 @@ describe('named queries by subject', () => {
     world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
     expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(200)
   })
+
+  /** Tonight played and finished: the member scored twice in `ids.group`. */
+  function played(): Harness {
+    const world = harness({ subjects: true, folded: true })
+    tally(world, 'tally-c', 0, 2)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-c', courtEntryId: 'court-c' },
+      'admin',
+    )
+    return world
+  }
+
+  type CareerAnswer = { groups: { groupId: string }[]; numbers?: { goals: number } }
+
+  function careerOf(answer: TaggedQueryResponse): CareerAnswer {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return answer.body.result as CareerAnswer
+  }
+
+  it('answers a career from its subjects as the whole store does, to every reader', async () => {
+    const world = played()
+    for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider', 'otherAdmin'] as const) {
+      for (const input of [{}, { playerId: people.member }, { groupId: ids.group }]) {
+        const answer = await bySubject(world, as, 'career', null, input)
+        const fromStore = world.query('career', input, as)
+        expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+      }
+    }
+    expect(careerOf(await bySubject(world, 'member', 'career', null, {})).numbers?.goals).toBe(2)
+  })
+
+  it("shows another person's career only in the groups both are in, and a stranger nothing", async () => {
+    const world = played()
+    /* A teammate sees the goals of the group they share. */
+    const teammate = careerOf(
+      await bySubject(world, 'admin', 'career', null, { playerId: people.member }),
+    )
+    expect(teammate.numbers?.goals).toBe(2)
+    /* The organizer of the member's other group sees that group alone, none of ours. */
+    const elsewhere = careerOf(
+      await bySubject(world, 'otherAdmin', 'career', null, { playerId: people.member }),
+    )
+    expect(elsewhere.groups.map((group) => group.groupId)).not.toContain(ids.group)
+    expect(elsewhere.numbers?.goals ?? 0).toBe(0)
+    /* A stranger cannot tell a player from nobody. */
+    const known = await bySubject(world, 'outsider', 'career', null, { playerId: people.member })
+    const nobody = await bySubject(world, 'outsider', 'career', null, { playerId: 'p-nobody' })
+    expect(known.body).toEqual(nobody.body)
+  })
+
   it("moves no held history answer while a finished day's poll takes votes", async () => {
     const world = harness({ subjects: true, folded: true })
     world.ok(
@@ -720,6 +772,58 @@ describe('named queries by subject', () => {
       groupId: ids.group,
     })
     expect(again.status).toBe(304)
+  })
+
+  it("leaves a career where it was while the day's poll takes votes", async () => {
+    const world = played()
+    const held = (await bySubject(world, 'member', 'career', null, {})).etag ?? ''
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-c', ranking: [people.monthly] },
+      'member',
+    )
+    expect((await bySubject(world, 'member', 'career', held, {})).status).toBe(304)
+  })
+
+  it('keeps a career in a group left as its own, and moves it on a correction there', async () => {
+    const world = played()
+    const membershipId = world.player('member')?.membershipId
+    if (membershipId === undefined) throw new Error('The member has no membership')
+    world.ok('removeMember', { membershipId }, 'admin')
+    const left = await bySubject(world, 'member', 'career', null, {})
+    expect({ status: left.status, body: left.body }).toEqual(world.query('career', {}, 'member'))
+    expect(careerOf(left).numbers?.goals).toBe(2)
+    expect(careerOf(left).groups.map((group) => group.groupId)).toContain(ids.group)
+    /* Their teammates no longer share the group: nothing of it to them. */
+    const former = careerOf(
+      await bySubject(world, 'admin', 'career', null, { playerId: people.member }),
+    )
+    expect(former.groups).toEqual([])
+    /* A correction of a day they played is a new answer for them. */
+    const held = left.etag ?? ''
+    expect((await bySubject(world, 'member', 'career', held, {})).status).toBe(304)
+    tally(world, 'tally-c2', 1, 3)
+    const corrected = await bySubject(world, 'member', 'career', held, {})
+    expect(corrected.status).toBe(200)
+    expect(careerOf(corrected).numbers?.goals).toBe(3)
+  })
+
+  it('names what an answer read, so a device asks again when it moves', async () => {
+    const world = harness({ subjects: true })
+    const answered = await bySubject(world, 'member', 'groupStats')
+    expect(answered.reads).toEqual([core, history, cupsHead(ids.group)])
+    const held = answered.etag ?? null
+    const again = await bySubject(world, 'member', 'groupStats', held)
+    expect(again.status).toBe(304)
+    expect(again.reads).toEqual(answered.reads)
+    /* An outsider is refused: nothing is named. */
+    expect((await bySubject(world, 'outsider', 'groupStats')).reads).toBeUndefined()
+    /* A reader in very many groups is told to ask again on any move. */
+    const many = Array.from({ length: 200 }, (_, index) => `core:group-${String(index)}`)
+    expect(readsValue(many)).toBe('*')
+    expect(readsOf(readsValue(many))).toBe('everything')
+    expect(readsOf(readsValue([core, history]))).toEqual([core, history])
+    expect(readsOf(null)).toBeUndefined()
   })
 })
 
@@ -970,6 +1074,7 @@ describe('reviews and trust by subject', () => {
 
   type Trust = {
     players: { playerId: string; vouched: boolean; hasDebt?: boolean; games: number }[]
+    sessionIds: string[]
   }
 
   it('says who owes only where the caixa shows that balance, and leaves out who the group does not hold', async () => {
@@ -985,6 +1090,13 @@ describe('reviews and trust by subject', () => {
     ])
     expect(admin.players.every((row) => row.hasDebt !== undefined)).toBe(true)
     expect(admin.players.find((row) => row.playerId === people.guest)?.vouched).toBe(true)
+    /* It names the days it counted: the finished ones, so a device counts the rest itself. */
+    const finished = world.db
+      .rows('sessions')
+      .filter((row) => row.groupId === ids.group && row.status === 'finished')
+      .map((row) => row.id)
+    expect([...admin.sessionIds].sort()).toEqual([...finished].sort())
+    expect(finished.length).toBeGreaterThan(0)
     /* The caixa shows a member only their own balance. */
     const member = resultOf(
       await bySubject(world, 'member', 'trustProfile', asked.trustProfile),

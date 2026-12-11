@@ -14,14 +14,7 @@ import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Meter } from '@/components/ui/meter'
-import {
-  answerSession,
-  prototypeEnabled,
-  usePlayer,
-  useStanding,
-  useTrustProfile,
-  type GroupInsights,
-} from '@/lib/data'
+import { answerSession, prototypeEnabled, useStanding, useTrustProfile } from '@/lib/data'
 import { useFormat, type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { identityShown } from '@/lib/unfinished'
@@ -148,19 +141,15 @@ export function AnswerPanel({
   group,
   roster,
   viewerId,
-  insights,
 }: {
   session: Session
   group: Group
   roster: Roster
   viewerId: PlayerId
-  /** Computed once by the screen. */
-  insights: GroupInsights
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const viewer = usePlayer(viewerId)
-  const profile = useTrustProfile(group.id, viewer, insights)
+  const profile = useTrustProfile(group.id, viewerId)
   const { standing } = useStanding(group.id, viewerId)
   const place = placeOf(roster, viewerId)
 

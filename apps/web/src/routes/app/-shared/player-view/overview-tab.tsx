@@ -252,7 +252,7 @@ export function OverviewTab({
   const format = useFormat()
   const viewer = useViewer()
   const playerId = player.id
-  const trust = useTrustProfile(groupId, player, insights)
+  const trust = useTrustProfile(groupId, player.id)
   const viewerStanding = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, playerId)
 
@@ -273,7 +273,7 @@ export function OverviewTab({
           </Section>
         ) : null}
 
-        <QuickReviewCard player={player} groupId={groupId} insights={insights} />
+        <QuickReviewCard player={player} groupId={groupId} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {isAdmin && membership ? (
