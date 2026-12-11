@@ -4,7 +4,6 @@ import {
   currentReviews,
   detailValue,
   displayName,
-  gameDayOf,
   groupValue,
   groupsFor,
   overallOf,
@@ -13,11 +12,9 @@ import {
   setGroup,
   simplifyGroup,
   skillScore,
-  type AboutHistory,
   type AttributeGroup,
   type Attributes,
   type GroupId,
-  type LocalDate,
   type Player,
   type PlayerId,
   type Review,
@@ -36,6 +33,7 @@ import { Switch } from '@/components/ui/switch'
 import {
   reviewPlayer,
   useGroupInsights,
+  useReviewOptions,
   useGroups,
   useMemberships,
   useMyReviews,
@@ -49,7 +47,8 @@ import { SearchBox } from '../data-table/search-box'
 import { PlayerAvatar } from '../player-avatar'
 import { ScoreChip } from '../skill/score-chip'
 import { useAboutLabel } from './about-label'
-import { useAboutHistory, useReviewRefusal, type ReviewRefusalOf } from './eligibility'
+import { Bar, Block } from '../screen-skeleton'
+import { useAboutHistory, useReviewRefusal } from './eligibility'
 
 export type ReviewSheetProps = {
   open: boolean
@@ -236,17 +235,17 @@ function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange 
           </span>
         </div>
       ) : null}
-      <PlayerReview
-        key={current.id}
-        groupId={groupId}
-        player={current}
-        about={about}
-        history={history}
-        refusal={refusal}
-        onSent={() => {
-          afterSent(current.id)
-        }}
-      />
+      {/* Its options are asked of the API: the form waits for them, the list around it does not. */}
+      <Suspense key={current.id} fallback={<FormSkeleton />}>
+        <PlayerReview
+          groupId={groupId}
+          player={current}
+          about={about}
+          onSent={() => {
+            afterSent(current.id)
+          }}
+        />
+      </Suspense>
     </div>
   )
 }
@@ -374,91 +373,38 @@ function overallOfDraft(draft: Draft, player: Player): SkillScore | null {
   return overallOf(draft.attributes, player.position) ?? draft.overall
 }
 
-/** Older peladas are rarely what someone means. */
-const recentPeladas = 6
-
-/** Only what the API would accept. */
-function useAboutOptions(
-  groupId: GroupId,
-  player: Player,
-  prefill: ReviewAbout | undefined,
-  anchor: ReviewAbout | undefined,
-  history: AboutHistory,
-  refusal: ReviewRefusalOf,
-): (ReviewAbout | undefined)[] {
-  return useMemo(() => {
-    const options: (ReviewAbout | undefined)[] = []
-    function add(about: ReviewAbout | undefined) {
-      if (options.some((known) => sameAbout(known, about))) return
-      if (refusal(player.id, about) !== null) return
-      options.push(about)
-    }
-    /* The pelada or championship in hand, so its games or days are offered too. */
-    const match =
-      anchor?.kind === 'match'
-        ? history.matches.find((row) => row.id === anchor.matchId)
-        : undefined
-    const sessionId =
-      anchor?.kind === 'session'
-        ? anchor.sessionId
-        : match?.context.kind === 'session'
-          ? match.context.sessionId
-          : undefined
-    const competitionId =
-      anchor?.kind === 'competition' || anchor?.kind === 'day'
-        ? anchor.competitionId
-        : match?.context.kind === 'competition'
-          ? match.context.competitionId
-          : undefined
-
-    add(prefill)
-    add(undefined)
-    const peladas = [...history.sessions]
-      .filter((session) => session.status === 'finished')
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-      .map((session): ReviewAbout => ({ kind: 'session', sessionId: session.id }))
-      .filter((about) => refusal(player.id, about) === null)
-      .slice(0, recentPeladas)
-    for (const about of peladas) add(about)
-    if (sessionId !== undefined) {
-      add({ kind: 'session', sessionId })
-      for (const row of history.matches) {
-        if (row.context.kind === 'session' && row.context.sessionId === sessionId)
-          add({ kind: 'match', matchId: row.id })
-      }
-    }
-    for (const competition of history.competitions) {
-      if (competition.groupId !== groupId) continue
-      add({ kind: 'competition', competitionId: competition.id })
-      if (competition.id !== competitionId) continue
-      const days = new Set<LocalDate>()
-      for (const row of history.matches) {
-        if (row.context.kind !== 'competition' || row.context.competitionId !== competition.id)
-          continue
-        if (row.status !== 'finished') continue
-        const day = gameDayOf(row, competition.timeZone)
-        if (day !== null) days.add(day)
-      }
-      for (const date of [...days].sort().reverse())
-        add({ kind: 'day', competitionId: competition.id, date })
-    }
-    return options
-  }, [anchor, groupId, history, player.id, prefill, refusal])
+/** The form's shape while its options come, the send button where it will be. */
+function FormSkeleton() {
+  return (
+    <div className="flex flex-col gap-5" aria-busy="true">
+      <div className="flex items-center gap-3">
+        <Block className="size-14 rounded-full" />
+        <div className="flex flex-col gap-2">
+          <Bar className="h-5 w-40" />
+          <Bar className="h-4 w-24" />
+        </div>
+      </div>
+      <Bar className="h-5 w-48" />
+      <Block className="h-16" />
+      <Block className="h-24" />
+      <SheetFooter>
+        <Button className="w-full md:ml-auto md:w-auto" disabled>
+          <FormattedMessage id="review.sheet.send" />
+        </Button>
+      </SheetFooter>
+    </div>
+  )
 }
 
 function PlayerReview({
   groupId,
   player,
   about: prefill,
-  history,
-  refusal,
   onSent,
 }: {
   groupId: GroupId
   player: Player
   about: ReviewAbout | undefined
-  history: AboutHistory
-  refusal: ReviewRefusalOf
   onSent: () => void
 }) {
   const intl = useIntl()
@@ -467,7 +413,19 @@ function PlayerReview({
   const mine = useMyReviews(groupId, viewer.playerId)
   const label = useAboutLabel(groupId)
   const [chosen, setChosen] = useState<ReviewAbout | undefined>(prefill)
-  const options = useAboutOptions(groupId, player, prefill, chosen ?? prefill, history, refusal)
+  /*
+   * Only what the API would accept, in the order it offers them; what is in
+   * hand (`anchor`) adds its games or days. A new anchor keeps the last list
+   * on screen while it is asked.
+   */
+  const anchor = chosen ?? prefill
+  const answer = useReviewOptions({
+    groupId,
+    playerId: player.id,
+    ...(prefill === undefined ? {} : { prefill }),
+    ...(anchor === undefined ? {} : { anchor }),
+  })
+  const options = useMemo(() => answer?.options.map((option) => option.about) ?? [], [answer])
   /* What was chosen, if the API still takes it; else the first thing it does. */
   const about = options.some((option) => sameAbout(option, chosen)) ? chosen : options[0]
   const [draft, setDraft] = useState<Draft>(emptyDraft)
@@ -545,12 +503,18 @@ function PlayerReview({
               </Button>
             }
           />
-        ) : (
+        ) : options.length === 1 ? (
           <span className="text-text" data-testid="review-about">
             {label(about)}
           </span>
-        )}
+        ) : null}
       </div>
+      {/* The list said yes on the device's rows, the API says no: its word stands. */}
+      {options.length === 0 && answer?.refusal !== undefined ? (
+        <p className="text-sm text-text-muted" data-testid="review-refusal">
+          <FormattedMessage id={`review.refusal.${answer.refusal}`} />
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-1">
         <Slider
@@ -601,7 +565,7 @@ function PlayerReview({
       <SheetFooter>
         <Button
           className="w-full md:ml-auto md:w-auto"
-          disabled={overall === null}
+          disabled={overall === null || options.length === 0}
           pending={sending}
           onClick={() => {
             void send()

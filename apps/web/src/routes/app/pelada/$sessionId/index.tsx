@@ -112,13 +112,7 @@ function SessionDetail({ session }: { session: Session }) {
    */
   const coming = ahead ? (
     <Card key="coming" className="flex flex-col gap-3" data-testid="session-hero">
-      <AnswerPanel
-        session={session}
-        group={group}
-        roster={roster}
-        viewerId={viewer.playerId}
-        insights={insights}
-      />
+      <AnswerPanel session={session} group={group} roster={roster} viewerId={viewer.playerId} />
       <PresenceButton
         roster={roster}
         players={players}

@@ -1,8 +1,9 @@
 /*
  * What the legal pages (`/privacidade`, `/termos`) share: their chrome and who
- * answers for the app. Named only by the shared legal page, so the area loads
- * with those pages and never in another page's first script. The two
- * `provider` values are placeholders the owner fills in before publishing.
+ * to write to. Named only by the shared legal page, so the area loads with
+ * those pages and never in another page's first script. The contact is the
+ * only way the texts name who answers for the app (the owner, 2026-12-11: no
+ * name or address, so the texts stay true as that changes).
  */
 export const legal = {
   'legal.back': 'Ir para o app',
@@ -10,9 +11,7 @@ export const legal = {
   /** Read after a section's "#" link by a screen reader. */
   'legal.anchor': 'Link para esta seção',
   'legal.toTop': 'Voltar ao topo',
-  'legal.provider.label': 'Responsável',
-  'legal.provider.contactLabel': 'Contato',
-  /* Placeholders: the owner fills these in. Never a real name or address in the code before that. */
-  'legal.provider.name': 'Leonardo Lombardi',
-  'legal.provider.email': '[A PREENCHER: email de contato]',
+  'legal.contact.label': 'Contato',
+  /** The app's own address, never a person's: the one place both pages read it from. */
+  'legal.contact.email': 'fale.jogabonito@gmail.com',
 } as const

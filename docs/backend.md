@@ -529,9 +529,11 @@ and 14), built and answering, used by no screen yet.
 - **Named queries read by subject** where the registry names the subjects a query reads
   (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
   never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
-  answered `304` before any row is read. On the rows engine they are answered as before,
+  answered `304` before any row is read. Both answers name the subjects and heads they were
+  read from in `x-reads` (comma-separated; `*` past 2 KB), so a page asks again only when one
+  of them moves (C22.6); the web's server passes it on like any header. On the rows engine they are answered as before,
   untagged. Each query moves when its own pull request does: `groupMoney` first, then
-  `groupForm`, `groupBonds` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
+  `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review), then `career` and `seriesTable` (a query naming a group the reader left keeps it for their own rows: `unopened`). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
   (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
@@ -594,7 +596,8 @@ nothing and its pages keep polling.
   `me:` subject) and one per day. The day's own is for a player hired from outside
   (`Reader.days`), who may not hear the group's; a day's signal goes to both. A championship no
   group hosts and the directory have none (the poll covers them; a published championship's
-  public channel comes with D2). `channelsOfSubject` in `@repo/domain` decides, read in the
+  public channel comes with D2). A head that is a version alone, `cups:<group>`, is signalled
+  on its group's channel too, so a named answer that counts it is asked again. `channelsOfSubject` in `@repo/domain` decides, read in the
   write while its rows are at hand. A channel's name at the vendor is a digest of it
   (`/signals/g/<40 hex>`): vendor-safe for any id, and it does not show the id.
 - **Published after commit**, from `write` in `store.ts` once the transaction returned: one
@@ -614,6 +617,13 @@ nothing and its pages keep polling.
   `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
   `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
   rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **The poll tells the same** (C22.6): `GET /api/v1/changes?since=` answers, beside the
+  resource names, `moved`: each subject and head whose version moved after `since` up to the
+  `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
+  `heardBy`: the token's own rule). Read from `subject_heads` by version (index
+  `subject_heads_by_version`, its own migration). A first ask and a visitor get none; a cursor
+  ahead of the store, or more than 1,000 moved, answer `everything` instead: the device asks
+  "since" for all it holds. The mock answers the same (`movedSince`).
 - **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may
   subscribe only (`signals/appsync-events.yaml`: OpenID Connect for connecting and subscribing,
   the key for publishing, and an `onSubscribe` handler that allows exactly the channels the
@@ -638,6 +648,15 @@ nothing and its pages keep polling.
   fails: a Lambda authorizer, or Azure Web PubSub (the runner-up). Then `latency`, `expiry` (what
   an open connection does when its token ends: AppSync documents a 24-hour connection and no
   more), and `phone` (`signals/trial-phone.html`, a phone on 4G: the stage's "done when").
+  **Run on 2026-12-11 and passed, then deleted** (figures in `docs/design/data-loading.md`
+  section 7): the stack deploys in `sa-east-1`; our claims reach `onSubscribe` (the named channel
+  allowed, any other and the wildcard refused, a page's token cannot publish, a forged one cannot
+  connect); publish to arrival about 200 ms; a phone on 4G under one second (about 195 ms median,
+  360 ms p95, clock-corrected). Two things for the client (D2): **a token's end does not close
+  an open connection** (checked only at connect and subscribe), so a page reconnects with each
+  new token and a removed member hears a group's versions until then; and a phone's browser
+  drops the socket in the background (1006), so the page reconnects when it returns and asks
+  "since". The bill (whether keep-alives and handler runs count) is read a day later.
 - **Not yet**: the web client (D2: `lib/data/signals.ts` keeps polling every 1.5 s until then),
   publishing from an outbox worker (none exists), the public championship channel, and Expo.
 

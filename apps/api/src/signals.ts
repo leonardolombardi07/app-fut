@@ -4,6 +4,7 @@ import { z } from 'zod'
 type CryptoKey = webcrypto.CryptoKey
 import {
   channelTag,
+  readerChannels,
   type Signal,
   type SignalChannel,
   type SignalsConnection,
@@ -321,11 +322,7 @@ export async function connectionFor(
 ): Promise<SignalsConnection> {
   const chosen = adapter()
   if (chosen === undefined) return { vendor: 'none' }
-  const channels: SignalChannel[] = [
-    ...[...reader.groups].sort().map((id) => ({ kind: 'group' as const, id })),
-    { kind: 'person', id: reader.actor },
-    ...[...reader.days].sort().map((id) => ({ kind: 'day' as const, id })),
-  ]
+  const channels = readerChannels(reader)
   const names = channels.map((channel) => chosen.nameOf(channel))
   const token = await signToken(reader.actor, names, now)
   const expiresAt = new Date(now.getTime() + tokenSeconds * 1000).toISOString()

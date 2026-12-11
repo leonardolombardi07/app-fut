@@ -1,10 +1,9 @@
 import {
   GroupId,
   SeriesId,
-  championshipOf,
+  leagueSeasons,
   nextSeason,
-  type ChampionshipView,
-  type Competition,
+  type LeagueSeason,
   type Series,
 } from '@repo/domain'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -44,15 +43,14 @@ function SeriesScreen() {
   return <SeriesView series={series} />
 }
 
-type Season = { season: number; divisions: { competition: Competition; view: ChampionshipView }[] }
+type Season = LeagueSeason
 
 function useSeasons(series: Series): Season[] {
   const competitions = useCompetitions()
-  const own = useMemo(
-    () => competitions.filter((row) => row.series?.seriesId === series.id),
+  const ids = useMemo(
+    () => competitions.flatMap((row) => (row.series?.seriesId === series.id ? [row.id] : [])),
     [competitions, series.id],
   )
-  const ids = useMemo(() => own.map((row) => row.id), [own])
   const all = useMatches()
   const matches = useMemo(
     () =>
@@ -64,23 +62,10 @@ function useSeasons(series: Series): Season[] {
   )
   const log = useMatchEvents(useMemo(() => matches.map((match) => match.id), [matches]))
   const rulings = useRulingsIn(ids)
-  return useMemo(() => {
-    const events = groupEventsByMatch(log)
-    const seasons = new Map<number, Season['divisions']>()
-    for (const competition of own) {
-      const season = competition.series?.season ?? 1
-      const view = championshipOf(competition, matches, events, rulings)
-      seasons.set(season, [...(seasons.get(season) ?? []), { competition, view }])
-    }
-    return [...seasons]
-      .map(([season, divisions]) => ({
-        season,
-        divisions: divisions.sort(
-          (a, b) => (a.competition.series?.division ?? 0) - (b.competition.series?.division ?? 0),
-        ),
-      }))
-      .sort((a, b) => b.season - a.season)
-  }, [own, matches, log, rulings])
+  return useMemo(
+    () => leagueSeasons(series.id, competitions, matches, groupEventsByMatch(log), rulings),
+    [series.id, competitions, matches, log, rulings],
+  )
 }
 
 /** The next season proposed from the last one's tables, promotion and relegation shown before it starts. */

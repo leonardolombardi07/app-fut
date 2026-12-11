@@ -921,6 +921,8 @@ export type SubjectLog = {
   epoch: string
   seq: () => number
   head: (subject: SubjectKey) => number
+  /** Every subject and head whose version moved after `since`, up to `head`, at its version now: the poll's `moved` before the reader's cut. */
+  movedBetween: (since: number, head: number) => { subject: string; version: number }[]
   /** Record one commit's rows, before and after; answers what each subject's version moved by. */
   record: (written: readonly WrittenRow[], lookup: SubjectLookup) => WroteUncut[]
   changes: (subject: SubjectKey, since: number) => SubjectChange[]
@@ -1049,6 +1051,11 @@ export function createSubjectLog(epoch: string): SubjectLog {
     epoch,
     seq: () => seq,
     head: (subject) => heads.get(subject) ?? 0,
+    movedBetween: (since, head) =>
+      [...heads]
+        .filter(([, version]) => version > since && version <= head)
+        .map(([subject, version]) => ({ subject, version }))
+        .sort((a, b) => a.version - b.version || a.subject.localeCompare(b.subject)),
     record(written, lookup) {
       const { entries, moved, directory: changedDirectory } = subjectWrites(written, lookup)
       if (entries.length === 0 && moved.length === 0 && changedDirectory.length === 0) return []

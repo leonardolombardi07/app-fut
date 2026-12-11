@@ -129,13 +129,20 @@ export const historyDayContent = [
   'polls',
 ] as const satisfies readonly ResourceName[]
 
+/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
+export function countsInHistory(resource: ResourceName, row: unknown): boolean {
+  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
+}
+
 /**
  * `cups:<group>`: a version, not a subject. It rises with every write to the
  * games of the championships a group hosts, so a query that counts them
  * (`groupStats`, `reviewOptions`) tags their state without a subject of its
- * own. Nobody subscribes to it, opens it or is told of it: `subjectOf` does
- * not know it, so a subject read, a signal and `wrote` pass it by. A query
- * that reads it reads the group's `core` too, which decides who may ask.
+ * own. Nobody opens it: `subjectOf` does not know it, so a subject read and
+ * `wrote` pass it by. It is signalled on its group's channel
+ * (`channelsOfSubject`), so an answer that counts it is asked again when it
+ * moves. A query that reads it reads the group's `core` too, which decides
+ * who may ask.
  */
 export function cupsHead(groupId: string): SubjectKey {
   return `cups:${groupId}`
@@ -155,11 +162,6 @@ export const cupGameContent = [
   'matchEvents',
   'rulings',
 ] as const satisfies readonly ResourceName[]
-
-/** Whether a row of a finished day is one the history counts (`historyDayContent`). */
-export function countsInHistory(resource: ResourceName, row: unknown): boolean {
-  return resource !== 'polls' || (row as Pick<Row<'polls'>, 'status'>).status === 'closed'
-}
 
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
