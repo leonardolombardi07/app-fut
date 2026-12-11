@@ -6,6 +6,7 @@ import { useSession, useStanding, useViewer } from '@/lib/data'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionSquad } from '../-shared/use-session-day'
 import { useKeeperCalls } from '../-shared/use-keeper-calls'
+import { useSessionAccess } from '../-shared/use-session-access'
 import { Hiring } from './-index/hiring'
 import { KeeperView } from './-index/keeper-view'
 import { OutsideKeeper } from './-index/outside-keeper'
@@ -19,8 +20,19 @@ export const Route = createFileRoute('/app/pelada/$sessionId/goleiro/')({
 function KeeperScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
-  /* A keeper hired from outside the group does not read its peladas: their job is read by query. */
+  /* A keeper hired from outside the group reads no pelada of it unless the group opens theirs. */
   if (!session) return <OutsideKeeper sessionId={sessionId} />
+  return <KeeperFor session={session} />
+}
+
+/*
+ * The group's calls are its own: a keeper from outside reads their job by query
+ * even on a day opened to them, then inside the day's tabs.
+ */
+function KeeperFor({ session }: { session: Session }) {
+  const access = useSessionAccess(session)
+  if (access === 'hired') return <OutsideKeeper sessionId={session.id} />
+  if (access === 'keeper') return <OutsideKeeper sessionId={session.id} session={session} />
   return <KeeperPage session={session} />
 }
 

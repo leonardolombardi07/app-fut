@@ -1,11 +1,12 @@
-import { inviteState, type Group, type InviteRequirement } from '@repo/domain'
+import { inviteState, keeperViewOf, type Group, type InviteRequirement } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { createInvite, prototypeEnabled, useInvites, useNow } from '@/lib/data'
+import { Switch } from '@/components/ui/switch'
+import { createInvite, prototypeEnabled, setKeeperView, useInvites, useNow } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { EntryPolicyEditor } from './entry-policy'
 import { OverridesLog } from './overrides-log'
@@ -56,6 +57,23 @@ export function AccessTab({ group, can }: { group: Group; can: Can }) {
             </p>
           </Card>
         )}
+      </Section>
+
+      <Section
+        title={intl.formatMessage({ id: 'settings.keeperView.title' })}
+        help={intl.formatMessage({ id: 'settings.keeperView.description' })}
+      >
+        <Card data-testid="keeper-view">
+          <Switch
+            label={intl.formatMessage({ id: 'settings.keeperView.day' })}
+            description={intl.formatMessage({ id: 'settings.keeperView.day.hint' })}
+            checked={keeperViewOf(group) === 'day'}
+            disabled={!can('policy.edit')}
+            onCheckedChange={(checked) => {
+              void setKeeperView({ groupId: group.id, keeperView: checked ? 'day' : 'job' })
+            }}
+          />
+        </Card>
       </Section>
 
       {can('policy.edit') ? (

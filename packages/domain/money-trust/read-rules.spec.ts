@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   Group,
   Instant,
+  OpenCall,
   Person,
   Player,
+  Session,
   groupAsRead,
+  hiredKeeperDays,
   personAsRead,
   playerAsRead,
   readerFrom,
   seesRow,
+  sessionAsRead,
   type MemberFact,
   type Reader,
   type RowFacts,
@@ -231,13 +235,15 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
 
   it('reads a card picture only: the shown photo, not the others', () => {
     const named = { named: () => new Set(['bruno']), shownPhotoOf: () => 'photo-bruno' }
-    expect(seesRow(as.edu, 'photos', { id: 'photo-bruno', playerId: 'bruno' }, facts('p:bruno', named))).toBe(
-      true,
-    )
-    expect(seesRow(as.edu, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno', named))).toBe(
-      false,
-    )
-    expect(seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno'))).toBe(true)
+    expect(
+      seesRow(as.edu, 'photos', { id: 'photo-bruno', playerId: 'bruno' }, facts('p:bruno', named)),
+    ).toBe(true)
+    expect(
+      seesRow(as.edu, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno', named)),
+    ).toBe(false)
+    expect(
+      seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno')),
+    ).toBe(true)
   })
 })
 
@@ -276,5 +282,127 @@ describe('minors, through isMinorOn', () => {
     })
     expect(personAsRead(as.ana, teen, today).contact).toEqual(teen.contact)
     expect(personAsRead(as.ana, teen, today).adultFrom).toBeUndefined()
+  })
+})
+
+describe('a keeper hired from outside: the day the group opens to them (KeeperView)', () => {
+  const day = 's-quinta-1'
+  const otherDay = 's-quinta-2'
+  function keeperCall(
+    status: 'accepted' | 'pending',
+    role: 'goalkeeper' | 'outfield' = 'goalkeeper',
+  ): OpenCall {
+    return OpenCall.parse({
+      id: `call-${role}-${status}`,
+      groupId: quinta,
+      policy: { kind: 'open' },
+      status: 'filled',
+      openedAt: today,
+      spots: 1,
+      kind: 'session',
+      sessionId: day,
+      role,
+      pays: 5000,
+      applications: [{ playerId: 'carlos', status, at: today }],
+    })
+  }
+  const carlosSelves = new Set(['carlos', 'carlos~quinta'])
+  const opened = [{ id: quinta, keeperView: 'day' as const }]
+  const carlosOpened = readerFrom({
+    actor: 'carlos',
+    selves: carlosSelves,
+    members,
+    links,
+    days: hiredKeeperDays({
+      selves: carlosSelves,
+      calls: [keeperCall('accepted')],
+      groups: opened,
+    }),
+  })
+  function dayRow(session: string): RowFacts {
+    return facts(`g:${quinta}`, { session })
+  }
+
+  it('opens nothing by default, nor for a hire not yet accepted, nor for a player hired', () => {
+    const accepted = [keeperCall('accepted')]
+    expect(
+      hiredKeeperDays({ selves: carlosSelves, calls: accepted, groups: [{ id: quinta }] }),
+    ).toEqual(new Set())
+    expect(
+      hiredKeeperDays({
+        selves: carlosSelves,
+        calls: accepted,
+        groups: [{ id: quinta, keeperView: 'job' }],
+      }),
+    ).toEqual(new Set())
+    expect(
+      hiredKeeperDays({ selves: carlosSelves, calls: [keeperCall('pending')], groups: opened }),
+    ).toEqual(new Set())
+    expect(
+      hiredKeeperDays({
+        selves: carlosSelves,
+        calls: [keeperCall('accepted', 'outfield')],
+        groups: opened,
+      }),
+    ).toEqual(new Set())
+    /* Someone else's hire opens nothing to Bruno. */
+    expect(
+      hiredKeeperDays({ selves: new Set(['bruno']), calls: accepted, groups: opened }),
+    ).toEqual(new Set())
+    expect(seesRow(as.carlos, 'sessions', { id: day, groupId: quinta }, dayRow(day))).toBe(false)
+  })
+
+  it('opens that day own rows when the group opens them: the day, its matches, teams and answers', () => {
+    expect(
+      hiredKeeperDays({ selves: carlosSelves, calls: [keeperCall('accepted')], groups: opened }),
+    ).toEqual(new Set([day]))
+    for (const resource of [
+      'sessions',
+      'matches',
+      'matchEvents',
+      'teams',
+      'attendances',
+      'nextMatches',
+      'tallies',
+    ]) {
+      expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(day))).toBe(true)
+      expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(otherDay))).toBe(false)
+    }
+  })
+
+  it('never opens the group money, assessments, drafts, polls or media, even on that day', () => {
+    for (const resource of [
+      'ledger',
+      'attachments',
+      'ties',
+      'teamDrafts',
+      'attributeChanges',
+      'reviews',
+      'polls',
+      'media',
+      'memberships',
+      'openCalls',
+    ]) {
+      expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(day))).toBe(false)
+    }
+    /* The group's other days, and the group itself beyond its face. */
+    expect(seesRow(carlosOpened, 'sessions', { id: otherDay }, dayRow(otherDay))).toBe(false)
+    expect(carlosOpened.groups.has(quinta)).toBe(false)
+  })
+
+  it('shows the day without the court cost, the group money; whole to its members', () => {
+    const session = Session.parse({
+      id: day,
+      groupId: quinta,
+      venueId: 'v',
+      startsAt: today,
+      playersPerTeam: 5,
+      matchMinutes: 10,
+      courtCost: 30000,
+      status: 'scheduled',
+    })
+    expect(sessionAsRead(carlosOpened, session).courtCost).toBe(0)
+    expect(sessionAsRead(carlosOpened, session).startsAt).toBe(session.startsAt)
+    expect(sessionAsRead(as.bruno, session)).toEqual(session)
   })
 })

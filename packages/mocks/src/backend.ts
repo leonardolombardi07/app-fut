@@ -2489,6 +2489,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('groups', { ...group, entryPolicy: input.policy })
   },
 
+  setKeeperView(ctx, input) {
+    allow(ctx, input.groupId, 'policy.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    ctx.db.put('groups', { ...group, keeperView: input.keeperView })
+  },
+
   setAttributes(ctx, input) {
     const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
     const actor = allow(ctx, membership.groupId, 'ratings.edit')
