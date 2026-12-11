@@ -474,7 +474,8 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | Query | Subjects read (their versions make the `ETag`) |
 |---|---|
 | `groupForm` (done) | the history and the games, tallies and presence of its finished days, the core |
-| `groupStats`, `career` | the history, and each championship whose games fall in the input |
+| `groupStats` | the history, and each championship whose games fall in the input |
+| `career` (done) | for each group of the reader: the core, the history and its finished days, the `cups:<group>` head; a group they left by read rule 2 (`unopened: 'own'`) |
 | `groupBonds` (done) | the history and the games and presence of its finished days, the core (ties, vouches, invitations) |
 | `groupFacts` (done) | the core, the history and the presence, games, tallies and closed polls of its finished days, the cups head (the group's championships, their games and rulings) |
 | `groupMoney` (done) | the history, the core (the names) |
@@ -482,14 +483,18 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | `reviewOptions` (done) | the history and its finished days, the core, and the games of the group's championships (`cups:<group>`) |
 | `trustProfile` (done) | the history and its finished days, the core (vouches) |
 | `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
-| `seriesTable` | the core, and each championship of the league |
-| `addressFree`, `networkCards` | no `ETag`: never remembered |
+| `seriesTable` (done) | the core and the `cups:<group>` head |
+| `addressFree` (done), `networkCards` | no `ETag`: never remembered |
 
 The screens read them (C22.5): the reviews tab, the quick review card and the review sheet's form ask `playerReviews` and `reviewOptions`; the answer panel, Descobrir and the profile ask `trustProfile`. "May I review this row" on lists stays on the device, by the same domain rule, since one query per row is not acceptable. The peladas and championships lists and the home's day and championship cards read `groupFacts` a page of 20 days at a time (`useGroupFactsPages`), one question for all three; the peladas list asks for older pages as it scrolls, and reads every page before a search, a place, "mine" or another order. Days finished since the pages were asked, and the days still open, are counted on the device; the order on the home stays the device's (`recent.ts`).
 
 A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. (Done.) A write to a championship a group hosts, to one of its games, to a game's events or to a ruling on it moves it, a championship no group hosts moves none; it is a version and not a subject: nobody opens it, subscribes to it or is told of it, so it has no log of its own, and a query that reads it reads the group's `core` too, which decides who may ask. Its rows are the group's championships, their games, the games' events and the rulings (`cupGames`, one statement), read only by a query that names the head.
 
 A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
+
+A finished day's closed polls count in the history (`historyDayContent`, `countsInHistory`): a crown is a career's and the statistics'. A poll still open stays its day's alone, so votes after the game move no history.
+
+A query that reads a reader's groups may name a subject the reader cannot open: a group they left. `unopened` in the registry says what then happens: `own` keeps the subject in the `ETag` and in the rows read, so the answer can hold the reader's own past there (read rule 2); `skip` leaves it out. Without it the answer is refused, never answered short.
 
 The reader's rules below are this plan's reading of architecture.md section 10; each is held against `scope.ts` by its contract test (decision 20), and where the two differ, section 10 wins.
 
@@ -504,10 +509,10 @@ The reader's rules below are this plan's reading of architecture.md section 10; 
 | `reviewOptions` (done) | `groupId`, `playerId`, the sheet's `prefill` and `anchor` (what it was opened about, what is in hand) | The refusal of an overall impression if any (`self`, `neverPlayedTogether`, ...), and every link a send would accept in the sheet's order: the recent finished peladas both were at, the games of the pelada in hand, the championships and the days of the one in hand | `reviewOptionsOf` (the sheet's options, moved into `@repo/domain` `review-options.ts`, over `reviewRefusal`) | The reader's own |
 | `trustProfile` (done) | `groupId`, `playerIds` (up to 40) | Per player the group holds (others left out), over its finished days: `phone`, `identity`, `vouched`, `games`, `reliability`, `hasDebt`; and `sessionIds`, the days counted, so the device adds the games of the others (as `groupForm`) | `groupTrustOf` (over `trustProfileOf`) | Any member; `hasDebt` only where the caixa shows the reader that balance |
 | `networkCards` (exists) | `playerIds` | As today | `networkCardOf` | As today |
-| `career` | `playerId` (default: the reader), the same period fields as `groupStats`, an optional `groupId` | What `useCareer` returns today: the person's days and championships played, their numbers, per group and in all | The projection in `use-career.ts`, moved into `@repo/domain` | The reader's own, whole; another person's: only what happened in groups both are in |
-| `addressFree` | `address`, the `owner` id it may already belong to | `free`: yes or no | A lookup on the `slug` columns | Signed in |
+| `career` | `playerId` (default: the reader), `from` and `to` as local days with a `zone`, an optional `groupId` | Per group the person played in: days, whether they are out of it now, joined and left; the years they played; `numbers` (the record over the cut); the peladas and championships of the cut, as `careerOutside` serves them | `careerOutsideInput` and `groupStats` over the person's rows (`servedCareer` in `@repo/mocks`) | The reader's own, whole, a group they left included; another person's: only groups both are in now; a stranger's answer is a nobody's |
+| `addressFree` | `address`, the `owner` id it may already belong to | `free`, and when not, `problem`: `shape`, `reserved`, `idShaped` or `taken` | `slugProblem` over `slugsInUseOf`, the rule `setSessionAddress` and `setCompetitionAddress` refuse by | Signed in |
 | `myGroups` | none | Per group of the reader: `groupId`, name and face, role, `open` (every session still to play or being played: id, start, status), `myBalance`. The device picks the next one by its clock (a day stays next a while after kick-off), so the answer never goes stale while nothing moves | Memberships, groups, the next scheduled or live session | The reader's own |
-| `seriesTable` | `seriesId` | The league's seasons, each with its table and champion | The table functions the `ligas/$seriesId` screen calls today | Any member of the league's group |
+| `seriesTable` | `seriesId`, `groupId` | The league's seasons, newest first, each division with its status, champion and final ranking; the next season's divisions with who goes up and down | `leagueSeasons` (moved into `@repo/domain` `series.ts`, which the screen calls), `finalRanking`, `nextSeason` | Any member of the league's group |
 
 - **The peer part of a rating counts only from three reviewers, for everyone** (`minReviewersShown`), organizers included. Today `computeRating` counts it from the first review; served that way, anyone who knows a player's overall and results could work a lone review's score back out of the rating, and serving it to organizers only would give one player two ratings. `RatingInput.peerScores` becomes `peer: { mean, count } | null`; the weight still comes from the count and the value from the trimmed mean, so from three reviewers on the rating is the number it is today. Production has no reviews yet, so no rating moves.
 - **Four projections move into `@repo/domain`** before their query can exist: the home's facts (`use-session-facts.ts`, `use-competition-facts.ts`, `recent.ts`), the career (`use-career.ts`), the review sheet's options and the league's seasons. They are pure already; the move is the first pull request of the queries' part of stage B.
