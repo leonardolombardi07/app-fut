@@ -453,7 +453,7 @@ export function useBoards(
       (row) =>
         intl.formatMessage(
           { id: 'stats.highlight.always.detail' },
-          { unit: sampleUnit, days: row.days, total: days },
+          { days: row.days, total: days },
         ),
       { least: Math.max(2, days), rule: rule('stats.rule.always') },
     )
