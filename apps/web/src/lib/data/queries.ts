@@ -20,7 +20,7 @@ import {
   type SessionId,
   type VenueId,
 } from '@repo/domain'
-import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, inArray, or, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 import { useReady } from './ready'
@@ -155,6 +155,20 @@ function useSamePerson(playerId: PlayerId): PlayerId[] {
     ],
     [playerId, personId, linked],
   )
+}
+
+/**
+ * Every Player a person is: one per group they are in (P2), and the Player
+ * under their own id where one exists, which nothing promises.
+ */
+export function usePersonPlayers(personId: PersonId) {
+  useReady('players')
+  const ownId = PlayerId.parse(personId)
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().players })
+      .where(({ row }) => or(eq(row.personId, personId), eq(row.id, ownId))),
+  ).data
 }
 
 /** Every membership of one person, across groups: through each of their Players. */

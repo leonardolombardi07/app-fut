@@ -267,8 +267,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const query = new URLSearchParams({ subject: subjectKey('history', groupId) })
       if (before !== undefined) query.set('before', before)
       for (const [key, value] of Object.entries(filter)) query.set(key, value)
+      /* Read as the reader: the cut is theirs, and the prototype knows them only by this header. */
+      const actor = options.actor()
       const response = await send(`${apiPaths.resource(resource)}?${query.toString()}`, {
         method: 'GET',
+        ...(actor === undefined ? {} : { headers: { [actorHeader]: actor } }),
       })
       if (!response.ok) throw await failure(response)
       const body = z
