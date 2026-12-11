@@ -104,7 +104,7 @@ describe('opening a subject', () => {
   })
 
   it('opens a day to an outsider who plays it, with no money of the group: the court cost reads as none', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.db.put(
       'attendances',
       Attendance.parse({
