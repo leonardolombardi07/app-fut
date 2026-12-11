@@ -538,10 +538,14 @@ and 14), built and answering, used by no screen yet.
 - **A write adds no round trip after the head.** The change row, the heads and the log go in
   one statement, so what holds every other write of the store is as long as before stage B.
 - **A page of history can be narrowed** (C22.5) by `player=`, `session=`, `competition=`,
-  `match=` or `reviewer=`, each an id, each only on the resources that take it
-  (`historyFilterPaths` in `@repo/domain` `subjects.ts`: a ledger entry is a player's when it is
-  their fee, their payment or their share; a reversal goes with the entry it takes back). Several
-  filters must all match. A filter the resource does not take, or one given twice, is refused
+  `match=`, `reviewer=`, `pool=` or `category=` (an expense's), each only on the resources that take it
+  (`historyFilterPaths` in `@repo/domain` `subjects.ts`), and the ledger also by a day range,
+  `from=` and `to=` (calendar days, inclusive) read in `zone=` (São Paulo when absent). The ledger
+  is cut as the caixa cuts it: an entry is a player's when it is their fee, their payment or their
+  share; a payment that settles a fee counts in the fee's pelada or championship; a rateio holds
+  its spending and payments, never a fee; an expense counts on its own date, anything else on the
+  day it was recorded; a reversal goes with the entry it takes back. Several filters must all
+  match. A filter the resource does not take, or one given twice, is refused
   `400`: a screen never gets a page that only looks filtered. The cut is the same as unfiltered:
   a filter narrows what the reader may see, never widens it. The web app reads pages through
   `useHistoryPages` (`@/lib/data`), asked again when its resource is told changed. The change

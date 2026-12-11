@@ -17,7 +17,7 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
 } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { use, useEffect, useMemo } from 'react'
 import { useViewer } from './persona'
 import { type HistoryPage } from '@repo/api-client'
 
@@ -66,6 +66,15 @@ const answeredFrom = {
   invite: ['invites', 'groups', 'sessions', 'attendances', 'players', 'people'],
   keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'people'],
   myCalls: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'groups', 'people'],
+  /*
+   * Not the games, tallies or presence: tonight's change on every tap of the
+   * board, and the device counts the days the answer has not
+   * (`useGroupForm`). A day joins the answer when it is finished, a change to
+   * `sessions`; a correction to an old day arrives within the half minute.
+   */
+  groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  /* Each group's face, the reader's role and open days, and their balance there. */
+  myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -148,6 +157,49 @@ export function useNamedQueries<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
+}
+
+/** The first answer of each key, settled either way: what a read that must not throw waits for. */
+const firstAnswers = new Map<string, Promise<void>>()
+
+/**
+ * An answer the shell stands on, which must never take the page down: it
+ * waits for the first answer as a list read waits for its rows, then keeps
+ * the last answer while it asks again. When there is none (the first ask
+ * failed), it is `undefined`, and the caller draws what it can without it
+ * while the question is asked again.
+ */
+export function useNamedQueryKept<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name>,
+): QueryResult<Name> | undefined {
+  const viewer = useViewer().playerId
+  const queryKey = keyOf(name, viewer, input)
+  const query = useQuery(
+    {
+      queryKey,
+      queryFn: () => ask(name, input),
+      placeholderData: keepPreviousData,
+      /* With nothing to show, ask again now and then rather than only on focus. */
+      refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
+    },
+    namedQueryClient,
+  )
+  if (query.data === undefined && query.isPending) {
+    const id = JSON.stringify(queryKey)
+    let first = firstAnswers.get(id)
+    if (first === undefined) {
+      first = namedQueryClient
+        .query({ queryKey, queryFn: () => ask(name, input) })
+        .then(
+          () => undefined,
+          () => undefined,
+        )
+      firstAnswers.set(id, first)
+    }
+    use(first)
+  }
+  return query.data
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */
