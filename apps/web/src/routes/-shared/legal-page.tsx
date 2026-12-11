@@ -174,20 +174,20 @@ function ToApp({ testId, className }: { testId: string; className?: string }) {
 
 export function LegalPage({
   testId,
-  kicker,
-  title,
-  updated,
-  summaryTitle,
+  kickerId,
+  titleId,
+  updatedId,
+  summaryTitleId,
   summary,
   parts,
 }: {
   /** Prefixes every test id of the page: `privacy`, `terms`. */
   testId: string
-  kicker: MessageKey
-  title: MessageKey
+  kickerId: MessageKey
+  titleId: MessageKey
   /** The day of the last change, shown under the title. */
-  updated: MessageKey
-  summaryTitle: MessageKey
+  updatedId: MessageKey
+  summaryTitleId: MessageKey
   summary: MessageKey[]
   parts: LegalPart[]
 }) {
@@ -204,13 +204,13 @@ export function LegalPage({
         >
           <header className="flex flex-col gap-3">
             <p className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-              <FormattedMessage id={kicker} />
+              <FormattedMessage id={kickerId} />
             </p>
             <h1 className="font-display text-5xl leading-none uppercase md:text-6xl">
-              <FormattedMessage id={title} />
+              <FormattedMessage id={titleId} />
             </h1>
             <p className="text-sm text-text-muted" data-testid={`${testId}-updated`}>
-              <FormattedMessage id={updated} />
+              <FormattedMessage id={updatedId} />
             </p>
           </header>
           <section
@@ -218,7 +218,7 @@ export function LegalPage({
             className="flex flex-col gap-3 rounded-2xl bg-surface-muted p-5 md:p-6"
           >
             <h2 id="resumo-titulo" className="text-lg font-semibold">
-              <FormattedMessage id={summaryTitle} />
+              <FormattedMessage id={summaryTitleId} />
             </h2>
             <ul className={listClass}>
               {summary.map((id) => (

@@ -167,10 +167,10 @@ export function Policy() {
   return (
     <LegalPage
       testId="privacy"
-      kicker="privacy.kicker"
-      title="privacy.title"
-      updated="privacy.updated"
-      summaryTitle="privacy.summary.title"
+      kickerId="privacy.kicker"
+      titleId="privacy.title"
+      updatedId="privacy.updated"
+      summaryTitleId="privacy.summary.title"
       summary={summary}
       parts={parts}
     />

@@ -152,10 +152,10 @@ export function Terms() {
   return (
     <LegalPage
       testId="terms"
-      kicker="terms.kicker"
-      title="terms.title"
-      updated="terms.updated"
-      summaryTitle="terms.summary.title"
+      kickerId="terms.kicker"
+      titleId="terms.title"
+      updatedId="terms.updated"
+      summaryTitleId="terms.summary.title"
       summary={summary}
       parts={parts}
     />
