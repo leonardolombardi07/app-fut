@@ -43,6 +43,7 @@ import { PitchHeading } from './pitch-heading'
 import { QuickCompare } from './quick-compare'
 import { TeamShape } from './team-shape'
 import { WaitingDock, WaitingDockItem } from './waiting-dock'
+import { setWaitingLayout, useWaitingLayout } from './waiting-layout'
 import { useTeamName } from '@/lib/team-label'
 import { PositionAbbreviation, RoleAbbreviation } from '../position-abbreviation'
 
@@ -270,6 +271,7 @@ export function LineupEditor<Team extends TeamSheet>({
   }
 
   const docked = dock && !focused
+  const waitingRow = useWaitingLayout() === 'row'
 
   /* The box each team's spots are measured in. */
   const areas = useRef(new Map<TeamId, HTMLElement>())
@@ -557,9 +559,13 @@ export function LineupEditor<Team extends TeamSheet>({
         }
         add={addTo(null, 'add-player-waiting')}
         onParticipants={onParticipants}
+        row={waitingRow}
+        onLayout={() => {
+          setWaitingLayout(waitingRow ? 'column' : 'row')
+        }}
       >
         {waiting.map((playerId) => (
-          <WaitingDockItem key={playerId}>
+          <WaitingDockItem key={playerId} row={waitingRow}>
             {marker({ playerId, teamId: null }, undefined)}
           </WaitingDockItem>
         ))}
@@ -678,7 +684,7 @@ export function LineupEditor<Team extends TeamSheet>({
         className={cn(
           'flex flex-col gap-3',
           beside && '@4xl:flex-row @4xl:items-start',
-          docked && '@4xl/lineup:flex-row @4xl/lineup:items-start',
+          docked && !waitingRow && '@4xl/lineup:flex-row @4xl/lineup:items-start',
           contentClass,
         )}
       >
@@ -692,7 +698,10 @@ export function LineupEditor<Team extends TeamSheet>({
                 ? '@xl:grid-cols-3'
                 : shown.length === 2
                   ? '@xl:grid-cols-2'
-                  : '@xl:grid-cols-2 @5xl:grid-cols-3',
+                  : /* With the people waiting in a row above, three fit across a desktop. */
+                    docked && waitingRow
+                    ? '@xl:grid-cols-2 @4xl:grid-cols-3'
+                    : '@xl:grid-cols-2 @5xl:grid-cols-3',
             )}
           >
             {shown.map((team) => {

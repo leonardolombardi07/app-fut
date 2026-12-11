@@ -11,7 +11,7 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Check, Ellipsis, Goal, Shuffle, SquareKanban, UserPlus, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -45,6 +45,7 @@ import { type WaitingOrder } from '../team-board/waiting-menu'
 import { type Squad } from '../use-squad'
 import { ViewMenu, type ViewOption } from '../view-menu'
 import { FilterPanel } from './filter-panel'
+import { BoardSearchButton, BoardSearchField, useBoardSearch } from './board-search'
 import { CardDisplayPanel } from './card-display-panel'
 import { GenerateSheet } from './generate-sheet'
 import { PitchActions } from './pitch-actions'
@@ -151,8 +152,11 @@ export function BoardEditor({
   const [waitingOrder, setWaitingOrder] = useState<WaitingOrder>('confirmed')
   const zoom = useBoardZoom()
   const sessionId = sessionOf(place)
-  /* A sketch's teams have no page. */
-  const pages = sketch ? undefined : place
+  /*
+   * A sketch's teams have no page, and neither has a suggestion's: its teams
+   * are not stored until used, so a link to one led to "not found".
+   */
+  const pages = sketch || unsaved ? undefined : place
 
   const gone = useMemo(
     () =>
@@ -165,6 +169,9 @@ export function BoardEditor({
         : new Set<PlayerId>(),
     [checksGone, teams, squad.byId],
   )
+
+  const onTipEdit = editable ? (edit: Edit) => void commit(edit) : undefined
+  const tipsBoard = { teams, squad, bonds, ties: ties.view, onEdit: onTipEdit }
 
   /* Each team's own, for the bulb in its column's head. */
   const tipsByTeam = useMemo(
@@ -188,6 +195,18 @@ export function BoardEditor({
     return { shown, total: everyone.size }
   }, [teams, squad.poolIds, hiddenTeams, matches])
   const filtering = activeCount(filter) > 0
+  const search = useBoardSearch(filter.query)
+  const area = useRef<HTMLDivElement>(null)
+  /* Who the name typed finds first, in board order: the teams in sight, then who waits. */
+  const firstFound = useMemo(() => {
+    if (matches === undefined || filter.query.trim() === '') return undefined
+    const inTeams = teams
+      .filter((team) => !hiddenTeams.has(team.id))
+      .flatMap((team) => squadOf(team.lineup))
+    const placed = new Set(teams.flatMap((team) => squadOf(team.lineup)))
+    const waiting = squad.poolIds.filter((id) => !placed.has(id))
+    return [...inTeams, ...waiting].find(matches)
+  }, [matches, filter.query, teams, hiddenTeams, squad.poolIds])
   const using = editable && unsaved && next === undefined
   /* A phone's row has no room for the suggestions and the filter beside the pitch's lens or "Usar". */
   const roomy = view === 'board' && !using
@@ -248,7 +267,11 @@ export function BoardEditor({
   const onDuplicate = editable && room ? duplicate : undefined
 
   return (
-    <div className={cn('flex flex-col gap-3', fill && 'md:flex-1')} data-testid="team-editor">
+    <div
+      ref={area}
+      className={cn('flex flex-col gap-3', fill && 'md:flex-1')}
+      data-testid="team-editor"
+    >
       {above}
       {suggesting && setup ? (
         <div className="flex flex-col gap-2">
@@ -347,13 +370,7 @@ export function BoardEditor({
           </div>
           {/* Only a class moves them, so a sheet opened from one stays open. */}
           <div className={cn('contents', !roomy && !toolsOpen && 'max-md:hidden')}>
-            <SuggestionsPanel
-              teams={teams}
-              squad={squad}
-              bonds={bonds}
-              ties={ties.view}
-              onEdit={editable ? (edit) => void commit(edit) : undefined}
-            />
+            <SuggestionsPanel {...tipsBoard} />
             <FilterPanel
               filter={filter}
               onChange={setFilter}
@@ -363,6 +380,7 @@ export function BoardEditor({
             />
           </div>
           <div className={cn('contents', toolsOpen && 'max-md:hidden')}>
+            <BoardSearchButton search={search} />
             {editable && generates ? (
               <>
                 <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
@@ -428,6 +446,16 @@ export function BoardEditor({
         </div>
       </div>
 
+      <BoardSearchField
+        search={search}
+        query={filter.query}
+        onQueryChange={(query) => {
+          setFilter({ ...filter, query })
+        }}
+        first={firstFound}
+        within={area}
+      />
+
       {editable && gone.size > 0 ? (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-warning p-2">
           <p className="text-sm">
@@ -455,6 +483,7 @@ export function BoardEditor({
         <TeamBoard
           groupId={groupId}
           place={pages}
+          shares={place.kind === 'session'}
           teams={teams}
           fill={fill}
           squad={squad}
@@ -473,13 +502,7 @@ export function BoardEditor({
           adding={editable ? adding : undefined}
           status={status}
           teamTips={(team) => (
-            <TeamTips
-              team={team}
-              tips={tipsByTeam.get(team.id) ?? []}
-              teams={teams}
-              squad={squad}
-              onEdit={editable ? (edit) => void commit(edit) : undefined}
-            />
+            <TeamTips team={team} tips={tipsByTeam.get(team.id) ?? []} board={tipsBoard} />
           )}
         />
       ) : (

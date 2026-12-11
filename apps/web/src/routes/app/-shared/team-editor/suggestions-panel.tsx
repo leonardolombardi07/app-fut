@@ -8,7 +8,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,10 +16,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
-import { useOpenSide } from '../player-peek'
-import { SideView } from '../side-view'
 import { BalanceTable, TeamAverages } from '../team-board/balance-table'
-import { painted, type Edit } from '../team-board/team-actions'
+import { moved, painted, type Edit } from '../team-board/team-actions'
 import { nameOf, type Squad } from '../use-squad'
 import {
   groupOf,
@@ -29,7 +27,7 @@ import {
   type Suggestion,
   type SuggestionGroup,
 } from './suggestions'
-import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
+import { ToolbarButton, ToolbarSide } from './toolbar-panel'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
@@ -49,11 +47,12 @@ const balanceLabels: Record<Severity, MessageKey> = {
 
 const groups: readonly { group: SuggestionGroup; heading: MessageKey; none: MessageKey }[] = [
   { group: 'affinity', heading: 'teams.tips.affinity', none: 'teams.tips.affinity.none' },
+  { group: 'positions', heading: 'teams.tips.positions', none: 'teams.tips.positions.none' },
   { group: 'colours', heading: 'teams.tips.colours', none: 'teams.tips.colours.none' },
   { group: 'teams', heading: 'teams.tips.teams', none: 'teams.tips.teams.none' },
 ]
 
-type Tips = {
+export type Tips = {
   teams: BoardTeam[]
   squad: Squad
   bonds: Bonds
@@ -62,109 +61,51 @@ type Tips = {
   onEdit: ((edit: Edit) => void) | undefined
 }
 
-/*
- * The panel is drawn by the shell and keeps what it was opened with: the
- * board's teams reach it through this store, so an edit made from it starts
- * from the teams on screen, never a stale copy.
- */
-type TipsStore = {
-  get: () => Tips
-  set: (tips: Tips) => void
-  subscribe: (listener: () => void) => () => void
-}
-
-function tipsStore(first: Tips): TipsStore {
-  let current = first
-  const listeners = new Set<() => void>()
-  return {
-    get() {
-      return current
-    },
-    set(tips) {
-      current = tips
-      for (const listener of listeners) listener()
-    },
-    subscribe(listener) {
-      listeners.add(listener)
-      return function unsubscribe() {
-        listeners.delete(listener)
-      }
-    },
-  }
-}
-
 /** It opens beside the board, so the board stays in reach while the tables change. */
 export function SuggestionsPanel({ teams, squad, bonds, ties, onEdit }: Tips) {
   const intl = useIntl()
-  const openSide = useOpenSide()
-  const tips = useMemo(
-    () => ({ teams, squad, bonds, ties, onEdit }),
-    [teams, squad, bonds, ties, onEdit],
-  )
-  const [store] = useState(() => tipsStore(tips))
-  useEffect(() => {
-    store.set(tips)
-  }, [store, tips])
   const list = useMemo(
     () => suggestionsFor({ teams, squad, bonds, ties }),
     [teams, squad, bonds, ties],
   )
-  if (teams.length === 0) return null
+  const label = intl.formatMessage({ id: 'teams.tips' })
   const count = list.filter(needsLook).length
   const worst = list[0]?.severity ?? 'ok'
-  const label = intl.formatMessage({ id: 'teams.tips' })
-  const button = (
-    <ToolbarButton
-      label={label}
-      testId="teams-tips-open"
-      icon={<Lightbulb aria-hidden="true" className="size-5" />}
-      count={count}
-      countText={intl.formatMessage({ id: 'teams.tips.count' }, { count })}
-      tone={worst === 'danger' ? 'danger' : 'warning'}
-      mark={
-        worst === 'ok' ? (
-          <CircleCheck
-            aria-hidden="true"
-            className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-surface text-positive"
-          />
-        ) : undefined
-      }
-      {...(openSide === undefined
-        ? {}
-        : {
-            onClick() {
-              openSide('board-tips', (close) => <TipsSide store={store} onClose={close} />)
-            },
-          })}
-    />
-  )
-  /* Outside the signed-in shell there is no column to open: a panel at the button. */
-  if (openSide === undefined) {
-    return (
-      <ToolbarPanel title={label} testId="teams-tips" trigger={button}>
-        <TipsBody {...tips} />
-      </ToolbarPanel>
-    )
-  }
-  return button
-}
-
-function TipsSide({ store, onClose }: { store: TipsStore; onClose: () => void }) {
-  const intl = useIntl()
-  const tips = useSyncExternalStore(store.subscribe, store.get, store.get)
   return (
-    <SideView
-      title={intl.formatMessage({ id: 'teams.tips' })}
-      onClose={onClose}
+    <ToolbarSide
+      sideKey="board-tips"
       testId="teams-tips"
-      column
-    >
-      {tips.teams.length === 0 ? (
-        <EmptyState title={intl.formatMessage({ id: 'teams.none' })} />
-      ) : (
-        <TipsBody {...tips} />
-      )}
-    </SideView>
+      content={{
+        value: { teams, squad, bonds, ties, onEdit },
+        title: () => label,
+        body: (tips: Tips) =>
+          tips.teams.length === 0 ? (
+            <EmptyState title={intl.formatMessage({ id: 'teams.none' })} />
+          ) : (
+            <TipsBody {...tips} />
+          ),
+      }}
+      trigger={
+        teams.length === 0 ? null : (
+          <ToolbarButton
+            label={label}
+            testId="teams-tips-open"
+            icon={<Lightbulb aria-hidden="true" className="size-5" />}
+            count={count}
+            countText={intl.formatMessage({ id: 'teams.tips.count' }, { count })}
+            tone={worst === 'danger' ? 'danger' : 'warning'}
+            mark={
+              worst === 'ok' ? (
+                <CircleCheck
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-surface text-positive"
+                />
+              ) : undefined
+            }
+          />
+        )
+      }
+    />
   )
 }
 
@@ -339,10 +280,76 @@ export function TipItem({
         )
       case 'unknown':
         return <FormattedMessage id="teams.tips.unknown" values={{ count: item.count }} />
+      case 'position':
+        return (
+          <FormattedMessage
+            id={item.fit === 'never' ? 'teams.tips.position.never' : 'teams.tips.position.off'}
+            values={{
+              team: teamName(item.team),
+              count: item.people.length,
+              people: names(
+                item.people.map((person) =>
+                  intl.formatMessage(
+                    {
+                      id:
+                        person.main === undefined
+                          ? 'teams.tips.position.person'
+                          : 'teams.tips.position.person.main',
+                    },
+                    {
+                      name: nameOf(squad, person.playerId),
+                      position: intl.formatMessage({ id: `position.${person.position}` }),
+                      main: intl.formatMessage({ id: `position.${person.main ?? 'none'}` }),
+                    },
+                  ),
+                ),
+              ),
+            }}
+          />
+        )
+      case 'twice':
+        return (
+          <FormattedMessage
+            id="teams.tips.twice"
+            values={{
+              name: nameOf(squad, item.playerId),
+              count: item.teams.length,
+              teams: names(item.teams.map((team) => teamName(team))),
+            }}
+          />
+        )
     }
   }
 
+  /* Taking them out of one team leaves them in the others: the way back is sharing them again. */
+  function leaveActions(item: Extract<Suggestion, { kind: 'twice' }>, edit: (edit: Edit) => void) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {item.teams.map((team) => (
+          <Button
+            key={team.id}
+            variant="secondary"
+            size="sm"
+            data-testid={`tip-leave-${team.id}-${item.playerId}`}
+            onClick={() => {
+              const change = moved(
+                teams,
+                squad,
+                { playerId: item.playerId, teamId: team.id },
+                { kind: 'waiting' },
+              )
+              if (change) edit(change)
+            }}
+          >
+            <FormattedMessage id="teams.tips.twice.leave" values={{ team: teamName(team) }} />
+          </Button>
+        ))}
+      </div>
+    )
+  }
+
   function action(item: Suggestion): ReactNode {
+    if (item.kind === 'twice' && onEdit) return leaveActions(item, onEdit)
     if (item.kind !== 'colours' || !onEdit || item.swap === undefined) return null
     const swap = item.swap
     const colours = swap.kind === 'shirt' ? swap.colours : paletteColours(swap.entry)
