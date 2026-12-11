@@ -73,6 +73,8 @@ Resources:
       Description: The API publishes signals after commit
       Expires: !Ref ApiKeyExpires
 
+# No output names the publishing key: an AppSync key's id is the key itself,
+# and a stack's outputs are shown to anyone who may read the stack.
 Outputs:
   Http:
     Description: SIGNALS_APPSYNC_HTTP
@@ -80,6 +82,3 @@ Outputs:
   Realtime:
     Description: SIGNALS_APPSYNC_REALTIME
     Value: !GetAtt Api.Dns.Realtime
-  ApiKeyId:
-    Description: The publishing key's id (its value is read once, by the owner, into Vercel)
-    Value: !GetAtt PublishKey.ApiKeyId

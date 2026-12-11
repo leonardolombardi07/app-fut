@@ -584,7 +584,9 @@ nothing and its pages keep polling.
 - **Published after commit**, from `write` in `store.ts` once the transaction returned: one
   publish per channel (five signals at most each), after the answer (`keepWorking`, Vercel's
   `waitUntil`), never awaited by the request, never failing it. A dry run, a refusal and a
-  repeated command id publish nothing. Each publish writes a line `signals.publish` (vendor,
+  repeated command id publish nothing. A write that would need more than 40 publishes (an
+  operator's change, a row upgrade, a replay) publishes none and says so (`skipped`): the poll
+  covers it. An `origin` that is not a plain short id is sent as `null`. Each publish writes a line `signals.publish` (vendor,
   channels, publishes, failed, `durationMs`, the request's id); a failure is a `warn` and costs
   one turn of the poll.
 - **Tokens: the API is the issuer.** `GET /api/v1/signals` answers how the page listens
@@ -606,8 +608,11 @@ nothing and its pages keep polling.
   other through a `BroadcastChannel`.
 - **Proven locally** (2026-12-11, the real API in process on PGlite, typed engine,
   `SIGNALS=fake`): discovery and keys answer; signed out is refused; the token verifies with the
-  published key and a token with a channel added does not; its channels are exactly the
-  reader's groups and their own; a day's answer is told on the group and the day channel with the
+  published key and a token with a channel added does not; for each of the seed's 84 players a
+  group's channel is in the token exactly where that group's core opens to them, every day that
+  opens is heard, and one person channel; the newcomer hears only their own; a reader hired for
+  a day (made by hand: the seed hires nobody from outside) gets that day's channel and no group's;
+  a write to `me:` is heard on the person channel the token names; a day's answer is told on the group and the day channel with the
   page as origin and the version a subjects read answers; a tie only on the group's; a repeat and
   a refusal tell nothing; an unreachable vendor leaves the write standing (204) and writes a
   `warn` line.

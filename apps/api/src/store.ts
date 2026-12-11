@@ -23,7 +23,7 @@ import {
 } from '@repo/mocks'
 import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
-import { currentRequest, elapsed, note, noteLockWait } from './context'
+import { currentRequest, describeError, elapsed, note, noteLockWait, writeLine } from './context'
 import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 import { type Upgrade } from './upgrades'
@@ -834,10 +834,7 @@ async function write(
           ? await typed.typedWrite(origin, options, work)
           : await rowsWrite(origin, options, work)
       /* Committed: tell the subjects' channels, without holding the answer back (`signals.ts`). */
-      if (written.signals.length > 0) {
-        const { publishAfterCommit } = await import('./signals')
-        publishAfterCommit(written.signals, origin)
-      }
+      if (written.signals.length > 0) await tellCommitted(written.signals, origin)
       return written
     } catch (error) {
       if (error instanceof UseTyped) engine = 'typed'
@@ -846,6 +843,16 @@ async function write(
     }
   }
   throw new Error('The store kept changing engines')
+}
+
+/** Publishing a committed write's signals never turns it into a failure: the poll covers a lost one. */
+async function tellCommitted(signals: PlannedSignal[], origin: string | null): Promise<void> {
+  try {
+    const { publishAfterCommit } = await import('./signals')
+    publishAfterCommit(signals, origin)
+  } catch (error) {
+    writeLine({ level: 'warn', event: 'signals.publish', failed: 1, error: describeError(error) })
+  }
 }
 
 /** What asking for a command without applying it answers. */

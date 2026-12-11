@@ -90,18 +90,21 @@ function connect(jwt) {
   const waiting = new Map()
   const events = []
   const state = { closed: undefined, keepAlives: 0, opened: Date.now() }
-  let acked
-  const ack = new Promise((resolve, reject) => {
-    acked = resolve
-    socket.addEventListener('error', () => reject(new Error('the socket failed before its ack')))
+  /* Settles once: an ack, a refusal, a close, a failure or ten seconds of nothing. */
+  let settle
+  const ack = new Promise((resolve) => {
+    settle = resolve
+    setTimeout(() => resolve({ type: 'timeout' }), 10_000)
   })
+  socket.addEventListener('error', () => settle({ type: 'socket error' }))
   socket.addEventListener('open', () => socket.send(JSON.stringify({ type: 'connection_init' })))
   socket.addEventListener('close', (event) => {
     state.closed = { at: Date.now(), code: event.code, reason: event.reason }
+    settle({ type: 'closed', code: event.code })
   })
   socket.addEventListener('message', (message) => {
     const data = JSON.parse(String(message.data))
-    if (data.type === 'connection_ack') acked(data)
+    if (data.type === 'connection_ack' || data.type === 'connection_error') settle(data)
     else if (data.type === 'ka') state.keepAlives += 1
     else if (data.type === 'data') events.push({ at: Date.now(), id: data.id, event: data.event })
     else if (waiting.has(data.id)) {
@@ -153,7 +156,14 @@ const other = channel('group', 'someone-else')
 
 if (check === 'claims') {
   const live = connect(await token([mine]))
-  console.log(`connected: ${JSON.stringify(await live.ack)}`)
+  const connected = await live.ack
+  console.log(`connected: ${connected.type} (want connection_ack)`)
+  if (connected.type !== 'connection_ack') {
+    console.log(
+      `FIRST CHECK CANNOT RUN: the connection was not accepted ${JSON.stringify(connected)}`,
+    )
+    process.exit(1)
+  }
   const named = await live.subscribe(mine)
   const notNamed = await live.subscribe(other)
   const wildcard = await live.subscribe('/signals/*')
@@ -177,14 +187,6 @@ if (check === 'claims') {
   console.log(
     `5. publish with a page's token instead: ${String(withToken.status)} (want a refusal, 401 or 403)`,
   )
-  const forged = connect(`${(await token([other])).slice(0, -4)}AAAA`)
-  const forgedAck = await forged.ack.then(
-    (value) => value.type,
-    (error) => String(error),
-  )
-  console.log(
-    `6. a token with a broken signature: ${forgedAck}, closed ${JSON.stringify(forged.state.closed ?? null)} (want no ack)`,
-  )
   const verdict =
     named.type === 'subscribe_success' &&
     notNamed.type !== 'subscribe_success' &&
@@ -193,6 +195,11 @@ if (check === 'claims') {
     verdict
       ? 'FIRST CHECK PASSES: our claims reach the handler'
       : 'FIRST CHECK FAILS: try a Lambda authorizer or Azure Web PubSub',
+  )
+  const forged = connect(`${(await token([other])).slice(0, -4)}AAAA`)
+  const forgedAck = (await forged.ack).type
+  console.log(
+    `6. a token with a broken signature: ${forgedAck}, closed ${JSON.stringify(forged.state.closed ?? null)} (want no ack)`,
   )
   live.socket.close()
   forged.socket.close()

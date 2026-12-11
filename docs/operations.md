@@ -738,41 +738,46 @@ without review.
 The one-day trial of AWS AppSync Events (`docs/backend.md`, "Signals"; the checklist is
 `docs/design/data-loading.md` section 7). **The owner's to run**: it signs in to AWS, makes
 resources and costs cents. Nothing here touches production, its database or Vercel. Everything
-lives in `sa-east-1` and is deleted at the end. Run from the repository's root in PowerShell;
-`<account>` is the AWS account's number.
+lives in `sa-east-1` and is deleted at the end. Run from the repository's root, in one Windows
+PowerShell window (the variables live only there).
 
-1. Sign in: `aws login`.
+1. Sign in, and name the bucket after the account:
+   - `aws login`
+   - `$account = aws sts get-caller-identity --query Account --output text; $bucket = "app-fut-signals-trial-$account"; $issuer = "https://$bucket.s3.sa-east-1.amazonaws.com/signals"`
 2. Make the trial's key and issuer files (the private key stays in your home folder, never in the
    repository or a chat):
-   `node apps/api/scripts/signals-key.mjs $HOME\app-fut-signals-trial.jwk https://app-fut-signals-trial-<account>.s3.sa-east-1.amazonaws.com/signals $HOME\app-fut-signals-trial-issuer`
+   `node apps/api/scripts/signals-key.mjs $HOME\app-fut-signals-trial.jwk $issuer $HOME\app-fut-signals-trial-issuer`
 3. A bucket that serves those public files and the phone page (the trial's issuer must be HTTPS;
    in production the API itself serves them under `/api/signals`):
-   - `aws s3api create-bucket --bucket app-fut-signals-trial-<account> --region sa-east-1 --create-bucket-configuration LocationConstraint=sa-east-1`
-   - `aws s3api put-public-access-block --bucket app-fut-signals-trial-<account> --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false`
-   - `aws s3api put-bucket-policy --bucket app-fut-signals-trial-<account> --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":["arn:aws:s3:::app-fut-signals-trial-<account>/signals/*","arn:aws:s3:::app-fut-signals-trial-<account>/trial-phone.html"]}]}'`
-   - `aws s3 cp $HOME\app-fut-signals-trial-issuer s3://app-fut-signals-trial-<account>/signals/ --recursive --content-type application/json`
-   - `aws s3 cp apps/api/signals/trial-phone.html s3://app-fut-signals-trial-<account>/trial-phone.html --content-type text/html`
+   - `aws s3api create-bucket --bucket $bucket --region sa-east-1 --create-bucket-configuration LocationConstraint=sa-east-1`
+   - `aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false`
+   - `(Get-Content apps/api/signals/trial-bucket-policy.json) -replace 'ACCOUNT', $account | Set-Content $HOME\app-fut-signals-trial-policy.json -Encoding ascii`
+   - `aws s3api put-bucket-policy --bucket $bucket --policy file://$HOME\app-fut-signals-trial-policy.json`
+   - `aws s3 cp $HOME\app-fut-signals-trial-issuer s3://$bucket/signals/ --recursive --content-type application/json`
+   - `aws s3 cp apps/api/signals/trial-phone.html s3://$bucket/trial-phone.html --content-type text/html`
+   - Check: `curl.exe -s "$issuer/.well-known/openid-configuration"` shows the issuer.
 4. The Event API, its namespace and its publishing key, ending in a week:
-   `aws cloudformation deploy --region sa-east-1 --stack-name app-fut-signals-trial --template-file apps/api/signals/appsync-events.yaml --parameter-overrides Issuer=https://app-fut-signals-trial-<account>.s3.sa-east-1.amazonaws.com/signals ApiKeyExpires=$([DateTimeOffset]::UtcNow.AddDays(7).ToUnixTimeSeconds())`
+   `aws cloudformation deploy --region sa-east-1 --stack-name app-fut-signals-trial --template-file apps/api/signals/appsync-events.yaml --parameter-overrides Issuer=$issuer ApiKeyExpires=$([DateTimeOffset]::UtcNow.AddDays(7).ToUnixTimeSeconds())`
    If it fails, `aws cloudformation describe-stack-events --region sa-east-1 --stack-name app-fut-signals-trial` says why: that answers the checklist's "can it be made in Sao Paulo".
-5. The variables, in this PowerShell window only (the key never leaves it):
+5. The variables (the key is read into this window and never printed):
    - `$out = aws cloudformation describe-stacks --region sa-east-1 --stack-name app-fut-signals-trial --query 'Stacks[0].Outputs' | ConvertFrom-Json`
-   - `$env:SIGNALS_APPSYNC_HTTP = ($out | ? OutputKey -eq Http).OutputValue; $env:SIGNALS_APPSYNC_REALTIME = ($out | ? OutputKey -eq Realtime).OutputValue`
+   - `$env:SIGNALS_APPSYNC_HTTP = ($out | Where-Object OutputKey -eq Http).OutputValue; $env:SIGNALS_APPSYNC_REALTIME = ($out | Where-Object OutputKey -eq Realtime).OutputValue`
    - `$apiId = aws appsync list-apis --region sa-east-1 --query "apis[?name=='app-fut-signals'].apiId" --output text`
    - `$env:SIGNALS_APPSYNC_API_KEY = aws appsync list-api-keys --region sa-east-1 --api-id $apiId --query 'apiKeys[0].id' --output text`
-   - `$env:SIGNALS_ISSUER = 'https://app-fut-signals-trial-<account>.s3.sa-east-1.amazonaws.com/signals'; $env:SIGNALS_TRIAL_KEY_FILE = "$HOME\app-fut-signals-trial.jwk"; $env:SIGNALS_TRIAL_PAGE = 'https://app-fut-signals-trial-<account>.s3.sa-east-1.amazonaws.com/trial-phone.html'`
+   - `$env:SIGNALS_ISSUER = $issuer; $env:SIGNALS_TRIAL_KEY_FILE = "$HOME\app-fut-signals-trial.jwk"; $env:SIGNALS_TRIAL_PAGE = "https://$bucket.s3.sa-east-1.amazonaws.com/trial-phone.html"`
 6. The checks, in order (each prints its result; none prints a key):
    - `node apps/api/scripts/signals-trial.mjs claims`: **the first check**. If it says FIRST CHECK
-     FAILS, stop here and say so: the next step is a Lambda authorizer or Azure Web PubSub.
+     FAILS (or CANNOT RUN), stop here and say so: the next step is a Lambda authorizer or Azure
+     Web PubSub.
    - `node apps/api/scripts/signals-trial.mjs latency`: from this computer, publish to arrival.
    - `node apps/api/scripts/signals-trial.mjs expiry`: four minutes, a token ending at two.
    - `node apps/api/scripts/signals-trial.mjs phone`: open the link it prints on a phone on 4G,
-     Wi-Fi off, and read the median and p95 after three minutes. Also try the link with the app in
-     the background for a minute, then back. **Done when**: the median is under one second.
+     Wi-Fi off, and read the median and p95 after three minutes. Also put the browser in the
+     background for a minute, then back. **Done when**: the median is under one second.
    - The bill a day later (Billing, filter AppSync): whether keep-alives and handler runs count.
 7. Paste the printed results (they hold no secret) to the session that wrote the trial.
 8. Delete it all: `aws cloudformation delete-stack --region sa-east-1 --stack-name app-fut-signals-trial`,
-   `aws s3 rb s3://app-fut-signals-trial-<account> --force`, and the two files in your home folder.
+   `aws s3 rb s3://$bucket --force`, and the files `app-fut-signals-trial*` in your home folder.
 
 Production, later and on the owner's word: a key of its own (`signals-key.mjs`, its content in
 Vercel's `SIGNALS_KEY` for the API project), a stack with `Issuer=https://app-fut-beta.vercel.app/api/signals`

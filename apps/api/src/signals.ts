@@ -38,6 +38,18 @@ export const tokenAudience = 'app-fut-signals'
 /** AppSync takes at most five events in one publish. */
 const perPublish = 5
 
+/**
+ * At most this many publishes for one write. A write that moves more subjects
+ * (an operator's change, a row upgrade, a replay) tells none: the poll and a
+ * reconnect's "since" read cover it, and nobody is flooded.
+ */
+const publishesPerWrite = 40
+
+/** An origin as a page names itself (`x-client-id`): short, plain characters, else none. */
+function originOf(value: string | null): string | null {
+  return value !== null && /^[A-Za-z0-9][\w.:-]{0,99}$/.test(value) ? value : null
+}
+
 /** A publish that has not answered in this long is given up: the poll covers it. */
 const publishWithin = 3000
 
@@ -337,7 +349,7 @@ export function publishAfterCommit(
     for (const channel of entry.channels) {
       const name = chosen.nameOf(channel)
       const list = byName.get(name) ?? []
-      list.push({ subject: entry.subject, version: entry.version, origin })
+      list.push({ subject: entry.subject, version: entry.version, origin: originOf(origin) })
       byName.set(name, list)
     }
   }
@@ -345,12 +357,25 @@ export function publishAfterCommit(
   const started = performance.now()
   /* Read now: the line is written after the request's own, and names it. */
   const requestId = currentRequest()?.requestId ?? null
-  const sends: Promise<void>[] = []
+  const batches: [string, Signal[]][] = []
   for (const [name, signals] of byName) {
     for (let at = 0; at < signals.length; at += perPublish) {
-      sends.push(chosen.publish(name, signals.slice(at, at + perPublish)))
+      batches.push([name, signals.slice(at, at + perPublish)])
     }
   }
+  if (batches.length > publishesPerWrite) {
+    writeLine({
+      level: 'info',
+      event: 'signals.publish',
+      requestId,
+      vendor: chosen.vendor,
+      channels: byName.size,
+      publishes: 0,
+      skipped: batches.length,
+    })
+    return
+  }
+  const sends = batches.map(([name, signals]) => chosen.publish(name, signals))
   const work = Promise.allSettled(sends).then((results) => {
     const failed = results.filter((result) => result.status === 'rejected')
     const first = failed[0]
