@@ -201,7 +201,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | `lockWaitGlobalMs`, `lockWaitScopesMs`, `headWaitMs` | For a typed write: the wait for the shared lock (long only behind an operator change), for its scopes (behind other writes to the same group), and for the head (`store_meta`, the one point every write passes) |
 | `attempts`, `retried` | For a typed write: how many times it ran, and why it ran again: `scope` (it wrote outside what it held), `version` (a row changed meanwhile), `unique`, `deadlock`, `behind` |
 | `syncedRows` | Rows the typed tables took in from `store_rows` before answering (after an import, or writes by a build on `rows`) |
-| `reader` | For a list: `member:<groups>` (how many groups the person reads, with `READ_SCOPE=on`), `member` (unscoped, `READ_SCOPE` unset), `visitor` |
+| `reader` | For a list: `member:<groups>` (how many groups the person reads, by the four read rules), `member:<groups>+visitor` (also on a public championship's page), `visitor`. A line of a build before C24.6 may say `member` (unscoped) |
 | `limit` | On a 429: the budget it was over (`commands`, `lists`, `feed`, `uploads`, `queries`, `pages`, `mcp`, `claims`; `docs/backend.md`, "Rate limits") |
 | `vercelId` | Vercel's own request id (`x-vercel-id`), to find the same request in Vercel's request logs |
 | `commit`, `deployment`, `region`, `environment` | From `VERCEL_GIT_COMMIT_SHA` (else the build's commit), `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` (else `local`) |
@@ -544,10 +544,8 @@ or that the database refuses, stores nothing and says why (exit 1): the store is
 `attempts` mostly 1, and never a `store.guardTimeout` line (an instance's cache held past 15 s
 by something other than a load, a sync or a move: a bug, report it).
 
-Scoped reads are separate from the move, and the owner's switch: leave `READ_SCOPE` unset until
-the owner says so (`docs/roadmap.md`, "Scoped reads"). Turning it on (`READ_SCOPE=on` on the
-API project, then a redeploy) needs no data change and is undone by unsetting it; the request
-line then says `reader: member:<groups>` instead of `reader: member`.
+Reads follow the four read rules on every request since C24.6, independent of the move: there
+is no switch, and `READ_SCOPE` is read nowhere (delete it if a project still sets it).
 
 Going back while on N: `node scripts/backend.mjs move --back` (`Served from store_rows again.`),
 then `verify` shows the typed side as it was; `move` again later copies afresh. An Instant
@@ -818,9 +816,8 @@ address: people sign in there, and every return address is on it (the web app pa
 8. **Invite only** (`apps/api/src/invite.ts`; read per request). `SIGN_UP=invite`: an account
    becomes a player only through a claim link, an organizer's or the operator's. `FOUNDERS`: the
    player ids, comma-separated, that may create a group meanwhile (unset: nobody). Production
-   runs with both because lists are not scoped to the reader (`READ_SCOPE`): any player reads
-   every list. The web app still shows "create a group" to everyone; the API refuses it. Unset
-   `SIGN_UP` to open sign-up only after `READ_SCOPE=on`.
+   runs with both until stage D2 (C22.6; the owner, 2026-12-10). The web app still shows "create
+   a group" to everyone; the API refuses it.
 
 Minors: under 12 refused, 12 to 17 sign up as minors and cannot connect an assistant, and a minor
 is to become an adult at 18 without anyone acting. That last one is **not built** (a minor's

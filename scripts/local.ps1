@@ -2,7 +2,6 @@
   The whole app on this machine with the real API: one command.
 
     .\scripts\local.ps1                    start it (builds, migrates, seeds sample data the first time)
-    .\scripts\local.ps1 -Scope             the same with READ_SCOPE=on (each person reads only their groups)
     .\scripts\local.ps1 -Reset             throw the local data away first and seed again
     .\scripts\local.ps1 -As player-pedro   also print a link that makes you that sample player
 
@@ -14,7 +13,6 @@
   ignores. The steps this wraps are in docs/backend.md, "Running it locally".
 #>
 param(
-  [switch]$Scope,
   [switch]$Reset,
   [string]$As = ''
 )
@@ -57,7 +55,7 @@ if (-not (Test-Path $secretsFile)) {
 $secrets = Get-Content -Raw $secretsFile | ConvertFrom-Json
 
 # Run directly (not through pnpm local) this is the caller's own shell: what is set here is put back at the end.
-$names = 'DATABASE_URL', 'PORT', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL', 'FORWARD_SECRET', 'SEED_ALLOWED', 'APP_URL', 'READ_SCOPE', 'API_URL', 'VITE_PROTOTYPE'
+$names = 'DATABASE_URL', 'PORT', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL', 'FORWARD_SECRET', 'SEED_ALLOWED', 'APP_URL', 'API_URL', 'VITE_PROTOTYPE'
 $before = @{}
 foreach ($name in $names) { $before[$name] = [Environment]::GetEnvironmentVariable($name) }
 $startedIn = Get-Location
@@ -74,7 +72,6 @@ $env:AUTH_URL = $web
 $env:FORWARD_SECRET = $secrets.forward
 $env:SEED_ALLOWED = '1'
 $env:APP_URL = $apiUrl
-if ($Scope) { $env:READ_SCOPE = 'on' } else { Remove-Item Env:READ_SCOPE -ErrorAction SilentlyContinue }
 
 Set-Location $api
 Write-Host '1/4 Building the API (development build)...'
@@ -137,7 +134,7 @@ $linksProcess = Start-Process powershell -PassThru -ArgumentList @('-NoProfile',
   }
 
   Write-Host ''
-  Write-Host "4/4 Starting the web app on $web  (READ_SCOPE: $(if ($Scope) { 'on' } else { 'unset' }))" -ForegroundColor Green
+  Write-Host "4/4 Starting the web app on $web" -ForegroundColor Green
   Write-Host '    Ctrl+C stops everything.'
   Write-Host ''
   $env:API_URL = $apiUrl

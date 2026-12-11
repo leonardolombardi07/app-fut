@@ -131,6 +131,29 @@ export function visibleContact(
 }
 
 /**
+ * The stored channels a viewer may read, as stored (the read rules cut a row
+ * with it, `read-rules.ts`): the same channels `visibleContact` shows, or
+ * nothing when none reaches them.
+ */
+export function contactAsSeen(
+  player: Pick<Player, 'ageBand' | 'adultFrom'> & { contact?: PlayerContact | undefined },
+  relation: ContactRelation,
+  at: Instant,
+): PlayerContact | undefined {
+  const contact = player.contact
+  if (contact === undefined || relation === 'self') return contact
+  if (isMinorOn(player, at)) return undefined
+  const kept: PlayerContact = {}
+  for (const channel of ContactChannel.options) {
+    const row = contact[channel]
+    if (row !== undefined && row.audience !== 'nobody' && order[row.audience] >= order[reach[relation]]) {
+      Object.assign(kept, { [channel]: row })
+    }
+  }
+  return Object.keys(kept).length === 0 ? undefined : kept
+}
+
+/**
  * Whether two people "play together" for contact: they share a group, or one
  * is booked to play a session of a group the other is in.
  */
