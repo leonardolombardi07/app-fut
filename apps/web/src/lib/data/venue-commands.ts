@@ -8,7 +8,7 @@ import {
   StaffId,
   VenueChangeId,
   VenueId,
-  VenueMediaId,
+  type VenueMediaId,
   type Amenity,
   type BookingPurpose,
   type ClubId,
@@ -16,7 +16,6 @@ import {
   type CourtRate,
   type GeoPoint,
   type GroupId,
-  type MediaSource,
   type OpeningHours,
   type PlayerId,
   type UsualSlot,
@@ -181,16 +180,6 @@ export function cancelBooking(input: {
   following: boolean
 }): Promise<boolean> {
   return send('cancelBooking', input)
-}
-
-export async function addVenueMedia(input: {
-  venueId: VenueId
-  courtId?: CourtId
-  source: MediaSource
-  caption?: string
-}): Promise<VenueMediaId | undefined> {
-  const mediaId = VenueMediaId.parse(newId())
-  return (await send('addVenueMedia', { ...input, mediaId })) ? mediaId : undefined
 }
 
 /** `null` clears either. */

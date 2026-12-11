@@ -6,10 +6,11 @@ import {
   type PhotoWidth,
   type PlayerId,
 } from '@repo/domain'
-import { api, ensureBackend } from './backend'
+import { api } from './backend'
 import { newId } from './clock'
 import { refresh } from './collections'
 import { reportFailure } from './errors'
+import { uploadNow } from './upload-queue'
 import { inOrder } from './write-queue'
 
 /*
@@ -29,17 +30,19 @@ export async function uploadPhoto(playerId: PlayerId, bytes: Blob): Promise<Phot
     return undefined
   }
   const id = PhotoId.parse(newId())
-  try {
-    await inOrder(async () => {
-      await ensureBackend()
-      await api.uploadPhoto({ id, playerId, contentType: type.data, bytes })
-    })
-    await refresh(['photos'])
-    return id
-  } catch (error) {
-    reportFailure(error)
-    return undefined
-  }
+  /*
+   * After the commands made before it (the player may be one just added),
+   * but outside the write queue: waiting out the upload limit there would
+   * hold up every edit.
+   */
+  await inOrder(() => Promise.resolve())
+  const stored = await uploadNow({
+    declared: { kind: 'photo', id, playerId, contentType: type.data, size: bytes.size },
+    bytes,
+  })
+  if (!stored) return undefined
+  await refresh(['photos']).catch(() => undefined)
+  return id
 }
 
 /** Whole, or the square `width` pixels a side. Immutable: a new picture is a new id. */

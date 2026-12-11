@@ -12,15 +12,9 @@ import {
   resources,
   type ApiErrorCode,
   type AttachmentId,
-  type AttachmentType,
-  type GroupId,
   type MediaFileId,
-  type MediaFileOwner,
-  type MediaFileType,
   type PhotoId,
-  type PhotoType,
   type PhotoWidth,
-  type PlayerId,
   type CommandInput,
   type DirectUpload,
   type UploadDeclaration,
@@ -42,6 +36,8 @@ export class ApiRequestError extends Error {
     readonly status?: number,
     /** The request's id, when one is known: its first characters are what a failure notice shows. */
     readonly requestId?: string,
+    /** For `limited`: the seconds the API asked to wait (`Retry-After`), when it said. */
+    readonly retryAfter?: number,
   ) {
     super(message)
     this.name = 'ApiRequestError'
@@ -66,9 +62,9 @@ export type ApiClientOptions = {
   /**
    * Sends a file's bytes straight to the file store, exactly as the API
    * signed it, and resolves to the store's status; rejects when no answer
-   * came. Never through `fetch` above: the store is another origin and takes
-   * no header it did not sign. Unset, the global `fetch` does it, with no
-   * progress.
+   * came or `signal` aborted it. Never through `fetch` above: the store is
+   * another origin and takes no header it did not sign. Unset, the global
+   * `fetch` does it, with no progress.
    */
   sendDirect?: SendDirect
 }
@@ -78,19 +74,20 @@ export type SendDirect = (
   direct: DirectUpload,
   bytes: Blob | ArrayBuffer,
   progress?: (fraction: number) => void,
+  signal?: AbortSignal,
 ) => Promise<number>
 
-async function sendDirectByFetch(...[direct, bytes]: Parameters<SendDirect>): Promise<number> {
+async function sendDirectByFetch(
+  ...[direct, bytes, , signal]: Parameters<SendDirect>
+): Promise<number> {
   const response = await fetch(direct.url, {
     method: direct.method,
     headers: direct.headers,
     body: bytes,
+    ...(signal === undefined ? {} : { signal }),
   })
   return response.status
 }
-
-/** Waits before each try again of a direct upload that got no answer or a server error. */
-const directRetries = [1000, 3000]
 
 export type CommandOptions = {
   /** Act as this player, or as nobody with `null`, instead of the client's actor. */
@@ -106,39 +103,50 @@ export type ApiClient = {
     input: CommandInput<Name>,
     options?: CommandOptions,
   ) => Promise<void>
-  /** Send a file's bytes; the `attachments` row appears under `id`, ready to attach to a command. */
-  upload: (input: {
-    id: AttachmentId
-    groupId: GroupId
-    name: string
-    contentType: AttachmentType
-    bytes: Blob | ArrayBuffer
-  }) => Promise<void>
+  /*
+   * An upload, step by step (docs/backend.md, "Files"), so the app can pace,
+   * retry and cancel each step on its own. Every step is idempotent on the
+   * declared id: a step tried again after an unknown outcome writes no
+   * second row. Each makes one request and throws `ApiRequestError`.
+   */
+  /**
+   * Step 1: where to send the bytes, or `null` to send them through the
+   * API (`putUpload`), as an API with no file store, or one from before
+   * direct uploads (404), says. Counted as an upload where it signs one.
+   */
+  uploadTicket: (declared: UploadDeclaration, signal?: AbortSignal) => Promise<DirectUpload | null>
+  /**
+   * Step 2 of a direct upload: the bytes to the file store. A 412 (the key
+   * is taken, by an earlier try that got no answer) counts as sent: the
+   * confirmation checks it is this file. Throws `network` with the store's
+   * status when it refused or failed.
+   */
+  sendUpload: (
+    direct: DirectUpload,
+    bytes: Blob | ArrayBuffer,
+    options?: { progress?: (fraction: number) => void; signal?: AbortSignal },
+  ) => Promise<void>
+  /** Step 3 of a direct upload: the row, once the API has looked at the stored bytes. Counted as a command. */
+  confirmUpload: (declared: UploadDeclaration, signal?: AbortSignal) => Promise<void>
+  /** The bytes through the API's `PUT`, where there is no direct upload: the row in one step. Counted as an upload. */
+  putUpload: (
+    declared: UploadDeclaration,
+    bytes: Blob | ArrayBuffer,
+    signal?: AbortSignal,
+  ) => Promise<void>
   /** Where a file's bytes are read, for an `<img>` or a link. */
   fileUrl: (id: AttachmentId) => string
-  /** Send a player's photo; the `photos` row appears under `id`, ready for a command to set. */
-  uploadPhoto: (input: {
-    id: PhotoId
-    playerId: PlayerId
-    contentType: PhotoType
-    bytes: Blob | ArrayBuffer
-  }) => Promise<void>
   /** Where a photo is read, for an `<img>`: whole, or as the smaller square `width` pixels a side. */
   photoUrl: (id: PhotoId, width?: PhotoWidth) => string
-  /**
-   * Send a group's or a venue's photo, video or poster; its `mediaFiles` row
-   * appears under `id`. `progress` hears how much of the bytes went, where
-   * the upload is direct.
-   */
-  uploadMedia: (input: {
-    id: MediaFileId
-    owner: MediaFileOwner
-    contentType: MediaFileType
-    bytes: Blob | ArrayBuffer
-    progress?: (fraction: number) => void
-  }) => Promise<void>
   /** Where a media file is read, for an `<img>` or a `<video>`. */
   mediaUrl: (id: MediaFileId) => string
+}
+
+/** `Retry-After` in seconds, when the answer has one a client can use. */
+function retryAfterOf(response: Response): number | undefined {
+  const header = response.headers.get('retry-after')
+  const seconds = header === null ? Number.NaN : Number(header)
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined
 }
 
 async function failure(response: Response): Promise<ApiRequestError> {
@@ -156,6 +164,7 @@ async function failure(response: Response): Promise<ApiRequestError> {
         parsed.data.error.message,
         response.status,
         requestId,
+        response.status === 429 ? retryAfterOf(response) : undefined,
       )
     : new ApiRequestError(
         'contract',
@@ -182,21 +191,13 @@ function sender(options: ApiClientOptions): (path: string, init: RequestInit) =>
   }
 }
 
-function sizeOf(bytes: Blob | ArrayBuffer): number {
-  return bytes instanceof ArrayBuffer ? bytes.byteLength : bytes.size
-}
-
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
 /** The typed client for the contract in @repo/domain. The only way the UI reaches the API. */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const baseUrl = options.baseUrl ?? ''
   const send = sender(options)
   const sendDirect = options.sendDirect ?? sendDirectByFetch
 
-  function postJson(path: string, body: unknown): Promise<Response> {
+  function postJson(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const actor = options.actor()
     return send(path, {
       method: 'POST',
@@ -205,57 +206,32 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         ...(actor === undefined ? {} : { [actorHeader]: actor }),
       },
       body: JSON.stringify(body),
+      ...(signal === undefined ? {} : { signal }),
     })
   }
 
-  /** The bytes to the file store, tried again when no answer came or it failed on its side. */
-  async function sendToStore(
-    direct: DirectUpload,
-    bytes: Blob | ArrayBuffer,
-    progress?: (fraction: number) => void,
-  ): Promise<number> {
-    for (let attempt = 0; ; attempt += 1) {
-      const wait = directRetries[attempt]
-      try {
-        const status = await sendDirect(direct, bytes, progress)
-        if (status < 500 || wait === undefined) return status
-      } catch (error) {
-        if (wait === undefined) {
-          throw new ApiRequestError(
-            'network',
-            error instanceof Error ? error.message : 'The file store did not answer',
-          )
-        }
+  /** Where the old `PUT` sends a declared file, and what it says about it beside the bytes. */
+  function putTarget(declared: UploadDeclaration): {
+    path: string
+    headers: Record<string, string>
+  } {
+    if (declared.kind === 'file') {
+      const query = new URLSearchParams({ groupId: declared.groupId })
+      return {
+        path: `${apiPaths.file(declared.id)}?${query.toString()}`,
+        headers: { [fileNameHeader]: encodeURIComponent(declared.name) },
       }
-      await pause(wait)
     }
-  }
-
-  /*
-   * Straight to the file store when the API offers it (docs/backend.md,
-   * "Files"): declare, send, confirm. Otherwise, and with an API from before
-   * direct uploads (404), the bytes go through the API's `PUT` (`through`).
-   */
-  async function put(
-    declared: UploadDeclaration,
-    bytes: Blob | ArrayBuffer,
-    through: () => Promise<void>,
-    progress?: (fraction: number) => void,
-  ): Promise<void> {
-    const response = await postJson(apiPaths.uploads, declared)
-    if (response.status === 404) return through()
-    if (!response.ok) throw await failure(response)
-    const ticket = UploadTicket.safeParse(await response.json())
-    if (!ticket.success)
-      throw new ApiRequestError('contract', 'The upload ticket does not match the contract')
-    if (ticket.data.direct === null) return through()
-    const status = await sendToStore(ticket.data.direct, bytes, progress)
-    /* 412: the key is taken, by an earlier try that got no answer; the confirmation checks it is this file. */
-    if ((status < 200 || status > 299) && status !== 412) {
-      throw new ApiRequestError('network', `The file store answered ${String(status)}`, status)
+    if (declared.kind === 'photo') {
+      const query = new URLSearchParams({ playerId: declared.playerId })
+      return { path: `${apiPaths.photo(declared.id)}?${query.toString()}`, headers: {} }
     }
-    const confirmed = await postJson(apiPaths.uploadConfirm, declared)
-    if (!confirmed.ok) throw await failure(confirmed)
+    /* One of the two names whose file it is: a group's, or a venue's. */
+    const { owner } = declared
+    const query = new URLSearchParams(
+      owner.kind === 'group' ? { groupId: owner.groupId } : { venueId: owner.venueId },
+    )
+    return { path: `${apiPaths.mediaFile(declared.id)}?${query.toString()}`, headers: {} }
   }
 
   return {
@@ -285,80 +261,58 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!response.ok) throw await failure(response)
     },
 
-    async upload(input) {
-      const { id, groupId, name, contentType, bytes } = input
-      await put(
-        { kind: 'file', id, groupId, name, contentType, size: sizeOf(bytes) },
-        bytes,
-        async () => {
-          const actor = options.actor()
-          const query = new URLSearchParams({ groupId })
-          const response = await send(`${apiPaths.file(id)}?${query.toString()}`, {
-            method: 'PUT',
-            headers: {
-              'content-type': contentType,
-              [fileNameHeader]: encodeURIComponent(name),
-              ...(actor === undefined ? {} : { [actorHeader]: actor }),
-            },
-            body: bytes,
-          })
-          if (!response.ok) throw await failure(response)
+    async uploadTicket(declared, signal) {
+      const response = await postJson(apiPaths.uploads, declared, signal)
+      if (response.status === 404) return null
+      if (!response.ok) throw await failure(response)
+      const ticket = UploadTicket.safeParse(await response.json())
+      if (!ticket.success)
+        throw new ApiRequestError('contract', 'The upload ticket does not match the contract')
+      return ticket.data.direct
+    },
+
+    async sendUpload(direct, bytes, sending) {
+      let status: number
+      try {
+        status = await sendDirect(direct, bytes, sending?.progress, sending?.signal)
+      } catch (error) {
+        throw new ApiRequestError(
+          'network',
+          error instanceof Error ? error.message : 'The file store did not answer',
+        )
+      }
+      if ((status < 200 || status > 299) && status !== 412) {
+        throw new ApiRequestError('network', `The file store answered ${String(status)}`, status)
+      }
+    },
+
+    async confirmUpload(declared, signal) {
+      const response = await postJson(apiPaths.uploadConfirm, declared, signal)
+      if (!response.ok) throw await failure(response)
+    },
+
+    async putUpload(declared, bytes, signal) {
+      const actor = options.actor()
+      const target = putTarget(declared)
+      const response = await send(target.path, {
+        method: 'PUT',
+        headers: {
+          'content-type': declared.contentType,
+          ...target.headers,
+          ...(actor === undefined ? {} : { [actorHeader]: actor }),
         },
-      )
+        body: bytes,
+        ...(signal === undefined ? {} : { signal }),
+      })
+      if (!response.ok) throw await failure(response)
     },
 
     fileUrl: (id) => baseUrl + apiPaths.file(id),
-
-    async uploadPhoto(input) {
-      const { id, playerId, contentType, bytes } = input
-      await put(
-        { kind: 'photo', id, playerId, contentType, size: sizeOf(bytes) },
-        bytes,
-        async () => {
-          const actor = options.actor()
-          const query = new URLSearchParams({ playerId })
-          const response = await send(`${apiPaths.photo(id)}?${query.toString()}`, {
-            method: 'PUT',
-            headers: {
-              'content-type': contentType,
-              ...(actor === undefined ? {} : { [actorHeader]: actor }),
-            },
-            body: bytes,
-          })
-          if (!response.ok) throw await failure(response)
-        },
-      )
-    },
 
     photoUrl: (id, width) =>
       baseUrl +
       apiPaths.photo(id) +
       (width === undefined || width === photoPixels ? '' : `?w=${String(width)}`),
-
-    async uploadMedia(input) {
-      const { id, owner, contentType, bytes, progress } = input
-      await put(
-        { kind: 'media', id, owner, contentType, size: sizeOf(bytes) },
-        bytes,
-        async () => {
-          const actor = options.actor()
-          /* One of the two names whose file it is: a group's, or a venue's. */
-          const query = new URLSearchParams(
-            owner.kind === 'group' ? { groupId: owner.groupId } : { venueId: owner.venueId },
-          )
-          const response = await send(`${apiPaths.mediaFile(id)}?${query.toString()}`, {
-            method: 'PUT',
-            headers: {
-              'content-type': contentType,
-              ...(actor === undefined ? {} : { [actorHeader]: actor }),
-            },
-            body: bytes,
-          })
-          if (!response.ok) throw await failure(response)
-        },
-        progress,
-      )
-    },
 
     mediaUrl: (id) => baseUrl + apiPaths.mediaFile(id),
   }

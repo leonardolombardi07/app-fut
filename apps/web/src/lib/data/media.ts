@@ -22,21 +22,26 @@ import {
   type MatchId,
   type PlayerId,
   type VideoTime,
+  VenueMediaId,
+  type CourtId,
+  type VenueId,
 } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { api, ensureBackend } from './backend'
+import { api } from './backend'
 import { newId } from './clock'
-import { collections, refresh } from './collections'
+import { collections } from './collections'
 import { useReady } from './ready'
 import { reportFailure } from './errors'
-import { send } from './send'
+import { send, sendUnreported } from './send'
 import { showRemoved } from './toast-store'
+import { queueBatch, uploadNow, type UploadPart } from './upload-queue'
 
 /*
- * Photos and videos of a pelada or a championship (architecture.md 24). A file
- * is prepared on the device, uploaded, and only then put on the media by a
- * command, so a command never carries bytes. Every change is confirmed first.
+ * Photos and videos of a pelada, a championship or a venue (architecture.md
+ * 24). A file is prepared on the device, uploaded through the upload queue,
+ * and only then put on the media by a command, so a command never carries
+ * bytes. Every change is confirmed first.
  */
 
 /** The live query is narrowed to its group; the context is picked out here. */
@@ -247,44 +252,110 @@ export async function prepareMedia(file: File): Promise<PreparedMedia | MediaPro
   return 'type'
 }
 
-async function uploadFile(
+/** A file of a group or a venue, its id made once: every try of it is the same file. */
+function mediaPart(
   owner: MediaFileOwner,
   bytes: Blob,
   contentType: MediaFileType,
-  progress?: (sent: number) => void,
-) {
+): { id: MediaFileId; part: UploadPart } {
   const id = MediaFileId.parse(newId())
-  await ensureBackend()
-  /*
-   * Outside the write queue: a long video must not hold up every edit made
-   * meanwhile. The command that uses the file waits for it anyway.
-   */
-  await api.uploadMedia({ id, owner, contentType, bytes, ...(progress ? { progress } : {}) })
-  return id
+  return {
+    id,
+    part: { declared: { kind: 'media', id, owner, contentType, size: bytes.size }, bytes },
+  }
 }
 
-/**
- * Resolves to the source to put on the media, or `undefined`. `progress`
- * hears how much of the photo or video has gone (0 to 1), where the upload
- * goes straight to the file store; the poster frame after it is small.
- */
-export async function uploadMedia(
+/** The files a prepared photo or video is sent as, and the source they make once stored. */
+function partsOf(
   owner: MediaFileOwner,
   prepared: PreparedMedia,
-  progress?: (sent: number) => void,
-): Promise<MediaSource | undefined> {
-  try {
-    const fileId = await uploadFile(owner, prepared.bytes, prepared.contentType, progress)
-    const { width, height } = prepared
-    if (prepared.kind === 'image') return { kind: 'image', fileId, width, height }
-    const posterId = await uploadFile(owner, prepared.poster, 'image/jpeg')
-    return { kind: 'video', fileId, posterId, width, height, durationMs: prepared.durationMs }
-  } catch (error) {
-    reportFailure(error)
-    return undefined
-  } finally {
-    await refresh(['mediaFiles']).catch(() => undefined)
+): { parts: UploadPart[]; source: MediaSource } {
+  const file = mediaPart(owner, prepared.bytes, prepared.contentType)
+  const { width, height } = prepared
+  if (prepared.kind === 'image') {
+    return { parts: [file.part], source: { kind: 'image', fileId: file.id, width, height } }
   }
+  const poster = mediaPart(owner, prepared.poster, 'image/jpeg')
+  return {
+    parts: [file.part, poster.part],
+    source: {
+      kind: 'video',
+      fileId: file.id,
+      posterId: poster.id,
+      width,
+      height,
+      durationMs: prepared.durationMs,
+    },
+  }
+}
+
+/** A prepared file as the person picked it: its name, and a picture of it the queue lets go. */
+export type PickedMedia = { name: string; preview: string; prepared: PreparedMedia }
+
+/**
+ * Queue photos and videos of a pelada or a championship (`upload-queue.ts`):
+ * each is uploaded, then put on the media with what was filled in once for
+ * all. It goes on with the sheet closed. Answers the batch to follow and
+ * each file's media id, in order.
+ */
+export function publishMedia(input: {
+  groupId: GroupId
+  context: MediaContext
+  title?: CommandInput<'addMedia'>['title']
+  description?: Markdown
+  match?: MediaMatch
+  players: readonly PlayerId[]
+  files: readonly PickedMedia[]
+}): { batchId: string; mediaIds: MediaId[] } {
+  const { groupId, files, players, ...rest } = input
+  const owner: MediaFileOwner = { kind: 'group', groupId }
+  const queued = files.map((file) => {
+    const mediaId = MediaId.parse(newId())
+    const { parts, source } = partsOf(owner, file.prepared)
+    return {
+      id: mediaId,
+      name: file.name,
+      preview: file.preview,
+      video: file.prepared.kind === 'video',
+      parts,
+      finish: (commandId: string) =>
+        sendUnreported(
+          'addMedia',
+          { ...rest, source, players: [...players], mediaId },
+          { commandId },
+        ),
+    }
+  })
+  return { batchId: queueBatch(queued), mediaIds: queued.map((file) => file.id) }
+}
+
+/** The same for a venue's photos and videos, of the court being looked at, if any. */
+export function publishVenueMedia(input: {
+  venueId: VenueId
+  courtId?: CourtId
+  files: readonly PickedMedia[]
+}): string {
+  const { venueId, courtId, files } = input
+  const owner: MediaFileOwner = { kind: 'venue', venueId }
+  return queueBatch(
+    files.map((file) => {
+      const mediaId = VenueMediaId.parse(newId())
+      const { parts, source } = partsOf(owner, file.prepared)
+      return {
+        id: mediaId,
+        name: file.name,
+        preview: file.preview,
+        video: file.prepared.kind === 'video',
+        parts,
+        finish: (commandId: string) =>
+          sendUnreported(
+            'addVenueMedia',
+            { venueId, ...(courtId === undefined ? {} : { courtId }), source, mediaId },
+            { commandId },
+          ),
+      }
+    }),
+  )
 }
 
 /**
@@ -301,14 +372,8 @@ export async function uploadTeamPicture(
     reportFailure(new Error('Not a picture the editor made'))
     return undefined
   }
-  try {
-    return await uploadFile({ kind: 'group', groupId }, bytes, type.data)
-  } catch (error) {
-    reportFailure(error)
-    return undefined
-  } finally {
-    await refresh(['mediaFiles']).catch(() => undefined)
-  }
+  const { id, part } = mediaPart({ kind: 'group', groupId }, bytes, type.data)
+  return (await uploadNow(part)) ? id : undefined
 }
 
 export const uploadGroupPicture = uploadTeamPicture
@@ -319,20 +384,6 @@ function removeMediaItem(mediaId: MediaId): Promise<boolean> {
 
 function restoreMediaItem(mediaId: MediaId): Promise<boolean> {
   return send('restoreMedia', { mediaId })
-}
-
-export async function addMedia(input: {
-  context: MediaContext
-  source: MediaSource
-  title?: string
-  description?: Markdown
-  match?: MediaMatch
-  players: readonly PlayerId[]
-}): Promise<MediaId | undefined> {
-  const mediaId = MediaId.parse(newId())
-  const { players, ...rest } = input
-  const added = await send('addMedia', { ...rest, players: [...players], mediaId })
-  return added ? mediaId : undefined
 }
 
 type MediaPatch = Omit<CommandInput<'editMedia'>, 'mediaId'>

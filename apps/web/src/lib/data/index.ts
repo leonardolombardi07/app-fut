@@ -13,6 +13,17 @@ export {
 } from './attachments'
 export { photoSrcSet, photoUrl } from './photos'
 export * from './media'
+export {
+  cancelUpload,
+  cancelUploads,
+  cancellable,
+  retryUpload,
+  retryUploads,
+  useUploadBatch,
+  useUploads,
+  type UploadItem,
+  type UploadState,
+} from './upload-queue'
 export * from './match-log'
 export { type RemovedLabel } from './toast-store'
 export { boardTeam, editTeams, newTeamId } from './team-commands'

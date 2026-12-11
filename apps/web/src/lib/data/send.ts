@@ -81,13 +81,16 @@ async function sendOnce<Name extends CommandName>(
   }
 }
 
+/** How a command ended, for a caller that says itself what went wrong. */
+export type Delivered = { ok: true } | { ok: false; error: unknown }
+
 async function deliver<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
   options: CommandOptions,
   /** For an optimistic write: lets reads through again. */
   endWrite?: () => void,
-): Promise<boolean> {
+): Promise<Delivered> {
   /* Minted here, once: every try of this command carries the same id. */
   const sent: CommandOptions = { ...options, commandId: options.commandId ?? newCommandId() }
   try {
@@ -105,16 +108,22 @@ async function deliver<Name extends CommandName>(
       }
     })
     if (!endWrite) await refresh(commands[name].touches)
-    return true
+    return { ok: true }
   } catch (error) {
-    reportFailure(error)
     console.error(`Command "${name}" failed`, error)
     /* A conflict or a missing row means this client's picture is stale, so everything reloads. */
     const stale =
       error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
     await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
-    return false
+    return { ok: false, error }
   }
+}
+
+/** Reports a failure, so a command never throws into an event handler. */
+async function reported(delivering: Promise<Delivered>): Promise<boolean> {
+  const delivered = await delivering
+  if (!delivered.ok) reportFailure(delivered.error)
+  return delivered.ok
 }
 
 /** Confirmed first. Resolves to whether it was applied. */
@@ -123,6 +132,18 @@ export function send<Name extends CommandName>(
   input: CommandInput<Name>,
   options: CommandOptions = {},
 ): Promise<boolean> {
+  return reported(deliver(name, input, options))
+}
+
+/**
+ * Confirmed first, like `send`, but a failure is the caller's to say: the
+ * upload queue waits out a `limited` and sends the same command id again.
+ */
+export function sendUnreported<Name extends CommandName>(
+  name: Name,
+  input: CommandInput<Name>,
+  options: CommandOptions,
+): Promise<Delivered> {
   return deliver(name, input, options)
 }
 
@@ -145,7 +166,7 @@ export function sendOptimistic<Name extends CommandName>(
     throw error
   }
   /* Queued now, so it keeps its place among the commands made after it. */
-  const saved = deliver(name, input, {}, endWrite)
+  const saved = reported(deliver(name, input, {}, endWrite))
   return { shown, saved }
 }
 

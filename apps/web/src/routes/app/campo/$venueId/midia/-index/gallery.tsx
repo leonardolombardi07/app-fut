@@ -16,28 +16,39 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import {
-  addVenueMedia,
   editVenueMedia,
   mediaAccept,
   mediaUrl,
   prepareMedia,
+  publishVenueMedia,
   removeVenueMedia,
   thumbnailOf,
-  uploadMedia,
+  useUploadBatch,
   useVenueMedia,
   type MediaProblem,
+  type PickedMedia,
 } from '@/lib/data'
 import { StripArrows } from '@/components/ui/strip-arrows'
+import {
+  UploadActions,
+  UploadOverview,
+  UploadTiles,
+} from '../../../../-shared/uploads/upload-tiles'
 
 type Filter = 'all' | 'place' | CourtId
 
-/** Each file is prepared on the device and uploaded before it is shown. */
+/**
+ * Each file is prepared on the device, then handed to the upload queue; it
+ * shows in the gallery once it is stored and put on the venue.
+ */
 export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const media = shownVenueMedia(useVenueMedia(venue.id))
   const [filter, setFilter] = useState<Filter>('all')
   const [openId, setOpenId] = useState<VenueMediaId>()
-  const [busy, setBusy] = useState<{ done: number; total: number }>()
+  const [preparing, setPreparing] = useState(false)
+  const [batchId, setBatchId] = useState<string>()
+  const sent = useUploadBatch(batchId)
   const [problem, setProblem] = useState<MediaProblem>()
   const picker = useRef<HTMLInputElement>(null)
   const shown = media.filter(
@@ -48,30 +59,32 @@ export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }
   const open = media.find((item) => item.id === openId)
   const court = venue.courts.find((row) => row.id === filter)
 
-  /** One after the other: a phone uploading four videos at once fails all four. */
+  /** Read one after the other on the device; the queue then sends them at the pace the API allows. */
   async function add(files: readonly File[]): Promise<void> {
     setProblem(undefined)
-    setBusy({ done: 0, total: files.length })
-    for (const [index, file] of files.entries()) {
+    setPreparing(true)
+    const picked: PickedMedia[] = []
+    for (const file of files) {
       const prepared = await prepareMedia(file)
       if (typeof prepared === 'string') {
         setProblem(prepared)
         continue
       }
-      const source = await uploadMedia({ kind: 'venue', venueId: venue.id }, prepared)
-      if (source === undefined) {
-        setProblem('failed')
-        continue
-      }
-      await addVenueMedia({
+      const preview = URL.createObjectURL(
+        prepared.kind === 'video' ? prepared.poster : prepared.bytes,
+      )
+      picked.push({ name: file.name, preview, prepared })
+    }
+    setPreparing(false)
+    if (picked.length === 0) return
+    setBatchId(
+      publishVenueMedia({
         venueId: venue.id,
-        source,
         /* Added while looking at a court: it is of that court. */
         ...(court === undefined ? {} : { courtId: court.id }),
-      })
-      setBusy({ done: index + 1, total: files.length })
-    }
-    setBusy(undefined)
+        files: picked,
+      }),
+    )
   }
 
   const filters: { value: Filter; label: string }[] = [
@@ -121,22 +134,34 @@ export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }
             />
             <Button
               size="sm"
-              disabled={busy !== undefined}
+              disabled={preparing}
               data-testid="venue-media-add"
               onClick={() => {
                 picker.current?.click()
               }}
             >
               <ImagePlus aria-hidden="true" className="size-4" />
-              {busy ? (
-                <FormattedMessage id="media.upload.progress" values={busy} />
-              ) : (
-                <FormattedMessage id="media.add" />
-              )}
+              <FormattedMessage id={preparing ? 'media.upload.reading' : 'media.add'} />
             </Button>
           </>
         ) : null}
       </div>
+      {sent.items.length === 0 ? null : (
+        <section
+          className="flex flex-col gap-3 rounded-xl border border-border p-3"
+          data-testid="venue-media-uploads"
+        >
+          <UploadTiles items={sent.items} />
+          <UploadOverview items={sent.items} />
+          <UploadActions
+            items={sent.items}
+            {...(batchId === undefined ? {} : { batchId })}
+            onKeepGoing={() => {
+              setBatchId(undefined)
+            }}
+          />
+        </section>
+      )}
       {problem === undefined ? null : (
         <p role="alert" className="text-sm text-danger">
           <FormattedMessage id="media.problem" values={{ problem }} />
