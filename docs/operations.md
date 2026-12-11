@@ -860,8 +860,10 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    "Data Scrubber" on. For readable browser stacks, in GitHub: the secret `SENTRY_AUTH_TOKEN`,
    an **organization token** (Sentry, Settings, Developer Settings, Organization Tokens; its only
    scope is `org:ci`: releases and source maps, nothing else), used by no other step; the
-   variables `SENTRY_ORG` (`app-fut`) and `SENTRY_WEB_PROJECT` (`app-fut-web`). Until they are
-   set, a release skips its maps with a notice. Not for previews.
+   variables `SENTRY_ORG` (`app-fut`) and `SENTRY_WEB_PROJECT` (`app-fut-web`); all three set by
+   the owner on 2026-12-11 (the organization is in the US region; an organization token carries
+   its own address, so no `SENTRY_URL` is set). Without them a release skips its maps with a
+   notice. Not for previews.
 5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
    (videos, large receipts) fail in production as before.
    1. In AWS, `sa-east-1`: create the bucket with the settings and CLI commands in "Bucket
