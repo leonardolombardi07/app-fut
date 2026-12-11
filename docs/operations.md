@@ -834,10 +834,11 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    2. Done 2026-12-11: IAM user `app-fut-api-files` with only the inline policy
       `app-fut-files-least` ("IAM policy"). Its access key is created by the owner in the IAM
       console and goes straight into Vercel; it is never written anywhere else.
-   3. In the Vercel project `app-fut-api`, Production only: `FILES_S3_BUCKET`,
-      `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY` (a secret), and optionally
-      `FILES_S3_REGION`. Never `FILES_S3_ENDPOINT`. A release, or a redeploy of the API,
-      picks them up.
+   3. Done 2026-12-11: in the Vercel project `app-fut-api`, Production only, `FILES_S3_BUCKET`,
+      `FILES_S3_REGION` (`sa-east-1`), `FILES_S3_ACCESS_KEY_ID` and `FILES_S3_SECRET_ACCESS_KEY`
+      (both Sensitive), read back by name; the user has exactly one active key. Never
+      `FILES_S3_ENDPOINT`. A release, or a redeploy of the API, picks them up. If the key leaks:
+      deactivate it in IAM, create a new one, replace it in Vercel, then delete the old one.
    4. Upload a photo and a video in the app. The video is the first proof that real S3 enforces
       the signed upload.
    5. Take an export (`backend.mjs export`). Then, from `apps/api` with the operator variables:
