@@ -1184,7 +1184,10 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       const byKey = new Map(all.map((row) => [rowKey(resource, row as never), row]))
       const replaced = new Set(
         all.flatMap((row) => {
-          const id = 'replacesId' in row ? row.replacesId : undefined
+          const id =
+            typeof row === 'object' && row !== null && 'replacesId' in row
+              ? row.replacesId
+              : undefined
           return typeof id === 'string' ? [id] : []
         }),
       )
