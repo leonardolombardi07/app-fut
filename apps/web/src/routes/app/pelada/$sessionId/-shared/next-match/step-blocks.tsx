@@ -12,7 +12,7 @@ import {
   type TeamId,
   type TeamSheet,
 } from '@repo/domain'
-import { Check, Ellipsis, Minus, Plus } from 'lucide-react'
+import { Ellipsis, LogOut, Minus, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ import { dot } from '@/lib/punctuation'
 import { type TeamNamer, useTeamName } from '@/lib/team-label'
 import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PositionAbbreviation } from '../../../../-shared/position-abbreviation'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { ChangeRows } from './change-rows'
@@ -84,22 +85,6 @@ function Block({
   )
 }
 
-function Change({
-  open,
-  onToggle,
-  testId,
-}: {
-  open: boolean
-  onToggle: () => void
-  testId: string
-}) {
-  return (
-    <Button variant="ghost" size="sm" aria-expanded={open} data-testid={testId} onClick={onToggle}>
-      <FormattedMessage id={open ? 'next.adjust.done' : 'nextStep.change'} />
-    </Button>
-  )
-}
-
 /** Someone who may give their place, with the numbers the criteria read. */
 function LeaverRow({
   playerId,
@@ -128,33 +113,40 @@ function LeaverRow({
         className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left hover:bg-surface-muted"
       >
         {player ? <PlayerAvatar player={player.player} size="sm" zoomable={false} /> : null}
-        <span className="min-w-0 flex-1 truncate font-semibold">
-          {nameOf(squad, playerId)}
-          {keeper ? (
-            <span className="ml-1.5 text-xs font-normal text-text-muted">
-              <FormattedMessage id="slot.GK" />
-            </span>
-          ) : null}
-        </span>
-        {row === undefined ? null : (
-          <span className="shrink-0 text-sm text-text-muted tabular-nums">
-            <FormattedMessage id="nextMatch.line.games" values={{ count: row.games }} />
-            {row.onFor > 0 ? (
-              <>
-                {dot}
-                <FormattedMessage id="nextStep.row.on" values={{ count: row.onFor }} />
-              </>
+        {/* The numbers under the name, so a narrow column still shows who it is. */}
+        <span className="flex min-w-0 flex-1 flex-col py-1">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 truncate font-semibold">{nameOf(squad, playerId)}</span>
+            {keeper ? (
+              <span className="shrink-0 text-xs text-text-muted">
+                <FormattedMessage id="slot.GK" />
+              </span>
             ) : null}
+            {player?.position === undefined ? null : (
+              <PositionAbbreviation position={player.position} size="sm" within="control" />
+            )}
           </span>
-        )}
+          {row === undefined ? null : (
+            <span className="truncate text-sm text-text-muted tabular-nums">
+              <FormattedMessage id="nextMatch.line.games" values={{ count: row.games }} />
+              {row.onFor > 0 ? (
+                <>
+                  {dot}
+                  <FormattedMessage id="nextStep.row.on" values={{ count: row.onFor }} />
+                </>
+              ) : null}
+            </span>
+          )}
+        </span>
+        {/* Leaving reads as leaving, not as picked: the danger colour and a way out. */}
         <span
           aria-hidden="true"
           className={cn(
-            'flex size-6 shrink-0 items-center justify-center rounded-full border-2',
-            leaving ? 'border-action bg-action text-on-action' : 'border-border',
+            'flex size-7 shrink-0 items-center justify-center rounded-full border-2',
+            leaving ? 'border-danger text-danger' : 'border-border',
           )}
         >
-          {leaving ? <Check className="size-4" /> : null}
+          {leaving ? <LogOut className="size-4" /> : null}
         </span>
         <span className="sr-only">
           <FormattedMessage id="nextStep.row.leaves" />
@@ -187,7 +179,6 @@ export function StepBlocks({
   const view = usePanelView()
   const [adjusting, setAdjusting] = useState(false)
   const [target, setTarget] = useState<FillTarget>()
-  const [opened, setOpened] = useState<{ leaves?: boolean; enters?: boolean }>({})
   const {
     options,
     selected,
@@ -284,7 +275,8 @@ export function StepBlocks({
     return [{ side, sheet, staying, out: change.out }]
   })
   const anyLeaves = changes.some((change) => change.out.length > 0) || owed.length > 0
-  const leavesOpen = !readOnly && giving.length > 0 && (owed.length > 0 || opened.leaves === true)
+  /* Who leaves and who comes in are always open: the next match is decided by tapping them. */
+  const leavesOpen = !readOnly && giving.length > 0
 
   const outside = line.filter((row) => row.standing.where === 'outside')
   const anyEnters =
@@ -292,8 +284,7 @@ export function StepBlocks({
     needs.some((need) => need.kind === 'enters') ||
     entering !== undefined ||
     (!readOnly && !bare && outside.length > 0)
-  const placesOpen = needs.some((need) => need.kind === 'enters')
-  const entersOpen = !readOnly && !bare && (placesOpen || opened.enters === true)
+  const entersOpen = !readOnly && !bare
 
   const selectedLabel = selected === undefined ? '' : optionLabel(intl, matchUp, selected)
 
@@ -460,14 +451,6 @@ export function StepBlocks({
                     { type: 'unit', style: 'narrow' },
                   )}
                 </p>
-              ) : giving.length > 0 ? (
-                <Change
-                  open={leavesOpen}
-                  testId="step-leaves-change"
-                  onToggle={() => {
-                    setOpened({ ...opened, leaves: !leavesOpen })
-                  }}
-                />
               ) : undefined
             }
           >
@@ -486,6 +469,9 @@ export function StepBlocks({
                     label: <FormattedMessage id={`nextStep.leaves.${rule}`} />,
                   }))}
                 />
+                <p className="font-semibold" data-testid="step-leaves-prompt">
+                  <FormattedMessage id="nextStep.leaves.prompt" />
+                </p>
                 {giving.map(({ side, sheet, staying, out }) => (
                   <div key={side} className="flex flex-col" data-testid={`step-leavers-${side}`}>
                     <p className="flex min-h-9 items-center gap-1.5">
@@ -560,15 +546,6 @@ export function StepBlocks({
                         <Plus aria-hidden="true" />
                       </IconButton>
                     </span>
-                  )}
-                  {placesOpen || bare ? null : (
-                    <Change
-                      open={entersOpen}
-                      testId="step-enters-change"
-                      onToggle={() => {
-                        setOpened({ ...opened, enters: !entersOpen })
-                      }}
-                    />
                   )}
                 </>
               )

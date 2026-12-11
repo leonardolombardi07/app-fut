@@ -1,5 +1,5 @@
 import { type PlayerId, type Side, type TeamSheet } from '@repo/domain'
-import { Dices, Ellipsis, Plus, X } from 'lucide-react'
+import { Dices, Ellipsis, LogIn, LogOut, Plus, X } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
@@ -7,15 +7,33 @@ import { cn } from '@/lib/cn'
 import { dot } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PositionAbbreviation } from '../../../../-shared/position-abbreviation'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { type FillTarget } from './fill-place'
 import { TeamMark } from '@/lib/team-mark'
 
 const chip =
-  'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-border pr-3 pl-1.5 text-sm font-semibold md:min-h-9'
+  'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border pr-3 pl-1.5 text-sm font-semibold md:min-h-9'
+
+type Way = 'leaves' | 'enters'
+
+/*
+ * Out and in read at a glance: the danger and positive tokens, and never the
+ * colour alone (an arrow out of or into the door, and the row's own heading).
+ */
+const ways = {
+  leaves: { edge: 'border-danger', text: 'text-danger', Icon: LogOut },
+  enters: { edge: 'border-positive', text: 'text-positive', Icon: LogIn },
+} as const satisfies Record<Way, { edge: string; text: string; Icon: typeof LogIn }>
+
+function WayIcon({ way }: { way: Way }) {
+  const { Icon, text } = ways[way]
+  return <Icon aria-hidden="true" className={cn('size-4 shrink-0', text)} />
+}
 
 function PersonChip({
+  way,
   squad,
   playerId,
   waits = false,
@@ -23,6 +41,7 @@ function PersonChip({
   testId,
   onTap,
 }: {
+  way: Way
   squad: Squad
   playerId: PlayerId
   /** Listed to come in, with no place yet. */
@@ -35,8 +54,16 @@ function PersonChip({
   const player = squad.byId.get(playerId)
   const body = (
     <>
+      <WayIcon way={way} />
       {player ? <PlayerAvatar player={player.player} size="sm" zoomable={false} /> : null}
       <span className="min-w-0 truncate">{nameOf(squad, playerId)}</span>
+      {player?.position === undefined ? null : (
+        <PositionAbbreviation
+          position={player.position}
+          size="sm"
+          within={onTap ? 'control' : undefined}
+        />
+      )}
       {waits ? (
         <span className="sr-only">
           <FormattedMessage id="nextMatch.enters.waits" />
@@ -44,7 +71,7 @@ function PersonChip({
       ) : null}
     </>
   )
-  const look = cn(chip, waits && 'border-dashed text-text-muted')
+  const look = cn(chip, ways[way].edge, waits && 'border-dashed text-text-muted')
   return onTap ? (
     <button
       type="button"
@@ -64,11 +91,12 @@ function PersonChip({
 }
 
 /** A whole team that leaves or comes in: one chip, not a list of names. */
-function TeamChip({ team, count }: { team: TeamSheet; count: number }) {
+function TeamChip({ way, team, count }: { way: Way; team: TeamSheet; count: number }) {
   const teamName = useTeamName()
   const name = teamName(team)
   return (
-    <span className={chip} data-testid={`next-change-team-${team.id}`}>
+    <span className={cn(chip, ways[way].edge)} data-testid={`next-change-team-${team.id}`}>
+      <WayIcon way={way} />
       <TeamMark team={team} name={name} size="sm" />
       <span className="min-w-0 truncate">
         <FormattedMessage id="nextMatch.team.count" values={{ team: name, count }} />
@@ -78,12 +106,14 @@ function TeamChip({ team, count }: { team: TeamSheet; count: number }) {
 }
 
 function Row({
+  way,
   testId,
   heading,
   detail,
   action,
   children,
 }: {
+  way: Way
   testId: string
   /** Absent: whoever draws the row names it. */
   heading: ReactNode | undefined
@@ -97,7 +127,13 @@ function Row({
       {heading === undefined && detail === undefined && action === undefined ? null : (
         <div className="flex min-h-6 items-center gap-2">
           {heading === undefined ? null : (
-            <h3 className="shrink-0 text-xs font-semibold tracking-wide text-text-muted uppercase">
+            <h3
+              className={cn(
+                'flex shrink-0 items-center gap-1 text-xs font-semibold tracking-wide uppercase',
+                ways[way].text,
+              )}
+            >
+              <WayIcon way={way} />
               {heading}
             </h3>
           )}
@@ -192,6 +228,7 @@ export function ChangeRows({
       ) : undefined
     return (
       <Row
+        way="leaves"
         testId="next-leaves"
         heading={
           bare ? undefined : count === 0 ? (
@@ -218,11 +255,17 @@ export function ChangeRows({
       >
         {leaving.map((change) =>
           change.side === undefined && change.wholeTeam && !placesOpen ? (
-            <TeamChip key={change.team.id} team={change.team} count={change.out.length} />
+            <TeamChip
+              key={change.team.id}
+              way="leaves"
+              team={change.team}
+              count={change.out.length}
+            />
           ) : (
             change.out.map((playerId) => (
               <PersonChip
                 key={playerId}
+                way="leaves"
                 squad={squad}
                 playerId={playerId}
                 testId={`next-out-${playerId}`}
@@ -252,6 +295,7 @@ export function ChangeRows({
   const count = coming.reduce((sum, change) => sum + change.in.length + change.queued.length, 0)
   return (
     <Row
+      way="enters"
       testId="next-enters"
       heading={
         bare ? undefined : count === 0 ? (
@@ -286,7 +330,7 @@ export function ChangeRows({
     >
       {coming.map((change) =>
         change.wholeTeam ? (
-          <TeamChip key={change.team.id} team={change.team} count={change.in.length} />
+          <TeamChip key={change.team.id} way="enters" team={change.team} count={change.in.length} />
         ) : (
           [
             ...change.in.map((playerId) => ({ playerId, waits: false })),
@@ -294,6 +338,7 @@ export function ChangeRows({
           ].map(({ playerId, waits }) => (
             <span key={playerId} className="inline-flex max-w-full items-center gap-0.5">
               <PersonChip
+                way="enters"
                 squad={squad}
                 playerId={playerId}
                 waits={waits}
@@ -337,7 +382,11 @@ export function ChangeRows({
               onClick={() => {
                 onAsk({ kind: 'place', side })
               }}
-              className={cn(chip, 'border-dashed pl-3 text-text-muted hover:bg-surface-muted')}
+              className={cn(
+                chip,
+                ways.enters.edge,
+                'border-dashed pl-3 text-text-muted hover:bg-surface-muted',
+              )}
             >
               <Plus aria-hidden="true" className="size-4" />
               <FormattedMessage id="nextMatch.enters.owed" values={{ count: open }} />

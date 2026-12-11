@@ -379,14 +379,22 @@ export function useMatchUp({
    * reforco of this match, however the side was put together.
    */
   const { home: homeSheet, away: awaySheet, keepAsTeams } = plan.sides ?? proposed
-  const pair = useMemo<MatchUpPair>(
-    () => ({
+  const pair = useMemo<MatchUpPair>(() => {
+    /*
+     * One person never plays for both sides of one match, though the board may
+     * have them in two teams (owner, 2026-12-11): whatever made the pair (a
+     * rule, a stored plan from before a board edit, a hand), the home side
+     * keeps them, as the rules do.
+     */
+    const both = new Set(sharedPlayers(homeSheet.lineup, awaySheet.lineup))
+    const away =
+      both.size === 0 ? awaySheet : { ...awaySheet, lineup: withoutPlayers(awaySheet.lineup, both) }
+    return {
       home: withLoansMarked(homeSheet, teams, keepAsTeams),
-      away: withLoansMarked(awaySheet, teams, keepAsTeams),
+      away: withLoansMarked(away, teams, keepAsTeams),
       keepAsTeams,
-    }),
-    [homeSheet, awaySheet, keepAsTeams, teams],
-  )
+    }
+  }, [homeSheet, awaySheet, keepAsTeams, teams])
 
   /*
    * While a match is being played, "winner stays" has a side nobody knows yet
