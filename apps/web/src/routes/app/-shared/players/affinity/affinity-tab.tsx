@@ -201,10 +201,13 @@ export function AffinityTab({
               placeholder={intl.formatMessage({ id: 'ties.search' })}
             />
           </div>
-          <FieldHelp
-            label={intl.formatMessage({ id: 'affinity.title' })}
-            help={intl.formatMessage({ id: 'affinity.intro' })}
-          />
+          {/* Its own 44px: beside controls, the "?" must not reach into their touch area. */}
+          <span className="flex size-11 shrink-0 items-center justify-center md:size-8">
+            <FieldHelp
+              label={intl.formatMessage({ id: 'affinity.title' })}
+              help={intl.formatMessage({ id: 'affinity.intro' })}
+            />
+          </span>
           <div className="ml-auto flex items-center gap-2">
             {split ? (
               <Segmented
