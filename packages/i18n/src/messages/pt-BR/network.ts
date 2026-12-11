@@ -120,7 +120,7 @@ export const network = {
   'venue.new.courtName': 'Campo 1',
   'venue.new.submit': 'Cadastrar',
   'venue.groups': 'Quem joga aqui',
-  'venue.groups.empty': 'Nenhum grupo joga aqui ainda.',
+  'venue.groups.empty': 'Nenhum grupo seu joga aqui.',
   'venue.groups.when': '{weekday}, {time}',
   'venue.upcoming': 'Próximos jogos aqui',
   'venue.upcoming.championship': 'Campeonato em andamento',

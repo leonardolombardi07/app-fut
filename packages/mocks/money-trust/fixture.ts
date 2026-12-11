@@ -129,6 +129,16 @@ function world(shared = false): Seed {
       player(people.otherAdmin, 'Iara'),
     ],
     groups: [group(ids.group, 'Quinta'), group(ids.otherGroup, 'Domingo')],
+    /* Where both groups play: what a venue's agenda tells, and to whom. */
+    venues: [
+      {
+        id: ids.venue,
+        name: 'Arena',
+        neighborhood: 'Tijuca',
+        city: 'Rio de Janeiro',
+        courts: [{ id: 'court-1', name: 'Quadra 1', format: 'society' }],
+      },
+    ],
     memberships: [
       membership(people.admin, 'admin', 'unset'),
       membership(people.member, 'member', 'unset'),
