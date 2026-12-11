@@ -195,6 +195,7 @@ One JSON line per request, written when it ends. Undefined fields are left out.
 | `changeSeq`, `rowsChanged` | For a write that changed something: where the store moved to, and how many rows |
 | `dbMs`, `dbQueries` | Time spent in Postgres and the number of statements |
 | `lockWaitMs` | For a write: time waiting to be the only writer (this instance's queue and the database lock together) |
+| `poolWaitMs`, `cacheWaitMs` | Time waiting for a connection of this instance's pool (five; its `BEGIN` included), and for this instance's typed cache: another request was catching it up or reading it ("Typed store" in `docs/backend.md`). Left out under 1 ms. Also in `Server-Timing` as `pool` and `cache` |
 | `engine` | Which store served: `rows` (`store_rows`) or `typed` (a table per resource). "Moving to the typed store" |
 | `scopes` | For a typed write: the scopes it held (`g:<group>`, `p:<player>`, `v:<venue>`; up to eight, spaces between) |
 | `lockWaitGlobalMs`, `lockWaitScopesMs`, `headWaitMs` | For a typed write: the wait for the shared lock (long only behind an operator change), for its scopes (behind other writes to the same group), and for the head (`store_meta`, the one point every write passes) |

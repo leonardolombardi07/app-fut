@@ -142,6 +142,8 @@ function serverTiming(context: RequestContext, total: number): string {
     `db;dur=${String(Math.round(context.db.ms))};desc="${String(context.db.queries)} queries"`,
   ]
   if (context.lockWaitMs > 0) parts.push(`lock;dur=${String(Math.round(context.lockWaitMs))}`)
+  if (context.poolWaitMs >= 1) parts.push(`pool;dur=${String(Math.round(context.poolWaitMs))}`)
+  if (context.cacheWaitMs >= 1) parts.push(`cache;dur=${String(Math.round(context.cacheWaitMs))}`)
   return parts.join(', ')
 }
 
@@ -194,6 +196,8 @@ export async function observe(
     facts: caller === undefined ? {} : { caller },
     db: { queries: 0, ms: 0 },
     lockWaitMs: 0,
+    poolWaitMs: 0,
+    cacheWaitMs: 0,
   }
   return await requests.run(context, async () => {
     let response: Response
@@ -256,6 +260,8 @@ export async function observe(
       dbMs: Math.round(context.db.ms),
       dbQueries: context.db.queries,
       lockWaitMs: context.lockWaitMs > 0 ? Math.round(context.lockWaitMs) : undefined,
+      poolWaitMs: context.poolWaitMs >= 1 ? Math.round(context.poolWaitMs) : undefined,
+      cacheWaitMs: context.cacheWaitMs >= 1 ? Math.round(context.cacheWaitMs) : undefined,
       engine: facts.engine,
       scopes: facts.scopes === undefined ? undefined : facts.scopes.slice(0, 8).join(' '),
       lockWaitGlobalMs: facts.lockWaitGlobalMs,

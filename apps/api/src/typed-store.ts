@@ -14,7 +14,7 @@ import {
   type DeletionKind,
   type MockBackend,
 } from '@repo/mocks'
-import { currentRequest, elapsed, note, noteLockWait, writeLine } from './context'
+import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
 import { database, text, textOrNull, whole, type Queryable, type Row as Record_ } from './sql'
 import {
@@ -215,6 +215,7 @@ function guarded<Result>(work: () => Promise<Result>): Promise<Result> {
   return Promise.race([before, timeout]).then(
     async () => {
       clearTimeout(timer)
+      noteCacheWait(performance.now() - asked)
       try {
         return await work()
       } finally {
