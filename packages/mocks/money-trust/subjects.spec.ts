@@ -315,7 +315,7 @@ describe('a page of history, narrowed', () => {
   }
 
   it("answers a player's money with the reversals of it, cut as the history is", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.ok('registerPayment', payment('pay-member', people.member, 2400), 'admin')
     world.ok('registerPayment', payment('pay-drop-in', people.dropIn, 2500), 'admin')
     world.ok('reverseEntry', { entryId: 'rev-member', targetId: 'pay-member' }, 'admin')
@@ -329,7 +329,7 @@ describe('a page of history, narrowed', () => {
   })
 
   it('refuses a filter the history does not take, never answering it unfiltered', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     expect((await page(world, 'admin', 'ledger', 'reviewer=x')).status).toBe(400)
     expect((await page(world, 'admin', 'ledger', 'player=a&player=b')).status).toBe(400)
     expect((await page(world, 'admin', 'overrides', 'player=x')).status).toBe(200)
