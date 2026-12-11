@@ -26,6 +26,7 @@ import { DaySummaryCard } from './-shared/day-summary'
 import { DayTableCard } from './-shared/day-table'
 import { KeeperCard } from './-shared/keeper-card'
 import { useSessionMediaScope } from './-shared/media-scope'
+import { type SessionPlay } from './-shared/use-session-play'
 import { useRecording } from './-shared/recording/use-recording'
 import { SessionHub } from './-shared/session-hub'
 import { useTeamPages } from './-shared/team-link'
@@ -73,8 +74,6 @@ function SessionDetail({ session }: { session: Session }) {
   const invites = useInvites(groupId)
   const teamPages = useTeamPages(session)
   const recording = useRecording(day)
-  const mediaScope = useSessionMediaScope(session, play)
-  const media = useNewestMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
   const openParticipants = useOpenParticipants(sessionId)
   const tableRows = useMemo(() => {
@@ -262,15 +261,7 @@ function SessionDetail({ session }: { session: Session }) {
         </div>
       </div>
 
-      {seesDay ? (
-        <MediaHighlights
-          scope={mediaScope}
-          media={media}
-          title={intl.formatMessage({ id: 'media.rail.title' })}
-          all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId } }}
-          offerWhenEmpty={!ahead}
-        />
-      ) : null}
+      {member ? <DayMedia session={session} play={play} offerWhenEmpty={!ahead} /> : null}
 
       {member ? (
         <Section
@@ -305,5 +296,32 @@ function SessionDetail({ session }: { session: Session }) {
         }}
       />
     </SessionHub>
+  )
+}
+
+/**
+ * The day's newest photos and videos: the group's history, so members alone
+ * read it; a player hired for the day, or a visitor, never asks for it.
+ */
+function DayMedia({
+  session,
+  play,
+  offerWhenEmpty,
+}: {
+  session: Session
+  play: SessionPlay
+  offerWhenEmpty: boolean
+}) {
+  const intl = useIntl()
+  const scope = useSessionMediaScope(session, play)
+  const media = useNewestMediaOf(session.groupId, scope.context)
+  return (
+    <MediaHighlights
+      scope={scope}
+      media={media}
+      title={intl.formatMessage({ id: 'media.rail.title' })}
+      all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId: session.id } }}
+      offerWhenEmpty={offerWhenEmpty}
+    />
   )
 }
