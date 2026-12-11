@@ -8,6 +8,7 @@ import {
   type LedgerAccess,
   type LedgerEntry,
   type LedgerView,
+  groupBondsOf,
   groupFormOf,
   groupStatsAnswer,
   groupStatsView,
@@ -984,6 +985,24 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
             }),
       })),
+    }
+  },
+
+  groupBonds(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const pairs = groupBondsOf(group.id, {
+      sessions: ctx.rows('sessions'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      attendances: ctx.rows('attendances'),
+      memberships: ctx.rows('memberships'),
+      vouches: ctx.rows('vouches'),
+      /* Organizers' word about a pair goes to whom may see ties, nobody else (architecture.md). */
+      ties: can(standing, 'ties.view') ? ctx.rows('ties') : [],
+    })
+    return {
+      groupId: group.id,
+      pairs: pairs.map(({ tie, ...pair }) => (tie === undefined ? pair : { ...pair, tie })),
     }
   },
 

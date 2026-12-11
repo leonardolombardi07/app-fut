@@ -608,6 +608,33 @@ export const queries = {
     }),
   }),
 
+  groupBonds: query({
+    forPages: true,
+    /* Who is in, who brought whom, vouches and ties are the core's; games and days together, the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    days: true,
+    description:
+      "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: GroupId,
+      pairs: z.array(
+        z.object({
+          /** The pair in id order. */
+          a: PlayerId,
+          b: PlayerId,
+          teammateMatches: z.number().int(),
+          sessionsTogether: z.number().int(),
+          invited: z.boolean(),
+          vouched: z.boolean(),
+          /** What an organizer declared; only to readers with `ties.view`. */
+          tie: z.enum(['together', 'apart']).optional(),
+        }),
+      ),
+    }),
+  }),
+
   myGroups: query({
     forPages: true,
     /* Who they are and where they play is their own; each group's face and open days, its core; their balance, its history. */

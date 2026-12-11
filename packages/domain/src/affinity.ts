@@ -87,7 +87,7 @@ export function closenessOf(bond: Bond): number {
   return bond.teammateMatches >= teammatesToKnow ? 0.05 : 0
 }
 
-export function computeBonds(input: {
+export type BondsInput = {
   ties: readonly Tie[]
   memberships: readonly Pick<Membership, 'playerId' | 'invitedBy'>[]
   vouches: readonly Pick<Vouch, 'playerId' | 'voucherId'>[]
@@ -95,14 +95,24 @@ export function computeBonds(input: {
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
   attendances: readonly Attendance[]
   finishedSessionIds: ReadonlySet<SessionId>
-}): Bonds {
-  const bonds = new Map<string, Bond>()
+}
+
+/** A pair's bond with its two people, `a` before `b` in id order. */
+export type PairBond = Bond & { a: PlayerId; b: PlayerId }
+
+export function computeBonds(input: BondsInput): Bonds {
+  return pairBondsOf(input)
+}
+
+/** The bonds with the pair each is about, by `pairKey`. */
+export function pairBondsOf(input: BondsInput): Map<string, PairBond> {
+  const bonds = new Map<string, PairBond>()
   function edit(a: PlayerId, b: PlayerId, change: (bond: Bond) => void): void {
     if (a === b) return
     const key = pairKey(a, b)
     let bond = bonds.get(key)
     if (!bond) {
-      bond = { ...noBond }
+      bond = a < b ? { ...noBond, a, b } : { ...noBond, a: b, b: a }
       bonds.set(key, bond)
     }
     change(bond)
