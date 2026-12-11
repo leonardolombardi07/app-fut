@@ -90,14 +90,16 @@ Rejected: full event sourcing for every aggregate; plain CRUD with an audit tabl
 - **Cross-group reads go by the Person** (the career, the network card, Descobrir, the person code, a hired keeper).
 - **This replaces merging two profiles.**
 
-**Proposed by the design, awaiting the owner** (its section 10 has the questions; the design's recommendations are stated here as concepts):
+**Also decided on 2026-12-10, from the design's questions** (its section 10):
 
-- Only someone with an account has a Person. A Player belongs to one group for good and anchors its history, so it is never deleted: it is a member (with a role), a visitor (named in the group's rows without being a member, such as a hired keeper) or someone who left; someone who comes back is the same Player.
-- A link takes both sides: the group offers, the person accepts having seen what comes with it (days played, balance owed). Either side alone may end it; every change is logged and the person told.
+- Only someone with an account has a Person. A Player belongs to one group for good and anchors its history, so it is never deleted: it is a member (with a role), a visitor (named in the group's rows without being a member, such as a hired keeper) or someone who left; someone who comes back is the same Player. Every championship belongs to a group.
+- A link takes both sides: the group offers, the person accepts having seen what comes with it (days played, balance owed). The person may end it at any time, an organizer only within 30 days of the link; every change is logged and the person told.
 - Who someone is (names, face, birth, body, contact) is the Person's alone while linked; how someone plays and what the group calls them are the traits a group may override. An unlinked Player holds the group's own record, and every Player keeps a name of its own, so an unlink or an account deletion never leaves it blank. One reader gives the shown value.
 - Inside a group's rows a person is named by their Player there; outside any group, by their Person. The actor is the Person, acting in a group through its Player there. Cross-group reads follow the current link, never a past one.
-- Facts and statements made for the network (days played, show-up, vouches) rise to the network card as counts; opinions (attributes, playstyles, reviews, ratings, ties) and money never leave the group.
-- Two Players of one person in one group are prevented at the doors and never merged; an empty one may be joined into the other.
+- Opinions (attributes, playstyles, reviews, ratings, ties) and money never leave the group. A vouch is not an opinion but a statement made for the network: in favour only, and shown on the network card with who made it.
+- A guest is never shared between groups; an organizer of both may start a Player from the other group's, copying what they choose (never history or money), warned before ratings are copied.
+- Two Players of one person in one group are joined: one logged write makes the group's rows name one Player, the person confirming when linked. It is the one write allowed to rewrite who append-only rows name, never what happened; nothing reads through an alias.
+- Deleting an account erases the Person and ends its links; each group keeps its Player under the name it recorded, with its history and money.
 
 What is true now:
 

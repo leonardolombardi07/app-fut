@@ -2,7 +2,7 @@
 
 Backlog row C24.1. Written on 2026-12-10 from the owner's decision of the same day (`docs/roadmap.md`, "Decided by the owner on 2026-12-10") and from the code on local `main` at `a2ae10b2`. Nothing here is built. `docs/architecture.md` section 6 carries the principle; where the two differ, architecture.md wins. Stage B (C22.3, [data-loading.md](data-loading.md)) waits for this design.
 
-The owner decided the model; this file designs it in full, says where it costs something, and proposes an answer to each hole. Section 10 lists what is still the owner's to decide.
+The owner decided the model; this file designs it in full, says where it costs something, and answers each hole. The owner settled its eight questions on 2026-12-10 (section 10).
 
 ## 1. What exists today
 
@@ -55,7 +55,7 @@ A Player has an optional link to a Person. At most one Player per group and Pers
 - **Linking takes both sides.** The group offers (an organizer with `roster.edit` makes a claim link for that Player, or invites the Person naming that Player) and the person accepts. Neither side links alone, because a link opens the Player's history and money to the person (read rule 2) and the Person's profile to the group (read rule 4).
 - **Before accepting, the person sees what comes with it**: the group, the name it uses, the days played, the balance owed.
 - **On accepting, what the group knew may complete the Person**: each of the Person's empty fields that the Player's record fills is offered, and only what the person ticks is copied. After that the Person rules those fields.
-- **Unlinking takes one side**: the person ("this is not me", or ending it) or an organizer with `roster.edit` (a wrong link). Every link and unlink is kept in the group's audit log (who, when, which Player, which Person), and the person is told.
+- **Unlinking takes one side**: the person, at any time ("this is not me", or ending it); an organizer with `roster.edit`, only within 30 days of the link (the window in which a wrong link shows), so no organizer can later take a person's history in the group away. Every link and unlink is kept in the group's audit log (who, when, which Player, which Person), and the person is told.
 
 ### 2.4 Traits
 
@@ -63,7 +63,9 @@ A trait sits where its meaning lives. Three kinds:
 
 1. **Who someone is** (names, face, birth, nationality, body, club, contact, code, account). The Person's. While a Player is linked, the group shows the Person's value and cannot edit it. A Player with no link holds the group's own record of these, typed by an organizer.
 2. **How someone plays and what the group calls them** (positions, foot, weak foot, skill moves, display name). At both levels. The Person's value is the default; a value on the Player applies inside that group only, and overrides.
-3. **What the group thinks and does** (standing, role, billing, attributes, playstyles, ties, reviews, ratings, money, vouches). The Player's alone, never shown outside the group, never copied to the Person or to another group.
+3. **What the group thinks and does** (standing, role, billing, attributes, playstyles, ties, reviews, ratings, money). The Player's alone, never shown outside the group and never copied to the Person. One exception, by choice: an organizer of two groups may copy it when starting a Player in the other (section 3.10).
+
+A **vouch** is none of these: it is a statement a member makes for the network, only ever in favour, and shown on the network card with who made it (section 3.7).
 
 Two rules make the levels safe:
 
@@ -171,7 +173,7 @@ Quinta opens a goalkeeper call; Carlos (a Person who posted his availability) ap
 | Carlos | That day: its overview, matches and team lists, his own lines (rule 2). Not Quinta's other days, ratings or roster | His Person, his application |
 | Ana and Bruno | Carlos's minimal card on the day; not his full profile (one day as a keeper opens no profiles, rule 4) | Ana: the day's lines naming Carlos, the pay as an expense of the pot |
 
-If Carlos plays again next month, it is the same visitor Player. If Quinta later invites him as a member, the same Player becomes a member. His network card counts both days.
+If Carlos plays again next month, it is the same visitor Player. If Quinta later invites him as a member, the same Player becomes a member. His network card counts both days. Before approving, Ana read that card: days played, show-up, and the vouches in his favour with who made them ("Gil, Sexta"); Gil was told, when he vouched, that his name and group would show there.
 
 ### 3.8 Bruno deletes his account
 
@@ -181,16 +183,33 @@ If Carlos plays again next month, it is the same visitor Player. If Quinta later
 | Ana | Bruno's Player in Quinta, unlinked, under the name Quinta recorded when he joined; his days, numbers and any debt as they were | Quinta's Player |
 | Gil | The same in Sexta | Sexta's Player |
 
-No row of history or money changes. Whether the groups keep the name they recorded is question 4.
+No row of history or money changes, and the groups keep the name they recorded: as in a shared-expenses app, the person's profile goes and the shared record stays (decision 4). The app offers no option to erase the name from the groups.
 
 ### 3.9 Two Players of one person in one group
 
 Before Ana sent Fabio his claim link, Fabio opened Quinta's group link with a new account and got a second Player, linked to his Person. Ana now tries to offer him the guest Player with his 14 days: refused, he already has a Player in Quinta.
 
-- **If one of the two has no history** (nothing in the append-only logs and no finished day), Ana uses "join with": the empty one is deleted (a tombstone), its open answers are answered again on the other by ordinary commands, and the other is linked. Nothing is rewritten.
-- **If both have history**, both stay: Quinta's records of Fabio are two, and only one is linked. Fabio's career shows the linked one. Whether a merge inside a group is ever built is question 1.
+Ana uses **"join"** on the two (`mergePlayers`, `roster.edit`):
+
+- In one write, every row of Quinta that names the second Player is made to name the first: goals, lines, answers, teams, money, reviews, attribute changes, ballots, ties, vouches. The second is deleted (a tombstone). It is logged (who, when, which two) and the group's versions move like any write.
+- **It is the one write allowed to rewrite append-only rows.** It changes who a line is about, never what happened, and only inside one group. Nothing reads through an alias afterwards: every reader sees one Player, as if it had been so from the start.
+- **When either Player is linked, the person confirms**, having seen what they take on (days, balance). If each is linked to a different Person, the join is refused: unlink the wrong one first.
+- **Refused when the two meet on the same day** (both answered one pelada, both in one match, both in one poll), since one human cannot be both: Ana corrects that day first.
+- After D2 a device may still hold a queued command naming the deleted Player: it is refused like any command naming something deleted.
 
 The doors make this rare: when Ana adds someone, the sheet suggests a Person she can reach with a similar name; when someone signed in opens a group link, they are asked whether the group already knows them, and the group's organizers see a new Player that resembles an unlinked one ("may be Fabio").
+
+### 3.10 A guest in two groups
+
+Ana organizes Quinta and Terca; the guest Fabio (no account) plays in both. In Terca's "add" sheet, Ana picks "start from someone in another of my groups" and chooses Quinta's Fabio. She ticks what to copy, from nothing to everything of Quinta's record and view of him: names, photo, positions, foot, birth year, and also attributes and playstyles.
+
+| Who | Sees | May change |
+| --- | --- | --- |
+| Ana | Before copying attributes or playstyles: "Terca's organizers will see Quinta's ratings of Fabio" (some may be another organizer's) | Each group's Fabio apart: after the copy they share nothing |
+| Terca's other organizers | Terca's Fabio, with what was copied | Terca's Fabio |
+| Quinta | Nothing of Terca | - |
+
+Never copied: days, goals, money, reviews, ties: they are Quinta's facts. The two records meet in one Person only when Fabio gets an account and links in each. Only someone who organizes both groups can copy, so no group's data reaches anyone who could not read it already, except what the warning names.
 
 ## 4. Commands and named queries
 
@@ -209,16 +228,19 @@ Today's contract, command by command where identity is involved. Everything else
 | `inviteToGroup` | Invites a Person; may name an unlinked Player of the group to link on accepting |
 | `answerGroupInvitation` | Accepting makes a member Player, or links the named one, with the fields chosen |
 | `withdrawGroupInvitation` | Unchanged |
-| `addExistingPlayer` | Removed in P3. A guest is a group's record: another group cannot add it (question 6). From P2 it answers "not found" in every case, as it answers today for someone out of reach |
+| `addExistingPlayer` | Removed in P3. A guest is a group's record and is never shared (decision 6). From P2 it answers "not found" in every case, as it answers today for someone out of reach |
+| `addPlayers` from another group | Takes an optional source Player and the parts to copy; allowed only when the actor organizes both groups (section 3.10) |
+| (none) | `mergePlayers`: two Players of one group become one (section 3.9) |
 | `joinByInvite` | Signed in: the person's Player in that group if there is one (member again if left), else a new member Player linked to them; never a second. Anonymous, while C21.15 keeps that path: an unlinked Player, as today |
 | `setPlayerCode` | `setPersonCode`: the Person's |
 | `setContact`, `verifyIdentity` | On the Person; inputs unchanged |
 | `postAvailability`, `withdrawAvailability`, `applyToCall`, `answerInvitation`, `withdrawApplication` | The Person posts and applies |
 | `inviteToCall` | Invites a Person |
 | `decideApplication` | Approving makes or reuses the group's Player for that Person and names it: a visitor on the session's booked attendance; for a championship (a team's place, or a whole team's entry, whose applicant goes on its bench) a member with the role guest, as `ensureGuest` makes today |
-| `vouchFor`, `reviewPlayer`, `withdrawReview`, `setTie` | Unchanged: about a Player, by the actor's Player in that group |
+| `vouchFor` | Unchanged in input: in favour only, never against. The form says the voucher's name and group will show on the person's network card |
+| `reviewPlayer`, `withdrawReview`, `setTie` | Unchanged: about a Player, by the actor's Player in that group |
 | `changeCompetitionPlayers`, `changeCompetitionTeams` | Unchanged: the group's Players |
-| `createCompetition` with no group | Question 5 |
+| `createCompetition` with no group | Refused: every championship has a group; the creation flow makes one when none is picked (decision 5) |
 | Account flows (`account.ts`): sign-up, claim link, rebind | Sign-up makes a Person. The claim link offers a Player and runs `linkPlayer`. Rebind moves a Person to another account |
 
 Named queries (`packages/domain/src/queries.ts`, and stage B's):
@@ -229,7 +251,7 @@ Named queries (`packages/domain/src/queries.ts`, and stage B's):
 | `groupPlayers`, `groupOverview`, `playerProfile` | A group's Players with their shown traits; a profile adds the Person, cut by rule 4 |
 | `findPeople` | Persons only, as minimal cards; the group's own unlinked Players are in its core already |
 | `search` | Its people are the Players of the reader's groups, by shown name, each with its group, as today |
-| `networkCards` | By Person, counted over the Person's linked Players |
+| `networkCards` | By Person, counted over the Person's linked Players; vouches listed with who made them (their minimal card) and their group |
 | `careerOutside` and stage B's `career` | One query, `career`, by Person: every linked Player in any standing |
 | `invite` | Who is going: minimal cards for linked Players, the recorded name for the others |
 | `keeperJob`, `myCalls`, `discoverFeed` | By Person |
@@ -239,7 +261,7 @@ Named queries (`packages/domain/src/queries.ts`, and stage B's):
 ## 5. History stays valid
 
 - **Ids.** No stored row changes id. Rows name Players; today's player id becomes the Player's id in its group, and for account holders the Person's id as well (section 6).
-- **Match events, lineups, attendances, tallies, ballots, rulings.** Keyed by Player, untouched. A group's projections (scores, tables, statistics, rankings, records, ratings) read Players and never look at links, so linking or unlinking moves no number in a group.
+- **Match events, lineups, attendances, tallies, ballots, rulings.** Keyed by Player, untouched, except by a join of two Players of one group (section 3.9), which rewrites who a row names inside that group, in one logged write. A group's projections (scores, tables, statistics, rankings, records, ratings) read Players and never look at links, so linking or unlinking moves no number in a group.
 - **The career and the network card** are projections over the Person's current links. Nothing is stored, so a link adds that group's history at once and an unlink takes it away at once; relinking brings it back. History follows the current link, never a past one.
 - **Ledger.** A party is a Player. A debt stays with the Player through any link change; the person sees it only while linked, and sees it before accepting (section 3.2). A Player later linked to a different Person carries its balance to that Person: it was always the Player's.
 - **Reviews and ratings.** About a Player, by a Player, in one group; never part of the Person or the career.
@@ -282,7 +304,7 @@ Going back:
 
 Notes:
 
-- **Existing account holders are not asked to confirm** what moves to their Person: today those values are already shown and edited as theirs. Question 2.
+- **Existing account holders are not asked to confirm** what moves to their Person: today those values are already shown and edited as theirs (decision 2).
 - **Commands whose input changes** (`removeMember` naming a Player, the attribute commands) widen in P2 (either the old or the new input) and narrow in P3. That is allowed because no device keeps an outbox before D2 ([data-loading.md](data-loading.md), section 6). If P3 ships after D2, those commands take new names instead.
 - **The viewer cookie and every actor field keep their values**: for an account holder, the Person's id is today's player id.
 - **`subject_changes`** (stage B) does not exist before P2 if P2 precedes B; if it comes after, the row upgrade writes it or moves the epoch (data-loading.md, section 16).
@@ -315,32 +337,32 @@ The rule that no group's opinion leaves the group is the Player's boundary: it n
 
 | Hole | Answer |
 | --- | --- |
-| The same human as two Players in one group before linking | Prevented at the doors (section 3.9); "join with" when one is empty; otherwise both stay. Question 1 |
+| The same human as two Players in one group | Kept rare at the doors; joined by the organizer, the person confirming when linked (section 3.9) |
 | Statistics across a link and an unlink | Never stored: the career follows the current link; a group's numbers never depend on links (section 5) |
 | A Person-level trait the group overrides, then the person changes | The override stands; the organizer sees the person's value beside it and drops the override with one tap (section 3.5) |
 | Money owed by a Player later linked to a different Person | Money is the Player's; the person sees it before accepting and only while linked; a wrong link is undone by either side (sections 3.2, 3.6) |
 | A Player blank after an unlink or a deletion | A Player always keeps a name of its own (section 2.4) |
 | A hired keeper or a call guest has no membership today | A visitor Player (section 3.7) |
 | A wrong link opens someone else's history (rule 2) | Two sides to link, one to unlink, all logged, the person told |
-| A spiteful organizer unlinks a real member to take their career away | Logged and told; the person keeps their Person; question 3 |
+| A spiteful organizer unlinks a real member to take their career away | An organizer unlinks only within 30 days of the link (section 2.3) |
 | A group-chosen display name the person dislikes | The group's to choose, shown only in that group (section 3.5) |
-| A guest known to two groups | Each group keeps its own record; they meet in one Person when he links in both. Question 6 |
-| A championship with no group has no Players to name | Question 5 |
+| A guest known to two groups | Each group keeps its own record, started by copy if the organizer runs both (section 3.10); they meet in one Person when he links in each |
+| A championship with no group has no Players to name | Every championship belongs to a group (section 10, decision 5) |
 | `joinByInvite` making a second Player for someone signed in | Fixed by the new rule: their Player there, never a second (section 4) |
 | Age | Ignored for now (C24.2). Birth and age are the Person's; a group's recorded birth year never decides anything about a linked person. When minors' rules return they read the Person |
 
-## 10. Open questions for the owner
+## 10. Decided by the owner on 2026-12-10
 
-Each with the recommendation and the alternative rejected.
+The eight questions this design asked, as answered.
 
-1. **Two Players of one person in one group, both with history.** Recommended: no merge; both stay, one linked, and the doors keep it rare. Rejected: a merge inside a group that resolves one Player to the other when read; every reader would pay for it forever, which is what dropping merges was for.
-2. **Today's account holders.** Recommended: their Person is made from their current profile without asking, since they already see and edit it as theirs. Rejected: asking each to confirm, friction for a handful of people with nothing to gain.
-3. **Who may unlink.** Recommended: the person, or an organizer with `roster.edit`, logged and the person told. Rejected: the person only, leaving a group with no way to undo a wrong link it made.
-4. **Deleting an account.** Recommended: the Person is erased and its links end; each group keeps its Player under the name it recorded, for history and money; the person may ask the operator to anonymise those records too (the erasure command of section 8). Rejected: erasing the name in every group at once, leaving debts nobody recognises.
-5. **A championship with no group.** Recommended: every championship belongs to a group; creating one without picking a group makes a group for it. Today such a championship cannot even be operated. Stage B's `k:` scope is unaffected: it says who may read an open championship (any signed-in person, what its public page shows), not who owns its rows, which are its group's. Rejected: a championship as a second kind of recording context, which every rule about Players would have to know.
-6. **Guests across groups.** Recommended: `addExistingPlayer` goes; a guest is one group's record, and another group types its own; they meet in one Person when the guest links in each. Rejected: letting a guest record be read by two groups, a Person nobody owns.
-7. **Vouches on the network card.** Recommended: they stay. The rule is "facts and statements made for the network rise as counts; opinions never", and a vouch is made for the network. Rejected: dropping vouches, which removes the only trust signal an outsider earns from a group.
-8. **Coming back.** Recommended: someone who left and comes back gets their same Player, with the group's view of them as it was. Rejected: a fresh start (today's rule), which would need a second Player per group and person.
+1. **Two Players of one person in one group are joined** (section 3.9): one logged write that makes the group's rows name one Player, the person confirming when linked. Duplicates come from the doors, not from today's data, so this is needed. Rejected: leaving two records (a person's history split for good); a join read through an alias (every reader would have to resolve it, and one that forgot would count a person twice).
+2. **Today's account holders** get their Person from their current profile without being asked.
+3. **Unlinking**: the person at any time; an organizer within 30 days of the link. Rejected: an organizer at any time (could take a person's history away); the person only (a group could not undo its own wrong link).
+4. **Deleting an account** erases the Person and ends its links; each group keeps its Player under the name it recorded, with history and money, as shared-expense apps keep a departed member's shared expenses. No option to erase the name from the groups. For the lawyer: that this holds under LGPD, debts included.
+5. **Every championship belongs to a group**; creating one without picking a group makes a group for it. Stage B's `k:` scope is unaffected: it says who may read an open championship, not who owns its rows.
+6. **A guest is never shared between groups** (`addExistingPlayer` goes). An organizer of both groups may start a Player from the other group's, copying anything from nothing to all of its record and view, with a warning before attributes or playstyles; never history, money, reviews or ties (section 3.10).
+7. **Vouches are in favour only and show who made them** (their minimal card and group) on the network card; the form says so before vouching. Not an assessment: a statement made for the network. Rejected: vouching against (an opinion nobody can answer, while the card's facts, such as show-up, already carry the bad news); counts without names (less credible, and nobody answers for a vouch).
+8. **Someone who comes back** gets their same Player, with the group's view as it was.
 
 ## 11. What changes elsewhere
 
@@ -350,6 +372,8 @@ Each with the recommendation and the alternative rejected.
 - **Section 17**: "Merging two profiles of one person" is replaced by this design.
 - **Section 20**, "Members and how they pay": every way into a group makes a member Player; a hired keeper is a visitor.
 - **Section 22**: availability, applications and contact are the Person's.
+- **Section 5**: a join of two Players of one group is the one write that rewrites who append-only rows name.
+- **Section 10**, "The network card": vouches show who made them.
 - **Section 26**: unchanged in substance; "both are in the group" reads "both have member Players there".
 
 ## Appendix A. Today's player fields, sorted
