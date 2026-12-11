@@ -907,6 +907,8 @@ export const queries = {
           hasDebt: z.boolean().optional(),
         }),
       ),
+      /** The finished days the games and show-ups count: a device counts the others itself. */
+      sessionIds: z.array(SessionId),
     }),
   }),
 

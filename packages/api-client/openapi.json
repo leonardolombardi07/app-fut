@@ -95831,11 +95831,19 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "sessionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
                         }
                       },
                       "required": [
                         "groupId",
-                        "players"
+                        "players",
+                        "sessionIds"
                       ],
                       "additionalProperties": false
                     }

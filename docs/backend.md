@@ -529,7 +529,9 @@ and 14), built and answering, used by no screen yet.
 - **Named queries read by subject** where the registry names the subjects a query reads
   (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
   never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
-  answered `304` before any row is read. On the rows engine they are answered as before,
+  answered `304` before any row is read. Both answers name the subjects and heads they were
+  read from in `x-reads` (comma-separated; `*` past 2 KB), so a page asks again only when one
+  of them moves (C22.6); the web's server passes it on like any header. On the rows engine they are answered as before,
   untagged. Each query moves when its own pull request does: `groupMoney` first, then
   `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
   (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
@@ -646,6 +648,15 @@ nothing and its pages keep polling.
   fails: a Lambda authorizer, or Azure Web PubSub (the runner-up). Then `latency`, `expiry` (what
   an open connection does when its token ends: AppSync documents a 24-hour connection and no
   more), and `phone` (`signals/trial-phone.html`, a phone on 4G: the stage's "done when").
+  **Run on 2026-12-11 and passed, then deleted** (figures in `docs/design/data-loading.md`
+  section 7): the stack deploys in `sa-east-1`; our claims reach `onSubscribe` (the named channel
+  allowed, any other and the wildcard refused, a page's token cannot publish, a forged one cannot
+  connect); publish to arrival about 200 ms; a phone on 4G under one second (about 195 ms median,
+  360 ms p95, clock-corrected). Two things for the client (D2): **a token's end does not close
+  an open connection** (checked only at connect and subscribe), so a page reconnects with each
+  new token and a removed member hears a group's versions until then; and a phone's browser
+  drops the socket in the background (1006), so the page reconnects when it returns and asks
+  "since". The bill (whether keep-alives and handler runs count) is read a day later.
 - **Not yet**: the web client (D2: `lib/data/signals.ts` keeps polling every 1.5 s until then),
   publishing from an outbox worker (none exists), the public championship channel, and Expo.
 

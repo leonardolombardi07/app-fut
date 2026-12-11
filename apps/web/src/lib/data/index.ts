@@ -83,4 +83,6 @@ export {
 } from './competition-commands'
 export { useGroupForm, type GroupForm } from './group-form'
 export { useNamedQueryKept } from './named-queries'
+export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
+export { useTrustProfile } from './trust'
 export { factsPageSize, useGroupFactsPages, type GroupFactsPages } from './named-queries'

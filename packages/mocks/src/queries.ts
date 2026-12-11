@@ -16,6 +16,7 @@ import {
   groupStatsView,
   playersAnswer,
   groupTrustOf,
+  trustDaysOf,
   playerReviewsOf,
   presentBySession,
   reviewOptionsOf,
@@ -1298,6 +1299,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         ...profile,
         ...(reliability === null ? {} : { reliability }),
       })),
+      sessionIds: trustDaysOf(group.id, ctx.rows('sessions')),
     }
   },
 
