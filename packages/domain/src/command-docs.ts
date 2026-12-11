@@ -114,6 +114,11 @@ export const commandDocs = {
       "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams and the day's numbers), never its money, polls or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only.",
     trust: true,
   },
+  setGroupTimeZone: {
+    description:
+      "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. Entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only.",
+    money: true,
+  },
   setAttributes: {
     description:
       "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. New ids: changeId.",
@@ -274,11 +279,11 @@ export const commandDocs = {
   },
   setSessionTiming: {
     description:
-      "Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.",
+      'Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.',
   },
   setSessionTimes: {
     description:
-      "Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.",
+      'Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.',
   },
   renameSession: {
     description:

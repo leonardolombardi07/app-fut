@@ -20,6 +20,7 @@ import {
   competitionTeamOrdinal,
   currentTallies,
   displayName,
+  groupTimeZone,
   inviteState,
   Instant,
   OpenCallId,
@@ -1033,7 +1034,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           }),
       ...(input.view === undefined
         ? {}
-        : { inView: moneyInView(entries, input.view, input.zone, me, access) }),
+        : {
+            inView: moneyInView(
+              entries,
+              input.view,
+              input.zone ?? groupTimeZone(group),
+              me,
+              access,
+            ),
+          }),
       myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
         ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }

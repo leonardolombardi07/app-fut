@@ -611,15 +611,16 @@ export const queries = {
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    /* 2: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 2,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({
       groupId: GroupId,
       /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
       view: LedgerView.optional(),
-      /** The time zone a view's days and a recorded entry's day are read in. */
-      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+      /** The time zone a view's days and a recorded entry's day are read in. Absent: the group's own (`groupTimeZone`). */
+      zone: z.string().min(3).max(60).optional(),
       /** The asker's month (YYYY-MM): then `monthlyDue` says whether its fee is still to charge. */
       month: BillingPeriod.optional(),
     }),

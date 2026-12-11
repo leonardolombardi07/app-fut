@@ -132,9 +132,10 @@ const cache = {
  * Shape 10: a group's `timeZone` (C25.14): the zone its days are kept in,
  * absent read as `defaultTimeZone`. Learned one release; the next raises
  * `writes` to 10 (past 9, so it ships after C25.3's write half or with it),
- * lets an organizer set it and ships the row upgrade that fills it.
+ * lets an organizer set it (`setGroupTimeZone`) and ships the row upgrade
+ * `20261211_group_time_zone` that fills it.
  */
-export const rowShape = { reads: 10, writes: 8 } as const
+export const rowShape = { reads: 10, writes: 10 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
