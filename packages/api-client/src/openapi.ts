@@ -1,6 +1,13 @@
 import {
   ApiError,
   AttachmentType,
+  BatchOutcome,
+  CommandBatch,
+  HistoryCursor,
+  SubjectsAnswer,
+  SubjectsRequest,
+  historyPageLimit,
+  historyResources,
   CommandEnvelope,
   CommandPreview,
   PhotoType,
@@ -368,6 +375,80 @@ export function buildOpenApi(): JsonSchema {
         503: { description: 'The file store did not answer; nothing was stored' },
       },
     },
+  }
+
+  paths[apiPaths.subjects] = {
+    post: {
+      operationId: 'readSubjects',
+      tags: ['subjects'],
+      description:
+        "Reads subjects (a group's core, a day, a championship, a group's history, someone's own) at one moment: each whole, or only what changed since the version the device holds when its epoch and access are the ones given. A subject the caller may not open is answered missing, as one that is not there. The rows the answers name (people, Players, photos, venues) come once, in named. A read: never retried as a write.",
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaOf(SubjectsRequest) } },
+      },
+      responses: {
+        200: {
+          description: 'Each subject whole, since, or missing',
+          content: { 'application/json': { schema: schemaOf(SubjectsAnswer) } },
+        },
+        400: errorResponse,
+        401: errorResponse,
+        429: errorResponse,
+        503: { description: 'This store does not read by subject yet' },
+      },
+    },
+  }
+
+  paths[apiPaths.commands] = {
+    post: {
+      operationId: 'sendCommands',
+      tags: ['commands'],
+      description:
+        'The waiting commands of a device, in order, each applied or refused on its own as its own path would, each with its commandId for idempotency. An applied command answers what it wrote into each subject, cut for the caller: a device holding the subject at from applies it and is at version; an empty wrote (a repeat) means ask since. A failure of the store stops the batch: send it again.',
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaOf(CommandBatch) } },
+      },
+      responses: {
+        200: {
+          description: 'One outcome per command, in order',
+          content: {
+            'application/json': { schema: schemaOf(z.object({ outcomes: z.array(BatchOutcome) })) },
+          },
+        },
+        400: errorResponse,
+        401: errorResponse,
+        429: errorResponse,
+        503: { description: 'The store failed during the batch; send it again' },
+      },
+    },
+  }
+
+  for (const resource of historyResources) {
+    const listed = paths[apiPaths.resource(resource)] as { get: Record<string, unknown> }
+    listed.get.parameters = [
+      {
+        name: 'subject',
+        in: 'query',
+        required: false,
+        description: `With history:<group>: a page of that group's ${resource}, newest first, cut as the history subject is. Answers { rows, next }.`,
+        schema: { type: 'string' },
+      },
+      {
+        name: 'before',
+        in: 'query',
+        required: false,
+        description: `The previous page's next, as given: where this page starts (JSON of ${JSON.stringify(Object.keys(HistoryCursor.shape))}).`,
+        schema: { type: 'string' },
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        schema: { type: 'integer', minimum: 1, maximum: historyPageLimit },
+      },
+    ]
   }
 
   return {

@@ -17,6 +17,7 @@ import {
   type MockBackend,
   type OpenAreas,
   type StoredFile,
+  type WroteUncut,
 } from '@repo/mocks'
 import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
@@ -131,7 +132,7 @@ export const rowShape = { reads: 9, writes: 8 } as const
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
   constructor(
-    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp',
+    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp' | 'notTyped',
     message: string,
   ) {
     super(message)
@@ -596,6 +597,13 @@ export type Written = {
   effect: Effect | undefined
   /** How far the store had got when this ran. */
   head: number
+  /**
+   * What it wrote into each subject, as a command's answer carries it
+   * (docs/design/data-loading.md section 6). Empty when nothing was written
+   * (a repeated command id: the device asks "since"), and from the rows
+   * engine, which keeps no subjects.
+   */
+  wrote: WroteUncut[]
 }
 
 /**
@@ -626,6 +634,7 @@ async function rowsWrite(
     repeated: false,
     effect: undefined,
     head: 0,
+    wrote: [],
   }
   const response = await exclusive(() =>
     database().transaction(async (tx) => {
@@ -882,6 +891,8 @@ export async function execute(
   channel: Channel,
   /** For a confirmed command: the digest of the effect that was confirmed. */
   confirmed?: { effect: string },
+  /** Told what the command wrote into each subject, once it is stored (a batch's answer). */
+  onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
   const written = await write(
     origin,
@@ -891,6 +902,7 @@ export async function execute(
     },
     (backend) => backend.execute(name, body, actor),
   )
+  onWrote?.(written.wrote)
   return written.response
 }
 

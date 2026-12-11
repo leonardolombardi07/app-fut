@@ -6,13 +6,17 @@ import {
   rowKey,
   type ResourceName,
   type Row,
+  type SubjectLookup,
 } from '@repo/domain'
 import {
+  subjectWrites,
+  wroteOf,
   type ApiResponse,
   type Db,
   type Deletion,
   type DeletionKind,
   type MockBackend,
+  type WrittenRow,
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
@@ -45,6 +49,8 @@ import {
   deletionTables,
   processedTable,
   removedTable,
+  subjectChangesTable,
+  subjectHeadsTable,
   tables,
   type TableSpec,
 } from './typed-tables'
@@ -720,6 +726,9 @@ type RowWrite = {
   deletion?: { by: string; at: string } | null
 }
 
+/** What a write does to the subjects, and the rows as written, for `wrote`. */
+type SubjectPlan = ReturnType<typeof subjectWrites> & { after: Map<string, unknown> }
+
 type Plan = {
   writes: RowWrite[]
   processed: string[]
@@ -730,6 +739,22 @@ type Plan = {
   /** Who the change feed tells: the scopes, and readers outside them (`audienceOf`). */
   audience: string[]
   changed: ResourceName[]
+  subjects: SubjectPlan
+}
+
+/** A lookup for placing rows into subjects, over what a write sees. */
+function subjectLookup(get: (resource: ResourceName, key: string) => unknown): SubjectLookup {
+  return {
+    get: ((name: ResourceName, key: string) => get(name, key)) as SubjectLookup['get'],
+    playersOfPerson(personId) {
+      const found: Row<'players'>[] = []
+      for (const entry of cache.rows.get('players')?.values() ?? []) {
+        const row = get('players', field(entry.row, 'id') ?? '') as Row<'players'> | undefined
+        if (row?.personId === personId) found.push(row)
+      }
+      return found
+    },
+  }
 }
 
 /**
@@ -862,6 +887,7 @@ function changesOf(overlay: Overlay): Plan {
   ]
   return {
     writes: sorted,
+    subjects: subjectPlanOf(sorted, lookup),
     processed,
     mirror,
     keys,
@@ -872,6 +898,77 @@ function changesOf(overlay: Overlay): Plan {
     changed,
   }
 }
+
+/**
+ * Each row a write changes, as it was and as it is for a reader (a row under
+ * its own tombstone is not there), placed into subjects
+ * (`subjectWrites`, shared with the mock).
+ */
+function subjectPlanOf(
+  writes: readonly RowWrite[],
+  lookup: (resource: ResourceName, key: string) => unknown,
+): SubjectPlan {
+  const written: WrittenRow[] = []
+  const after = new Map<string, unknown>()
+  for (const write of writes) {
+    if (!isResource(write.resource)) continue
+    const entry = cache.rows.get(write.resource)?.get(write.key)
+    const before = entry?.deletion === undefined ? entry?.row : undefined
+    const deleted =
+      write.deletion === undefined ? entry?.deletion !== undefined : write.deletion !== null
+    const now = deleted || write.gone ? undefined : (write.body ?? entry?.row)
+    if (canonical(before) === canonical(now)) continue
+    written.push({ resource: write.resource, key: write.key, before, after: now })
+    after.set(`${write.resource}\u0000${write.key}`, now)
+  }
+  return { ...subjectWrites(written, subjectLookup(lookup)), after }
+}
+
+/**
+ * Move the versions of the subjects a write touched and log what it did to
+ * each (docs/design/data-loading.md section 4), in the write's transaction
+ * after it took the head, so versions commit in order. Answers what each
+ * subject's version was before, for `wrote`.
+ */
+async function recordSubjects(
+  tx: Queryable,
+  seq: number,
+  plan: SubjectPlan,
+): Promise<Map<string, number>> {
+  const before = new Map<string, number>()
+  if (plan.moved.length === 0 && plan.directory.length === 0) return before
+  const log = [
+    ...plan.entries.map((entry) => ({
+      s: entry.subject,
+      r: entry.resource,
+      k: entry.key,
+      g: entry.gone,
+    })),
+    ...plan.directory.map((entry) => ({
+      s: directorySubject,
+      r: entry.resource,
+      k: entry.key,
+      g: entry.gone,
+    })),
+  ]
+  const old = await tx.query(
+    `WITH old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
+          heads AS (
+            INSERT INTO ${subjectHeadsTable} (subject, version) SELECT unnest($1::text[]), $2::bigint
+            ON CONFLICT (subject) DO UPDATE SET version = EXCLUDED.version),
+          log AS (
+            INSERT INTO ${subjectChangesTable} (subject, seq, resource, key, gone)
+            SELECT x.s, $2::bigint, x.r, x.k, x.g
+            FROM json_to_recordset(($3::text)::json) AS x(s text, r text, k text, g boolean))
+     SELECT subject, version FROM old`,
+    [pgArray(plan.moved), seq, JSON.stringify(log)],
+  )
+  for (const row of old) before.set(text(row, 'subject'), whole(row, 'version'))
+  return before
+}
+
+/** Where the directory's changes are logged: told to every "since" read. */
+export const directorySubject = 'directory'
 
 /* ------------------------------- Effects --------------------------------- */
 
@@ -1108,6 +1205,7 @@ export async function typedWrite(
       repeated: false,
       effect: undefined,
       head: 0,
+      wrote: [],
     }
     try {
       await afterLongWork()
@@ -1207,8 +1305,17 @@ export async function typedWrite(
         /* The tail: the head last, so two scopes wait on each other only from here to the commit. */
         const tail = performance.now()
         const [moved] = await tx.query(
-          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer)
-           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq`,
+          /*
+           * The subject log is whole up to `subjects_seq`. Anything that moved
+           * the head without logging (the previous build during a release or
+           * after a rollback, the rows engine) leaves it behind: everything up
+           * to here is then read whole, by raising the floor to it.
+           */
+          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer),
+             subjects_floor = CASE WHEN subjects_seq = seq THEN subjects_floor
+                                   ELSE GREATEST(subjects_floor, seq) END,
+             subjects_seq = seq + 1
+           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq, subjects_floor`,
           [rowShape.writes],
         )
         waited = { ...waited, head: waited.head + (performance.now() - tail) }
@@ -1234,6 +1341,19 @@ export async function typedWrite(
             JSON.stringify(plan.keys),
             pgArray(plan.audience),
           ],
+        )
+        const heads = await recordSubjects(tx, seq, plan.subjects)
+        /* A subject's version is never below the floor: as a read reports it. */
+        const floor = whole(moved, 'subjects_floor')
+        const from = new Map(
+          plan.subjects.moved.map((subject) => [subject, Math.max(heads.get(subject) ?? 0, floor)]),
+        )
+        written.wrote = wroteOf(
+          plan.subjects.entries,
+          plan.subjects.moved,
+          from,
+          seq,
+          (resource, key) => plan.subjects.after.get(`${resource}\u0000${key}`),
         )
         if (arrival) {
           await tx.query(
@@ -1557,7 +1677,7 @@ async function syncOnce(): Promise<{ from: number; to: number; rows: number }> {
             })),
           )
           await tx.query(
-            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1',
+            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1',
           )
           dropCache()
           note({ engine: 'typed', syncedRows: rows })
@@ -1728,7 +1848,7 @@ export async function moveToTyped(): Promise<MoveResult> {
             }
             const seq = whole(meta, 'seq')
             await tx.query(
-              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1`,
+              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1`,
             )
             dropCache()
             return { moved: true, seq, rows, digest: after.digest, counts: after.counts }
