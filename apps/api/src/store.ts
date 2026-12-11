@@ -120,7 +120,7 @@ const cache = {
  * `endsAt`, `startedAt` and `endedAt`, and ships the row upgrade
  * `20261211_session_duration` that folds them into the pair.
  */
-export const rowShape = { reads: 8, writes: 7 } as const
+export const rowShape = { reads: 8, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

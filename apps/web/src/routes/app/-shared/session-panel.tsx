@@ -59,6 +59,12 @@ export function SessionSummary({
         </p>
         <p className="mt-1 text-sm text-text-muted">
           {format.date(session.startsAt)}
+          {session.durationMinutes === undefined ? null : (
+            <>
+              {dot}
+              {format.duration(session.durationMinutes)}
+            </>
+          )}
           {venue === undefined ? null : (
             <>
               {dot}

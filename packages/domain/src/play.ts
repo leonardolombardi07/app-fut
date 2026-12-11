@@ -149,3 +149,30 @@ export function playsInUse(uses: readonly VenueUse[], venues: readonly Courts[])
   }
   return plays
 }
+
+/**
+ * How many a side the courts in use are played with, when that is not
+ * `playersPerTeam`: each other size once, in order. Empty when they all
+ * agree or no court is known. A day may differ from its courts on purpose
+ * (a society court played five a side): the screens only warn.
+ */
+export function courtSizesApart(
+  playersPerTeam: number | undefined,
+  uses: readonly VenueUse[],
+  venues: readonly Courts[],
+): TeamSize[] {
+  if (playersPerTeam === undefined) return []
+  return playsInUse(uses, venues)
+    .map((play) => play.playersPerTeam)
+    .filter((size, index, all) => size !== playersPerTeam && all.indexOf(size) === index)
+}
+
+/** How many a side the one court in use is played with; absent unless exactly one court is. */
+export function soleCourtSize(
+  uses: readonly VenueUse[],
+  venues: readonly Courts[],
+): TeamSize | undefined {
+  const plays = playsInUse(uses, venues)
+  const [only] = plays
+  return plays.length === 1 && only?.courts.length === 1 ? only.playersPerTeam : undefined
+}

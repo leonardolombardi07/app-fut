@@ -1,4 +1,12 @@
-import { resourceNames, type Membership, type Player, type ResourceName } from '@repo/domain'
+import {
+  resourceNames,
+  sessionTimesOf,
+  timingOfTimes,
+  type Membership,
+  type Player,
+  type ResourceName,
+  type Session,
+} from '@repo/domain'
 import { planFold, type Db } from '@repo/mocks'
 
 /*
@@ -97,6 +105,34 @@ export const upgrades: readonly Upgrade[] = [
       }
       plan.apply()
       return resourceNames
+    },
+  },
+  {
+    /*
+     * C25.4: a day is a start and a duration. The four times of the release
+     * before become the pair as the owner ruled (2026-12-11): the real start
+     * when it was recorded, else the planned one, and the length of that same
+     * pair; a pair with no end, or one no day may last (`SessionMinutes`),
+     * leaves the duration unsaid. Only rows still holding one of the four
+     * change, so a second run finds none left.
+     */
+    name: '20261211_session_duration',
+    run(db) {
+      for (const row of db.rows('sessions')) {
+        if (row.endsAt === undefined && row.startedAt === undefined && row.endedAt === undefined) {
+          continue
+        }
+        const timing = timingOfTimes(sessionTimesOf(row))
+        const next: Session = { ...row, startsAt: timing.startsAt }
+        delete next.endsAt
+        delete next.startedAt
+        delete next.endedAt
+        delete next.durationMinutes
+        const durationMinutes = timing.durationMinutes ?? row.durationMinutes
+        if (durationMinutes !== undefined) next.durationMinutes = durationMinutes
+        db.put('sessions', next)
+      }
+      return ['sessions']
     },
   },
 ]
