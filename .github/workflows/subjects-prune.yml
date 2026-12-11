@@ -10,7 +10,10 @@ name: Subjects prune
 # (docs/operations.md, "Uptime", for the sum). A missed day costs nothing
 # but a larger next run.
 #
-# Skipped, with a notice, while the address or the admin token is unset.
+# Off until the owner turns it on: the repository variable SUBJECTS_PRUNE
+# set to `on`, once the subjects migration is in production (it prunes the
+# production database). Skipped, with a notice, while that switch, the
+# address or the admin token is unset.
 on:
   schedule:
     # 06:40 UTC: 03:40 in Sao Paulo, when nobody plays, after the export.
@@ -31,6 +34,8 @@ jobs:
     env:
       # Not secret: the API's own address, as the export uses.
       APP_URL: ${{ vars.API_PRODUCTION_URL }}
+      # The owner's switch: nothing runs against production without it.
+      SUBJECTS_PRUNE: ${{ vars.SUBJECTS_PRUNE }}
     steps:
       - name: Can it run
         id: gate
@@ -38,6 +43,11 @@ jobs:
           # Only to see whether it is set.
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
         run: |
+          if [ "$SUBJECTS_PRUNE" != "on" ]; then
+            echo "::notice::Prune skipped: the owner has not set SUBJECTS_PRUNE to on (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           missing=""
           for name in APP_URL ADMIN_TOKEN; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi

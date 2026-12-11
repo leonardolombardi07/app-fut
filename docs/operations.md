@@ -877,7 +877,8 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    one monitor the free plan includes). `uptime.yml` stays as the check that does not depend on
    Sentry.
 4. **The subject log's daily prune** (`subjects-prune.yml`) uses the export's `API_PRODUCTION_URL`
-   and the release's `ADMIN_TOKEN` secret, nothing new, and runs once it is on `main`. Missed
+   and the release's `ADMIN_TOKEN` secret, and does nothing until the owner sets the repository
+   variable `SUBJECTS_PRUNE` to `on`, after the subjects migration is in production. Missed
    days cost nothing but a larger next run; `backend.mjs prune` does the same by hand.
 5. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
    `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the

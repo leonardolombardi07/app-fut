@@ -547,7 +547,8 @@ and 14), built and answering, used by no screen yet.
   applied answer as repeats with an empty `wrote` ("ask since"). It counts as one command per
   entry against the `commands` budget.
 - **The log keeps 30 days.** `POST /api/admin/subjects/prune` (`backend.mjs prune`) drops what
-  is older in batches and raises the floor to it; `subjects-prune.yml` calls it daily.
+  is older in batches and raises the floor to it; `subjects-prune.yml` calls it daily once the
+  owner turns it on (`SUBJECTS_PRUNE`, `docs/operations.md`).
 - **Still owed by C22.3**: the named queries with `ETag`s, after the four projections move into
   `@repo/domain`; the rating's new input; agents and the admin on the same reads; and the
   baseline of section 12 of the plan, measured before stage B ends.
