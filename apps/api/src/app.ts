@@ -94,6 +94,8 @@ app.onError((error, c) => {
     status: 500,
     outcome: 'error',
     error: described,
+    /* Escaped before anyone was asked who they are. */
+    account: undefined,
   })
   return c.json({ failed: true }, 500, { 'cache-control': 'no-store' })
 })

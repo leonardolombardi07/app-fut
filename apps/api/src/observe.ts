@@ -223,6 +223,7 @@ export async function observe(
         status,
         outcome: facts.outcome ?? 'error',
         error: facts.error === undefined ? undefined : describeError(facts.error),
+        account: facts.account,
       })
     }
     const total = elapsed(context)

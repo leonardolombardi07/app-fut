@@ -676,6 +676,8 @@ async function answer(request: Request): Promise<Response> {
         signedIn === null
           ? null
           : {
+              /* The account's own id: what an error report from this browser names it by (`lib/telemetry/sentry.ts`). */
+              id: signedIn.userId,
               playerId: signedIn.playerId,
               name: signedIn.name.slice(0, 80),
               /* Which account this browser is in, so a planted sign-in is seen and left. */
