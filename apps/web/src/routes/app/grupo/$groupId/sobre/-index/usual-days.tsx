@@ -43,7 +43,7 @@ export function UsualDays({
   const venues = useVenues()
   const [editing, setEditing] = useState<Editing>({ kind: 'closed' })
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
-  /* Always there for the members this is shown to; none on a face. */
+  /* A face has none: the usual days are the group's (the owner, 2026-12-11). */
   const slots = group.slots ?? []
   /* A day being edited is read from the group, so a change from elsewhere shows at once. */
   const open =
@@ -70,6 +70,11 @@ export function UsualDays({
         ) : null
       }
     >
+      {group.slots === undefined ? (
+        <p className="text-sm text-text-muted" data-testid="group-slots-members">
+          <FormattedMessage id="about.days.members" />
+        </p>
+      ) : null}
       <ul className="flex flex-col gap-2" data-testid="group-slots">
         {slots.map((slot, index) => (
           <li key={slot.id}>
