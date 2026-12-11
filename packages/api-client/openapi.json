@@ -2609,7 +2609,6 @@
                         "required": [
                           "id",
                           "name",
-                          "slots",
                           "monthlyFee",
                           "dropInFee",
                           "entryPolicy",
@@ -21693,7 +21692,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams and the day's numbers), never its money, polls or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only. Changes: groups.",
+        "description": "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams, the day's numbers and its polls, where they vote too), never its money or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only. Changes: groups.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -54675,7 +54674,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member or guest of the session's group. Refused for a ranking poll (use submitBallot) or a closed poll. Changes: polls.",
+        "description": "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member of the session's group, or someone hired from outside to play that day (a goalkeeper only where the group opens the day to its hired keepers). Refused for a ranking poll (use submitBallot) or a closed poll. Changes: polls.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -54970,7 +54969,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there, or any organizer. Cannot rank yourself or anyone not there. New ids: pollId (only if the session has no poll yet). Changes: polls.",
+        "description": "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there (from outside the group, only someone hired to play that day, a goalkeeper only where the group opens the day to its hired keepers), or any organizer. Cannot rank yourself or anyone not there. New ids: pollId (only if the session has no poll yet). Changes: polls.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -69682,7 +69681,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Gives a championship its public address /c/slug, or null to have none. A former slug stays its own and keeps leading to it. Organizers only. Refused if the slug is taken or not allowed, as with setSessionAddress. Changes: competitions.",
+        "description": "Gives a championship its public address /c/slug, or null to have none. A group's championship is public only while it has one: without, its page opens to its group alone, by any link. A former slug stays its own and keeps leading to it. Organizers only. Refused if the slug is taken or not allowed, as with setSessionAddress. Changes: competitions.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -83581,7 +83580,7 @@
         "tags": [
           "queries"
         ],
-        "description": "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, with what the championship's public page shows: adults' names only, no contact and no money. Public: answered without a session.",
+        "description": "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, and to anyone outside its group, with what the championship's public page shows, once it is public (an open championship, or a group's one with an address): adults' names only, no contact and no money. Public: answered without a session.",
         "requestBody": {
           "required": true,
           "content": {
@@ -87640,7 +87639,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
+        "description": "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status; a group's one not yet published only to its group's members and the venue's managers) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
         "requestBody": {
           "required": true,
           "content": {

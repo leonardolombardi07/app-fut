@@ -127,7 +127,8 @@ describe('an open call asked for by id', () => {
       'body' in response && 'result' in response.body ? response.body.result : undefined
     const sessions: unknown =
       typeof told === 'object' && told !== null ? Reflect.get(told, 'sessions') : undefined
-    const [row]: unknown[] = Array.isArray(sessions) ? sessions : []
+    const listed: readonly unknown[] = Array.isArray(sessions) ? sessions : []
+    const row = listed[0]
     /* The two totals that help decide (the owner, 2026-12-11): days played and people hired. */
     /* `capacity` only where the day has a limit. */
     const limited = world.db.get('sessions', ids.ahead)?.capacity !== undefined
@@ -148,7 +149,9 @@ describe('an open call asked for by id', () => {
         'venueId',
       ].filter((key) => key !== 'capacity' || limited),
     )
-    expect(row).toMatchObject({ groupDays: expect.any(Number), groupHired: expect.any(Number) })
+    const totals = typeof row === 'object' && row !== null ? row : {}
+    expect(typeof Reflect.get(totals, 'groupDays')).toBe('number')
+    expect(typeof Reflect.get(totals, 'groupHired')).toBe('number')
   })
 })
 
