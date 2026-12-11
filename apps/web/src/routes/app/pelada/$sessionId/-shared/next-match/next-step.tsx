@@ -8,7 +8,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
 import { ToastAnchor } from '@/components/ui/toast'
-import { startSessionMatch, useStanding, useViewer } from '@/lib/data'
+import { setSessionRules, startSessionMatch, useStanding, useViewer } from '@/lib/data'
 import { scoreText, space } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { buzz } from '../../../../-shared/match/buzz'
@@ -53,6 +53,8 @@ export function NextStep({
         place?: MatchPlace | undefined
         /** Another number of goals for this match alone (`null`: none). Absent: the day's rules. */
         goalLimit?: number | null | undefined
+        /** Minutes picked while the last match was played, written at this whistle. Absent: the session's. */
+        minutes?: number | null | undefined
         onStarted?: (() => void) | undefined
       }
     | undefined
@@ -152,17 +154,29 @@ export function NextStep({
                     onClick={() => {
                       buzz([30, 50, 30])
                       setStarting(true)
-                      void startSessionMatch({
-                        sessionId: session.id,
-                        ...matchUp.pair,
-                        ...(start.place === undefined ? {} : { place: start.place }),
-                        ...(start.goalLimit === undefined ? {} : { goalLimit: start.goalLimit }),
-                      }).then((started) => {
+                      void (async () => {
+                        const { minutes } = start
+                        if (minutes !== undefined && minutes !== session.matchMinutes) {
+                          const written = await setSessionRules({
+                            sessionId: session.id,
+                            matchMinutes: minutes,
+                          })
+                          if (!written) {
+                            setStarting(false)
+                            return
+                          }
+                        }
+                        const started = await startSessionMatch({
+                          sessionId: session.id,
+                          ...matchUp.pair,
+                          ...(start.place === undefined ? {} : { place: start.place }),
+                          ...(start.goalLimit === undefined ? {} : { goalLimit: start.goalLimit }),
+                        })
                         setStarting(false)
                         if (started === undefined) return
                         onOpenChange(false)
                         start.onStarted?.()
-                      })
+                      })()
                     }}
                   >
                     <StartLabel matchUp={matchUp} start="play.start" />

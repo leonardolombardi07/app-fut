@@ -20,6 +20,7 @@ import { FilterHelp } from './filter-help'
 import { GamesOptions, GamesSheet, useGamesLabel, useSummaryText } from './games-control'
 import { automaticGames, sameGames } from './games-filter'
 import { paramOf, samePeriod, type Period } from './period'
+import { useMinimumUnit } from './metric-scope'
 import { PeriodSheet } from './period-sheet'
 import { allSources, allows, type Choice, type Sources, type Weekday } from './scope'
 import { type SourceOptions } from './use-stats'
@@ -68,6 +69,7 @@ export function StatsFilters({
   summary?: boolean | 'wide'
 }) {
   const intl = useIntl()
+  const minimumUnit = useMinimumUnit()
   const format = useFormat()
   const [sheet, setSheet] = useState(false)
   const [custom, setCustom] = useState(false)
@@ -77,7 +79,7 @@ export function StatsFilters({
     sessions: intl.formatMessage({ id: 'stats.filters.sessions' }),
     competitions: intl.formatMessage({ id: 'stats.filters.competitions' }),
     weekdays: intl.formatMessage({ id: 'stats.filters.weekdays' }),
-    games: intl.formatMessage({ id: 'stats.games' }),
+    games: intl.formatMessage({ id: 'stats.games' }, { unit: minimumUnit }),
   }
   const gamesLabel = useGamesLabel(games?.filter ?? automaticGames, games?.range ?? emptyRange)
   /* Behind a labelled "?", not a line always in sight: it is read once, then it is noise. */

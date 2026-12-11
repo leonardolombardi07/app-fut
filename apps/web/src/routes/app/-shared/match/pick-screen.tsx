@@ -1,37 +1,14 @@
 import { type PlayerId } from '@repo/domain'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../player-avatar'
 import { nameOf, type Squad } from '../use-squad'
 
-/* Below the width where a sheet turns into a side column (`Sheet`'s `md`). */
-const phoneQuery = '(max-width: 47.999rem)'
-
-function subscribe(listener: () => void): () => void {
-  const media = window.matchMedia(phoneQuery)
-  media.addEventListener('change', listener)
-  return function unsubscribe() {
-    media.removeEventListener('change', listener)
-  }
-}
-
 /**
- * Whether the screen is a phone's: who scored and who kicked are then asked
- * on the whole screen, with targets a thumb hits at the side of the pitch.
- * The server renders the wider layout; nothing is open there anyway.
- */
-export function usePhone(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(phoneQuery).matches,
-    () => false,
-  )
-}
-
-/**
- * One question about a person on the whole of a phone's screen: big faces
+ * One question about a person, on the whole of a phone's screen and in the
+ * side panel wider (owner, 2026-12-11: one way at every width): big faces
  * and names, close in the header (the same as skipping: what was tapped
  * before it already counts), its own toast anchor, and the actions in a
  * footer that stays in reach while the list scrolls.
