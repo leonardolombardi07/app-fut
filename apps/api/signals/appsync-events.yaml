@@ -1,0 +1,84 @@
+# AWS AppSync Events for the `signals` port (apps/api/src/signals.ts;
+# docs/backend.md, "Signals"). Made by the owner, never by an agent:
+#
+#   aws cloudformation deploy --region sa-east-1 --stack-name app-fut-signals-trial \
+#     --template-file apps/api/signals/appsync-events.yaml \
+#     --parameter-overrides Issuer=<the issuer URL> ApiKeyExpires=<epoch seconds>
+#
+# A page connects and subscribes with a token our API signs (OpenID Connect:
+# AppSync reads `<Issuer>/.well-known/openid-configuration`, then the keys).
+# The namespace's handler lets it subscribe only to a channel its token names.
+# Only the API publishes, over HTTP, with the API key (a secret: it goes to
+# Vercel's SIGNALS_APPSYNC_API_KEY, never into the repository or a chat).
+AWSTemplateFormatVersion: '2010-09-09'
+Description: app-fut signals (AppSync Events, Sao Paulo)
+
+Parameters:
+  Issuer:
+    Type: String
+    Description: The token issuer, exactly as tokens name it (iss), HTTPS
+  ApiKeyExpires:
+    Type: Number
+    Description: When the publishing key ends, in seconds since the epoch (at most 365 days ahead)
+  TokenMilliseconds:
+    Type: Number
+    Default: 900000
+    Description: How long a token is taken after it was issued (iat); the API signs 15 minutes
+
+Resources:
+  Api:
+    Type: AWS::AppSync::Api
+    Properties:
+      Name: app-fut-signals
+      EventConfig:
+        AuthProviders:
+          - AuthType: API_KEY
+          - AuthType: OPENID_CONNECT
+            OpenIDConnectConfig:
+              Issuer: !Ref Issuer
+              ClientId: '^app-fut-signals$'
+              IatTTL: !Ref TokenMilliseconds
+        ConnectionAuthModes:
+          - AuthType: OPENID_CONNECT
+        DefaultSubscribeAuthModes:
+          - AuthType: OPENID_CONNECT
+        DefaultPublishAuthModes:
+          - AuthType: API_KEY
+
+  Signals:
+    Type: AWS::AppSync::ChannelNamespace
+    Properties:
+      ApiId: !GetAtt Api.ApiId
+      Name: signals
+      SubscribeAuthModes:
+        - AuthType: OPENID_CONNECT
+      PublishAuthModes:
+        - AuthType: API_KEY
+      # Exactly a channel the token names: never a wildcard, never another group's.
+      CodeHandlers: |
+        import { util } from '@aws-appsync/utils'
+
+        export function onSubscribe(ctx) {
+          const claims = ctx.identity && ctx.identity.claims
+          const allowed = claims && Array.isArray(claims.channels) ? claims.channels : []
+          if (!allowed.includes(ctx.info.channel.path)) {
+            util.unauthorized()
+          }
+        }
+
+  PublishKey:
+    Type: AWS::AppSync::ApiKey
+    Properties:
+      ApiId: !GetAtt Api.ApiId
+      Description: The API publishes signals after commit
+      Expires: !Ref ApiKeyExpires
+
+# No output names the publishing key: an AppSync key's id is the key itself,
+# and a stack's outputs are shown to anyone who may read the stack.
+Outputs:
+  Http:
+    Description: SIGNALS_APPSYNC_HTTP
+    Value: !GetAtt Api.Dns.Http
+  Realtime:
+    Description: SIGNALS_APPSYNC_REALTIME
+    Value: !GetAtt Api.Dns.Realtime

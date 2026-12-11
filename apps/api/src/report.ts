@@ -39,6 +39,11 @@ export function keepAliveWith(keep: (work: Promise<unknown>) => void): void {
   keepAlive = keep
 }
 
+/** Keep the process up until `work` ends, after the answer is sent (a signal's publish). */
+export function keepWorking(work: Promise<unknown>): void {
+  keepAlive(work)
+}
+
 /** The same failure on the same route is sent once a minute per instance: a storm is one story. */
 const quietFor = 60_000
 const lastSent = new Map<string, number>()

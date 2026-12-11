@@ -65,6 +65,11 @@ app.on(
   '/api/account/*',
   serve(async () => (await import('./account')).handleAccount),
 )
+/* The issuer of signal tokens: its discovery document and keys (`signals-http.ts`). */
+app.get(
+  '/api/signals/*',
+  serve(async () => (await import('./signals-http')).handleSignals),
+)
 app.on(
   ['GET', 'POST', 'DELETE'],
   '/api/mcp',

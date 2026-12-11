@@ -102,7 +102,13 @@ export function routePattern(pathname: string): string {
       return `/api/v1/${third}/{id}`
     }
     if (parts.length === 3 && third !== undefined) {
-      if (third === 'changes' || third === 'telemetry' || third in resources)
+      if (
+        third === 'changes' ||
+        third === 'telemetry' ||
+        third === 'subjects' ||
+        third === 'signals' ||
+        third in resources
+      )
         return `/api/v1/${third}`
     }
     return '/api/v1/:other'
@@ -121,6 +127,13 @@ export function routePattern(pathname: string): string {
       : '/api/account/:other'
   }
   if (first === 'api' && second === 'mcp' && parts.length === 2) return '/api/mcp'
+  if (first === 'api' && second === 'signals') {
+    if (third === 'jwks' && parts.length === 3) return '/api/signals/jwks'
+    if (third === '.well-known' && fourth === 'openid-configuration' && parts.length === 4) {
+      return '/api/signals/.well-known/openid-configuration'
+    }
+    return '/api/signals/:other'
+  }
   if (
     first === '.well-known' &&
     (second === 'oauth-protected-resource' || second === 'oauth-authorization-server')

@@ -1,4 +1,11 @@
-import { PhotoWidth, actorHeader, dryRunParam, fileNameHeader, photoPixels } from '@repo/domain'
+import {
+  PhotoWidth,
+  actorHeader,
+  dryRunParam,
+  fileNameHeader,
+  photoPixels,
+  type SignalsConnection,
+} from '@repo/domain'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
 import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from './backend'
 
@@ -46,6 +53,20 @@ export function createHttpHandlers(
     http.post('*/api/v1/subjects', async ({ request }) =>
       answerOf(await backend.subjects(await bodyOf(request), request.headers.get(actorHeader))),
     ),
+    /*
+     * No vendor in the prototype: its tabs hear each other through a
+     * `BroadcastChannel` (the web app's `signals.ts`), so it answers as the
+     * API does where none is configured.
+     */
+    http.get('*/api/v1/signals', ({ request }) => {
+      if (request.headers.get(actorHeader) === null) {
+        return HttpResponse.json(
+          { error: { code: 'unauthenticated', message: 'This needs a signed-in player' } },
+          { status: 401 },
+        )
+      }
+      return HttpResponse.json({ vendor: 'none' } satisfies SignalsConnection)
+    }),
     http.post('*/api/v1/commands', async ({ request }) => {
       const wait = options.latency?.() ?? 0
       if (wait > 0) await delay(wait)
