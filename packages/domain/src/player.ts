@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { PlayerContact } from './contact'
 import { CountryCode } from './country'
-import { LocalDate, PhotoId, PlayerId, type Instant } from './ids'
+import { Attributes } from './attributes'
+import { PlayerStanding } from './player-standing'
+import { GroupId, LocalDate, MembershipId, PersonId, PhotoId, PlayerId, type Instant } from './ids'
+import { Playstyles } from './playstyle'
 import { isMinorOn } from './minor'
 
 /**
@@ -210,6 +213,27 @@ export const Player = z.object({
    * (`setPlayerCode`); never a minor's. Read it only through `reachOf`.
    */
   code: PlayerCode.optional(),
+  /*
+   * Person and Player (docs/design/person-player.md): what a Player is from
+   * P2 on, how one group sees and records someone. Learned in P1, written
+   * from P2; a row without them is of today's shape, one global player whose
+   * groups are its memberships. Read only through `@repo/mocks` `standing.ts`
+   * and its readers, never field by field. Lazy: `attributes.ts`,
+   * `playstyle.ts` and `group.ts` reach this module, so their schemas are not
+   * built when it is.
+   */
+  /** The one group this Player belongs to, for good. */
+  groupId: GroupId.optional(),
+  /** The Person behind it, while linked. Linking and unlinking change only this. */
+  personId: PersonId.optional(),
+  /** The membership it absorbed: old attribute changes, and P2's widened commands, name it. */
+  membershipId: MembershipId.optional(),
+  /** Member (with role and billing), visitor or left. */
+  standing: PlayerStanding.optional(),
+  /** The organizers' view of them in this group, as a membership held it. Never leaves the group. */
+  attributes: z.lazy(() => Attributes).optional(),
+  /** What the organizers say they are known for here. Never leaves the group. */
+  playstyles: z.lazy(() => Playstyles).optional(),
 })
 export type Player = z.infer<typeof Player>
 

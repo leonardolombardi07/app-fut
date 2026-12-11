@@ -404,36 +404,46 @@ async function list(
   actor: string | null,
   visiting: string | null,
 ): Promise<Response> {
-  const { visibleRows } = await import('@repo/mocks')
+  const { listedRows, visibleRows } = await import('@repo/mocks')
   if (actor !== null && !readScoped()) {
     note({ reader: 'member' })
-    const { draftsAsRead, playersAsRead } = await import('./scope')
+    const { draftsAsRead, peopleAsRead, playersAsRead, selvesOf } = await import('./scope')
     const { result, seq } = await read((backend, db): ApiResponse => {
       const listed = backend.list(first)
       if (listed.status !== 200) return listed
       if (first === 'teamDrafts') {
         return { status: 200, body: { rows: draftsAsRead(db, actor) } }
       }
+      if (first === 'people') {
+        return {
+          status: 200,
+          body: { rows: peopleAsRead(visibleRows(db, 'people'), selvesOf(db, actor)) },
+        }
+      }
       if (first !== 'players') return listed
       return {
         status: 200,
-        body: { rows: playersAsRead(visibleRows(db, 'players'), actor) },
+        body: { rows: playersAsRead(visibleRows(db, 'players'), selvesOf(db, actor)) },
       }
     })
     return toResponse(result, { [changeSeqHeader]: String(seq) })
   }
   if (actor !== null) {
-    const { playersAsRead, readerOf, visibleTo } = await import('./scope')
+    const { peopleAsRead, playersAsRead, readerOf, visibleTo } = await import('./scope')
     const { result, seq } = await read((backend, db): ApiResponse => {
       const listed = backend.list(first)
       if (listed.status !== 200 || !isResource(first)) return listed
       const reader = readerOf(db, actor)
       note({ reader: `member:${reader.groups.size}` })
       function rowsOf<Name extends ResourceName>(name: Name): Row<Name>[] {
-        return visibleTo(reader, db, name, visibleRows(db, name))
+        return visibleTo(reader, db, name, listedRows(db, name))
       }
       const own: unknown[] =
-        first === 'players' ? playersAsRead(rowsOf('players'), actor) : rowsOf(first)
+        first === 'players'
+          ? playersAsRead(rowsOf('players'), reader.selves, reader.groups)
+          : first === 'people'
+            ? peopleAsRead(rowsOf('people'), reader.selves)
+            : rowsOf(first)
       /*
        * Who is a visitor: on a public championship's page (`/c/$address`),
        * someone signed in also reads what a signed-out visitor reads there,

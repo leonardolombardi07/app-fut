@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Instant, PhotoId, PlayerId } from './ids'
+import { Instant, PersonId, PhotoId, PlayerId } from './ids'
 import { isMinorOn } from './minor'
 import { type Player } from './player'
 
@@ -33,8 +33,14 @@ export const maxPhotoBytes = 512 * 1024
 
 export const Photo = z.object({
   id: PhotoId,
-  /** Whose picture it is. A photo is uploaded for a player and only ever shown as theirs. */
+  /**
+   * Whose picture it is. A photo is uploaded for a player and only ever shown
+   * as theirs. From P2 a Person's face also names the Person (`personId`,
+   * whose id fills `playerId` too, so the release before still reads it;
+   * docs/design/person-player.md, section 5).
+   */
   playerId: PlayerId,
+  personId: PersonId.optional(),
   contentType: PhotoType,
   /** In bytes. */
   size: z.number().int().positive().max(maxPhotoBytes),

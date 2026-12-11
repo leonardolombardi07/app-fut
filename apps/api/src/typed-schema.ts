@@ -56,16 +56,6 @@ function scopeCheck(name: string, scope: string) {
   return check(`${name}_scope_check`, sql.raw(`scope IS NOT DISTINCT FROM (${scope})`))
 }
 
-/*
- * The Persons' table, declared here alone until the contract has a resource
- * for it (the release after the one that adds the table: it ships alone).
- */
-const personTable: TableSpec = {
-  table: 'people',
-  owner: 'player',
-  derived: [{ column: 'code', from: `body #>> '{code}'`, type: 'text' }],
-}
-
 const byGroup = `'g:' || group_id`
 /** A championship run by no group (an open one) is a scope of its own, `k:<competition>`. */
 const byCompetition = `COALESCE('g:' || group_id, 'k:' || competition_id)`
@@ -89,7 +79,7 @@ export const players = pgTable('players', frame(tables.players), () => [
     .where(sql`NOT gone AND code IS NOT NULL`),
 ])
 /** Who someone is, the same in every group: only someone with an account has one. Its own scope. */
-export const people = pgTable('people', frame(personTable), () => [
+export const people = pgTable('people', frame(tables.people), () => [
   scopeCheck('people', `'p:' || key`),
   uniqueIndex('people_code')
     .on(sql`code`)

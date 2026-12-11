@@ -304,8 +304,19 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup)
       if (group === undefined && resource === 'series') return `s:${must(field(row, 'id'), 'id')}`
       return `g:${must(group, 'groupId')}`
     }
-    case 'player':
-      return `p:${must(resource === 'players' ? field(row, 'id') : field(row, 'playerId'), 'player')}`
+    case 'player': {
+      /*
+       * A Person, and a Player of today's shape, is its own scope; a Player
+       * that says its group (P2's shape) is its group's
+       * (docs/design/person-player.md).
+       */
+      if (resource === 'people') return `p:${must(field(row, 'id'), 'id')}`
+      if (resource === 'players') {
+        const group = field(row, 'groupId')
+        return group === undefined ? `p:${must(field(row, 'id'), 'id')}` : `g:${group}`
+      }
+      return `p:${must(field(row, 'playerId'), 'player')}`
+    }
     case 'venue':
       return `v:${must(resource === 'venues' ? field(row, 'id') : field(row, 'venueId'), 'venue')}`
     case 'club':

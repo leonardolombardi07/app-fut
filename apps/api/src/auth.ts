@@ -336,6 +336,8 @@ function build(config: Configured) {
       additionalFields: {
         /* Set only by `account.ts`: never taken from a request. */
         playerId: { type: 'string', required: false, input: false },
+        /* The account's Person (docs/design/person-player.md): written from P2, read since P1. */
+        personId: { type: 'string', required: false, input: false },
       },
       /*
        * A provider named only by the environment joins an existing account
@@ -450,8 +452,10 @@ function build(config: Configured) {
         /* Who it was, once a sign-in made a session: the player id, never the address. */
         const signedIn = context.context.newSession
         if (signedIn) {
+          const personId: unknown = signedIn.user.personId
           const playerId: unknown = signedIn.user.playerId
-          note({ actor: typeof playerId === 'string' ? playerId : null })
+          const actor = typeof personId === 'string' && personId !== '' ? personId : playerId
+          note({ actor: typeof actor === 'string' ? actor : null })
         }
         return Promise.resolve()
       }),

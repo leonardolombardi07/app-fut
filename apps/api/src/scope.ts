@@ -1,5 +1,19 @@
-import { can, playerForOthers, type Player, type ResourceName, type Row } from '@repo/domain'
-import { visibleRows, type Db } from '@repo/mocks'
+import {
+  can,
+  playerForOthers,
+  type Person,
+  type Player,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
+import {
+  actorFrom,
+  membershipsOf,
+  playersOf,
+  visibleMembershipsOf,
+  visibleRows,
+  type Db,
+} from '@repo/mocks'
 import { scopeOfRow } from './typed-store'
 
 /*
@@ -16,8 +30,14 @@ import { scopeOfRow } from './typed-store'
 
 /** What a signed-in person may read, worked out once per request. */
 export type Reader = {
-  /** The signed-in person (a player id). */
+  /** The signed-in person: their Person's id once they have one, else today's player id. */
   actor: string
+  /**
+   * The actor and each of their Players (docs/design/person-player.md): a
+   * row about any of them is theirs. Only the actor itself until P2 writes
+   * Persons.
+   */
+  selves: ReadonlySet<string>
   /** The groups they are a member of (any role). */
   groups: ReadonlySet<string>
   /** Groups where they may see `ties`. */
@@ -36,7 +56,10 @@ export type Reader = {
   teammates: ReadonlySet<string>
 }
 
-export function readerOf(db: Db, actor: string): Reader {
+export function readerOf(db: Db, actorId: string): Reader {
+  /* An actor with no row reads as before: as themself, in no group. */
+  const actor = actorFrom(db, actorId) ?? actorId
+  const selves = selvesOf(db, actorId)
   const groups = new Set<string>()
   const ties = new Set<string>()
   const roster = new Set<string>()
@@ -44,8 +67,8 @@ export function readerOf(db: Db, actor: string): Reader {
   const championships = new Set<string>()
   const caixa = new Set<string>()
   let calls = false
-  for (const membership of visibleRows(db, 'memberships')) {
-    if (membership.playerId !== actor) continue
+  for (const membership of visibleMembershipsOf(db)) {
+    if (!selves.has(membership.playerId)) continue
     groups.add(membership.groupId)
     if (can(membership.role, 'ties.view')) ties.add(membership.groupId)
     if (can(membership.role, 'roster.edit')) roster.add(membership.groupId)
@@ -54,11 +77,15 @@ export function readerOf(db: Db, actor: string): Reader {
     if (can(membership.role, 'ledger.edit')) caixa.add(membership.groupId)
     if (can(membership.role, 'call.manage')) calls = true
   }
-  const teammates = new Set<string>([actor])
-  for (const membership of db.rows('memberships')) {
+  const teammates = new Set<string>(selves)
+  for (const membership of membershipsOf(db)) {
     if (groups.has(membership.groupId)) teammates.add(membership.playerId)
   }
-  return { actor, groups, ties, roster, calls, board, championships, caixa, teammates }
+  /* A teammate's Person is seen where their Player is. */
+  for (const player of db.rows('players')) {
+    if (player.personId !== undefined && teammates.has(player.id)) teammates.add(player.personId)
+  }
+  return { actor, selves, groups, ties, roster, calls, board, championships, caixa, teammates }
 }
 
 /**
@@ -68,7 +95,10 @@ export function readerOf(db: Db, actor: string): Reader {
  * calls) is told to everyone, names of resources only.
  */
 export function feedScopes(reader: Reader): string[] {
-  return [...[...reader.groups].map((group) => `g:${group}`), `to:${reader.actor}`].sort()
+  return [
+    ...[...reader.groups].map((group) => `g:${group}`),
+    ...[...reader.selves].map((self) => `to:${self}`),
+  ].sort()
 }
 
 function lookupIn(db: Db) {
@@ -131,9 +161,15 @@ function idsIn(value: unknown, into: Set<string>): void {
  * the reader looks is not theirs to list.
  */
 function namedIds(reader: Reader, db: Db): Set<string> {
-  const named = new Set<string>([reader.actor, ...reader.groups])
+  const named = new Set<string>([...reader.selves, ...reader.groups])
   for (const resource of Object.keys(ownerRules) as ResourceName[]) {
-    if (resource === 'players' || resource === 'groups' || resource === 'photos') continue
+    if (
+      resource === 'players' ||
+      resource === 'people' ||
+      resource === 'groups' ||
+      resource === 'photos'
+    )
+      continue
     for (const row of visibleTo(reader, db, resource, visibleRows(db, resource))) {
       idsIn(row, named)
     }
@@ -163,11 +199,15 @@ function fieldOf(row: unknown, name: string): unknown {
  */
 const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   players: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'id')), named),
+  /* A Person is seen as their Players are: by themself, a teammate, or where a row names them. */
+  people: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'id')), named),
   groups: (_reader, _db, row, named) => named().has(String(fieldOf(row, 'id'))),
   photos: (reader, _db, row, named) => seesPerson(reader, String(fieldOf(row, 'playerId')), named),
-  availabilities: (reader, _db, row) => reader.calls || fieldOf(row, 'playerId') === reader.actor,
+  availabilities: (reader, _db, row) =>
+    reader.calls || reader.selves.has(String(fieldOf(row, 'playerId'))),
   groupInvitations: (reader, _db, row) =>
-    fieldOf(row, 'playerId') === reader.actor || reader.roster.has(String(fieldOf(row, 'groupId'))),
+    reader.selves.has(String(fieldOf(row, 'playerId'))) ||
+    reader.roster.has(String(fieldOf(row, 'groupId'))),
   mediaFiles: (reader, db, row) => {
     const owner = fieldOf(row, 'owner')
     /* A venue's pictures are the directory's. */
@@ -200,7 +240,8 @@ const ownerRules: Record<ResourceName, Rule | 'group' | 'shared'> = {
   ledger: 'group',
   /* Who says they paid what is theirs and the caixa's managers' (`seesClaim`), not the group's. */
   paymentClaims: (reader, _db, row) =>
-    fieldOf(row, 'playerId') === reader.actor || reader.caixa.has(String(fieldOf(row, 'groupId'))),
+    reader.selves.has(String(fieldOf(row, 'playerId'))) ||
+    reader.caixa.has(String(fieldOf(row, 'groupId'))),
   attachments: 'group',
   media: 'group',
   mediaNotes: 'group',
@@ -250,9 +291,48 @@ export function draftsAsRead(db: Db, actor: string): Row<'teamDrafts'>[] {
  * is on or not: an `adultFrom` tells a birthday, so only its person reads it;
  * everyone else gets the row as `playerForOthers` makes it. A visitor's rows
  * (`publicRows`) never had the field.
+ *
+ * With the reader's groups given (`READ_SCOPE` on), a Player that says its
+ * group (P2's shape, docs/design/person-player.md) also loses its group's
+ * view for a reader outside that group: its standing and the group's ratings
+ * were a membership's, which only the group reads.
  */
-export function playersAsRead(rows: readonly Player[], actor: string): Player[] {
-  return rows.map((row) => (row.id === actor ? row : playerForOthers(row)))
+export function playersAsRead(
+  rows: readonly Player[],
+  selves: ReadonlySet<string>,
+  groups?: ReadonlySet<string>,
+): Player[] {
+  return rows.map((row) => {
+    const own = selves.has(row.id) || (row.personId !== undefined && selves.has(row.personId))
+    const shown = own ? row : playerForOthers(row)
+    if (own || groups === undefined || row.groupId === undefined || groups.has(row.groupId)) {
+      return shown
+    }
+    const rest = { ...shown }
+    delete rest.standing
+    delete rest.membershipId
+    delete rest.attributes
+    delete rest.playstyles
+    return rest
+  })
+}
+
+/** The same field-level rule for Persons: an `adultFrom` is only its person's to read. */
+export function peopleAsRead(rows: readonly Person[], selves: ReadonlySet<string>): Person[] {
+  return rows.map((row) => {
+    if (selves.has(row.id) || row.adultFrom === undefined) return row
+    const rest = { ...row }
+    delete rest.adultFrom
+    return rest
+  })
+}
+
+/** Who the actor is, for the field-level rules when `READ_SCOPE` is off. */
+export function selvesOf(db: Db, actorId: string): ReadonlySet<string> {
+  const found = actorFrom(db, actorId)
+  const selves = new Set<string>(found === undefined ? [] : playersOf(db, found))
+  selves.add(found ?? actorId)
+  return selves
 }
 
 /** The resource whose row describes a stored file, by the path it is read under. */

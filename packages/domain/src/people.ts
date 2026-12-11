@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MemberRole, type Membership } from './group'
-import { GroupId, GroupInvitationId, Instant, MembershipId, PlayerId } from './ids'
+import { GroupId, GroupInvitationId, Instant, MembershipId, PersonId, PlayerId } from './ids'
 import { isMinorOn } from './minor'
 import { shownPhoto } from './photo'
 import { PlayerCode, fullName, playerCodeAlphabet, playerCodeLength, type Player } from './player'
@@ -207,7 +207,16 @@ export function findPeople(input: {
 export const GroupInvitation = z.object({
   id: GroupInvitationId,
   groupId: GroupId,
+  /**
+   * Who is asked: a player. From P2 it may also name a Person (`personId`,
+   * whose id fills `playerId` too, so the release before still reads it),
+   * maybe offered an unlinked Player of the group to take (`linkPlayerId`;
+   * docs/design/person-player.md, section 4). Read who is asked through
+   * `@repo/mocks` `standing.ts`.
+   */
   playerId: PlayerId,
+  personId: PersonId.optional(),
+  linkPlayerId: PlayerId.optional(),
   /** The membership it becomes when accepted: made by the caller, like every id. */
   membershipId: MembershipId,
   /** The role offered. The person sees it before answering. */

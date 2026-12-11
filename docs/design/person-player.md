@@ -364,6 +364,22 @@ The eight questions this design asked, as answered.
 7. **Vouches are in favour only and show who made them** (their minimal card and group) on the network card; the form says so before vouching. Not an assessment: a statement made for the network. Rejected: vouching against (an opinion nobody can answer, while the card's facts, such as show-up, already carry the bad news); counts without names (less credible, and nobody answers for a vouch).
 8. **Someone who comes back** gets their same Player, with the group's view as it was.
 
+## 10a. Added on 2026-12-11, while building P1 (C24.14)
+
+Conservative choices made in P1, for the owner to confirm. None changes what anyone sees today.
+
+- **The new shapes.** A Player's standing is a member's (with what a membership holds today), a visitor's, or a former member's (the same, and when they left). A Person holds who someone is and how they play, plus whether their identity is verified; never an account kind or a group. A photo and a group invitation keep naming a player, required, so the previous release reads every row; from P2 they may also name the Person, whose id then fills the player field too, and an invitation may name the Player it would link. P2 always fills the player field on both.
+- **A Player keeps `account` and `ageBand` in P2** (they stay required): the previous release reads them on every player.
+- **Rows outside any group keep their field names** (`playerId` on an application, an availability, a venue's `addedBy`) and hold the Person's id from P2. P2 renames them; P1 reads either id there.
+- **A Player that says its group is that group's scope** (`g:`), not its own: it holds the group's view, read only by the group. To anyone outside the group, its standing and the group's ratings are taken off (`playersAsRead`).
+- **A code is the Person's.** `players_code` and `people_code` are each unique, so the row upgrade keeps a code on the Person and on their first Player only, never on a second Player of the same person (the P1 proof hit this).
+- **P1 never writes a Person's id where today's shape names a Player.** After a rollback from P2, a Person whose id is not also a Player's id is refused (`notFound`) when they would be written into a group (founding one, being admitted from a call) or when they edit their own contact or code. With the ids of section 6.3 (a Person keeps today's player id) this never happens to an existing account holder; it only touches someone who became a Person in P2 with no Player of today's id.
+- **P1 serves `memberships` derived from Players** (`listedRows`): after a rollback, the previous web app still sees every member. A membership row wins over a Player's own standing for the same Player and group (only P1 writes one).
+- **Uploads**: a photo is uploaded by its Player's group's member Player or by the Person; group media by the uploader's Player in that group; a venue's media by the Person.
+- **Squawk**: the migrator sets `lock_timeout` and `statement_timeout` on its connection, so `.squawk.toml` leaves out the two rules that ask each file to set them.
+- **After a rollback to P1**, someone whose Person and Player share an id edits their contact or code on the Player row, while their own reads prefer the Person: the edit does not show until P2 is back. When P2 is put back, its row upgrade (written to run twice) must carry such newer personal values from the Player into the Person.
+- **Still for P2** (found in P1): the named queries' refresh lists (`apps/web/src/lib/data/named-queries.ts`) must add `players` and `people` wherever they list `memberships`; `simulated.ts` counts a verified identity on the Person as well as on a Player, so the row upgrade must not leave it on both; a command naming a P2 Player of another group locks that group's scope (`typed-store.ts`, the scopes an input names); the order of groups on one's own profile follows the rows, so it may change for an account in several groups.
+
 ## 11. What changes elsewhere
 
 - **architecture.md section 6**: the owner's principle, marked decided and not built, and this design's recommendations, marked as awaiting the owner (done with this file). "One person, many groups" stays as what is true now, and the rejected entry it reverses is marked reversed, standing until built; both are rewritten when P3 ships.

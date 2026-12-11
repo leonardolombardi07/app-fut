@@ -287,10 +287,10 @@ type ConsentRefusal = 'signedOut' | 'noPlayer' | 'minor'
 export async function consentRefusalOf(request: Request): Promise<ConsentRefusal | null> {
   const account = await accountOf(request)
   if (account === null) return 'signedOut'
-  const playerId = account.playerId
+  const playerId = account.actor
   if (playerId === null) return 'noPlayer'
   const { result: minor } = await read((_backend, db) => {
-    const player = db.rows('players').find((row) => row.id === playerId)
+    const player = db.get('people', playerId) ?? db.get('players', playerId)
     return player === undefined
       ? undefined
       : isMinorOn(player, Instant.parse(new Date().toISOString()))

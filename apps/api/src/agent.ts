@@ -1,5 +1,6 @@
 import {
   CommandEnvelope,
+  GroupId,
   commandNames,
   ledgerAccess,
   needsConfirmation,
@@ -7,7 +8,7 @@ import {
   type CommandName,
   type CommandPreview,
 } from '@repo/domain'
-import { type ApiResponse, type QueryResponse } from '@repo/mocks'
+import { actorFrom, playerIn, standingIn, type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { type Channel } from './channel'
 import { mayFoundGroup } from './invite'
 import { type AgentScope } from './oauth'
@@ -44,16 +45,18 @@ async function moneyFor(money: Effect['money'], actor: string | null): Promise<E
   const { result } = await read((_backend, db) =>
     money.map((group) => {
       const settings = db.rows('groups').find((row) => row.id === group.groupId)?.ledger
-      const role = db
-        .rows('memberships')
-        .find((row) => row.groupId === group.groupId && row.playerId === actor)?.role
-      const sees = settings === undefined ? 'none' : ledgerAccess(role ?? 'outsider', settings).sees
+      /* The actor may be a Person (P2): their standing and their position are their Player's here. */
+      const acting = actorFrom(db, actor)
+      const groupId = GroupId.parse(group.groupId)
+      const role = standingIn(db, groupId, acting)
+      const party = acting === undefined ? actor : playerIn(db, groupId, acting)
+      const sees = settings === undefined ? 'none' : ledgerAccess(role, settings).sees
       return {
         ...group,
         positions: group.positions.filter(
           (position) =>
             sees === 'everything' ||
-            position.party === actor ||
+            position.party === party ||
             (sees === 'spending' && position.party === 'pot'),
         ),
       }
