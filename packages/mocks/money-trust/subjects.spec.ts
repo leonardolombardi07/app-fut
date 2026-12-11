@@ -10,7 +10,7 @@ import {
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { answerQueryBySubject, type TaggedQueryResponse } from '../src/query-subjects'
-import { mockSubjectReader, mockSubjectSource } from '../src/subjects'
+import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -507,6 +507,123 @@ describe('named queries by subject', () => {
     expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(304)
     world.ok('registerPayment', payment('pay-g', people.member, 2400), 'admin')
     expect((await bySubject(world, 'member', 'myGroups', first, {})).status).toBe(200)
+  })
+})
+
+describe("the caixa's views", () => {
+  const live = { scope: { kind: 'session', id: ids.live } }
+
+  /** A day's caixa: a fee settled later, a fee still open, and a fee taken back by a reversal of no day. */
+  function day(): Harness {
+    const world = harness({ subjects: true, folded: true })
+    const fee = { groupId: ids.group, reason: 'other', sessionId: ids.live }
+    world.ok(
+      'addCharge',
+      { ...fee, entryId: 'fee-member', playerId: people.member, amount: 1500 },
+      'admin',
+    )
+    world.ok(
+      'addCharge',
+      { ...fee, entryId: 'fee-drop-in', playerId: people.dropIn, amount: 1500 },
+      'admin',
+    )
+    world.ok(
+      'addCharge',
+      { ...fee, entryId: 'fee-gone', playerId: people.guest, amount: 700 },
+      'admin',
+    )
+    world.ok('reverseEntry', { entryId: 'rev-gone', targetId: 'fee-gone' }, 'admin')
+    /* Settling the day's fee counts on the day, though the payment names no day. */
+    world.ok(
+      'registerPayment',
+      { ...payment('pay-fee', people.member, 1500), settles: 'fee-member' },
+      'admin',
+    )
+    world.ok('registerPayment', payment('pay-loose', people.monthly, 900), 'admin')
+    return world
+  }
+
+  function viewOf(world: Harness, as: Person, input: object) {
+    const answer = world.query('groupMoney', { groupId: ids.group, ...input }, as)
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return answer.body.result as {
+      monthlyDue?: boolean
+      inView?: {
+        entries: number
+        balances: { playerId: string; balance: number }[]
+        pairwiseDebts: { from: string; to: string }[]
+      }
+    }
+  }
+
+  it('counts in a day what was charged there and the payments that settle it, after reversals', () => {
+    const world = day()
+    const view = viewOf(world, 'admin', { view: live }).inView
+    const owed = new Map(view?.balances.map((row) => [row.playerId, row.balance]))
+    expect(owed.get(people.dropIn)).toBe(1500)
+    expect(owed.get(people.member) ?? 0).toBe(0)
+    /* The reversal is of no day, and still takes the guest's fee out of it. */
+    expect(owed.get(people.guest) ?? 0).toBe(0)
+    /* A payment of no fee is not the day's. */
+    expect(owed.has(people.monthly)).toBe(false)
+    /* fee-member, fee-drop-in and pay-fee. */
+    expect(view?.entries).toBe(3)
+  })
+
+  it("shows a member only their own place in a view, everyone's to who sees everything", () => {
+    const world = day()
+    const mine = viewOf(world, 'dropIn', { view: live }).inView
+    expect(mine?.balances.map((row) => row.playerId)).toEqual([people.dropIn])
+    for (const debt of mine?.pairwiseDebts ?? []) {
+      expect([debt.from, debt.to]).toContain(people.dropIn)
+    }
+    /* Another member does not learn what the drop-in owes; who sees everything does. */
+    function owesDropIn(as: Person): boolean {
+      const rows = viewOf(world, as, { view: live }).inView?.balances ?? []
+      return rows.some((row) => row.playerId === people.dropIn)
+    }
+    expect(owesDropIn('member')).toBe(false)
+    expect(owesDropIn('admin')).toBe(true)
+  })
+
+  it("tells who manages the caixa whether this month's fee is still to charge, nobody else", () => {
+    const world = day()
+    expect(viewOf(world, 'admin', { month: '2026-12' }).monthlyDue).toBe(true)
+    expect(viewOf(world, 'member', { month: '2026-12' }).monthlyDue).toBeUndefined()
+  })
+
+  it('answers a view from its subjects as the whole store does, with a tag of its own', async () => {
+    const world = day()
+    const kept = world.subjectLog
+    if (kept === undefined) throw new Error('This world keeps no subjects')
+    const log: SubjectLog = kept
+    async function ask(as: Person, input: object, held: string | null = null) {
+      const now = world.now()
+      return await answerQueryBySubject(
+        mockSubjectSource(world.db, log),
+        mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+        'groupMoney',
+        { groupId: ids.group, ...input },
+        held,
+        now,
+      )
+    }
+    for (const as of ['admin', 'member', 'dropIn', 'guest', 'outsider'] as const) {
+      for (const input of [
+        { view: live },
+        { view: { person: people.member } },
+        { month: '2026-12' },
+      ]) {
+        const answer = await ask(as, input)
+        const fromStore = world.query('groupMoney', { groupId: ids.group, ...input }, as)
+        expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+      }
+    }
+    /* A tag held for the whole caixa never answers for a day of it. */
+    const whole = await ask('admin', {})
+    const held = whole.etag ?? ''
+    expect((await ask('admin', {}, held)).status).toBe(304)
+    expect((await ask('admin', { view: live }, held)).status).toBe(200)
   })
 })
 

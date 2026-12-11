@@ -55,6 +55,22 @@ export function queryReads(
   return found?.spec.reads?.(found.input as never, reader)
 }
 
+/** Keys in one order at every depth, so one input always reads as one text. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, inner]) => [key, canonical(inner)]),
+  )
+}
+
+/** The parsed input as it goes in a tag: two inputs never share one (URI-encoded, so no quote or space). */
+function inputPart(name: string, input: unknown): string {
+  return encodeURIComponent(JSON.stringify(canonical(parsedFor(name, input)?.input ?? null)))
+}
+
 function revisionOf(name: string): number {
   const spec: { revision?: number } = queries[name as keyof typeof queries]
   return spec.revision ?? 0
@@ -67,7 +83,7 @@ function countsDays(name: string): boolean {
 
 /**
  * The `ETag` of a query's answer for this reader: the store's epoch, the
- * query's revision, who asks (an answer holds their own balance or their own
+ * query's revision, its input (a view of the caixa, another group), who asks (an answer holds their own balance or their own
  * charges), each subject's version and the reader's `access` to it. Versions
  * only rise, so two different answers never share a tag. Undefined where the
  * reader may not open one of the subjects: the answer is a refusal, untagged.
@@ -76,6 +92,7 @@ async function tagOf(
   source: SubjectSource,
   reader: SubjectReader,
   name: string,
+  input: unknown,
   keys: readonly SubjectKey[],
 ): Promise<QueryTag | undefined> {
   const [heads, opened] = await Promise.all([source.heads(keys), openAll(source, reader, keys)])
@@ -88,6 +105,7 @@ async function tagOf(
   const parts = [
     name,
     String(revisionOf(name)),
+    inputPart(name, input),
     source.epoch,
     reader.person,
     ...versions,
@@ -209,7 +227,7 @@ export async function answerQueryBySubject(
 ): Promise<TaggedQueryResponse> {
   const keys =
     queryReads(name, input, { person: reader.person, groups: [...reader.standing.keys()] }) ?? []
-  const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, keys)
+  const tag = keys.length === 0 ? undefined : await tagOf(source, reader, name, input, keys)
   if (tag !== undefined && holds(ifNoneMatch, tag.etag)) return { status: 304, etag: tag.etag }
   /* Refused: only what the reader may open is read, so the query refuses as it does today. */
   const opened = tag === undefined ? [] : tag.keys
