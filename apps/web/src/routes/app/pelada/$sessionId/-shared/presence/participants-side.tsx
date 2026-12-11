@@ -37,6 +37,7 @@ import { Section } from '../../../../-shared/screen'
 import { SideView } from '../../../../-shared/side-view'
 import { AddGuestSheet } from './add-guest-sheet'
 import { FillCount } from './fill'
+import { MoreSpots } from './more-spots'
 
 /*
  * One panel under one key, so opening it again from elsewhere draws the same
@@ -272,6 +273,14 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
           { title, count: rows.length },
         )}
       >
+        {/* Waiting means the list is full: the way to make room sits with those who wait. */}
+        {key === 'waitlist' && answers && session.capacity !== undefined ? (
+          <MoreSpots
+            session={session}
+            capacity={session.capacity}
+            waiting={lists.waitlist.length}
+          />
+        ) : null}
         {items}
       </Section>
     )

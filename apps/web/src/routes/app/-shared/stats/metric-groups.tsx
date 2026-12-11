@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useMetricFormat } from './metric-format'
 import { metricFamiliesFor, metrics, type MetricId, type MetricView } from './metrics'
+import { useMetricScope } from './metric-scope'
 
 /**
  * One player's numbers, every one the view shows, in the catalogue's order
@@ -34,7 +35,7 @@ export function MetricGroups({
 }) {
   const intl = useIntl()
   const formatValue = useMetricFormat()
-  const families = metricFamiliesFor(view).flatMap((family) => {
+  const families = metricFamiliesFor(view, useMetricScope()).flatMap((family) => {
     const ids = family.ids.filter(shows)
     return ids.length === 0 ? [] : [{ group: family.group, ids }]
   })

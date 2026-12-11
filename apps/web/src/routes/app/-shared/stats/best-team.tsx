@@ -33,7 +33,8 @@ import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { type CardOrigin } from './highlight-card'
 import { useMetricFormat } from './metric-format'
-import { metrics, type MetricId } from './metrics'
+import { inScope, metrics, type MetricId } from './metrics'
+import { useMetricScope } from './metric-scope'
 import { type PosterPlace } from './poster'
 import { PosterShare, posterFace } from './poster-share'
 import { daysSample, type Sample } from './sample'
@@ -478,7 +479,9 @@ function TeamTable({
 }) {
   const intl = useIntl()
   const formatValue = useMetricFormat()
+  const scope = useMetricScope()
   if (picked.length === 0) return null
+  const shown = columns.filter((column) => inScope(scope, column.id))
   const cell = 'px-1.5 py-1.5 text-right tabular-nums'
   return (
     /* Over the card's ranking button: each name opens its player. */
@@ -495,7 +498,7 @@ function TeamTable({
             <th scope="col" className="px-1.5 py-1 text-right font-normal">
               <FormattedMessage id="stats.team.score" />
             </th>
-            {columns.map((column) => (
+            {shown.map((column) => (
               <th
                 key={column.id}
                 scope="col"
@@ -532,7 +535,7 @@ function TeamTable({
                         {player === undefined ? '' : displayName(player)}
                       </span>
                       <span className="flex max-w-36 flex-wrap gap-x-2 text-xs font-normal text-on-stage-muted @md:max-w-48 @2xl:hidden">
-                        {columns.map((column) => {
+                        {shown.map((column) => {
                           if (column.from === 'base' || row === undefined) return null
                           if (column.id === 'cleanSheets' && !keeper) return null
                           const metric = metrics[column.id]
@@ -568,7 +571,7 @@ function TeamTable({
                     </span>
                   ) : null}
                 </td>
-                {columns.map((column) => {
+                {shown.map((column) => {
                   const metric = metrics[column.id]
                   /* Clean sheets are a keeper's: blank for the others, not a zero. */
                   const blank = column.id === 'cleanSheets' && !keeper
@@ -590,7 +593,7 @@ function TeamTable({
               <FormattedMessage id="stats.team.sum" />
             </th>
             <td className={cell} />
-            {columns.map((column) => (
+            {shown.map((column) => (
               <td
                 key={column.id}
                 className={cn(cell, 'font-stencil text-xl text-volt', shownFrom[column.from])}

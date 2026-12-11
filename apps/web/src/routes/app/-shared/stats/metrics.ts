@@ -266,11 +266,39 @@ const leftOut: Record<MetricView, readonly MetricId[]> = {
   profile: [],
 }
 
+/** Where the numbers are counted: a group over a period, one pelada, one championship. */
+export type MetricScope = 'group' | 'session' | 'competition'
+
+/** What makes no sense where the numbers are counted; each says why. */
+const outOfScope: Record<MetricScope, readonly MetricId[]> = {
+  group: [],
+  /*
+   * One pelada is one day: everyone in it has one day, one pelada and no
+   * championship, and its craque and golaco are the day's awards, not a
+   * ranking.
+   */
+  session: ['days', 'sessions', 'competitions', 'crowns', 'bestGoals'],
+  /*
+   * One championship: everyone in it has it once and no pelada, and the
+   * craque and golaco are elected only at a pelada. Its days stay: a
+   * championship played over several days counts who came to each.
+   */
+  competition: ['sessions', 'competitions', 'crowns', 'bestGoals'],
+}
+
+/** Whether a statistic means something where the numbers are counted. */
+export function inScope(scope: MetricScope, id: MetricId): boolean {
+  return !outOfScope[scope].includes(id)
+}
+
 export type MetricFamily = { group: MetricGroup; ids: readonly MetricId[] }
 
 /** The catalogue's families as a view shows them, in order; a family left empty is left out. */
-export function metricFamiliesFor(view: MetricView): readonly MetricFamily[] {
-  const out = new Set(leftOut[view])
+export function metricFamiliesFor(
+  view: MetricView,
+  scope: MetricScope = 'group',
+): readonly MetricFamily[] {
+  const out = new Set([...leftOut[view], ...outOfScope[scope]])
   return metricGroupIds.flatMap((group) => {
     const ids = metricGroups[group].filter((id) => !out.has(id))
     return ids.length === 0 ? [] : [{ group, ids }]
@@ -278,8 +306,8 @@ export function metricFamiliesFor(view: MetricView): readonly MetricFamily[] {
 }
 
 /** The catalogue as a view shows it, in order. */
-export function metricsFor(view: MetricView): readonly MetricId[] {
-  return metricFamiliesFor(view).flatMap((family) => family.ids)
+export function metricsFor(view: MetricView, scope: MetricScope = 'group'): readonly MetricId[] {
+  return metricFamiliesFor(view, scope).flatMap((family) => family.ids)
 }
 
 /** A keeper's games for what keepers let in, the timed games for a rate per minute. */

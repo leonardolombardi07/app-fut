@@ -24,6 +24,7 @@ import { useFormat } from '@/lib/format'
 import { space, unknownValue, versus } from '@/lib/punctuation'
 import { type CardOrigin } from './highlight-card'
 import { metricFamiliesFor, metrics, qualifies, type MetricId } from './metrics'
+import { useMetricScope } from './metric-scope'
 import { PosterShare, posterFace } from './poster-share'
 import { useMetricFormat } from './metric-format'
 import { PlayerAvatar } from '../player-avatar'
@@ -39,10 +40,6 @@ import { SkillsView } from '../compare/skills-view'
  * Mano a mano settles the argument, so it counts: ahead in more statistics
  * wins the card. One view for the tab, the page and the player's panel.
  */
-
-/** What is compared: the catalogue, in its order and families (`metrics.ts`). */
-const families = metricFamiliesFor('duel')
-const compared: readonly MetricId[] = families.flatMap((family) => family.ids)
 
 /** What the poster prints: it has room for a dozen lines, the tally counts them all. */
 const posterLines: ReadonlySet<MetricId> = new Set([
@@ -147,6 +144,9 @@ export function Duel({
   focus?: CompareFocus
   onFocusChange?: (focus: CompareFocus) => void
 }) {
+  /* What is compared: the catalogue, in its order and families, as far as it means something here. */
+  const families = metricFamiliesFor('duel', useMetricScope())
+  const compared: readonly MetricId[] = families.flatMap((family) => family.ids)
   const intl = useIntl()
   const format = useFormat()
   const formatValue = useMetricFormat()

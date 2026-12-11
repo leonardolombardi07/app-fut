@@ -1,7 +1,9 @@
 import { type MessageKey } from '@repo/i18n'
-import { List, Table2, type LucideIcon } from 'lucide-react'
+import { List, Table2, Trophy, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
+import { IconButton } from '@/components/ui/icon-button'
+import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/segmented'
 import { useSideDock } from '@/lib/side-dock'
 import { HeaderAction } from '../screen'
@@ -134,28 +136,39 @@ export function PhoneViewButton({
   )
 }
 
-/** Three short words, so one switch fits a phone too. */
+type RankingView = { value: View; label: MessageKey; icon: LucideIcon }
+
+const rankingList: RankingView = { value: 'lista', label: 'stats.rankings.view.list', icon: List }
+
+const rankingViews: readonly RankingView[] = [
+  { value: 'lideres', label: 'stats.rankings.view.leaders', icon: Trophy },
+  rankingList,
+  { value: 'tabela', label: 'stats.rankings.view.table', icon: Table2 },
+]
+
+/**
+ * Three short words: alone on its line, one switch fits a phone. Beside a
+ * toolbar's search and filters (`compact`), a phone gets one button showing
+ * the view on screen, which opens the three.
+ */
 export function RankingsSwitch({
   value,
   onValueChange,
+  compact = false,
 }: {
   /** `undefined` before the screen measured: nothing checked yet. */
   value: View | undefined
   onValueChange: (view: View) => void
+  compact?: boolean
 }) {
   const intl = useIntl()
-  const options: readonly { value: View; label: MessageKey }[] = [
-    { value: 'lideres', label: 'stats.rankings.view.leaders' },
-    { value: 'lista', label: 'stats.rankings.view.list' },
-    { value: 'tabela', label: 'stats.rankings.view.table' },
-  ]
   function switchOn(checked: View) {
     return (
       <Segmented
         label={intl.formatMessage({ id: 'stats.rankings.views' })}
         value={checked}
         onValueChange={onValueChange}
-        options={options.map((option) => ({
+        options={rankingViews.map((option) => ({
           value: option.value,
           label: intl.formatMessage({ id: option.label }),
         }))}
@@ -163,16 +176,63 @@ export function RankingsSwitch({
     )
   }
   /* Before the screen measured, each width checks the view its CSS shows. */
+  const segmented =
+    value === undefined ? (
+      <>
+        <div className="@3xl/views:hidden">{switchOn('lista')}</div>
+        <div className="hidden @3xl/views:block">{switchOn('tabela')}</div>
+      </>
+    ) : (
+      switchOn(value)
+    )
+  if (!compact) {
+    return (
+      <div className="shrink-0" data-testid="rankings-view">
+        {segmented}
+      </div>
+    )
+  }
+  /* A compact switch sits in the table or the list, which only draw once the view is known. */
+  const shown = rankingViews.find((option) => option.value === value) ?? rankingList
+  const label = intl.formatMessage(
+    { id: 'stats.rankings.viewing' },
+    { view: intl.formatMessage({ id: shown.label }) },
+  )
+  const Icon = shown.icon
   return (
     <div className="shrink-0" data-testid="rankings-view">
-      {value === undefined ? (
-        <>
-          <div className="@3xl/views:hidden">{switchOn('lista')}</div>
-          <div className="hidden @3xl/views:block">{switchOn('tabela')}</div>
-        </>
-      ) : (
-        switchOn(value)
-      )}
+      <div className="max-md:hidden">{segmented}</div>
+      <div className="md:hidden">
+        <Menu
+          align="start"
+          trigger={
+            <IconButton
+              label={label}
+              data-testid="rankings-view-menu"
+              className="border border-border"
+            >
+              <Icon aria-hidden="true" className="size-4" />
+            </IconButton>
+          }
+        >
+          <MenuRadioGroup
+            heading={intl.formatMessage({ id: 'stats.rankings.views' })}
+            value={value}
+            onValueChange={onValueChange}
+          >
+            {rankingViews.map((option) => (
+              <MenuRadioItem
+                key={option.value}
+                value={option.value}
+                icon={<option.icon />}
+                testId={`rankings-view-${option.value}`}
+              >
+                {intl.formatMessage({ id: option.label })}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </Menu>
+      </div>
     </div>
   )
 }
