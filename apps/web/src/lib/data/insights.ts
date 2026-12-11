@@ -40,7 +40,7 @@ import { collections } from './collections'
 import { usePickedGroupId } from './current-group'
 import { useReady } from './ready'
 import { useAttendances, useMemberships, useMembershipsOf, useVouches } from './queries'
-import { useAttendances, useMemberships, useMembershipsOf, useVouches } from './queries'
+
 /** Group events by match once, so projections do not rescan the whole log. */
 export function groupEventsByMatch(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
   const byMatch = new Map<MatchId, MatchEvent[]>()
