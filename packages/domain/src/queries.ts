@@ -594,7 +594,7 @@ export const queries = {
 
   networkCards: query({
     description:
-      'What anyone may learn of players outside their own groups before playing with them: position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor or an unknown id is left out alike. No contact, ratings or money.',
+      'What may be learned of a player before playing with them, told only to the player, to members of a group in common, to whoever runs the calls of a group the player answered, and to whoever runs calls anywhere once the player posted that they are free (read rules, `readsNetworkCard`): position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor, an unknown id and a player the asker may not read are left out alike. No contact, ratings or money.',
     input: z.object({
       playerIds: z
         .array(PlayerId)
@@ -623,7 +623,7 @@ export const queries = {
 
   callSessions: query({
     description:
-      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come), how many are confirmed, and the group's record (peladas finished, people hired for them). Ask by call ids (at most 100); a call for a championship, or one whose pelada is gone, is left out. Never who plays, nor money beyond the call itself.",
+      "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come), how many are confirmed, and the group's record (peladas finished, people hired for them). Ask by call ids (at most 100); a call for a championship, one whose pelada is gone, and one the asker may not read (not of their group, not naming them, not offered them by the feed: `readsCall`) are left out alike. Never who plays, nor money beyond the call itself.",
     input: z.object({
       callIds: z
         .array(OpenCallId)
@@ -660,7 +660,7 @@ export const queries = {
 
   venueAgenda: query({
     description:
-      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that play there or appear in its agenda (name, look, usual times there), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
+      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
     input: z.object({ venueId: VenueId }),
     output: z.object({
       sessions: z.array(
@@ -704,7 +704,7 @@ export const queries = {
           name: z.string(),
           icon: GroupIcon.optional(),
           colour: GroupColour.optional(),
-          /** Its usual days at this venue. */
+          /** Its usual days at this venue: to its members and the venue's managers only, else empty. */
           slots: z.array(UsualSlot),
         }),
       ),
@@ -717,7 +717,7 @@ export const queries = {
 
   callCompetitions: query({
     description:
-      "The championship behind each open call for a team or for a team's players (as the open call names it), for someone outside its group deciding whether to answer: its name, format, players per team, minutes per match, status and venue (and the entry fee on a call for teams), every team by name with how many players it has, whether the person asking already plays in it, and the next games (up to three of the call's team, or the first of all for a call for teams). Ask by call ids (at most 100); a call for a pelada, or one whose championship is gone, is left out. Never who plays.",
+      "The championship behind each open call for a team or for a team's players (as the open call names it), for someone outside its group deciding whether to answer: its name, format, players per team, minutes per match, status and venue (and the entry fee on a call for teams), every team by name with how many players it has, whether the person asking already plays in it, and the next games (up to three of the call's team, or the first of all for a call for teams). Ask by call ids (at most 100); a call for a pelada, one whose championship is gone, and one the asker may not read (`readsCall`, as for `callSessions`) are left out alike. Never who plays.",
     input: z.object({
       callIds: z
         .array(OpenCallId)
@@ -782,7 +782,7 @@ export const queries = {
 
   invite: query({
     description:
-      "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if they joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
+      "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
     input: z.object({
       inviteId: InviteId,
       /**

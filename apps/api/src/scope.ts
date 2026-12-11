@@ -2,7 +2,6 @@ import {
   groupAsRead,
   personAsRead,
   playerAsRead,
-  readerFrom,
   readsCardPhoto,
   resourceNames,
   seesRow,
@@ -13,14 +12,7 @@ import {
   type Row,
   type RowFacts,
 } from '@repo/domain'
-import {
-  actorFrom,
-  listedRows,
-  playersOf,
-  visibleMembershipsOf,
-  visibleRows,
-  type Db,
-} from '@repo/mocks'
+import { listedRows, readerOf, visibleRows, type Db } from '@repo/mocks'
 import { scopeOfRow } from './typed-store'
 
 /*
@@ -33,22 +25,7 @@ import { scopeOfRow } from './typed-store'
  */
 
 export type { Reader }
-
-/** What a signed-in person may read, worked out once per request. */
-export function readerOf(db: Db, actorId: string): Reader {
-  /* An actor with no row reads as themself, in no group. */
-  const found = actorFrom(db, actorId)
-  const actor = found ?? actorId
-  const selves = new Set<string>(found === undefined ? [] : playersOf(db, found))
-  selves.add(actor)
-  return readerFrom({
-    actor,
-    selves,
-    /* Standing members of live groups only: a visitor Player or one who left is not one. */
-    members: visibleMembershipsOf(db),
-    links: db.rows('players'),
-  })
-}
+export { readerOf }
 
 /**
  * The scopes a reader hears of in the change feed: their groups' and

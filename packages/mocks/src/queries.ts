@@ -49,6 +49,9 @@ import {
   timelineOf,
   topScorers,
   visibleContact,
+  readerFrom,
+  readsCall,
+  readsNetworkCard,
   type ApiError,
   type ApiErrorCode,
   type Competition,
@@ -69,6 +72,7 @@ import {
   type QueryData,
   type QueryName,
   type QueryResult,
+  type Reader,
   type ResourceName,
   type Row,
   type Ruling,
@@ -88,6 +92,7 @@ import {
   namedOutside,
   playerIn,
   playersOf,
+  readerOf,
   standingIn,
   visibleMembershipsOf,
   type Actor,
@@ -131,6 +136,8 @@ type Context = {
   actor: Actor | undefined
   /** Every Player that is the asker (`playersOf`), worked out once: how rows inside groups name them. */
   mine: () => ReadonlySet<string>
+  /** What the asker may read (`read-rules.ts`), worked out once: nobody's reader when signed out. */
+  reader: () => Reader
   now: Instant
 }
 
@@ -162,6 +169,64 @@ function askerOf(
     call.applications.find((row) => names(ctx, row.playerId))?.playerId ??
     competition?.teams.flatMap((team) => teamRoster(team)).find((id) => names(ctx, id))
   return named ?? playerIn(ctx.db, call.groupId, actor)
+}
+
+/**
+ * Whether the asker reads an open call asked for by id (`readsCall`): its
+ * group's members, whoever it names, and whoever the feed offers it to. Built
+ * once per request; the feed's facts are gathered only when a call needs them.
+ */
+function callReader(ctx: Context, actor: Actor): (call: OpenCall) => boolean {
+  const reader = ctx.reader()
+  let facts:
+    | {
+        roles: Map<string, Standing>
+        sessions: Map<string, Session>
+        competitions: Map<string, Competition>
+        playing: Set<string>
+        askerRow: ReturnType<typeof selfOf>
+      }
+    | undefined
+  function feedFacts() {
+    facts ??= {
+      roles: new Map<string, Standing>(
+        ctx
+          .rows('memberships')
+          .filter((row) => names(ctx, row.playerId))
+          .map((row) => [row.groupId, row.role]),
+      ),
+      sessions: new Map(ctx.rows('sessions').map((row) => [row.id, row])),
+      competitions: new Map(ctx.rows('competitions').map((row) => [row.id, row])),
+      playing: new Set(
+        ctx
+          .rows('attendances')
+          .filter((row) => names(ctx, row.playerId) && row.answer === 'in')
+          .map((row) => row.sessionId),
+      ),
+      askerRow: selfOf(ctx, actor),
+    }
+    return facts
+  }
+  function offered(call: OpenCall): boolean {
+    const known = feedFacts()
+    if (known.askerRow === undefined) return false
+    const session = call.kind === 'session' ? known.sessions.get(call.sessionId) : undefined
+    const competition =
+      call.kind === 'session' ? undefined : known.competitions.get(call.competitionId)
+    return offeredInFeed({
+      call,
+      asker: askerOf(ctx, actor, call, competition),
+      askerRow: known.askerRow,
+      standing: known.roles.get(call.groupId) ?? 'outsider',
+      now: ctx.now,
+      session,
+      askerIn: session !== undefined && known.playing.has(session.id),
+      competition,
+    })
+  }
+  return function reads(call) {
+    return readsCall(reader, call, () => offered(call))
+  }
 }
 
 /** Lower case, without accents: "joao" finds "João". */
@@ -977,14 +1042,35 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   networkCards(ctx, input) {
     signedIn(ctx)
+    const reader = ctx.reader()
     const wanted = new Set<string>(input.playerIds)
+    /* Who answered whose calls, and who posted that they are free: what opens a card beyond a group in common. */
+    const appliedTo = new Map<string, Set<string>>()
+    for (const call of ctx.rows('openCalls')) {
+      for (const row of call.applications) {
+        const groups = appliedTo.get(row.playerId) ?? new Set<string>()
+        groups.add(call.groupId)
+        appliedTo.set(row.playerId, groups)
+      }
+    }
+    const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
+    const none: ReadonlySet<string> = new Set()
+    function readsCard(player: Player): boolean {
+      /* Rows outside a group name a linked Player by its Person (`namedOutside`). */
+      const ids = player.personId === undefined ? [player.id] : [player.id, player.personId]
+      return readsNetworkCard(reader, player, {
+        appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
+        posted: ids.some((id) => posted.has(id)),
+      })
+    }
     const data = {
       attendances: ctx.rows('attendances').filter((row) => wanted.has(row.playerId)),
       sessions: ctx.rows('sessions'),
       vouches: ctx.rows('vouches'),
     }
     const cards = ctx.rows('players').flatMap((player) => {
-      if (!wanted.has(player.id)) return []
+      /* A card nobody lets the asker read is left out as an unknown id is. */
+      if (!wanted.has(player.id) || !readsCard(player)) return []
       const card = networkCardOf(player, data, ctx.now)
       if (!card) return []
       /* Field by field: what a player shares with the network (`contact`) is not given to whoever asks by id. */
@@ -1008,7 +1094,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   callSessions(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
+    const reads = callReader(ctx, actor)
     const wanted = new Set<string>(input.callIds)
     const allSessions = ctx.rows('sessions')
     const sessions = new Map(allSessions.map((session) => [session.id, session]))
@@ -1039,7 +1126,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
     /* Field by field: when, where, how and how many, never who comes or what the group pays. */
     const answered = calls.flatMap((call) => {
-      if (!wanted.has(call.id) || call.kind !== 'session') return []
+      /* A call nobody lets the asker read is left out as a gone one is. */
+      if (!wanted.has(call.id) || call.kind !== 'session' || !reads(call)) return []
       const session = sessions.get(call.sessionId)
       if (!session) return []
       const here = attendances.filter((row) => row.sessionId === session.id)
@@ -1069,20 +1157,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const actor = signedIn(ctx)
     const venue = ctx.rows('venues').find((row) => row.id === input.venueId)
     if (!venue) refuse('notFound', 'No such venue')
-    const mine = new Set(
-      ctx
-        .rows('memberships')
-        .filter((row) => names(ctx, row.playerId))
-        .map((row) => row.groupId),
-    )
+    const reader = ctx.reader()
     const person = namedOutside(actor)
     const manages = managesVenue(
       venue,
       ctx.rows('clubs').filter((club) => club.managers.includes(person)),
     )
-    /* What a group calls its day is for its people and the venue. */
+    /* What a group calls its day, and its usual days, are its own (rule 1), told to the venue too. */
     function told(groupId: GroupId | undefined): boolean {
-      return manages || (groupId !== undefined && mine.has(groupId))
+      return manages || (groupId !== undefined && reader.groups.has(groupId))
     }
     const bookings = ctx.rows('bookings').filter((row) => row.venueId === venue.id)
     const bookedSessions = new Set<string>()
@@ -1155,13 +1238,13 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     /* Name and look only: no picture, which is the group's file. */
     const groups = ctx
       .rows('groups')
-      .filter((row) => named.has(row.id) || playsAt(row, venue.id))
+      .filter((row) => named.has(row.id) || (told(row.id) && playsAt(row, venue.id)))
       .map((row) => ({
         groupId: row.id,
         name: row.name,
         ...(row.icon === undefined ? {} : { icon: row.icon }),
         ...(row.colour === undefined ? {} : { colour: row.colour }),
-        slots: row.slots.filter((slot) => slot.venueId === venue.id),
+        slots: told(row.id) ? row.slots.filter((slot) => slot.venueId === venue.id) : [],
       }))
     return {
       sessions,
@@ -1174,13 +1257,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   callCompetitions(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
+    const reads = callReader(ctx, actor)
     const wanted = new Set<string>(input.callIds)
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
     /* Field by field: team names and counts, never who plays for them. */
     const answered = ctx.rows('openCalls').flatMap((call) => {
-      if (!wanted.has(call.id) || call.kind === 'session') return []
+      /* A call nobody lets the asker read is left out as a gone one is. */
+      if (!wanted.has(call.id) || call.kind === 'session' || !reads(call)) return []
       const competition = competitions.get(call.competitionId)
       if (!competition) return []
       const teamId = call.kind === 'competitionTeam' ? call.teamId : undefined
@@ -1529,7 +1614,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
      * player made as `joinByInvite` makes one. Anyone else, a minor or a
      * player that does not exist get the same answer: none.
      */
-    const asked = input.playerId === undefined ? undefined : players.get(input.playerId)
+    /* Only the asker's own place: a player id of someone else is answered as none. */
+    const asked =
+      input.playerId === undefined || !names(ctx, input.playerId)
+        ? undefined
+        : players.get(input.playerId)
     const joinedHere =
       asked !== undefined &&
       !isMinorOn(asked, ctx.now) &&
@@ -2021,6 +2110,7 @@ export function answerQuery(
   }
   const read = new Map<ResourceName, unknown[]>()
   let mine: ReadonlySet<string> | undefined
+  let reader: Reader | undefined
   const ctx: Context = {
     db,
     rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
@@ -2036,6 +2126,13 @@ export function answerQuery(
     mine() {
       mine ??= actor === undefined ? new Set<string>() : playersOf(db, actor)
       return mine
+    },
+    reader() {
+      reader ??=
+        actor === undefined
+          ? readerFrom({ actor: '', selves: new Set(), members: [], links: [] })
+          : readerOf(db, actor)
+      return reader
     },
     now: Instant.parse(now.toISOString()),
   }

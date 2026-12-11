@@ -467,7 +467,8 @@ describe('age is ignored', () => {
     /* The birth date is kept as it is said, as anyone's. */
     world.ok('updatePlayerDetails', { playerId: people.teen, birthDate: '2012-06-15' }, 'admin')
     expect(world.player('teen')).toMatchObject({ birthDate: '2012-06-15', heightCm: 170 })
-    expect(world.query('networkCards', { playerIds: [people.teen] }, 'outsider')).toMatchObject({
+    /* Their post gives their card to whoever runs calls, as an adult's does (C24.20). */
+    expect(world.query('networkCards', { playerIds: [people.teen] }, 'otherAdmin')).toMatchObject({
       body: { result: { cards: [{ playerId: people.teen }] } },
     })
   })
