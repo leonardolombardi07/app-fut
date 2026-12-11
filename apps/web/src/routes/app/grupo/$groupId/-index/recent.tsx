@@ -4,7 +4,13 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { useGroupSeries, usePlayers, useVenues, type GroupInsights } from '@/lib/data'
+import {
+  useGroupFactsPages,
+  useGroupSeries,
+  usePlayers,
+  useVenues,
+  type GroupInsights,
+} from '@/lib/data'
 import { AboutIcon } from '../../../-shared/destination-icons'
 import { Section } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
@@ -48,7 +54,8 @@ export function Sessions({
   const intl = useIntl()
   const players = usePlayers()
   const venues = useVenues()
-  const facts = useSessionFacts(sessions, insights)
+  const factsPages = useGroupFactsPages(groupId)
+  const facts = useSessionFacts(groupId, sessions, factsPages)
   const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
   const lead = children !== undefined && children !== null
   const cards = sessions.flatMap((session) => {
@@ -146,7 +153,8 @@ export function Competitions({
   const intl = useIntl()
   const venues = useVenues()
   const seriesList = useGroupSeries(groupId)
-  const facts = useCompetitionFacts(competitions)
+  const factsPages = useGroupFactsPages(groupId)
+  const facts = useCompetitionFacts(competitions, factsPages)
   const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
   const seriesNames = useMemo(
     () => new Map(seriesList.map((series) => [series.id, series.name])),

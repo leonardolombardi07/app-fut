@@ -1666,6 +1666,7 @@ describe('what the poll tells', () => {
 
 describe('group facts by subject', () => {
   type Facts = {
+    next: string | null
     days: {
       session: { id: string }
       players: string[]
@@ -1686,6 +1687,7 @@ describe('group facts by subject', () => {
     world: Harness,
     as: Person,
     held: string | null = null,
+    page: { limit?: number; before?: string } = {},
   ): Promise<TaggedQueryResponse> {
     const log = world.subjectLog
     if (log === undefined) throw new Error('This world keeps no subjects')
@@ -1694,7 +1696,7 @@ describe('group facts by subject', () => {
       mockSubjectSource(world.db, log),
       mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
       'groupFacts',
-      { groupId: ids.group },
+      { groupId: ids.group, ...page },
       held,
       now,
     )
@@ -1865,6 +1867,55 @@ describe('group facts by subject', () => {
     }
     const champion = factsOf(await facts(world, 'member')).championships[0]?.champion
     expect(champion).toMatch(/^cup-facts-/)
+  })
+
+  it('pages older days by a history cursor: every day once, the championships on the first page, a forged cursor refused', async () => {
+    const world = harness({ subjects: true, folded: true })
+    played(world)
+    /* Older finished days, two of them at the same hour: the id breaks the tie. */
+    const base = world.db.get('sessions', ids.live)
+    if (base === undefined) throw new Error('No live session')
+    for (const [id, startsAt] of [
+      ['session-old-a', '2026-11-03T22:00:00.000Z'],
+      ['session-old-b', '2026-11-03T22:00:00.000Z'],
+      ['session-old-c', '2026-10-27T22:00:00.000Z'],
+    ] as const) {
+      world.db.put('sessions', { ...base, id, startsAt, status: 'finished' })
+    }
+    const whole = factsOf(await facts(world, 'member', null, { limit: 100 }))
+    expect(whole.next).toBeNull()
+    expect(whole.days.map((day) => day.session.id)).toEqual([
+      ids.live,
+      'session-old-a',
+      'session-old-b',
+      'session-old-c',
+    ])
+    const seen: string[] = []
+    let before: string | undefined
+    let pages = 0
+    for (;;) {
+      const answer = await facts(world, 'member', null, { limit: 1, ...(before ? { before } : {}) })
+      const page = factsOf(answer)
+      /* The slice agrees with the whole store, page by page. */
+      const fromStore = world.query(
+        'groupFacts',
+        { groupId: ids.group, limit: 1, ...(before ? { before } : {}) },
+        'member',
+      )
+      expect({ status: answer.status, body: answer.body }).toEqual(fromStore)
+      expect(page.championships).toHaveLength(pages === 0 ? 1 : 0)
+      seen.push(...page.days.map((day) => day.session.id))
+      pages += 1
+      if (page.next === null) break
+      /* A page holds its own tag: held, it is not sent again. */
+      expect((await facts(world, 'member', tagOf(answer), { limit: 1, ...(before ? { before } : {}) })).status).toBe(304)
+      before = page.next
+    }
+    expect(seen).toEqual(whole.days.map((day) => day.session.id))
+    expect(pages).toBe(4)
+    for (const forged of ['nope', JSON.stringify({ at: '' }), JSON.stringify({ key: 'x' })]) {
+      expect(world.query('groupFacts', { groupId: ids.group, before: forged }, 'member').status).toBe(400)
+    }
   })
 
   it("moves a group's facts with a finished day and a championship's games and rulings, not another day's answers", async () => {

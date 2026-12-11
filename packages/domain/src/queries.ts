@@ -702,22 +702,27 @@ export const queries = {
   groupFacts: query({
     forPages: true,
     /* Finished days are the history's; championships and their games and rulings, the cups head; who may ask, the core. */
+    /* A later page holds days alone: the cups head is the first page's. */
     reads: (input) => [
       subjectKey('core', input.groupId),
       subjectKey('history', input.groupId),
-      cupsHead(input.groupId),
+      ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
     ],
-    revision: 1,
+    revision: 2,
     days: true,
     description:
-      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
     input: z.object({
       groupId: GroupId,
       /** The latest finished days, newest first. */
       limit: z.number().int().min(1).max(100).default(8),
+      /** A page's `next`: the days older than its last. */
+      before: z.string().min(1).max(200).optional(),
     }),
     output: z.object({
       groupId: GroupId,
+      /** Where the next page starts, as `before`; null: these are the oldest days. */
+      next: z.string().nullable(),
       days: z.array(
         z.object({
           session: Session,

@@ -83,3 +83,4 @@ export {
 } from './competition-commands'
 export { useGroupForm, type GroupForm } from './group-form'
 export { useNamedQueryKept } from './named-queries'
+export { factsPageSize, useGroupFactsPages, type GroupFactsPages } from './named-queries'

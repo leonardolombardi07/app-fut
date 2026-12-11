@@ -10,6 +10,7 @@ import {
   type LedgerView,
   groupBondsOf,
   groupFactsOf,
+  HistoryCursor,
   groupFormOf,
   groupStatsAnswer,
   groupStatsView,
@@ -522,6 +523,23 @@ function cursorOf(cursor: string): { openedAt: string; id: string } {
   return { openedAt: openedAt.data, id: id.data }
 }
 
+/**
+ * A page of days' cursor: a history page's (`HistoryCursor`, the last day's
+ * start and id). Anything else is refused as invalid.
+ */
+function daysCursorOf(before: string | undefined): { at: string; key: string } | undefined {
+  if (before === undefined) return undefined
+  let json: unknown
+  try {
+    json = JSON.parse(before)
+  } catch {
+    return refuse('invalid', 'before: not one this query gave')
+  }
+  const parsed = HistoryCursor.safeParse(json)
+  if (!parsed.success) return refuse('invalid', 'before: not one this query gave')
+  return parsed.data
+}
+
 /** The actor's own row: their Person when they have one, else today's Player (C24.14). */
 function selfOf(ctx: Context, actor: Actor) {
   return (
@@ -1010,7 +1028,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   groupFacts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
-    const facts = groupFactsOf(group.id, input.limit, {
+    const before = daysCursorOf(input.before)
+    const facts = groupFactsOf(group.id, { limit: input.limit, before }, {
       sessions: ctx.rows('sessions'),
       attendances: ctx.rows('attendances'),
       matches: ctx.rows('matches'),
@@ -1020,8 +1039,13 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       competitions: ctx.rows('competitions'),
       rulings: ctx.rows('rulings'),
     })
+    const last = facts.days.at(-1)
     return {
       groupId: group.id,
+      next:
+        facts.more && last !== undefined
+          ? JSON.stringify({ at: last.session.startsAt, key: last.session.id })
+          : null,
       days: facts.days.map(({ mvp, ...day }) => (mvp === undefined ? day : { ...day, mvp })),
       championships: facts.championships.map(({ span, last, goals, champion, ...rest }) => ({
         ...rest,
