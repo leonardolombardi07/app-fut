@@ -471,11 +471,11 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | `playerReviews` (done) | the history, the core |
 | `reviewOptions` (done) | the history and its finished days, the core, and the games of the group's championships (`cups:<group>`) |
 | `trustProfile` (done) | the history and its finished days, the core (vouches) |
-
-The screens read them (C22.5): the reviews tab, the quick review card and the review sheet's form ask `playerReviews` and `reviewOptions`; the answer panel, Descobrir and the profile ask `trustProfile`. "May I review this row" on lists stays on the device, by the same domain rule, since one query per row is not acceptable.
 | `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
 | `seriesTable` | the core, and each championship of the league |
 | `addressFree`, `networkCards` | no `ETag`: never remembered |
+
+The screens read them (C22.5): the reviews tab, the quick review card and the review sheet's form ask `playerReviews` and `reviewOptions`; the answer panel, Descobrir and the profile ask `trustProfile`. "May I review this row" on lists stays on the device, by the same domain rule, since one query per row is not acceptable.
 
 A group's championships are few, so "the highest version among them" is kept beside the core's head (`cups:<group>` in `subject_heads`, moved with any of them) and read in the same lookup. (Done.) A write to a championship a group hosts, to one of its games, to a game's events or to a ruling on it moves it, a championship no group hosts moves none; it is a version and not a subject: nobody opens it, subscribes to it or is told of it, so it has no log of its own, and a query that reads it reads the group's `core` too, which decides who may ask. Its rows are the group's championships, their games, the games' events and the rulings (`cupGames`, one statement), read only by a query that names the head.
 
