@@ -33,14 +33,19 @@ export function withStoredOverall(
 }
 
 /**
- * What a write of attributes stores: what was sent, and the stored overall
- * when it sent none. The app never takes an overall away, so an input
- * without one is a tab from before it was stored, which must not drop it.
+ * What a write of attributes stores: what was sent, with an overall. One sent
+ * is taken; else the one stored is kept (the app never takes an overall away,
+ * so an input without one is a tab from before it was stored); else what the
+ * groups add up to at the position. So every rated player has one stored.
  */
-export function keptOverall(stored: Attributes, sent: Attributes): Attributes {
-  return sent.overall !== undefined || stored.overall === undefined
-    ? sent
-    : { ...sent, overall: stored.overall }
+export function writtenAttributes(
+  stored: Attributes,
+  sent: Attributes,
+  position: Position | undefined,
+): Attributes {
+  if (sent.overall !== undefined) return sent
+  if (stored.overall !== undefined) return { ...sent, overall: stored.overall }
+  return withStoredOverall(sent, position)
 }
 
 /**

@@ -320,7 +320,8 @@ export type AttributeLink = z.infer<typeof AttributeLink>
 
 /**
  * The overall after a group or detail moved from `before` to `moved`. With
- * `keep`, the overall they had stays, stored now if it only stood in; with
+ * `keep`, a stored overall stays (none stored: the groups' sum stands in, as
+ * for a player being rated from scratch, until the write stores one); with
  * `follow`, the groups' sum at the position. Nothing to say (no group the
  * position counts is rated): left as it was.
  */
@@ -330,7 +331,7 @@ function linked(
   link: AttributeLink,
   position: Position | undefined,
 ): Attributes {
-  const overall = link === 'keep' ? overallOf(before, position) : computedOverall(moved, position)
+  const overall = link === 'keep' ? (before.overall ?? null) : computedOverall(moved, position)
   return overall === null ? moved : { ...moved, overall }
 }
 
