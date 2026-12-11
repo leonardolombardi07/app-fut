@@ -275,5 +275,5 @@ export const teams = {
   'details.position': 'Posição',
   'details.country': 'País',
   'details.country.none': 'Não informado',
-  'details.hint': 'Só o grupo vê. Idade, altura e peso de menores não são pedidos.',
+  'details.hint': 'Só o grupo vê.',
 } as const

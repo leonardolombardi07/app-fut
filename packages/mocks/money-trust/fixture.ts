@@ -35,7 +35,7 @@ export const people = {
   dropIn: 'p-drop-in',
   /** Marked a guest; an unclaimed profile, as someone who came by a link. */
   guest: 'p-guest',
-  /** A minor until 2027-03-01, a member. */
+  /** A member recorded as a minor (18 on 2027-03-01); age is ignored, so treated as an adult. */
   teen: 'p-teen',
   /** In the app, in no group of ours. */
   outsider: 'p-outsider',

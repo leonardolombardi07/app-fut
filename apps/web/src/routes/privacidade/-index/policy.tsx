@@ -92,7 +92,6 @@ const parts: Part[] = [
     blocks: [
       { kind: 'text', id: 'privacy.minors.1' },
       { kind: 'text', id: 'privacy.minors.2' },
-      { kind: 'text', id: 'privacy.minors.3' },
     ],
   },
   {

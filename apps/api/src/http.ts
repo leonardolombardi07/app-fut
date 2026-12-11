@@ -1,6 +1,5 @@
 import {
   ApiError,
-  Instant,
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
@@ -406,8 +405,6 @@ async function list(
   visiting: string | null,
 ): Promise<Response> {
   const { visibleRows } = await import('@repo/mocks')
-  /* The day every minor's row is read for (`isMinorOn`): today. */
-  const at = Instant.parse(new Date().toISOString())
   if (actor !== null && !readScoped()) {
     note({ reader: 'member' })
     const { draftsAsRead, playersAsRead } = await import('./scope')
@@ -420,7 +417,7 @@ async function list(
       if (first !== 'players') return listed
       return {
         status: 200,
-        body: { rows: playersAsRead(visibleRows(db, 'players'), actor, at) },
+        body: { rows: playersAsRead(visibleRows(db, 'players'), actor) },
       }
     })
     return toResponse(result, { [changeSeqHeader]: String(seq) })
@@ -436,7 +433,7 @@ async function list(
         return visibleTo(reader, db, name, visibleRows(db, name))
       }
       const own: unknown[] =
-        first === 'players' ? playersAsRead(rowsOf('players'), actor, at) : rowsOf(first)
+        first === 'players' ? playersAsRead(rowsOf('players'), actor) : rowsOf(first)
       /*
        * Who is a visitor: on a public championship's page (`/c/$address`),
        * someone signed in also reads what a signed-out visitor reads there,
@@ -453,7 +450,7 @@ async function list(
         return visibleRows(db, name)
       }
       const held = new Set<string>(own.map(idOf))
-      const added = publicRows(visible, address, first, at).filter((row) => !held.has(idOf(row)))
+      const added = publicRows(visible, address, first).filter((row) => !held.has(idOf(row)))
       note({ reader: `member:${String(reader.groups.size)}+visitor` })
       return { status: 200, body: { rows: [...own, ...added] } }
     })
@@ -470,7 +467,7 @@ async function list(
     function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
       return visibleRows(db, name)
     }
-    return { status: 200, body: { rows: publicRows(visible, visiting, first, at) } }
+    return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
   })
   return toResponse(result, { [changeSeqHeader]: String(seq) })
 }

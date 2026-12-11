@@ -432,7 +432,7 @@ const facts: Partial<Record<string, Partial<z.input<typeof Player>>>> = {
   davi: { contact: { instagram: { value: 'davizinho10', audience: 'network' } } },
   yuri: { contact: { whatsapp: { value: '5521990000505', audience: 'groups' } } },
   joao: { foot: 'right', weakFoot: 3, heightCm: 188, weightKg: 90, club: 'Grajaú FC' },
-  /* A teenager in the other group: never shown to the network, never called by outsiders. */
+  /* Recorded as a minor, as some real rows are: age is ignored, so an adult to every rule. */
   kaua: { ageBand: 'teen' },
 }
 
@@ -474,10 +474,8 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
         ? { kind: 'guest' }
         : { kind: 'claimed', identityVerified: person.account === 'verified' },
     ageBand: 'adult',
-    /* Whoever has an account has a code to hand out, the same on every seed. Never a minor. */
-    ...(person.account === 'guest' || facts[person.key]?.ageBand === 'teen'
-      ? {}
-      : { code: seedCode(person.key) }),
+    /* Whoever has an account has a code to hand out, the same on every seed. */
+    ...(person.account === 'guest' ? {} : { code: seedCode(person.key) }),
     ...facts[person.key],
   }
 }

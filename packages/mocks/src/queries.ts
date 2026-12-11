@@ -295,9 +295,7 @@ function championshipRows(ctx: Context, address: string): ChampionshipRows {
   }
   function visitor<Name extends ResourceName>(name: Name): Row<Name>[] {
     /* The whitelist decides, resource by resource: what it does not list is empty. */
-    return isPublicResource(name)
-      ? (publicRows(ctx.rows, address, name, ctx.now) as Row<Name>[])
-      : []
+    return isPublicResource(name) ? (publicRows(ctx.rows, address, name) as Row<Name>[]) : []
   }
   const [competition] = visitor('competitions')
   if (!competition) return refuse('notFound', 'No such championship')
@@ -1211,10 +1209,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           }
     }
 
-    /* Unknown is not adult: only an adult is offered anything (`offeredInFeed`). */
-    const askerRow = ctx.rows('players').find((row) => row.id === actor) ?? {
-      ageBand: 'teen' as const,
-    }
+    /* An actor whose row is gone is no player: offered nothing, not taken for anyone. */
+    const askerRow =
+      ctx.rows('players').find((row) => row.id === actor) ??
+      refuse('unauthenticated', 'This query needs a signed-in player')
     /** One card, if the feed offers the call to the asker (`offeredInFeed`): field by field. */
     function itemOf(call: OpenCall): DiscoverFeedItem | undefined {
       const group = groups.get(call.groupId)
@@ -1518,10 +1516,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         .filter((row) => row.playerId === actor && row.answer === 'in')
         .map((row) => row.sessionId),
     )
-    /* Unknown is not adult: only an adult is offered anything (`offeredInFeed`). */
-    const askerRow = ctx.rows('players').find((row) => row.id === actor) ?? {
-      ageBand: 'teen' as const,
-    }
+    /* An actor whose row is gone is no player: offered nothing, not taken for anyone. */
+    const askerRow =
+      ctx.rows('players').find((row) => row.id === actor) ??
+      refuse('unauthenticated', 'This query needs a signed-in player')
 
     /** An open call for a goalkeeper the feed offers the asker. */
     function offered(call: OpenCall): boolean {

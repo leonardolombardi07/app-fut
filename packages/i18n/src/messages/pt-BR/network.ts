@@ -389,8 +389,6 @@ export const network = {
   'discover.more.loading': 'Carregando mais vagas...',
   'discover.more.failed': 'Não deu para carregar mais vagas.',
   'discover.more.retry': 'Tentar de novo',
-  'discover.minors':
-    'Menores nunca aparecem aqui e não podem ser chamados por quem não é do grupo.',
 
   'me.title': 'Meu perfil',
   'me.view': 'Ver meu perfil no grupo',
