@@ -23,15 +23,7 @@ import { database } from './sql'
 
 /** What is counted apart: each has a budget for an account and one for an address. */
 export type LimitKind =
-  | 'commands'
-  | 'lists'
-  | 'feed'
-  | 'uploads'
-  | 'queries'
-  | 'pages'
-  | 'mcp'
-  | 'claims'
-  | 'subjects'
+  'commands' | 'lists' | 'feed' | 'uploads' | 'queries' | 'pages' | 'mcp' | 'claims' | 'subjects'
 
 type Budget = { person: number; address: number }
 

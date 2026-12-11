@@ -6409,8 +6409,7 @@ export type ApiResponse =
 
 /** An answer of the subject reads: its body, or a refusal. */
 export type BodyResponse<Body> =
-  | { status: 200; body: Body }
-  | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
+  { status: 200; body: Body } | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
 
 function refused<Body>(code: ApiErrorCode, message: string): BodyResponse<Body> {
   return { status: statusOf[code], body: { error: { code, message } } }
@@ -7012,9 +7011,7 @@ export function createMockBackend(options: {
             outcome: 'refused',
             commandId: command.commandId,
             status: answered.status,
-            error: error?.success
-              ? error.data.error
-              : { code: 'invalid', message: 'Refused' },
+            error: error?.success ? error.data.error : { code: 'invalid', message: 'Refused' },
           })
         }
       }

@@ -2530,6 +2530,16 @@ export const apiPaths = {
   uploads: '/api/v1/uploads',
   /** `POST` the same declaration once the bytes are sent directly: 204 when its row is written. */
   uploadConfirm: '/api/v1/uploads/confirm',
+  /**
+   * `POST` a `SubjectsRequest`: each subject whole, or what changed since the
+   * version the device holds, at one moment (`SubjectsAnswer`).
+   */
+  subjects: '/api/v1/subjects',
+  /**
+   * `POST` a `CommandBatch`: the waiting commands in order, each applied or
+   * refused on its own, each answered with what it wrote (`BatchOutcome`).
+   */
+  commands: '/api/v1/commands',
 } as const
 
 /**

@@ -728,7 +728,7 @@ function subjectLookup(get: (resource: ResourceName, key: string) => unknown): S
       const found: Row<'players'>[] = []
       for (const entry of cache.rows.get('players')?.values() ?? []) {
         const row = get('players', field(entry.row, 'id') ?? '') as Row<'players'> | undefined
-        if (row !== undefined && row.personId === personId) found.push(row)
+        if (row?.personId === personId) found.push(row)
       }
       return found
     },
@@ -914,8 +914,18 @@ async function recordSubjects(
   const before = new Map<string, number>()
   if (plan.moved.length === 0 && plan.directory.length === 0) return before
   const log = [
-    ...plan.entries.map((entry) => ({ s: entry.subject, r: entry.resource, k: entry.key, g: entry.gone })),
-    ...plan.directory.map((entry) => ({ s: directorySubject, r: entry.resource, k: entry.key, g: entry.gone })),
+    ...plan.entries.map((entry) => ({
+      s: entry.subject,
+      r: entry.resource,
+      k: entry.key,
+      g: entry.gone,
+    })),
+    ...plan.directory.map((entry) => ({
+      s: directorySubject,
+      r: entry.resource,
+      k: entry.key,
+      g: entry.gone,
+    })),
   ]
   const old = await tx.query(
     `WITH old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
@@ -1314,8 +1324,12 @@ export async function typedWrite(
         const from = new Map(
           plan.subjects.moved.map((subject) => [subject, Math.max(heads.get(subject) ?? 0, floor)]),
         )
-        written.wrote = wroteOf(plan.subjects.entries, plan.subjects.moved, from, seq, (resource, key) =>
-          plan.subjects.after.get(`${resource}\u0000${key}`),
+        written.wrote = wroteOf(
+          plan.subjects.entries,
+          plan.subjects.moved,
+          from,
+          seq,
+          (resource, key) => plan.subjects.after.get(`${resource}\u0000${key}`),
         )
         if (arrival) {
           await tx.query(

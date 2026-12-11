@@ -194,35 +194,37 @@ function cut(
   function allowed(action: Parameters<typeof can>[1]): boolean {
     return role !== undefined && can(role, action)
   }
-  switch (resource) {
-    case 'players':
-      return (rows as Row<'players'>[]).map((row) =>
-        own(reader, row.id) || own(reader, row.personId) ? row : playerForOthers(row),
-      )
-    case 'people':
-      return (rows as Row<'people'>[]).map((row) => {
-        if (own(reader, row.id) || row.adultFrom === undefined) return row
-        const rest = { ...row }
-        delete rest.adultFrom
-        return rest
-      })
-    case 'groupInvitations':
-      return kind === 'me' || allowed('roster.edit')
-        ? [...rows]
-        : (rows as Row<'groupInvitations'>[]).filter((row) => own(reader, row.playerId))
-    case 'paymentClaims':
-      return allowed('ledger.edit')
-        ? [...rows]
-        : (rows as Row<'paymentClaims'>[]).filter((row) => own(reader, row.playerId))
-    case 'reviews':
-      return allowed('reviews.view')
-        ? [...rows]
-        : (rows as Row<'reviews'>[]).filter((row) => own(reader, row.reviewerId))
-    case 'ledger':
-      return ledgerSeen(reader, context, role, rows as Row<'ledger'>[])
-    default:
-      return [...rows]
+  /* Only these resources have row or field rules; every other row travels whole. */
+  if (resource === 'players') {
+    return (rows as Row<'players'>[]).map((row) =>
+      own(reader, row.id) || own(reader, row.personId) ? row : playerForOthers(row),
+    )
   }
+  if (resource === 'people') {
+    return (rows as Row<'people'>[]).map((row) => {
+      if (own(reader, row.id) || row.adultFrom === undefined) return row
+      const rest = { ...row }
+      delete rest.adultFrom
+      return rest
+    })
+  }
+  if (resource === 'groupInvitations') {
+    return kind === 'me' || allowed('roster.edit')
+      ? [...rows]
+      : (rows as Row<'groupInvitations'>[]).filter((row) => own(reader, row.playerId))
+  }
+  if (resource === 'paymentClaims') {
+    return allowed('ledger.edit')
+      ? [...rows]
+      : (rows as Row<'paymentClaims'>[]).filter((row) => own(reader, row.playerId))
+  }
+  if (resource === 'reviews') {
+    return allowed('reviews.view')
+      ? [...rows]
+      : (rows as Row<'reviews'>[]).filter((row) => own(reader, row.reviewerId))
+  }
+  if (resource === 'ledger') return ledgerSeen(reader, context, role, rows as Row<'ledger'>[])
+  return [...rows]
 }
 
 /**
@@ -242,23 +244,18 @@ function readsAny(
   function allowed(action: Parameters<typeof can>[1]): boolean {
     return role !== undefined && can(role, action)
   }
-  switch (resource) {
-    case 'ties':
-      return allowed('ties.view')
-    case 'invites':
-      return allowed('roster.edit')
-    case 'teamDrafts':
-      return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate')
-    case 'overrides':
-      return allowed('policy.edit')
-    case 'ledger': {
-      if (group === undefined || role === undefined) return false
-      const access = ledgerAccess(role, group.ledger)
-      return access.manage || access.sees !== 'none'
-    }
-    default:
-      return true
+  /* Only these resources are closed to some members; the rest are every member's. */
+  if (resource === 'ties') return allowed('ties.view')
+  if (resource === 'invites') return allowed('roster.edit')
+  if (resource === 'teamDrafts')
+    return allowed(kind === 'cup' ? 'competition.manage' : 'board.operate')
+  if (resource === 'overrides') return allowed('policy.edit')
+  if (resource === 'ledger') {
+    if (group === undefined || role === undefined) return false
+    const access = ledgerAccess(role, group.ledger)
+    return access.manage || access.sees !== 'none'
   }
+  return true
 }
 
 /** The gone keys of the resources this reader may read: the rest say nothing. */
@@ -272,7 +269,11 @@ function goneFor(
   const out: Record<string, string[]> = {}
   for (const resource of subjectContent[kind]) {
     const keys = gone[resource]
-    if (keys !== undefined && keys.length > 0 && readsAny(reader, opening, kind, context, resource)) {
+    if (
+      keys !== undefined &&
+      keys.length > 0 &&
+      readsAny(reader, opening, kind, context, resource)
+    ) {
       out[resource] = [...keys].sort()
     }
   }
@@ -328,9 +329,9 @@ async function cutRows(
   }
   const reversed = missing.size === 0 ? [] : await source.byKeys('ledger', [...missing].sort())
   const kept = new Set(
-    (cut(reader, opening, kind, context, resource, [...entries, ...reversed]) as Row<'ledger'>[]).map(
-      (entry) => entry.id,
-    ),
+    (
+      cut(reader, opening, kind, context, resource, [...entries, ...reversed]) as Row<'ledger'>[]
+    ).map((entry) => entry.id),
   )
   return entries.filter((entry) => kept.has(entry.id))
 }
@@ -415,12 +416,14 @@ async function namedOf(
   extra: readonly SubjectChange[],
   held: ReadonlySet<string>,
 ): Promise<Record<string, unknown[]>> {
-  const wanted = (resource: ResourceName): string[] => [
-    ...new Set([
-      ...ids,
-      ...extra.filter((change) => change.resource === resource).map((change) => change.key),
-    ]),
-  ]
+  function wanted(resource: ResourceName): string[] {
+    return [
+      ...new Set([
+        ...ids,
+        ...extra.filter((change) => change.resource === resource).map((change) => change.key),
+      ]),
+    ]
+  }
   const players = (await source.byKeys('players', wanted('players'))) as Row<'players'>[]
   const persons = new Set<string>()
   for (const player of players) {
@@ -443,9 +446,9 @@ async function namedOf(
       }
     }
   }
-  const people = (
-    (await source.byKeys('people', [...persons].sort())) as Row<'people'>[]
-  ).filter((person) => persons.has(person.id))
+  const people = ((await source.byKeys('people', [...persons].sort())) as Row<'people'>[]).filter(
+    (person) => persons.has(person.id),
+  )
   const faces = new Set<string>()
   for (const row of [...players, ...people]) if (row.photo !== undefined) faces.add(row.photo)
   const photos = await source.byKeys('photos', [...faces].sort())
@@ -465,9 +468,7 @@ async function namedOf(
     if (kept.length === 0) continue
     out[resource] = sortedByKey(
       resource,
-      resource === 'players'
-        ? kept.map((row) => outsideView(reader, row as Row<'players'>))
-        : kept,
+      resource === 'players' ? kept.map((row) => outsideView(reader, row as Row<'players'>)) : kept,
     )
   }
   return out
@@ -477,9 +478,11 @@ async function namedOf(
 function heldBy(answers: readonly SubjectAnswer[]): Set<string> {
   const held = new Set<string>()
   for (const answer of answers) {
-    const rows = answer.kind === 'whole' ? answer.rows : answer.kind === 'since' ? answer.changed : {}
+    const rows =
+      answer.kind === 'whole' ? answer.rows : answer.kind === 'since' ? answer.changed : {}
     for (const [resource, list] of Object.entries(rows)) {
-      for (const row of list) held.add(`${resource}:${rowKey(resource as ResourceName, row as never)}`)
+      for (const row of list)
+        held.add(`${resource}:${rowKey(resource as ResourceName, row as never)}`)
     }
   }
   return held
@@ -616,8 +619,7 @@ export async function wroteFor(
     if (subject === undefined) continue
     const context = await source.context(subject.kind, subject.id)
     if (context === undefined) continue
-    const played =
-      subject.kind === 'day' ? await source.playedOn(subject.id, reader.selves) : false
+    const played = subject.kind === 'day' ? await source.playedOn(subject.id, reader.selves) : false
     const opening = openingOf(reader, subject.kind, subject.id, context, played)
     if (opening === undefined) continue
     const rows: RowsBy = new Map()
@@ -641,8 +643,7 @@ export async function wroteFor(
 const historyScan = 200
 
 export type HistoryPageAnswer =
-  | { status: 200; body: { rows: unknown[]; next: string | null } }
-  | { status: 400 | 404 }
+  { status: 200; body: { rows: unknown[]; next: string | null } } | { status: 400 | 404 }
 
 /** The date a history row is paged on, as the source compares it. */
 export function historyAt(resource: HistoryResource, row: unknown): string {
@@ -706,7 +707,13 @@ export async function answerHistoryPage(
 
 /* ---------------------------- The mock's change log ------------------------- */
 
-type LogEntry = { seq: number; subject: SubjectKey; resource: ResourceName; key: string; gone: boolean }
+type LogEntry = {
+  seq: number
+  subject: SubjectKey
+  resource: ResourceName
+  key: string
+  gone: boolean
+}
 
 /**
  * The mock's subjects and versions: a sequence per commit, each subject's
@@ -932,11 +939,10 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
       return Promise.resolve(group === undefined ? undefined : { group, competition })
     },
     rows: (kind, id) => Promise.resolve(mockRows(db, hidden, subjectKey(kind, id), kind)),
-    changes: (key, since) => Promise.resolve(since > log.seq() ? undefined : log.changes(key, since)),
+    changes: (key, since) =>
+      Promise.resolve(since > log.seq() ? undefined : log.changes(key, since)),
     byKeys: (resource, keys) =>
-      Promise.resolve(
-        keys.map((key) => visible(resource, key)).filter((row) => row !== undefined),
-      ),
+      Promise.resolve(keys.map((key) => visible(resource, key)).filter((row) => row !== undefined)),
     playersOf(persons) {
       const wanted = new Set(persons)
       return Promise.resolve(
@@ -971,9 +977,7 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
 
 /** The mock's reader: the actor's Players and the memberships of the old shape. */
 export function mockSubjectReader(db: Db, person: string): SubjectReader {
-  const players = db
-    .rows('players')
-    .filter((row) => row.id === person || row.personId === person)
+  const players = db.rows('players').filter((row) => row.id === person || row.personId === person)
   const selves = new Set<string>([person, ...players.map((row) => row.id)])
   return subjectReader(
     person,

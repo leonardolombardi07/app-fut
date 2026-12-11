@@ -778,7 +778,9 @@ if (action === 'health') {
   if (pending.length > 0) console.log('Run them with: node scripts/migrate.mjs upgrade')
 } else if (action === 'prune') {
   const pruned = await call('POST', 'subjects/prune')
-  console.log(`${String(pruned.removed)} log rows dropped; "since" reaches back to ${String(pruned.floor)}.`)
+  console.log(
+    `${String(pruned.removed)} log rows dropped; "since" reaches back to ${String(pruned.floor)}.`,
+  )
 } else if (action === 'epoch') {
   const changed = await call('POST', 'epoch')
   console.log(`New epoch ${changed.epoch} at seq ${String(changed.seq)}.`)

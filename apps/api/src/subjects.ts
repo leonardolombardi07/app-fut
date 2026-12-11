@@ -65,7 +65,8 @@ function where(kind: SubjectKind, resource: ResourceName): string {
     case 'core':
       if (resource === 'groups') return 'key = $1'
       if (resource === 'players') return `group_id = $1 AND (body #>> '{standing,kind}') = 'member'`
-      if (resource === 'sessions') return `group_id = $1 AND (body #>> '{status}') IN ('scheduled', 'live')`
+      if (resource === 'sessions')
+        return `group_id = $1 AND (body #>> '{status}') IN ('scheduled', 'live')`
       return 'group_id = $1'
     case 'day':
       return resource === 'sessions' ? 'key = $1' : byContext('session_id', 'sessionId', resource)
@@ -94,7 +95,11 @@ function where(kind: SubjectKind, resource: ResourceName): string {
  * or new, is found (no column of their own to fill); a media item by its
  * context, on an expression index.
  */
-function byContext(column: 'session_id' | 'competition_id', field: string, resource: ResourceName): string {
+function byContext(
+  column: 'session_id' | 'competition_id',
+  field: string,
+  resource: ResourceName,
+): string {
   if (resource === 'matchEvents') {
     return `match_id IN (SELECT key FROM matches WHERE ${column} = $1 AND NOT gone)`
   }
@@ -307,10 +312,9 @@ async function readerFrom(tx: Queryable, actor: string): Promise<SubjectReader> 
   ) as Row<'players'>[]
   const selves = [actor, ...players.map((player) => player.id)]
   const memberships = bodies(
-    await tx.query(
-      'SELECT body FROM memberships WHERE NOT gone AND player_id = ANY($1::text[])',
-      [`{${selves.map((self) => JSON.stringify(self)).join(',')}}`],
-    ),
+    await tx.query('SELECT body FROM memberships WHERE NOT gone AND player_id = ANY($1::text[])', [
+      `{${selves.map((self) => JSON.stringify(self)).join(',')}}`,
+    ]),
   ) as Row<'memberships'>[]
   return subjectReader(actor, players, memberships)
 }
@@ -382,7 +386,14 @@ export async function readHistoryPage(
   return await snapshot(async (tx, meta) => {
     const hidden = await tombstones(tx)
     const reader = await readerFrom(tx, actor)
-    return await answerHistoryPage(sqlSource(tx, meta, hidden), reader, resource, subject, before, limit)
+    return await answerHistoryPage(
+      sqlSource(tx, meta, hidden),
+      reader,
+      resource,
+      subject,
+      before,
+      limit,
+    )
   })
 }
 

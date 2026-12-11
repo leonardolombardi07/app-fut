@@ -1,10 +1,4 @@
-import {
-  rowKey,
-  type BatchOutcome,
-  type ResourceName,
-  type SubjectAnswer,
-  type SubjectsAnswer,
-} from '@repo/domain'
+import { rowKey, type ResourceName, type SubjectAnswer, type SubjectsAnswer } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
 
@@ -28,10 +22,7 @@ async function read(
   as: Person,
   subjects: { key: string; since?: number; access?: string }[],
 ): Promise<SubjectsAnswer> {
-  const answered = await world.backend.subjects(
-    { epoch: subjectEpoch, subjects },
-    people[as],
-  )
+  const answered = await world.backend.subjects({ epoch: subjectEpoch, subjects }, people[as])
   if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
   return answered.body
 }
@@ -49,7 +40,10 @@ function keysOf(resource: string, rows: readonly unknown[] | undefined): string[
 function hold(answer: SubjectAnswer & { kind: 'whole' }): Held {
   const held: Held = new Map()
   for (const [resource, rows] of Object.entries(answer.rows)) {
-    held.set(resource, new Map(rows.map((row) => [rowKey(resource as ResourceName, row as never), row])))
+    held.set(
+      resource,
+      new Map(rows.map((row) => [rowKey(resource as ResourceName, row as never), row])),
+    )
   }
   return held
 }
@@ -84,7 +78,10 @@ describe('opening a subject', () => {
     const world = harness({ subjects: true, folded: true })
     for (const as of ['admin', 'member', 'guest'] as const) {
       const answer = await read(world, as, [{ key: core }, { key: history }, { key: day }])
-      expect(answer.subjects.map((subject) => subject.kind), as).toEqual(['whole', 'whole', 'whole'])
+      expect(
+        answer.subjects.map((subject) => subject.kind),
+        as,
+      ).toEqual(['whole', 'whole', 'whole'])
     }
     for (const as of ['outsider', 'otherAdmin'] as const) {
       const answer = await read(world, as, [{ key: core }, { key: history }, { key: day }])
@@ -120,7 +117,8 @@ describe('what travels', () => {
       expect(teen, as).not.toHaveProperty('adultFrom')
     }
     /* Rule 4: someone of another group sees no Person of ours. */
-    const other = (await read(world, 'otherAdmin', [{ key: `core:${ids.otherGroup}` }])).named.people ?? []
+    const other =
+      (await read(world, 'otherAdmin', [{ key: `core:${ids.otherGroup}` }])).named.people ?? []
     expect(keysOf('people', other)).not.toContain(people.teen)
   })
 
@@ -148,9 +146,7 @@ describe('what travels', () => {
     world.ok('setTie', { ...tie, kind: 'none' }, 'admin')
     for (const as of ['admin', 'member'] as const) {
       const [since] = (
-        await read(world, as, [
-          { key: core, since: before[as].version, access: before[as].access },
-        ])
+        await read(world, as, [{ key: core, since: before[as].version, access: before[as].access }])
       ).subjects
       if (since?.kind !== 'since') throw new Error(String(since?.kind))
       expect(since.changed.ties, as).toBeUndefined()
@@ -182,8 +178,16 @@ describe('since', () => {
       { attendanceId: 'a-ahead-new', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
       'member',
     )
-    world.ok('setTie', { groupId: ids.group, a: people.member, b: people.hired, kind: 'apart' }, 'admin')
-    world.ok('setTie', { groupId: ids.group, a: people.member, b: people.hired, kind: 'none' }, 'admin')
+    world.ok(
+      'setTie',
+      { groupId: ids.group, a: people.member, b: people.hired, kind: 'apart' },
+      'admin',
+    )
+    world.ok(
+      'setTie',
+      { groupId: ids.group, a: people.member, b: people.hired, kind: 'none' },
+      'admin',
+    )
     for (const as of readers) {
       for (const [key, device] of held.get(as) ?? []) {
         const [since] = (
@@ -205,7 +209,11 @@ describe('since', () => {
   it('answers whole when what the reader may see changed, or the epoch is another', async () => {
     const world = harness({ subjects: true, folded: true })
     const before = await whole(world, 'member', history)
-    world.ok('updateMember', { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' }, 'admin')
+    world.ok(
+      'updateMember',
+      { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' },
+      'admin',
+    )
     const [promoted] = (
       await read(world, 'member', [{ key: history, since: before.version, access: before.access }])
     ).subjects
@@ -227,20 +235,34 @@ describe('what a command wrote', () => {
           {
             name: 'answerSession',
             commandId: 'c-1',
-            input: { attendanceId: 'a-ahead-1', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+            input: {
+              attendanceId: 'a-ahead-1',
+              sessionId: ids.ahead,
+              playerId: people.member,
+              answer: 'in',
+            },
           },
           {
             name: 'answerSession',
             commandId: 'c-1',
-            input: { attendanceId: 'a-ahead-1', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+            input: {
+              attendanceId: 'a-ahead-1',
+              sessionId: ids.ahead,
+              playerId: people.member,
+              answer: 'in',
+            },
           },
-          { name: 'registerPayment', commandId: 'c-2', input: payment('pay-x', people.member, 100) },
+          {
+            name: 'registerPayment',
+            commandId: 'c-2',
+            input: payment('pay-x', people.member, 100),
+          },
         ],
       },
       people.member,
     )
     if (answered.status !== 200) throw new Error(JSON.stringify(answered.body))
-    const [first, repeat, refused] = answered.body.outcomes as BatchOutcome[]
+    const [first, repeat, refused] = answered.body.outcomes
     expect(first?.outcome).toBe('applied')
     if (first?.outcome !== 'applied') return
     expect(first.wrote.map((entry) => entry.subject)).toContain(`day:${ids.ahead}`)

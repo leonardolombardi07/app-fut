@@ -172,7 +172,7 @@ export function placementOf<Name extends ResourceName>(
   lookup: SubjectLookup,
 ): SubjectPlacement {
   /* One switch, exhaustive: a new resource does not compile until it is placed. */
-  const resource = name as ResourceName
+  const resource: ResourceName = name
   switch (resource) {
     case 'groups': {
       const group = row as Row<'groups'>
@@ -191,10 +191,11 @@ export function placementOf<Name extends ResourceName>(
     case 'photos': {
       const photo = row as Row<'photos'>
       const placed = none()
-      const person = photo.personId ?? (lookup.get('people', photo.playerId)?.id as string | undefined)
+      const person = photo.personId ?? lookup.get('people', photo.playerId)?.id
       if (person !== undefined) {
         placed.in.push(subjectKey('me', person))
-        for (const group of groupsOfPerson(lookup, person)) placed.named.push(subjectKey('core', group))
+        for (const group of groupsOfPerson(lookup, person))
+          placed.named.push(subjectKey('core', group))
       }
       const player = lookup.get('players', photo.playerId)
       if (player?.groupId !== undefined) placed.named.push(subjectKey('core', player.groupId))
@@ -293,9 +294,7 @@ export function placementOf<Name extends ResourceName>(
     }
     case 'mediaFiles': {
       const file = row as Row<'mediaFiles'>
-      return 'groupId' in file.owner && file.owner.groupId !== undefined
-        ? only(subjectKey('history', file.owner.groupId))
-        : none()
+      return 'groupId' in file.owner ? only(subjectKey('history', file.owner.groupId)) : none()
     }
     /* The directory: no subject. A venue beside a subject is picked up at that subject's next read. */
     case 'venues':
@@ -441,6 +440,9 @@ export const historyOrder = {
   media: 'addedAt',
 } as const satisfies Partial<Record<(typeof subjectContent.history)[number], string>>
 export type HistoryResource = keyof typeof historyOrder
+
+/** The resources a group's history is paged in. */
+export const historyResources = Object.keys(historyOrder) as HistoryResource[]
 
 export function isHistoryResource(name: string): name is HistoryResource {
   return Object.hasOwn(historyOrder, name)
