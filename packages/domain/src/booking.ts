@@ -153,8 +153,8 @@ export function weeklySpans(
 /* -------------------------------- Occupancy -------------------------------- */
 
 /**
- * How long a pelada is drawn on the agenda when no booking says: a session has
- * a start and no end.
+ * How long a pelada is taken to last where it does not say (its
+ * `durationMinutes` is absent) and no booking says either.
  */
 export const sessionBlockMinutes = 90
 
@@ -165,6 +165,8 @@ export type SessionSpan = {
   /** Absent: the group did not say which court. */
   courtId: CourtId | undefined
   start: number
+  /** How long it lasts. Absent: not said, drawn as `sessionBlockMinutes`. */
+  minutes: number | undefined
 }
 
 /** A championship game at the venue with a time. */
@@ -222,7 +224,7 @@ export function occupancyOf(input: {
       groupId: session.groupId,
       courtId: session.courtId,
       start: session.start,
-      end: session.start + sessionBlockMinutes * 60_000,
+      end: session.start + (session.minutes ?? sessionBlockMinutes) * 60_000,
     })
   }
   for (const game of input.games) {

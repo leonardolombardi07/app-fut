@@ -37,7 +37,6 @@ import { useMetricFormat } from './metric-format'
 import { MetricGroups } from './metric-groups'
 import { inScope, metricIds, metrics, qualifies, type MetricId } from './metrics'
 import { useMetricScope } from './metric-scope'
-import { unitOf } from './sample'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
@@ -126,7 +125,6 @@ export function Personal({
   const openSide = useOpenSide()
   const intl = useIntl()
   const scope = useMetricScope()
-  const minimumUnit = unitOf(scope)
   const format = useFormat()
   const formatValue = useMetricFormat()
   const pointsText = usePointsText()
@@ -161,7 +159,7 @@ export function Personal({
     const entry = rankings.of(metricId).find((ranked) => ranked.row.playerId === playerId)
     if (entry) return intl.formatMessage({ id: 'stats.me.place' }, { place: entry.place })
     return !qualifies(metric, ownRow, minGames)
-      ? intl.formatMessage({ id: 'stats.me.fewGames' }, { unit: minimumUnit, count: minGames })
+      ? intl.formatMessage({ id: 'stats.me.fewGames' }, { count: minGames })
       : ''
   }
 
@@ -183,10 +181,7 @@ export function Personal({
         .join(dot)
     }
     if (id === 'days') {
-      return intl.formatMessage(
-        { id: 'stats.me.days' },
-        { unit: minimumUnit, total: stats.totals.days },
-      )
+      return intl.formatMessage({ id: 'stats.me.days' }, { total: stats.totals.days })
     }
     return placeIn(id)
   }

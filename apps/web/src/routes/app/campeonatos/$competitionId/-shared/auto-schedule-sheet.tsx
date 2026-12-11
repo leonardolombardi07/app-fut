@@ -41,6 +41,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { asWeekday } from '@/lib/weekday'
+import { DurationField } from '../../../-shared/duration-field'
 import { useScheduleCourts } from './court-hours'
 import { useDatesText } from './dates-text'
 import { TeamMark } from './team-mark'
@@ -58,35 +59,46 @@ const batch = 200
 
 const weekdays = [0, 1, 2, 3, 4, 5, 6] as const
 
-/** A time some minutes later, kept within the day. */
-function later(time: string, minutes: number): string {
-  const total = Math.min(
-    Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + minutes,
-    23 * 60 + 59,
-  )
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+/** The last minute of a day: a span of play ends within the day it starts. */
+const lastMinute = 23 * 60 + 59
+
+function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+}
+
+/**
+ * One span of play as edited: a start and how long it lasts, as a pelada's
+ * day is said (architecture.md 18), never a start and an end. Its id keeps
+ * its row when another is taken out.
+ */
+type TimeRow = { id: number; weekday: number; from: ClockTime; minutes: number }
+
+/** The span the proposal reads, when the row stays within its day. */
+function spanOf(row: TimeRow): PlayTime | undefined {
+  const end = minutesOf(row.from) + row.minutes
+  if (end > lastMinute) return undefined
+  const parsed = PlayTime.safeParse({
+    weekday: row.weekday,
+    from: row.from,
+    to: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`,
+  })
+  return parsed.success ? parsed.data : undefined
 }
 
 /** The group's usual days, each as long as it lasts; else Saturday morning. */
-function usualTimes(group: Group | undefined): PlayTime[] {
-  const times = (group?.slots ?? []).flatMap((slot) => {
-    const parsed = PlayTime.safeParse({
-      weekday: slot.weekday,
-      from: slot.startTime,
-      to: later(slot.startTime, slotMinutes(slot)),
-    })
-    return parsed.success ? [parsed.data] : []
-  })
+function usualTimes(group: Group | undefined): Omit<TimeRow, 'id'>[] {
+  const times = (group?.slots ?? []).map((slot) => ({
+    weekday: slot.weekday,
+    from: slot.startTime,
+    minutes: slotMinutes(slot),
+  }))
   const unique = times.filter(
     (time, index) =>
       times.findIndex((other) => other.weekday === time.weekday && other.from === time.from) ===
       index,
   )
-  return unique.length > 0 ? unique : [{ weekday: 6, from: '09:00', to: '13:00' }]
+  return unique.length > 0 ? unique : [{ weekday: 6, from: ClockTime.parse('09:00'), minutes: 240 }]
 }
-
-/** One span of play as edited: its id keeps its row when another is taken out. */
-type TimeRow = PlayTime & { id: number }
 
 type Override = { kind: 'moved'; placement: Placement } | { kind: 'dropped' }
 
@@ -154,8 +166,8 @@ function AutoScheduleSheetContent({
       (match.context.kind === 'competition' && String(match.context.round) === round),
   )
   const validTimes = times.flatMap((time) => {
-    const parsed = PlayTime.safeParse(time)
-    return parsed.success ? [parsed.data] : []
+    const span = spanOf(time)
+    return span === undefined ? [] : [span]
   })
   const typedFrom = LocalDateTime.safeParse(`${from}T${fromTime}`)
   const fromAt =
@@ -518,14 +530,12 @@ function AutoScheduleSheetContent({
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <TextField
-                            type="time"
-                            label={intl.formatMessage({ id: 'schedule.auto.to' })}
-                            required
-                            value={time.to}
-                            onChange={(event) => {
-                              const parsed = ClockTime.safeParse(event.target.value)
-                              if (parsed.success) setTime({ ...time, to: parsed.data })
+                          <DurationField
+                            label={intl.formatMessage({ id: 'schedule.auto.length' })}
+                            minutes={time.minutes}
+                            testId="auto-time-length"
+                            onChange={(minutes) => {
+                              setTime({ ...time, minutes })
                             }}
                           />
                         </div>
@@ -540,7 +550,7 @@ function AutoScheduleSheetContent({
                           </IconButton>
                         ) : null}
                       </div>
-                      {time.from < time.to ? null : (
+                      {spanOf(time) !== undefined ? null : (
                         <p role="alert" className="text-sm text-danger">
                           <FormattedMessage id="schedule.auto.time.error" />
                         </p>
@@ -554,7 +564,12 @@ function AutoScheduleSheetContent({
                   className="self-start"
                   data-testid="auto-time-add"
                   onClick={() => {
-                    const last = times.at(-1) ?? { id: 0, weekday: 6, from: '09:00', to: '13:00' }
+                    const last = times.at(-1) ?? {
+                      id: 0,
+                      weekday: 6,
+                      from: ClockTime.parse('09:00'),
+                      minutes: 240,
+                    }
                     const id = Math.max(0, ...times.map((row) => row.id)) + 1
                     setTimes([...times, { ...last, id, weekday: (last.weekday + 1) % 7 }])
                   }}

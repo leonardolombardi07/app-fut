@@ -189,6 +189,8 @@ import {
   SessionName,
   SessionTally,
   SessionTimes,
+  SessionMinutes,
+  SessionTiming,
   SessionTeam,
   TallyBody,
   TeamChange,
@@ -912,10 +914,11 @@ export const commands = {
       playersPerTeam: TeamSize,
       matchMinutes: MatchLength,
       startsAt: Instant,
+      /** How long it lasts. A day scheduled from a usual day lasts that day's length. Absent: not said. */
+      durationMinutes: SessionMinutes.optional(),
       /**
-       * When it is meant to end, as `setSessionTimes` sets it: after `startsAt`, within
-       * `maxSessionHours`. A day scheduled from a usual day ends after that day's length. Absent:
-       * not said.
+       * The previous release's way to say how long: an end after `startsAt`, within
+       * `maxSessionHours`, stored as the duration. Ignored when `durationMinutes` is sent.
        */
       endsAt: Instant.optional(),
       /** Absent: no limit on places. */
@@ -936,10 +939,18 @@ export const commands = {
     touches: ['sessions'],
   }),
   /**
-   * When the day is meant to be and when it really was (architecture.md section 18, "When a day
-   * is played"), compare-and-set on all four. The scheduled start and end move only while the day
-   * is scheduled, as with `updateSession`; the real start is set once it has started, the real
-   * end once it finished. Refused once the day is called off.
+   * When the day is: its start and duration (architecture.md section 18, "When a day is played"),
+   * compare-and-set on both. Both move before and after the day is played, never once it is
+   * called off.
+   */
+  setSessionTiming: command({
+    input: z.object({ sessionId: SessionId, before: SessionTiming, after: SessionTiming }),
+    touches: ['sessions'],
+  }),
+  /**
+   * The previous release's form of `setSessionTiming`, kept for its web app (version skew): its
+   * four times, compared against what the row still holds of them, become the one pair as the
+   * row upgrade reads them (`timingOfTimes`). Refused once the day is called off.
    */
   setSessionTimes: command({
     input: z.object({ sessionId: SessionId, before: SessionTimes, after: SessionTimes }),

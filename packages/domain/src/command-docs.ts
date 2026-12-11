@@ -258,18 +258,22 @@ export const commandDocs = {
   },
   createSession: {
     description:
-      "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, optional end (after the start, within a day), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
+      "Schedules a new session (pelada) for a group: venue, court, extra places, team size, match length, start time, duration in minutes (a day is a start and a duration; endsAt is the deprecated way, ignored when durationMinutes is sent), capacity and court cost. Organizers only. The court must be the venue's. New ids: sessionId.",
     money: true,
     undoneBy: 'deleteSession',
   },
   updateSession: {
     description:
-      "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTimes for end and real times, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled.",
+      "Changes a scheduled session's start time, capacity (null lifts the limit) or venue and court. Use setSessionTiming for its start and duration together, setSessionCourtCost for cost. Organizers only. Refused once the session started, finished or was cancelled.",
     destructive: true,
+  },
+  setSessionTiming: {
+    description:
+      "Sets when a session is: its start and its duration in minutes (null: not said), compare-and-set against the given before values. A day is a start and a duration, never a start and an end; both may change before or after it is played. Organizers only. Refused for a cancelled session or if they changed meanwhile.",
   },
   setSessionTimes: {
     description:
-      "Sets a session's planned start and end and its real start and end, compare-and-set against the given before values. Planned times move only while scheduled; real start once started, real end once finished. Organizers only. Refused for a cancelled session or if times changed meanwhile.",
+      "Deprecated: use setSessionTiming. The previous form, four times (planned start and end, real start and end) compared against those the session row still holds; stored as one start (the real one when given, else the planned one) and the duration of that same pair. Organizers only. Refused for a cancelled session or if times changed meanwhile.",
   },
   renameSession: {
     description:

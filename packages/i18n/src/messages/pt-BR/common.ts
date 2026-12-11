@@ -38,6 +38,7 @@ export const common = {
   'combobox.search.placeholder': 'Buscar',
   'combobox.empty': 'Nada encontrado',
   'field.help': 'Sobre {label}',
+  'field.warning': 'Atenção: {label}',
   'panel.resize': 'Largura do painel',
   'panel.expand': 'Abrir em tela cheia',
   'panel.collapse': 'Voltar ao painel ao lado',

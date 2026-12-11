@@ -173,6 +173,12 @@ export function SessionCard({
                       </>
                     ) : null}
                     {format.time(session.startsAt)}
+                    {session.durationMinutes === undefined ? null : (
+                      <>
+                        <span className="whitespace-pre">{dot}</span>
+                        {format.duration(session.durationMinutes)}
+                      </>
+                    )}
                   </span>
                 </Fact>
                 {venueName === undefined ? null : (

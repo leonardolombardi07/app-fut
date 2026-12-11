@@ -353,7 +353,7 @@ export const championship = {
   'schedule.auto.weekday': 'Dia da semana',
   'schedule.auto.time.add': 'Adicionar dia e horário',
   'schedule.auto.time.remove': 'Tirar este dia e horário',
-  'schedule.auto.time.error': 'O fim vem depois do início.',
+  'schedule.auto.time.error': 'Passa da meia-noite: comece mais cedo ou dure menos.',
   'schedule.auto.fromDay': 'A partir de',
   'schedule.auto.until':
     'Nenhum jogo começa antes desse dia e hora, e todo jogo termina até {end}, o fim do campeonato.',
@@ -370,7 +370,7 @@ export const championship = {
   'schedule.auto.which': 'Jogos',
   'schedule.auto.allWaiting': 'Todos sem data ({count})',
   'schedule.auto.from': 'Das',
-  'schedule.auto.to': 'Até',
+  'schedule.auto.length': 'Duração',
   'schedule.auto.courts': 'Campos',
   'schedule.auto.preview': '{placed} de {total} jogos cabem',
   'schedule.auto.apply': 'Agendar {count, plural, one {# jogo} other {# jogos}}',

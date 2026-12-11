@@ -31,7 +31,8 @@ export function useReviewable(session: Session): { reviewable: boolean; over: bo
   const at = useNow()
   const past =
     session.status === 'scheduled' &&
-    Date.parse(session.startsAt) + sessionBlockMinutes * 60_000 < Date.parse(at)
+    Date.parse(session.startsAt) + (session.durationMinutes ?? sessionBlockMinutes) * 60_000 <
+      Date.parse(at)
   return {
     reviewable: session.status === 'live' || session.status === 'finished' || past,
     over: session.status === 'finished' || past,

@@ -2,11 +2,11 @@ import {
   rotationRulesOf,
   samePlace,
   sameRotationRules,
-  sessionTimesOf,
   type RotationRules,
   type Session,
 } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
+import { MapPin, RefreshCw } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,7 @@ import {
   setSessionAddress,
   setSessionPlaces,
   setSessionRules,
-  setSessionTimes,
+  setSessionTiming,
   useGroup,
 } from '@/lib/data'
 import {
@@ -33,12 +33,13 @@ import { SessionRules, nameOf, rulesOf, type RulesDraft } from '../session-rules
 import {
   TimesForm,
   readTimes,
-  sameTimes,
+  timesChanged,
   timesDraftOf,
   timesProblemOf,
   type TimesDraft,
 } from '../session-times/times-form'
 import { AddressSetting } from '../../../../-shared/address-setting'
+import { AboutIcon, ScheduleIcon } from '../../../../-shared/destination-icons'
 import { type SettingsSection } from './settings-section'
 
 /** A part left alone is absent. */
@@ -69,13 +70,9 @@ function samePlaces(a: PlacesDraft, b: PlacesDraft): boolean {
 
 function changesOf(drafts: Drafts, session: Session): Drafts {
   const { rules, times, places, rotation } = drafts
-  const readBack = times === undefined ? undefined : readTimes(times, session)
   return {
     ...(rules === undefined || sameRules(rules, rulesOf(session)) ? {} : { rules }),
-    ...(times === undefined ||
-    (readBack !== undefined && sameTimes(readBack, sessionTimesOf(session)))
-      ? {}
-      : { times }),
+    ...(times === undefined || !timesChanged(times, session) ? {} : { times }),
     ...(places === undefined || samePlaces(places, storedPlaces({ kind: 'session', session }))
       ? {}
       : { places }),
@@ -119,7 +116,7 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
       ? true
       : timesRead === undefined
         ? false
-        : setSessionTimes({ sessionId: session.id, times: timesRead })
+        : setSessionTiming({ sessionId: session.id, timing: timesRead })
   const placesSaved =
     places === undefined
       ? true
@@ -265,21 +262,25 @@ export function SettingsSheet({
             {
               value: 'general',
               label: intl.formatMessage({ id: 'rules.section.general' }),
+              icon: <AboutIcon />,
               testId: 'settings-general',
             },
             {
               value: 'times',
               label: intl.formatMessage({ id: 'rules.section.times' }),
+              icon: <ScheduleIcon />,
               testId: 'settings-times',
             },
             {
               value: 'places',
               label: intl.formatMessage({ id: 'rules.section.places' }),
+              icon: <MapPin />,
               testId: 'settings-places',
             },
             {
               value: 'rotation',
               label: intl.formatMessage({ id: 'rules.section.rotation' }),
+              icon: <RefreshCw />,
               testId: 'settings-rotation',
             },
           ]}
@@ -287,6 +288,7 @@ export function SettingsSheet({
           <TabPanel value="general" className="flex flex-col gap-6">
             <SessionRules
               session={session}
+              uses={(drafts.places ?? storedPlaces({ kind: 'session', session })).list}
               value={drafts.rules ?? rulesOf(session)}
               onChange={(rules) => {
                 setDrafts({ ...drafts, rules })
@@ -303,7 +305,6 @@ export function SettingsSheet({
           </TabPanel>
           <TabPanel value="times">
             <TimesForm
-              session={session}
               value={drafts.times ?? timesDraftOf(session)}
               onChange={(times) => {
                 setDrafts({ ...drafts, times })

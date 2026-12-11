@@ -1,4 +1,4 @@
-import { Asterisk, CircleHelp } from 'lucide-react'
+import { Asterisk, CircleHelp, TriangleAlert } from 'lucide-react'
 import { type ComponentProps, useId } from 'react'
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
@@ -159,5 +159,34 @@ export function FieldHelp({ label, help }: { label: string; help: string }) {
         <p className="text-text-muted">{help}</p>
       </Popover>
     </span>
+  )
+}
+
+/**
+ * A discreet warning beside a label: something set does not match what it
+ * usually follows, and may be on purpose. Read on hover or tap, like `FieldHelp`.
+ */
+export function FieldWarning({ label, warning }: { label: string; warning: string }) {
+  const intl = useIntl()
+  return (
+    <Popover
+      openOnHover
+      align="start"
+      title={label}
+      className="w-72 text-sm leading-relaxed"
+      trigger={
+        <button
+          type="button"
+          data-testid="field-warning"
+          /* A 44px target on a phone; the negative margin keeps the row as tight as the icon. */
+          className="-m-3.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-warning focus-visible:outline-2 focus-visible:outline-action md:-m-2 md:size-8"
+        >
+          <TriangleAlert aria-hidden="true" className="size-4" />
+          <span className="sr-only">{intl.formatMessage({ id: 'field.warning' }, { label })}</span>
+        </button>
+      }
+    >
+      <p className="text-text-muted">{warning}</p>
+    </Popover>
   )
 }

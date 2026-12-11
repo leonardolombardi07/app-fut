@@ -1,18 +1,14 @@
 import { SlotMinutes, type TeamSize } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Combobox } from '@/components/ui/combobox'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
-import { useFormat } from '@/lib/format'
+import { DurationField } from '../../-shared/duration-field'
 
 /*
  * Parts of a usual day that read the same wherever a day is set: the Sobre's
  * day sheet (saved as they change, for a day that exists) and the
  * create-group flow (held until the group exists). Only the controls.
  */
-
-/** Quarter hours from half an hour to five: a day's usual lengths. */
-const lengths: readonly SlotMinutes[] = Array.from({ length: 19 }, (_, index) => 30 + index * 15)
 
 export function SlotDurationField({
   minutes,
@@ -26,21 +22,14 @@ export function SlotDurationField({
   testId?: string
 }) {
   const intl = useIntl()
-  const format = useFormat()
-  const options = [...new Set([...lengths, minutes])]
-    .sort((a, b) => a - b)
-    .map((length) => ({ value: String(length), label: format.duration(length) }))
-
   return (
-    <Combobox
+    <DurationField
       label={intl.formatMessage({ id: 'group.slot.duration' })}
-      required
-      value={String(minutes)}
-      options={options}
+      minutes={minutes}
       disabled={disabled}
-      data-testid={testId}
-      onValueChange={(next) => {
-        const length = SlotMinutes.safeParse(Number(next))
+      testId={testId}
+      onChange={(next) => {
+        const length = SlotMinutes.safeParse(next)
         if (length.success) onChange(length.data)
       }}
     />
