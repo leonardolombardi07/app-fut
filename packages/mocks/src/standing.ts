@@ -1,12 +1,12 @@
 import {
   MembershipId,
+  membershipOfPlayer,
   PlayerId,
   type ArchivedMembership,
   type GroupId,
   type GroupInvitation,
   type Membership,
   type PersonId,
-  type Player,
   type ResourceName,
   type Row,
   type Standing,
@@ -70,24 +70,6 @@ export function isActor(db: Db, actor: Actor | undefined, playerId: string | und
   if (actor === undefined || playerId === undefined) return false
   if (playerId === actor) return true
   return db.get('players', playerId)?.personId === actor
-}
-
-/** A membership as a Player of P2's shape holds it, when it is a member. */
-function membershipOfPlayer(player: Player): Membership | undefined {
-  const standing = player.standing
-  if (standing?.kind !== 'member' || player.groupId === undefined) return undefined
-  return {
-    /* A Player made in P2 absorbed no membership: its own id stands for one, to these readers only. */
-    id: player.membershipId ?? MembershipId.parse(player.id),
-    groupId: player.groupId,
-    playerId: player.id,
-    role: standing.role,
-    billing: standing.billing,
-    attributes: player.attributes ?? {},
-    ...(player.playstyles === undefined ? {} : { playstyles: player.playstyles }),
-    ...(standing.invitedBy === undefined ? {} : { invitedBy: standing.invitedBy }),
-    joinedAt: standing.joinedAt,
-  }
 }
 
 function pairKey(groupId: string, playerId: string): string {
