@@ -220,7 +220,7 @@ Rejected: own Server-Sent Events endpoint (Vercel's WebSockets were ruled out as
 3. **What an organizer published is read by everyone**, signed out included: a published championship's page, and the venue directory with its agenda.
 4. **A Person's minimal card** (names and the shown photo) **is read by any signed-in person; the full profile only by members of a group in common.** Playing one pelada as a hired keeper or a guest opens no profiles, in either direction.
 
-Whatever else applies, **a group's assessments and records never leave the group** (attributes, playstyles, standing, ratings, reviews, ties, money). Outside a group its rows read as its face (name and picture). A person's code and the day they come of age are theirs alone; each contact channel goes only to its audience. There is no access list and no public or private profile setting; one is added only if someone asks. Postgres row security comes after beta.
+Whatever else applies, **a group's assessments and records never leave the group** (attributes, playstyles, standing, ratings, reviews, ties, money). Outside a group its rows read as its face (name, picture, usual days). A person's code and the day they come of age are theirs alone; each contact channel goes only to its audience. There is no access list and no public or private profile setting; one is added only if someone asks. Postgres row security comes after beta.
 
 The people of these examples: Ana organizes Quinta, Bruno plays there, Carlos was hired once as Quinta's keeper from outside, Duda left Quinta, Edu is signed in and plays only in Sabado.
 

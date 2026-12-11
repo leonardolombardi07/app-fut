@@ -492,7 +492,7 @@ person) and `createVenue` and `requestBooking` (a venue).
     goes with it (a card's reader gets the shown photo only).
   - **A group's assessments never leave it**: outside the group a Player has no standing,
     attributes or playstyles, and a group reads as its face (`groupAsRead`: name, short name, icon,
-    picture, colour; fees, usual days, the entry policy and the caixa's settings empty).
+    picture, colour, usual days; fees, the entry policy and the caixa's settings empty).
   - the **operator** reads everything, through `/api/admin` only.
   - The named queries answer the same rules for what they serve (`@repo/mocks` `queries.ts`).
   - The change feed tells a person only of writes to their groups or to rows others read

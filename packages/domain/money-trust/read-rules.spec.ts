@@ -112,7 +112,6 @@ describe('rule 1: a group data is read only by its members', () => {
     const face = groupAsRead(as.edu, group)
     expect(face.name).toBe('Quinta')
     expect(face.monthlyFee).toBe(0)
-    expect(face.slots).toEqual([])
     expect(face.entryPolicy).toEqual({ kind: 'open' })
     expect(groupAsRead(as.bruno, group)).toEqual(group)
   })

@@ -353,8 +353,8 @@ export function personAsRead(reader: Reader, row: Person, at: Instant): Person {
 
 /**
  * A group as the reader gets it: whole to its members; to anyone else its
- * face (name, short name, icon, picture, colour), what an invitation or a
- * championship shows of it. Fees, usual days, the entry policy and the
+ * face (name, short name, icon, picture, colour, usual days), what an
+ * invitation or a championship shows of it. Fees, the entry policy and the
  * caixa's settings are the group's (rule 1) and read as empty.
  */
 export function groupAsRead(reader: Reader, row: Group): Group {
@@ -366,7 +366,8 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     ...(row.icon === undefined ? {} : { icon: row.icon }),
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     ...(row.colour === undefined ? {} : { colour: row.colour }),
-    slots: [],
+    /* A group always has one usual day, and the venue agenda shows them to everyone already. */
+    slots: row.slots,
     monthlyFee: centavos(0),
     dropInFee: centavos(0),
     entryPolicy: { kind: 'open' },
