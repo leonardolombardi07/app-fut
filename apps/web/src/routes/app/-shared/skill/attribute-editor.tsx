@@ -193,7 +193,7 @@ export function AttributeFields({
    * there means sliding to an end and back does not flatten the profile.
    */
   const [held, setHeld] = useState<{ control: string; from: Attributes; to: Attributes }>()
-  const [link, setLink] = useState<AttributeLink>('follow')
+  const [link, setLink] = useState<AttributeLink>('keep')
 
   function change(control: string, edit: (from: Attributes) => Attributes): void {
     /* Attributes that changed since the last move (another edit) are where the hand starts. */

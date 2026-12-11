@@ -4,7 +4,6 @@ import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { FieldHelp } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { useFormat } from '@/lib/format'
 import { onDemand } from '@/lib/on-demand'
@@ -36,7 +35,8 @@ function byRating(a: Ranked, b: Ranked): number {
 
 /**
  * From someone in the group, or (for whoever rates players) from a
- * professional, for the shape of the player and never the level: the group's
+ * professional, both chosen the same way: an autocomplete, then one button
+ * that copies them at once. A professional gives the shape of the player and never the level: the group's
  * scale is its own (architecture.md, "Skill and friendship"). Whoever rates sees each group player's
  * overall at the position being added, best first; anyone else sees names and
  * positions only.
@@ -48,7 +48,7 @@ export function StartFrom({
   sourceId,
   onSourceChange,
   onCopyAll,
-  onPickPro,
+  onCopyPro,
 }: {
   members: readonly Source[]
   /** For the overall each is shown with. */
@@ -57,7 +57,7 @@ export function StartFrom({
   sourceId: Membership['id'] | undefined
   onSourceChange: (id: Membership['id']) => void
   onCopyAll: (source: Source) => void
-  onPickPro: (pro: Professional) => void
+  onCopyPro: (pro: Professional) => void
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -75,7 +75,6 @@ export function StartFrom({
     [members, position, rates],
   )
   const source = members.find((each) => each.membership.id === sourceId)
-  const proLabel = intl.formatMessage({ id: 'create.player.from.pro' })
   return (
     <section className="flex flex-col gap-2" data-testid="person-start-from">
       {rates ? (
@@ -93,18 +92,13 @@ export function StartFrom({
         </div>
       ) : null}
       {from === 'pro' ? (
-        <div className="flex flex-col gap-2">
-          <span className="flex items-center gap-1 text-sm font-semibold">
-            {proLabel}
-            <FieldHelp
-              label={proLabel}
-              help={intl.formatMessage({ id: 'create.player.from.pro.help' })}
-            />
-          </span>
-          <Suspense fallback={<div className="min-h-48" aria-hidden="true" />}>
-            <proPicker.Component onPick={onPickPro} />
-          </Suspense>
-        </div>
+        <Suspense fallback={<div className="min-h-18" aria-hidden="true" />}>
+          <proPicker.Component
+            label={intl.formatMessage({ id: 'create.player.from.pro' })}
+            help={intl.formatMessage({ id: 'create.player.from.pro.help' })}
+            onCopyAll={onCopyPro}
+          />
+        </Suspense>
       ) : members.length === 0 ? null : (
         <>
           <Combobox
@@ -129,7 +123,7 @@ export function StartFrom({
           {source === undefined ? null : (
             <Button
               variant="secondary"
-              className="self-start"
+              className="max-w-full self-start py-2 text-left whitespace-normal"
               data-testid="person-copy-all"
               onClick={() => {
                 onCopyAll(source)

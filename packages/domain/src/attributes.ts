@@ -305,9 +305,10 @@ export function setOverall(
  * siblings in the same group move the other way, so the group (and the
  * overall) stay. Groups never move one another: a group is only ever changed
  * by its own slider, its own details or the overall's. An editing choice,
- * never stored with the player.
+ * never stored with the player. `keep` comes first: it is the default and the
+ * first option shown.
  */
-export const AttributeLink = z.enum(['follow', 'keep'])
+export const AttributeLink = z.enum(['keep', 'follow'])
 export type AttributeLink = z.infer<typeof AttributeLink>
 
 /**
