@@ -5,6 +5,7 @@ import {
   CommandBatch,
   HistoryCursor,
   SubjectsAnswer,
+  SignalsConnection,
   SubjectsRequest,
   historyPageLimit,
   historyDayZone,
@@ -135,6 +136,13 @@ export function buildOpenApi(): JsonSchema {
   for (const name of queryNames) {
     const spec = queries[name]
     const open = (publicQueryNames as readonly string[]).includes(name)
+    /* A query that names the subjects it reads is tagged (data-loading.md section 15). */
+    const tagged = 'reads' in spec
+    const etag = {
+      description:
+        'The versions the answer is made of, for this caller. Sent back in If-None-Match, a `304` says the answer is the same.',
+      schema: { type: 'string' },
+    }
     paths[apiPaths.query(name)] = {
       post: {
         operationId: `query_${name}`,
@@ -142,6 +150,19 @@ export function buildOpenApi(): JsonSchema {
         description: open
           ? `${spec.description} Public: answered without a session.`
           : spec.description,
+        ...(tagged
+          ? {
+              parameters: [
+                {
+                  name: 'If-None-Match',
+                  in: 'header',
+                  required: false,
+                  description: 'The ETag of the answer the caller holds.',
+                  schema: { type: 'string' },
+                },
+              ],
+            }
+          : {}),
         requestBody: {
           required: true,
           content: {
@@ -151,6 +172,7 @@ export function buildOpenApi(): JsonSchema {
         responses: {
           200: {
             description: 'The answer, as the caller may see it',
+            ...(tagged ? { headers: { ETag: etag } } : {}),
             content: {
               'application/json': {
                 schema: z.toJSONSchema(z.object({ result: spec.output }), {
@@ -160,6 +182,14 @@ export function buildOpenApi(): JsonSchema {
               },
             },
           },
+          ...(tagged
+            ? {
+                304: {
+                  description: 'The answer the caller holds is current',
+                  headers: { ETag: etag },
+                },
+              }
+            : {}),
           400: errorResponse,
           401: errorResponse,
           403: errorResponse,
@@ -399,6 +429,23 @@ export function buildOpenApi(): JsonSchema {
         401: errorResponse,
         429: errorResponse,
         503: { description: 'This store does not read by subject yet' },
+      },
+    },
+  }
+
+  paths[apiPaths.signals] = {
+    get: {
+      operationId: 'listenForSignals',
+      tags: ['subjects'],
+      description:
+        "How this page listens for signals: the vendor, a token the API signed that lets it subscribe to exactly the channels of the caller's groups, their own and the days they were hired for, and each channel's name at the vendor. A signal is { subject, version, origin }: a device holding that subject at a lower version asks subjects since. Ask again before expiresAt and after the caller's own subject moves. none: no vendor here, the poll is all there is.",
+      responses: {
+        200: {
+          description: 'The vendor and a token, or none',
+          content: { 'application/json': { schema: schemaOf(SignalsConnection) } },
+        },
+        401: errorResponse,
+        429: errorResponse,
       },
     },
   }

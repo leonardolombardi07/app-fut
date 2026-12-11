@@ -196,13 +196,14 @@ export function harness(
   const db = createDb({
     seed: options.folded === true ? () => foldedSeed(world(true)) : () => world(),
   })
+  /* Subjects and versions, as the API keeps them: only for the suite that reads by subject. */
+  const subjectLog = options.subjects === true ? createSubjectLog(subjectEpoch) : undefined
   const backend = createMockBackend({
     db,
     now: () => new Date(clock),
     newId: () => `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
-    /* Subjects and versions, as the API keeps them: only for the suite that reads by subject. */
-    ...(options.subjects === true ? { subjectLog: createSubjectLog(subjectEpoch) } : {}),
+    ...(subjectLog === undefined ? {} : { subjectLog }),
   })
 
   /** Every table, as text: what "wrote nothing" compares. */
@@ -252,6 +253,8 @@ export function harness(
 
   return {
     db,
+    /** The versions and change log, where the world keeps subjects. */
+    subjectLog,
     /** The handlers behind the paths that are not commands (uploads). */
     backend,
     send,
@@ -263,6 +266,7 @@ export function harness(
     at(instant: string) {
       clock = Date.parse(instant)
     },
+    now: () => new Date(clock),
     ledger: () => db.rows('ledger'),
     player: (who: Person) => db.get('players', people[who]),
   }

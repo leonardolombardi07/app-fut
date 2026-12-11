@@ -115,6 +115,18 @@ export const subjectContent = {
   me: ['people', 'players', 'memberships', 'groupInvitations', 'availabilities', 'photos'],
 } as const satisfies Record<SubjectKind, readonly ResourceName[]>
 
+/**
+ * What of each finished day a group's history projections read (`groupForm`,
+ * `groupStats`, `groupFacts`): its rows stay in the day, and a write to them
+ * moves the history's version too (`ofDay`).
+ */
+export const historyDayContent = [
+  'attendances',
+  'matches',
+  'matchEvents',
+  'tallies',
+] as const satisfies readonly ResourceName[]
+
 /** A session is the core's until it is over, then the history's. */
 export function sessionIsOpen(row: Pick<Row<'sessions'>, 'status'>): boolean {
   return row.status === 'scheduled' || row.status === 'live'
@@ -134,6 +146,20 @@ function none(): SubjectPlacement {
 
 function only(...keys: SubjectKey[]): SubjectPlacement {
   return { in: keys, named: [], moves: [] }
+}
+
+/**
+ * A row of a day that the history's projections count (`historyDayContent`):
+ * in the day, and once the day is over its write moves the group's history
+ * too (section 14, "a day corrected after finishing").
+ */
+function ofDay(lookup: SubjectLookup, sessionId: string, keys: SubjectKey[]): SubjectPlacement {
+  const session = lookup.get('sessions', sessionId)
+  const placed = only(...keys)
+  if (session !== undefined && !sessionIsOpen(session)) {
+    placed.moves.push(subjectKey('history', session.groupId))
+  }
+  return placed
 }
 
 /** The groups a person's face is seen in: every group where they have a Player. */
@@ -249,22 +275,34 @@ export function placementOf<Name extends ResourceName>(
       )
     }
     case 'attendances':
+    case 'tallies': {
+      const daily = row as { sessionId: string }
+      return ofDay(lookup, daily.sessionId, [subjectKey('day', daily.sessionId)])
+    }
+    /* A vote after the game is a burst of taps: no history projection reads polls. */
+    case 'polls':
     case 'teams':
-    case 'nextMatches':
-    case 'tallies':
-    case 'polls': {
+    case 'nextMatches': {
       const daily = row as { sessionId: string }
       return only(subjectKey('day', daily.sessionId))
     }
-    case 'matches':
     case 'teamDrafts': {
-      const placed = row as Row<'matches'> | Row<'teamDrafts'>
+      const placed = row as Row<'teamDrafts'>
       return only(contextSubject(placed.context))
+    }
+    case 'matches': {
+      const placed = row as Row<'matches'>
+      return placed.context.kind === 'session'
+        ? ofDay(lookup, placed.context.sessionId, [contextSubject(placed.context)])
+        : only(contextSubject(placed.context))
     }
     case 'matchEvents': {
       const event = row as Row<'matchEvents'>
       const match = lookup.get('matches', event.matchId)
-      return match === undefined ? none() : only(contextSubject(match.context))
+      if (match === undefined) return none()
+      return match.context.kind === 'session'
+        ? ofDay(lookup, match.context.sessionId, [contextSubject(match.context)])
+        : only(contextSubject(match.context))
     }
     case 'rulings':
     case 'competitionLog':

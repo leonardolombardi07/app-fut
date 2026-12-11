@@ -15,7 +15,13 @@ import {
   type ResourceName,
   type Row,
 } from '@repo/domain'
-import { type ApiResponse, type QueryResponse, type StoredFile, type WroteUncut } from '@repo/mocks'
+import {
+  isTaggedQuery,
+  type ApiResponse,
+  type QueryResponse,
+  type StoredFile,
+  type WroteUncut,
+} from '@repo/mocks'
 import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
 import { note } from './context'
@@ -181,6 +187,11 @@ async function answer(request: Request): Promise<Response> {
     return await countedRead(request, actor, 'subjects', () => subjects(request, actor))
   }
 
+  if (first === 'signals' && second === undefined && method === 'GET') {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'queries', () => signals(actor))
+  }
+
   if (first === 'commands' && second === undefined && method === 'POST') {
     note({ command: 'batch', durable: true })
     if (actor === null) return signedOut()
@@ -239,6 +250,19 @@ async function bodyOf(request: Request): Promise<unknown> {
 
 function issues(error: z.ZodError): string {
   return error.issues.map((issue) => issue.message).join('; ')
+}
+
+/**
+ * `GET /signals` (docs/design/data-loading.md section 7): how this page
+ * listens, under a token for the channels of the groups the reader is in,
+ * their own and the days they were hired for. Never cached: a token is the
+ * reader's, and a membership change must reach the next one.
+ */
+async function signals(actor: string): Promise<Response> {
+  const { readerOf } = await import('./scope')
+  const reader = (await read((_backend, db) => readerOf(db, actor))).result
+  const { connectionFor } = await import('./signals')
+  return json(200, await connectionFor(reader, new Date()))
 }
 
 /** `POST /subjects` (docs/design/data-loading.md section 4): whole, or since a version. */
@@ -386,6 +410,21 @@ async function rest(
       }
     } catch {
       return refusal(400, 'invalid', 'The input is not JSON')
+    }
+    if (actor !== null && isTaggedQuery(second, input)) {
+      const { NotTyped, readQuery } = await import('./subjects')
+      try {
+        const answered = await readQuery(second, input, actor, request.headers.get('if-none-match'))
+        note({ queryRead: answered.status === 304 ? 'notModified' : 'answered' })
+        const tagged = answered.etag === undefined ? {} : { etag: answered.etag }
+        if (answered.status === 304) {
+          return new Response(null, { status: 304, headers: { ...noStore, ...tagged } })
+        }
+        return toResponse(answered, tagged)
+      } catch (error) {
+        /* The rows engine keeps no versions: answered from the loaded store, untagged, as before. */
+        if (!(error instanceof NotTyped)) throw error
+      }
     }
     const { runQuery } = await import('./agent')
     return toResponse(await runQuery(second, input, actor))
