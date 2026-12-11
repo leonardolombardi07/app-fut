@@ -91,12 +91,21 @@ export function reviewOptionsOf(input: ReviewOptionsInput): ReviewOptions {
   for (const about of peladas) add(about)
   if (sessionId !== undefined) {
     add({ kind: 'session', sessionId })
-    for (const row of history.matches) {
-      if (row.context.kind === 'session' && row.context.sessionId === sessionId)
-        add({ kind: 'match', matchId: row.id })
-    }
+    /* In the order they kicked off, whatever order the rows came in. */
+    const games = history.matches
+      .filter((row) => row.context.kind === 'session' && row.context.sessionId === sessionId)
+      .sort(
+        (a, b) =>
+          (a.startedAt ?? a.scheduledAt ?? '').localeCompare(b.startedAt ?? b.scheduledAt ?? '') ||
+          a.id.localeCompare(b.id),
+      )
+    for (const row of games) add({ kind: 'match', matchId: row.id })
   }
-  for (const competition of history.competitions) {
+  /* The latest championship first, whatever order the rows came in. */
+  const competitions = [...history.competitions].sort(
+    (a, b) => b.startsAt.localeCompare(a.startsAt) || a.id.localeCompare(b.id),
+  )
+  for (const competition of competitions) {
     if (competition.groupId !== groupId) continue
     add({ kind: 'competition', competitionId: competition.id })
     if (competition.id !== competitionId) continue
