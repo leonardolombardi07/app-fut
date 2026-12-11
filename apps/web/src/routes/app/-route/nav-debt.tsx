@@ -1,16 +1,15 @@
 import {
-  balances,
+  Centavos,
   defaultLedgerSettings,
   ledgerAccess,
   mayDecideClaim,
-  type Centavos,
   type GroupId,
   type PlayerId,
 } from '@repo/domain'
-import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { useGroup, useLedger, usePaymentClaims, useStanding } from '@/lib/data'
+import { useGroup, usePaymentClaims, useStanding } from '@/lib/data'
+import { useMyGroups } from '../-shared/my-groups'
 import { useFormat } from '@/lib/format'
 
 /*
@@ -19,13 +18,10 @@ import { useFormat } from '@/lib/format'
  * same projection on its own).
  */
 
-/** Zero when settled or owed money back. */
-function useOwed(groupId: GroupId, playerId: PlayerId): Centavos | 0 {
-  const ledger = useLedger(groupId)
-  return useMemo(() => {
-    const amount = balances(ledger).get(playerId) ?? 0
-    return amount > 0 ? amount : 0
-  }, [ledger, playerId])
+/** Zero when settled or owed money back: the balance the shell's own answer carries. */
+function useOwed(groupId: GroupId): Centavos | 0 {
+  const amount = useMyGroups().find((mine) => mine.group.id === groupId)?.myBalance ?? 0
+  return amount > 0 ? Centavos.parse(amount) : 0
 }
 
 /** How many payments players said they made and wait for this viewer to confirm. */
@@ -68,7 +64,7 @@ export function NavDebt({
 }) {
   const format = useFormat()
   const short = useShortMoney()
-  const owed = useOwed(groupId, viewerId)
+  const owed = useOwed(groupId)
   const toConfirm = useToConfirm(groupId, viewerId)
   if (owed === 0) {
     return toConfirm === 0 ? null : (

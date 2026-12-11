@@ -6,7 +6,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/components/ui/menu'
 import { Sheet, lazySheet } from '@/components/ui/sheet'
-import { useGroupInsights } from '@/lib/data'
+import { useGroupForm } from '@/lib/data'
 import { MoreMenu } from '../../../-shared/confirm-delete'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { foldedTools, hubTool } from '../../../-shared/hub-fold'
@@ -157,11 +157,11 @@ export function PlayersButton({ competition }: { competition: Competition }) {
 
 /**
  * Its people from the group's own pool, with their ratings: only the group's
- * people see it. The group's insights are shared, so this reads them again
- * without deriving them again.
+ * people see it. The group's served form is kept per group, so this asks
+ * nothing the hub has not asked already.
  */
 function useChampionshipSquad(competition: Competition, groupId: GroupId): Squad {
-  const insights = useGroupInsights(groupId)
+  const insights = useGroupForm(groupId)
   const group = useGroupSquad(groupId, insights)
   const { players, teams } = competition
   return useMemo(() => {
