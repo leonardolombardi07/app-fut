@@ -3,6 +3,8 @@ import {
   takesPrice,
   type OpenCall,
   type PlayerApplication,
+  PersonId,
+  type Player,
   type PlayerId,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
@@ -18,7 +20,7 @@ import {
   useMyCalls,
   useNetworkCards,
   useNow,
-  usePlayer,
+  usePersonPlayers,
   useVenues,
   useViewer,
 } from '@/lib/data'
@@ -56,11 +58,17 @@ type Row = {
 function KeeperScreen() {
   const intl = useIntl()
   const viewer = useViewer()
-  const player = usePlayer(viewer.playerId)
+  const players = usePersonPlayers(PersonId.parse(viewer.accountId))
   const { calls } = useMyCalls()
+  /* Answers to calls name the person, not one of their Players (`namedOutside`). */
+  const ids = useMemo(
+    () => new Set<PlayerId>([viewer.accountId, ...players.map((row) => row.id)]),
+    [viewer.accountId, players],
+  )
+  const player = keeperPlayer(players, viewer.playerId)
   if (!player) return <NotFound />
   const involved = calls.some(
-    (call) => takesPrice(call) && call.applications.some((row) => row.playerId === player.id),
+    (call) => takesPrice(call) && call.applications.some((row) => ids.has(row.playerId)),
   )
   if (player.position !== 'goalkeeper' && !involved) {
     return (
@@ -69,7 +77,21 @@ function KeeperScreen() {
       </Screen>
     )
   }
-  return <Keeper playerId={player.id} />
+  return <Keeper playerId={player.id} ids={ids} />
+}
+
+/**
+ * Which of a person's Players the page is about, one per group: one who keeps
+ * goal, the one in the group in view first; else the one in that group; else any.
+ */
+function keeperPlayer(players: readonly Player[], inView: PlayerId): Player | undefined {
+  const keepers = players.filter((row) => row.position === 'goalkeeper')
+  return (
+    keepers.find((row) => row.id === inView) ??
+    keepers[0] ??
+    players.find((row) => row.id === inView) ??
+    players[0]
+  )
 }
 
 function Tile({ label, value }: { label: string; value: string }) {
@@ -83,15 +105,23 @@ function Tile({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Keeper({ playerId }: { playerId: PlayerId }) {
+function Keeper({
+  playerId,
+  ids,
+}: {
+  /** The Player whose reputation the page shows. */
+  playerId: PlayerId
+  /** Every id the person answers calls under. */
+  ids: ReadonlySet<PlayerId>
+}) {
   const intl = useIntl()
   const format = useFormat()
   const { calls, groups } = useMyCalls()
   /* Calls come from every group: their peladas are read by query, not from the lists. */
   const byId = useCallSessions(calls)
   const memberships = useMembershipsOf(playerId)
-  const ids = useMemo(() => [playerId], [playerId])
-  const card = useNetworkCards(ids).get(playerId)
+  const asked = useMemo(() => [playerId], [playerId])
+  const card = useNetworkCards(asked).get(playerId)
   const reliability = card?.reliability ?? null
   const at = useNow()
 
@@ -101,7 +131,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
       if (call.kind !== 'session' || !takesPrice(call)) return []
       const session = byId.get(call.sessionId)
       if (session?.status !== 'scheduled' || session.startsAt <= at) return []
-      const application = call.applications.find((row) => row.playerId === playerId)
+      const application = call.applications.find((row) => ids.has(row.playerId))
       return [
         {
           call,
@@ -128,7 +158,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
       waiting: rows.filter((row) => status(row) === 'pending'),
       booked: rows.filter((row) => status(row) === 'accepted'),
     }
-  }, [calls, groups, byId, memberships, playerId, at])
+  }, [calls, groups, byId, memberships, ids, at])
 
   return (
     <Screen

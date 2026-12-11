@@ -202,7 +202,6 @@ function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
         </span>
       </button>
       <GroupSwitcherSheet
-        viewerId={viewer.playerId}
         currentId={groupId}
         initials={player ? initials(fullName(player)) : ''}
         open={open}

@@ -9352,6 +9352,53 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "pool",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this pool (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the ledger about this category (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only entries on or after this calendar day (YYYY-MM-DD). An expense counts on its own date, anything else on the day it was recorded, in `zone`.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only entries on or before this calendar day (YYYY-MM-DD), inclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "zone",
+            "in": "query",
+            "required": false,
+            "description": "With from or to: the IANA time zone a recorded instant is read in (America/Sao_Paulo when absent).",
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
@@ -9822,6 +9869,15 @@
             "in": "query",
             "required": false,
             "description": "With a history subject: only the paymentClaims about this competition (an id). Several filters must all match.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pool",
+            "in": "query",
+            "required": false,
+            "description": "With a history subject: only the paymentClaims about this pool (an id). Several filters must all match.",
             "schema": {
               "type": "string"
             }

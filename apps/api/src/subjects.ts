@@ -1,8 +1,11 @@
 import {
   Instant,
   historyDayContent,
+  historyDayZone,
   historyFilterKeys,
   historyFilterPaths,
+  historyRanged,
+  historySettledKeys,
   historyOrder,
   membershipOfPlayer,
   rowKey,
@@ -62,31 +65,67 @@ function table(resource: ResourceName): string {
 /**
  * A page's filter as SQL over the row's body, its values added to `params`
  * (`historyFilterPaths`, the mock's `historyRowMatches`): every key given
- * must match, a key with several fields on any. A ledger reversal matches
- * through the entry it takes back. The paths are the domain's constants,
- * never the request's text.
+ * must match, a key with several fields on any. On the ledger a reversal
+ * matches through the entry it takes back, a payment's pelada or
+ * championship is its fee's, and a day range reads an expense's own date,
+ * else the day it was recorded in `zone`. Each condition names the row it
+ * reads (`h` the page's, `r` a reversed entry, `f` a settled fee), so a
+ * subquery never reads the wrong one. The paths are the domain's
+ * constants, never the request's text.
  */
 function filterSql(resource: HistoryResource, filter: HistoryFilter, params: Param[]): string {
   const paths = historyFilterPaths[resource] ?? {}
-  const keys: string[] = []
-  for (const key of historyFilterKeys) {
+  const source = table(resource)
+  function placeholder(value: string): string {
+    params.push(value)
+    return `$${String(params.length)}`
+  }
+  const asked = historyFilterKeys.flatMap((key) => {
     const wanted = filter[key]
     const fields = paths[key]
-    if (wanted === undefined || fields === undefined) continue
-    params.push(wanted)
-    const at = `$${String(params.length)}`
+    return wanted === undefined || fields === undefined
+      ? []
+      : [{ key, fields, at: placeholder(wanted) }]
+  })
+  const ranged = historyRanged.has(resource)
+  const from = ranged && filter.from !== undefined ? placeholder(filter.from) : undefined
+  const to = ranged && filter.to !== undefined ? placeholder(filter.to) : undefined
+  const zone =
+    from === undefined && to === undefined ? undefined : placeholder(filter.zone ?? historyDayZone)
+  if (asked.length === 0 && zone === undefined) return ''
+
+  function fieldsOn(row: string, fields: (typeof asked)[number]['fields'], at: string): string {
     const any = fields.map((field) =>
       'path' in field
-        ? `(body #>> '{${field.path.join(',')}}') = ${at}`
-        : `(body -> '${field.each}') @> jsonb_build_array(jsonb_build_object('${field.field}', ${at}::text))`,
+        ? `(${row}.body #>> '{${field.path.join(',')}}') = ${at}`
+        : `(${row}.body -> '${field.each}') @> jsonb_build_array(jsonb_build_object('${field.field}', ${at}::text))`,
     )
-    keys.push(`(${any.join(' OR ')})`)
+    return `(${any.join(' OR ')})`
   }
-  if (keys.length === 0) return ''
-  const all = keys.join(' AND ')
-  if (resource !== 'ledger') return `AND ${all}`
-  return `AND ((${all}) OR ((body ->> 'kind') = 'reversal' AND (body ->> 'reversesId') IN
-    (SELECT key FROM ${table(resource)} WHERE group_id = $1 AND NOT gone AND ${all})))`
+  function feeOf(row: string): string {
+    return `FROM ${source} f WHERE f.key = (${row}.body ->> 'settles') AND f.group_id = $1 AND NOT f.gone`
+  }
+  function all(row: string): string {
+    const parts = asked.map(({ key, fields, at }) =>
+      resource === 'ledger' && historySettledKeys.has(key)
+        ? `(CASE WHEN (${row}.body ->> 'kind') = 'payment' AND EXISTS (SELECT 1 ${feeOf(row)})
+             THEN EXISTS (SELECT 1 ${feeOf(row)} AND ${fieldsOn('f', fields, at)})
+             ELSE ${fieldsOn(row, fields, at)} END)`
+        : fieldsOn(row, fields, at),
+    )
+    if (zone !== undefined) {
+      const day = `(CASE WHEN (${row}.body ->> 'kind') = 'expense' AND (${row}.body ->> 'date') IS NOT NULL
+        THEN ${row}.body ->> 'date'
+        ELSE to_char(((${row}.body ->> 'at')::timestamptz) AT TIME ZONE ${zone}, 'YYYY-MM-DD') END)`
+      if (from !== undefined) parts.push(`${day} >= ${from}`)
+      if (to !== undefined) parts.push(`${day} <= ${to}`)
+    }
+    return parts.join(' AND ')
+  }
+  if (resource !== 'ledger') return `AND ${all('h')}`
+  return `AND (((h.body ->> 'kind') IS DISTINCT FROM 'reversal' AND ${all('h')})
+    OR ((h.body ->> 'kind') = 'reversal' AND EXISTS (SELECT 1 FROM ${source} r
+      WHERE r.key = (h.body ->> 'reversesId') AND r.group_id = $1 AND NOT r.gone AND ${all('r')})))`
 }
 
 function deletable(resource: ResourceName): boolean {
@@ -347,7 +386,7 @@ function sqlSource(
       const params: Param[] = before === undefined ? [group] : [group, before.at, before.key]
       const narrowed = filterSql(resource, filter, params)
       const found = await tx.query(
-        `SELECT body FROM ${table(resource)}
+        `SELECT h.body FROM ${table(resource)} AS h
          WHERE ${where('history', resource)} AND NOT gone
            ${before === undefined ? '' : `AND (${at}, key COLLATE "C") < ($2, $3)`}
            ${narrowed}
