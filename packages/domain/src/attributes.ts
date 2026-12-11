@@ -79,6 +79,13 @@ function groupScore<const Values extends z.ZodRawShape>(values: Values) {
 }
 
 export const Attributes = z.object({
+  /**
+   * The overall, stored: one number for the player, the same whatever position
+   * they play ("One scale", docs/architecture.md). Set by its own slider and
+   * never moved by a group's; absent until someone sets it, and then the
+   * groups' weighted mean for their position stands in (`overallOf`).
+   */
+  overall: SkillScore.optional(),
   pace: groupScore({ acceleration: SkillScore, sprintSpeed: SkillScore }).optional(),
   shooting: groupScore({
     attackPositioning: SkillScore,
@@ -257,10 +264,12 @@ export function groupsFor(position: Position | undefined): readonly AttributeGro
 }
 
 /**
- * The overall for a position, over the groups that were rated. `null` when none
- * was. With no position, the plain mean of the outfield groups.
+ * The overall the groups add up to for a position, over the groups that were
+ * rated. `null` when none was. With no position, the plain mean of the
+ * outfield groups. What the stored overall falls back to, and what "Geral
+ * acompanha" sets it to.
  */
-export function overallOf(
+export function computedOverall(
   attributes: Attributes,
   position: Position | undefined,
 ): SkillScore | null {
@@ -277,6 +286,18 @@ export function overallOf(
   return weights === 0 ? null : skillScore(total / weights)
 }
 
+/**
+ * The player's overall: the stored one, else what the groups add up to for
+ * their position. Everything that reads an overall (the Nota, the balancer,
+ * rankings, the Régua) reads this one.
+ */
+export function overallOf(
+  attributes: Attributes,
+  position: Position | undefined,
+): SkillScore | null {
+  return attributes.overall ?? computedOverall(attributes, position)
+}
+
 /** The quickest edit: one number. Rated groups move together and keep the player's profile. */
 export function setOverall(
   attributes: Attributes,
@@ -289,7 +310,7 @@ export function setOverall(
     if (groupValue(next, group) === null) next = setGroup(next, group, target)
   }
   for (let step = 0; step <= 100; step++) {
-    const current = overallOf(next, position) ?? target
+    const current = computedOverall(next, position) ?? target
     if (current === target) break
     const by = current < target ? 1 : -1
     for (const group of groups) {

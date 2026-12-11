@@ -381,6 +381,11 @@
                           "attributes": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -2836,6 +2841,11 @@
                           "attributes": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -3551,6 +3561,11 @@
                           "before": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -4054,6 +4069,11 @@
                           "after": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -14956,6 +14976,11 @@
                           "attributes": {
                             "type": "object",
                             "properties": {
+                              "overall": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
                               "pace": {
                                 "oneOf": [
                                   {
@@ -16384,6 +16409,11 @@
                             "attributes": {
                               "type": "object",
                               "properties": {
+                                "overall": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
                                 "pace": {
                                   "oneOf": [
                                     {
@@ -21255,6 +21285,11 @@
                       "attributes": {
                         "type": "object",
                         "properties": {
+                          "overall": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
                           "pace": {
                             "oneOf": [
                               {
@@ -22062,6 +22097,11 @@
                             "attributes": {
                               "type": "object",
                               "properties": {
+                                "overall": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
                                 "pace": {
                                   "oneOf": [
                                     {
@@ -54616,6 +54656,11 @@
                       "attributes": {
                         "type": "object",
                         "properties": {
+                          "overall": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
                           "pace": {
                             "oneOf": [
                               {
