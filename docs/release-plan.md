@@ -91,6 +91,45 @@ Release order is forced by three things:
 2. **Migrations before readers.** The Person and Player migration ships alone (7) before the code that reads the new columns (8).
 3. **Rollback targets.** A release that removes something (P3a, P3b, P3c, P3d) only goes once the release before it can no longer be rolled back to.
 
+## The dress rehearsal on a copy of production (before release 1)
+
+Decision 1 (2026-12-12): before release day, the whole chain runs on a real copy of production.
+It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup.md`, item 9.
+
+- **What it is.** The owner makes a Neon branch `rehearsal/dress-<date>` from `production` and
+  resets its role's password, since a branch keeps its parent's passwords on the Free plan. The
+  script runs the local rehearsal's chain on it: the same steps, checks, rollback checks and
+  report. The address is read from `REHEARSAL_DATABASE_URL`, set at a masked prompt, and is
+  never printed or written.
+- **What it refuses, before any write:**
+  - a host that is not `*.neon.tech`, or a pooled endpoint;
+  - an endpoint other than `-Endpoint`, or equal to production's, which is recorded ahead of
+    the run in `scripts/rehearse/production.json` (it refuses while that is empty);
+  - a host already named by the window's database variables;
+  - a branch not named `rehearsal/...`;
+  - a confirmation that differs from the branch name.
+- **It stops before any write** on a copy that is not production as this plan last read it:
+  - engine, shape, 13 migrations, no row upgrade;
+  - the counts under "Where things stand", kept in `scripts/rehearse/production.json`.
+
+  Production moves as people use it. On the day, read the counts again with the report's
+  `production` query and update that file and this section in one commit.
+- **Before it runs:** the step table in `scripts/rehearse.ps1` must name the commits this plan
+  will ship. Today it names the 2026-12-12 rehearsal's commits.
+- **What stays different from release day.**
+  - It runs the API's development build on the machine, against the branch's direct endpoint
+    only.
+  - No Vercel, no pooler, no `pre-release/<commit>` branch, no export bucket.
+  - The second copy that `release.yml` migrates first is skipped: the branch itself is the
+    copy.
+- **Proven on this machine** (2026-12-12), through a PGlite socket server standing in for
+  Postgres (`docs/design/notes/w25-release-rehearsal.md`, "The dress rehearsal"):
+  - a copy without production's counts stopped before any write;
+  - prod through release 16 passed every check.
+
+  Never proven against Neon: TLS, wake-up, volumes and timings (owner-setup.md item 9, "What
+  only your run proves").
+
 ## How a release runs
 
 `.github/workflows/release.yml` runs when the owner starts it on `main` ("Run workflow"; from the release that carries that trigger, 2026-12-11; that release itself runs on its push), one at a time and never cancelled (`docs/operations.md`, "Deploying"):
