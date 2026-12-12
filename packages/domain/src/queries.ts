@@ -26,7 +26,13 @@ import { SkillScore } from './score'
 import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
-import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
+import {
+  CallRole,
+  PlayerApplication,
+  PlayerAvailability,
+  PostNote,
+  TeamApplication,
+} from './community'
 import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
@@ -1191,6 +1197,38 @@ export const queries = {
         }),
       ),
     }),
+  }),
+
+  freePlayers: query({
+    description:
+      "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads.",
+    input: z.object({
+      /** Opaque: as the last answer gave it. */
+      cursor: z.string().min(1).max(200).optional(),
+      playerIds: z
+        .array(PlayerId)
+        .min(1)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once')
+        .optional(),
+      limit,
+    }),
+    output: z.object({
+      posts: z.array(
+        z.object({
+          post: PlayerAvailability,
+          player: z.object({
+            playerId: PlayerId,
+            firstName: PersonName,
+            lastName: PersonName.optional(),
+            nickname: z.string().optional(),
+            photo: PhotoId.optional(),
+          }),
+        }),
+      ),
+      nextCursor: z.string().nullable(),
+    }),
+    forPages: true,
   }),
 
   callSessions: query({

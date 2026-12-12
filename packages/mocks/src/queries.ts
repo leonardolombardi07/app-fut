@@ -49,6 +49,7 @@ import {
   currentTallies,
   displayName,
   inviteState,
+  AvailabilityId,
   Instant,
   OpenCallId,
   invitesAsker,
@@ -59,6 +60,7 @@ import {
   findPeople,
   startFromCandidates,
   groupStats,
+  availabilityOpen,
   isMinorOn,
   isPublicResource,
   isPublished,
@@ -545,6 +547,17 @@ function cursorOf(cursor: string): { openedAt: string; id: string } {
     return refuse('invalid', 'cursor: not one this query gave')
   }
   return { openedAt: openedAt.data, id: id.data }
+}
+
+/** A page of free players' cursor: the last post's `postedAt` and id. Anything else is refused as invalid. */
+function postCursorOf(cursor: string): { postedAt: string; id: string } {
+  const cut = cursor.indexOf('~')
+  const postedAt = Instant.safeParse(cursor.slice(0, cut))
+  const id = AvailabilityId.safeParse(cursor.slice(cut + 1))
+  if (cut <= 0 || !postedAt.success || !id.success) {
+    return refuse('invalid', 'cursor: not one this query gave')
+  }
+  return { postedAt: postedAt.data, id: id.data }
 }
 
 /**
@@ -1800,6 +1813,69 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { competitions: answered }
+  },
+
+  freePlayers(ctx, input) {
+    signedIn(ctx)
+    if (input.playerIds !== undefined && input.cursor !== undefined) {
+      refuse('invalid', 'playerIds: asked alone, without a cursor')
+    }
+    const after = input.cursor === undefined ? undefined : postCursorOf(input.cursor)
+    const reader = ctx.reader()
+    /* Only whoever runs a group's calls has someone to invite: the rest get an empty page. */
+    if (!reader.calls) return { posts: [], nextCursor: null }
+    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
+    const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
+    const all = ctx.rows('availabilities')
+    /* Posts are withdrawn, never deleted, and keep their `postedAt`: a cursor naming none was not given here. */
+    if (
+      after !== undefined &&
+      !all.some((row) => row.id === after.id && row.postedAt === after.postedAt)
+    ) {
+      refuse('invalid', 'cursor: not one this query gave')
+    }
+    const open = all
+      .flatMap((post) => {
+        if (!availabilityOpen(post, ctx.now)) return []
+        /* The asker's own post is theirs in `me`, not someone to invite. */
+        if (names(ctx, post.playerId)) return []
+        if (wanted !== undefined && !wanted.has(post.playerId)) return []
+        const player = players.get(post.playerId)
+        /* Never a minor, who never plays across groups. */
+        if (player === undefined || isMinorOn(player, ctx.now)) return []
+        return [{ post, player }]
+      })
+      /* Newest first; the id settles posts made at the same instant, so the cursor is stable. */
+      .sort((a, b) =>
+        a.post.postedAt === b.post.postedAt
+          ? b.post.id.localeCompare(a.post.id)
+          : b.post.postedAt.localeCompare(a.post.postedAt),
+      )
+    const from =
+      after === undefined
+        ? open
+        : open.filter(
+            ({ post }) =>
+              post.postedAt < after.postedAt ||
+              (post.postedAt === after.postedAt && post.id.localeCompare(after.id) < 0),
+          )
+    const page = wanted === undefined ? from.slice(0, input.limit) : from
+    const last = page.at(-1)
+    const more = wanted === undefined && from.length > page.length
+    return {
+      /* Field by field: names and photo recognise them; contact, birth date and the rest stay home. */
+      posts: page.map(({ post, player }) => ({
+        post,
+        player: {
+          playerId: player.id,
+          firstName: player.firstName,
+          ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+          ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+          ...(player.photo === undefined ? {} : { photo: player.photo }),
+        },
+      })),
+      nextCursor: more && last !== undefined ? `${last.post.postedAt}~${last.post.id}` : null,
+    }
   },
 
   discoverFeed(ctx, input) {

@@ -10,22 +10,27 @@ import {
   type TrustProfile,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { useSplitView } from '@/components/ui/side-panel'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
-  useNow,
-  useAvailabilities,
+  useFreePlayers,
+  useFreePlayersById,
   useHomeGroupId,
   useMembershipsIn,
   useNetworkCards,
-  useOpenCalls,
+  useNow,
+  useOpenCallsIn,
+  useOwnAvailabilities,
+  usePlayersIn,
   useTrustProfile,
   useViewer,
+  type FreePlayer,
 } from '@/lib/data'
+import { type CandidateFace } from '../-shared/hiring/candidate-table'
 import { CompareIcon } from '../-shared/compare-icon'
 import { Screen } from '../-shared/screen'
 import { SideView } from '../-shared/side-view'
@@ -36,6 +41,7 @@ import { Inbox, type InboxCall } from './-index/inbox'
 import { PlayerDetails, type Person } from './-index/player-details'
 import { callTitle } from './-index/words'
 import {
+  faceOfFree,
   isAhead,
   labelsOf,
   subjectOf,
@@ -96,21 +102,21 @@ function Discover({
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const standing = useViewerStanding(viewerId)
-  const calls = useOpenCalls()
-  const availabilities = useAvailabilities()
   const now = useNow()
-
-  const posts = useMemo(
+  /* Only the viewer's own groups' calls are read here, from those groups' core. */
+  const managedGroups = useMemo(() => [...standing.manages], [standing.manages])
+  const managed = useOpenCallsIn(managedGroups)
+  /* The viewer's own post is theirs (`me`); everyone else's comes a page at a time (`InboxTab`). */
+  const own = useOwnAvailabilities(viewerId)
+  const myPost = useMemo(
     () =>
-      availabilities
+      own
         .filter((post) => availabilityOpen(post, now))
-        .sort((a, b) => b.postedAt.localeCompare(a.postedAt)),
-    [availabilities, now],
+        .sort((a, b) => b.postedAt.localeCompare(a.postedAt))[0],
+    [own, now],
   )
-  const managed = useMemo(
-    () => calls.filter((call) => standing.manages.has(call.groupId)),
-    [calls, standing.manages],
-  )
+  /* Who the address opens or compares, whose post may lie on a page not loaded. */
+  const picked = useFreePlayersById(search.jogador ?? noPlayers)
   /*
    * Of the list of calls, only the viewer's own groups' are read here: the
    * feed reads its pages (`Feed`) and a call it offers opens by id
@@ -122,7 +128,6 @@ function Discover({
       ? search.ver
       : undefined
   /* How the viewer's groups see the people asking: a guest there is held to the policy too. */
-  const managedGroups = useMemo(() => [...standing.manages], [standing.manages])
   const groupMembers = useMembershipsIn(managedGroups)
   const standingOf = useMemo(() => {
     const roles = new Map(groupMembers.map((row) => [`${row.groupId}/${row.playerId}`, row.role]))
@@ -130,16 +135,22 @@ function Discover({
       return roles.get(`${groupId}/${playerId}`) ?? 'outsider'
     }
   }, [groupMembers])
-  const people = useMemo(
+  const named = useMemo(
     () => [
-      viewerId,
       ...managed.flatMap((call) => call.applications.map((row) => row.playerId)),
-      ...posts.map((post) => post.playerId),
       ...(search.jogador ?? []),
     ],
-    [viewerId, managed, posts, search.jogador],
+    [managed, search.jogador],
   )
+  const people = useMemo(() => [viewerId, ...named], [viewerId, named])
   const cards = useNetworkCards(people)
+  /* Who the managed calls and the address name travel beside the groups' core; a free player's face comes with their post. */
+  const rows = usePlayersIn(named)
+  const faces = useMemo(() => {
+    const map = new Map<PlayerId, CandidateFace>(rows)
+    for (const row of picked) map.set(row.player.playerId, faceOfFree(row))
+    return map
+  }, [rows, picked])
 
   const viewer: Viewer = useMemo(
     () => ({
@@ -212,7 +223,7 @@ function Discover({
   const feedTab = (
     <Feed
       viewer={viewer}
-      myPost={posts.find((post) => post.playerId === viewerId)}
+      myPost={myPost}
       now={now}
       filter={{ kind: search.tipo, role: search.papel }}
       onFilter={(next) => {
@@ -228,7 +239,8 @@ function Discover({
     calls: managed,
     world,
     cards,
-    posts,
+    faces,
+    posts: picked,
     inbox,
     viewer,
     now,
@@ -265,19 +277,20 @@ function Discover({
             >
               <TabPanel value="vagas">{feedTab}</TabPanel>
               <TabPanel value="reforcos">
-                <Inbox
-                  calls={inbox}
-                  posts={posts.filter((post) => post.playerId !== viewerId)}
-                  cards={cards}
-                  players={world.players}
-                  standingOf={standingOf}
-                  groupId={callGroup}
-                  now={now}
-                  selected={search.jogador ?? []}
-                  onOpenPlayer={openPlayer}
-                  onTogglePlayer={togglePlayer}
-                  onOpenCall={openCall}
-                />
+                <Suspense fallback={<InboxSkeleton />}>
+                  <InboxTab
+                    calls={inbox}
+                    cards={cards}
+                    faces={faces}
+                    standingOf={standingOf}
+                    groupId={callGroup}
+                    now={now}
+                    selected={search.jogador ?? []}
+                    onOpenPlayer={openPlayer}
+                    onTogglePlayer={togglePlayer}
+                    onOpenCall={openCall}
+                  />
+                </Suspense>
               </TabPanel>
             </Tabs>
           ) : (
@@ -317,11 +330,50 @@ function Discover({
   )
 }
 
+const noPlayers: readonly PlayerId[] = []
+
+/** The organizer's tab while its first page of who is free arrives. */
+function InboxSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" aria-hidden="true" data-testid="inbox-skeleton">
+      <div className="h-11 rounded-md bg-surface-muted" />
+      <div className="h-32 rounded-lg bg-surface-muted" />
+      <div className="h-32 rounded-lg bg-surface-muted" />
+    </div>
+  )
+}
+
+/**
+ * The organizer's tab: who asked to join their calls, and who posted that they
+ * are free, a page at a time (`freePlayers`). Only who runs calls mounts it.
+ */
+function InboxTab({
+  cards,
+  faces,
+  ...props
+}: Omit<ComponentProps<typeof Inbox>, 'posts' | 'free' | 'players'> & {
+  faces: ReadonlyMap<PlayerId, CandidateFace>
+}) {
+  const free = useFreePlayers()
+  const rows = useMemo(() => free.pages.flatMap((page) => page.posts), [free.pages])
+  const posters = useMemo(() => rows.map((row) => row.post.playerId), [rows])
+  const posterCards = useNetworkCards(posters)
+  const allCards = useMemo(() => new Map([...cards, ...posterCards]), [cards, posterCards])
+  const players = useMemo(() => {
+    const map = new Map(faces)
+    for (const row of rows) map.set(row.player.playerId, faceOfFree(row))
+    return map
+  }, [faces, rows])
+  const posts = useMemo(() => rows.map((row) => row.post), [rows])
+  return <Inbox {...props} posts={posts} free={free} cards={allCards} players={players} />
+}
+
 function usePanel({
   search,
   calls,
   world,
   cards,
+  faces,
   posts,
   inbox,
   viewer,
@@ -333,7 +385,9 @@ function usePanel({
   calls: readonly OpenCall[]
   world: ReturnType<typeof useWorld>
   cards: ReturnType<typeof useNetworkCards>
-  posts: ReturnType<typeof useAvailabilities>
+  faces: ReadonlyMap<PlayerId, CandidateFace>
+  /** The open posts of who the address names. */
+  posts: readonly FreePlayer[]
   inbox: readonly InboxCall[]
   viewer: Viewer
   now: string
@@ -362,10 +416,10 @@ function usePanel({
   }
   if (search.jogador !== undefined) {
     const people: Person[] = search.jogador.flatMap((id) => {
-      const player = world.players.get(id)
+      const player = faces.get(id)
       const card = cards.get(id)
       if (!player || !card) return []
-      return [{ player, card, post: posts.find((post) => post.playerId === id) }]
+      return [{ player, card, post: posts.find((row) => row.post.playerId === id)?.post }]
     })
     const [first] = people
     if (first === undefined) return undefined

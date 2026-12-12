@@ -2706,3 +2706,79 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
     })
   })
 })
+
+describe('who is free to play', () => {
+  type FreeAnswer = {
+    posts: { post: { playerId: string }; player: Record<string, unknown> }[]
+    nextCursor: string | null
+  }
+
+  function freeOf(world: Harness, as: Person, input: object = {}): FreeAnswer {
+    const answer = world.query('freePlayers', input, as)
+    if (answer.status !== 200 || !('result' in answer.body)) {
+      throw new Error(`freePlayers as ${as}: ${String(answer.status)}`)
+    }
+    return answer.body.result as FreeAnswer
+  }
+
+  function post(id: string, role = 'either') {
+    return { availabilityId: id, role, weekdays: [2, 4], periods: ['evening'], area: 'Centro' }
+  }
+
+  /** Free now: a member (who runs the other group's calls), then the outsider; a lapsed and a withdrawn post too. */
+  function world() {
+    const world = harness({ subjects: true, folded: true })
+    world.at('2026-11-20T12:00:00.000Z')
+    world.ok('postAvailability', post('post-hired'), 'hired')
+    world.at(start)
+    world.ok('postAvailability', post('post-guest'), 'guest')
+    world.ok('withdrawAvailability', { availabilityId: 'post-guest' }, 'guest')
+    world.ok('postAvailability', post('post-outsider', 'goalkeeper'), 'outsider')
+    world.at('2026-12-10T23:31:00.000Z')
+    world.ok('postAvailability', post('post-member'), 'member')
+    return world
+  }
+
+  /* A minor is left out by `isMinorOn`, which answers no one while the age rule is off (fixture). */
+  it('lists the open posts to whoever runs calls, never their own, a lapsed or a withdrawn one', () => {
+    const free = world()
+    for (const as of ['admin', 'otherAdmin'] as const) {
+      expect(
+        freeOf(free, as).posts.map((row) => row.post.playerId),
+        as,
+      ).toEqual([people.member, people.outsider])
+    }
+    /* A post of the asker's own is theirs in `me`, not someone to invite. */
+    expect(freeOf(free, 'member').posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+  })
+
+  it('gives anyone who runs no calls an empty page', () => {
+    const free = world()
+    for (const as of ['monthly', 'guest', 'outsider', 'teen'] as const) {
+      expect(freeOf(free, as), as).toEqual({ posts: [], nextCursor: null })
+    }
+  })
+
+  it('names each player by what recognises them, never a contact or a birth date', () => {
+    const [first] = freeOf(world(), 'admin').posts
+    expect(Object.keys(first?.player ?? {}).sort()).toEqual(['firstName', 'playerId'])
+  })
+
+  it('pages newest first, answers by id alone, and refuses a cursor it did not give', () => {
+    const free = world()
+    const one = freeOf(free, 'admin', { limit: 1 })
+    expect(one.posts.map((row) => row.post.playerId)).toEqual([people.member])
+    expect(one.nextCursor).not.toBeNull()
+    const two = freeOf(free, 'admin', { limit: 1, cursor: one.nextCursor })
+    expect(two).toMatchObject({ nextCursor: null })
+    expect(two.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+    expect(
+      freeOf(free, 'admin', { playerIds: [people.outsider, people.guest] }).posts.map(
+        (row) => row.post.playerId,
+      ),
+    ).toEqual([people.outsider])
+    expect(free.query('freePlayers', { cursor: 'nope' }, 'admin').body).toMatchObject({
+      error: { code: 'invalid' },
+    })
+  })
+})

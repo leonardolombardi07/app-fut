@@ -48,6 +48,7 @@ const namedQueryClient = new QueryClient({
 const answeredFrom = {
   findPeople: ['players', 'memberships', 'people'],
   networkCards: ['players', 'attendances', 'sessions', 'vouches', 'people'],
+  freePlayers: ['availabilities', 'memberships', 'players', 'people'],
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   /*
@@ -330,7 +331,7 @@ export function useGroupMoneyUnwaited(
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */
-type PagedQuery = 'discoverFeed'
+type PagedQuery = 'discoverFeed' | 'freePlayers'
 
 /** The first page is asked for without a cursor. */
 const firstPage: string | null = null
@@ -356,20 +357,37 @@ export function retryOnce(count: number, error: unknown): boolean {
  * When a list it is answered from changes, every page read is asked again.
  */
 export function useNamedQueryPages(
+  name: 'discoverFeed',
+  input: Omit<QueryInput<'discoverFeed'>, 'cursor'>,
+) {
+  return usePages(name, input, (cursor) =>
+    ask(name, cursor === null ? input : { ...input, cursor }),
+  )
+}
+
+/** `useNamedQueryPages` for who is free to play (`freePlayers`). */
+export function useFreePlayerPages(input: Omit<QueryInput<'freePlayers'>, 'cursor'>) {
+  return usePages('freePlayers', input, (cursor) =>
+    ask('freePlayers', cursor === null ? input : { ...input, cursor }),
+  )
+}
+
+/** One paged query's pages: `request` asks the page after `cursor`, the first for `null`. */
+function usePages<Result extends { nextCursor: string | null }>(
   name: PagedQuery,
-  input: Omit<QueryInput<PagedQuery>, 'cursor'>,
+  input: object,
+  request: (cursor: string | null) => Promise<Result>,
 ) {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input)
   const query = useSuspenseInfiniteQuery(
     {
       queryKey,
-      queryFn: ({ pageParam }) =>
-        ask(name, pageParam === null ? input : { ...input, cursor: pageParam }),
+      queryFn: ({ pageParam }) => request(pageParam),
       initialPageParam: firstPage,
       /* A refused cursor stays refused: start again (below) rather than ask twice. */
       retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
-      getNextPageParam: (last: QueryResult<PagedQuery>) => last.nextCursor,
+      getNextPageParam: (last: Result) => last.nextCursor,
     },
     namedQueryClient,
   )
