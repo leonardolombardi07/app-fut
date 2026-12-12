@@ -1,7 +1,7 @@
 import type { ReadableStreamReadResult } from 'node:stream/web'
 import { z } from 'zod'
 import { currentRequest, note } from './context'
-import { recentReports, recordEvent } from './events'
+import { recentReports, recordEvent, type NewEvent } from './events'
 
 /* Open to visitors too, so everything about it is bounded. */
 
@@ -22,6 +22,11 @@ const RoutePattern = z
   .nullable()
 
 const Vital = z.number().nonnegative().max(600_000).nullable()
+
+const Count = z.number().int().min(0).max(100_000)
+
+/** A refusal's code as the API names its errors; the client counts any other as `other`. */
+const RefusalCode = z.string().regex(/^[a-z][A-Za-z]{0,30}$/)
 
 const Report = z.discriminatedUnion('kind', [
   z.object({
@@ -45,6 +50,29 @@ const Report = z.discriminatedUnion('kind', [
     /** Cumulative layout shift, unitless. */
     cls: z.number().nonnegative().max(100).nullable(),
     navigation: z.string().max(40).nullable(),
+  }),
+  /*
+   * What the page's subject store counted, once per page as it goes, in a
+   * batch of its own: an API from before this kind refuses the whole batch.
+   */
+  z.object({
+    kind: z.literal('data'),
+    route: RoutePattern,
+    device: z.enum(['disk', 'memory']),
+    memory: z.enum(['signedOut', 'unavailable']).nullable(),
+    mode: z.enum(['starting', 'local', 'leader', 'follower']),
+    /** Commands still unsent as the page went, and how long the oldest had waited, ms. */
+    pending: Count,
+    oldestPendingMs: Vital,
+    /** Subjects read whole though held, by why. */
+    rereads: z.object({ epoch: Count, behind: Count, access: Count }),
+    /** Commands the API refused when the outbox sent them, by code. */
+    refused: z
+      .record(RefusalCode, Count)
+      .refine((codes) => Object.keys(codes).length <= 9, 'Too many codes'),
+    /** The page's own writes whose signal came back: how many, and ms after the answer. */
+    signals: z.object({ count: Count, totalMs: z.number().int().min(0).max(1e9), maxMs: Vital }),
+    prefetch: z.object({ asked: Count, kept: Count, skipped: Count, used: Count }),
   }),
 ])
 
@@ -114,6 +142,62 @@ async function bodyWithin(request: Request): Promise<string | null> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+type Report = z.infer<typeof Report>
+
+/** What each kind of report keeps: its event kind, and what it says. */
+function eventOf(
+  report: Report,
+  shared: Record<string, unknown>,
+): Pick<NewEvent, 'kind' | 'code' | 'message' | 'detail'> {
+  switch (report.kind) {
+    case 'error':
+      return {
+        kind: 'client.error',
+        code: report.source,
+        message: `${report.name}: ${report.message}`,
+        detail: {
+          ...shared,
+          stack: report.stack,
+          lastRequestId: report.lastRequestId,
+          count: report.count,
+        },
+      }
+    case 'vitals':
+      return {
+        kind: 'client.vitals',
+        code: null,
+        message: null,
+        detail: {
+          ...shared,
+          lcp: report.lcp,
+          inp: report.inp,
+          cls: report.cls,
+          navigation: report.navigation,
+        },
+      }
+    case 'data': {
+      const { device, memory, mode, pending, oldestPendingMs, rereads, refused, signals } = report
+      return {
+        kind: 'client.data',
+        code: device,
+        message: null,
+        detail: {
+          ...shared,
+          device,
+          memory,
+          mode,
+          pending,
+          oldestPendingMs,
+          rereads,
+          refused,
+          signals,
+          prefetch: report.prefetch,
+        },
+      }
+    }
+  }
+}
+
 /** Anything wrong with a batch is refused without a word kept. */
 export async function receiveReports(request: Request, actor: string | null): Promise<Response> {
   const length = Number(request.headers.get('content-length') ?? 0)
@@ -146,7 +230,6 @@ export async function receiveReports(request: Request, actor: string | null): Pr
   for (const report of reports) {
     const shared = { commit, viewport, userAgent, route: report.route }
     await recordEvent({
-      kind: report.kind === 'error' ? 'client.error' : 'client.vitals',
       requestId: context?.requestId ?? null,
       traceId: context?.traceId ?? null,
       actor,
@@ -155,23 +238,7 @@ export async function receiveReports(request: Request, actor: string | null): Pr
       command: null,
       commandId: null,
       status: null,
-      code: report.kind === 'error' ? report.source : null,
-      message: report.kind === 'error' ? `${report.name}: ${report.message}` : null,
-      detail:
-        report.kind === 'error'
-          ? {
-              ...shared,
-              stack: report.stack,
-              lastRequestId: report.lastRequestId,
-              count: report.count,
-            }
-          : {
-              ...shared,
-              lcp: report.lcp,
-              inp: report.inp,
-              cls: report.cls,
-              navigation: report.navigation,
-            },
+      ...eventOf(report, shared),
     })
   }
   return answer(204)

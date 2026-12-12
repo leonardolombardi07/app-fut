@@ -156,6 +156,19 @@ const answeredFrom = {
   /* A day both were there is a presence, a goal or a side; the balances are the caixa's. */
   joinPreview: ['players', 'ledger', 'sessions', 'competitions', 'matches', 'attendances'],
   startFromCandidates: ['players', 'groups'],
+  /*
+   * A championship's public page, the same for every reader: tagged by its
+   * content and asked again when its `public:` head moves (piece 8).
+   */
+  championshipPage: [
+    'competitions',
+    'series',
+    'matches',
+    'matchEvents',
+    'rulings',
+    'venues',
+    'players',
+  ],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom

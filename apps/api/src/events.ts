@@ -8,6 +8,8 @@ export type EventKind =
   | 'error'
   | 'client.error'
   | 'client.vitals'
+  /* What a page's subject store counted (data-loading.md section 17, piece 8): counts only. */
+  | 'client.data'
   /* Sign-in steps and account changes: never an address or a token. */
   | 'signIn'
   | 'account'
@@ -130,7 +132,7 @@ export type Search = {
   commandId?: string | undefined
   /** A request id, or its first characters (the code a failure notice shows). */
   request?: string | undefined
-  /** Events only: `refused`, `error`, `client.error`, `client.vitals`, or `client` for both. */
+  /** Events only: `refused`, `error`, `client.error`, `client.vitals`, `client.data`, or `client` for all three. */
   kind?: string | undefined
   limit: number
 }

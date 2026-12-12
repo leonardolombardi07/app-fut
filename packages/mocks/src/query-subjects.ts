@@ -29,8 +29,8 @@ import { openAll, type RowsBy, type SubjectReader, type SubjectSource } from './
  * or "what you hold is current".
  */
 export type TaggedQueryResponse =
-  | (QueryResponse & { etag?: string; reads?: readonly SubjectKey[] })
-  | { status: 304; etag: string; reads: readonly SubjectKey[]; body?: undefined }
+  | (QueryResponse & { etag?: string; reads?: readonly string[] })
+  | { status: 304; etag: string; reads: readonly string[]; body?: undefined }
 
 type QueryTag = { etag: string; keys: readonly SubjectKey[] }
 
@@ -47,6 +47,38 @@ function parsedFor(name: string, input: unknown): { spec: TaggedSpec; input: unk
   if (spec.reads === undefined) return undefined
   const parsed = spec.input.safeParse(input ?? {})
   return parsed.success ? { spec, input: parsed.data } : undefined
+}
+
+/** The heads a content-tagged query follows (`follows` in the registry), or undefined: it is not one. */
+function followsOf(name: string, body: unknown): readonly string[] | undefined {
+  if (!(name in queries)) return undefined
+  const spec: { follows?: (output: never) => readonly string[] } =
+    queries[name as keyof typeof queries]
+  return spec.follows?.(body as never)
+}
+
+/**
+ * Tag an answer read by no subject by its content (`follows`): a device that
+ * holds the same answer is told `304`, and the heads it follows travel as its
+ * `readsHeader`. The answer is read in full either way: what is saved is the
+ * bytes, and the screen keeping the object it holds. A refusal goes untagged.
+ */
+export async function contentTagged(
+  name: string,
+  answered: QueryResponse,
+  ifNoneMatch: string | null,
+): Promise<TaggedQueryResponse> {
+  if (answered.status !== 200) return answered
+  const reads = followsOf(name, answered.body.result)
+  if (reads === undefined) return answered
+  const text = JSON.stringify(canonical(answered.body))
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  const hex = [...new Uint8Array(digest).slice(0, 16)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+  const etag = `"c${String(revisionOf(name))}.${hex}"`
+  if (holds(ifNoneMatch, etag)) return { status: 304, etag, reads }
+  return { ...answered, etag, reads }
 }
 
 /** Whether a query names its subjects and this input is valid: then it is answered by subject. */

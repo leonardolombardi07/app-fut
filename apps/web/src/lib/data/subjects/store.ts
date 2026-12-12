@@ -25,6 +25,7 @@ import {
   subjectResources,
   type Marker,
 } from './collections'
+import { countPrefetch, countReread, countWrote, signedOutWhy, startCounting } from './counters'
 import { forgetFiles, openDevice, type Device } from './device'
 import { SubjectIndex } from './held'
 import { onLeading, openTabs, roleKnown, startLeading, tabId, tabProtocol } from './leader'
@@ -225,9 +226,13 @@ async function openStore(): Promise<void> {
   await forgetFiles(account)
   const device: Device =
     account === undefined
-      ? { kind: 'memory', account: currentPlayerId(), why: 'Nobody is signed in' }
+      ? { kind: 'memory', account: currentPlayerId(), why: signedOutWhy }
       : await openDevice(account)
   await openCollections(device)
+  startCounting(
+    () => device,
+    () => mode,
+  )
   if (device.kind === 'memory') mode = 'local'
   else if ((await roleKnown()) === 'leader') becomeLeader()
   else becomeFollower()
@@ -341,7 +346,8 @@ function hydrate(): void {
   /* The timeline most markers belong to; a subject read on another is read again. */
   const epochs = new Map<string, number>()
   for (const byHome of found.values()) {
-    for (const marker of byHome.values()) epochs.set(marker.epoch, (epochs.get(marker.epoch) ?? 0) + 1)
+    for (const marker of byHome.values())
+      epochs.set(marker.epoch, (epochs.get(marker.epoch) ?? 0) + 1)
   }
   const epoch = [...epochs].sort((a, b) => b[1] - a[1])[0]?.[0]
   if (epoch !== undefined) index.epoch = epoch
@@ -464,7 +470,10 @@ function tellStatesSoon(): void {
 function mirror(told: [SubjectKey, WireState][]): void {
   states.clear()
   for (const [key, state] of told) {
-    states.set(key, state.kind === 'failed' ? { kind: 'failed', error: new Error(state.message) } : state)
+    states.set(
+      key,
+      state.kind === 'failed' ? { kind: 'failed', error: new Error(state.message) } : state,
+    )
   }
   changed()
 }
@@ -539,6 +548,7 @@ export function open(key: SubjectKey): void {
 /** A mounted screen holds a subject; the returned function lets it go. */
 export function hold(key: SubjectKey): () => void {
   open(key)
+  if (prefetched.delete(key)) countPrefetch('used')
   holds.set(key, (holds.get(key) ?? 0) + 1)
   const timer = releaseTimers.get(key)
   if (timer !== undefined) clearTimeout(timer)
@@ -564,16 +574,63 @@ export function holdsOf(key: SubjectKey): number {
   return count
 }
 
-function releaseLater(key: SubjectKey): void {
+function releaseLater(key: SubjectKey, after = releaseAfterMs): void {
   const prior = releaseTimers.get(key)
   if (prior !== undefined) clearTimeout(prior)
   releaseTimers.set(
     key,
     setTimeout(() => {
       releaseTimers.delete(key)
+      prefetched.delete(key)
       if (running() && holdsOf(key) === 0) release(key)
-    }, releaseAfterMs),
+    }, after),
   )
+}
+
+/** How long a subject read ahead stays with nothing holding it: a screen opened within it shows at once. */
+const prefetchKeepMs = 5 * 60_000
+
+/** At most this many subjects read ahead and held by nothing: the oldest goes first. */
+const prefetchCap = 8
+
+/** Subjects read ahead and not held, oldest first (a `Set` keeps insertion order). */
+const prefetched = new Set<SubjectKey>()
+
+/** What `prefetch` did, for the proof screen and the counters. */
+export type Prefetched = 'asked' | 'kept' | 'skipped'
+
+/**
+ * Read a subject ahead of the screen that will hold it: on intent (a hover,
+ * a touch, a focus) or when the page is idle. Asked once; kept a few minutes
+ * though nothing holds it, so the screen opened within them shows at once;
+ * at most `prefetchCap` such subjects, the oldest let go first. Nothing while
+ * the page is hidden or offline: a prefetch is a guess, never worth a retry.
+ */
+export function prefetch(key: SubjectKey): Prefetched {
+  const did = readAhead(key)
+  countPrefetch(did)
+  return did
+}
+
+function readAhead(key: SubjectKey): Prefetched {
+  if (document.hidden || !navigator.onLine) return 'skipped'
+  const known = states.has(key) || wanted.has(key) || onTheWay.has(key)
+  open(key)
+  if (holdsOf(key) > 0) return 'kept'
+  prefetched.delete(key)
+  prefetched.add(key)
+  releaseLater(key, prefetchKeepMs)
+  for (const oldest of prefetched) {
+    if (prefetched.size <= prefetchCap) break
+    prefetched.delete(oldest)
+    if (holdsOf(oldest) === 0) releaseLater(oldest, 0)
+  }
+  return known ? 'kept' : 'asked'
+}
+
+/** The subjects read ahead and held by nothing yet, oldest first. */
+export function prefetchedSubjects(): SubjectKey[] {
+  return [...prefetched]
 }
 
 /** Let a subject go now: its version, and every row no other subject holds. */
@@ -601,10 +658,14 @@ export function askAgain(key: SubjectKey, whole = false): void {
 }
 
 /** For the proof: pretend the device read a subject under another `access` or epoch. */
-export function pretend(change: { access?: { key: SubjectKey; access: string }; epoch?: string }): void {
+export function pretend(change: {
+  access?: { key: SubjectKey; access: string }
+  epoch?: string
+}): void {
   if (change.access !== undefined) {
     const held = index.subject(change.access.key)
-    if (held !== undefined) index.setSubject(change.access.key, { ...held, access: change.access.access })
+    if (held !== undefined)
+      index.setSubject(change.access.key, { ...held, access: change.access.access })
   }
   if (change.epoch !== undefined) index.epoch = change.epoch
   changed()
@@ -830,6 +891,7 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       writes.mark(key, undefined)
       wanted.add(key)
       rereading = true
+      countReread('epoch')
     }
   }
   index.epoch = answer.epoch
@@ -868,6 +930,7 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
        * applied over newer rows, so the subject is read whole, once.
        */
       if (subject.kind === 'since') {
+        countReread('behind')
         askWhole.add(subject.key)
         answered.delete(subject.key)
         wanted.add(subject.key)
@@ -983,9 +1046,11 @@ export function applyWrote(wrote: readonly Wrote[]): void {
   for (const entry of wrote) {
     const key = SubjectKey.safeParse(entry.subject)
     if (!key.success) continue
+    countWrote(entry.subject, entry.version)
     const held = index.subject(key.data)
     if (held === undefined || held.version >= entry.version) continue
     if (held.access !== entry.access) {
+      countReread('access')
       askWhole.add(key.data)
       wanted.add(key.data)
     } else if (held.version === entry.from) {

@@ -57,6 +57,24 @@ export function startTelemetry(routeOf: () => string | null): void {
   else setTimeout(begin, 3000)
 }
 
+/** What the data layer counted on this page, taken once as the page goes. */
+export type CountedReport = { kind: 'data'; route?: string | null }
+
+let counted: (() => CountedReport | undefined) | undefined
+
+/**
+ * The data layer's counters (`subjects/counters.ts`): the reporter takes
+ * them as the page goes and sends them in a batch of their own.
+ */
+export function countWith(take: () => CountedReport | undefined): void {
+  counted = take
+}
+
+/** For the reporter: the counters, if anything counts. */
+export function takeCounted(): CountedReport | undefined {
+  return counted?.()
+}
+
 /** What an error boundary caught: React does not tell `window` about it. */
 export function reportCaught(error: unknown): void {
   if (prototypeEnabled || typeof window === 'undefined') return

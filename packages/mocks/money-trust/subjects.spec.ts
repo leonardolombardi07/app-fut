@@ -16,6 +16,7 @@ import {
   cupsHead,
   placementOf,
   publicHead,
+  publicResources,
   publicRows,
   subjectKey,
   planOf,
@@ -32,7 +33,11 @@ import {
   type SubjectsAnswer,
 } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
-import { answerQueryBySubject, type TaggedQueryResponse } from '../src/query-subjects'
+import {
+  answerQueryBySubject,
+  contentTagged,
+  type TaggedQueryResponse,
+} from '../src/query-subjects'
 import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { createSeed } from '../src/seed'
 import { visibleRows } from '../src/deletions'
@@ -2313,8 +2318,7 @@ describe('the public channel and the personal one (E1)', () => {
     const game = world.db
       .rows('matches')
       .find(
-        (row) =>
-          row.context.kind === 'competition' && row.context.competitionId === competitionId,
+        (row) => row.context.kind === 'competition' && row.context.competitionId === competitionId,
       )
     if (game === undefined) throw new Error(`No game in ${competitionId}`)
     return { id: game.id, homeTeamId: game.homeTeamId }
@@ -2437,8 +2441,71 @@ describe('the public channel and the personal one (E1)', () => {
     ])
     for (const key of [subjectKey('cup', cup), cupsHead(ids.group)]) {
       const channels = channelsOfSubject(key, { get: world.db.get })
-      expect(channels.some((channel) => channel.kind === 'public'), key).toBe(false)
+      expect(
+        channels.some((channel) => channel.kind === 'public'),
+        key,
+      ).toBe(false)
     }
+  })
+
+  it("answers a championship's page with what a visitor reads there, the same to everyone", async () => {
+    const world = harness({ subjects: true })
+    cupCreated(world, cup)
+    const page = { address: 'copa-publica' }
+    /* Not published: refused as an unknown address is, to members too. */
+    for (const as of ['admin', 'member', 'outsider', null] as const) {
+      expect(world.query('championshipPage', page, as).status).toBe(404)
+      expect(world.query('championshipPage', { address: cup }, as).status).toBe(404)
+    }
+    world.ok('setCompetitionAddress', { competitionId: cup, slug: 'copa-publica' }, 'admin')
+    function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+      return visibleRows(world.db, name)
+    }
+    const expected = {
+      competitionId: cup,
+      rows: Object.fromEntries(
+        publicResources.map((name) => [name, publicRows(visible, 'copa-publica', name)]),
+      ),
+    }
+    const answers = (['admin', 'member', 'outsider', null] as const).map((as) =>
+      world.query('championshipPage', page, as),
+    )
+    for (const answer of answers)
+      expect(answer).toEqual({ status: 200, body: { result: expected } })
+    /* By its id too; its players by name only. */
+    expect(world.query('championshipPage', { address: cup }, null)).toEqual(answers[0])
+    const players = publicRows(visible, 'copa-publica', 'players')
+    expect(players).not.toHaveLength(0)
+    for (const player of players) {
+      expect(Object.keys(player as object).sort()).toEqual(
+        expect.arrayContaining(['ageBand', 'firstName', 'id']),
+      )
+      expect(player).toMatchObject({ ageBand: 'withheld' })
+      expect(player).not.toHaveProperty('personId')
+    }
+    /* Tagged by its content: the same tag to everyone, `304` while it holds, a new one after a goal. */
+    const [first] = answers
+    if (first === undefined) throw new Error('No answer')
+    const tagged = await contentTagged('championshipPage', first, null)
+    expect(tagged).toMatchObject({ status: 200, reads: [publicHead(cup)] })
+    const etag = tagged.etag ?? ''
+    for (const answer of answers) {
+      expect(await contentTagged('championshipPage', answer, etag)).toMatchObject({ status: 304 })
+    }
+    const game = firstGame(world, cup)
+    const at = world.now().toISOString()
+    world.ok('startMatch', { matchId: game.id, at }, 'admin')
+    const moved = await contentTagged(
+      'championshipPage',
+      world.query('championshipPage', page, null),
+      etag,
+    )
+    expect(moved.status).toBe(200)
+    expect(moved.etag).not.toBe(etag)
+    /* Any other query goes untagged as before. */
+    expect(
+      await contentTagged('whoAmI', world.query('whoAmI', {}, 'member'), null),
+    ).not.toHaveProperty('etag')
   })
 
   it('tells someone of their own application on their own channel, and nobody else', () => {

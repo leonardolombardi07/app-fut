@@ -87,6 +87,8 @@ import {
   pollWinner,
   protagonistOf,
   publicRows,
+  competitionAt,
+  type PublicResource,
   queries,
   rosterOf,
   rotationRulesOf,
@@ -881,6 +883,30 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         }
       }),
       nextSeq: events.reduce((highest, event) => Math.max(highest, event.seq + 1), 0),
+    }
+  },
+
+  /*
+   * Exactly what a visitor reads on the page (`publicRows`, rule 3), the same
+   * for every reader: a member's fuller rows stay with their own reads.
+   */
+  championshipPage(ctx, input) {
+    const competition = competitionAt(ctx.rows, input.address)
+    if (!competition) return refuse('notFound', 'No such championship')
+    function rows<Name extends PublicResource>(name: Name): Row<Name>[] {
+      return publicRows(ctx.rows, input.address, name) as Row<Name>[]
+    }
+    return {
+      competitionId: competition.id,
+      rows: {
+        competitions: rows('competitions'),
+        series: rows('series'),
+        matches: rows('matches'),
+        matchEvents: rows('matchEvents'),
+        rulings: rows('rulings'),
+        venues: rows('venues'),
+        players: rows('players'),
+      },
     }
   },
 

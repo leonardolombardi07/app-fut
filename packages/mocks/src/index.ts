@@ -29,6 +29,7 @@ export {
 } from './standing'
 export {
   answerQueryBySubject,
+  contentTagged,
   isTaggedQuery,
   queryReads,
   type TaggedQueryResponse,

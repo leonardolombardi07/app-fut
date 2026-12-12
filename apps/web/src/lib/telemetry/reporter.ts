@@ -1,6 +1,6 @@
 import { buildCommit } from '@/lib/build'
 import { currentClientId, lastRequestId } from '@/lib/data/real-api'
-import type { Caught } from './index'
+import { takeCounted, type Caught, type CountedReport } from './index'
 import type * as Sentry from './sentry'
 
 /*
@@ -53,7 +53,7 @@ const seen = new Map<string, ErrorReport>()
 let reported = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
-function body(reports: (ErrorReport | VitalsReport)[]): string {
+function body(reports: readonly (ErrorReport | VitalsReport | CountedReport)[]): string {
   return JSON.stringify({
     clientId: currentClientId(),
     commit: buildCommit.slice(0, 64),
@@ -63,27 +63,41 @@ function body(reports: (ErrorReport | VitalsReport)[]): string {
   })
 }
 
+function post(payload: string, leaving: boolean): void {
+  const sent =
+    leaving &&
+    typeof navigator.sendBeacon === 'function' &&
+    navigator.sendBeacon(telemetryPath, new Blob([payload], { type: 'application/json' }))
+  if (!sent) {
+    fetch(telemetryPath, {
+      method: 'POST',
+      body: payload,
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      keepalive: true,
+    }).catch(() => undefined)
+  }
+}
+
 /** Leaving: by beacon, which outlives the page. */
 function flush(leaving: boolean): void {
   try {
     clearTimeout(timer)
     timer = undefined
-    while (queue.length > 0) {
-      const payload = body(queue.splice(0, perBatch))
-      const sent =
-        leaving &&
-        typeof navigator.sendBeacon === 'function' &&
-        navigator.sendBeacon(telemetryPath, new Blob([payload], { type: 'application/json' }))
-      if (!sent) {
-        fetch(telemetryPath, {
-          method: 'POST',
-          body: payload,
-          headers: { 'content-type': 'application/json' },
-          credentials: 'same-origin',
-          keepalive: true,
-        }).catch(() => undefined)
-      }
-    }
+    while (queue.length > 0) post(body(queue.splice(0, perBatch)), leaving)
+  } catch {
+    /* Reporting must never become the error. */
+  }
+}
+
+/*
+ * The data layer's counters go alone: an API from before the kind refuses
+ * the whole batch, and errors and vitals must not go down with them.
+ */
+function flushCounted(): void {
+  try {
+    const counted = takeCounted()
+    if (counted !== undefined) post(body([{ ...counted, route: routeOf() }]), true)
   } catch {
     /* Reporting must never become the error. */
   }
@@ -242,6 +256,7 @@ function leaving(): void {
       })
     }
     flush(true)
+    flushCounted()
   } catch {
     /* Reporting must never become the error. */
   }
