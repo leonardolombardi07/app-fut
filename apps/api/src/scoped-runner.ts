@@ -1,0 +1,351 @@
+import { CommandEnvelope, resourceNames, type ResourceName } from '@repo/domain'
+import {
+  Need,
+  NeedsLoop,
+  ScopedCopy,
+  maxScopedPasses,
+  scopedPass,
+  takeAnswers,
+  type Answer,
+  type ApiResponse,
+  type Pass,
+  type Question,
+  type ScopedCommand,
+} from '@repo/mocks'
+import { note } from './context'
+import { newEntityId } from './entity-id'
+import { answer, scopedBase, type Loaded } from './scoped-load'
+import { scopeWatch } from './scope-watch'
+import { database, text, textOrNull, whole, type Queryable } from './sql'
+import {
+  Importing,
+  Outdated,
+  ReplayRefused,
+  openAreas,
+  rowShape,
+  simulatedChecks,
+  type Arrival,
+  type WriteOptions,
+  type Written,
+} from './store'
+import {
+  Again,
+  Behind,
+  EngineSwitched,
+  Overlay,
+  addressScope,
+  changesOf,
+  effectOf,
+  maxAttempts,
+  pgArray,
+  sqlState,
+  storePlan,
+  syncTyped,
+  tableName,
+  takeLocks,
+  type Planned,
+} from './typed-store'
+
+/*
+ * The scoped runner (C22.8 part 2, step 5, slice 1;
+ * docs/design/notes/w25-handlers-move.md section 8): a command runs over the
+ * rows it asks for, read in SQL in its own transaction after its locks,
+ * never over every row. Beside the typed engine's `typedWrite`, whose
+ * contract it keeps (the same locks, versions, plan and store); `execute`
+ * does not use it yet (step 6 runs it as a shadow, step 7 switches).
+ *
+ * The handlers are synchronous, so it asks, then runs again (`scopedPass`):
+ * a pass that needs a row, a command id, an extent, a probe or a fact
+ * throws `Need`; the runner answers it in SQL (`scoped-load.ts`) and runs
+ * the command again from the start with the same clock and the same ids.
+ * The plan asks the same way: every row it writes is read first, so its
+ * version is checked. The guard is strict here, and only here: over part of
+ * the store a read outside the declaration would answer wrong, so it is a
+ * `500` and a `scope.outside` line, never a quiet answer.
+ */
+
+/**
+ * What a caller may give a run beside the arrival: the clock and the ids of
+ * the run it is compared with (the shadow of step 6 and the proofs), so a
+ * plan that creates a row is the same plan; and a hook told every batch of
+ * questions with the answers read for them.
+ */
+export type ScopedGiven = {
+  at?: Date
+  minted?: readonly string[]
+  answered?: (questions: readonly Question[], answers: readonly Answer[]) => void
+}
+
+/** What one run planned, or answered without writing. */
+type Ran =
+  | { kind: 'answered'; response: ApiResponse; repeated: boolean; passes: number }
+  | {
+      kind: 'planned'
+      response: ApiResponse
+      repeated: boolean
+      passes: number
+      planned: Planned
+      effect: ReturnType<typeof effectOf>
+    }
+
+/** A pass's writes on an overlay over what was read, which `changesOf` and `effectOf` read. */
+function overlayOf(pass: Pass, loaded: Loaded, copy: ScopedCopy): Overlay {
+  const overlay = new Overlay(scopedBase(loaded, copy))
+  for (const [resource, puts] of pass.puts) overlay.puts.set(resource, new Map(puts))
+  for (const [key, deletion] of pass.deletions) {
+    const [kind = '', id = ''] = key.split('\u0000')
+    overlay.deletions.set(`${kind}:${id}`, deletion)
+  }
+  for (const commandId of pass.processed) overlay.processed.add(commandId)
+  return overlay
+}
+
+/** Keys the run wrote that it never read: the plan needs their stored versions. */
+function unreadWrites(pass: Pass, loaded: Loaded, copy: ScopedCopy): string[] {
+  const unread = new Set<string>()
+  for (const [resource, puts] of pass.puts) {
+    for (const key of puts.keys()) {
+      if (loaded.get(resource)?.get(key) === undefined && !copy.keysKnown.has(key)) unread.add(key)
+    }
+  }
+  return [...unread]
+}
+
+/** Whether the command id was applied before this run (asked by every run whose body parses). */
+function repeatedIn(copy: ScopedCopy, commandId: string): boolean {
+  return copy.processed.get(commandId) === true
+}
+
+/** Run, answer what it asks, run again; then plan, answering what the plan asks the same way. */
+async function runAndPlan(
+  tx: Queryable,
+  command: ScopedCommand,
+  commandId: string,
+  answered: ScopedGiven['answered'],
+): Promise<Ran> {
+  const copy = new ScopedCopy()
+  const loaded: Loaded = new Map()
+  const minted: string[] = []
+  for (let passes = 1; passes <= maxScopedPasses; passes += 1) {
+    try {
+      const result = scopedPass(command, copy, minted)
+      const repeated = repeatedIn(copy, commandId)
+      if (result.response.status !== 204) {
+        return { kind: 'answered', response: result.response, repeated, passes }
+      }
+      /* The plan reads each written row as stored: ask every one not read yet, at once. */
+      const unread = unreadWrites(result.pass, loaded, copy)
+      if (unread.length > 0) throw new Need([{ kind: 'keys', keys: unread }])
+      const overlay = overlayOf(result.pass, loaded, copy)
+      const plan = changesOf(overlay)
+      const effect = effectOf(plan, overlay, result.minted.length)
+      return {
+        kind: 'planned',
+        response: result.response,
+        repeated,
+        passes,
+        planned: { plan, changed: result.changed, minted: result.minted, at: command.at },
+        effect,
+      }
+    } catch (error) {
+      if (!(error instanceof Need)) throw error
+      const answers = await answer(tx, loaded, error.questions)
+      answered?.(error.questions, answers)
+      takeAnswers(copy, error.questions, answers)
+    }
+  }
+  throw new NeedsLoop(`${command.name} asked more than ${String(maxScopedPasses)} times`)
+}
+
+/** The head, checked as the typed engine checks it, without reading any row. */
+async function checkHead(tx: Queryable): Promise<{ seq: number; epoch: string }> {
+  const [meta] = await tx.query(
+    'SELECT seq, epoch, shape, importing, engine, typed_seq FROM store_meta WHERE id = 1',
+  )
+  if (!meta) throw new Error('The store was not set up')
+  if (text(meta, 'engine') !== 'typed') throw new EngineSwitched('rows')
+  const seq = whole(meta, 'seq')
+  if (whole(meta, 'typed_seq') < seq) throw new Behind()
+  const shape = whole(meta, 'shape')
+  if (shape > rowShape.reads) throw new Outdated(shape)
+  if (textOrNull(meta, 'importing') !== null) throw new Importing()
+  return { seq, epoch: text(meta, 'epoch') }
+}
+
+/**
+ * The first guess of the scopes a command writes: those of the rows its input
+ * names (a person's aside, as `guessScopes` does), and the address lock when
+ * it gives an address. Read before the locks, so only to choose them: what
+ * the command runs on is read after.
+ */
+async function guessScopes(tx: Queryable, input: unknown): Promise<string[]> {
+  const keys = new Set<string>()
+  let address = false
+  function walk(value: unknown): void {
+    if (typeof value === 'string') keys.add(value)
+    else if (Array.isArray(value)) for (const inner of value) walk(inner)
+    else if (typeof value === 'object' && value !== null) {
+      if ('slug' in value) address = true
+      for (const inner of Object.values(value)) walk(inner)
+    }
+  }
+  walk(input)
+  const found = new Set<string>(address ? [addressScope] : [])
+  if (keys.size > 0) {
+    const parts = resourceNames.map(
+      (resource: ResourceName) =>
+        `SELECT scope FROM ${tableName(resource)} WHERE key = ANY($1::text[])`,
+    )
+    for (const record of await tx.query(parts.join('\nUNION\n'), [pgArray([...keys])])) {
+      const scope = text(record, 'scope')
+      if (!scope.startsWith('p:')) found.add(scope)
+    }
+  }
+  return [...found].sort()
+}
+
+function parsedBody(arrival: Arrival): unknown {
+  if (arrival.body === '') return null
+  try {
+    return JSON.parse(arrival.body) as unknown
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Run a command through the scoped runner and store what it changed, as
+ * `typedWrite` does for an arrival: the same answer, rows, change feed,
+ * subjects and log line. Upgrades and the operator's changes stay on
+ * `typedWrite`, which holds everything for them.
+ */
+export async function scopedWrite(
+  origin: string | null,
+  options: WriteOptions & { arrival: Arrival },
+  given: ScopedGiven = {},
+): Promise<Written & { passes: number }> {
+  const { arrival, replay, dryRun } = options
+  const body = parsedBody(arrival)
+  const envelope = CommandEnvelope.safeParse(body)
+  /* A replay holds everything, as in the typed engine: it is rare and touches anything. */
+  let exclusive = replay !== undefined
+  let held: string[] | undefined
+  const reasons: string[] = []
+  let waited = { global: 0, scopes: 0, head: 0 }
+  for (let attempt = 1; ; attempt += 1) {
+    if (attempt >= 3) exclusive = true
+    const written: Omit<Written, 'response'> = {
+      seq: 0,
+      rows: 0,
+      skipped: false,
+      made: 0,
+      repeated: false,
+      effect: undefined,
+      head: 0,
+      wrote: [],
+      signals: [],
+    }
+    let passes = 0
+    try {
+      const response = await database().transaction(async (tx) => {
+        held ??= await guessScopes(tx, envelope.success ? envelope.data.input : null)
+        const locks = await takeLocks(tx, exclusive, held)
+        waited = {
+          ...waited,
+          global: waited.global + locks.global,
+          scopes: waited.scopes + locks.scopes,
+        }
+        const head = await checkHead(tx)
+        written.head = head.seq
+        if (head.epoch === replay?.lostEpoch) {
+          throw new ReplayRefused(
+            'sameEpoch',
+            'This store still has the epoch of the store the commands were read from: change the epoch first (backend.mjs epoch), straight after the restore',
+          )
+        }
+        const command: ScopedCommand = {
+          name: arrival.name,
+          body,
+          actorId: arrival.actor,
+          at: replay?.at ?? given.at ?? new Date(),
+          ...(replay === undefined
+            ? given.minted === undefined
+              ? {}
+              : { minted: given.minted }
+            : { minted: replay.minted }),
+          mint: newEntityId,
+          simulatedChecks: simulatedChecks(),
+          open: openAreas(),
+          ...(scopeWatch.outside === undefined ? {} : { outside: scopeWatch.outside }),
+        }
+        const ran = await runAndPlan(
+          tx,
+          command,
+          envelope.success ? envelope.data.commandId : arrival.commandId,
+          given.answered,
+        )
+        passes = ran.passes
+        written.repeated = ran.repeated
+        if (ran.kind === 'answered') return ran.response
+        const { planned } = ran
+        written.made = planned.minted.length
+        written.effect = ran.effect
+        if (
+          replay !== undefined &&
+          !ran.repeated &&
+          planned.minted.length !== replay.minted.length
+        ) {
+          throw new ReplayRefused(
+            'idMismatch',
+            `The command asked for ${String(planned.minted.length)} ids and the log has ${String(replay.minted.length)}: the rules changed since it was applied`,
+          )
+        }
+        if (!exclusive) {
+          const scopes = held ?? []
+          const outside = planned.plan.scopes.filter((scope) => !scopes.includes(scope))
+          if (outside.length > 0) throw new Again('scope', outside)
+        }
+        if (dryRun) return ran.response
+        await storePlan(tx, origin, options, planned, written, (ms) => {
+          waited = { ...waited, head: waited.head + ms }
+        })
+        return ran.response
+      })
+      note({
+        engine: 'scoped',
+        scopes: exclusive ? ['*'] : (held ?? []),
+        lockWaitGlobalMs: Math.round(waited.global),
+        lockWaitScopesMs: Math.round(waited.scopes),
+        headWaitMs: Math.round(waited.head),
+        attempts: attempt,
+        passes,
+        ...(reasons.length > 0 ? { retried: reasons.join(',') } : {}),
+        ...(written.rows > 0 ? { changeSeq: written.seq, rowsChanged: written.rows } : {}),
+      })
+      return { response, ...written, passes }
+    } catch (error) {
+      if (attempt >= maxAttempts) throw error
+      if (error instanceof Again) {
+        reasons.push(error.reason)
+        if (error.reason === 'behind') await syncTyped()
+        held = [...new Set([...(held ?? []), ...error.scopes])].sort()
+        continue
+      }
+      if (error instanceof Behind) {
+        reasons.push('behind')
+        await syncTyped()
+        continue
+      }
+      const state = sqlState(error)
+      if (state === '40P01' || state === '40001') {
+        reasons.push('deadlock')
+        continue
+      }
+      if (state === '23505') {
+        reasons.push('unique')
+        continue
+      }
+      throw error
+    }
+  }
+}

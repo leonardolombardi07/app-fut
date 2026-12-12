@@ -6467,9 +6467,9 @@ function watched(name: CommandName, ctx: Context, data: unknown): Context {
   const ask = scopeOf(name, data as never)
   const guarded = guardStore(ctx.db, name, ask, data, selves, ctx.guard)
   /* The probes read the store unwatched, and what they return is read by key. */
-  const probes = admittedProbes(memoryProbes(ctx.db), guarded.admit)
+  const probes = admittedProbes(ctx.probes ?? memoryProbes(ctx.db), guarded.admit)
   /* A fact is an answer, never rows: nothing is admitted, the ask is told. */
-  const facts = declaredFacts(memoryFacts(ctx.db), guarded.asked)
+  const facts = declaredFacts(ctx.facts ?? memoryFacts(ctx.db), guarded.asked)
   return { ...ctx, db: guarded.store, probes, facts }
 }
 
@@ -6666,6 +6666,13 @@ export function createMockBackend(options: {
    * (`@repo/rules` `guardStore`, C22.8). Absent: not watched.
    */
   scopeGuard?: ScopeGuardOptions
+  /**
+   * The answers to the questions about the whole store, given by a runner
+   * that holds only part of it (the scoped runner, C22.8 step 5): with them,
+   * nothing is answered from `db`, which would answer wrong over a part.
+   * Absent: answered from `db` (`memoryProbes`, `memoryFacts`).
+   */
+  ports?: { probes: Probes; facts: Facts }
 }): MockBackend {
   const recorder =
     options.subjectLog === undefined ? undefined : recordingDb(options.db, options.subjectLog)
@@ -7009,6 +7016,7 @@ export function createMockBackend(options: {
             simulatedChecks,
             open,
             ...(options.scopeGuard === undefined ? {} : { guard: options.scopeGuard }),
+            ...options.ports,
           },
           input.data,
         )

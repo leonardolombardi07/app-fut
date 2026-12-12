@@ -68,7 +68,7 @@ export type ProbedResource =
 export type Admit = (
   resource: ProbedResource,
   rows: readonly { id: string }[],
-  use: 'read' | 'write',
+  use: 'read' | 'write' | 'whole',
 ) => void
 
 /** The probes, every answer admitted to the guard as read by key. */
@@ -95,7 +95,7 @@ export function admittedProbes(probes: Probes, admit: Admit): Probes {
     },
     seriesCups(seriesId) {
       const rows = probes.seriesCups(seriesId)
-      admit('competitions', rows, 'read')
+      admit('competitions', rows, 'whole')
       return rows
     },
     venueReach(actor) {
