@@ -188,18 +188,20 @@ It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setu
 
 ## How a release runs
 
-`.github/workflows/release.yml` runs when the owner starts it on `main` ("Run workflow"; from the release that carries that trigger, 2026-12-11; that release itself runs on its push), one at a time and never cancelled (`docs/operations.md`, "Deploying"):
+`.github/workflows/release.yml` runs when the owner starts it on `main` ("Run workflow"), one at a time and never cancelled (`docs/operations.md`, "Deploying"). Releases 1 to 15 carry the workflow that a push starts. From release 16 (`59f29c84`), the first cut whose workflow has only the "Run workflow" trigger, a push releases nothing, the push of release 16 included: GitHub runs the workflow file of the commit pushed. So release 16 and every one after it is pushed, then started by hand.
 
 1. It refuses to start if any of its secrets is missing.
 2. It lints, builds, type-checks and runs the money and trust suite.
 3. It asks the live API which commit production runs, then runs `pnpm db:check` against it: the migration chain, and the row-shape guard above.
-4. For migrations production lacks, it runs Squawk and a rehearsal on a one-day copy of production (`rehearsal/main-<run>`, deleted afterwards).
-5. If the release carries a migration or changes `upgrades.ts`, it makes a Neon branch `pre-release/<commit>` and keeps it for 7 days. That branch is the way back.
+4. For migrations production lacks, it runs Squawk. For a release with a migration or a changed `upgrades.ts`, it rehearses the release on a one-day copy of production (`rehearsal/main-<run>`, deleted afterwards): the migrations, this commit's API on the copy, its row upgrades and health, and the invariants (ledger, centavos, members, no dangling Player) before and after.
+5. If the release carries a migration or changes `upgrades.ts`, it makes a Neon branch `pre-release/<commit>` and keeps it for 7 days. That branch is the way back. Only one is kept (earlier ones are deleted), and a rerun of the same commit keeps its own.
 6. It **migrates production before the deploy**.
 7. It deploys the API without its public address, then **runs the row upgrades through the new API** (`migrate.mjs upgrade`). A throwing upgrade writes nothing and stops the release, with nothing promoted.
 8. It checks the new API's health (`current`, this commit, nothing pending), then promotes the API.
 9. It builds the web app, checks that the build holds nothing of the prototype, sends source maps to Sentry, deploys and checks the home page, then promotes the web app.
-10. If anything fails after a promotion, it rolls back the web app first and then the API. The database stays migrated.
+10. If anything fails after a promotion, it rolls back the web app first and then the API, to the deployments it noted before migrating. The database stays migrated.
+
+A release production cannot take in one step goes as **two hops** with a `via` commit (`docs/operations.md`, "Two hops in one release"): production to `via` with its upgrades, then this commit, in one run, the store closed meanwhile (`release-window.mjs`: no account changes its player, production's build is refused on every store write, so it answers with errors and loses nothing; the owner accepted the errors on 2026-12-12). It never rolls back by itself. Before it, the candidate can be tried by hand on a copy of production (`copy.yml`, "A copy of production to try").
 
 A push runs the workflow file of the commit pushed. Release 1 still carries the workflow from before C23.2, which checks less (no fail-closed start, no page check). From release 2 on, the workflow is the strict one described above, and release 2 is its first real run (its section names the steps to watch).
 
@@ -248,7 +250,7 @@ The per-release queries read the typed tables (`players`, `memberships`, `groups
 
 ### Rolling back (`docs/operations.md`, "Rolling back")
 
-- **The web app misbehaves:** Instant Rollback in the web project (`vercel rollback`). The API of this release serves the web app before it.
+- **The web app misbehaves:** promote the web project's deployment before (`vercel promote <deployment>`, always naming the deployment). The API of this release serves the web app before it.
 - **The API misbehaves:** roll back the web app first, then the API. Never the API alone while this release's web app is promoted.
 - **A migration failed:** nothing to do. It left nothing, and the release stopped before deploying. Fix it in a new commit.
 - **A migration or row upgrade was wrong:** a fix forward, or a restore from `pre-release/<commit>` (kept 7 days) or from the export (`docs/operations.md`, "Restoring").
