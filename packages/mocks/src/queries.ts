@@ -1,4 +1,9 @@
 import {
+  aboutNamesOf,
+  aboutKey,
+  type AboutNames,
+  type Review,
+  type ReviewAbout,
   chargedPeriods,
   calendarDay,
   ledgerEntriesIn,
@@ -358,6 +363,33 @@ function reviewedIn(ctx: Context, groupId: GroupId, playerId: string): Player {
     return refuse('notFound', 'No such player in this group')
   }
   return player
+}
+
+/** What names each day or game these reviews are about, once each. */
+function reviewAboutNames(
+  ctx: Context,
+  groupId: GroupId,
+  reviews: readonly Pick<Review, 'about'>[],
+): { about: ReviewAbout; names: AboutNames }[] {
+  const sessions = ctx.rows('sessions').filter((row) => row.groupId === groupId)
+  const sessionIds = new Set<string>(sessions.map((row) => row.id))
+  const competitionIds = new Set<string>(
+    ctx.rows('competitions').flatMap((row) => (row.groupId === groupId ? [row.id] : [])),
+  )
+  const matches = ctx
+    .rows('matches')
+    .filter((row) =>
+      row.context.kind === 'session'
+        ? sessionIds.has(row.context.sessionId)
+        : competitionIds.has(row.context.competitionId),
+    )
+  const seen = new Set<string>()
+  return reviews.flatMap(({ about }) => {
+    if (about === undefined || seen.has(aboutKey(about))) return []
+    seen.add(aboutKey(about))
+    const names = aboutNamesOf(about, { sessions, matches })
+    return names === undefined ? [] : [{ about, names }]
+  })
 }
 
 function myGroupIds(ctx: Context): Set<GroupId> {
@@ -1113,6 +1145,45 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  comingGames(ctx) {
+    const groups = myGroupIds(ctx)
+    const mine = ctx.mine()
+    /* The side each of the asker's Players is on, in each running championship of their groups. */
+    const sides = new Map<string, { groupId: GroupId; teamIds: Set<string> }>()
+    for (const competition of ctx.rows('competitions')) {
+      if (competition.status !== 'running') continue
+      if (competition.groupId === undefined || !groups.has(competition.groupId)) continue
+      const teamIds = new Set(
+        competition.teams
+          .filter((team) => teamRoster(team).some((playerId) => mine.has(playerId)))
+          .map((team) => team.id),
+      )
+      if (teamIds.size > 0) sides.set(competition.id, { groupId: competition.groupId, teamIds })
+    }
+    const games = ctx.rows('matches').flatMap((match) => {
+      if (match.context.kind !== 'competition') return []
+      const side = sides.get(match.context.competitionId)
+      if (side === undefined) return []
+      if (match.status !== 'scheduled' || match.scheduledAt === undefined) return []
+      if (!side.teamIds.has(match.homeTeamId) && !side.teamIds.has(match.awayTeamId)) return []
+      return [
+        {
+          matchId: match.id,
+          competitionId: match.context.competitionId,
+          groupId: side.groupId,
+          scheduledAt: match.scheduledAt,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        },
+      ]
+    })
+    return {
+      games: games.sort(
+        (a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.matchId.localeCompare(b.matchId),
+      ),
+    }
+  },
+
   myGroups(ctx) {
     signedIn(ctx)
     const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
@@ -1246,10 +1317,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   playerReviews(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     const player = reviewedIn(ctx, group.id, input.playerId)
+    const reviews = ctx
+      .rows('reviews')
+      .filter((row) => row.groupId === group.id && row.playerId === player.id)
     const view = playerReviewsOf({
-      reviews: ctx
-        .rows('reviews')
-        .filter((row) => row.groupId === group.id && row.playerId === player.id),
+      reviews,
       viewer: { standing, isSelf: (id) => names(ctx, id) },
       player,
       at: ctx.now,
@@ -1274,6 +1346,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       attributesHeld: view.attributesHeld,
       trend: view.trend,
       mine: view.mine,
+      abouts: reviewAboutNames(ctx, group.id, view.access === 'everything' ? reviews : view.mine),
     }
   },
 
@@ -1325,7 +1398,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       groupId: group.id,
       playerId: player.id,
       ...(options.refusal === null ? {} : { refusal: options.refusal }),
-      options: options.options.map((about) => (about === undefined ? {} : { about })),
+      options: options.options.map((about) => {
+        if (about === undefined) return {}
+        const names = aboutNamesOf(about, { sessions, matches })
+        return names === undefined ? { about } : { about, names }
+      }),
     }
   },
 

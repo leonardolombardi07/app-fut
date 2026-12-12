@@ -45,7 +45,10 @@ export type Bond = {
   vouched: boolean
   /** Matches on the same side. */
   teammateMatches: number
-  /** Sessions both turned up to: the only evidence in groups that record nothing. */
+  /**
+   * Finished sessions both were at (answered and not absent, or played): the
+   * only evidence in groups that record nothing.
+   */
   sessionsTogether: number
 }
 
@@ -130,20 +133,33 @@ export function pairBondsOf(input: BondsInput): Map<string, PairBond> {
   for (const vouch of input.vouches) {
     edit(vouch.playerId, vouch.voucherId, (bond) => (bond.vouched = true))
   }
+  /*
+   * Who was at a finished day, once each: whoever said they were coming and
+   * was not marked absent, and whoever played one of its finished games,
+   * answered or not. The same rule a review's "played together" checks.
+   */
+  const turnedUp = new Map<SessionId, Set<PlayerId>>()
+  function there(sessionId: SessionId, playerId: PlayerId): void {
+    if (!input.finishedSessionIds.has(sessionId)) return
+    const ids = turnedUp.get(sessionId)
+    if (ids) ids.add(playerId)
+    else turnedUp.set(sessionId, new Set([playerId]))
+  }
   for (const match of input.matches) {
     if (match.status !== 'finished') continue
     const played = participantsOf(match, input.eventsByMatch.get(match.id) ?? [])
     everyPair(played.home, (bond) => (bond.teammateMatches += 1))
     everyPair(played.away, (bond) => (bond.teammateMatches += 1))
+    if (match.context.kind !== 'session') continue
+    for (const playerId of [...played.home, ...played.away])
+      there(match.context.sessionId, playerId)
   }
-  const turnedUp = new Map<SessionId, PlayerId[]>()
   for (const { sessionId, playerId, answer, present } of input.attendances) {
-    if (answer !== 'in' || present === false || !input.finishedSessionIds.has(sessionId)) continue
-    const list = turnedUp.get(sessionId)
-    if (list) list.push(playerId)
-    else turnedUp.set(sessionId, [playerId])
+    if (answer === 'in' && present !== false) there(sessionId, playerId)
   }
-  for (const ids of turnedUp.values()) everyPair(ids, (bond) => (bond.sessionsTogether += 1))
+  for (const ids of turnedUp.values()) {
+    everyPair([...ids], (bond) => (bond.sessionsTogether += 1))
+  }
   return bonds
 }
 

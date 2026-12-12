@@ -411,7 +411,6 @@ function PlayerReview({
   const format = useFormat()
   const viewer = useViewer()
   const mine = useMyReviews(groupId, viewer.playerId)
-  const label = useAboutLabel(groupId)
   const [chosen, setChosen] = useState<ReviewAbout | undefined>(prefill)
   /*
    * Only what the API would accept, in the order it offers them; what is in
@@ -426,6 +425,7 @@ function PlayerReview({
     ...(anchor === undefined ? {} : { anchor }),
   })
   const options = useMemo(() => answer?.options.map((option) => option.about) ?? [], [answer])
+  const label = useAboutLabel(groupId, answer?.options)
   /* What was chosen, if the API still takes it; else the first thing it does. */
   const about = options.some((option) => sameAbout(option, chosen)) ? chosen : options[0]
   const [draft, setDraft] = useState<Draft>(emptyDraft)

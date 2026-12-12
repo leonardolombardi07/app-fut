@@ -28,6 +28,7 @@ import {
   type ResourceName,
   type Row,
 } from '@repo/domain'
+import { readsHeader, readsOf } from '@repo/domain/wire'
 import { z } from 'zod'
 
 /** A request the API refused, or a response that broke the contract. */
@@ -370,7 +371,26 @@ export type QueryClient = {
   ) => Promise<CommandPreview>
   /** A named query, answered as the actor may see it. */
   query: <Name extends QueryName>(name: Name, input: QueryInput<Name>) => Promise<QueryResult<Name>>
+  /**
+   * The same, for a device that keeps answers: it sends the `ETag` it holds
+   * and is told `held` when that answer is still current, and each answer
+   * says what it was read from (`readsHeader`), so the device knows when to
+   * ask again (docs/design/data-loading.md section 17).
+   */
+  queryTagged: <Name extends QueryName>(
+    name: Name,
+    input: QueryInput<Name>,
+    holds?: string,
+  ) => Promise<TaggedAnswer<QueryResult<Name>>>
 }
+
+/** What a tagged answer was read from: its subjects, anything (`*`), or unknown (untagged). */
+export type AnswerReads = readonly string[] | 'everything' | undefined
+
+/** A named answer and its tag, or "the answer you hold is current". */
+export type TaggedAnswer<Result> =
+  | { kind: 'answer'; result: Result; etag: string | undefined; reads: AnswerReads }
+  | { kind: 'held'; etag: string; reads: AnswerReads }
 
 export function createQueryClient(options: ApiClientOptions): QueryClient {
   const send = sender(options)
@@ -397,21 +417,42 @@ export function createQueryClient(options: ApiClientOptions): QueryClient {
     },
 
     async query(name, input) {
-      const actor = options.actor()
-      const response = await send(apiPaths.query(name), {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(actor === undefined ? {} : { [actorHeader]: actor }),
-        },
-        body: JSON.stringify({ input }),
-      })
-      if (!response.ok) throw await failure(response)
-      const body = z.object({ result: queryOutput(name) }).safeParse(await response.json())
-      if (!body.success) {
-        throw new ApiRequestError('contract', `The answer to ${name} does not match the contract`)
+      const answered = await queryTagged(name, input)
+      /* Nothing was held, so nothing can be told current. */
+      if (answered.kind === 'held') {
+        throw new ApiRequestError('contract', `The answer to ${name} came without a body`)
       }
-      return body.data.result
+      return answered.result
     },
+
+    queryTagged,
+  }
+
+  async function queryTagged<Name extends QueryName>(
+    name: Name,
+    input: QueryInput<Name>,
+    holds?: string,
+  ): Promise<TaggedAnswer<QueryResult<Name>>> {
+    const actor = options.actor()
+    const response = await send(apiPaths.query(name), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        ...(holds === undefined ? {} : { 'if-none-match': holds }),
+      },
+      body: JSON.stringify({ input }),
+    })
+    const etag = response.headers.get('etag') ?? undefined
+    const reads = readsOf(response.headers.get(readsHeader))
+    if (response.status === 304 && holds !== undefined) {
+      return { kind: 'held', etag: etag ?? holds, reads }
+    }
+    if (!response.ok) throw await failure(response)
+    const body = z.object({ result: queryOutput(name) }).safeParse(await response.json())
+    if (!body.success) {
+      throw new ApiRequestError('contract', `The answer to ${name} does not match the contract`)
+    }
+    return { kind: 'answer', result: body.data.result, etag, reads }
   }
 }

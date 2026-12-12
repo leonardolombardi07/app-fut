@@ -37,7 +37,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { Section } from '../screen'
 import { ScoreChip } from '../skill/score-chip'
 import { HistoryChart, swatches, type Series } from '../skill/attribute-history/history-chart'
-import { useAboutLabel } from './about-label'
+import { useAboutLabel, type KnownAbouts } from './about-label'
 import { reviewSheet } from './lazy-review-sheet'
 
 /* What the viewer may read: architecture.md 26 "Who reads what". */
@@ -55,14 +55,16 @@ export function ReviewsTab({ player, groupId }: { player: Player; groupId: Group
     <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2 @4xl:gap-10">
       <div className="flex min-w-0 flex-col gap-4">
         <SummaryCard view={view} />
-        <MineCard player={player} groupId={groupId} mine={mine} />
+        <MineCard player={player} groupId={groupId} mine={mine} abouts={view?.abouts} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {reads && view !== undefined ? <TrendSection trend={view.trend} mine={mine} /> : null}
         {reads && view !== undefined ? (
           <AttributesSection player={player} view={view} membership={membership} />
         ) : null}
-        {access === 'everything' ? <WhoSection playerId={player.id} groupId={groupId} /> : null}
+        {access === 'everything' ? (
+          <WhoSection playerId={player.id} groupId={groupId} abouts={view?.abouts} />
+        ) : null}
       </div>
     </div>
   )
@@ -156,10 +158,13 @@ function MineCard({
   player,
   groupId,
   mine,
+  abouts,
 }: {
   player: Player
   groupId: GroupId
   mine: readonly Review[]
+  /** What names the days and games of these reviews, as served. */
+  abouts: KnownAbouts | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -168,7 +173,7 @@ function MineCard({
   const [open, setOpen] = useState(false)
   const [withdrawing, setWithdrawing] = useState<Review>()
   const counts = currentReviews(mine)[0]
-  const aboutLabel = useAboutLabel(groupId)
+  const aboutLabel = useAboutLabel(groupId, abouts)
   /* No answer: the group refused the viewer, who has nothing of their own here either. */
   if (options === undefined || options.refusal === 'self') return null
   const refusal = options.refusal ?? null
@@ -499,12 +504,20 @@ function AttributesSection({
 }
 
 /** The organizers' own read: every review of the player, from the history pages. */
-function WhoSection({ playerId, groupId }: { playerId: Player['id']; groupId: GroupId }) {
+function WhoSection({
+  playerId,
+  groupId,
+  abouts,
+}: {
+  playerId: Player['id']
+  groupId: GroupId
+  abouts: KnownAbouts | undefined
+}) {
   const intl = useIntl()
   const format = useFormat()
   const players = usePlayers()
   const { summary } = usePlayerReviewRows(groupId, playerId)
-  const aboutLabel = useAboutLabel(groupId)
+  const aboutLabel = useAboutLabel(groupId, abouts)
   const rows = [...summary.current].sort((a, b) => b.at.localeCompare(a.at))
   return (
     <Section
