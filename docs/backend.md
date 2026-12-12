@@ -571,6 +571,10 @@ and 14), built and answering, used by no screen yet.
   the next write and every read meanwhile raise the floor (`subjects_floor`) to the head: a
   device holding less reads its subjects whole. Bulk rewrites of the typed tables (the sync, the
   move) raise it too. A version is never reported below the floor.
+- **Each stored scope's head** (`scope_heads`, C22.8 part 2 step 4): the last write that changed
+  a row of the scope (`g:`, `k:`, `s:`, `p:`, `v:`, `c:`), written in the same statement, with
+  `scopes_seq` and `scopes_floor` in `store_meta` kept as the subjects' pair is. Nothing reads it
+  yet: the scoped runner will, to know that a group it holds has not moved.
 - **The day's and the championship's rows that know only their parent** (a match event, a media
   note) are read through it, so whatever build wrote them is found; no column was added for
   subjects, and the migration has no backfill.

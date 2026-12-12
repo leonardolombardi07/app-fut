@@ -1,0 +1,154 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "329440c1-d64d-4380-81b4-c90888ba6a8c",
+  "prevIds": [
+    "fb636a3f-b9da-464b-99a6-c87db9eb9211"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "scope_heads"
+      ],
+      "writes": [
+        "s|tbl|public.scope_heads",
+        "n|tbl|public.scope_heads",
+        "e|tbl|public.scope_heads",
+        "n|rel|public.scope_heads",
+        "n|type|public.scope_heads",
+        "n|rel|public.scope_heads_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "store_meta",
+        "scopes_floor"
+      ],
+      "writes": [
+        "s|col|public.store_meta.scopes_floor",
+        "n|col|public.store_meta.scopes_floor",
+        "e|col|public.store_meta.scopes_floor"
+      ],
+      "reads": [
+        "n|tbl|public.store_meta",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "store_meta",
+        "scopes_seq"
+      ],
+      "writes": [
+        "s|col|public.store_meta.scopes_seq",
+        "n|col|public.store_meta.scopes_seq",
+        "e|col|public.store_meta.scopes_seq"
+      ],
+      "reads": [
+        "n|tbl|public.store_meta",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "scope_heads",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "store_meta",
+        "name": "scopes_floor",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "store_meta",
+        "name": "scopes_seq",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "scope_heads",
+        "name": "scope",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "scope_heads",
+        "name": "seq",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "scope_heads",
+        "name": "scope_heads_pkey",
+        "columns": [
+          "scope"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -323,3 +323,50 @@ The owner's decisions of 2026-12-12: 13 (option B: a package of the API's rules,
 - **Proof**: the money and trust suite passes unedited (182 of 182). Its strict pass, by hand, now passes whole (it failed three [k] tests before), and its observing pass logs nothing.
 - **Not done here**: the prototype keeps observing rather than throwing. The suite does not drive venues, bookings, most of the match day or media, so a strict prototype could break `pnpm dev` for every other branch on a declaration nothing has checked. It goes strict after a pass of `/dev` with the console watched.
 
+### Step 4: `scope_heads`
+
+- **The table** `scope_heads (scope text primary key, seq bigint)`: each stored scope's head, the sequence number of the last write that changed a row of it. It is written in the one statement that already writes the change row, `subject_heads` and the subject log (`recordChanges`), so a write costs no extra round trip.
+- **Two `store_meta` columns, not one**: `scopes_seq` (the last write the heads hold) and `scopes_floor` (the highest write they missed), as `subjects_seq` and `subjects_floor` do. A write that finds `scopes_seq` behind the head (the previous build during a release, the rows engine, a sync, an import) raises the floor to it; the move and the sync set it to the head. A copy of a scope read at or after the floor, whose head has not moved past it, is unchanged; anything else is read again. One column could only say "behind", not since when.
+- **No backfill**: a scope with no row reads as "not held"; the first write after the release keeps the heads from there.
+- **Shipped like stage B's tables**: the migration and the code that writes it go in one release, the migration first (`release.yml` migrates before it deploys), so a build that writes `scopes_seq` never meets a database without it. Previews and `pnpm local` migrate before they start. The release plan has its row.
+- **Proven on PGlite only** (a folder made for it and deleted): after the seed, every scope a typed table holds has a head, and each head equals that scope's newest write in `store_changes`; a write to one group moves only `g:<group>`; after a write that kept no heads, the next write raises `scopes_floor` (and `subjects_floor`) to it and `scopes_seq` is the head again.
+- Nothing reads it yet: the scoped runner (step 5) does.
+
+### Decision 17: the probes measured
+
+Each probe and fact as the scoped runner will ask it, on PGlite, the seed loaded ten and a hundred times with every id, address and code its own (the seed is the size of production's export: 274 answers, 81 Players, 24 days). Median of five, after one warm-up, in milliseconds; "seq" a scan of the table, "idx" an index.
+
+| Probe | 10x | 10x, indexed | 100x | 100x, indexed |
+|---|---|---|---|---|
+| a addressUsers sessions | 0.67 seq | 1.2 seq | 6.56 seq | 1.1 idx |
+| a addressUsers competitions | 0.85 seq | 0.82 seq | 4.84 seq | 2.09 idx |
+| c membership held on its Player | 0.64 seq | 0.44 idx | 6.87 seq | 0.97 idx |
+| b codeHolders players | 0.23 idx | 0.46 idx | 0.69 idx | 0.79 idx |
+| b codeHolders people | 0.19 idx | 0.47 idx | 0.62 idx | 0.57 idx |
+| e venueInUse sessions | 0.64 seq | 0.97 seq | 9.28 seq | 8.64 seq |
+| e venueInUse competitions | 0.58 seq | 0.81 seq | 7.09 seq | 5.19 seq |
+| e venueInUse matches | 0.45 seq | 0.37 idx | 8.26 seq | 0.7 idx |
+| e venueInUse groups | 0.31 seq | 0.46 seq | 2.25 seq | 1.26 seq |
+| e venueInUse bookings | 0.44 seq | 0.36 idx | 1.41 seq | 0.69 idx |
+| e courtInUse sessions | 1.24 seq | 0.98 seq | 11.32 seq | 9.96 seq |
+| e courtInUse matches | 0.6 seq | 0.87 seq | 11.59 seq | 8.65 seq |
+| e courtInUse competitions | 0.81 seq | 1.54 seq | 6.55 seq | 5.64 seq |
+| e courtInUse groups | 0.51 seq | 0.46 seq | 2.43 seq | 2.11 seq |
+| e courtInUse bookings | 0.45 seq | 0.42 seq | 1.84 seq | 1.95 seq |
+| g bookingsFor session | 0.23 seq | 0.33 idx | 2.04 seq | 0.37 idx |
+| g bookingsFor group | 0.17 idx | 0.8 idx | 0.55 idx | 0.4 idx |
+| h networkOf attendances | 0.31 idx | 0.65 idx | 8.36 seq | 0.55 idx |
+| h networkOf vouches | 0.21 seq | 0.43 seq | 0.84 seq | 0.64 idx |
+| n seriesCups | 0.56 seq | 0.68 idx | 3.29 seq | 0.49 idx |
+| f venueReach clubs | 0.19 seq | 0.55 seq | 0.78 seq | 0.44 seq |
+| fact attendees | 0.53 idx | 1.45 idx | 1.48 idx | 1.02 idx |
+| fact trustProfile ledger | 0.23 idx | 0.51 idx | 0.61 idx | 0.36 idx |
+| fact trustProfile events | 0.83 idx | 1.37 idx | 7.25 idx | 5.13 idx |
+
+- **At ten times, nothing asks for an index**: every probe answers in 1.5 ms or less, scan or not.
+- **At a hundred times**, the scans that read every group grow with the platform, not the group. Seven indexes, all used by the planner there, cut those of frequent commands by 3 to 15 times; they are `20261212102128_probe_indexes` (concurrent, its own file):
+  - `sessions_by_lower_id`, `competitions_by_lower_id`, `sessions_by_former_address`, `competitions_by_former_address`: an address is free ([a]: `createSession`, `setSessionAddress`, `createCompetition`, `setCompetitionAddress`). The address itself already has `sessions_slug` and `competitions_slug`: addresses are lowercase by their schema.
+  - `players_by_membership`: a membership held on its Player ([c], `refuseTakenIds` and every membership command since P2).
+  - `attendances_by_player`: an outsider's network card ([h], `applyToCall`).
+  - `bookings_by_session`: the courts a day gives back ([g], `cancelSession`, `deleteSession`).
+- **Left scanning**, rare and under 12 ms at a hundred times: whether a venue or a court is in use ([e], `deleteVenue`, `removeCourt`: the answer is spread over JSON arrays of places and slots, and an index helped only the matches' part), a league's championships ([n], `startSeason`), the clubs one manages ([f]), the vouches for one person (0.8 ms). Measure again when the platform passes fifty times today.

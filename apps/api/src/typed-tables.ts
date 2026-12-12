@@ -159,6 +159,9 @@ export const removedTable = 'removed_memberships'
 /** Each subject's version: the sequence number of the last write that moved it. */
 export const subjectHeadsTable = 'subject_heads'
 
+/** Each stored scope's head: the sequence number of the last write that changed a row of it. */
+export const scopeHeadsTable = 'scope_heads'
+
 /** What each write did to each subject, for "since" (pruned after 30 days). */
 export const subjectChangesTable = 'subject_changes'
 
