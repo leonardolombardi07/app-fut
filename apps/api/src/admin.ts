@@ -387,8 +387,7 @@ async function answer(request: Request): Promise<Response> {
     const player = Player.parse({
       id: newEntityId(),
       ...input.data,
-      /* Nobody's until its claim link is opened by someone signed in. */
-      account: { kind: 'guest' },
+      /* Nobody's until its claim link is opened by someone signed in: no Person behind it. */
       ageBand: 'adult',
     })
     await operate((db) => {

@@ -16,7 +16,6 @@ import { Player } from './player'
  */
 export const Person = Player.omit({
   id: true,
-  account: true,
   groupId: true,
   personId: true,
   linkedAt: true,

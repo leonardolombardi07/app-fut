@@ -44,7 +44,6 @@ import {
   KeeperView,
   GroupTimeZone,
   MemberRole,
-  Membership,
   UsualSlot,
   UsualSlots,
 } from './group'
@@ -236,7 +235,6 @@ export const resources = {
   bookings: Booking,
   venueMedia: VenueMedia,
   groups: Group,
-  memberships: Membership,
   attributeChanges: AttributeChange,
   invites: Invite,
   sessions: Session,
@@ -279,22 +277,6 @@ export const resources = {
 export type ResourceName = keyof typeof resources
 export const resourceNames = Object.keys(resources) as ResourceName[]
 
-/**
- * Stored but no longer served (Person and Player P3b, docs/design/person-player.md
- * section 6.3): the membership rows P1 wrote, read only by the row upgrade that
- * folds them onto the Players (`fold.ts`). Nothing lists or touches them; the
- * table goes in P3c. A group's memberships are its member Players
- * (`membershipOfPlayer`).
- */
-export const retiredResources = ['memberships'] as const satisfies readonly ResourceName[]
-export type ServedResourceName = Exclude<ResourceName, (typeof retiredResources)[number]>
-
-export function isServed(name: ResourceName): name is ServedResourceName {
-  return !(retiredResources as readonly string[]).includes(name)
-}
-
-/** What `GET /{resource}` answers and commands touch. */
-export const servedResourceNames: ServedResourceName[] = resourceNames.filter(isServed)
 export type Row<Name extends ResourceName> = z.output<(typeof resources)[Name]>
 
 /** The key of a row. Every resource has an `id` except the ones keyed by a pair. */
@@ -373,7 +355,7 @@ const matchUp = {
 type CommandSpec<Input extends z.ZodType> = {
   input: Input
   /** Resources this command can change, so a client knows what to refresh. */
-  touches: readonly ServedResourceName[]
+  touches: readonly ResourceName[]
   /** Callable without an actor: joining by an invite link, and what a guest who joined so does. */
   anonymous?: true
 }
@@ -414,7 +396,7 @@ const groupScoped = [
   'openCalls',
   'reviews',
   'overrides',
-] as const satisfies readonly ServedResourceName[]
+] as const satisfies readonly ResourceName[]
 
 /** What someone is and how they play, as `updatePerson` and `updatePlayer` take it. `null` clears. */
 const personFields = {

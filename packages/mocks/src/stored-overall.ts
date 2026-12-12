@@ -5,7 +5,6 @@ import {
   setGroup,
   skillScore,
   type Attributes,
-  type Membership,
   type Player,
   type Position,
   type ResourceName,
@@ -59,9 +58,8 @@ export function writtenAttributes(
 }
 
 /**
- * Store each player's overall where their attributes are kept: on a Player
- * of P2's shape, or on a membership still of today's shape (its player's
- * position). Run twice it changes nothing: a stored overall is kept.
+ * Store each player's overall where their attributes are kept, on their
+ * Player in each group (the membership rows went with P3d). Run twice it changes nothing: a stored overall is kept.
  * Attribute changes are history and stay as they were: a snapshot without
  * one reads as what its groups added up to then.
  */
@@ -74,14 +72,7 @@ export function storeOveralls(db: Db): readonly ResourceName[] {
       db.put('players', next)
     }
   }
-  for (const row of db.rows('memberships')) {
-    const attributes = withStoredOverall(row.attributes, shownPosition(db, row.playerId))
-    if (attributes !== row.attributes) {
-      const next: Membership = { ...row, attributes }
-      db.put('memberships', next)
-    }
-  }
-  return ['players', 'memberships']
+  return ['players']
 }
 
 /**

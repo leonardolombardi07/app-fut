@@ -216,10 +216,6 @@ function sliceDb(rows: RowsBy): Db {
     remove: refused,
     wasProcessed: () => false,
     markProcessed: refused,
-    archiveMembership: refused,
-    archivedMembership: () => undefined,
-    archivedMembershipsOf: () => [],
-    forgetArchivedMembership: refused,
     /* The source left out what a deletion hides. */
     deletions: () => [],
     deletion: () => undefined,

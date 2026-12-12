@@ -61,9 +61,9 @@ const namedQueryClient = new QueryClient({
 
 /** The lists each named query the screens ask is answered from, on the server. */
 const answeredFrom = {
-  findPeople: ['players', 'memberships', 'people'],
+  findPeople: ['players', 'people'],
   networkCards: ['players', 'attendances', 'sessions', 'vouches', 'people'],
-  freePlayers: ['availabilities', 'memberships', 'players', 'people'],
+  freePlayers: ['availabilities', 'players', 'people'],
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   /*
@@ -73,28 +73,27 @@ const answeredFrom = {
    * told to nobody here. A removal is told to the person removed
    * (`memberships`).
    */
-  career: ['sessions', 'competitions', 'memberships', 'groups', 'players', 'people'],
+  career: ['sessions', 'competitions', 'players', 'groups', 'people'],
   discoverFeed: [
     'openCalls',
     'sessions',
     'attendances',
     'competitions',
-    'memberships',
+    'players',
     'groups',
     'venues',
-    'players',
     'people',
   ],
   invite: ['invites', 'groups', 'sessions', 'attendances', 'players', 'people'],
-  keeperJob: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'people'],
-  myCalls: ['openCalls', 'memberships', 'players', 'sessions', 'attendances', 'groups', 'people'],
+  keeperJob: ['openCalls', 'players', 'sessions', 'attendances', 'people'],
+  myCalls: ['openCalls', 'players', 'sessions', 'attendances', 'groups', 'people'],
   /*
    * Not the games, tallies or presence: tonight's change on every tap of the
    * board, and the device counts the days the answer has not
    * (`useGroupForm`). A day joins the answer when it is finished, a change to
    * `sessions`; a correction to an old day arrives within the half minute.
    */
-  groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  groupForm: ['sessions', 'players', 'reviews', 'attributeChanges'],
   /*
    * The same for the statistics: a pelada joins them when it is finished
    * (`sessions`). Not `matches`: on a pelada night they change with every
@@ -108,44 +107,43 @@ const answeredFrom = {
    * (`useGroupBonds`), and the ties an organizer sees are read live there.
    * Who brought whom, vouches, and a day joining the answer once finished.
    */
-  groupBonds: ['sessions', 'memberships', 'vouches'],
+  groupBonds: ['sessions', 'players', 'vouches'],
   /* Each group's face, the reader's role and open days, their balance there and the claims waiting on them. */
-  myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger', 'paymentClaims'],
+  myGroups: ['groups', 'players', 'sessions', 'ledger', 'paymentClaims'],
   /* Who is on which side, the schedule, and which groups the reader is in. */
-  comingGames: ['competitions', 'matches', 'memberships', 'players'],
+  comingGames: ['competitions', 'matches', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
-  groupMoney: ['ledger', 'paymentClaims', 'pools', 'memberships', 'groups', 'players', 'people'],
+  groupMoney: ['ledger', 'paymentClaims', 'pools', 'players', 'groups', 'people'],
   venueAgenda: [
     'sessions',
     'competitions',
     'matches',
     'groups',
     'bookings',
-    'memberships',
-    'clubs',
     'players',
+    'clubs',
     'people',
   ],
   /*
    * Standing and age decide what the viewer reads (a minor's reviews are the
    * organizers'); a day moved names its reviews anew.
    */
-  playerReviews: ['reviews', 'memberships', 'players', 'sessions'],
+  playerReviews: ['reviews', 'players', 'sessions'],
   /*
    * Not the games or presence, for the reason given at `groupForm`: a day is
    * offered once it is finished, a change to `sessions`, and a championship's
    * games come with `competitions`.
    */
-  reviewOptions: ['sessions', 'competitions', 'memberships', 'players'],
+  reviewOptions: ['sessions', 'competitions', 'players'],
   /* Tonight's games are counted on the device (`useTrustProfile`). */
-  trustProfile: ['sessions', 'memberships', 'players', 'vouches', 'ledger'],
+  trustProfile: ['sessions', 'players', 'vouches', 'ledger'],
   /*
    * A day joins the answer when it is finished (`sessions`), its best player
    * when its poll closes (`polls`); a championship moves with its games'
    * start and end, schedule and rulings. Not the games' events: a goal of a
    * game being played is not on any card.
    */
-  groupFacts: ['sessions', 'polls', 'competitions', 'matches', 'rulings', 'memberships'],
+  groupFacts: ['sessions', 'polls', 'competitions', 'matches', 'rulings', 'players'],
   /*
    * A season is settled by its games' ends and the rulings, and the next is
    * proposed once every division is; the league itself is `series`. Not the

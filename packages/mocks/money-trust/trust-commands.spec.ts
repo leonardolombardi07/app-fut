@@ -202,7 +202,8 @@ describe('invite links', () => {
       role: 'member',
       billing: 'unset',
     })
-    expect(world.db.get('players', 'p-new')?.account).toEqual({ kind: 'guest' })
+    /* A group's own record: nobody stands behind it. */
+    expect(world.db.get('players', 'p-new')?.personId).toBeUndefined()
     /* Its ids are the caller's: one already used is refused, not written over. */
     world.refused('joinByInvite', join('abcd0001', people.member), null, 'conflict')
 
@@ -333,10 +334,8 @@ describe('invite links', () => {
     world.ok('createInvite', { inviteId: 'abcd0004', groupId: group, requires: 'phone' }, 'admin')
     world.refused('joinByInvite', join('abcd0004', 'p-new'), null, 'forbidden')
     world.ok('joinByInvite', join('abcd0004', 'p-new', { phoneConfirmed: true }), null)
-    expect(world.db.get('players', 'p-new')?.account).toEqual({
-      kind: 'claimed',
-      identityVerified: false,
-    })
+    /* A confirmed phone is no account: the Player is the group's own, linked to no Person. */
+    expect(world.db.get('players', 'p-new')?.personId).toBeUndefined()
   })
 })
 
@@ -345,7 +344,7 @@ describe('claiming a profile', () => {
     const world = harness({ simulatedChecks: true })
     world.refused('claimProfile', { playerId: people.guest }, 'member', 'forbidden')
     world.ok('claimProfile', { playerId: people.guest }, 'guest')
-    expect(world.player('guest')?.account).toEqual({ kind: 'claimed', identityVerified: false })
+    expect(world.player('guest')?.personId).toBe(people.guest)
     expect(world.person('guest')?.identityVerified).toBe(false)
     world.ok('verifyIdentity', { playerId: people.guest }, 'guest')
     world.ok('claimProfile', { playerId: people.guest }, 'guest')
@@ -386,7 +385,7 @@ describe('the entry policy', () => {
     ])
   })
 
-  it("reads who is verified from their Person, never from a Player row's own account (P3c)", () => {
+  it('reads who is verified from their Person alone: a Player nobody stands behind is not (P3c)', () => {
     const world = harness({ simulatedChecks: true })
     world.ok('setEntryPolicy', { groupId: group, policy: identity }, 'admin')
     const answer = {
@@ -395,10 +394,7 @@ describe('the entry policy', () => {
       playerId: people.guest,
       answer: 'in',
     }
-    /* A guest's row that says claimed and verified, as P2 could leave one: no Person, nobody verified. */
-    const guest = world.db.get('players', people.guest)
-    if (guest === undefined) throw new Error('the fixture has a guest')
-    world.db.put('players', { ...guest, account: { kind: 'claimed', identityVerified: true } })
+    /* A guest: no Person, nobody verified. */
     world.refused('answerSession', answer, 'guest', 'forbidden')
     /* Claimed, the Person is not verified yet: still out. */
     world.ok('claimProfile', { playerId: people.guest }, 'guest')
@@ -540,7 +536,6 @@ describe("a day's polls, voted from outside the group", () => {
       Player.parse({
         id: visitor,
         firstName: 'Hugo',
-        account: { kind: 'claimed', identityVerified: false },
         ageBand: 'adult',
         groupId: group,
         personId: people.outsider,

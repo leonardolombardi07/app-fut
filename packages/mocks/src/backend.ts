@@ -275,7 +275,6 @@ import {
   type ShootoutStyle,
   historyFilterOf,
   isHistoryResource,
-  isServed,
   pollClosesAtOnOpen,
   pollTakesVotes,
 } from '@repo/domain'
@@ -310,6 +309,8 @@ import {
   personAsPlayer,
   personOf,
   linkedPerson,
+  personFrom,
+  recordOfLinked,
   playerIdFor,
   putMembership,
   restoreDeparture,
@@ -319,8 +320,8 @@ import {
   shownPlayer,
   without,
 } from './person-player'
+import { meetOnADay, repointGroup } from './repoint'
 import { shownPosition, withStoredOverall, writtenAttributes } from './stored-overall'
-import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
 import {
   answerHistoryPage,
   answerSubjects,
@@ -1891,7 +1892,6 @@ function playerForPerson(
           id: make.id,
           firstName: person.firstName,
           ...(person.lastName === undefined ? {} : { lastName: person.lastName }),
-          account: { kind: 'claimed', identityVerified: false },
           ageBand: person.ageBand === 'teen' ? 'teen' : 'adult',
           groupId,
           personId: person.id,
@@ -2382,7 +2382,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
             id: playerId,
             groupId: input.groupId,
             membership,
-            record: { ...details, account: { kind: 'guest' }, ageBand: 'adult' },
+            record: { ...details, ageBand: 'adult' },
             at: ctx.now,
           }),
         ),
@@ -3067,9 +3067,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
             ...(input.lastName === undefined ? {} : { lastName: input.lastName }),
             /* Only a goalkeeper says where they play here: anyone else has no position yet. */
             ...(input.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-            account: phoneConfirmed
-              ? { kind: 'claimed', identityVerified: false }
-              : { kind: 'guest' },
             ageBand: 'adult',
           },
           at: ctx.now,
@@ -4656,17 +4653,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     /* A Person's Player is theirs by its link (P2): its account is the Person's (P3c). */
     if (player.personId !== undefined) return
-    const inAGroup =
-      membershipsOf(ctx.db).some((row) => row.playerId === player.id) ||
-      departuresOf(ctx.db, player.id).length > 0
-    if (player.groupId === undefined && inAGroup) {
-      /* Today's shape, in the window before the row upgrade: the fold makes its Person. */
-      ctx.db.put('players', { ...player, account: { kind: 'claimed', identityVerified: false } })
-      return
-    }
     if (ctx.db.get('people', player.id) !== undefined) refuse('conflict', 'This id is taken')
     const person = personFrom(player)
-    ctx.db.put('people', { ...person, identityVerified: false })
+    ctx.db.put('people', person)
     if (player.groupId === undefined) {
       /* A profile made for someone (by an operator) and in no group: it becomes the Person. */
       ctx.db.remove('players', player.id)
@@ -6947,8 +6936,7 @@ export function createMockBackend(options: {
     downloadMedia: (id) => files.get(id),
 
     list(resource) {
-      /* A retired resource is stored for the row upgrade alone, never listed. */
-      if (!isResource(resource) || !isServed(resource)) {
+      if (!isResource(resource)) {
         return refusal('notFound', `Unknown resource: ${resource}`)
       }
       db.sync()

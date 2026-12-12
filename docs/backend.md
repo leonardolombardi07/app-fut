@@ -358,8 +358,9 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   `group_id`, `version` (raised by every write), `gone`, and `body` (`jsonb`, the contract's row,
   parsed by the contract's schema before every write). The tombstones of section 8 are columns
   of the five things that can be deleted (`deleted_by`, `deleted_at` on `sessions`,
-  `competitions`, `groups`, `venues`, `team_drafts`), as architecture.md section 8 asks; removed
-  memberships are kept in `removed_memberships`; applied command ids in `processed_commands`.
+  `competitions`, `groups`, `venues`, `team_drafts`), as architecture.md section 8 asks; applied
+  command ids in `processed_commands`. The membership tables (`memberships`, `removed_memberships`)
+  are no longer read or written since Person and Player P3d and are dropped by P3e.
 - **Columns where the database enforces something**, and only there, each a stored generated
   column of `body` so it cannot drift from it: `group_id` (where the row says it), `session_id`,
   `competition_id`, `match_id`, `player_id`, `venue_id`, `membership_id`, `media_id` where the
@@ -371,9 +372,9 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   among rows not `gone` (a person once per group, a person's answer once per pelada,
   `players.code`, `sessions.slug`, `competitions.slug`); `ledger.amount` above zero, and absent
   exactly on a reversal. Rows are never deleted (a removal sets `gone`), but the move and an
-  import copy only rows not removed, so **no key may point at a row that can be removed**: four
-  resources are ever removed (`memberships`, kept apart in `removed_memberships`; `nextMatches`,
-  `teams`, `ties`), and `attribute_changes` keys to its group instead of its membership for
+  import copy only rows not removed, so **no key may point at a row that can be removed**: three
+  resources are ever removed (`nextMatches`, `teams`, `ties`; memberships were too, until Person
+  and Player P3d), and `attribute_changes` keys to its group instead of its membership for
   that reason. The address rule is wider than the unique indexes (case aside, across peladas
   and championships, former addresses included): it is kept by a lock, below. A constraint the
   data breaks is dropped from the release and named in "Status", never loosened in the code.

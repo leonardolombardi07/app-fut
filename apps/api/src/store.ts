@@ -41,12 +41,11 @@ import type * as TypedStoreModule from './typed-store'
  * is when the typed schema and scoped reads of section 8 replace it.
  */
 
-/** Rows by resource, then by key. Beside the contract's resources, the three kinds below. */
+/** Rows by resource, then by key. Beside the contract's resources, the two kinds below. */
 type Tables = Map<string, Map<string, unknown>>
 
 /** What the prototype kept beside its tables, stored here as rows of their own. */
 export const processedTable = '_processed'
-export const removedTable = '_removed'
 export const deletedTable = '_deleted'
 
 /**
@@ -146,9 +145,10 @@ const cache = {
  * verified or not, is their Person's, and nothing reads a Player's own.
  * Learned by P3c, which still writes it for the release before; P3d raises
  * `writes` to 12 (past 9 to 11, so it ships after their write halves) and
- * stops writing it. No row upgrade: a row that has one keeps it, unread.
+ * stops writing it, and stops knowing it: a row written again loses it. No
+ * row upgrade: a row that has one keeps it, unread, until it is written.
  */
-export const rowShape = { reads: 12, writes: 11 } as const
+export const rowShape = { reads: 12, writes: 12 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
@@ -318,18 +318,6 @@ function dbOver(tables: Tables): Db {
     markProcessed(commandId) {
       tableOf(tables, processedTable).set(commandId, {})
     },
-    archiveMembership(membership) {
-      tableOf(tables, removedTable).set(membership.id, membership)
-    },
-    archivedMembership: (id) =>
-      tableOf(tables, removedTable).get(id) as ReturnType<Db['archivedMembership']>,
-    forgetArchivedMembership(id) {
-      tableOf(tables, removedTable).delete(id)
-    },
-    archivedMembershipsOf: (playerId) =>
-      (
-        [...tableOf(tables, removedTable).values()] as ReturnType<Db['archivedMembershipsOf']>
-      ).filter((membership) => membership.playerId === playerId),
     deletions: () => [...tableOf(tables, deletedTable).values()] as ReturnType<Db['deletions']>,
     deletion: (kind, id) =>
       tableOf(tables, deletedTable).get(`${kind}:${id}`) as ReturnType<Db['deletion']>,
@@ -374,7 +362,7 @@ export function stored(resource: string, row: unknown): string {
   /* `withheld` only describes a row served to a stranger: storing it would lose the truth. */
   if (resource === 'players') {
     const player = resources.players.parse(parsed.data)
-    if (player.account?.kind === 'withheld' || player.ageBand === 'withheld') {
+    if (player.ageBand === 'withheld') {
       throw new Error('A row of players breaks the contract: withheld is never stored')
     }
   }
