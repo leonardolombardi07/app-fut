@@ -43,6 +43,30 @@ function every(db: Db, keep: (resource: ResourceName, key: string) => boolean): 
   return rows
 }
 
+/** The resource each kind of tombstone marks. */
+const deletedResource = {
+  session: 'sessions',
+  competition: 'competitions',
+  group: 'groups',
+  venue: 'venues',
+  teamDraft: 'teamDrafts',
+} as const
+
+/** Rows read whole with the tombstones on them, as a load of their scope returns them. */
+function withTombstones(db: Db, rows: Found[]): Answer {
+  const deletions: Deletion[] = []
+  for (const kind of deletionKinds) {
+    for (const one of rows) {
+      if (one.resource !== deletedResource[kind]) continue
+      const id: unknown = 'id' in one.row ? one.row.id : undefined
+      if (typeof id !== 'string') continue
+      const deletion = db.deletion(kind, id)
+      if (deletion !== undefined) deletions.push(deletion)
+    }
+  }
+  return { kind: 'rows', rows, deletions }
+}
+
 function placed(db: Db, resource: ResourceName, key: string) {
   return placeOfRow(db, resource, key)
 }
@@ -153,7 +177,7 @@ export function memoryAnswers(db: Db): (questions: readonly Question[]) => Answe
         case 'processed':
           return { kind: 'processed', done: db.wasProcessed(question.commandId) }
         case 'person':
-          return { kind: 'rows', rows: person(db, question.id), deletions: [] }
+          return withTombstones(db, person(db, question.id))
         case 'memberships': {
           const ids = new Set(question.ids)
           const rows = db
@@ -163,7 +187,7 @@ export function memoryAnswers(db: Db): (questions: readonly Question[]) => Answe
           return { kind: 'rows', rows, deletions: [] }
         }
         case 'extent':
-          return { kind: 'rows', rows: extent(db, question.scope), deletions: [] }
+          return withTombstones(db, extent(db, question.scope))
         case 'probe':
           return { kind: 'probe', answer: probe(db, question.ask) }
         case 'fact':

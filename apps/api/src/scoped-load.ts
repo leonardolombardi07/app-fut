@@ -8,11 +8,11 @@ import {
   type ScopedCopy,
 } from '@repo/mocks'
 import { text, whole, type Param, type Queryable, type Row as Record_ } from './sql'
-import { sqlFact } from './sql-facts'
+import { heldFact, sqlFact } from './sql-facts'
 import { sqlProbe } from './sql-probes'
 import { canonical, deletionOf, pgArray, tableName, type Base, type Entry } from './typed-store'
 import { deletionTables, processedTable } from './typed-tables'
-import { readHeads, type HeadRead, type ScopeCopies } from './scoped-copies'
+import { readHeads, type RunStart, type ScopeCopies, type ScopeHead } from './scoped-copies'
 
 /*
  * The scoped runner's loads (C22.8 part 2, step 5, slice 1;
@@ -102,26 +102,35 @@ function rows(read: Read): Answer {
 
 /**
  * Answer a pass's questions, in order. Every row they ask for is read in one
- * statement (`Batch`, a `UNION ALL` whose rows carry the part that asked),
- * after one more for the heads of the scopes read through this instance's
- * copies; only probes and facts, which compute in SQL, take their own.
+ * statement (`Batch`, a `UNION ALL` whose rows carry the part that asked).
+ * The heads the copies are judged by come from the statement the run checked
+ * the store's head with (`readStart`): another statement reads heads only
+ * for a scope it did not cover whose copy is held. Probes and facts, which
+ * compute in SQL, take their own.
  */
 export async function answer(
   db: Queryable,
   loaded: Loaded,
   questions: readonly Question[],
   copies?: ScopeCopies,
+  start?: RunStart,
+  isWhole: (scope: string) => boolean = () => false,
 ): Promise<Answer[]> {
-  const heads = copies === undefined ? new Map<string, HeadRead>() : await headsOf(db, questions, copies)
+  const using = copies === undefined || start === undefined ? undefined : { copies, start }
+  if (using !== undefined) await headsOf(db, questions, using)
   const batch = new Batch()
-  const finish = questions.map((question) => ask(batch, loaded, question, copies, heads))
+  const finish = questions.map((question) => ask(batch, loaded, question, using))
   await batch.run(db)
   const answers: Answer[] = []
   for (const [index, question] of questions.entries()) {
     if (question.kind === 'probe') {
       answers.push({ kind: 'probe', answer: await sqlProbe(db, loaded, question.ask) })
     } else if (question.kind === 'fact') {
-      answers.push({ kind: 'fact', answer: await sqlFact(db, loaded, question.ask) })
+      answers.push({
+        kind: 'fact',
+        answer:
+          heldFact(loaded, isWhole, question.ask) ?? (await sqlFact(db, loaded, question.ask)),
+      })
     } else {
       const done = finish[index]
       if (done === undefined) throw new Error('No answer planned')
@@ -131,19 +140,32 @@ export async function answer(
   return answers
 }
 
+/** The copies and what the run read with its head. */
+type Using = { copies: ScopeCopies; start: RunStart }
+
+/** Read the heads of the extents asked that the start did not cover and whose copy is held. */
 async function headsOf(
   db: Queryable,
   questions: readonly Question[],
-  copies: ScopeCopies,
-): Promise<Map<string, HeadRead>> {
+  { copies, start }: Using,
+): Promise<void> {
   const scopes = [
-    ...new Set(questions.flatMap((question) => (question.kind === 'extent' ? [question.scope] : []))),
+    ...new Set(
+      questions.flatMap((question) =>
+        question.kind === 'extent' &&
+        !start.heads.has(question.scope) &&
+        copies.peek(question.scope) !== undefined
+          ? [question.scope]
+          : [],
+      ),
+    ),
   ]
-  if (scopes.length === 0) return new Map()
-  return await readHeads(
+  if (scopes.length === 0) return
+  const read = await readHeads(
     db,
     scopes.map((scope) => ({ scope, since: copies.peek(scope)?.readAt ?? null })),
   )
+  for (const [scope, head] of read) start.heads.set(scope, head)
 }
 
 /**
@@ -154,8 +176,7 @@ function ask(
   batch: Batch,
   loaded: Loaded,
   question: Question,
-  copies: ScopeCopies | undefined,
-  heads: ReadonlyMap<string, HeadRead>,
+  using: Using | undefined,
 ): () => Answer {
   switch (question.kind) {
     case 'keys': {
@@ -170,18 +191,22 @@ function ask(
       return () => ({ kind: 'processed', done: part.found() })
     }
     case 'person': {
+      const selves = using?.start.selves.get(question.id)
+      if (using !== undefined && selves !== undefined)
+        return copiedPerson(batch, loaded, question.id, selves, using)
       const part = person(batch, question.id)
       return () => rows(part.into(loaded))
     }
     case 'memberships': {
       const part = batch.rows((p) => {
         const ids = p(pgArray(question.ids))
-        return (resource) => (resource === 'players' ? `body->>'membershipId' = ANY(${ids}::text[])` : null)
+        return (resource) =>
+          resource === 'players' ? `body->>'membershipId' = ANY(${ids}::text[])` : null
       })
       return () => rows(part.into(loaded))
     }
     case 'extent':
-      return extent(batch, loaded, question.scope, copies, heads.get(question.scope))
+      return extent(batch, loaded, question.scope, using)
     case 'probe':
     case 'fact':
       return () => {
@@ -207,73 +232,113 @@ function person(batch: Batch, id: string): Part {
     return (resource) => {
       if (resource === 'people') return `(key = ${self} OR ${own})`
       if (resource === 'players') return `(key = ${self} OR body->>'personId' = ${self} OR ${own})`
-      if (resource === 'groupInvitations') return `(${own} OR body->>'playerId' IN (SELECT id FROM ${selves}))`
+      if (resource === 'groupInvitations')
+        return `(${own} OR body->>'playerId' IN (SELECT id FROM ${selves}))`
       return own
     }
   })
 }
 
 /**
+ * The same part when the run's start learnt which Players are the person
+ * (`selves`, the person first): the rows outside their own scopes are read,
+ * and each own scope comes through the copies like a group's.
+ */
+function copiedPerson(
+  batch: Batch,
+  loaded: Loaded,
+  id: string,
+  selves: readonly string[],
+  using: Using,
+): () => Answer {
+  const outside = batch.rows((p) => {
+    const self = p(id)
+    const all = p(pgArray(selves))
+    return (resource) => {
+      if (resource === 'people') return `key = ${self}`
+      if (resource === 'players') return `(key = ${self} OR body->>'personId' = ${self})`
+      if (resource === 'groupInvitations') return `body->>'playerId' = ANY(${all}::text[])`
+      return null
+    }
+  })
+  const own = selves.map((self) => ownOf(batch, `p:${self}`, using))
+  return () => rows(merged(outside.into(loaded), ...own.map((part) => part(loaded))))
+}
+
+/**
  * Every row of a stored scope. A group's also takes the bookings it asked
  * for (stored in their venue's scope); a club's, the venues it runs (each
- * its own scope). With copies, the scope's own rows come from this
- * instance's copy when the heads say it is still the scope, from the copy
- * and the rows the log names when they say it is behind, and are read whole
- * otherwise (`scoped-copies.ts`); what it takes from other scopes is read
- * each time, since those rows are other scopes' to copy.
+ * its own scope): those are read each time, since they are other scopes' to
+ * copy. The scope's own rows come through the copies (`ownOf`).
  */
 function extent(
   batch: Batch,
   loaded: Loaded,
   scope: string,
-  copies: ScopeCopies | undefined,
-  read: HeadRead | undefined,
+  using: Using | undefined,
 ): () => Answer {
   const id = scope.slice(2)
   const side = batch.rows((p) => {
     const self = p(scope)
     const other = p(id)
     return (resource) => {
-      if (scope.startsWith('g:') && resource === 'bookings') return `group_id = ${other} AND scope <> ${self}`
+      if (scope.startsWith('g:') && resource === 'bookings')
+        return `group_id = ${other} AND scope <> ${self}`
       if (scope.startsWith('c:') && resource === 'venues') {
         return `body#>>'{claim,kind}' = 'claimed' AND body#>>'{claim,clubId}' = ${other} AND scope <> ${self}`
       }
       return null
     }
   })
-  if (copies === undefined || read === undefined) {
+  if (using === undefined) {
     const own = wholeScope(batch, scope)
     return () => rows(merged(own.into(loaded), side.into(loaded)))
   }
-  const held = copies.check(scope, read.head)
-  if (held?.freshness === 'fresh') {
+  const own = ownOf(batch, scope, using)
+  return () => rows(merged(own(loaded), side.into(loaded)))
+}
+
+/**
+ * A scope's own rows through this instance's copies: the copy when its head
+ * says it is still the scope, the copy and the rows the log names when it is
+ * behind, the scope read whole (and kept) otherwise. A scope whose head was
+ * not read had no copy held when asked; it is read whole, and kept as of the
+ * run's head, which is never later than the rows.
+ */
+function ownOf(batch: Batch, scope: string, { copies, start }: Using): (loaded: Loaded) => Read {
+  const read = start.heads.get(scope)
+  const held = read === undefined ? undefined : copies.check(scope, read.head)
+  if (read !== undefined && held?.freshness === 'fresh') {
     copies.counts.fresh += 1
     const own = held.copy.rows
-    return () => rows(merged(takeHeld(loaded, own), side.into(loaded)))
+    return (loaded) => takeHeld(loaded, own)
   }
-  if (held?.freshness === 'behind') {
+  const changed = read?.changed ?? null
+  if (read !== undefined && held?.freshness === 'behind' && changed !== null) {
     const { copy } = held
-    const resources = new Set(read.changed.map(([resource]) => resource))
-    const keys = [...new Set(read.changed.map(([, key]) => key))]
-    const changed = batch.rows((p) => {
+    const resources = new Set(changed.map(([resource]) => resource))
+    const keys = [...new Set(changed.map(([, key]) => key))]
+    const again = batch.rows((p) => {
       const asked = p(pgArray(keys))
       return (resource) => (resources.has(resource) ? `key = ANY(${asked}::text[])` : null)
     })
-    return () => {
+    return (loaded) => {
       const found: Loaded = new Map()
-      changed.into(found)
-      const own = copies.refresh(copy, read.head.seq, read.changed, found)
+      again.into(found)
+      const own = copies.refresh(copy, read.head.seq, changed, found)
       copies.counts.refreshed += 1
-      return rows(merged(takeHeld(loaded, own), side.into(loaded)))
+      return takeHeld(loaded, own)
     }
   }
-  const own = wholeScope(batch, scope)
-  return () => {
+  const head: ScopeHead = read?.head ?? start.head
+  if (read === undefined) copies.align(head)
+  const all = wholeScope(batch, scope)
+  return (loaded) => {
     const mine: Loaded = new Map()
-    own.into(mine)
-    copies.keep(scope, read.head.seq, mine)
+    all.into(mine)
+    copies.keep(scope, head.seq, mine)
     copies.counts.whole += 1
-    return rows(merged(takeHeld(loaded, mine), side.into(loaded)))
+    return takeHeld(loaded, mine)
   }
 }
 
@@ -360,7 +425,9 @@ class Batch {
     const selects = this.selects.filter((select) => select !== '')
     const shared = this.named.length === 0 ? '' : `WITH ${this.named.join(',\n')}\n`
     const records =
-      selects.length === 0 ? [] : await db.query(shared + selects.join('\nUNION ALL\n'), [...this.params])
+      selects.length === 0
+        ? []
+        : await db.query(shared + selects.join('\nUNION ALL\n'), [...this.params])
     for (const record of records) {
       const tag = whole(record, 'part')
       const list = this.byPart.get(tag)
@@ -385,7 +452,8 @@ function takeHeld(loaded: Loaded, held: Map<string, Map<string, Entry>>): Read {
     if (into === undefined) loaded.set(resource, (into = new Map<string, Entry>()))
     for (const [key, entry] of table) {
       into.set(key, entry)
-      if (entry.row !== undefined) read.found.push({ resource, row: entry.row as Row<ResourceName> })
+      if (entry.row !== undefined)
+        read.found.push({ resource, row: entry.row as Row<ResourceName> })
       if (entry.deletion !== undefined) read.deletions.push(entry.deletion)
     }
   }

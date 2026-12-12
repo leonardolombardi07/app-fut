@@ -1,4 +1,4 @@
-import { PlayerId, balances, positions, type CommandName } from '@repo/domain'
+import { PlayerId, balances, positions, presetFor, type CommandName } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { appendsOnly, harness, ids, people, start, type Harness } from './fixture'
 
@@ -571,5 +571,62 @@ describe("a group's time zone", () => {
     expect(
       world.query('groupMoney', { groupId: group, view, zone: 'America/Sao_Paulo' }, 'admin'),
     ).toMatchObject({ body: { result: { inView: { entries: 1 } } } })
+  })
+})
+
+describe('deleting a day or a championship that money still counts on', () => {
+  /* What reverses every entry still standing for a day or a championship. */
+  function reverseAll(world: Harness, matches: (entry: object) => boolean): void {
+    for (const entry of world.ledger().filter(matches)) {
+      if (entry.kind === 'reversal') continue
+      world.ok('reverseEntry', { entryId: `undo-${entry.id}`, targetId: entry.id }, 'admin')
+    }
+  }
+
+  it('refuses to delete a day while its charges count, writes nothing, and deletes it once they are reversed', () => {
+    const world = harness()
+    world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')
+    expect(
+      world.ledger().some((entry) => 'sessionId' in entry && entry.sessionId === ids.live),
+    ).toBe(true)
+    world.refused('deleteSession', { sessionId: ids.live }, 'admin', 'conflict')
+    reverseAll(world, (entry) => 'sessionId' in entry && entry.sessionId === ids.live)
+    world.ok('deleteSession', { sessionId: ids.live }, 'admin')
+  })
+
+  it('refuses to delete a championship while its fee counts, writes nothing, and deletes it once it is reversed', () => {
+    const world = harness()
+    const fit = presetFor('knockout', 4, {
+      league: 'Liga',
+      groups: 'Grupos',
+      knockout: 'Mata-mata',
+      playoff: 'Play-off',
+      final: 'Final',
+      swiss: 'Suico',
+      doubleElimination: 'Dupla',
+    })
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-1',
+        name: 'Copa',
+        format: 'society',
+        groupId: group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({ teamId: `cup-1-${letter}`, name: letter })),
+      },
+      'admin',
+    )
+    world.ok(
+      'addCharge',
+      { ...charge('fee-cup', people.member, 4000), competitionId: 'cup-1' },
+      'admin',
+    )
+    world.refused('deleteCompetition', { competitionId: 'cup-1' }, 'admin', 'conflict')
+    world.ok('reverseEntry', { entryId: 'undo-fee-cup', targetId: 'fee-cup' }, 'admin')
+    world.ok('deleteCompetition', { competitionId: 'cup-1' }, 'admin')
   })
 })
