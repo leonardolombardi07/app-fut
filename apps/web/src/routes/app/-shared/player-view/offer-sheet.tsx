@@ -1,4 +1,11 @@
-import { displayName, isMinorOn, peopleQueryMin, type GroupId, type Player } from '@repo/domain'
+import {
+  displayName,
+  isMinorOn,
+  peopleQueryMin,
+  type GroupId,
+  type MemberRole,
+  type Player,
+} from '@repo/domain'
 import { useDeferredValue, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -26,11 +33,14 @@ import { ClaimLink } from './claim-link'
 export function OfferSheet({
   groupId,
   player,
+  role,
   open,
   onOpenChange,
 }: {
   groupId: GroupId
   player: Player
+  /** The record's role in the group, which a link keeps: the invitation says so. */
+  role: MemberRole
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -45,13 +55,21 @@ export function OfferSheet({
       testId="link-offer"
     >
       <WhileOpen open={open}>
-        <OfferBody groupId={groupId} player={player} />
+        <OfferBody groupId={groupId} player={player} role={role} />
       </WhileOpen>
     </Sheet>
   )
 }
 
-function OfferBody({ groupId, player }: { groupId: GroupId; player: Player }) {
+function OfferBody({
+  groupId,
+  player,
+  role,
+}: {
+  groupId: GroupId
+  player: Player
+  role: MemberRole
+}) {
   const intl = useIntl()
   const today = useToday()
   const [query, setQuery] = useState('')
@@ -70,6 +88,7 @@ function OfferBody({ groupId, player }: { groupId: GroupId; player: Player }) {
       groupId,
       personId: person.playerId,
       linkPlayerId: player.id,
+      role,
       code: person.code,
     })
     setSending(undefined)

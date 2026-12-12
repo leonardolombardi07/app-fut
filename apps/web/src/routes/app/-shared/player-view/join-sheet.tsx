@@ -40,6 +40,7 @@ export function JoinSheet({
   const merge = other === undefined ? undefined : keepThis ? other : player.id
   const preview = useJoinPreview(
     keep === undefined || merge === undefined ? undefined : { groupId, keep, merge },
+    busy,
   )
 
   function close(next: boolean) {

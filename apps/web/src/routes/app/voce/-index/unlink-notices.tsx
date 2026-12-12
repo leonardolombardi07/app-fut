@@ -10,10 +10,10 @@ import { Section } from '../../-shared/screen'
  * person, within its 30 days): their Voce says so for the weeks after, from
  * the group's own log line, so it never goes unnoticed. Nothing to dismiss.
  */
-export function UnlinkNotices({ viewerId }: { viewerId: PlayerId }) {
+export function UnlinkNotices({ accountId }: { accountId: PlayerId }) {
   const intl = useIntl()
   const format = useFormat()
-  const notices = useUnlinkNotices(PersonId.parse(viewerId))
+  const notices = useUnlinkNotices(PersonId.parse(accountId))
   const groups = useGroups()
   if (notices.length === 0) return null
   return (

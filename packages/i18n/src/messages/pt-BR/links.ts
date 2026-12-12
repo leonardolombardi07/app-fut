@@ -100,9 +100,9 @@ export const links = {
   'link.trait.skillMoves': 'Dribles',
 
   'link.notice.title': 'Vínculos desfeitos',
-  'link.notice.row': 'Quem organiza {group} desfez seu vínculo com um perfil do grupo em {date}.',
+  'link.notice.row': 'Em {date}, quem organiza {group} desfez seu vínculo com um perfil do grupo.',
   'link.notice.row.unknown':
-    'Quem organiza um grupo desfez seu vínculo com um perfil de lá em {date}.',
+    'Em {date}, quem organiza um grupo desfez seu vínculo com um perfil de lá.',
   'link.notice.help':
     'Quem organiza um grupo pode desfazer um vínculo nos 30 dias seguintes, quando o perfil foi enviado à pessoa errada. Se era você, peça para enviarem de novo.',
 

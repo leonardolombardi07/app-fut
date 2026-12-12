@@ -1251,6 +1251,8 @@ export async function offerPlayer(input: {
   groupId: string
   personId: string
   linkPlayerId: string
+  /** The offered record's role, which accepting keeps. */
+  role: MemberRole
   code?: PlayerCode | undefined
 }): Promise<boolean> {
   return send('inviteToGroup', {
@@ -1259,6 +1261,7 @@ export async function offerPlayer(input: {
     playerId: PlayerId.parse(input.personId),
     membershipId: MembershipId.parse(newId()),
     linkPlayerId: PlayerId.parse(input.linkPlayerId),
+    role: input.role,
     ...(input.code === undefined ? {} : { code: input.code }),
   })
 }

@@ -48,7 +48,7 @@ export function MemberMenu({
   /* The Person's own profile carries the Person's id: that link is the account, never undone here. */
   const ownProfile = player.personId !== undefined && player.personId === PersonId.parse(player.id)
   const linked = player.personId !== undefined && !ownProfile
-  const mine = linked && player.personId === PersonId.parse(viewer.playerId)
+  const mine = linked && player.personId === PersonId.parse(viewer.accountId)
   const organizes = can('roster.edit') && viewer.playerId !== player.id
   if (!membership || (!organizes && !mine)) return null
   const undoable = organizes && linked && !mine && organizerMayUnlink(player.linkedAt, at)
@@ -178,6 +178,7 @@ export function MemberMenu({
           <OfferSheet
             groupId={groupId}
             player={player}
+            role={membership.role}
             open={open === 'offer'}
             onOpenChange={shut}
           />

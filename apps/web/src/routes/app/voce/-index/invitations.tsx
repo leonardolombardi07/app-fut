@@ -31,12 +31,19 @@ type Answering = { id: string; accept: boolean }
  * invitation that offers a record the group keeps of them says what comes
  * with it before they answer (owner's decision 4, 2026-12-12).
  */
-export function Invitations({ viewerId }: { viewerId: PlayerId }) {
+export function Invitations({
+  viewerId,
+  accountId,
+}: {
+  viewerId: PlayerId
+  /** Their own profile, the Person's: what an offer may complete. */
+  accountId: PlayerId
+}) {
   const intl = useIntl()
   const invitations = useMyInvitations(viewerId)
   const groups = useGroups()
   const players = usePlayers()
-  const own = usePlayer(viewerId)
+  const own = usePlayer(accountId)
   const [answering, setAnswering] = useState<Answering>()
   const rows = invitations.flatMap((invitation) => {
     const group = groups.find((each) => each.id === invitation.groupId)
@@ -193,7 +200,7 @@ function Offer({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const offer = useLinkOffer(invitation.id)
+  const offer = useLinkOffer(invitation.id, answering?.id === invitation.id)
   const missing = missingTraits(own)
   const [take, setTake] = useState<PersonTrait[]>([])
   return (

@@ -71,8 +71,8 @@ function YouScreen() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           {/* A group asking them in comes before everything: it waits on their answer. */}
-          <Invitations viewerId={viewer.playerId} />
-          <UnlinkNotices viewerId={viewer.playerId} />
+          <Invitations viewerId={viewer.playerId} accountId={viewer.accountId} />
+          <UnlinkNotices accountId={viewer.accountId} />
           {mine.length === 0 ? (
             <EmptyState
               title={intl.formatMessage({ id: 'home.noGroup.title' })}

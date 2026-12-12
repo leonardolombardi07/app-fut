@@ -396,6 +396,8 @@ export function useNamedQueryWhileTyping<Name extends ScreenQuery>(
 export function useNamedQueryUnwaited<Name extends ScreenQuery>(
   name: Name,
   input: QueryInput<Name> | undefined,
+  // Kept as it is and not asked again, as while a write that ends what it reads is under way.
+  paused = false,
 ): QueryResult<Name> | undefined {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input ?? null)
@@ -403,6 +405,7 @@ export function useNamedQueryUnwaited<Name extends ScreenQuery>(
     {
       queryKey,
       queryFn: input === undefined ? skipToken : () => ask(name, input, { queryKey }),
+      enabled: !paused,
     },
     namedQueryClient,
   ).data
