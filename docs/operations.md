@@ -953,6 +953,14 @@ the copy that outlives the vendor's plan; Sentry is where an error is noticed an
     with a copy of each script and the release (`apps/web/vite/source-maps.ts`). No map is
     served: the output scan (`scripts/prototype-left-out.mjs`, release and previews) fails a
     build that serves a `.map` file or a script that names one.
+  - A script a package ships already built (the device store's OPFS worker) is copied as it
+    is, not built, so it would keep the package's own `sourceMappingURL`: the build takes the
+    comment out of every copied script and style and moves the map it named (beside the
+    package's file, or inline) out with the others, so it is sent too. Only the release's build
+    path runs the scan: `pnpm check` and CI build the prototype on the default preset and do
+    not scan, so check a change to what the browser loads with `NITRO_PRESET=vercel
+    VITE_PROTOTYPE=0 pnpm --filter @repo/web build`, then `node scripts/prototype-left-out.mjs
+    apps/web/.vercel/output`.
   - The release sends them after the web build and its scan, before the deploy ("Source maps
     to Sentry", `scripts/source-maps-upload.mjs`): under the release the events carry (the
     commit, read from what the build wrote, never recomputed), to `SENTRY_WEB_PROJECT`, matched
