@@ -2345,55 +2345,40 @@ describe('the public channel and the personal one (E1)', () => {
     const game = firstGame(world, cup)
     const hidden = firstGame(world, 'cup-hidden')
     const at = world.now().toISOString()
-    const steps: [string, () => void][] = [
-      ['a game started before publishing', () => world.ok('startMatch', { matchId: game.id, at }, 'admin')],
-      ['publishing', () => world.ok('setCompetitionAddress', { competitionId: cup, slug: 'copa-publica' }, 'admin')],
+    const steps: [string, Parameters<Harness['ok']>[0], object][] = [
+      ['a game started before publishing', 'startMatch', { matchId: game.id, at }],
+      ['publishing', 'setCompetitionAddress', { competitionId: cup, slug: 'copa-publica' }],
       [
         'a goal',
-        () =>
-          world.ok(
-            'recordGoal',
-            { eventId: 'e-public', matchId: game.id, at, seq: 0, teamId: game.homeTeamId },
-            'admin',
-          ),
+        'recordGoal',
+        { eventId: 'e-public', matchId: game.id, at, seq: 0, teamId: game.homeTeamId },
       ],
-      ['an unpublished championship game', () => world.ok('startMatch', { matchId: hidden.id, at }, 'admin')],
+      ['an unpublished championship game', 'startMatch', { matchId: hidden.id, at }],
       [
         "an unpublished championship's goal",
-        () =>
-          world.ok(
-            'recordGoal',
-            { eventId: 'e-hidden', matchId: hidden.id, at, seq: 0, teamId: hidden.homeTeamId },
-            'admin',
-          ),
+        'recordGoal',
+        { eventId: 'e-hidden', matchId: hidden.id, at, seq: 0, teamId: hidden.homeTeamId },
       ],
       [
         'a day answered',
-        () =>
-          world.ok(
-            'answerSession',
-            { attendanceId: 'a-public', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
-            'member',
-          ),
+        'answerSession',
+        { attendanceId: 'a-public', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
       ],
-      ['the game finished', () => world.ok('finishMatch', { matchId: game.id, at }, 'admin')],
-      ['unpublishing', () => world.ok('setCompetitionAddress', { competitionId: cup, slug: null }, 'admin')],
+      ['the game finished', 'finishMatch', { matchId: game.id, at }],
+      ['unpublishing', 'setCompetitionAddress', { competitionId: cup, slug: null }],
       [
         'its description once unpublished',
-        () =>
-          world.ok(
-            'setCompetitionDescription',
-            { competitionId: cup, description: 'Agora sem endereço' },
-            'admin',
-          ),
+        'setCompetitionDescription',
+        { competitionId: cup, description: 'Agora sem endereço' },
       ],
     ]
     const moved: string[] = []
-    for (const [what, step] of steps) {
+    for (const [what, name, input] of steps) {
       /* By its id: the page as it was, published or not, whatever its address. */
       const before = page(world, cup)
       const was = head(world, shown)
-      step()
+      /* The day is a member's to answer; the championship, its organizer's. */
+      world.ok(name, input, name === 'answerSession' ? 'member' : 'admin')
       expect(head(world, shown) > was, what).toBe(page(world, cup) !== before)
       if (head(world, shown) > was) moved.push(what)
     }
