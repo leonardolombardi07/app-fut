@@ -412,7 +412,10 @@ jobs:
         run: |
           # An empty address skips the upgrades and passes: refuse it.
           if [ -z "$APP_URL" ]; then echo "::error::via's deployment has no address."; exit 1; fi
+          # tee alone would hide the upgrade's exit code: a refusal fails here, by name.
+          set -o pipefail
           node apps/api/scripts/migrate.mjs upgrade | tee upgrade-via.ndjson
+          if grep -q 'upgrade.failed' upgrade-via.ndjson; then echo "::error::An upgrade was refused (above)."; exit 1; fi
           if grep -q 'upgrade.skipped' upgrade-via.ndjson; then echo "::error::The upgrades did not run."; exit 1; fi
 
       - name: via's API must say it is finished
@@ -429,6 +432,7 @@ jobs:
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
+          set -o pipefail
           node apps/api/scripts/release-window.mjs status | tee window-status.ndjson
           node -e 'const l=require("node:fs").readFileSync("window-status.ndjson","utf8").trim().split("\n").map(x=>JSON.parse(x)).find(x=>x.event==="window.status");if(!l||l.closed!==true){console.log("::error::The store is not closed: hop 2 would drop what production reads.");process.exit(1)}'
 
@@ -461,7 +465,10 @@ jobs:
         run: |
           # An empty address skips the upgrades and passes: refuse it.
           if [ -z "$APP_URL" ]; then echo "::error::The API's deployment has no address."; exit 1; fi
+          # tee alone would hide the upgrade's exit code: a refusal fails here, by name.
+          set -o pipefail
           node apps/api/scripts/migrate.mjs upgrade | tee upgrade.ndjson
+          if grep -q 'upgrade.failed' upgrade.ndjson; then echo "::error::An upgrade was refused (above)."; exit 1; fi
           if grep -q 'upgrade.skipped' upgrade.ndjson; then echo "::error::The upgrades did not run."; exit 1; fi
 
       - name: The new API must say it is current
