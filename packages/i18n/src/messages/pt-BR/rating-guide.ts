@@ -64,7 +64,7 @@ export const ratingGuide = {
 
   'ratingGuide.section.attributes': 'O que cada atributo quer dizer',
   'ratingGuide.attributes.intro':
-    'Os atributos vêm em grupos. Cada grupo tem a sua nota, que pode ser um número só ou sair dos detalhes, e o geral é a média dos grupos que contam na posição do jogador. Comece pelos grupos; abra os detalhes só quando souber dizer a diferença entre um e outro.',
+    'Os atributos vêm em grupos. Cada grupo tem a sua nota, que pode ser um número só ou sair dos detalhes, e o geral é um número só, o mesmo em qualquer posição, que mexer nos grupos não muda (a não ser em Geral acompanha). Comece pelo geral e pelos grupos; abra os detalhes só quando souber dizer a diferença entre um e outro.',
   'ratingGuide.attributes.example': 'Em campo',
   'ratingGuide.attributes.details': 'Os detalhes',
 
@@ -76,7 +76,7 @@ export const ratingGuide = {
   'ratingGuide.professionals.shape':
     'Ao adicionar alguém, dá para começar pelos atributos de um profissional que joga parecido (as notas são do EA FC 25). Use para o formato: onde o jogador é mais forte e mais fraco, se é rápido mas pouco técnico, se passa bem e perde no corpo a corpo.',
   'ratingGuide.professionals.level':
-    'O nível não vem junto. Um profissional tem 85 ou 90 porque é comparado com profissionais. Depois de copiar, desça o geral até o lugar do jogador entre os colegas: os grupos descem juntos e o formato fica.',
+    'O nível não vem junto. Um profissional tem 85 ou 90 porque é comparado com profissionais. Depois de copiar, ajuste o geral ao lugar do jogador entre os colegas: os grupos ficam e mostram o formato.',
 
   'ratingGuide.example.pace':
     'Na bola espirrada no meio-campo, ele chega primeiro e já sai em contra-ataque.',

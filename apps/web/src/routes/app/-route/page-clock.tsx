@@ -6,7 +6,8 @@ import { ClockProvider } from '@/lib/intl'
 /**
  * The clock a page shows its dates and times on: its group's (`Group.timeZone`)
  * on a group's, pelada's or championship's page and in its side panel, else
- * the app's default. A list across groups (Voce, Descobrir) keeps the default.
+ * the app's default. On a page across groups (Voce, Descobrir) each item sits
+ * on its own group's clock instead (`ItemClock`, C25.16).
  */
 export function PageClock({
   groupId,

@@ -1,4 +1,5 @@
 import {
+  groupTimeZone,
   placeOf,
   rosterOf,
   type CompetitionId,
@@ -21,18 +22,21 @@ import {
   now,
   useOpenSessions,
   useAttendancesOfSessions,
+  useCallSessions,
   useComingGames,
   useCompetitions,
   useGroups,
   useMembershipsOf,
+  useMyCalls,
   useRoster,
   useVenues,
   useViewer,
 } from '@/lib/data'
-import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { ClockProvider } from '@/lib/intl'
 import { dot } from '@/lib/punctuation'
 import { GroupMark } from '../../-shared/group-mark'
+import { ItemClock } from '../../-shared/item-clock'
 import { grace } from '../../-shared/my-groups'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../../-shared/session-panel'
@@ -46,6 +50,8 @@ type Item =
       kind: 'session'
       key: string
       at: string
+      /** Its group's clock; absent while nothing says which. */
+      timeZone: string | undefined
       group: Group | undefined
       session: Session
       place: RosterPlace
@@ -54,6 +60,7 @@ type Item =
       kind: 'game'
       key: string
       at: string
+      timeZone: string | undefined
       group: Group | undefined
       competitionId: CompetitionId
       competition: string
@@ -74,7 +81,6 @@ export function Week({
   quiet?: boolean
 }) {
   const intl = useIntl()
-  const format = useFormat()
   /* A person is someone else in each group (P2): each pelada asks for their Player there. */
   const { playerInGroup } = useViewer()
   const groups = useGroups()
@@ -83,6 +89,9 @@ export function Week({
   const competitions = useCompetitions()
   /* Served: the games of their teams alone, never every game on the device. */
   const games = useComingGames()
+  /* A pelada of a group they are hired into: its group is not on the device, its call says its clock. */
+  const { calls } = useMyCalls()
+  const called = useCallSessions(calls)
   const [answering, setAnswering] = useState<SessionId>()
   const from = useMemo(() => new Date(Date.parse(now()) - grace).toISOString(), [])
   const upcoming = useMemo(
@@ -106,11 +115,13 @@ export function Week({
       if (place.status === 'out') continue
       /* Another group's pelada is mine only once I am on its list. */
       if (place.status === 'unanswered' && !mine.has(session.groupId)) continue
+      const group = groupOf.get(session.groupId)
       list.push({
         kind: 'session',
         key: session.id,
         at: session.startsAt,
-        group: groupOf.get(session.groupId),
+        timeZone: group ? groupTimeZone(group) : called.get(session.id)?.timeZone,
+        group,
         session,
         place,
       })
@@ -120,6 +131,7 @@ export function Week({
       if (game.scheduledAt < from) continue
       const competition = competitionOf.get(game.competitionId)
       if (competition === undefined) continue
+      const group = groupOf.get(game.groupId)
       const named = new Map(
         competition.teams.map((team) => [team.id, competitionTeamName(intl, competition, team)]),
       )
@@ -127,7 +139,8 @@ export function Week({
         kind: 'game',
         key: game.matchId,
         at: game.scheduledAt,
-        group: groupOf.get(game.groupId),
+        timeZone: group ? groupTimeZone(group) : undefined,
+        group,
         competitionId: competition.id,
         competition: competition.name,
         home: named.get(game.homeTeamId) ?? '',
@@ -135,7 +148,18 @@ export function Week({
       })
     }
     return list.sort((a, b) => a.at.localeCompare(b.at)).slice(0, shown)
-  }, [groups, memberships, attendances, upcoming, competitions, games, playerInGroup, from, intl])
+  }, [
+    groups,
+    memberships,
+    attendances,
+    upcoming,
+    competitions,
+    games,
+    called,
+    playerInGroup,
+    from,
+    intl,
+  ])
 
   /*
    * Looked up among the coming peladas, not the rows: saying no takes the row
@@ -188,7 +212,16 @@ export function Week({
         <Card className="p-0" data-testid="week">
           <ul className="divide-y divide-border">
             {items.map((item) => {
-              const when = `${format.shortDay(item.at)}${dot}${format.time(item.at)}`
+              /* On its own group's clock, named when the reader could take it for their own. */
+              const when = (
+                <ItemClock timeZone={item.timeZone}>
+                  {({ format, note }) =>
+                    [format.shortDay(item.at), format.time(item.at), note(item.at)]
+                      .filter((part) => part !== undefined)
+                      .join(dot)
+                  }
+                </ItemClock>
+              )
               const body = (
                 <>
                   {item.group ? (
@@ -209,8 +242,17 @@ export function Week({
                         (item.session.name ?? item.group?.name ?? '')
                       )}
                     </span>
-                    <span className="truncate text-xs text-text-muted">
-                      {item.kind === 'game' ? [item.competition, when].join(dot) : when}
+                    {/* Two lines at most: a phone keeps the clock's name in sight. */}
+                    <span className="line-clamp-2 text-xs text-text-muted">
+                      {item.kind === 'game' ? (
+                        <>
+                          {item.competition}
+                          {dot}
+                          {when}
+                        </>
+                      ) : (
+                        when
+                      )}
                     </span>
                   </span>
                 </>
@@ -273,14 +315,17 @@ export function Week({
         </Card>
       )}
       {openSession && openGroup ? (
-        <AnswerSheet
-          session={openSession}
-          group={openGroup}
-          viewerId={playerInGroup(openGroup.id)}
-          onClose={() => {
-            setAnswering(undefined)
-          }}
-        />
+        /* The sheet is the pelada's own: its times on its group's clock, as on its page. */
+        <ClockProvider timeZone={groupTimeZone(openGroup)}>
+          <AnswerSheet
+            session={openSession}
+            group={openGroup}
+            viewerId={playerInGroup(openGroup.id)}
+            onClose={() => {
+              setAnswering(undefined)
+            }}
+          />
+        </ClockProvider>
       ) : null}
     </Section>
   )
