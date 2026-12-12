@@ -33,6 +33,16 @@ export type Feed = {
   commit: () => void
 }
 
+/**
+ * A command's own rows, written over the confirmed ones inside an optimistic
+ * transaction (`outbox.ts`): call these only within `transaction.mutate`.
+ */
+export type Layer = {
+  /** Put a whole row; `false` when it fails its schema (nothing is written). */
+  put: (raw: unknown) => boolean
+  remove: (key: string) => void
+}
+
 type Controls<Name extends ResourceName> = Parameters<SyncConfig<Row<Name>, string>['sync']>[0]
 
 /**
@@ -42,7 +52,7 @@ type Controls<Name extends ResourceName> = Parameters<SyncConfig<Row<Name>, stri
  */
 function createSubjectCollection<Name extends ResourceName>(
   name: Name,
-): { collection: Collection<Row<Name>, string>; feed: Feed } {
+): { collection: Collection<Row<Name>, string>; feed: Feed; layer: Layer } {
   let controls: Controls<Name> | undefined
   /* The rows parsed in this answer, so `put` writes the typed value `parse` made. */
   const parsed = new Map<string, Row<Name>>()
@@ -96,24 +106,55 @@ function createSubjectCollection<Name extends ResourceName>(
       void live().commit()
     },
   }
-  return { collection, feed }
+  const layer: Layer = {
+    put(raw) {
+      const result = schema.safeParse(raw)
+      if (!result.success) return false
+      const row = result.data
+      const key = rowKey(name, row)
+      if (!collection.has(key)) {
+        collection.insert(row)
+        return true
+      }
+      /* Whole, as the sync writes rows: a field the new row lacks goes. */
+      collection.update(key, (draft) => {
+        for (const field of Object.keys(draft)) {
+          if (!Object.hasOwn(row, field)) Reflect.deleteProperty(draft, field)
+        }
+        Object.assign(draft, row)
+      })
+      return true
+    },
+    remove(key) {
+      if (collection.has(key)) collection.delete(key)
+    },
+  }
+  return { collection, feed, layer }
 }
 
 type SubjectCollections = {
   [Name in ResourceName]?: Collection<Row<Name>, string>
 }
 
-let made: { collections: SubjectCollections; feeds: Map<ResourceName, Feed> } | undefined
+type Made = {
+  collections: SubjectCollections
+  feeds: Map<ResourceName, Feed>
+  layers: Map<ResourceName, Layer>
+}
 
-function make(): { collections: SubjectCollections; feeds: Map<ResourceName, Feed> } {
+let made: Made | undefined
+
+function make(): Made {
   const collections: SubjectCollections = {}
   const feeds = new Map<ResourceName, Feed>()
+  const layers = new Map<ResourceName, Layer>()
   for (const name of subjectResources) {
-    const { collection, feed } = createSubjectCollection(name)
+    const { collection, feed, layer } = createSubjectCollection(name)
     Object.assign(collections, { [name]: collection })
     feeds.set(name, feed)
+    layers.set(name, layer)
   }
-  return { collections, feeds }
+  return { collections, feeds, layers }
 }
 
 /** Browser only, made on first use. */
@@ -125,4 +166,9 @@ export function subjectCollections(): SubjectCollections {
 export function feedOf(name: ResourceName): Feed | undefined {
   made ??= make()
   return made.feeds.get(name)
+}
+
+export function layerOf(name: ResourceName): Layer | undefined {
+  made ??= make()
+  return made.layers.get(name)
 }

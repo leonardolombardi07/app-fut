@@ -6,6 +6,7 @@ import {
   type SubjectAsked,
   type SubjectsAnswer,
   type SubjectsRequest,
+  type Wrote,
 } from '@repo/domain'
 import { reportCaught } from '@/lib/telemetry'
 import { api, ensureBackend } from '../backend'
@@ -54,6 +55,8 @@ const onTheWay = new Set<SubjectKey>()
 /** Asked next without "since": the prototype's mock cannot say what another tab wrote. */
 const askWhole = new Set<SubjectKey>()
 let asking = false
+/* Set while subjects are read whole after another epoch: the outbox waits for it. */
+let rereading = false
 
 /* ------------------------------ Who listens ------------------------------- */
 
@@ -248,6 +251,10 @@ async function pump(): Promise<void> {
     }
   } finally {
     asking = false
+    if (rereading && wanted.size === 0) {
+      rereading = false
+      changed()
+    }
   }
 }
 
@@ -382,12 +389,14 @@ class Writes {
 
 function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
   const answered = new Set(answer.subjects.map((subject) => subject.key))
+  const sameEpoch = index.epoch === undefined || answer.epoch === index.epoch
   /* Another timeline: every version held is from the old one, so read those subjects whole. */
-  if (index.epoch !== undefined && answer.epoch !== index.epoch) {
+  if (!sameEpoch) {
     for (const key of index.subjects()) {
       if (answered.has(key)) continue
       index.forgetVersion(key)
       wanted.add(key)
+      rereading = true
     }
   }
   index.epoch = answer.epoch
@@ -402,6 +411,16 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       writes.letGoAll(subject.key)
       index.forgetSubject(subject.key)
       states.set(subject.key, { kind: 'missing' })
+      continue
+    }
+    /*
+     * Read before a write this device has already applied from its `wrote`:
+     * older than what is held, so it would put old rows back. Asked again.
+     */
+    const held = index.subject(subject.key)
+    if (sameEpoch && held !== undefined && held.version > subject.version) {
+      answered.delete(subject.key)
+      wanted.add(subject.key)
       continue
     }
     const named = new Set<string>()
@@ -492,4 +511,55 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
     if (held !== undefined && (heardVersions.get(key) ?? 0) > held.version) wanted.add(key)
   }
   return { rows: writes.rows, dropped: writes.dropped }
+}
+
+/* --------------------------- What a write wrote --------------------------- */
+
+/**
+ * Apply what this device's own command wrote (section 6, H4): a subject held
+ * at `from` under the same `access` takes `changed` and `gone` in place and
+ * is at `version`; one held at another version asks "since", under another
+ * `access` reads whole; one not held is left alone.
+ */
+export function applyWrote(wrote: readonly Wrote[]): void {
+  const inPlace: SubjectsAnswer['subjects'] = []
+  for (const entry of wrote) {
+    const key = SubjectKey.safeParse(entry.subject)
+    if (!key.success) continue
+    const held = index.subject(key.data)
+    if (held === undefined || held.version >= entry.version) continue
+    if (held.access !== entry.access) {
+      askWhole.add(key.data)
+      wanted.add(key.data)
+    } else if (held.version === entry.from) {
+      inPlace.push({
+        kind: 'since',
+        key: key.data,
+        version: entry.version,
+        access: entry.access,
+        changed: entry.changed,
+        gone: entry.gone,
+      })
+    } else wanted.add(key.data)
+  }
+  const epoch = index.epoch
+  if (inPlace.length > 0 && epoch !== undefined) {
+    apply({ epoch, subjects: inPlace, named: {} })
+  }
+  changed()
+  void pump()
+}
+
+/**
+ * A command applied with an empty `wrote` (a repeat, applied before) or
+ * refused: what it changed is not known here, so every held subject asks "since".
+ */
+export function askHeldAgain(): void {
+  for (const key of index.subjects()) wanted.add(key)
+  void pump()
+}
+
+/** Whether subjects are being read whole after another epoch: the outbox holds meanwhile. */
+export function isRereading(): boolean {
+  return rereading
 }
