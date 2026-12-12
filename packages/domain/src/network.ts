@@ -53,6 +53,8 @@ export function networkCardOf(
   player: Player,
   data: NetworkData,
   at: Instant,
+  /** Whose rows are theirs: a Person's every linked Player (`networkSubjectOf`). Default: the one id. */
+  ids: ReadonlySet<string> = new Set([player.id]),
 ): NetworkCard | undefined {
   if (isMinorOn(player, at)) return undefined
   const finished = new Map<SessionId, GroupId>()
@@ -60,12 +62,12 @@ export function networkCardOf(
     if (session.status === 'finished') finished.set(session.id, session.groupId)
   }
   const said = data.attendances.filter(
-    (row) => row.playerId === player.id && row.answer === 'in' && finished.has(row.sessionId),
+    (row) => ids.has(row.playerId) && row.answer === 'in' && finished.has(row.sessionId),
   )
   const played = said.filter((row) => row.present !== false)
   const groups = new Set(played.flatMap((row) => finished.get(row.sessionId) ?? []))
   const vouchers = new Set(
-    data.vouches.filter((vouch) => vouch.playerId === player.id).map((vouch) => vouch.groupId),
+    data.vouches.filter((vouch) => ids.has(vouch.playerId)).map((vouch) => vouch.groupId),
   )
   return {
     playerId: player.id,

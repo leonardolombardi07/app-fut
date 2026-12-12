@@ -65,18 +65,16 @@ export async function closeDuePollsSoon(actor: string | null): Promise<void> {
 
 /**
  * Whether an open poll's day in one of the reader's groups finished past its
- * deadline: one statement, the engine's with it. Its groups are those any
- * Player or membership of the reader names (as `readerFrom` in `subjects.ts`
- * starts from), a bound from above: the write itself keeps to `readerOf`.
+ * deadline: one statement, the engine's with it. Its groups are those the
+ * reader's Players name (as `readerFrom` in `subjects.ts` starts from; from
+ * P3b no membership row is read), a bound from above: the write itself keeps
+ * to `readerOf`.
  */
 async function anyDue(actor: string, at: Instant): Promise<boolean> {
   const found: Row[] = await database().query(
     `WITH mine AS (
        SELECT key, body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
-     selves AS (SELECT $1 AS id UNION SELECT key FROM mine),
-     theirs AS (
-       SELECT body #>> '{groupId}' AS g FROM mine
-       UNION SELECT group_id FROM memberships WHERE NOT gone AND player_id IN (SELECT id FROM selves))
+     theirs AS (SELECT body #>> '{groupId}' AS g FROM mine)
      SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes,
        p.body #>> '{closesAt}' AS closes_at
      FROM store_meta m

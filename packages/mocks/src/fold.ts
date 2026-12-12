@@ -595,3 +595,71 @@ export function planFold(db: Db): FoldPlan {
     },
   }
 }
+
+/**
+ * What P3b does with a Player that has no group (design section 6.3). P2 made
+ * an account holder in no group a Person with their id, and left their row
+ * beside it as a Player of no group, linked to that Person: it keeps every
+ * field it had, and the Person took each trait it holds (`personFrom`). From
+ * P3b no Player is stored without its group, so that one is dropped, but only
+ * when it shares its Person's id, so the rows outside any group that name the
+ * id (photos, availabilities, bookings) still find the Person, and only when
+ * nothing else names it: no row of a group (memberships and the retired
+ * resources included, since the fold has run first), no other Player and no
+ * archived membership. Anything else is a problem, and the release stops on
+ * it, writing nothing.
+ */
+export type SettlePlan = {
+  /** Players dropped: groupless, linked to a live Person, named by nothing. */
+  drop: readonly string[]
+  /** Why each other Player without a group or standing cannot be stored. */
+  problems: readonly string[]
+}
+
+export function planSettle(db: Db): SettlePlan {
+  const loose = db.rows('players').filter((player) => player.groupId === undefined)
+  if (loose.length === 0) return { drop: [], problems: [] }
+  const ids = new Set<string>(loose.map((player) => player.id))
+  /* Where each loose id is named: the fold's own reading of which strings name a Player. */
+  const named = new Map<string, Set<string>>()
+  function note(id: string, where: string): void {
+    if (!ids.has(id)) return
+    const places = named.get(id) ?? new Set<string>()
+    places.add(where)
+    named.set(id, places)
+  }
+  for (const name of resourceNames) {
+    /* Outside any group a row names a Person, who keeps the id (`outside`); Players are read below. */
+    if (outside.has(name)) continue
+    for (const row of db.rows(name)) {
+      stringsIn(row, new Set([...(personKeys[name] ?? []), 'personId']), (id) => {
+        note(id, name)
+      })
+    }
+  }
+  /* Another Player's `personId` is its Person: the account that joined a group since P2. */
+  const onlyPerson = new Set(['personId'])
+  for (const player of db.rows('players')) {
+    stringsIn(player, onlyPerson, (id) => {
+      if (id !== player.id) note(id, 'players')
+    })
+  }
+  for (const id of ids) {
+    if (db.archivedMembershipsOf(id).length > 0) note(id, 'removed memberships')
+  }
+  const drop: string[] = []
+  const problems: string[] = []
+  for (const player of loose) {
+    const person = player.personId === undefined ? undefined : db.get('people', player.personId)
+    const places = named.get(player.id)
+    if (person === undefined) problems.push(`player ${player.id} has no group and no Person`)
+    else if (!sameId(player.id, person.id))
+      problems.push(`player ${player.id} has no group and its Person is ${person.id}`)
+    else if (places !== undefined)
+      problems.push(
+        `player ${player.id} has no group and is named by ${[...places].sort().join(', ')}`,
+      )
+    else drop.push(player.id)
+  }
+  return { drop: drop.sort(), problems }
+}

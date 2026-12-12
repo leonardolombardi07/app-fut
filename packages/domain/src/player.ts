@@ -210,17 +210,18 @@ export const Player = z.object({
   /**
    * What they give an organizer to be found by. Absent: they made none, and
    * nobody outside their groups finds them. Theirs alone to set
-   * (`setPlayerCode`); never a minor's. Read it only through `reachOf`.
+   * (`setPersonCode`); never a minor's. Read it only through `reachOf`.
    */
   code: PlayerCode.optional(),
   /*
-   * Person and Player (docs/design/person-player.md): what a Player is from
-   * P2 on, how one group sees and records someone. Learned in P1, written
-   * from P2; a row without them is of today's shape, one global player whose
-   * groups are its memberships. Read only through `@repo/mocks` `standing.ts`
-   * and its readers, never field by field. Lazy: `attributes.ts`,
-   * `playstyle.ts` and `group.ts` reach this module, so their schemas are not
-   * built when it is.
+   * Person and Player (docs/design/person-player.md): how one group sees and
+   * records someone. Every stored Player has its group and standing from P3b
+   * (`storedPlayerProblem`); a row without them was of the shape before P2,
+   * one global player whose groups were its memberships, and the row upgrade
+   * folds it (`fold.ts`). Served, they may be absent: a reader outside the
+   * group does not get its standing (`playersAsRead`), and a stranger gets a
+   * name only (`publicRows`). Lazy: `attributes.ts`, `playstyle.ts` and
+   * `group.ts` reach this module, so their schemas are not built when it is.
    */
   /** The one group this Player belongs to, for good. */
   groupId: GroupId.optional(),
@@ -243,6 +244,17 @@ export const Player = z.object({
   playstyles: z.lazy(() => Playstyles).optional(),
 })
 export type Player = z.infer<typeof Player>
+
+/**
+ * Why a Player may not be stored, if it may not: from P3b every stored Player
+ * says its group and standing (docs/design/person-player.md, section 6.3).
+ * `undefined` when it may.
+ */
+export function storedPlayerProblem(player: Player): string | undefined {
+  if (player.groupId === undefined) return `player ${player.id} has no group`
+  if (player.standing === undefined) return `player ${player.id} has no standing`
+  return undefined
+}
 
 /** Other positions, without the main one and without repeats, in the usual order. */
 export function otherPositionsOf(

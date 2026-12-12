@@ -6,7 +6,7 @@
 export * from './backend'
 export * from './db'
 export { visibleRows } from './deletions'
-export { derivedPlayerId, planFold, type FoldPlan } from './fold'
+export { derivedPlayerId, planFold, planSettle, type FoldPlan, type SettlePlan } from './fold'
 export { storeOveralls } from './stored-overall'
 export { linkedPlayers, shownPlayer, shownView } from './person-player'
 export * from './http'

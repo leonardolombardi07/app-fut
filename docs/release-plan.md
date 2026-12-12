@@ -37,7 +37,7 @@ The rehearsal ran this order (B, then 17, then the zone write half) with release
 
 The whole chain, production through release 18, was rehearsed on a local PGlite copy of production's shape (`scripts/rehearse.ps1`; results and steps in `docs/design/notes/w25-release-rehearsal.md`). Releases 1 to 17 ran clean. Four questions stay open:
 
-1. **Release 18 stops on someone with an account and no group.** P2 (release 9) makes their Person but leaves their old groupless Player row, and `20261212_person_player_settled` refuses it ("player ... has no group"), writing nothing. The seed has such a person on purpose (a newcomer on their first day); production very likely has some. P3b decides: drop such a Player once its Person exists, or allow it. Until then release 18 cannot finish. **Production today:** 0 such accounts (2 accounts, both with a live membership); the owner confirmed dropping such a Player anyway.
+1. **Release 18 stops on someone with an account and no group.** P2 (release 9) makes their Person but leaves their old groupless Player row, and `20261212_person_player_settled` refuses it ("player ... has no group"), writing nothing. The seed has such a person on purpose (a newcomer on their first day); production very likely has some. **Decided by the owner on 2026-12-12: drop it** (release 18 below), accepting that a rollback to 17 leaves such a person unable to answer a call or show a card until the roll forward. **Production today:** 0 such accounts (2 accounts, both with a live membership).
 2. **Release 12 leaves sessions without a duration, as it should (settled).** `20261211_session_duration` rewrites only sessions holding one of the old times (`endsAt`, `startedAt`, `endedAt`). Production's 7 sessions hold none of them and no `durationMinutes`: the upgrade skips all 7 and they keep a start with no duration, which every reader accepts ("duration unsaid"; a poll's deadline counts from the start). The plan's "every session with a duration" was wrong and now reads "no `old_times`". The rehearsal data already has this case: 23 of its 24 sessions are like production's.
 3. **Production's store engine** (decision 3 below): answered, **`typed`** (2026-12-12). The SQL checks in this plan, written for the typed tables, apply as they are. A store seeded or imported locally starts on `rows`; the rehearsal moved it to `typed` first, as production is.
 4. **The C25.14 zone learn half must go live before its write half.** The write half (`claude/w25-group-zone-write`, shape 11 / 11, row upgrade `20261211_group_time_zone`) refuses itself after release 17 as built in the rehearsal (writes 11 over reads 10): "writes 11 is above the reads 10 of the release it replaces". Rolled back to that release 17 the store is not writable (stored 11, reads 10). The learn half (`182bbea8` on `staging`, reads 11) must be live first. Taken from `staging` today it rides with release 16; the rehearsal carried it inside release 17 (11 / 10) and every check passed (below, "Not yet placed").
@@ -542,7 +542,12 @@ A rollback never touches the database.
   - `memberships` and the archive are no longer served;
   - `updateMember`, `updatePlayerDetails`, `setPlayerCode` and `addExistingPlayer` are gone;
   - handlers read member Players only, and the API reads `person_id` alone;
-  - an upgrade refuses the release if any Player lacks a group or a standing.
+  - an upgrade drops the groupless Player P2 left beside an account in no group (it shares its Person's id and nothing names it), and refuses the release if any other Player lacks a group or a standing.
+  - the network knows a Person (`networkSubjectOf`): an account with a Person and no Player (every sign-up from P3b, and whoever the drop leaves so) answers calls, gets a card and is vouched for.
+
+  The rehearsal's finding 1 (`w25-release-rehearsal.md`) is why the drop exists. Rehearsed from `after-r17` (`w25-p3b-settle-C24.16.md`): the count read 1 / 1 / 0 / 0 before and 0 after, the upgrade wrote 1 row, `health` current. **Rolled back to 17**, someone dropped signs in and edits their contact and availability, but cannot answer a call and has no card: as anyone who signed up on 17 itself, whose sign-up also writes a Person only. Rolling forward restores it. Rehearsed again on 17 with the zone write half (`89872cf9`), with the same counts and the same rollback.
+
+  **Decided by the owner on 2026-12-12:** drop the groupless Player, and accept that rollback limit: after a rollback of release 18 such a person signs in and saves their contact, but answering a call is refused and their card is missing until release 18 is back. Still open: the read-only count of such people in production (the `loose_players` check above), on the owner's word.
 
   The branch's hand-over is `w25-person-p3b-C24.16.md`, and its PGlite proof ran in release order.
 - **Built from:** `claude/w25-person-p3b-2` (`8f2338ea` today), merged with `staging` again and the proof run again. If `staging` gained a migration, its backfill folder is renamed and re-parented after it.
@@ -552,7 +557,8 @@ A rollback never touches the database.
   ```sql
   SELECT count(*) FROM memberships WHERE NOT gone;
   SELECT count(*) FROM removed_memberships WHERE NOT gone;
-  SELECT count(*) FROM players WHERE NOT gone AND (body->>'groupId' IS NULL OR body->'standing' IS NULL);
+  -- A Player with a group but no standing: P2 should leave none.
+  SELECT count(*) FROM players WHERE NOT gone AND body->>'groupId' IS NOT NULL AND body->'standing' IS NULL;
   -- An account whose player_id another account holds as its Person: the backfill skips it.
   SELECT u.id FROM auth_user u
    WHERE u.person_id IS NULL AND u.player_id IS NOT NULL
@@ -563,8 +569,62 @@ A rollback never touches the database.
      AND NOT EXISTS (SELECT 1 FROM people p
                       WHERE p.key = COALESCE(u.person_id, u.player_id) AND NOT p.gone);
   ```
+  The Players without a group (`loose_players`): `droppable` the upgrade drops; `named` and `without_own_person` must be 0, or it refuses. `named` looks for the id anywhere in a group's row, so it also counts a call application or group invitation naming the Person, which the upgrade does not (it is never under: a positive is a row to look at, not yet a refusal). Its tables are `resourceNames` outside a group's (`outside` in `fold.ts`) and the archive, as of this release.
+  ```sql
+WITH loose AS (
+  SELECT p.key,
+         COALESCE(p.body->>'personId' = p.key, false)
+           AND EXISTS (SELECT 1 FROM people pe WHERE pe.key = p.key AND NOT pe.gone) AS own_person
+    FROM players p
+   WHERE NOT p.gone AND p.body->>'groupId' IS NULL
+), named AS (
+  SELECT l.key FROM loose l
+   WHERE EXISTS (SELECT 1 FROM players o WHERE NOT o.gone AND o.key <> l.key
+                   AND jsonb_path_exists(o.body::jsonb - 'personId', '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM groups r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM memberships r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attribute_changes r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM invites r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM sessions r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attendances r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM teams r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM next_matches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM team_drafts r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM tallies r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM ties r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM matches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM match_events r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM ledger r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM payment_claims r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attachments r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media_files r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media_notes r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM pools r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competitions r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM rulings r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competition_log r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM notices_seen r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM series r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM polls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competition_polls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM vouches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM open_calls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM reviews r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM overrides r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM group_invitations r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM removed_memberships r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+)
+SELECT count(*)::int AS loose_players,
+       count(*) FILTER (WHERE own_person AND key NOT IN (SELECT key FROM named))::int AS droppable,
+       count(*) FILTER (WHERE key IN (SELECT key FROM named))::int AS named,
+       count(*) FILTER (WHERE NOT own_person)::int AS without_own_person
+  FROM loose;
+  ```
 - **Verify after:**
   - `SELECT count(*) FROM auth_user WHERE player_id IS NOT NULL AND person_id IS NULL;` is 0;
+  - `SELECT count(*) FROM players WHERE NOT gone AND body->>'groupId' IS NULL;` is 0;
+  - someone whose groupless Player was dropped signs in and sees their profile;
   - the upgrade is listed;
   - the owner signs in and out, edits a member and removes and restores one;
   - Sentry shows no 404 on `/memberships`.

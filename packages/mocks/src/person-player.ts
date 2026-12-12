@@ -99,15 +99,12 @@ export function ownPlayerIn(db: Db, groupId: GroupId, actor: Actor): Player | un
   if (linked !== undefined) return linked
   const own = db.get('players', actor)
   if (own === undefined || own.personId !== undefined) return undefined
-  if (own.groupId !== undefined) return own.groupId === groupId ? own : undefined
-  const member = membershipsOf(db).some((row) => row.groupId === groupId && row.playerId === own.id)
-  const left = departuresOf(db, own.id).some((row) => row.groupId === groupId)
-  return member || left ? own : undefined
+  return own.groupId === groupId ? own : undefined
 }
 
-/** A membership by its id, of either shape: the row, else the member Player that holds it. */
+/** A membership by its id: the member Player that holds it. */
 export function membershipById(db: Db, id: string): Membership | undefined {
-  return db.get('memberships', id) ?? membershipsOf(db).find((row) => row.id === id)
+  return membershipsOf(db).find((row) => row.id === id)
 }
 
 /** A membership by its id or its Player's id (P2's commands name the Player). */
@@ -115,10 +112,8 @@ export function membershipOf(db: Db, id: string): Membership | undefined {
   return membershipById(db, id) ?? membershipsOf(db).find((row) => row.playerId === id)
 }
 
-/** A removed membership by its id or its Player's id: the archive's row, else a Player that left. */
+/** A removed membership by its id or its Player's id: the Player that left. */
 export function departureOf(db: Db, id: string): ArchivedMembership | undefined {
-  const archived = db.archivedMembership(id)
-  if (archived !== undefined) return archived
   const player = db.get('players', id) ?? db.rows('players').find((row) => row.membershipId === id)
   if (player === undefined || player.standing?.kind !== 'left') return undefined
   return departuresOf(db, player.id).find((row) => row.playerId === player.id)
@@ -134,10 +129,16 @@ function memberStanding(membership: Membership): PlayerStanding {
   }
 }
 
-/** The Player of P2's shape that holds this membership, if it is one. */
-function holder(db: Db, membership: Pick<Membership, 'groupId' | 'playerId'>): Player | undefined {
+/**
+ * The Player that holds this membership. Every membership a handler names is
+ * read from one (`membershipsOf`), so none is missing but by a mistake.
+ */
+function holder(db: Db, membership: Pick<Membership, 'groupId' | 'playerId'>): Player {
   const player = db.get('players', membership.playerId)
-  return player?.groupId === membership.groupId ? player : undefined
+  if (player?.groupId !== membership.groupId) {
+    throw new Error(`No Player of group ${membership.groupId} is ${membership.playerId}`)
+  }
+  return player
 }
 
 /** A Player with its group's view replaced: absent playstyles are none. */
@@ -149,21 +150,9 @@ function withView(player: Player, membership: Membership): Player {
   }
 }
 
-/**
- * Write a membership where it lives: its row when there is one, else the
- * standing and view of the Player that holds it (P2's shape). A player of
- * today's shape with no row (a member P1 added in the window) gets a row.
- */
+/** Write a membership where it lives: the standing and view of the Player that holds it. */
 export function putMembership(db: Db, membership: Membership): void {
-  if (db.get('memberships', membership.id) !== undefined) {
-    db.put('memberships', membership)
-    return
-  }
   const player = holder(db, membership)
-  if (player === undefined) {
-    db.put('memberships', membership)
-    return
-  }
   db.put('players', {
     ...withView(player, membership),
     standing: memberStanding(membership),
@@ -171,33 +160,20 @@ export function putMembership(db: Db, membership: Membership): void {
   })
 }
 
-/** End a membership on a day: archived (today's shape), or the Player's standing becomes `left`. */
+/** End a membership on a day: the Player's standing becomes `left`. */
 export function endMembership(db: Db, membership: Membership, leftAt: Instant): void {
-  if (db.get('memberships', membership.id) !== undefined) {
-    db.archiveMembership({ ...membership, leftAt })
-    db.remove('memberships', membership.id)
-    return
-  }
   const player = holder(db, membership)
-  if (player === undefined) return
   db.put('players', {
     ...player,
     standing: { ...memberStanding(membership), kind: 'left', leftAt } as PlayerStanding,
   })
 }
 
-/**
- * Put a removal back exactly as it was: the archive's row becomes a row
- * again (today's shape), or the Player that left is a member again.
- */
+/** Put a removal back exactly as it was: the Player that left is a member again. */
 export function restoreDeparture(db: Db, departure: ArchivedMembership): void {
   const membership = without(departure, ['leftAt'])
   const player = holder(db, departure)
-  if (player?.standing?.kind === 'left') {
-    db.put('players', { ...withView(player, membership), standing: memberStanding(membership) })
-    return
-  }
-  db.put('memberships', membership)
+  db.put('players', { ...withView(player, membership), standing: memberStanding(membership) })
 }
 
 /** The id a group's own new Player takes when a command names only a membership (P1's web app). */
@@ -297,4 +273,35 @@ export function shownView(db: Db): Db {
 /** The Players linked to a Person, in any standing. */
 export function linkedPlayers(db: Db, personId: PersonId | string): Player[] {
   return db.rows('players').filter((row) => row.personId === personId)
+}
+
+/** A Person read as a Player row of today, for the rules written over those (`joinWayOf`, `reachOf`, the network card). */
+export function personAsPlayer(person: Person): Player {
+  const { identityVerified, ...rest } = person
+  return {
+    ...rest,
+    id: PlayerId.parse(person.id),
+    account: { kind: 'claimed', identityVerified },
+  }
+}
+
+/**
+ * Who the network knows by an id (design Appendix B: a call's applicant and a
+ * posted availability name a Person). A Person is read as a Player, and their
+ * history is that of every Player linked to them, in any group; an account
+ * holder has a Person from P2, and from P3b may have no Player at all. An id
+ * that is only a Player (a group's own record) is that Player alone.
+ */
+export function networkSubjectOf(
+  db: Db,
+  id: string,
+): { player: Player; ids: ReadonlySet<string> } | undefined {
+  const person = db.get('people', id)
+  if (person === undefined) {
+    const player = db.get('players', id)
+    return player === undefined ? undefined : { player, ids: new Set([player.id]) }
+  }
+  const ids = new Set<string>([person.id])
+  for (const row of db.rows('players')) if (row.personId === person.id) ids.add(row.id)
+  return { player: personAsPlayer(person), ids }
 }
