@@ -38,6 +38,8 @@ import {
   type SubjectsAnswer,
   type SubjectsRequest,
   type Wrote,
+  GroupTimeZone,
+  defaultTimeZone,
 } from '@repo/domain'
 import { type Db } from './db'
 import { hiddenOf, isHidden, visibleRows, type Hidden } from './deletions'
@@ -881,10 +883,11 @@ export async function answerHistoryPage(
   const [open] = await openAll(source, reader, [subject])
   if (open === undefined) return { status: 404 }
   const { context, opening } = open
+  const zoned = await inGroupZone(source, asked.id, filter)
   const rows: unknown[] = []
   let from = cursor
   for (;;) {
-    const read = await source.history(resource, asked.id, from, historyScan, filter)
+    const read = await source.history(resource, asked.id, from, historyScan, zoned)
     const reversed = await reversedFor(source, resource === 'ledger' ? [read] : [])
     rows.push(...cutRows(reader, opening, 'history', context, resource, read, reversed))
     const last = read.at(-1)
@@ -898,6 +901,23 @@ export async function answerHistoryPage(
       ? JSON.stringify({ at: historyAt(resource, last), key: rowKey(resource, last as never) })
       : null
   return { status: 200, body: { rows: page, next } }
+}
+
+/** A day range with no zone is read on the group's clock (C25.14; absent, `defaultTimeZone`), as `groupMoney` is. */
+async function inGroupZone(
+  source: SubjectSource,
+  groupId: string,
+  filter: HistoryFilter,
+): Promise<HistoryFilter> {
+  if (filter.zone !== undefined || (filter.from === undefined && filter.to === undefined)) {
+    return filter
+  }
+  const [row] = (await source.byKeys(new Map([['groups', [groupId]]]))).get('groups') ?? []
+  const kept =
+    typeof row === 'object' && row !== null && 'timeZone' in row
+      ? GroupTimeZone.safeParse(row.timeZone)
+      : undefined
+  return { ...filter, zone: kept?.success === true ? kept.data : defaultTimeZone }
 }
 
 /* ---------------------------- The mock's change log ------------------------- */

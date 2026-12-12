@@ -19,7 +19,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { changeSettings, updateCompetition } from '@/lib/data'
 import { TimingFields } from '../../../-shared/championship-play'
 import { FormatIcon } from '../../../../-shared/places/format-icon'
-import { timeZones, zoneName } from '../../../../-shared/time-zones'
+import { useZoneOptions } from '../../../../-shared/time-zones'
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
 
@@ -40,6 +40,7 @@ export function PlayTab({
   const intl = useIntl()
   const { competition, matches, events } = championship
   const settings = settingsOf(competition)
+  const zoneOptions = useZoneOptions(settings.timeZone)
   /* The API refuses both once a game has a date or was played: the controls say so first. */
   const started = competitionPlayStarted(matches, (match) => events.get(match.id) ?? noEvents)
   /* A size stepped to and not yet agreed: sent only once the question is answered. */
@@ -152,7 +153,7 @@ export function PlayTab({
           required
           help={intl.formatMessage({ id: 'rules.timeZone.hint' })}
           value={settings.timeZone}
-          options={timeZones.map((zone) => ({ value: zone, label: zoneName(zone) }))}
+          options={zoneOptions}
           onValueChange={(timeZone) => {
             save({ ...settings, timeZone })
           }}
