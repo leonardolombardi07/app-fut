@@ -45,17 +45,21 @@ let tally = fresh()
 let counting = false
 
 type Mode = 'starting' | 'local' | 'leader' | 'follower'
-let deviceOf: () => Device | undefined = () => undefined
-let modeOf: () => Mode = () => 'starting'
-let pendingOf: () => Pending = () => ({ count: 0, oldestMadeAt: undefined })
+/** Where the store and the outbox say what they run on and hold; unset until they start. */
+type Sources = {
+  device?: () => Device | undefined
+  mode?: () => Mode
+  pending?: () => Pending
+}
+const sources: Sources = {}
 
 /**
  * From when the store opens: a page that never opened it has nothing to say.
  * The store says which device and mode it runs in.
  */
 export function startCounting(device: () => Device | undefined, mode: () => Mode): void {
-  deviceOf = device
-  modeOf = mode
+  sources.device = device
+  sources.mode = mode
   if (counting) return
   counting = true
   countWith(takeReport)
@@ -63,7 +67,7 @@ export function startCounting(device: () => Device | undefined, mode: () => Mode
 
 /** The outbox says what it holds unsent. */
 export function countPendingWith(pending: () => Pending): void {
-  pendingOf = pending
+  sources.pending = pending
 }
 
 export function countReread(reason: RereadReason): void {
@@ -138,15 +142,15 @@ export type DataReport = {
  * what happened since).
  */
 export function takeReport(): DataReport | undefined {
-  const device = deviceOf()
+  const device = sources.device?.()
   if (!counting || device === undefined) return undefined
-  const pending = pendingOf()
+  const pending = sources.pending?.() ?? { count: 0, oldestMadeAt: undefined }
   const report: DataReport = {
     kind: 'data',
     device: device.kind === 'memory' ? 'memory' : 'disk',
     memory:
       device.kind !== 'memory' ? null : device.why === signedOutWhy ? 'signedOut' : 'unavailable',
-    mode: modeOf(),
+    mode: sources.mode?.() ?? 'starting',
     pending: Math.min(countAtMost, pending.count),
     oldestPendingMs:
       pending.oldestMadeAt === undefined

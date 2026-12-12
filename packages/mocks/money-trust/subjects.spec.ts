@@ -2458,8 +2458,9 @@ describe('the public channel and the personal one (E1)', () => {
       expect(world.query('championshipPage', { address: cup }, as).status).toBe(404)
     }
     world.ok('setCompetitionAddress', { competitionId: cup, slug: 'copa-publica' }, 'admin')
-    const visible = <Name extends ResourceName>(name: Name): Row<Name>[] =>
-      visibleRows(world.db, name)
+    function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+      return visibleRows(world.db, name)
+    }
     const expected = {
       competitionId: cup,
       rows: Object.fromEntries(
