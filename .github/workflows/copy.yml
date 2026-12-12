@@ -60,7 +60,96 @@ defaults:
     shell: bash --noprofile --norc -eo pipefail {0}
 
 jobs:
+  # Every build and static check, before the copy job cuts or migrates anything: a build
+  # that fails a check (the prototype left out of the web app, the mail fence in the API)
+  # costs no Neon branch, no deployment and no hop. A job of its own, so the pull request's
+  # code never runs in the job that later holds NEON_API_KEY. Its one secret is the Vercel
+  # token, for reading the web project's Preview settings, before anything is installed.
+  gate:
+    if: >-
+      github.event.action == 'labeled' && github.event.label.name == 'copy-of-production' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: What the gate needs is set
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          missing=""
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then echo "::error::Not set:$missing (docs/operations.md, \"A copy of production to try\")."; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # From an empty folder: no `.npmrc` of the pull request picks where npx takes vercel from.
+      - name: The web project's Preview settings from Vercel
+        working-directory: ${{ runner.temp }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@68.7.0 pull --yes --environment=preview --cwd "$GITHUB_WORKSPACE" --token="$VERCEL_TOKEN"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the API
+        run: pnpm exec turbo run build --filter=@repo/api
+
+      # Off production, the API mails only the addresses in EMAIL_TO_ONLY, and nobody while it
+      # is unset (claude/w26-copy-safe). A build without that code would mail any address typed
+      # at sign-in, so it is never deployed on real data.
+      - name: The build mails no one but the allowed
+        run: |
+          if ! grep -rqs 'EMAIL_TO_ONLY' apps/api/.vercel/output/functions; then
+            echo "::error::This build lacks EMAIL_TO_ONLY (claude/w26-copy-safe): on a copy it could mail real people. Merge it first."
+            exit 1
+          fi
+
+      # The copy job checks the settings in full; here only via, to build it.
+      - name: Build via
+        run: |
+          via=$(node -e 'try{const s=JSON.parse(require("node:fs").readFileSync(".github/copy-env.json","utf8"));console.log(typeof s.via==="string"&&/^[0-9a-f]{40}$/.test(s.via)?s.via:"")}catch{console.log("")}')
+          if [ -z "$via" ]; then echo "One hop: nothing to build."; exit 0; fi
+          git worktree add --detach "$RUNNER_TEMP/via" "$via"
+          cd "$RUNNER_TEMP/via"
+          pnpm install --frozen-lockfile
+          pnpm exec turbo run build --filter=@repo/api
+          test -f apps/api/dist/node.mjs && test -d apps/api/.vercel/output
+
+      # The same build the copy job deploys, but for its API's address, which only changes
+      # the function's settings (vite.config.ts): what is checked here is what ships.
+      - name: Build the web app
+        env:
+          NITRO_PRESET: vercel
+          VITE_PROTOTYPE: '0'
+        run: npx --yes vercel@68.7.0 build
+
+      - name: The web build holds nothing of the prototype
+        run: |
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node scripts/prototype-left-out.mjs "$output"
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
+
   copy:
+    needs: gate
     if: >-
       github.event.action == 'labeled' && github.event.label.name == 'copy-of-production' &&
       github.event.pull_request.head.repo.full_name == github.repository

@@ -208,6 +208,48 @@ jobs:
           (cd apps/api && pnpm exec drizzle-kit check)
           test -f apps/api/dist/node.mjs && test -d apps/api/.vercel/output
 
+      # --- The web app, built and checked before anything is migrated ---------
+      # It needs nothing of this release's API: its API_URL is the API's public address,
+      # from the web project's production variables. A web build that fails a check stops
+      # the release here, while production is untouched (in the first real copy run, the
+      # prototype check failed after the API was deployed; in a release that would have
+      # left the store migrated and the new API promoted under the old web app).
+
+      - name: The web project's settings from Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build the web app
+        # No secret of this workflow: this runs the packages' code. It reads what
+        # `vercel pull` wrote, the web project's production variables: VITE_PROTOTYPE=0,
+        # API_URL, FORWARD_SECRET (keep that one "Sensitive"). The web project holds no
+        # database URL, ADMIN_TOKEN or AUTH_SECRET (docs/operations.md, switch-over).
+        env:
+          # Outside Vercel the build cannot tell where it will run: without this it writes a plain
+          # Node build, and the deployment is static files with no function (404 on every page).
+          NITRO_PRESET: vercel
+        run: npx --yes vercel@68.7.0 build --prod
+
+      # What `deploy --prebuilt` uploads (.vercel/output, its `static` served to anyone)
+      # must hold no seed photo, no mock worker, no chunk of the mock backend or its seed:
+      # the seed is the real group's data (docs/operations.md, "Deploying", step 8).
+      - name: The web build holds nothing of the prototype
+        # Where `vercel build` leaves it depends on the project's Root Directory (the root,
+        # or apps/web): both are checked, and neither existing fails. Never apps/api's: the
+        # API holds the mock backend on purpose.
+        run: |
+          found=""
+          for output in .vercel/output apps/web/.vercel/output; do
+            if [ -d "$output/static" ]; then
+              found="yes"
+              node scripts/prototype-left-out.mjs "$output"
+            fi
+          done
+          if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
+
       # --- The pull request's migration checks, again, against production -----
       # Nothing stops a push to `main` that skipped a pull request (GitHub's free
       # plan has no branch protection), so what ci.yml checks is checked here too,
@@ -377,6 +419,15 @@ jobs:
           echo "api=$(node apps/api/scripts/serving.mjs "$API_PRODUCTION_URL")" >> "$GITHUB_OUTPUT"
           echo "web=$(node apps/api/scripts/serving.mjs "$PRODUCTION_URL")" >> "$GITHUB_OUTPUT"
 
+      # Deployments are counted (about 100 a day on the free plan). One the quota refuses after
+      # a migration leaves production half released, so the room is asked before the first
+      # write: two deployments, three for two hops (via's API too).
+      - name: Room for this release's deployments today
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        run: node apps/api/scripts/copy-deployments.mjs budget --need "$([ "$TWO_HOPS" = "true" ] && echo 3 || echo 2)" --reserve 0
+
       # --- Two hops: the first, `via`: `via`, unpromoted, its row upgrades -----------
 
       # Before the first migration, and after the state before is kept: no account may change
@@ -502,43 +553,6 @@ jobs:
           done
           echo "::error::The API's address does not report this release as current."
           exit 1
-
-      # --- The web app, pointed at the API's address (its API_URL) -------------
-
-      - name: The web project's settings from Vercel
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
-
-      - name: Build the web app
-        # No secret of this workflow: this runs the packages' code. It reads what
-        # `vercel pull` wrote, the web project's production variables: VITE_PROTOTYPE=0,
-        # API_URL, FORWARD_SECRET (keep that one "Sensitive"). The web project holds no
-        # database URL, ADMIN_TOKEN or AUTH_SECRET (docs/operations.md, switch-over).
-        env:
-          # Outside Vercel the build cannot tell where it will run: without this it writes a plain
-          # Node build, and the deployment is static files with no function (404 on every page).
-          NITRO_PRESET: vercel
-        run: npx --yes vercel@68.7.0 build --prod
-
-      # What `deploy --prebuilt` uploads (.vercel/output, its `static` served to anyone)
-      # must hold no seed photo, no mock worker, no chunk of the mock backend or its seed:
-      # the seed is the real group's data (docs/operations.md, "Deploying", step 8).
-      - name: The web build holds nothing of the prototype
-        # Where `vercel build` leaves it depends on the project's Root Directory (the root,
-        # or apps/web): both are checked, and neither existing fails. Never apps/api's: the
-        # API holds the mock backend on purpose.
-        run: |
-          found=""
-          for output in .vercel/output apps/web/.vercel/output; do
-            if [ -d "$output/static" ]; then
-              found="yes"
-              node scripts/prototype-left-out.mjs "$output"
-            fi
-          done
-          if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
 
       # The browser's source maps, kept out of the output by the build (apps/web/.source-maps),
       # to Sentry under the release the events carry, so a browser stack points at source

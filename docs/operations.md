@@ -438,13 +438,24 @@ release at once, naming it.
    every group, no row naming a Player that does not exist, no invalid index, no table
    shrinking). Migrations alone would pass a release whose upgrades then refuse the store. Any
    of them failing stops the release before anything is migrated.
+   The web app is built here too, before anything is migrated: with the web project's
+   production variables (its `API_URL` is the API's public address, `VITE_PROTOTYPE=0`), and
+   checked: `node scripts/prototype-left-out.mjs .vercel/output` (and `apps/web/.vercel/output`
+   if `vercel build` left it there; neither existing fails) stops it, naming the file, if what a
+   browser can fetch holds `seed-photos/`, `seed-media/`, `mockServiceWorker.js`, or a string
+   only `@repo/mocks`' backend and seed hold (the seed is the real group's data; the markers and
+   why they are those are in the script), or serves a source map. A marker that a real build
+   comes to need is replaced in the script, never dropped. Every check that needs no deployed
+   address runs before the first write; what stays after needs one (health, the page check).
 2. If the release carries a migration or changes `upgrades.ts`: a Neon branch
    `pre-release/<commit>` of `production`, kept 7 days. It is the state before the release.
    There is one at a time (`scripts/pre-release.mjs`; Neon's free plan holds 10 branches): the
    release deletes the earlier ones once its own exists. A rerun of the same commit keeps the
    branch its first attempt made, which is still the state before that attempt migrated. Then
    the run notes which deployment answers each public address (`scripts/serving.mjs`), so a
-   rollback promotes exactly that one again.
+   rollback promotes exactly that one again. And the deployments it needs (two, three for two
+   hops) must fit in the last 24 hours' 100 (`copy-deployments.mjs budget`): one the quota
+   refuses after a migration would leave production half released.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
    fails leaves nothing and stops the release here, with both running apps untouched and
    `current`.
@@ -455,15 +466,7 @@ release at once, naming it.
    job fails and nothing was promoted.
 7. Promote the API, and its public address must say the same within a minute. From here the
    web app of the release before runs on the new API (the version-skew rule below).
-8. **The web app**: build it with the web project's production variables (its `API_URL` is the
-   API's public address, `VITE_PROTOTYPE=0`), and check the build before it is uploaded:
-   `node scripts/prototype-left-out.mjs .vercel/output` (and `apps/web/.vercel/output` if
-   `vercel build` left it there; neither existing fails) stops it, naming the file, if what a
-   browser can fetch holds `seed-photos/`, `seed-media/`, `mockServiceWorker.js`, or a string
-   only `@repo/mocks`' backend and seed hold (the seed is the real group's data; the markers and
-   why they are those are in the script), or serves a source map. Run after the API's
-   promotion, a failure here also rolls the API back; a marker that a real build comes to need
-   is replaced in the script, never dropped. Then the browser's source maps go to Sentry (never
+8. **The web app**, built and checked in step 1: the browser's source maps go to Sentry (never
    failing the release: "Errors to Sentry"). Then deploy without the address, and ask
    `/api/health` through it: the
    answer must be this API commit and carry this web commit (`--web-commit`). Then load its home
@@ -560,7 +563,10 @@ store (C26.3 audit).
   (it would reach production's bucket; files answer 404 on the copy, accepted) or
   `SEED_ALLOWED`: the run reads back the NAMES of both projects' Preview variables (never the
   values) and refuses if one is there.
-- **What it does**, in order: refuses if two more deployments would leave fewer than 10 of the
+- **What it does**, in order: a `gate` job with no secret but the Vercel token (to read the
+  web project's Preview settings, before anything is installed) builds the API, via and the web
+  app and checks them (the mail fence, the prototype left out), so a failing build costs no
+  Neon branch, deployment or hop; then the copy job refuses if two more deployments would leave fewer than 10 of the
   last 24 hours' 100 (`scripts/copy-deployments.mjs budget`); refuses a forbidden name; deletes
   an earlier copy and cuts `copy-<commit>` from `production`, expiring in 3 days (refused if the
   project would pass Neon's 10 branches); builds the API and refuses one without
