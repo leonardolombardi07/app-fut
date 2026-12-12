@@ -9,6 +9,7 @@ import {
   type Session,
   type Venue,
 } from '@repo/domain'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -152,6 +153,8 @@ export function AnswerPanel({
   const profile = useTrustProfile(group.id, viewerId)
   const { standing } = useStanding(group.id, viewerId)
   const place = placeOf(roster, viewerId)
+  /* Confirmed first, so the answer shows only once stored; until then the tapped button says it is on its way. A failure is reported by the command. */
+  const [sending, setSending] = useState<'in' | 'out' | null>(null)
 
   if (session.status !== 'scheduled') {
     return (
@@ -162,7 +165,12 @@ export function AnswerPanel({
   }
 
   function answer(value: 'in' | 'out') {
-    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value })
+    setSending(value)
+    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value }).finally(
+      () => {
+        setSending(null)
+      },
+    )
   }
 
   if (place.status === 'confirmed' || place.status === 'waitlisted') {
@@ -182,6 +190,7 @@ export function AnswerPanel({
           variant="secondary"
           size="sm"
           data-testid="answer-out"
+          pending={sending === 'out'}
           onClick={() => {
             answer('out')
           }}
@@ -225,6 +234,8 @@ export function AnswerPanel({
         <Button
           fullWidth
           data-testid="answer-in"
+          pending={sending === 'in'}
+          disabled={sending === 'out'}
           onClick={() => {
             answer('in')
           }}
@@ -242,6 +253,8 @@ export function AnswerPanel({
             variant="secondary"
             fullWidth
             data-testid="answer-out"
+            pending={sending === 'out'}
+            disabled={sending === 'in'}
             onClick={() => {
               answer('out')
             }}
