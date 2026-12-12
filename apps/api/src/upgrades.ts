@@ -80,7 +80,7 @@ export const upgrades: readonly Upgrade[] = [
     name: '20261210_identity_unverified',
     run(db) {
       for (const row of db.rows('players')) {
-        if (row.account.kind === 'claimed' && row.account.identityVerified) {
+        if (row.account?.kind === 'claimed' && row.account.identityVerified) {
           const next: Player = { ...row, account: { kind: 'claimed', identityVerified: false } }
           db.put('players', next)
         }

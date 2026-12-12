@@ -13,8 +13,11 @@ import { Section } from '../../-shared/screen'
  */
 export function CodeCard({
   player,
+  claimed,
 }: {
-  player: Pick<Player, 'code' | 'account' | 'ageBand' | 'adultFrom'>
+  player: Pick<Player, 'code' | 'ageBand' | 'adultFrom'>
+  /** Whether a Person stands behind them (`useAccountFacts`). */
+  claimed: boolean
 }) {
   const intl = useIntl()
   const [copied, setCopied] = useState(false)
@@ -47,7 +50,7 @@ export function CodeCard({
       help={intl.formatMessage({ id: 'me.code.help' })}
     >
       <Card className="flex flex-wrap items-center gap-3" data-testid="me-code">
-        {player.account.kind !== 'claimed' ? (
+        {!claimed ? (
           <p className="text-sm text-text-muted">
             <FormattedMessage
               id={prototypeEnabled ? 'me.code.needsAccount' : 'me.code.needsAccount.signIn'}

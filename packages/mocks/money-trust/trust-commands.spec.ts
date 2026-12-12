@@ -33,9 +33,11 @@ describe('checks only a provider can make', () => {
   it('lets the prototype pretend to verify, and only the person themself', () => {
     const world = harness({ simulatedChecks: true })
     world.refused('verifyIdentity', { playerId: people.member }, 'admin', 'forbidden')
+    const players = JSON.stringify(world.db.rows('players'))
     world.ok('verifyIdentity', { playerId: people.member }, 'member')
-    /* Who someone is, verified or not, is their Person's (Person and Player). */
+    /* Who someone is, verified or not, is their Person's alone (P3c): no Player row is written. */
     expect(world.person('member')?.identityVerified).toBe(true)
+    expect(JSON.stringify(world.db.rows('players'))).toBe(players)
   })
 
   it("refuses a payer's word for their own Pix in production; an organizer records it", () => {
@@ -382,6 +384,28 @@ describe('the entry policy', () => {
         unmet: ['signal'],
       },
     ])
+  })
+
+  it("reads who is verified from their Person, never from a Player row's own account (P3c)", () => {
+    const world = harness({ simulatedChecks: true })
+    world.ok('setEntryPolicy', { groupId: group, policy: identity }, 'admin')
+    const answer = {
+      attendanceId: 'a-guest',
+      sessionId: ids.ahead,
+      playerId: people.guest,
+      answer: 'in',
+    }
+    /* A guest's row that says claimed and verified, as P2 could leave one: no Person, nobody verified. */
+    const guest = world.db.get('players', people.guest)
+    if (guest === undefined) throw new Error('the fixture has a guest')
+    world.db.put('players', { ...guest, account: { kind: 'claimed', identityVerified: true } })
+    world.refused('answerSession', answer, 'guest', 'forbidden')
+    /* Claimed, the Person is not verified yet: still out. */
+    world.ok('claimProfile', { playerId: people.guest }, 'guest')
+    world.refused('answerSession', answer, 'guest', 'forbidden')
+    world.ok('verifyIdentity', { playerId: people.guest }, 'guest')
+    world.ok('answerSession', answer, 'guest')
+    expect(world.db.rows('overrides')).toEqual([])
   })
 
   it('keeps a member who owes the group out while the policy asks for no debt', () => {

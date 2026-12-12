@@ -1,4 +1,6 @@
 import {
+  accountFactsOf,
+  type AccountFacts,
   rowAt,
   sameDraftContext,
   type SlugsInUse,
@@ -59,9 +61,35 @@ export function usePlayer(playerId: PlayerId): Player | undefined {
   ).data
   return useMemo(() => {
     if (player !== undefined || person === undefined) return player
-    const { identityVerified, ...rest } = person
-    return { ...rest, id: playerId, account: { kind: 'claimed', identityVerified } }
-  }, [player, person, playerId])
+    /* Read as their own Player; whether they verified who they are is `useAccountFacts`'. */
+    return { ...person, id: playerId, personId }
+  }, [player, person, playerId, personId])
+}
+
+/**
+ * Whether someone has an account and has verified who they are: their
+ * Person's (P3c), the one behind a Player or the account's own. Never a
+ * Player's `account`, which nothing reads.
+ */
+export function useAccountFacts(playerId: PlayerId): AccountFacts {
+  useReady('players', 'people')
+  const player = useLiveQuery((q) =>
+    q
+      .from({ row: collections().players })
+      .where(({ row }) => eq(row.id, playerId))
+      .findOne(),
+  ).data
+  const personId = player === undefined ? PersonId.parse(playerId) : player.personId
+  const person = useLiveQuery((q) =>
+    q
+      .from({ row: collections().people })
+      .where(({ row }) => eq(row.id, personId ?? ''))
+      .findOne(),
+  ).data
+  return useMemo(
+    () => accountFactsOf(personId === undefined ? undefined : person),
+    [personId, person],
+  )
 }
 
 export function useVenues() {

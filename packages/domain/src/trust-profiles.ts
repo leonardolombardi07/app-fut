@@ -1,7 +1,7 @@
 import { type MatchId, type PlayerId, type SessionId } from './ids'
 import { balances, type LedgerEntry } from './ledger'
 import { type Match, type MatchEvent } from './match'
-import { type Player } from './player'
+import { type AccountFacts } from './person'
 import { currentTallies, type Attendance, type Session, type SessionTally } from './session'
 import { computeRecords, showUpHistory, trustProfileOf, untrackedGames } from './stats'
 import { type TrustProfile, type Vouch } from './trust'
@@ -46,7 +46,8 @@ export function trustDaysOf(
 
 export function groupTrustOf(
   groupId: string,
-  players: readonly Pick<Player, 'id' | 'account'>[],
+  /** Each with their Person's account facts (`accountFactsOf`). */
+  players: readonly { id: PlayerId; account: AccountFacts }[],
   input: GroupTrustInput,
   /** Whether the caixa shows the viewer this player's balance. */
   seesBalance: (playerId: PlayerId) => boolean,
@@ -75,7 +76,7 @@ export function groupTrustOf(
   )
   return players.map((player) => {
     const { hasDebt, ...profile } = trustProfileOf({
-      player,
+      account: player.account,
       vouched: vouched.has(player.id),
       games:
         (records.get(player.id)?.games ?? 0) +

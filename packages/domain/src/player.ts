@@ -173,7 +173,12 @@ export const Player = z.object({
    * count as an outfield player of no line in particular.
    */
   position: Position.optional(),
-  account: PlayerAccount,
+  /**
+   * Who stands behind the row, as P2 wrote it. Read nowhere from P3c: whether
+   * someone has an account, verified or not, is their Person's
+   * (`accountFactsOf`). Still written for the release before, until P3d.
+   */
+  account: PlayerAccount.optional(),
   /**
    * The age band recorded for them: `teen` when they signed up under 18 or
    * were recorded as a minor, else `adult`. A record, not a rule: whether the
@@ -383,4 +388,14 @@ export function initials(name: string): string {
   const first = named[0]?.[0] ?? ''
   const last = named.length > 1 ? (named[named.length - 1]?.[0] ?? '') : ''
   return (first + last).toLocaleUpperCase('pt-BR')
+}
+
+/**
+ * Whether a Player as served is a guest's: nobody stands behind it (no
+ * Person, P3c). A card that withholds who they are (`ageBand` `withheld`:
+ * a stranger's card, a group's view of someone linked) names no Person
+ * either, and is never read as a guest's.
+ */
+export function isGuest(player: Pick<Player, 'personId' | 'ageBand'>): boolean {
+  return player.personId === undefined && player.ageBand !== 'withheld'
 }

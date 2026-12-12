@@ -29,7 +29,7 @@ Then the held branches, in this order, each merged with `staging` when its turn 
 - Release 17, the stored overall write half: `claude/w25-stored-overall-write` (11 / 10 once merged with `staging`).
 - The C25.14 write half, a group sets its time zone: `claude/w25-group-zone-write` (11 / 11, row upgrade `20261211_group_time_zone`).
 - Release 18, Person and Player P3b: `claude/w25-person-p3b-2`, merged on top of the zone write half (at least 11 / 11).
-- P3c and P3d: designed, not built.
+- P3c: built (`claude/w25-person-p3c`). P3d: being built. The membership tables drop one release after P3d (P3e, design section 10d).
 
 The rehearsal ran this order (B, then 17, then the zone write half) with release 16 cut earlier, before the zone learn half; the learn half rode in 17 there instead. Release 18 is being rerun on top of the zone write half.
 
@@ -54,7 +54,7 @@ The whole chain, production through release 18, was rehearsed on a local PGlite 
   - 7 sessions: none with `endsAt`, `startedAt`, `endedAt` or `durationMinutes` (release 12's upgrade changes none, open question 2).
 - **Local `main`** (`b05445ef`) holds 104 commits that never shipped: waves 20 to 24. The owner decided on 2026-12-10 that they go out as two releases: everything except the "part twos", then the part twos. Release one cannot be built cleanly: reverting the four part-two merges on today's local `main` conflicts in nine files (`public-view.ts`, `group.ts`, `account.ts`, `store.ts`, `upgrades.ts`, a money and trust test and two docs), so it would be new hand-written code that never ran. This plan therefore ships local `main` as **six releases cut at its own merge commits**, in the order they were merged. Every cut is a commit that already exists, each part two lands after its part one, and no code is reverted. This replaces the two-release decision, for the owner to confirm.
 - **`staging`** (`5da21de2` today) holds local `main` plus wave 25, the Person and Player work up to P3a, C25.15 A and the C25.14 learn half ("What staging carries today" above).
-- **Held branches** wait for releases before them: `claude/w25-poll-close-write` (C25.15 B), `claude/w25-stored-overall-write` (the stored overall, write half), `claude/w25-group-zone-write` (the C25.14 write half) and `claude/w25-person-p3b-2` (Person and Player P3b). P3c and P3d are designed (design 6.3 on the P3b branch) but not built.
+- **Held branches** wait for releases before them: `claude/w25-poll-close-write` (C25.15 B), `claude/w25-stored-overall-write` (the stored overall, write half), `claude/w25-group-zone-write` (the C25.14 write half) and `claude/w25-person-p3b-2` (Person and Player P3b). P3c is built on `claude/w25-person-p3c` and P3d is being built on top of it; they join the queue after P3b.
 
 ## The releases, in order
 
@@ -80,8 +80,8 @@ The whole chain, production through release 18, was rehearsed on a local PGlite 
 | 16 | The rest of `staging`, with C25.15 A and the C25.14 learn half | `staging` at the time | 11 / 8 | `subject_heads_by_version` | `20261211_polls_closed` | Yes, both | 24 h |
 | 17 | Stored overall, write half (held) | `claude/w25-stored-overall-write`, merged with `staging` | 11 / 10 | none | `20261211_stored_overall` | Yes, both | 72 h |
 | 18 | Person and Player P3b (held) | `claude/w25-person-p3b-2`, merged on top of the C25.14 write half | 11 / 11 | `person_id_backfill` | `20261212_person_player_settled` | Yes, both | 7 days |
-| 19 | P3c: stop writing what only the old shape read | not built | - | none | none | Export | 7 days |
-| 20 | P3d: the old tables go | not built | - | drops `memberships`, `removed_memberships`, `auth_user.player_id` | none | Yes, both | - |
+| 19 | P3c: stop writing what only the old shape read | `claude/w25-person-p3c`, merged on top of release 18 | 12 / 11 | `20261212084546_auth_user_player_index` (drops an index) | none | Yes, both | 7 days |
+| 20 | P3d: the old tables go | not built | - | drops `auth_user.player_id` (the two tables wait for P3e) | none | Yes, both | - |
 
 Twenty releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day, so the quota is not the limit; the waits are. A release that fails and is pushed again costs another two.
 
@@ -631,13 +631,32 @@ SELECT count(*)::int AS loose_players,
 - **Roll back:** to release 17. P3a reads either column and still answers the old paths.
 - **Wait:** 7 days, the life of its `pre-release` branch. P3c goes only when nobody would roll back to P3a.
 
-### Release 19: P3c, stop writing the old shape (not built)
+### Release 19: P3c, stop writing the old shape (built on a branch)
 
-- **What it carries:** a Player's `account` becomes optional and read nowhere, then is no longer written; `auth_user.player_id` is no longer written.
-- **Build it** only once release 18 is live, as design 6.3 on the P3b branch says.
-- **Checks:** the baseline. Its own queries are written when it is built.
-- **Roll back:** to release 18.
-- **Wait:** 7 days.
+- **What it carries:**
+  - who has an account, and whether they verified who they are, is read from the Person alone (`accountFactsOf`): the entry policy, the network card, the trust profile, search, joining, the claim link, the web's profile and guest badge. A Player's own `account` becomes optional (row shape 12, `reads`) and is read nowhere; it is still written, because release 18 reads it;
+  - `auth_user.player_id` is no longer written (sign-up, claim, rebind, the export and the import) and no longer declared to the running build, so nothing it sends names the column release 20 drops;
+  - its unique index `auth_user_player` goes (migration `20261212084546_auth_user_player_index`): an account that gave its Person up keeps a stale value, which must not refuse release 18 when it writes the column again after a rollback. One account per Person stays (`auth_user_person`).
+- **Built from:** `claude/w25-person-p3c`, cut from `claude/w25-person-p3b-2`; merged into `staging` after release 18's branch, and released only once release 18 is no longer a rollback target.
+- **Before (decision 1, 2026-12-12):** release 18 live for its observation interval with no finding, and a snapshot of production taken just before (the `pre-release` branch and the export).
+- **Migration:** `20261212084546_auth_user_player_index` (no transaction: `DROP INDEX CONCURRENTLY IF EXISTS`, written to run again). Proved on a throwaway PGlite: applied, then a second run applied nothing; an account keeping a stale `player_id` no longer refuses another account taking that value, and a second account for one Person is still refused.
+- **Row upgrade:** none.
+- **Read-only checks before** (all expected 0):
+  ```sql
+  -- A Player that says verified while its Person does not: P3c would stop counting it.
+  SELECT count(*) FROM players pl
+   WHERE NOT pl.gone AND (pl.body->'account'->>'identityVerified')::boolean
+     AND NOT EXISTS (SELECT 1 FROM people pe WHERE pe.key = pl.body->>'personId' AND NOT pe.gone
+                       AND (pe.body->>'identityVerified')::boolean);
+  -- A Player that says claimed with no Person behind it: P3c reads it as a guest.
+  SELECT count(*) FROM players WHERE NOT gone
+     AND body->'account'->>'kind' = 'claimed' AND body->>'personId' IS NULL;
+  -- An account that acts with no Person: refused since release 18.
+  SELECT count(*) FROM auth_user WHERE person_id IS NULL AND player_id IS NOT NULL;
+  ```
+- **Verify after:** the baseline; someone signs up, signs in and out; a claim link is made and used; the export runs; `SELECT indexname FROM pg_indexes WHERE indexname = 'auth_user_player'` is empty.
+- **Roll back:** to release 18. It reads `person_id` alone and a Player's `account`, which P3c still writes; the index is gone, so its writes of `player_id` are never refused.
+- **Wait:** 7 days and the observation interval. Release 20 goes only when nobody would roll back to 18.
 
 ### Release 20: P3d, the old tables go (not built)
 

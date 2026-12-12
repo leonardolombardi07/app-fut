@@ -270,7 +270,7 @@ export function personFrom(player: Player): Person {
     id: player.id,
     firstName: player.firstName,
     ageBand: player.ageBand,
-    identityVerified: player.account.kind === 'claimed' && player.account.identityVerified,
+    identityVerified: player.account?.kind === 'claimed' && player.account.identityVerified,
   } as unknown as Person
 }
 
@@ -445,7 +445,7 @@ export function planFold(db: Db): FoldPlan {
           if (trait === 'firstName' || trait === 'lastName' || trait === 'ageBand') continue
           if (player[trait] !== undefined) carried[trait] = player[trait]
         }
-        const verified = player.account.kind === 'claimed' && player.account.identityVerified
+        const verified = player.account?.kind === 'claimed' && player.account.identityVerified
         if (Object.keys(carried).length > 0 || verified) {
           put('people', { ...person, ...carried, ...(verified ? { identityVerified: true } : {}) })
           const stripped: Record<string, unknown> = { ...next }
@@ -464,7 +464,8 @@ export function planFold(db: Db): FoldPlan {
       continue
     }
 
-    const claimed = player.account.kind === 'claimed'
+    /* The fold reads the old shape: the one reader of a Player's own `account` (P3c), until P3d. */
+    const claimed = player.account?.kind === 'claimed'
     if (!claimed && list.filter((row) => row.live).length > 1) {
       problems.push(`${player.id} has no account and is in more than one live group`)
       continue
