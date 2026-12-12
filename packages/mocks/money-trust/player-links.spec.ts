@@ -275,7 +275,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
     const days =
       queries.career.output.parse(career.body.result).groups.find((row) => row.groupId === group)
         ?.days ?? 0
-    expect('days' in summary ? summary.days : -1).toBe(days)
+    expect(queries.linkOffer.output.parse(summary).days).toBe(days)
   })
 
   it('is answered only to the person asked, while the offer waits', () => {
