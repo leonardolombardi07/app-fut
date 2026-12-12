@@ -96,7 +96,8 @@ Release order is forced by three things:
 Decision 1 (2026-12-12): before release day, the whole chain runs on a real copy of production.
 It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup.md`, item 9.
 
-- **What it is.** The owner makes a Neon branch `rehearsal/dress-<date>` from `production`. The
+- **What it is.** The owner makes a Neon branch `rehearsal/dress-<date>` from `production` and
+  resets its role's password, since a branch keeps its parent's passwords on the Free plan. The
   script runs the local rehearsal's chain on it: the same steps, checks, rollback checks and
   report. The address is read from `REHEARSAL_DATABASE_URL`, set at a masked prompt, and is
   never printed or written.

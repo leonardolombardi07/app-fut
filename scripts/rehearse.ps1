@@ -71,8 +71,9 @@ $script:shellHosts = @()
 foreach ($value in @($env:DATABASE_URL, $env:DATABASE_URL_UNPOOLED, $env:PGHOST)) {
   if ($value) {
     $parsed = $null
-    if ([Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$parsed)) { $script:shellHosts += $parsed.Host.ToLowerInvariant() }
-    else { $script:shellHosts += $value.ToLowerInvariant() }
+    $named = if ([Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$parsed)) { $parsed.Host } else { $value }
+    # A pooled address names the same compute: ep-x-pooler.<region> is ep-x.<region>.
+    $script:shellHosts += ($named.ToLowerInvariant() -replace '^([^.]+)-pooler\.', '$1.')
   }
 }
 $root = Split-Path -Parent $PSScriptRoot
@@ -136,7 +137,39 @@ $cleared = @(
   'FILES_S3_SECRET_ACCESS_KEY', 'FILES_S3_SESSION_TOKEN', 'FILES_S3_ENDPOINT', 'SIGNALS_KEY',
   'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SIMULATED_CHECKS', 'OPEN_BOOKINGS', 'SIGN_UP'
 )
+<#
+  The window is left as it was found: run with `.\scripts\rehearse.ps1` the script shares the
+  owner's PowerShell session, so every variable it clears or sets is put back on any exit
+  (Reset-Window). A retry in the same window then finds REHEARSAL_DATABASE_URL again and no copy's
+  address in DATABASE_URL.
+#>
+$script:setHere = @('DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'ADMIN_TOKEN', 'AUTH_SECRET', 'FORWARD_SECRET',
+  'AUTH_URL', 'APP_URL', 'NODE_OPTIONS', 'PORT', 'SEED_ALLOWED', 'SHAPE_BASE', 'API_URL', 'VITE_PROTOTYPE')
+$script:window = @{}
+foreach ($name in @($cleared + $script:setHere | Select-Object -Unique)) {
+  $script:window[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
 foreach ($name in $cleared) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+
+function Reset-Window {
+  foreach ($name in $script:window.Keys) {
+    [Environment]::SetEnvironmentVariable($name, $script:window[$name], 'Process')
+  }
+}
+
+<#
+  The copy's address stays out of what runs third-party code: pnpm install (twenty lockfiles'
+  install scripts), the builds and the web dev server get no database variable.
+#>
+function Invoke-WithoutAddress([scriptblock]$work) {
+  $pooled = $env:DATABASE_URL
+  $direct = $env:DATABASE_URL_UNPOOLED
+  Remove-Item Env:DATABASE_URL, Env:DATABASE_URL_UNPOOLED -ErrorAction SilentlyContinue
+  try { & $work } finally {
+    if ($pooled) { $env:DATABASE_URL = $pooled }
+    if ($direct) { $env:DATABASE_URL_UNPOOLED = $direct }
+  }
+}
 
 <# What is never printed: the copy's address and its parts (filled by Get-Target). #>
 $script:masks = @()
@@ -162,6 +195,7 @@ function Stop-With([string]$message) {
   if ($script:apiProcess) { Stop-Tree $script:apiProcess.Id }
   if ($script:webProcess) { Stop-Tree $script:webProcess.Id }
   Protect-Logs
+  Reset-Window
   exit 1
 }
 
@@ -183,7 +217,7 @@ function Stop-Served {
   }
 }
 
-if ($Stop) { Stop-Served; Write-Host 'Stopped.'; exit 0 }
+if ($Stop) { Stop-Served; Write-Host 'Stopped.'; Reset-Window; exit 0 }
 Stop-Served
 
 foreach ($port in $ApiPort, $WebPort) {
@@ -339,7 +373,9 @@ function Set-Release($release) {
   return (Invoke-Quiet "git -C `"$Steps`" rev-parse HEAD") | Select-Object -First 1
 }
 
-function Install-IfNeeded {
+function Install-IfNeeded { Invoke-WithoutAddress { Install-Now } }
+
+function Install-Now {
   $hash = (Get-FileHash (Join-Path $Steps 'pnpm-lock.yaml')).Hash
   $mark = Join-Path $Data 'installed.txt'
   $had = if (Test-Path $mark) { (Get-Content -Raw $mark).Trim() } else { '' }
@@ -354,7 +390,9 @@ function Install-IfNeeded {
   }
 }
 
-function Build-Api([string]$id) {
+function Build-Api([string]$id) { Invoke-WithoutAddress { Build-Now $id } }
+
+function Build-Now([string]$id) {
   $dist = Join-Path $api 'dist'
   if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
   Push-Location $api
@@ -417,7 +455,9 @@ function Stop-Api {
   if ($script:apiProcess) { Stop-Tree $script:apiProcess.Id; $script:apiProcess = $null; Start-Sleep -Seconds 1 }
 }
 
-function Start-Web {
+function Start-Web { Invoke-WithoutAddress { Start-WebNow } }
+
+function Start-WebNow {
   $env:API_URL = $apiUrl
   $env:VITE_PROTOTYPE = '0'
   $script:webProcess = Start-Process cmd -PassThru -WindowStyle Hidden -WorkingDirectory $Steps `
@@ -472,6 +512,7 @@ if ($Show -ne '') {
   Start-Web
   @{ api = $script:apiProcess.Id; web = $script:webProcess.Id } | ConvertTo-Json | Out-File -Encoding ascii $served
   Write-Host "Showing $Show on a copy: $webUrl (API $apiUrl). Stop with -Stop." -ForegroundColor Green
+  Reset-Window
   exit 0
 }
 
@@ -645,6 +686,7 @@ if ($Serve) {
     if ($script:apiProcess) { Stop-Tree $script:apiProcess.Id }
   }
   Protect-Logs
+  Reset-Window
 }
 if ($Copy) { Write-Host "The logs in $logs and any export there hold the copy's data: delete $Data when done." -ForegroundColor Yellow }
 Write-Host ''

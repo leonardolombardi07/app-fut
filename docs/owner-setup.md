@@ -249,9 +249,13 @@ PGlite rehearsal, run against a Neon branch you make by hand.
      - with a compute.
 
      Note the new compute's endpoint id (`ep-...`). It must differ from the recorded one.
-  3. Connect, choose the new branch, turn "Connection pooling" **off**, and copy the connection
+  3. **Reset the role's password on the new branch:** the branch, Roles, the role in the
+     connection string, Reset password. A child of an unprotected branch, which is every
+     branch on the Free plan, keeps its parent's passwords. Without this reset the copy's
+     connection string would carry production's password. The reset changes only this branch.
+  4. Connect, choose the new branch, turn "Connection pooling" **off**, and copy the connection
      string. Paste it nowhere but the masked prompt of the next step.
-  4. Open a **new** PowerShell window at the root of a checkout of `staging`. A new window
+  5. Open a **new** PowerShell window at the root of a checkout of `staging`. A new window
      holds no production variable. Run this line; it prompts for the address without showing it
      and keeps it out of the shell's history:
 
@@ -259,7 +263,7 @@ PGlite rehearsal, run against a Neon branch you make by hand.
      $s = Read-Host 'Branch address' -AsSecureString; $env:REHEARSAL_DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)); Remove-Variable s
      ```
 
-  5. Run the chain, with the copy's endpoint id from step 2:
+  6. Run the chain, with the copy's endpoint id from step 2:
 
      ```powershell
      .\scripts\rehearse.ps1 -Copy -Branch rehearsal/dress-<date> -Endpoint ep-<the copy>
@@ -267,10 +271,13 @@ PGlite rehearsal, run against a Neon branch you make by hand.
 
      Type the branch name when it asks. Add `-Look` to open the app (http://127.0.0.1:3400) on the
      copy after each release.
-  6. Read the end: "Every check passed", or the failed checks. Each step's lines are in
+  7. Read the end: "Every check passed", or the failed checks. Each step's lines are in
      `$HOME\app-fut-dress-rehearsal\logs\<step>.txt`. The address is masked in every line and
      log.
-  7. Close the window; the variable goes with it. Delete the branch in Neon. Delete
+     The script leaves the window as it found it, so a retry in the same window works. But a
+     branch that has already been written to is spent: for a new attempt after a failure past
+     the count check, make a new branch, reset its password, and set the variable again.
+  8. Close the window; the variable goes with it. Delete the branch in Neon. Delete
      `$HOME\app-fut-dress-rehearsal`: its logs and the export taken before release 3 hold the
      copy's personal data.
 - **What the tool refuses, before it writes anything:**

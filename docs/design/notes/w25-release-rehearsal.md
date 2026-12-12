@@ -213,6 +213,15 @@ uses `.\scripts\rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup
   - Every printed line and every log under `<Data>\logs` is masked: the whole address, its user
     and password part, and the password, raw and decoded. A `finally` masks the logs and stops
     our processes on any exit.
+  - The address is kept out of what runs third-party code: `pnpm install` (about twenty
+    lockfiles' install scripts), the builds and the web dev server run with no database variable.
+  - The window is left as found. Run as `.\scripts\rehearse.ps1`, the script shares the owner's
+    PowerShell session. Every variable it clears or sets is put back on any exit, so a retry in
+    the same window finds `REHEARSAL_DATABASE_URL` and no copy's address in `DATABASE_URL`. This
+    holds in the PGlite mode too, which before left its own variables set.
+  - The owner resets the role's password on the branch before copying its address. Neon gives a
+    child of an unprotected branch (every branch on the Free plan) its parent's passwords, so the
+    copy's address would otherwise carry production's.
 - **It positively refuses production.** `docs/operations.md` records no production host, so a
   check that asked for one on the same run would rest on one reading of Neon's console. If the
   owner read the wrong row, the address, `-Endpoint` and that value would agree. Production's
@@ -223,7 +232,7 @@ uses `.\scripts\rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup
   - The copy's endpoint is named on the run with `-Endpoint` and must be the address's.
   - The host must be `*.neon.tech` and not pooled (`-pooler`).
   - No `DATABASE_URL`, `DATABASE_URL_UNPOOLED` or `PGHOST` already set in the window may name
-    the same host.
+    the same compute. A pooled address (`ep-x-pooler.`) counts as its direct host.
   - The branch must be called `rehearsal/...`, and the owner types its name again.
   - A target on this machine (`127.0.0.1`, `localhost`, `::1`) skips the endpoint and branch-name
     checks and may pass `-Expect`. A local server cannot be production.
@@ -266,7 +275,21 @@ Run B in detail:
 
 The password appeared in no line and no log of either run.
 
-The proof found three bugs, fixed before the runs above:
+A second hold, on the final script:
+
+- **Two copy attempts in one PowerShell session**, as the owner runs it (`.\scripts\rehearse.ps1`
+  in his window), with production's counts. Each stopped at the count check, on the same
+  mismatches, with nothing written.
+  - After each: `REHEARSAL_DATABASE_URL` was still set, so the retry needed no new prompt.
+  - `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `ADMIN_TOKEN` were unset again.
+  - A variable the window held before (`AWS_REGION`) was put back.
+- **The PGlite mode** (no `-Copy`), prod through r01 on a fresh folder, every check passed. That
+  covers the import, the move, the renamed migration copy and the `finally`.
+- A pooled address of the copy's own compute in the window's `DATABASE_URL` was refused as the
+  same host.
+
+The proof found three bugs. Fixes 1 and 2 came after run A and before run B; the second hold
+repeated run A's stop with all three in place:
 
 1. `migrate.mjs status` always prints the word `pending` (`"pending":[]`), so the copy's
    migration check read it as a missing migration. The JSON line is now parsed.
