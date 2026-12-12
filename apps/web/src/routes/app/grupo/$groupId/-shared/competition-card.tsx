@@ -236,7 +236,7 @@ function CardOnClock({ competition, facts, venueName, seriesName, menu }: CardPr
                     data-testid={`competition-${competition.id}-next`}
                     className={factLinkClass}
                   >
-                    <span className="truncate">
+                    <span className="line-clamp-2">
                       <FormattedMessage
                         id="competitions.next"
                         values={{
