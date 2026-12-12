@@ -6,6 +6,7 @@ import {
   maxScopedPasses,
   scopedPass,
   takeAnswers,
+  wasApplied,
   type Answer,
   type ApiResponse,
   type Pass,
@@ -117,9 +118,13 @@ function unreadWrites(pass: Pass, loaded: Loaded, copy: ScopedCopy): string[] {
   return [...unread]
 }
 
-/** Whether the command id was applied before this run (asked by every run whose body parses). */
-function repeatedIn(copy: ScopedCopy, commandId: string): boolean {
-  return copy.processed.get(commandId) === true
+/**
+ * Whether the caller's command was applied before this run, by the handlers'
+ * own rule (`wasApplied`: the caller's key, then the bare id), over what the
+ * run asked. Asking the bare id alone missed every caller's resend.
+ */
+function repeatedIn(copy: ScopedCopy, actorId: string | null, commandId: string): boolean {
+  return wasApplied({ wasProcessed: (id) => copy.processed.get(id) === true }, actorId, commandId)
 }
 
 /**
@@ -165,7 +170,7 @@ async function runAndPlan(
   for (let passes = 1; passes <= maxScopedPasses; passes += 1) {
     try {
       const result = scopedPass(command, copy, minted)
-      const repeated = repeatedIn(copy, commandId)
+      const repeated = repeatedIn(copy, command.actorId, commandId)
       if (result.response.status !== 204) {
         return { kind: 'answered', response: result.response, repeated, passes }
       }
