@@ -2106,9 +2106,10 @@ describe('a day poll closes by itself (C25.15)', () => {
   const deadline = '2026-12-12T22:00:00.000Z'
   const justBefore = '2026-12-12T21:59:00.000Z'
 
-  /** Tonight finished, and two ballots naming the monthly member the best of the day. */
+  /** Tonight finished as it ends, and two ballots naming the monthly member the best of the day. */
   function voted() {
     const world = harness({ subjects: true, folded: true })
+    world.at('2026-12-10T22:00:00.000Z')
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-z', courtEntryId: 'court-z' },
@@ -2267,6 +2268,10 @@ describe('a day poll closes by itself (C25.15)', () => {
 
   it("moves an open poll's deadline with the day's times, and never reopens a closed one", () => {
     const world = voted()
+    /* A poll opened before deadlines were stored: its deadline is its day's. */
+    const opened = world.db.get('polls', 'poll-z')
+    if (opened === undefined) throw new Error('The day has no poll')
+    world.db.put('polls', { ...opened, closesAt: undefined })
     /* Two hours long: it ends at midnight, so its poll closes two hours later than before. */
     world.ok(
       'setSessionTiming',
@@ -2305,20 +2310,36 @@ describe('a day poll closes by itself (C25.15)', () => {
     )
   })
 
-  it('is closed from the start when the day is finished after its deadline', () => {
+  it('gives a day finished 3 days late its 48 hours from the finish', () => {
     const world = harness({ subjects: true, folded: true })
-    world.at('2026-12-14T10:00:00.000Z')
+    world.at('2026-12-13T22:00:00.000Z')
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-late', courtEntryId: 'court-late' },
       'admin',
     )
-    expect(world.db.get('polls', 'poll-late')?.status).toBe('closed')
-    world.refused(
+    const poll = world.db.get('polls', 'poll-late')
+    expect(poll?.status).toBe('open')
+    expect(poll?.closesAt).toBe('2026-12-15T22:00:00.000Z')
+    world.at('2026-12-15T21:59:00.000Z')
+    expect(world.backend.closeDuePolls(people.member)).toBe(0)
+    world.ok(
       'submitBallot',
       { sessionId: ids.live, pollId: 'poll-late', ranking: [people.monthly] },
       'member',
+    )
+    world.at('2026-12-15T22:00:00.000Z')
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-late', ranking: [people.member] },
+      'monthly',
       'conflict',
     )
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+  })
+
+  it('stores 48 hours after the day ends for a day finished on time', () => {
+    const world = voted()
+    expect(world.db.get('polls', 'poll-z')?.closesAt).toBe(deadline)
   })
 })

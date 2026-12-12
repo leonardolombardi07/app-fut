@@ -135,7 +135,7 @@ const cache = {
  * and `finishSession` sets it. No row upgrade: an open poll without it keeps
  * the derived deadline.
  */
-export const rowShape = { reads: 10, writes: 8 } as const
+export const rowShape = { reads: 10, writes: 10 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
