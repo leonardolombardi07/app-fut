@@ -1,7 +1,7 @@
-import { playerHistory, type GroupId, type PlayerId } from '@repo/domain'
+import { type GroupId, type PlayerId } from '@repo/domain'
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { now, type GroupInsights } from '@/lib/data'
+import { now } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { ResultRecord } from '../result-disc'
 import { useOpenSide } from '../player-peek'
@@ -33,51 +33,14 @@ const historyFilter: Partial<Record<MetricId, HistoryFilter>> = {
 type View = Omit<StatsView, 'allTime'>
 
 /**
- * Unfiltered it reads the profile's own projection (`whole`), so opening the
- * tab computes nothing again; only a filter projects anew.
+ * Unfiltered it asks what the profile asked (`PlayerView`), so opening the
+ * tab asks nothing new; a filter asks anew, and the numbers drawn stay until
+ * its answer comes.
  */
-export function StatsTab({
-  playerId,
-  groupId,
-  insights,
-  whole,
-}: {
-  playerId: PlayerId
-  groupId: GroupId
-  insights: GroupInsights
-  whole: View
-}) {
+export function StatsTab({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }) {
   const [sources, setSources] = useState<Sources>(allSources)
-  return sources === allSources ? (
-    <Body playerId={playerId} view={whole} sources={sources} onSourcesChange={setSources} />
-  ) : (
-    <Filtered
-      playerId={playerId}
-      groupId={groupId}
-      insights={insights}
-      sources={sources}
-      onSourcesChange={setSources}
-    />
-  )
-}
-
-function Filtered({
-  playerId,
-  groupId,
-  insights,
-  sources,
-  onSourcesChange,
-}: {
-  playerId: PlayerId
-  groupId: GroupId
-  insights: GroupInsights
-  sources: Sources
-  onSourcesChange: (sources: Sources) => void
-}) {
-  const view = useStats(groupId, insights, wholeHistory, sources, 'players')
-  return (
-    <Body playerId={playerId} view={view} sources={sources} onSourcesChange={onSourcesChange} />
-  )
+  const view = useStats(groupId, wholeHistory, sources, 'players', playerId)
+  return <Body playerId={playerId} view={view} sources={sources} onSourcesChange={setSources} />
 }
 
 function Body({
@@ -94,20 +57,22 @@ function Body({
   const intl = useIntl()
   const format = useFormat()
   const setSources = onSourcesChange
-  const { stats, input, hasCompetitions, options } = view
+  const { stats, history, hasCompetitions, options } = view
   const row = stats.players.get(playerId)
   const openSide = useOpenSide()
   const backFrom = useBackToPlayer(playerId)
   /* From the player's panel the games take its place, with the way back to the player. */
   function openOf(id: string, label: string, filter: HistoryFilter) {
-    if (openSide === undefined || row === undefined || row.games === 0) return undefined
-    const counted = row
+    if (openSide === undefined || row === undefined || row.games === 0 || history === undefined) {
+      return undefined
+    }
+    const days = history
     return (event: MouseEvent) => {
       const back = backFrom(event)
       openSide(`player-games-${playerId}-${id}`, (close) => (
         <GamesPanel
           title={label}
-          days={playerHistory(input, counted)}
+          days={days}
           filter={filter}
           back={back}
           onClose={close}

@@ -23,7 +23,7 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { createSession, useNow, useSessions, useVenues } from '@/lib/data'
+import { createSession, useGroupDays, useNow, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
@@ -207,13 +207,20 @@ function ScheduleSheetContent({
   onOpenChange: (open: boolean) => void
 }) {
   const key = useOpenKey(open)
+  const days = useGroupDays(group.id)
   /* Only its organizers schedule, who read the group whole: a face, without usual days, has nothing here. */
   const main = mainSlot(group)
-  if (main === undefined) return null
+  /*
+   * The drawer's defaults are fixed when it opens, so it waits for the latest
+   * days: one question per group, kept, which the group's screens have usually
+   * asked already.
+   */
+  if (main === undefined || days.status === 'waiting') return null
   return (
     <ScheduleDrawer
       key={key}
       group={group}
+      sessions={days.sessions}
       mainDay={main}
       open={open}
       onOpenChange={onOpenChange}
@@ -223,11 +230,14 @@ function ScheduleSheetContent({
 
 function ScheduleDrawer({
   group,
+  sessions,
   mainDay,
   open,
   onOpenChange,
 }: {
   group: Group
+  /** Its latest days, newest first, as every default here reads them. */
+  sessions: readonly Session[]
   /** Its main usual day: where a group with no day of its own yet starts from. */
   mainDay: UsualSlot
   open: boolean
@@ -239,12 +249,6 @@ function ScheduleDrawer({
   const at = useNow()
   const formId = useId()
   const venues = useVenues()
-  const stored = useSessions(group.id)
-  /* Newest first, as every default here reads them. */
-  const sessions = useMemo(
-    () => [...stored].sort((a, b) => b.startsAt.localeCompare(a.startsAt)),
-    [stored],
-  )
   const sources = useMemo((): Source[] => {
     const usual = [...(group.slots ?? [])]
       .map((slot) => ({ slot, at: nextStartOf(slot, takenStarts(sessions)).getTime() }))

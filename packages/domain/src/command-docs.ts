@@ -562,11 +562,16 @@ export const commandDocs = {
   },
   castVote: {
     description:
-      "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member of the session's group, or someone hired from outside to play that day (a goalkeeper only where the group opens the day to its hired keepers). Refused for a ranking poll (use submitBallot) or a closed poll.",
+      "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member of the session's group, or someone hired from outside to play that day (a goalkeeper only where the group opens the day to its hired keepers). Refused for a ranking poll (use submitBallot) or a closed poll, including one past its deadline (48 hours after the session ends).",
   },
   submitBallot: {
     description:
-      "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there (from outside the group, only someone hired to play that day, a goalkeeper only where the group opens the day to its hired keepers), or any organizer. Cannot rank yourself or anyone not there. New ids: pollId (only if the session has no poll yet).",
+      "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there (from outside the group, only someone hired to play that day, a goalkeeper only where the group opens the day to its hired keepers), or any organizer. Cannot rank yourself or anyone not there. Refused once the poll is closed or past its deadline, 48 hours after the session ends. New ids: pollId (only if the session has no poll yet).",
+  },
+  closePoll: {
+    description:
+      "Closes a finished session's poll (best player or best goal) before it closes by itself, 48 hours after the session ends; the votes it holds count from then on (best of the day, crowns, career). Organizers only. Does nothing if already closed; nothing reopens a poll.",
+    destructive: true,
   },
   reviewPlayer: {
     description:

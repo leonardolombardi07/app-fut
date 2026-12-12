@@ -16,7 +16,6 @@ import {
   usePlayers,
   useStanding,
   useViewer,
-  type GroupInsights,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
@@ -121,7 +120,6 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
       numbers={({ tab, items }) => (
         <GroupNumbers
           groupId={groupId}
-          insights={insights}
           place={place}
           routing={routing}
           tab={tab}
@@ -138,14 +136,12 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
  */
 function GroupNumbers({
   groupId,
-  insights,
   place,
   routing,
   tab,
   items,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   place: PlayersPlace
   routing: PlayersRouting
   tab: PlayersTab
@@ -174,9 +170,8 @@ function GroupNumbers({
     drawn.peladas !== peladas ||
     drawn.campeonatos !== campeonatos ||
     drawn.dias !== dias
-  const { stats, input, allTime, years, everPlayed, options } = useStats(
+  const { stats, allTime, years, everPlayed, options } = useStats(
     groupId,
-    insights,
     drawnPeriod,
     drawnSources,
   )
@@ -236,7 +231,13 @@ function GroupNumbers({
       routing={routing}
       tab={tab}
       items={items}
-      data={{ stats, input, allTime, range, oneDay: false }}
+      data={{
+        stats,
+        days: { kind: 'served', groupId, period: drawnPeriod, sources: drawnSources },
+        allTime,
+        range,
+        oneDay: false,
+      }}
       label={periodLabel}
       filters={{
         period: {

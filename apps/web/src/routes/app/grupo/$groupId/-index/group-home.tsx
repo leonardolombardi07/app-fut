@@ -103,6 +103,9 @@ const pulseSkeleton = <Block className="h-56" />
 
 const abilitiesSkeleton = <Block className="h-80" />
 
+/* Title and the card of four figures. */
+const myNumbersSkeleton = <Block className="h-44" />
+
 const recentSkeleton = (
   <div className="@container/pair">
     <div className="grid grid-cols-1 gap-6 @3xl/pair:grid-cols-2">
@@ -394,7 +397,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                   <PulseSection
                     groupId={groupId}
                     viewerId={viewerId}
-                    insights={insights}
                     players={players}
                   />
                 </Suspense>
@@ -413,7 +415,10 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               </div>
             ) : null}
             <div className="order-3 @3xl/screen:order-none">
-              <MyNumbers groupId={groupId} viewerId={viewerId} insights={insights} />
+              {/* The server's answer: the rest of the home does not wait for it. */}
+              <Suspense fallback={myNumbersSkeleton}>
+                <MyNumbers groupId={groupId} viewerId={viewerId} />
+              </Suspense>
             </div>
             <div className="order-8 @3xl/screen:order-none">
               {last ? (

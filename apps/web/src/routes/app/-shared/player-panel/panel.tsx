@@ -223,12 +223,7 @@ export function Panel({
     ) : view.kind === 'history' ? (
       <AttributeHistoryView groupId={groupId} playerId={player.id} />
     ) : view.kind === 'games' ? (
-      <PlayerGames
-        groupId={groupId}
-        insights={insights}
-        playerId={player.id}
-        filter={view.filter}
-      />
+      <PlayerGames groupId={groupId} playerId={player.id} filter={view.filter} />
     ) : (
       <PlayerView
         player={player}
