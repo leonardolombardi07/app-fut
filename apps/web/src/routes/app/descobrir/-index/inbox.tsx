@@ -11,7 +11,6 @@ import {
   type GroupId,
   type NetworkFacts,
   type OpenCall,
-  type Player,
   type PlayerAvailability,
   type PlayerId,
   type Standing,
@@ -32,6 +31,7 @@ import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { CompareIcon } from '../../-shared/compare-icon'
 import { ApplicantActions, InviteButton } from '../../-shared/hiring/applicant-actions'
+import { type CandidateFace } from '../../-shared/hiring/candidate-table'
 import { OpenCallSheet } from '../../-shared/hiring/open-call-sheet'
 import { shownPolicy } from '../../-shared/shown-policy'
 import { type ManagedCall } from './player-details'
@@ -43,9 +43,12 @@ export type InboxCall = ManagedCall & { subject: Subject }
 
 type Props = {
   calls: readonly InboxCall[]
+  /** Who posted that they are free, as far as the pages loaded (`freePlayers`). */
   posts: readonly PlayerAvailability[]
+  /** More posts to load, and how that goes. */
+  free: { hasMore: boolean; loading: boolean; failed: boolean; more: () => void }
   cards: ReadonlyMap<PlayerId, NetworkFacts>
-  players: ReadonlyMap<PlayerId, Player>
+  players: ReadonlyMap<PlayerId, CandidateFace>
   standingOf: (groupId: GroupId, playerId: PlayerId) => Standing
   /** The group new calls are opened for. */
   groupId: GroupId | undefined
@@ -107,7 +110,11 @@ export function Inbox(props: Props) {
             id="inbox-free"
             className="text-sm font-semibold tracking-wide text-text-muted uppercase"
           >
-            <FormattedMessage id="discover.free" values={{ count: props.posts.length }} />
+            {/* A count only once every page is in: a page's length is not how many are free. */}
+            <FormattedMessage
+              id="discover.free"
+              values={{ count: props.free.hasMore ? 0 : props.posts.length }}
+            />
           </h2>
           {props.posts.length === 0 ? (
             <p className="text-sm text-text-muted">
@@ -120,6 +127,7 @@ export function Inbox(props: Props) {
               ))}
             </ul>
           )}
+          <FreeMore {...props.free} />
         </section>
       </div>
 
@@ -134,6 +142,38 @@ export function Inbox(props: Props) {
       ) : null}
     </div>
   )
+}
+
+/** The next page of who is free: asked for, loading, or failed with a retry. */
+function FreeMore({ hasMore, loading, failed, more }: Props['free']) {
+  if (failed) {
+    return (
+      <div
+        className="flex flex-wrap items-center gap-3"
+        role="alert"
+        data-testid="free-more-failed"
+      >
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="discover.free.more.failed" />
+        </p>
+        <Button variant="secondary" size="sm" data-testid="free-more-retry" onClick={more}>
+          <FormattedMessage id="discover.more.retry" />
+        </Button>
+      </div>
+    )
+  }
+  if (loading) {
+    return (
+      <p className="text-sm text-text-muted" role="status">
+        <FormattedMessage id="discover.free.more.loading" />
+      </p>
+    )
+  }
+  return hasMore ? (
+    <Button variant="secondary" data-testid="free-more" onClick={more}>
+      <FormattedMessage id="discover.free.more" />
+    </Button>
+  ) : null
 }
 
 /** Who is waiting on the organizer first, then who was asked, then the answered. */
@@ -338,7 +378,7 @@ function PersonRow({
   when,
   children,
 }: {
-  player: Player
+  player: CandidateFace
   card: NetworkFacts
   selected: boolean
   onOpen: (playerId: PlayerId) => void
