@@ -420,7 +420,7 @@ export const commandDocs = {
   },
   finishMatch: {
     description:
-      'Ends a match (status finished, real end at). Organizers of its session or championship. A championship knockout game finishing may schedule the next round or end the championship. Undo with reopenMatch (session matches played live only).',
+      'Ends a live match (status finished, real end at). Organizers of its session or championship. A no-op once finished; refused (conflict) for a match that never started: start it with startMatch first, then record its goals, or for a pelada write a played match with recordMatch. A championship knockout game finishing may schedule the next round or end the championship. Undo with reopenMatch (session matches played live only).',
     undoneBy: 'reopenMatch',
   },
   recordGoal: {

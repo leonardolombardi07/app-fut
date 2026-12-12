@@ -4042,11 +4042,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('matches', { ...match, status: 'live', startedAt: input.at })
   },
 
-  /* A level knockout game finishes too: a first leg may end level, and penalties can come after. */
+  /*
+   * A level knockout game finishes too: a first leg may end level, and penalties can come after.
+   * One that never started is refused: finishing it would write a 0-0 nobody played, with no
+   * sides to say who was there. A result entered afterwards starts the game first.
+   */
   finishMatch(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
     if (match.status === 'finished') return
+    if (match.status === 'scheduled') {
+      refuse('conflict', 'This match has not started: start it, or record its result')
+    }
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
   },
 
