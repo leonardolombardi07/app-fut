@@ -93546,6 +93546,12 @@
                                   "type": "string"
                                 }
                               },
+                              "awaiting": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
                               "goals": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
