@@ -280,12 +280,14 @@ export const squad = {
   'attribute.sheet': 'Atributos neste grupo, de 0 a 100',
   'attribute.overall': 'Geral dos atributos',
   'attribute.hint':
-    'O geral move os grupos juntos. A nota usada nos times parte dele e soma colegas e resultados.',
+    'Um número só, o mesmo em qualquer posição: mexer nele não move nenhum grupo. A nota usada nos times parte dele e soma colegas e resultados.',
   'attribute.link': 'Ao mexer num atributo',
   'attribute.link.follow': 'Geral acompanha',
   'attribute.link.keep': 'Geral fica',
+  'attribute.computed': 'Pelos grupos: {value}',
+  'attribute.computed.use': 'Usar este',
   'attribute.link.help':
-    'Vale para os detalhes de um grupo. Geral acompanha: subir um detalhe sobe o grupo e o geral. Geral fica: os outros detalhes do mesmo grupo compensam, e o grupo e o geral não mudam. Mexer num grupo nunca muda outro grupo, só o geral. Mexer no próprio geral move todos os grupos juntos.',
+    'Vale para os grupos e os detalhes. Geral fica: mexer neles nunca muda o geral. Geral acompanha: cada mudança põe o geral no que os grupos somam na posição do jogador. Um grupo nunca muda outro, um detalhe só muda o próprio grupo, e mexer no geral não move nenhum grupo.',
   'attribute.details.show': 'Detalhar {group}',
   'attribute.details.hide': 'Recolher {group}',
   'attribute.details.drop': 'Voltar a um número só',

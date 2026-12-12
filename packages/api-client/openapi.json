@@ -20449,6 +20449,295 @@
         }
       }
     },
+    "/api/v1/commands/setGroupTimeZone": {
+      "post": {
+        "operationId": "setGroupTimeZone",
+        "tags": [
+          "commands"
+        ],
+        "description": "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. Entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only. Changes: groups.",
+        "x-money": true,
+        "x-trust": false,
+        "x-destructive": false,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 60
+                      }
+                    },
+                    "required": [
+                      "groupId",
+                      "timeZone"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/setAttributes": {
       "post": {
         "operationId": "setAttributes",
@@ -90922,7 +91211,7 @@
         "tags": [
           "queries"
         ],
-        "description": "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+        "description": "The asker's groups, in the order they joined: each one's face and clock, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -91021,6 +91310,11 @@
                               "colour": {
                                 "type": "string",
                                 "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "role": {
                                 "type": "string",
@@ -97422,6 +97716,11 @@
                                 "type": "string",
                                 "minLength": 1
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "startsAt": {
                                 "type": "string",
                                 "format": "date-time",
@@ -98218,6 +98517,11 @@
                                 "type": "string",
                                 "minLength": 1
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -98914,6 +99218,11 @@
                               "groupName": {
                                 "type": "string"
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "venue": {
                                 "type": "object",
                                 "properties": {
@@ -99363,6 +99672,11 @@
                               },
                               "groupName": {
                                 "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "venue": {
                                 "type": "object",
@@ -102210,6 +102524,11 @@
                               "colour": {
                                 "type": "string",
                                 "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "days": {
                                 "type": "integer",

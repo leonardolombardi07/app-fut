@@ -1,4 +1,5 @@
 import {
+  defaultTimeZone,
   resourceNames,
   sessionTimesOf,
   storedPlayerProblem,
@@ -9,7 +10,7 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { planFold, planSettle, type Db } from '@repo/mocks'
+import { planFold, planSettle, storeOveralls, type Db } from '@repo/mocks'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -160,6 +161,33 @@ export const upgrades: readonly Upgrade[] = [
         db.put('polls', next)
       }
       return ['polls']
+    },
+  },
+  {
+    /*
+     * C25.3, "One scale" (docs/architecture.md): the overall is stored, one
+     * number per player whatever the position. Each player's is stored as
+     * what their groups add up to at their position today, so nothing
+     * visibly changes; after the fold above, on the Players. A stored one is
+     * kept, so a second run changes nothing.
+     */
+    name: '20261211_stored_overall',
+    run: storeOveralls,
+  },
+  {
+    /*
+     * C25.14: a group keeps its days in its own time zone. Every group stored
+     * before had none, and was read in Sao Paulo's: it now says so, which
+     * changes nothing a reader sees. A group that has one keeps it, so a
+     * second run finds none left.
+     */
+    name: '20261211_group_time_zone',
+    run(db) {
+      for (const row of db.rows('groups')) {
+        if (row.timeZone !== undefined) continue
+        db.put('groups', { ...row, timeZone: defaultTimeZone })
+      }
+      return ['groups']
     },
   },
   {

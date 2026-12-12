@@ -13,6 +13,8 @@ export const places = {
   'timeZone.America/Porto_Velho': 'Porto Velho',
   'timeZone.America/Boa_Vista': 'Boa Vista',
   'timeZone.America/Rio_Branco': 'Rio Branco',
+  /** Beside a time on a page across groups, when its group's clock reads other than the device's. */
+  'timeZone.note': 'hora de {zone}',
   'places.title': 'Locais e campos',
   'places.open': 'Locais e campos',
   'places.open.count':

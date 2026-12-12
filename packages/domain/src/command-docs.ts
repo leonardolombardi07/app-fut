@@ -103,6 +103,11 @@ export const commandDocs = {
       "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams, the day's numbers and its polls, where they vote too), never its money or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only.",
     trust: true,
   },
+  setGroupTimeZone: {
+    description:
+      "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. Entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only.",
+    money: true,
+  },
   setAttributes: {
     description:
       "Replaces one member's rating attributes in a group and appends a change record (before and after). Use saveAttributes to save many members at once. Organizers only. New ids: changeId.",

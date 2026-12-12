@@ -126,7 +126,8 @@ const cache = {
  * Shape 9: the stored overall, `Attributes.overall` (C25.3, "One scale" in
  * docs/architecture.md), wherever attributes are kept: a Player's, a
  * membership's, an attribute change's snapshots. Learned one release; the
- * next raises `writes` to 9 and ships the row upgrade that stores each
+ * next raises `writes` to 9 (here inside 10, written by C25.15 B before it)
+ * and ships the row upgrade `20261211_stored_overall`, which stores each
  * player's computed overall at their position, so nothing visibly changes.
  *
  * Shape 10: a poll's `closesAt` (C25.15), when it closes by itself, so a day
@@ -141,7 +142,7 @@ const cache = {
  * halves), lets an organizer set it (`setGroupTimeZone`) and ships the row
  * upgrade `20261211_group_time_zone` that fills it.
  */
-export const rowShape = { reads: 11, writes: 8 } as const
+export const rowShape = { reads: 11, writes: 11 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
