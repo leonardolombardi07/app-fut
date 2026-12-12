@@ -1,25 +1,42 @@
 #!/usr/bin/env node
 /*
  * The release plan's read-only SQL (docs/release-plan.md), run on the local
- * rehearsal's PGlite folder while no API holds it (PGlite is one process).
+ * rehearsal's PGlite folder while no API holds it (PGlite is one process), or
+ * on a Postgres database (the dress rehearsal on a copy of production).
  *
  *   node report.mjs <pglite folder> <apps/api of the release> <query name>...
+ *   node report.mjs env:<VARIABLE> <apps/api of the release> [--expect <file>] <query name>...
  *
- * The PGlite package is the release's own (its apps/api node_modules), so a
- * folder is always opened by the version that wrote it. Always prints the
- * baseline, then each named query. A query on a table the release does not
- * have yet prints its error and goes on. One JSON line per query.
+ * `env:<VARIABLE>` names the environment variable that holds the database's
+ * address, so the address is never on a command line. The PGlite and postgres
+ * packages are the release's own (its apps/api node_modules), so a folder is
+ * always opened by the version that wrote it. Always prints the baseline, then
+ * each named query. A query on a table the release does not have yet prints
+ * its error and goes on. One JSON line per query. Errors never carry the
+ * address: a connection failure prints its code alone.
+ *
+ * `--expect <file>` compares production's counts (the query `production`,
+ * which it adds) with the file (scripts/rehearse/production.json) and
+ * prints one more line, `expect`, with every mismatch.
  */
 
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [folder, api, ...names] = process.argv.slice(2)
+const [folder, api, ...rest] = process.argv.slice(2)
 if (folder === undefined || api === undefined) {
-  console.error('usage: node report.mjs <pglite folder> <apps/api> <query>...')
+  console.error(
+    'usage: node report.mjs <pglite folder | env:VARIABLE> <apps/api> [--expect <file>] <query>...',
+  )
   process.exit(2)
 }
+const expectAt = rest.indexOf('--expect')
+const expectFile = expectAt === -1 ? undefined : rest[expectAt + 1]
+const names =
+  expectAt === -1 ? rest : rest.filter((_, index) => index !== expectAt && index !== expectAt + 1)
+if (expectFile !== undefined && !names.includes('production')) names.push('production')
 
 const baseline = {
   meta: `SELECT engine, seq, typed_seq, shape, epoch, importing FROM store_meta WHERE id = 1`,
@@ -79,30 +96,109 @@ const queries = {
       (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'auth_user' AND column_name = 'player_id') AS player_id_column,
       (SELECT count(*)::int FROM auth_user u WHERE NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone)) AS account_without_person,
       (SELECT count(*)::int FROM players WHERE NOT gone AND body ? 'account') AS players_still_with_account`,
+  /* Production's counts as docs/release-plan.md records them ("Where things stand"); read on
+     production with this same text, in Neon's SQL editor, to refresh production.json. */
+  production: `SELECT
+      (SELECT count(*)::int FROM groups WHERE NOT gone) AS groups,
+      (SELECT count(*)::int FROM groups WHERE NOT gone AND body ? 'timeZone') AS groups_with_time_zone,
+      (SELECT count(*)::int FROM players WHERE NOT gone) AS players,
+      (SELECT count(*)::int FROM players WHERE NOT gone AND body ? 'groupId') AS players_with_group,
+      (SELECT count(*)::int FROM memberships WHERE NOT gone) AS memberships,
+      (SELECT count(*)::int FROM removed_memberships WHERE NOT gone) AS removed_memberships,
+      (SELECT count(*)::int FROM auth_user) AS accounts,
+      (SELECT count(player_id)::int FROM auth_user) AS accounts_with_player,
+      (SELECT count(*)::int FROM auth_user u WHERE u.player_id IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM memberships m WHERE NOT m.gone AND m.body->>'playerId' = u.player_id)) AS accounts_without_group,
+      to_regclass('public.people') IS NOT NULL AS people_table,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone) AS sessions,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone AND (body ? 'endsAt' OR body ? 'startedAt' OR body ? 'endedAt')) AS sessions_old_times,
+      (SELECT count(*)::int FROM sessions WHERE NOT gone AND body ? 'durationMinutes') AS sessions_with_duration,
+      (SELECT count(*)::int FROM polls WHERE NOT gone AND body->>'status' = 'open') AS polls_open,
+      (SELECT count(*)::int FROM polls p JOIN sessions s ON s.key = p.session_id
+        WHERE NOT p.gone AND p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS polls_to_close`,
 }
 
 const require = createRequire(join(api, 'package.json'))
-const { PGlite } = await import(pathToFileURL(require.resolve('@electric-sql/pglite')).href)
-const db = await PGlite.create(folder)
+const db = folder.startsWith('env:')
+  ? await openPostgres(folder.slice('env:'.length))
+  : await openLocal(folder)
 
-async function run(name, text) {
-  try {
-    const { rows } = await db.query(text)
-    console.log(JSON.stringify({ query: name, rows }))
-  } catch (error) {
-    console.log(
-      JSON.stringify({
-        query: name,
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    )
+async function openLocal(path) {
+  const { PGlite } = await import(pathToFileURL(require.resolve('@electric-sql/pglite')).href)
+  const local = await PGlite.create(path)
+  return { query: async (text) => (await local.query(text)).rows, close: () => local.close() }
+}
+
+async function openPostgres(variable) {
+  const url = process.env[variable]
+  if (url === undefined || url === '') {
+    console.error(`${variable} is not set`)
+    process.exit(2)
+  }
+  const { default: postgres } = await import(pathToFileURL(require.resolve('postgres')).href)
+  const sql = postgres(url, {
+    max: 1,
+    idle_timeout: 0,
+    connect_timeout: 30,
+    onnotice: () => undefined,
+  })
+  /* Each query in a READ ONLY transaction: the server refuses any write the text could hold. */
+  return {
+    query: async (text) => [...(await sql.begin('read only', (tx) => tx.unsafe(text)))],
+    close: () => sql.end({ timeout: 5 }),
   }
 }
 
-for (const [name, text] of Object.entries(baseline)) await run(name, text)
-for (const name of names) {
-  const text = queries[name]
-  if (text === undefined) console.log(JSON.stringify({ query: name, error: 'no such query' }))
-  else await run(name, text)
+/* What an error may print: Postgres's own message, never the address it was opened with. */
+function said(error) {
+  if (!(error instanceof Error)) return String(error)
+  const code = 'code' in error ? String(error.code) : ''
+  return /^E[A-Z]+$/.test(code) ? `connection failed (${code})` : error.message
 }
-await db.close()
+
+const seen = {}
+async function run(name, text) {
+  try {
+    const rows = await db.query(text)
+    seen[name] = rows
+    console.log(JSON.stringify({ query: name, rows }))
+  } catch (error) {
+    console.log(JSON.stringify({ query: name, error: said(error) }))
+  }
+}
+
+/* Each expected count against what the copy holds now; a query that failed is a mismatch. */
+function compare(expected) {
+  const meta = seen.meta?.[0]
+  const counts = seen.production?.[0]
+  const now = {
+    engine: meta?.engine,
+    shape: meta?.shape,
+    migrations: seen.migrations?.[0]?.applied,
+    upgrades: seen.upgrades?.length,
+    invalidIndexes: seen.invalid?.length,
+    ...counts,
+  }
+  const mismatches = []
+  for (const [key, value] of Object.entries(expected.counts)) {
+    if (now[key] !== value) mismatches.push({ key, expected: value, found: now[key] ?? null })
+  }
+  return mismatches
+}
+
+try {
+  for (const [name, text] of Object.entries(baseline)) await run(name, text)
+  for (const name of names) {
+    const text = queries[name]
+    if (text === undefined) console.log(JSON.stringify({ query: name, error: 'no such query' }))
+    else await run(name, text)
+  }
+  if (expectFile !== undefined) {
+    const expected = JSON.parse(await readFile(expectFile, 'utf8'))
+    console.log(
+      JSON.stringify({ query: 'expect', read: expected.read, mismatches: compare(expected) }),
+    )
+  }
+} finally {
+  await db.close()
+}
