@@ -175,6 +175,7 @@ import {
   startersOf,
   tieKey,
   trustProfileOf,
+  accountFactsOf,
   untrackedGames,
   withoutPlayers,
   availabilityDays,
@@ -306,6 +307,7 @@ import {
   ownPlayerIn,
   personAsPlayer,
   personOf,
+  linkedPerson,
   playerIdFor,
   putMembership,
   restoreDeparture,
@@ -633,8 +635,9 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
   const finished = new Set(
     sessions.filter((session) => session.status === 'finished').map((session) => session.id),
   )
+  const player = found(db.get('players', playerId), 'Player')
   return trustProfileOf({
-    player: found(db.get('players', playerId), 'Player'),
+    account: accountFactsOf(linkedPerson(db, player)),
     vouched: db
       .rows('vouches')
       .some((vouch) => vouch.groupId === groupId && vouch.playerId === playerId),
@@ -1567,6 +1570,7 @@ function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
   if (subject === undefined) refuse('notFound', 'Player not found')
   const card = networkCardOf(
     subject.player,
+    subject.account,
     {
       attendances: ctx.db.rows('attendances'),
       sessions: ctx.db.rows('sessions'),
@@ -3293,7 +3297,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
      * Mock only: a request with no actor may answer for any unclaimed guest. The
      * real API binds a guest to the browser that joined (architecture.md 10).
      */
-    const linkGuest = ctx.actor === undefined && player.account.kind === 'guest'
+    const linkGuest = ctx.actor === undefined && player.personId === undefined
     if (!actsForSelf && !linkGuest && !manages) refuse('forbidden', 'Not your answer to give')
 
     const existing = ctx.db
@@ -4627,8 +4631,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (ctx.actor !== undefined && !isActor(ctx.db, ctx.actor, player.id)) {
       refuse('forbidden', 'Not your profile')
     }
-    /* A Person's Player is theirs by its link (P2): its account is the Person's. */
-    if (player.account.kind === 'claimed' || player.personId !== undefined) return
+    /* A Person's Player is theirs by its link (P2): its account is the Person's (P3c). */
+    if (player.personId !== undefined) return
     const inAGroup =
       membershipsOf(ctx.db).some((row) => row.playerId === player.id) ||
       departuresOf(ctx.db, player.id).length > 0
@@ -4664,13 +4668,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     /* It verifies nothing: no provider is connected, so only the prototype pretends. */
     if (!ctx.simulatedChecks) refuse('simulated', 'Identity verification is not available yet')
     /* We store the result of the check, never the document: on the Person, once there is one. */
-    const person = personOf(ctx.db, actor)
-    if (person !== undefined) {
-      ctx.db.put('people', { ...person, identityVerified: true })
-      return
-    }
-    const player = found(ctx.db.get('players', input.playerId), 'Player')
-    ctx.db.put('players', { ...player, account: { kind: 'claimed', identityVerified: true } })
+    /* Only ever the Person's (P3c): every actor has one since P3b. */
+    const person = found(personOf(ctx.db, actor), 'Person')
+    ctx.db.put('people', { ...person, identityVerified: true })
   },
 
   openCall(ctx, input) {

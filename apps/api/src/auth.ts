@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
+import { pgTable } from 'drizzle-orm/pg-core'
 import { createAuthMiddleware } from 'better-auth/api'
 import { genericOAuth, magicLink, type GenericOAuthConfig } from 'better-auth/plugins'
 import { confirmPath } from '@repo/domain/wire'
@@ -16,7 +17,7 @@ import {
   authOauthResource,
   authRateLimit,
   authSession,
-  authUser,
+  authUserColumns,
   authVerification,
 } from './auth-schema'
 import { callerHeader } from './caller'
@@ -56,6 +57,12 @@ import { database, whole } from './sql'
  *   cannot set the cookie an extension would need, and nothing else is asked
  *   on every visit; signing in again is one email or one tap.
  */
+
+/*
+ * `auth_user` as this build knows it: the adapter selects every column its
+ * table declares, so `player_id`, which P3d drops, is left out (`authUserColumns`).
+ */
+const accounts = pgTable('auth_user', authUserColumns)
 
 /** How long an emailed link works, in seconds. */
 export const linkSeconds = 600
@@ -318,7 +325,7 @@ function build(config: Configured) {
     database: drizzleAdapter(authDatabase(), {
       provider: 'pg',
       schema: {
-        user: authUser,
+        user: accounts,
         session: authSession,
         account: authAccount,
         verification: authVerification,
@@ -334,8 +341,6 @@ function build(config: Configured) {
     }),
     user: {
       additionalFields: {
-        /* Set only by `account.ts`: never taken from a request. */
-        playerId: { type: 'string', required: false, input: false },
         /* The account's Person (docs/design/person-player.md): written from P2, read since P1. */
         personId: { type: 'string', required: false, input: false },
       },

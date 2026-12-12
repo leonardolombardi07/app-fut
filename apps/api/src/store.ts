@@ -140,8 +140,14 @@ const cache = {
  * `writes` to 11 (past 9 and 10, so it ships with or after their write
  * halves), lets an organizer set it (`setGroupTimeZone`) and ships the row
  * upgrade `20261211_group_time_zone` that fills it.
+ *
+ * Shape 12: a Player may have no `account` (P3c, C24.16): who someone is,
+ * verified or not, is their Person's, and nothing reads a Player's own.
+ * Learned by P3c, which still writes it for the release before; P3d raises
+ * `writes` to 12 (past 9 to 11, so it ships after their write halves) and
+ * stops writing it. No row upgrade: a row that has one keeps it, unread.
  */
-export const rowShape = { reads: 11, writes: 8 } as const
+export const rowShape = { reads: 12, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
@@ -367,7 +373,7 @@ export function stored(resource: string, row: unknown): string {
   /* `withheld` only describes a row served to a stranger: storing it would lose the truth. */
   if (resource === 'players') {
     const player = resources.players.parse(parsed.data)
-    if (player.account.kind === 'withheld' || player.ageBand === 'withheld') {
+    if (player.account?.kind === 'withheld' || player.ageBand === 'withheld') {
       throw new Error('A row of players breaks the contract: withheld is never stored')
     }
   }

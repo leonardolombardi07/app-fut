@@ -38,6 +38,7 @@ import {
   groupStatsView,
   playersAnswer,
   groupTrustOf,
+  accountFactsOf,
   trustDaysOf,
   playerReviewsOf,
   presentBySession,
@@ -718,7 +719,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             membershipId: row.id,
             role: row.role,
             ...(player.position === undefined ? {} : { position: player.position }),
-            hasAccount: player.account.kind === 'claimed',
+            hasAccount: player.personId !== undefined,
             ...(seesBilling ? { billing: billingOf(row) } : {}),
           },
         ]
@@ -980,7 +981,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ...(player.position === undefined ? {} : { position: player.position }),
       ...(player.foot === undefined ? {} : { foot: player.foot }),
       /* A Person is an account holder's, always. */
-      hasAccount: person !== undefined || asked?.account.kind === 'claimed',
+      hasAccount: person !== undefined || asked?.personId !== undefined,
       groups: shared.flatMap((membership) => {
         const group = groups.get(membership.groupId)
         if (!group) return []
@@ -1435,7 +1436,12 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       groupId: group.id,
       players: groupTrustOf(
         group.id,
-        asked,
+        asked.map((player) => ({
+          id: player.id,
+          account: accountFactsOf(
+            player.personId === undefined ? undefined : ctx.db.get('people', player.personId),
+          ),
+        })),
         {
           sessions: ctx.rows('sessions'),
           matches: ctx
@@ -1651,7 +1657,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       const subject = networkSubjectOf(ctx.db, id)
       /* A card nobody lets the asker read is left out as an unknown id is. */
       if (subject === undefined || !readsCard(subject)) return []
-      const card = networkCardOf(subject.player, data, ctx.now, subject.ids)
+      const card = networkCardOf(subject.player, subject.account, data, ctx.now, subject.ids)
       if (!card) return []
       /* Field by field: what a player shares with the network (`contact`) is not given to whoever asks by id. */
       return [
@@ -2294,8 +2300,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const joinedHere =
       asked !== undefined &&
       !isMinorOn(asked, ctx.now) &&
-      (asked.account.kind === 'guest' ||
-        (asked.account.kind === 'claimed' && !asked.account.identityVerified)) &&
+      /* A guest, or someone whose Person has not verified who they are (P3c). */
+      !accountFactsOf(
+        asked.personId === undefined ? undefined : ctx.db.get('people', asked.personId),
+      ).identityVerified &&
       ctx
         .rows('memberships')
         .some(

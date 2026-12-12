@@ -1,6 +1,8 @@
 import {
   type MembershipId,
   PlayerId,
+  accountFactsOf,
+  type AccountFacts,
   type ArchivedMembership,
   type GroupId,
   type Instant,
@@ -281,6 +283,8 @@ export function personAsPlayer(person: Person): Player {
   return {
     ...rest,
     id: PlayerId.parse(person.id),
+    /* Read as the Person's own Player: someone stands behind it. */
+    personId: person.id,
     account: { kind: 'claimed', identityVerified },
   }
 }
@@ -295,13 +299,15 @@ export function personAsPlayer(person: Person): Player {
 export function networkSubjectOf(
   db: Db,
   id: string,
-): { player: Player; ids: ReadonlySet<string> } | undefined {
+): { player: Player; ids: ReadonlySet<string>; account: AccountFacts } | undefined {
   const person = db.get('people', id)
   if (person === undefined) {
     const player = db.get('players', id)
-    return player === undefined ? undefined : { player, ids: new Set([player.id]) }
+    if (player === undefined) return undefined
+    const linked = player.personId === undefined ? undefined : db.get('people', player.personId)
+    return { player, ids: new Set([player.id]), account: accountFactsOf(linked) }
   }
   const ids = new Set<string>([person.id])
   for (const row of db.rows('players')) if (row.personId === person.id) ids.add(row.id)
-  return { player: personAsPlayer(person), ids }
+  return { player: personAsPlayer(person), ids, account: accountFactsOf(person) }
 }

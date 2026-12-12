@@ -5,10 +5,12 @@ import {
   Instant,
   LocalDate,
   OpenCallId,
+  PersonId,
   PlayerCode,
   PlayerId,
   SessionId,
   Slug,
+  accountFactsOf,
   actions,
   can,
   contactLookups,
@@ -16,6 +18,7 @@ import {
   evaluateEntry,
   inviteState,
   isMinorOn,
+  joinWayOf,
   mayHavePhoto,
   presetFor,
   competitionAt,
@@ -31,6 +34,7 @@ import {
   ruleForStanding,
   shownAge,
   signUpAgeOf,
+  trustProfileOf,
   visibleContact,
   type EntryRule,
   type Player,
@@ -93,7 +97,7 @@ describe('age is ignored', () => {
       }
       expect(reachOf(reach)).toBe('groups')
       const network = { attendances: [], sessions: [], vouches: [] }
-      expect(networkCardOf(player, network, today)).toBeDefined()
+      expect(networkCardOf(player, accountFactsOf(undefined), network, today)).toBeDefined()
       expect(reviewAccess({ viewer: 'member', player, reviewers: 9, at: today })).toEqual({
         kind: 'consensus',
       })
@@ -128,6 +132,43 @@ describe('age is ignored', () => {
     const seen = playerForOthers(teen)
     expect(seen.adultFrom).toBeUndefined()
     expect(seen.ageBand).toBe('teen')
+  })
+})
+
+describe('who has an account: the Person, never the Player (P3c)', () => {
+  /* A Player that still says claimed and verified, as P2 wrote some: nothing reads it. */
+  const stale: Player = { ...adult, account: { kind: 'claimed', identityVerified: true } }
+  const network = { attendances: [], sessions: [], vouches: [] }
+  const none = { vouched: false, games: 0, history: [], balance: 0 }
+
+  it('reads no account and no verified identity without a Person behind the Player', () => {
+    expect(accountFactsOf(undefined)).toEqual({ claimed: false, identityVerified: false })
+    expect(networkCardOf(stale, accountFactsOf(undefined), network, today)).toMatchObject({
+      phone: false,
+      identity: false,
+    })
+    expect(trustProfileOf({ account: accountFactsOf(undefined), ...none })).toMatchObject({
+      phone: false,
+      identity: false,
+    })
+    /* Nobody to ask: a guest is added at once. */
+    expect(joinWayOf(stale)).toBe('now')
+  })
+
+  it("reads a verified identity from the Person's word alone", () => {
+    const unverified = accountFactsOf({ identityVerified: false })
+    expect(unverified).toEqual({ claimed: true, identityVerified: false })
+    expect(networkCardOf(stale, unverified, network, today)).toMatchObject({
+      phone: true,
+      identity: false,
+    })
+    const verified = accountFactsOf({ identityVerified: true })
+    expect(trustProfileOf({ account: verified, ...none })).toMatchObject({
+      phone: true,
+      identity: true,
+    })
+    /* Someone with a Person is asked, never added. */
+    expect(joinWayOf({ personId: PersonId.parse('person') })).toBe('invitation')
   })
 })
 
@@ -293,7 +334,7 @@ describe("a public championship's page", () => {
     ])
     for (const row of rows) {
       expect(Object.keys(row).sort()).toEqual(['account', 'ageBand', 'firstName', 'id'])
-      expect(row.account.kind).not.toBe('claimed')
+      expect(row.account?.kind).not.toBe('claimed')
     }
   })
 

@@ -310,7 +310,7 @@ P1 already reads this shape: an actor that is a Person acts in each group as the
 | **P2, write** | The row upgrade: each player row with one group becomes that group's Player, its membership (or removal) folded in; each account holder gets a Person with today's id, linked, with who they are and how they play; their Player keeps only names of who they are and the playing values that differ (none, at first); account holders in no group become a Person only; `auth_user.person_id` filled. The actor is the Person. New commands; old ones still accepted and translated; `memberships` and the old player fields still answered, derived from the new rows, for P1's web app. P2 still reads a membership row as a member standing, should one appear. `writes` raised | None new | Reads and writes the new shape |
 | **P3a, the web lets go** (C24.16) | The second fold, an upgrade entry of its own (`20261211_person_player_second`: a recorded upgrade never runs again), for what P1 wrote during a rollback. `auth_user.person_id` written with `player_id` on every sign-up and claim. The API still answers everything P2 answers | None | Reads memberships derived from the Players (`membershipOfPlayer`), never `/memberships`; sends `updatePlayer`, `updatePerson`, `setPersonCode` instead of `updateMember`, `updatePlayerDetails`, `setPlayerCode`, and never `addExistingPlayer`; search finds only people with an account |
 | **P3b, the API lets go** (C24.16) | A migration first fills `auth_user.person_id` from `player_id` where empty; from then the API reads `person_id` alone and still writes both. `memberships` stays stored but is no longer served (`retiredResources`: no path, no `touches`); nothing reads a membership row or the archive but the fold; `updateMember`, `updatePlayerDetails`, `setPlayerCode` and `addExistingPlayer` are gone; an actor with no Person is refused. The upgrade `20261212_person_player_settled` folds anything left and stops the release if a Player lacks its group or standing | None added; the tables stay, unread | - |
-| **P3c, stop writing** | `auth_user.player_id` no longer written; the Player's `account` optional and read nowhere (who someone is, verified or not, is the Person's) | None | - |
+| **P3c, stop writing** | `auth_user.player_id` no longer written, nor declared to the running build; the Player's `account` optional (shape 12, `reads`) and read nowhere, still written for P3b (who someone is, verified or not, is the Person's: `accountFactsOf`) | Drops the unique index `auth_user_player` (section 10d) | Reads the Person's account facts, never a Player's `account` |
 | **P3d, the tables go** | The Player stops writing, then knowing, `account`; `memberships` leaves `resources`, with the fold, and the seed is written in the new shape | Drops, alone and rehearsed: `memberships`, `removed_memberships`, `auth_user.player_id` | - |
 
 Why P3 is several releases (C24.16): a release migrates before its deploy and runs its row upgrades after it, so a drop shipped with the second fold would delete the rows before the fold reads them; the API serves the previous web app (`docs/backend.md`, "The version-skew rule"), so it removes only what that web app no longer uses; and a field ships its removal the other way round from its arrival (stop writing, then stop knowing). Each of P3a, P3b and P3c goes out alone, and only once the one before it is live and no longer a rollback target:
@@ -322,7 +322,7 @@ Why P3 is several releases (C24.16): a release migrates before its deploy and ru
 
 A Player's group and standing stay optional in the contract: they are required of every stored Player (`storedPlayerProblem`, checked by P3b's upgrade), but a reader outside the group is served a Player without its standing, and a stranger one with a name only.
 
-P3c and P3d are built only when the release before them is live: `staging` is one line, and anything merged there ships with every release cut after it.
+P3c and P3d are built ahead and merged into `staging` in order (the owner's decision of 2026-12-12: everything is finished and tested here, then released in sequence): `staging`'s merge order is the release cut order, so each still goes out alone, and only once the release before it is no longer a rollback target, with an observation interval and a snapshot before each of 18, P3c and P3d.
 
 Going back:
 
@@ -427,6 +427,17 @@ Choices made in P2, for the owner to confirm.
 - **The groupless Player P2 left beside an account in no group is dropped** by P3b's row upgrade, once its Person exists, when it shares the Person's id and nothing names it; any other Player without a group or a standing refuses the release. Such a person stays a Person only, as every sign-up from P3b, and the network reads the Person (`networkSubjectOf`): they answer calls, have a card and are vouched for.
 - **The rollback limit is accepted.** After a rollback of P3b's release, such a person signs in and saves their contact and availability, but answering a call is refused and their card is missing until P3b is back, as anyone who signed up on the previous release. The other choice, allowing a Player without a group, was not taken.
 - Still open: a read-only count of such people in production, on the owner's word.
+
+## 10d. Added on 2026-12-12, while building P3c (C24.16)
+
+Choices made while the owner was away, for the owner to confirm.
+
+- **Who has an account is read from the Person, everywhere** (`accountFactsOf`): a Player with a Person behind it (`personId`) is someone with an account, and whether they verified who they are is their Person's `identityVerified`. A Player's own `account` is read nowhere, not even as a fallback, so a stale value P2 left on a row (claimed, or verified) changes nothing. The fold and the old row upgrades still read it: they are the old shape's readers, and go with P3d.
+- **The served Player keeps `account` in P3c**, derived from the Person (`shownPlayer`), because P3b's web app reads it. P3c's own web app reads `personId` and the Person instead (`useAccountFacts`), so P3d may stop serving it.
+- **The running build no longer declares `auth_user.player_id`.** Better Auth's adapter selects every column its table declares, so a build that only stopped writing the column would still name it on every session read and break once P3d drops it. `auth-schema.ts` keeps the column for Drizzle Kit only (`authUser`); the server's table is made of `authUserColumns`.
+- **P3c drops the unique index `auth_user_player`.** An account that gives its Person up (a rebind) keeps a stale `player_id`, since P3c no longer writes the column; after a rollback, P3b writes `player_id` for the account that takes that Person, and the index would refuse it. Nothing reads the column since P3b, and one account per Person stays by `auth_user_person`.
+- **The export still carries `playerId`, as `null`**, so P3b's import reads an export made by P3c; the import fills `person_id` from `playerId` for an export made before P2, as P3b's backfill does.
+- **`verifyIdentity` writes the Person only**: every actor has one since P3b.
 
 ## 11. What changes elsewhere
 

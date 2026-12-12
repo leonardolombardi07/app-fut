@@ -126,7 +126,7 @@ function Heading({
            * championship's players, in their visitor version) reads as a
            * guest whatever is true.
            */}
-          {membership !== undefined && player.account.kind === 'guest' ? (
+          {membership !== undefined && player.personId === undefined ? (
             <Badge>
               <FormattedMessage id="profile.guest" />
             </Badge>
@@ -134,7 +134,7 @@ function Heading({
           {/* Real API only: someone added by hand gets a link to take this profile. */}
           {!prototypeEnabled &&
           membership !== undefined &&
-          player.account.kind === 'guest' &&
+          player.personId === undefined &&
           !isMinorOn(player, today) &&
           viewerCan('roster.edit') ? (
             <ClaimLink player={player} />

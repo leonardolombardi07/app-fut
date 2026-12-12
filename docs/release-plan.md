@@ -585,13 +585,32 @@ SELECT count(*)::int AS loose_players,
 - **Roll back:** to release 17. P3a reads either column and still answers the old paths.
 - **Wait:** 7 days, the life of its `pre-release` branch. P3c goes only when nobody would roll back to P3a.
 
-### Release 19: P3c, stop writing the old shape (not built)
+### Release 19: P3c, stop writing the old shape (built on a branch)
 
-- **What it carries:** a Player's `account` becomes optional and read nowhere, then is no longer written; `auth_user.player_id` is no longer written.
-- **Build it** only once release 18 is live, as design 6.3 on the P3b branch says.
-- **Checks:** the baseline. Its own queries are written when it is built.
-- **Roll back:** to release 18.
-- **Wait:** 7 days.
+- **What it carries:**
+  - who has an account, and whether they verified who they are, is read from the Person alone (`accountFactsOf`): the entry policy, the network card, the trust profile, search, joining, the claim link, the web's profile and guest badge. A Player's own `account` becomes optional (row shape 12, `reads`) and is read nowhere; it is still written, because release 18 reads it;
+  - `auth_user.player_id` is no longer written (sign-up, claim, rebind, the export and the import) and no longer declared to the running build, so nothing it sends names the column release 20 drops;
+  - its unique index `auth_user_player` goes (migration `20261212084546_auth_user_player_index`): an account that gave its Person up keeps a stale value, which must not refuse release 18 when it writes the column again after a rollback. One account per Person stays (`auth_user_person`).
+- **Built from:** `claude/w25-person-p3c`, cut from `claude/w25-person-p3b-2`; merged into `staging` after release 18's branch, and released only once release 18 is no longer a rollback target.
+- **Before (decision 1, 2026-12-12):** release 18 live for its observation interval with no finding, and a snapshot of production taken just before (the `pre-release` branch and the export).
+- **Migration:** `20261212084546_auth_user_player_index` (no transaction: `DROP INDEX CONCURRENTLY IF EXISTS`, written to run again). Proved on a throwaway PGlite: applied, then a second run applied nothing; an account keeping a stale `player_id` no longer refuses another account taking that value, and a second account for one Person is still refused.
+- **Row upgrade:** none.
+- **Read-only checks before** (all expected 0):
+  ```sql
+  -- A Player that says verified while its Person does not: P3c would stop counting it.
+  SELECT count(*) FROM players pl
+   WHERE NOT pl.gone AND (pl.body->'account'->>'identityVerified')::boolean
+     AND NOT EXISTS (SELECT 1 FROM people pe WHERE pe.key = pl.body->>'personId' AND NOT pe.gone
+                       AND (pe.body->>'identityVerified')::boolean);
+  -- A Player that says claimed with no Person behind it: P3c reads it as a guest.
+  SELECT count(*) FROM players WHERE NOT gone
+     AND body->'account'->>'kind' = 'claimed' AND body->>'personId' IS NULL;
+  -- An account that acts with no Person: refused since release 18.
+  SELECT count(*) FROM auth_user WHERE person_id IS NULL AND player_id IS NOT NULL;
+  ```
+- **Verify after:** the baseline; someone signs up, signs in and out; a claim link is made and used; the export runs; `SELECT indexname FROM pg_indexes WHERE indexname = 'auth_user_player'` is empty.
+- **Roll back:** to release 18. It reads `person_id` alone and a Player's `account`, which P3c still writes; the index is gone, so its writes of `player_id` are never refused.
+- **Wait:** 7 days and the observation interval. Release 20 goes only when nobody would roll back to 18.
 
 ### Release 20: P3d, the old tables go (not built)
 
