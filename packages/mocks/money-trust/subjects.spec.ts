@@ -2141,6 +2141,66 @@ describe('a day poll closes by itself (C25.15)', () => {
     )
   })
 
+  it('refuses a best-goal vote past the deadline too', () => {
+    const world = voted()
+    world.db.put(
+      'polls',
+      Poll.parse({
+        id: 'poll-goal',
+        sessionId: ids.live,
+        kind: 'bestGoal',
+        status: 'open',
+        votes: [],
+      }),
+    )
+    world.at(justBefore)
+    world.ok('castVote', { pollId: 'poll-goal', choiceId: people.monthly }, 'member')
+    world.at(deadline)
+    world.refused('castVote', { pollId: 'poll-goal', choiceId: people.admin }, 'member', 'conflict')
+    /* Both of the day's polls close together. */
+    expect(world.backend.closeDuePolls()).toBe(2)
+  })
+
+  it("moves an open poll's deadline with the day's times, and never reopens a closed one", () => {
+    const world = voted()
+    /* Two hours long: it ends at midnight, so its poll closes two hours later than before. */
+    world.ok(
+      'setSessionTiming',
+      {
+        sessionId: ids.live,
+        before: { startsAt: '2026-12-10T22:00:00.000Z', durationMinutes: null },
+        after: { startsAt: '2026-12-10T22:00:00.000Z', durationMinutes: 120 },
+      },
+      'admin',
+    )
+    world.at('2026-12-12T23:00:00.000Z')
+    expect(world.backend.closeDuePolls()).toBe(0)
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.monthly] },
+      'dropIn',
+    )
+    world.at('2026-12-13T00:00:00.000Z')
+    expect(world.backend.closeDuePolls()).toBe(1)
+    /* Pushed later again, the closed poll stays closed. */
+    world.ok(
+      'setSessionTiming',
+      {
+        sessionId: ids.live,
+        before: { startsAt: '2026-12-10T22:00:00.000Z', durationMinutes: 120 },
+        after: { startsAt: '2026-12-11T22:00:00.000Z', durationMinutes: 120 },
+      },
+      'admin',
+    )
+    expect(world.db.get('polls', 'poll-z')?.status).toBe('closed')
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.member] },
+      'monthly',
+      'conflict',
+    )
+  })
+
   it('is closed from the start when the day is finished after its deadline', () => {
     const world = harness({ subjects: true, folded: true })
     world.at('2026-12-14T10:00:00.000Z')
