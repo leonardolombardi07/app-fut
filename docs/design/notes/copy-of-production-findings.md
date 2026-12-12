@@ -28,5 +28,23 @@ Screens and behaviours only: no names, addresses or ids of real people.
 - **Left behind**: nothing. The failure step removed the API copy's deployments; the web was never
   deployed and no address was set. The label's removal ran the teardown, which deleted the Neon
   branch (0 deployments left to remove, no alias).
-- **Status**: fixed and re-pinned at 2a4045e5. The owner's tour of the app waits for a copy that
-  passes on it.
+- **Status**: fixed and re-pinned at 2a4045e5; on its run the gate and the prototype scan pass.
+
+## Candidate 2a4045e5, second run of 2026-12-12
+
+### 2. The copy's address answers 404 to a stranger right after it is set
+
+- **Where**: `copy.yml`, step "Give the web copy its address" (`copy-deployments.mjs protected`).
+- **What happened**: `vercel alias set` reported success; about a second later the address answered
+  404 to a request with no credential, and the check refused it as "not behind Vercel's
+  protection".
+- **Expected**: Vercel's sign-in wall (401/403, or a redirect to vercel.com).
+- **Likely cause**: the fresh alias was not yet routable, so 404 rather than the wall; no app
+  content was shown. Less likely: a manually set `*.vercel.app` alias is outside the previews'
+  protection.
+- **Before it**: the new gate job passed whole; the copy passed both hops with the invariants kept,
+  and the web deployment's own address met the wall.
+- **Left behind**: the failure step removed both deployments (the alias went with them). The Neon
+  branch stays until the label is removed or it expires.
+- **Status**: sent to the coordinator (suggested: retry a 404 for a bounded time, still refusing an
+  open app at once).
