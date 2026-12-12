@@ -194,6 +194,8 @@ import {
   type PlayerCall,
   type TeamApplication,
   type Action,
+  actionsChecked,
+  commandPermissions,
   ApiError,
   type ApiErrorCode,
   type LedgerAccess,
@@ -365,6 +367,8 @@ type Context = {
   simulatedChecks: boolean
   /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
   open: OpenAreas
+  /** The command being run, whose entry in `commandPermissions` bounds what `allow` may check. */
+  command?: CommandName
 }
 
 /**
@@ -454,6 +458,15 @@ function standingOf(ctx: Context, groupId: GroupId, actor: Actor | undefined): S
 
 /** Refuse unless the actor may perform `action` in the group. Answers with their Player there. */
 function allow(ctx: Context, groupId: GroupId, action: Action): PlayerId {
+  /* The map in `@repo/domain` says what each command checks; a handler that strays from it is a bug, not a refusal. */
+  if (
+    ctx.command !== undefined &&
+    !actionsChecked(commandPermissions[ctx.command]).includes(action)
+  ) {
+    throw new Error(
+      `${ctx.command} checks ${action}, which its entry in commandPermissions does not name`,
+    )
+  }
   const actor = signedIn(ctx)
   if (!can(standingOf(ctx, groupId, actor), action)) {
     refuse('forbidden', `Not allowed: ${action}`)
@@ -6548,7 +6561,7 @@ function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
     matches: new Map(),
   }
   const handler = handlers[name] as (ctx: Context, input: unknown) => void
-  handler(ctx, data)
+  handler({ ...ctx, command: name }, data)
   const settled = [...new Set([...competitions, ...competitionsTouched(ctx, data)])]
     .map((id) => settleCompetition(ctx, id))
     .some(Boolean)

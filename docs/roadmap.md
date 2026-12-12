@@ -52,7 +52,7 @@ To do, decided by the owner on 2026-12-09:
 - [x] **Unfinished areas are hidden in production behind configuration** (C23.7, on local `main`, not released): the notification switches, identity verification, venue bookings.
 - [x] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today. Decided 2026-12-10: `READ_SCOPE` is never turned on and leaves the code; four read rules, deny by default, answer every request from stage D2 on (C24.6). Done on staging (C24.6).
 - [ ] **An uptime check** (C23.8; Sentry is in the code on local `main`, off until the DSNs are set; the uptime check is an hourly workflow, on local `main`, never run) from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
-- [ ] **The rules leave `@repo/mocks`** (C22.8): the command-to-permission map to `@repo/domain` beside the contract, the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
+- [ ] **The rules leave `@repo/mocks`** (C22.8): the command-to-permission map is in `@repo/domain` beside the contract (`commandPermissions`, done 2026-12-11; `allow` fails loudly on an action its entry does not name); still to do: the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
 - [x] **Tests come back for money and trust commands only** (C23.9, on local `main`, not released): `pnpm test:money-trust`, run by `pnpm check`, CI and the release; everything else stays as it was (`AGENTS.md`, "Tests: money and trust only").
 - [x] **A command refuses an id that is already taken** (C23.12, on local `main`, not released; should go soon): every command that stores a row under a sent id refuses a taken one with `conflict`. Left: `joinByInvite` does not check the sent session belongs to the invite's group.
 - [ ] **Age is ignored for now** (C24.2, replaces C23.10, decided 2026-12-10): any age may use the app; a player seen on a public page still cannot be contacted or invited from it.
@@ -188,7 +188,6 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - **Real-time vendor**: AWS AppSync Events or Azure Web PubSub, chosen by trial in stage C ([design/data-loading.md](design/data-loading.md), section 7); the client polls the change feed until then. **Postgres queue library**, **infrastructure-as-code tool** (section 17).
 - **Where projections run**: decided 2026-12-09 (section 9): a live day and a championship in the browser, history and anything across groups in the API on request, remembered by a version per subject, the reader's rules applied on every request; no stored tables. Not built: clients project from raw rows today.
 - **Server-side jobs**: which of fixtures due after a championship command, `finishedAt` stamping, vote closing, booking and court give-back on cancel and notices stay in the command's transaction and which move to the worker.
-- **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), which the API runs: move it into `@repo/domain` beside the contract, or restate it in the API.
 
 ## 4. Performance
 
