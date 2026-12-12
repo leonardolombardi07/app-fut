@@ -196,3 +196,100 @@ removed; 0 open polls; 7 sessions, none with old times or a duration.
 - The fixture instead of real data. Counts are the fixture's.
 - Screens were checked in the browser pane at 1024 wide only: prod, r01, r09 and r17.
 - Vite listens on IPv6 `localhost` only, so the script serves on `127.0.0.1`.
+
+## The dress rehearsal (`-Copy`)
+
+Decision 1 (2026-12-12): before release day, the same chain runs on a real copy of production. It
+uses `.\scripts\rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup.md`, item 9.
+
+### The design
+
+- **The address comes from one place.** The script reads it from `REHEARSAL_DATABASE_URL` only,
+  set at a masked prompt.
+  - It is never a parameter, which would reach the shell's history, and never a file.
+  - Each step gets it as `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in its environment.
+  - The report opens it by the variable's name (`env:DATABASE_URL_UNPOOLED`), so the address is
+    never on a command line.
+  - Every printed line and every log under `<Data>\logs` is masked: the whole address, its user
+    and password part, and the password, raw and decoded. A `finally` masks the logs and stops
+    our processes on any exit.
+- **It positively refuses production.** `docs/operations.md` records no production host, so a
+  check that asked for one on the same run would rest on one reading of Neon's console. If the
+  owner read the wrong row, the address, `-Endpoint` and that value would agree. Production's
+  count check cannot catch it either: production matches its own counts. So:
+  - Production's endpoint is recorded ahead of the run, in a reviewed commit, in
+    `scripts/rehearse/production.json` (`productionEndpoint`). The script refuses while it is
+    empty, and refuses a copy on it.
+  - The copy's endpoint is named on the run with `-Endpoint` and must be the address's.
+  - The host must be `*.neon.tech` and not pooled (`-pooler`).
+  - No `DATABASE_URL`, `DATABASE_URL_UNPOOLED` or `PGHOST` already set in the window may name
+    the same host.
+  - The branch must be called `rehearsal/...`, and the owner types its name again.
+  - A target on this machine (`127.0.0.1`, `localhost`, `::1`) skips the endpoint and branch-name
+    checks and may pass `-Expect`. A local server cannot be production.
+- **It stops before the first write.** The copy must be production as the plan last read it:
+  - the engine, the shape, the 13 migrations, no row upgrade, no invalid index;
+  - the counts under "Where things stand" (`production.json`, the report's `production` query);
+  - no migration production's build would apply (`migrate.mjs status`: nothing pending, changed
+    or unknown).
+- **Each report query runs in a `READ ONLY` transaction.** A write through it was refused on the
+  proof server.
+- **What differs from the PGlite chain:**
+  - it always starts at `prod`: a branch is used once, and after a failure a new one is made;
+  - it does not seed, import or move;
+  - it keeps no snapshots (the branch is the copy);
+  - it skips the second "migrations on a copy" (`release.yml` has its own one-day branch for
+    that);
+  - `-Show`, `-Serve`, `-Seed` and `-Engine rows` are refused;
+  - Neon's `channel_binding` is dropped from the address and `sslmode=require` is kept.
+
+### Proven on this machine (2026-12-12)
+
+The stand-in for the Neon branch was a PGlite socket server, `@electric-sql/pglite-socket` 0.3.3,
+installed in a scratch folder outside the repository and never a dependency. It ran on a copy of
+this rehearsal's `after-prod` snapshot, at `postgres://...@127.0.0.1:5433` with
+`--max-connections 8`. So every step talked to it through the `postgres` package, as it will to
+Neon: the migrator, the API (pool of 5) and the report.
+
+| Run | Target counts | Result |
+| --- | --- | --- |
+| A | `production.json` (production's real counts) | Stopped after building prod, on 10 mismatches (groups 4 not 3, players 81 not 85, and so on). The copy's baseline and counts read identical before and after: nothing was written. |
+| B | `-Expect`, the fixture's own counts | prod through r16: 96 checks passed, none failed. |
+
+Run B in detail:
+
+- every SQL migration of r06, r07, r15 and r16 was applied on the server;
+- the six row upgrades through r16 were applied, ending at shape 8 with 20 migrations;
+- the r03 export was taken before the release;
+- every rollback API answered `current` or `ahead`, writable;
+- `polls_closed` closed the fixture's 2 open polls, as in the PGlite run.
+
+The password appeared in no line and no log of either run.
+
+The proof found three bugs, fixed before the runs above:
+
+1. `migrate.mjs status` always prints the word `pending` (`"pending":[]`), so the copy's
+   migration check read it as a missing migration. The JSON line is now parsed.
+2. PowerShell names ignore case: the old local variable `$copy` was the new `-Copy` switch. That
+   broke the copy mode, and would also have broken `-Show` and the local migration copy. They
+   are renamed.
+3. The proof server ignores a read-only startup setting. That is why the report now uses
+   `READ ONLY` transactions.
+
+The PGlite chain still rehearses migrations on a copy at every step: its "pending" test always
+matches. That is harmless (a copy with nothing to apply) and left as it was.
+
+### Not proven until the owner runs it on Neon
+
+- The guards against real Neon addresses. They were exercised with made-up `*.neon.tech`
+  addresses and refused each case: no address, not Neon, pooled, the window's own host, a wrong
+  endpoint, production's endpoint, none recorded, a bad branch name, `-Expect` on Neon, a start
+  after prod, a wrong confirmation. Nothing was written and no folder was made.
+- Neon's TLS and its connection string as the `postgres` package reads them; a compute waking up
+  mid-run; Neon's Postgres version; real volumes and timings, concurrent index builds included.
+- B, r17, r17z and r18 on the copy: run B stopped at r16 to spare the shared machine. They ran
+  in the PGlite chain.
+- `-Look` in copy mode, and Ctrl+C at its prompt. The `finally` was checked on `exit`, not on
+  Ctrl+C.
+- The step table still names this rehearsal's commits. It must be refreshed to release day's
+  commits before the run.
