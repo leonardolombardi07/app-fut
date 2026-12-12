@@ -32,7 +32,6 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import {
   reviewPlayer,
-  useGroupInsights,
   useReviewOptions,
   useGroups,
   useMemberships,
@@ -48,7 +47,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { ScoreChip } from '../skill/score-chip'
 import { useAboutLabel } from './about-label'
 import { Bar, Block } from '../screen-skeleton'
-import { useAboutHistory, useReviewRefusal } from './eligibility'
+import { useAboutRows, useOverallReview, useRefusalWith } from './eligibility'
 
 export type ReviewSheetProps = {
   open: boolean
@@ -163,9 +162,10 @@ function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange 
   const viewer = useViewer()
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const insights = useGroupInsights(groupId)
-  const history = useAboutHistory(groupId, insights)
-  const refusal = useReviewRefusal(groupId, insights, history)
+  /* Who the list offers, as a send takes it: about the link from its own rows, overall from the served bonds. */
+  const known = useAboutRows(groupId, about)
+  const refusal = useRefusalWith(groupId, known)
+  const overall = useOverallReview(groupId)
   const mine = useMyReviews(groupId, viewer.playerId)
   const reviewed = useMemo(() => reviewedIn(mine, about), [about, mine])
 
@@ -176,13 +176,13 @@ function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange 
       if (player === undefined) return []
       const allowed =
         (about !== undefined && refusal(id, about) === null) ||
-        (playerIds === undefined && refusal(id) === null)
+        (playerIds === undefined && overall.mayReview(id))
       return allowed ? [player] : []
     })
     return playerIds === undefined
       ? may.sort((a, b) => displayName(a).localeCompare(displayName(b)))
       : may
-  }, [about, memberships, playerIds, players, refusal])
+  }, [about, memberships, overall, playerIds, players, refusal])
 
   const listed = playerId === undefined
   const current = view === 'list' ? undefined : players.get(view.playerId)

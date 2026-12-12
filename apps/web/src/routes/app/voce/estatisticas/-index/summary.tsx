@@ -21,6 +21,7 @@ import { GroupMark } from '../../../-shared/group-mark'
 import { ResultRecord } from '../../../-shared/result-disc'
 import { useOpenSide } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
+import { DayClock, DayClocksProvider, useDayClocks } from '../../../-shared/stats/day-clocks'
 import { DaysPanel } from '../../../-shared/stats/days-panel'
 import { GamesPanel } from '../../../-shared/stats/games-panel'
 import { RecentMatches } from '../../../-shared/stats/match-history'
@@ -134,6 +135,8 @@ export function Summary({
   const shares = useMemo(() => sharesOf(days, groups), [days, groups])
   const openSide = useOpenSide()
   const pointsText = usePointsText()
+  /* A side panel mounts apart from the page: it is given the days' clocks again. */
+  const clocks = useDayClocks()
 
   function openerOf(tile: Tile): (() => void) | undefined {
     if (openSide === undefined) return undefined
@@ -142,28 +145,34 @@ export function Summary({
       const mine = stats.days.filter((day) => row.occasions.has(occasionKey(day.occasion)))
       return () => {
         openSide('career-days', (close) => (
-          <DaysPanel
-            days={mine}
-            title={tile.label}
-            periodLabel={kicker}
-            closedDays={closedDays}
-            onClose={close}
-          />
+          <DayClocksProvider value={clocks}>
+            <DaysPanel
+              days={mine}
+              title={tile.label}
+              periodLabel={kicker}
+              closedDays={closedDays}
+              onClose={close}
+            />
+          </DayClocksProvider>
         ))
       }
     }
     if (row.games === 0) return undefined
     return () => {
       openSide(`career-games-${tile.id}`, (close) => (
-        <GamesPanel
-          title={tile.label}
-          kicker={kicker}
-          days={days}
-          groups={byGroup ? groups : undefined}
-          closed={closed}
-          filter={scoredTiles.has(tile.id) ? 'scored' : tile.id === 'assists' ? 'assisted' : 'all'}
-          onClose={close}
-        />
+        <DayClocksProvider value={clocks}>
+          <GamesPanel
+            title={tile.label}
+            kicker={kicker}
+            days={days}
+            groups={byGroup ? groups : undefined}
+            closed={closed}
+            filter={
+              scoredTiles.has(tile.id) ? 'scored' : tile.id === 'assists' ? 'assisted' : 'all'
+            }
+            onClose={close}
+          />
+        </DayClocksProvider>
       ))
     }
   }
@@ -370,7 +379,10 @@ function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
           </span>
           {group?.outside === undefined ? null : (
             <span className="text-sm text-text-muted" data-testid="career-share-outside">
-              <OutsideNote outside={group.outside} />
+              {/* The day they left, on that group's clock. */}
+              <DayClock groupId={group.id}>
+                <OutsideNote outside={group.outside} />
+              </DayClock>
             </span>
           )}
         </span>

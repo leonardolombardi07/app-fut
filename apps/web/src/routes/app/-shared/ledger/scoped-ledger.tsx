@@ -403,7 +403,13 @@ function ScopedBody({
       ),
     [people, memberships],
   )
-  const myPlan = whole.view?.debts ?? []
+  /*
+   * The viewer's own place here is counted as the organizers' balances are:
+   * the pelada's or championship's entries alone. On their own page it is
+   * their place in the whole caixa.
+   */
+  const ownHere = personId === undefined
+  const myPlan = ownHere ? served.debts : (whole.view?.debts ?? [])
 
   const [expense, setExpense] = useState<ExpenseForm>()
   const [paying, setPaying] = useState<PaymentTarget>()
@@ -758,13 +764,19 @@ function ScopedBody({
     <Mine
       groupId={groupId}
       viewer={viewer}
-      position={whole.myBalance}
+      position={ownHere ? served.positions.get(viewer) : whole.myBalance}
       plan={myPlan}
       access={access}
       nameOf={nameOf}
       claims={visibleClaims}
-      fees={myFees}
-      place={{}}
+      fees={ownHere ? feesOf(viewer) : myFees}
+      place={
+        sessionId !== undefined
+          ? { sessionId }
+          : competitionId !== undefined
+            ? { competitionId }
+            : {}
+      }
       onPaid={setPaying}
     />
   ) : null

@@ -60,6 +60,9 @@ const queries = {
   polls: `SELECT count(*) FILTER (WHERE p.body->>'status' = 'open')::int AS open,
          count(*) FILTER (WHERE p.body->>'status' = 'open' AND s.body->>'status' = 'finished')::int AS to_close
     FROM polls p JOIN sessions s ON s.key = p.session_id WHERE NOT p.gone`,
+  zone: `SELECT count(*)::int AS groups, count(*) FILTER (WHERE body ? 'timeZone')::int AS with_time_zone,
+         array_agg(DISTINCT body->>'timeZone') FILTER (WHERE body ? 'timeZone') AS zones
+    FROM groups WHERE NOT gone`,
   closesAt: `SELECT count(*)::int AS polls, count(*) FILTER (WHERE body ? 'closesAt')::int AS with_closes_at FROM polls WHERE NOT gone`,
   p3bBefore: `SELECT
       (SELECT count(*)::int FROM memberships WHERE NOT gone) AS memberships,

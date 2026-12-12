@@ -25,8 +25,17 @@ export function callTitle(intl: IntlShape, call: OpenCall, labels: CallLabels): 
   }
 }
 
-/** When and where, on one line: the session's day, or the championship's name. */
-export function callWhere(intl: IntlShape, format: Format, labels: CallLabels): string {
+/**
+ * When and where, on one line: the session's day, or the championship's name.
+ * `format` is on the call's group's clock (`ItemClock`), and `note` names that
+ * clock when the reader could take it for their own.
+ */
+export function callWhere(
+  intl: IntlShape,
+  format: Format,
+  labels: CallLabels,
+  note: (at: string) => string | undefined,
+): string {
   const place =
     labels.venue === undefined
       ? undefined
@@ -36,7 +45,12 @@ export function callWhere(intl: IntlShape, format: Format, labels: CallLabels): 
         )
   const first =
     labels.about.kind === 'session'
-      ? sessionWhen(intl, format, { startsAt: labels.about.startsAt })
+      ? [
+          sessionWhen(intl, format, { startsAt: labels.about.startsAt }),
+          note(labels.about.startsAt),
+        ]
+          .filter((part) => part !== undefined)
+          .join(dot)
       : labels.about.name
   return place === undefined ? first : `${first}${dot}${place}`
 }

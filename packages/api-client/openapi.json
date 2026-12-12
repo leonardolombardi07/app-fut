@@ -9399,7 +9399,7 @@
             "name": "zone",
             "in": "query",
             "required": false,
-            "description": "With from or to: the IANA time zone a recorded instant is read in (America/Sao_Paulo when absent).",
+            "description": "With from or to: the IANA time zone a recorded instant is read in (the group's own when absent).",
             "schema": {
               "type": "string"
             }
@@ -93359,7 +93359,7 @@
         "tags": [
           "queries"
         ],
-        "description": "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+        "description": "The asker's groups, in the order they joined: each one's face and clock, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -93458,6 +93458,11 @@
                               "colour": {
                                 "type": "string",
                                 "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "role": {
                                 "type": "string",
@@ -99403,7 +99408,7 @@
         "tags": [
           "queries"
         ],
-        "description": "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads.",
+        "description": "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads. 'role' keeps the posts that fit it (one free for either fits both). 'outside' leaves out the players of that group, for whoever runs its calls (a group's own hiring); anyone else is refused as forbidden. 'total' is how many posts the whole list holds under the same filters, the same on every page.",
         "requestBody": {
           "required": true,
           "content": {
@@ -99428,6 +99433,17 @@
                           "type": "string",
                           "minLength": 1
                         }
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "goalkeeper",
+                          "outfield"
+                        ]
+                      },
+                      "outside": {
+                        "type": "string",
+                        "minLength": 1
                       },
                       "limit": {
                         "default": 20,
@@ -99584,6 +99600,11 @@
                             "additionalProperties": false
                           }
                         },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
                         "nextCursor": {
                           "type": [
                             "string",
@@ -99593,6 +99614,7 @@
                       },
                       "required": [
                         "posts",
+                        "total",
                         "nextCursor"
                       ],
                       "additionalProperties": false
@@ -99841,6 +99863,11 @@
                               "groupId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "startsAt": {
                                 "type": "string",
@@ -100638,6 +100665,11 @@
                                 "type": "string",
                                 "minLength": 1
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -101334,6 +101366,11 @@
                               "groupName": {
                                 "type": "string"
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "venue": {
                                 "type": "object",
                                 "properties": {
@@ -101783,6 +101820,11 @@
                               },
                               "groupName": {
                                 "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "venue": {
                                 "type": "object",
@@ -104630,6 +104672,11 @@
                               "colour": {
                                 "type": "string",
                                 "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "days": {
                                 "type": "integer",

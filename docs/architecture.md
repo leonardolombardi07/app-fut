@@ -878,7 +878,9 @@ Rejected: several payers per expense; editing rows in place; a stored balance; a
 - a group's new championship starts on it unless it names its own.
 - a zone is shown by its city, accents and all (`useZoneName`).
 
-An organizer sets it in the group's Geral tab (`setGroupTimeZone`, `group.edit`, confirmed first). Instants never change: a new zone moves what falls near midnight to another day or month, while an expense keeps its own date. Pages across groups (Voce, Descobrir) keep the default clock.
+An organizer sets it in the group's Geral tab (`setGroupTimeZone`, `group.edit`, confirmed first). Instants never change: a new zone moves what falls near midnight to another day or month, while an expense keeps its own date.
+
+**A page across groups shows each item on its own group's clock** (C25.16), never on one clock for the page: Voce, Descobrir, the group switcher and the keeper card. A Manaus pelada at 20h reads 20h there as on its group's page, and it belongs to the day it falls on in Manaus. Each row or card sits in an `ItemClock` (`routes/app/-shared/item-clock.tsx`), and a career's days in a `DayClock`. The zone comes from the group row when the reader has it, else from the answer that brought the item: `myGroups`, `career`, `discoverFeed`, `callSessions` and `callCompetitions` serve each group's `timeZone` (absent from an API before it: the default). The zone is named beside the time ("hora de Manaus", `timeZone.note`) only when the item's clock reads other than the device's at that instant, compared by what the two clocks show, not by name, so Bahia beside Sao Paulo is never named. Order stays by instant. Two things stay one clock: a career's period chips cut the reader's own calendar (`career`'s `zone`, the device's), and a championship's games follow its group's clock as its page does, not `Competition.timeZone`.
 
 ### Hub bars
 

@@ -82,7 +82,8 @@ $releases = @(
   @{ Id = 'r15'; Commit = '58389ef4'; Checks = @('subjects', 'subjectsMeta') },
   @{ Id = 'r16'; Commit = 'e6678ee5'; Upgrades = @('20261211_polls_closed'); Checks = @('polls') },
   @{ Id = 'B'; Commit = '7cc7d10b'; Checks = @('closesAt') },
-  @{ Id = 'r17'; Commit = 'e4c67f11'; Upgrades = @('20261211_stored_overall'); Checks = @('overall') },
+  @{ Id = 'r17'; Commit = '9c2c5808'; Upgrades = @('20261211_stored_overall'); Checks = @('overall') },
+  @{ Id = 'r17z'; Commit = '89872cf9'; Upgrades = @('20261211_group_time_zone'); Checks = @('zone') },
   @{ Id = 'r18'; Commit = '1b99b29d'; Upgrades = @('20261212_person_player_settled'); Checks = @('p3bBefore', 'p3bAfter', 'accounts') }
 )
 
