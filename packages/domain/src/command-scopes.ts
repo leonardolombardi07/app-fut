@@ -437,7 +437,11 @@ export const commandScopes = {
     ...venueOf(row('clubs', input.clubId)),
     people: [input.playerId],
   }),
-  decideBooking: (input) => venueOf(row('bookings', input.bookingId)),
+  /* A booking a group asked for sits in that group too: answering it writes there. */
+  decideBooking: (input) => ({
+    ...venueOf(row('bookings', input.bookingId)),
+    core: [row('bookings', input.bookingId)],
+  }),
   cancelBooking: (input) => ({
     ...venueOf(row('bookings', input.bookingId)),
     core: [row('bookings', input.bookingId)],
@@ -463,9 +467,15 @@ export const commandScopes = {
     probes: ['venueReach', 'courtsHeld'],
   }),
   cancelSession: (input) => ({ ...gameOf(session(input.sessionId)), probes: ['courtsHeld'] }),
-  deleteSession: (input) => ({ ...gameOf(session(input.sessionId)), probes: ['courtsHeld'] }),
+  /* Refused while the caixa still counts entries for it: the group's money is read. */
+  deleteSession: (input) => ({
+    ...gameOf(session(input.sessionId)),
+    history: [{ of: session(input.sessionId), parts: ['money'] }],
+    probes: ['courtsHeld'],
+  }),
   deleteCompetition: (input) => ({
     ...gameOf(competition(input.competitionId)),
+    history: [{ of: competition(input.competitionId), parts: ['money'] }],
     probes: ['courtsHeld'],
   }),
   deleteGroup: (input) => ({ whole: [group(input.groupId)], probes: ['courtsHeld'] }),

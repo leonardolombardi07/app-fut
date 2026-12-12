@@ -15,9 +15,9 @@ import {
 import { note } from './context'
 import { newEntityId } from './entity-id'
 import { answer, scopedBase, type Loaded } from './scoped-load'
-import { ScopeCopies } from './scoped-copies'
+import { readStart, ScopeCopies, type RunStart } from './scoped-copies'
 import { scopeWatch } from './scope-watch'
-import { database, text, textOrNull, whole, type Queryable } from './sql'
+import { database, text, textOrNull, whole, type Queryable, type Row } from './sql'
 import {
   Importing,
   Outdated,
@@ -122,6 +122,34 @@ function repeatedIn(copy: ScopedCopy, commandId: string): boolean {
   return copy.processed.get(commandId) === true
 }
 
+/**
+ * What the first pass will be followed by, asked with it so the run reads
+ * once: the whole of each scope the command locked (its reach, nearly
+ * always), and the person part of each other Player that is the one who
+ * acts. Through the copies these cost no row when the copies are current;
+ * otherwise they read what the second pass would have.
+ */
+function ahead(
+  start: RunStart | undefined,
+  asked: readonly Question[],
+  actorId: string | null,
+): Question[] {
+  if (start === undefined) return []
+  const extra: Question[] = []
+  function has(question: Question): boolean {
+    return asked.some((one) => JSON.stringify(one) === JSON.stringify(question))
+  }
+  for (const scope of start.locked) {
+    const question: Question = { kind: 'extent', scope }
+    if (!has(question)) extra.push(question)
+  }
+  for (const id of actorId === null ? [] : (start.selves.get(actorId) ?? [])) {
+    const question: Question = { kind: 'person', id }
+    if (!has(question)) extra.push(question)
+  }
+  return extra
+}
+
 /** Run, answer what it asks, run again; then plan, answering what the plan asks the same way. */
 async function runAndPlan(
   tx: Queryable,
@@ -129,6 +157,7 @@ async function runAndPlan(
   commandId: string,
   answered: ScopedGiven['answered'],
   copies: ScopeCopies | undefined,
+  start: RunStart | undefined,
 ): Promise<Ran> {
   const copy = new ScopedCopy()
   const loaded: Loaded = new Map()
@@ -156,20 +185,42 @@ async function runAndPlan(
       }
     } catch (error) {
       if (!(error instanceof Need)) throw error
-      const answers = await answer(tx, loaded, error.questions, copies)
-      answered?.(error.questions, answers)
-      takeAnswers(copy, error.questions, answers)
+      const questions =
+        passes === 1
+          ? [...error.questions, ...ahead(start, error.questions, command.actorId)]
+          : error.questions
+      const answers = await answer(tx, loaded, questions, copies, start, (scope) =>
+        copy.has({ kind: 'extent', scope }),
+      )
+      answered?.(questions, answers)
+      takeAnswers(copy, questions, answers)
     }
   }
   throw new NeedsLoop(`${command.name} asked more than ${String(maxScopedPasses)} times`)
 }
 
-/** The head, checked as the typed engine checks it, without reading any row. */
-async function checkHead(tx: Queryable): Promise<{ seq: number; epoch: string }> {
-  const [meta] = await tx.query(
-    'SELECT seq, epoch, shape, importing, engine, typed_seq FROM store_meta WHERE id = 1',
-  )
-  if (!meta) throw new Error('The store was not set up')
+/**
+ * The head, checked as the typed engine checks it, without reading any row;
+ * with copies, read with the heads they are judged by (`readStart`).
+ */
+async function checkHead(
+  tx: Queryable,
+  copies: ScopeCopies | undefined,
+  scopes: readonly string[],
+  actor: string | null,
+): Promise<{ seq: number; epoch: string; start: RunStart | undefined }> {
+  if (copies === undefined) {
+    const [meta] = await tx.query(
+      'SELECT seq, epoch, shape, importing, engine, typed_seq FROM store_meta WHERE id = 1',
+    )
+    if (!meta) throw new Error('The store was not set up')
+    return { ...checkMeta(meta), start: undefined }
+  }
+  const start = await readStart(tx, copies, scopes, actor)
+  return { ...checkMeta(start.meta), start }
+}
+
+function checkMeta(meta: Row): { seq: number; epoch: string } {
   if (text(meta, 'engine') !== 'typed') throw new EngineSwitched('rows')
   const seq = whole(meta, 'seq')
   if (whole(meta, 'typed_seq') < seq) throw new Behind()
@@ -185,7 +236,11 @@ async function checkHead(tx: Queryable): Promise<{ seq: number; epoch: string }>
  * it gives an address. Read before the locks, so only to choose them: what
  * the command runs on is read after.
  */
-async function guessScopes(tx: Queryable, input: unknown): Promise<string[]> {
+async function guessScopes(
+  tx: Queryable,
+  input: unknown,
+  copies: ScopeCopies | undefined,
+): Promise<string[]> {
   const keys = new Set<string>()
   const named = { address: false }
   function walk(value: unknown): void {
@@ -198,6 +253,9 @@ async function guessScopes(tx: Queryable, input: unknown): Promise<string[]> {
   }
   walk(input)
   const found = new Set<string>(named.address ? [addressScope] : [])
+  /* The copies know where the rows they hold live: no statement, as the typed engine guesses from its cache. */
+  const held = copies?.guess(keys) ?? []
+  if (held.length > 0) return [...new Set([...found, ...held])].sort()
   if (keys.size > 0) {
     const parts = resourceNames.map(
       (resource: ResourceName) =>
@@ -255,14 +313,15 @@ export async function scopedWrite(
     let passes = 0
     try {
       const response = await database().transaction(async (tx) => {
-        held ??= await guessScopes(tx, envelope.success ? envelope.data.input : null)
+        const copies = given.copies === null ? undefined : (given.copies ?? scopeCopies)
+        held ??= await guessScopes(tx, envelope.success ? envelope.data.input : null, copies)
         const locks = await takeLocks(tx, exclusive, held)
         waited = {
           ...waited,
           global: waited.global + locks.global,
           scopes: waited.scopes + locks.scopes,
         }
-        const head = await checkHead(tx)
+        const head = await checkHead(tx, copies, exclusive ? [] : held, arrival.actor)
         written.head = head.seq
         if (head.epoch === replay?.lostEpoch) {
           throw new ReplayRefused(
@@ -290,7 +349,8 @@ export async function scopedWrite(
           command,
           envelope.success ? envelope.data.commandId : arrival.commandId,
           given.answered,
-          given.copies === null ? undefined : (given.copies ?? scopeCopies),
+          copies,
+          head.start,
         )
         passes = ran.passes
         written.repeated = ran.repeated
