@@ -1554,8 +1554,10 @@ for minors was confirmed, and holds for whoever `isMinorOn` names: nobody while 
 ## Running it locally
 
 `pnpm local` (`scripts/local.ps1`) does all of it: it builds the development API, migrates a
-PGlite folder (`apps/api/.data`), starts the API on 3301, seeds the sample data the first time
-and prints the organizer's claim link, opens a small window that shows the sign-in links the
+PGlite folder (`apps/api/.data`), starts the API on 3301, sets the store up as production's was
+(an empty store starts on the typed tables, which subject and history reads need; a folder
+seeded on `rows` before 2026-12-12 gets there with `-Reset` or `backend.mjs move`), seeds the
+sample data the first time and prints the organizer's claim link, opens a small window that shows the sign-in links the
 API "emails", and starts the web app on http://localhost:3300 with `API_URL` and
 `VITE_PROTOTYPE=0` (so the unfinished areas are hidden; set `VITE_SHOW_*` in the shell first to see one). `-Reset` throws the local data away
 first, `-As <playerId>` prints a link that makes you that player. Ctrl+C stops everything.
