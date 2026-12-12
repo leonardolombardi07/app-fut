@@ -2,6 +2,8 @@ import {
   Attributes,
   CountryCode,
   Formation,
+  type Membership,
+  type Player,
   type PlaystyleIcon,
   type Position,
   birthDateOf,
@@ -25,6 +27,7 @@ import {
 import { z } from 'zod'
 import { macacosIds } from '../ids'
 import { type SeedInput } from '../seed'
+import { type SeedSomeone } from '../seed-people'
 import exported from './firestore-export.json' with { type: 'json' }
 
 /*
@@ -352,7 +355,7 @@ function birthDateFrom(value: string): string | undefined {
     : birthDateOf({ year, month, day: dayOfMonth })
 }
 
-function playerOf(old: OldPlayer): SeedInput['players'][number] {
+function playerOf(old: OldPlayer): SeedSomeone {
   const firstName = text(old.firstName, 40)
   const lastName = text(old.lastName, 40)
   const called = text(old.commonName, 40)
@@ -369,7 +372,7 @@ function playerOf(old: OldPlayer): SeedInput['players'][number] {
   const heightCm = within(old.height, 120, 230)
   const weightKg = within(old.weight, 30, 200)
   const club = text(old.team, 40)
-  return {
+  const record: z.input<typeof Player> = {
     id: old.id,
     /* Many were only ever entered by the name they go by. */
     firstName: firstName ?? called ?? old.id,
@@ -378,8 +381,6 @@ function playerOf(old: OldPlayer): SeedInput['players'][number] {
       ? {}
       : { nickname: called }),
     position,
-    account:
-      old.role === 'guest' ? { kind: 'guest' } : { kind: 'claimed', identityVerified: false },
     ageBand: 'adult',
     ...(birthDate === undefined ? {} : { birthDate }),
     ...(country.success ? { country: country.data } : {}),
@@ -392,9 +393,10 @@ function playerOf(old: OldPlayer): SeedInput['players'][number] {
     ...(club === undefined ? {} : { club }),
     ...(old.photoBytes === null ? {} : { photo: `${photoPrefix}${old.id}` }),
   }
+  return { record, account: old.role === 'guest' ? 'guest' : 'claimed' }
 }
 
-function playstylesOf(old: OldPlayer): NonNullable<SeedInput['memberships'][number]['playstyles']> {
+function playstylesOf(old: OldPlayer): NonNullable<z.input<typeof Membership>['playstyles']> {
   return old.playerAbilities.slice(0, playstyleLimit).flatMap((ability) => {
     const label = text(ability.label, playstyleLabelLength)
     if (label === undefined) return []
@@ -551,14 +553,16 @@ function eventsOf(
 }
 
 /** The rows this scenario adds to the seed. */
-export type MacacosSeed = Pick<
+export type MacacosSeed = {
+  /** Who is in the group, as `seedPeople` writes them. */
+  someone: SeedSomeone[]
+  memberships: z.input<typeof Membership>[]
+} & Pick<
   SeedInput,
-  | 'players'
   | 'venues'
   | 'venueChanges'
   | 'clubs'
   | 'groups'
-  | 'memberships'
   | 'attributeChanges'
   | 'sessions'
   | 'attendances'
@@ -859,7 +863,7 @@ export function createMacacosSeed(): MacacosSeed {
   }
 
   return {
-    players: old.players.map(playerOf),
+    someone: old.players.map(playerOf),
     venues,
     venueChanges: [
       {

@@ -1,0 +1,11 @@
+-- Person and Player P3d (docs/design/person-player.md, section 6.3): the
+-- contract half of `auth_user.player_id` (docs/backend.md, rule 1). No build
+-- writes it since P3c, and none names it: P3c, the release P3d replaces,
+-- already declares `auth_user` without it, so it runs on this table as it is
+-- after this file. Its unique index went with P3c. An account is its Person,
+-- by `person_id` (`auth_user_person`). A catalog change only: Postgres marks
+-- the column dropped and rewrites nothing.
+-- Undone by: restore (rule 5): the values are lost, and P3b, the last build
+-- that read them, is no longer a rollback target once P3d ships.
+-- squawk-ignore ban-drop-column
+ALTER TABLE "auth_user" DROP COLUMN "player_id";

@@ -24,7 +24,6 @@ import {
   type Position,
   type PlayerId,
   type PlayerRecord,
-  type ResourceName,
   type Rating,
   type Roster,
   type SessionId,
@@ -32,7 +31,7 @@ import {
   type Standing,
 } from '@repo/domain'
 import { useMemo, useSyncExternalStore } from 'react'
-import { collections } from './collections'
+import { collections, type CollectionName } from './collections'
 import { usePickedGroupId } from './current-group'
 import { useReady } from './ready'
 import { useAttendances, useMemberships, useMembershipsOf } from './queries'
@@ -84,7 +83,7 @@ export const insightsReads = [
   'reviews',
   'ledger',
   'attributeChanges',
-] as const satisfies readonly ResourceName[]
+] as const satisfies readonly CollectionName[]
 
 /** What the last derivation read, to tell which changes reach it. */
 type Scope = {

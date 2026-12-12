@@ -31,13 +31,8 @@ function time(name: string) {
   return timestamp(name, { withTimezone: true })
 }
 
-/**
- * An account: one person, by their verified email address. These are the
- * columns the running build reads and writes (`auth.ts` makes its table of
- * them alone): never `player_id`, so nothing it sends names a column P3d
- * drops (docs/design/person-player.md, section 6.3).
- */
-export const authUserColumns = {
+/** An account: one person, by their verified email address. */
+export const authUser = pgTable('auth_user', {
   id: text().primaryKey(),
   /* What the provider called them, if it said: only ever offered back to them as a first name. */
   name: text().notNull(),
@@ -48,23 +43,11 @@ export const authUserColumns = {
   updatedAt: time('updated_at').notNull(),
   /*
    * The Person this account is (docs/design/person-player.md): the actor.
-   * Written from P2 on; one account per Person, by a unique index made apart
-   * (migration `20261211025605_person_player_indexes`), like
-   * `store_commands_command_id`.
+   * One account per Person, by a unique index made apart (migration
+   * `20261211025605_person_player_indexes`), like `store_commands_command_id`.
+   * The old shape's `player_id` went with P3d.
    */
   personId: text('person_id'),
-}
-
-/**
- * The table as the database holds it, for Drizzle Kit: with `player_id`, the
- * old shape's actor, which no build reads since P3b nor writes since P3c, until
- * P3d drops it. Its unique index went with P3c (`20261212084546_auth_user_player_index`):
- * an account that moved on keeps a stale value there, which must not refuse
- * the release before when it writes the column.
- */
-export const authUser = pgTable('auth_user', {
-  ...authUserColumns,
-  playerId: text('player_id'),
 })
 
 export const authSession = pgTable(

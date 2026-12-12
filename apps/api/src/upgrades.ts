@@ -1,15 +1,12 @@
 import {
-  resourceNames,
   sessionTimesOf,
   storedPlayerProblem,
   timingOfTimes,
-  type Membership,
-  type Player,
   type Poll,
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { planFold, planSettle, type Db } from '@repo/mocks'
+import { type Db } from '@repo/mocks'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -58,15 +55,8 @@ export const upgrades: readonly Upgrade[] = [
      * one nobody set. A second run finds none left.
      */
     name: '20261209_billing_unset',
-    run(db) {
-      for (const row of db.rows('memberships')) {
-        if (row.billing === 'dropIn') {
-          const next: Membership = { ...row, billing: 'unset' }
-          db.put('memberships', next)
-        }
-      }
-      return ['memberships']
-    },
+    /* Its table went with P3d: what it changed lives on the Players now. */
+    run: shapeOfP3d,
   },
   {
     /*
@@ -77,15 +67,8 @@ export const upgrades: readonly Upgrade[] = [
      * `backend.mjs simulated`. A second run finds none left.
      */
     name: '20261210_identity_unverified',
-    run(db) {
-      for (const row of db.rows('players')) {
-        if (row.account?.kind === 'claimed' && row.account.identityVerified) {
-          const next: Player = { ...row, account: { kind: 'claimed', identityVerified: false } }
-          db.put('players', next)
-        }
-      }
-      return ['players']
-    },
+    /* Its field went with P3d: a verified identity is a Person's alone. */
+    run: shapeOfP3d,
   },
   {
     /*
@@ -99,7 +82,8 @@ export const upgrades: readonly Upgrade[] = [
      * entry below.
      */
     name: '20261211_person_player',
-    run: fold,
+    /* The fold went with P3d, with the tables it read. */
+    run: shapeOfP3d,
   },
   {
     /*
@@ -111,7 +95,7 @@ export const upgrades: readonly Upgrade[] = [
      * the old shape, which the removals of P3b rest on.
      */
     name: '20261211_person_player_second',
-    run: fold,
+    run: shapeOfP3d,
   },
   {
     /*
@@ -174,34 +158,23 @@ export const upgrades: readonly Upgrade[] = [
      * fold recorded it finds nothing and writes no row.
      */
     name: '20261212_person_player_settled',
-    run(db) {
-      const touched = fold(db)
-      const settle = planSettle(db)
-      if (settle.problems.length > 0) {
-        throw new Error(
-          `Person and Player: players without a group remain, writing nothing: ${settle.problems.join('; ')}`,
-        )
-      }
-      for (const id of settle.drop) db.remove('players', id)
-      const problems = db.rows('players').flatMap((player) => storedPlayerProblem(player) ?? [])
-      if (problems.length > 0) {
-        throw new Error(
-          `Person and Player: players of the old shape remain, writing nothing: ${problems.join('; ')}`,
-        )
-      }
-      return touched
-    },
+    run: shapeOfP3d,
   },
 ]
 
-/** Plan the whole fold, then write it; refuse whole on what the rule cannot resolve. */
-function fold(db: Db): readonly ResourceName[] {
-  const plan = planFold(db)
-  if (plan.problems.length > 0) {
+/**
+ * What an entry whose rows or field went with P3d does (docs/design/person-player.md,
+ * section 6.3): nothing, on a store P3d may meet. P3d goes out only after
+ * P3c, which ran each of them, and a fresh store has nothing to change. A store
+ * that still holds a Player of the old shape (a copy from before P3b) is
+ * refused, writing nothing: it is brought forward through P3c first.
+ */
+function shapeOfP3d(db: Db): readonly ResourceName[] {
+  const problems = db.rows('players').flatMap((player) => storedPlayerProblem(player) ?? [])
+  if (problems.length > 0) {
     throw new Error(
-      `Person and Player: the fold stops, writing nothing: ${plan.problems.join('; ')}`,
+      `Person and Player: rows of the shape before P3b remain, which this release cannot fold; bring the store forward through P3c, writing nothing: ${problems.join('; ')}`,
     )
   }
-  plan.apply()
-  return resourceNames
+  return []
 }

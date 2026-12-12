@@ -206,10 +206,6 @@ export function newMemberPlayer(input: {
     ...(named?.lastName === undefined ? {} : { lastName: named.lastName }),
     id,
     groupId,
-    account:
-      person === undefined
-        ? (record?.account ?? { kind: 'guest' })
-        : { kind: 'claimed', identityVerified: false },
     ageBand: person?.ageBand === 'teen' ? 'teen' : (record?.ageBand ?? 'adult'),
     ...(person === undefined ? {} : { personId: person.id, linkedAt: at }),
     membershipId: membership.id,
@@ -237,7 +233,6 @@ export function shownPlayer(player: Player, person: Person | undefined): Player 
   for (const trait of playingTraits) {
     if (player[trait] === undefined && person[trait] !== undefined) shown[trait] = person[trait]
   }
-  shown.account = { kind: 'claimed', identityVerified: person.identityVerified }
   if (sameId(player.id, person.id) && person.code !== undefined) shown.code = person.code
   else Reflect.deleteProperty(shown, 'code')
   return shown as Player
@@ -273,19 +268,42 @@ export function shownView(db: Db): Db {
 }
 
 /** The Players linked to a Person, in any standing. */
+/** The Person an account holder's Player starts: who they are, how they play, their code. Unverified. */
+export function personFrom(player: Player): Person {
+  const traits = Object.fromEntries(
+    [...identityTraits, ...playingTraits, 'code' as const].flatMap((trait) =>
+      player[trait] === undefined ? [] : [[trait, player[trait]]],
+    ),
+  )
+  return {
+    ...traits,
+    id: player.id,
+    firstName: player.firstName,
+    ageBand: player.ageBand,
+    identityVerified: false,
+  } as unknown as Person
+}
+
+/** The record a group keeps of a linked Player: its names, as recorded when it was made. */
+export function recordOfLinked(player: Player): Pick<Player, 'firstName' | 'lastName' | 'ageBand'> {
+  return {
+    firstName: player.firstName,
+    ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+    ageBand: player.ageBand === 'withheld' ? 'adult' : player.ageBand,
+  }
+}
+
 export function linkedPlayers(db: Db, personId: PersonId | string): Player[] {
   return db.rows('players').filter((row) => row.personId === personId)
 }
 
 /** A Person read as a Player row of today, for the rules written over those (`joinWayOf`, `reachOf`, the network card). */
 export function personAsPlayer(person: Person): Player {
-  const { identityVerified, ...rest } = person
   return {
-    ...rest,
+    ...without(person, ['identityVerified']),
     id: PlayerId.parse(person.id),
     /* Read as the Person's own Player: someone stands behind it. */
     personId: person.id,
-    account: { kind: 'claimed', identityVerified },
   }
 }
 

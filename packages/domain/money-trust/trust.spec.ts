@@ -55,7 +55,6 @@ const today = Instant.parse('2026-12-10T15:00:00.000Z')
 const adult: Player = {
   id: PlayerId.parse('adult'),
   firstName: 'Ana',
-  account: { kind: 'claimed', identityVerified: false },
   ageBand: 'adult',
   contact: {
     whatsapp: { value: '5521987654321', audience: 'groups' },
@@ -136,8 +135,8 @@ describe('age is ignored', () => {
 })
 
 describe('who has an account: the Person, never the Player (P3c)', () => {
-  /* A Player that still says claimed and verified, as P2 wrote some: nothing reads it. */
-  const stale: Player = { ...adult, account: { kind: 'claimed', identityVerified: true } }
+  /* A Player holds no account of its own (P3d): only a Person behind it says one. */
+  const stale: Player = adult
   const network = { attendances: [], sessions: [], vouches: [] }
   const none = { vouched: false, games: 0, history: [], balance: 0 }
 
@@ -333,8 +332,8 @@ describe("a public championship's page", () => {
       [coded.id, 'Gui'],
     ])
     for (const row of rows) {
-      expect(Object.keys(row).sort()).toEqual(['account', 'ageBand', 'firstName', 'id'])
-      expect(row.account?.kind).not.toBe('claimed')
+      expect(Object.keys(row).sort()).toEqual(['ageBand', 'firstName', 'id'])
+      expect(row.ageBand).toBe('withheld')
     }
   })
 

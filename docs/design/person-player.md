@@ -311,7 +311,8 @@ P1 already reads this shape: an actor that is a Person acts in each group as the
 | **P3a, the web lets go** (C24.16) | The second fold, an upgrade entry of its own (`20261211_person_player_second`: a recorded upgrade never runs again), for what P1 wrote during a rollback. `auth_user.person_id` written with `player_id` on every sign-up and claim. The API still answers everything P2 answers | None | Reads memberships derived from the Players (`membershipOfPlayer`), never `/memberships`; sends `updatePlayer`, `updatePerson`, `setPersonCode` instead of `updateMember`, `updatePlayerDetails`, `setPlayerCode`, and never `addExistingPlayer`; search finds only people with an account |
 | **P3b, the API lets go** (C24.16) | A migration first fills `auth_user.person_id` from `player_id` where empty; from then the API reads `person_id` alone and still writes both. `memberships` stays stored but is no longer served (`retiredResources`: no path, no `touches`); nothing reads a membership row or the archive but the fold; `updateMember`, `updatePlayerDetails`, `setPlayerCode` and `addExistingPlayer` are gone; an actor with no Person is refused. The upgrade `20261212_person_player_settled` folds anything left and stops the release if a Player lacks its group or standing | None added; the tables stay, unread | - |
 | **P3c, stop writing** | `auth_user.player_id` no longer written, nor declared to the running build; the Player's `account` optional (shape 12, `reads`) and read nowhere, still written for P3b (who someone is, verified or not, is the Person's: `accountFactsOf`) | Drops the unique index `auth_user_player` (section 10d) | Reads the Person's account facts, never a Player's `account` |
-| **P3d, the tables go** | The Player stops writing, then knowing, `account`; `memberships` leaves `resources`, with the fold, and the seed is written in the new shape | Drops, alone and rehearsed: `auth_user.player_id` (the tables wait for P3e, section 10d) | - |
+| **P3d, the Player forgets `account`** | The Player stops writing, then knowing, `account` (shape 12, `writes`); `memberships` leaves `resources` and the archive leaves the store, with the fold; the seed is written in the new shape (`seed-people.ts`) | Drops `auth_user.player_id` (section 10e) | - |
+| **P3e, the tables go** | - | Drops `memberships` and `removed_memberships`, alone (section 10d) | - |
 
 Why P3 is several releases (C24.16): a release migrates before its deploy and runs its row upgrades after it, so a drop shipped with the second fold would delete the rows before the fold reads them; the API serves the previous web app (`docs/backend.md`, "The version-skew rule"), so it removes only what that web app no longer uses; and a field ships its removal the other way round from its arrival (stop writing, then stop knowing). Each of P3a, P3b and P3c goes out alone, and only once the one before it is live and no longer a rollback target:
 
@@ -319,10 +320,11 @@ Why P3 is several releases (C24.16): a release migrates before its deploy and ru
 - **P3b** after P3a has been live and is no longer a rollback target: no open tab reads `/memberships` or sends an old command, and the second fold has run (`/api/health` lists no pending upgrade). Before it, read-only on production: no `memberships` or `removed_memberships` row, no Player without a group or a standing, no account with `player_id` and no `person_id` after its backfill.
 - **P3c** after P3b has been live and is no longer a rollback target. P3b cannot stop writing `player_id` or a Player's `account`: P3a, its rollback target, reads both, so a row or account without them would break it.
 - **P3d** after P3c has been live and is no longer a rollback target; with its rehearsal on a copy of production, and "restore" as its way back.
+- **P3e** after P3d has been live and is no longer a rollback target; "restore" is its way back.
 
 A Player's group and standing stay optional in the contract: they are required of every stored Player (`storedPlayerProblem`, checked by P3b's upgrade), but a reader outside the group is served a Player without its standing, and a stranger one with a name only.
 
-P3c and P3d are built ahead and merged into `staging` in order (the owner's decision of 2026-12-12: everything is finished and tested here, then released in sequence): `staging`'s merge order is the release cut order, so each still goes out alone, and only once the release before it is no longer a rollback target, with an observation interval and a snapshot before each of 18, P3c and P3d.
+P3c and P3d are built ahead and merged into `staging` in order (the owner's decision of 2026-12-12: everything is finished and tested here, then released in sequence): `staging`'s merge order is the release cut order, so each still goes out alone, and only once the release before it is no longer a rollback target, with an observation interval and a snapshot before each of 18, P3c, P3d and P3e.
 
 Going back:
 
@@ -440,6 +442,17 @@ Choices made while the owner was away, for the owner to confirm.
 - **`verifyIdentity` writes the Person only**: every actor has one since P3b.
 - **A guest is a Player nobody stands behind, as served too** (`isGuest`): no Person, and not a card that withholds who they are (`ageBand` `withheld`, a stranger's card or a group's view of someone linked, which names no Person). Without the second half a linked visitor of the group would read as a guest and be offered a claim link.
 - **The membership tables are dropped one release after P3d, not with it.** P3c's build still reads `memberships` and `removed_memberships` (every stored resource is loaded, the archive with them), so a P3d migration that dropped them would break P3c in the minutes between migrate and deploy, and on a rollback to it. P3d stops reading them and drops only `auth_user.player_id`, which P3c no longer names; the release after it (P3e) drops the two tables, which nothing names by then. Moving the reads into P3c instead would take the fold and the seed with them.
+
+## 10e. Added on 2026-12-12, while building P3d (C24.16)
+
+Choices made while the owner was away, for the owner to confirm.
+
+- **The fold's row upgrades stay, as checks.** A shipped entry is never removed or renamed, so `20261209_billing_unset`, `20261210_identity_unverified` and the three fold entries keep their names. Their rows and field are gone, so each now changes nothing on a store of the new shape and refuses, writing nothing, one that still holds a Player without its group or standing: such a store (a copy from before P3b) is brought forward through P3c first, which still has the fold.
+- **The seed is written as Players and People, from who is in which group** (`seed-people.ts`). A seed still says, for each person, the groups they are in and how; that is written straight as a Player of each group (the first, by when they joined, keeps their id; any other is `<id>~<group>`) and a Person for each account. It was proved equal to what the fold made of the old seed, row for row and in order, `account` aside.
+- **The live helpers the fold held move out of it**: re-pointing a group's rows (`repoint.ts`, for linking and joining two Players), and starting a Person from a Player (`personFrom`, `recordOfLinked`, in `person-player.ts`). A Person starts unverified.
+- **The web keeps its memberships**, derived from the Players, as a collection of its own (`CollectionName`); what a named query is answered from names the Players instead.
+- **The store's move from `store_rows` leaves the membership rows behind**, and its digest leaves them out too, so the two digests still agree by construction.
+- **A confirmed phone on an invite link is no account**: the Player it makes is the group's own, linked to no Person. Before P3d it said `claimed`, which nothing read since P3c.
 
 ## 11. What changes elsewhere
 

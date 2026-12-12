@@ -15,7 +15,7 @@ import {
   type Standing,
 } from '@repo/domain'
 import { type Db } from './db'
-import { hiddenOf, isHidden, visibleRows } from './deletions'
+import { visibleRows } from './deletions'
 import { shownView } from './person-player'
 
 /*
@@ -25,9 +25,9 @@ import { shownView } from './person-player'
  *
  * Person and Player (docs/design/person-player.md): the actor is a Person,
  * acting in a group through their Player there, whose standing (and the
- * group's view) sits on the Player. From P3b nothing reads the membership
- * rows or the archive P1 wrote: only the row upgrade does, which folds them
- * onto the Players (`fold.ts`). Nothing here writes.
+ * group's view) sits on the Player. The membership rows and their archive
+ * are gone from the store since P3d: a membership is a member Player's
+ * standing (`membershipOfPlayer`). Nothing here writes.
  */
 
 /** Who acts: a Person once their account is one (P2), else today's player. */
@@ -80,10 +80,9 @@ export function membershipsOf(db: Db): Membership[] {
   return db.rows('players').flatMap((player) => membershipOfPlayer(player) ?? [])
 }
 
-/** `membershipsOf` without the deleted groups', as `visibleRows(db, 'memberships')`. */
+/** `membershipsOf` without the deleted groups': their Players are hidden with them. */
 export function visibleMembershipsOf(db: Db): Membership[] {
-  const hidden = hiddenOf(db)
-  return membershipsOf(db).filter((row) => !isHidden('memberships', row, hidden))
+  return visibleRows(db, 'players').flatMap((player) => membershipOfPlayer(player) ?? [])
 }
 
 /**

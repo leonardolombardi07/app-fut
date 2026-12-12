@@ -189,8 +189,6 @@ export async function exportPart(
         image: textOrNull(record, 'image'),
         createdAt: iso(record.created_at),
         updatedAt: iso(record.updated_at),
-        /* Not read since P3c (P3d drops the column): kept in the format for the release before. */
-        playerId: null,
         personId: textOrNull(record, 'person_id'),
         providers: z.array(ProviderAccount).parse(JSON.parse(text(record, 'providers'))),
         grants: z.array(Grant).parse(JSON.parse(text(record, 'grants'))),

@@ -335,7 +335,6 @@ const access: Record<ResourceName, Decide> = {
    * from outside reads it by query, with their own answer alone (rule 2).
    */
   openCalls: groupData,
-  memberships: groupData,
   attributeChanges: groupData,
   invites: groupData,
   /* A day's own rows, its polls included (the owner, 2026-12-11); its media and money stay the group's. */
@@ -456,7 +455,6 @@ export function playerAsRead(reader: Reader, row: Player, at: Instant): Player {
     ...(row.nickname === undefined ? {} : { nickname: row.nickname }),
     ...(photo === undefined ? {} : { photo }),
     ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
-    account: { kind: 'withheld' },
     ageBand: 'withheld',
   }
   if (!groupView(reader, row)) return card
