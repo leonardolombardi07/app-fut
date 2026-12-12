@@ -52,8 +52,8 @@ export const Route = createFileRoute('/c/$address/')({
     /*
      * Only where the page is first served, asked of the API as the visitor:
      * the browser build drops this branch and the code with it. A later visit
-     * within the app keeps the generic head; the page itself names the
-     * championship.
+     * within the app keeps the championship's card; the page itself names
+     * the championship.
      */
     if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { preview: null }
     const { competitionPage } = await import('@/lib/link-preview/preview')
@@ -69,6 +69,7 @@ export const Route = createFileRoute('/c/$address/')({
       title: 'meta.public.competition.title',
       description: 'meta.public.competition.description',
       path: `/c/${params.address}`,
+      card: 'competition',
       shared: loaderData?.preview,
     }),
   component: GatedCompetition,

@@ -1,0 +1,164 @@
+/*
+ * Draws the share cards (`src/lib/link-preview/cards.ts`) into
+ * `apps/web/public/og`, with the same templates the server draws a
+ * championship's picture with, and lists them in `cards.gen.ts`.
+ *
+ *   node apps/web/scripts/share-cards.ts
+ *   node apps/web/scripts/share-cards.ts --samples <folder>
+ *
+ * A file's name ends in a hash of its bytes: chat apps keep a picture by its
+ * address for as long as they like, so a card that changes gets a new one.
+ * Run it again after changing a card, its texts, the mark or the templates,
+ * and commit what it writes. `--samples` also draws the pictures made from
+ * data (a championship, a pelada's name) into a folder, to look at them.
+ *
+ * The templates are app code (JSX, `@/` imports, bytes inlined by a Vite
+ * plugin), so they are loaded through Vite, as the server build loads them.
+ */
+import { createHash } from 'node:crypto'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+import { messagesByArea } from '../vite/messages-by-area.ts'
+import { serverBytes } from '../vite/server-bytes.ts'
+
+const app = join(dirname(fileURLToPath(import.meta.url)), '..')
+const folder = join(app, 'public', 'og')
+const listFile = join(app, 'src', 'lib', 'link-preview', 'cards.gen.ts')
+
+type Picture = Record<string, unknown>
+type Templates = {
+  cardNames: readonly string[]
+  cardPicture: (name: string) => Picture
+  renderPicture: (picture: Picture) => Promise<Uint8Array>
+  shareWidth: number
+  shareHeight: number
+}
+
+/** The largest a picture may weigh: some chat apps show none above 300 KB. */
+const heaviest = 300_000
+
+function checked(name: string, png: Uint8Array, templates: Templates): Buffer {
+  const bytes = Buffer.from(png)
+  const width = bytes.readUInt32BE(16)
+  const height = bytes.readUInt32BE(20)
+  if (width !== templates.shareWidth || height !== templates.shareHeight) {
+    throw new Error(`${name} is ${String(width)}x${String(height)}`)
+  }
+  if (bytes.byteLength > heaviest) {
+    throw new Error(`${name} weighs ${String(bytes.byteLength)} bytes, over ${String(heaviest)}`)
+  }
+  return bytes
+}
+
+/** Pictures made from data, with names that try the layout: short, long, one endless word. */
+const samples: Record<string, Picture> = {
+  'championship-running': {
+    register: 'celebration',
+    kicker: 'Campeonato',
+    headline: 'Copa do Aterro',
+    detail: '28 de nov. de 2026 - 23 de jan. de 2027',
+    line: 'Campo do Aterro',
+    signed: true,
+  },
+  'championship-finished': {
+    register: 'celebration',
+    kicker: 'Campeonato · Encerrado',
+    headline: 'Liga do Aterro · Série A 2026',
+    badge: { label: 'Campeão', value: 'Real Madruga' },
+    detail: '5 de dez. de 2026',
+    line: 'Arena Society do Flamengo',
+    signed: true,
+  },
+  'championship-long': {
+    register: 'celebration',
+    kicker: 'Campeonato · Encerrado',
+    headline: 'Torneio de Verão dos Veteranos da Zona Norte e Convidados 2026',
+    badge: { label: 'Campeão', value: 'Associação Atlética dos Amigos do Bairro Peixoto' },
+    detail: '28 de nov. de 2026, 08:00 - 23 de jan. de 2027, 18:00',
+    line: 'Centro Esportivo Municipal Professor Miécimo da Silva',
+    signed: true,
+  },
+  'championship-bare': {
+    register: 'celebration',
+    kicker: 'Campeonato',
+    headline: 'Copa',
+    detail: '12 de dez. de 2026',
+    signed: true,
+  },
+  'session-named': {
+    register: 'calm',
+    kicker: 'Pelada',
+    headline: 'Quinta no Aterro',
+    line: 'Quem é do grupo abre a pelada, com a lista, os times e o placar.',
+    signed: true,
+  },
+  'session-wide-letters': {
+    register: 'calm',
+    kicker: 'Pelada',
+    headline: 'Mamma Mia WWW',
+    line: 'Quem é do grupo abre a pelada, com a lista, os times e o placar.',
+    signed: true,
+  },
+  'session-one-word': {
+    register: 'calm',
+    kicker: 'Pelada',
+    headline: 'Supercalifragilisticexpialidoce',
+    line: 'Quem é do grupo abre a pelada, com a lista, os times e o placar.',
+    signed: true,
+  },
+}
+
+const server = await createServer({
+  root: app,
+  configFile: false,
+  appType: 'custom',
+  logLevel: 'error',
+  server: { middlewareMode: true, ws: false },
+  optimizeDeps: { noDiscovery: true },
+  resolve: { tsconfigPaths: true },
+  plugins: [messagesByArea(), serverBytes()],
+})
+
+try {
+  const templates = (await server.ssrLoadModule('/scripts/share-cards-entry.ts')) as Templates
+  rmSync(folder, { recursive: true, force: true })
+  mkdirSync(folder, { recursive: true })
+  const files: string[] = []
+  for (const name of templates.cardNames) {
+    const png = checked(name, await templates.renderPicture(templates.cardPicture(name)), templates)
+    const hash = createHash('sha256').update(png).digest('hex').slice(0, 8)
+    writeFileSync(join(folder, `${name}-${hash}.png`), png)
+    files.push(`  ${name}: '/og/${name}-${hash}.png',`)
+  }
+  writeFileSync(
+    listFile,
+    [
+      '/* GENERATED by `node apps/web/scripts/share-cards.ts`, with the files it names. Do not edit. */',
+      "import { type CardName } from './cards'",
+      '',
+      '/** Where each share card is served: a file in `public/og`, named by its content. */',
+      'export const cardFiles: Record<CardName, string> = {',
+      ...files,
+      '}',
+      '',
+    ].join('\n'),
+  )
+  console.log(`Wrote ${String(files.length)} cards to ${folder}`)
+
+  const at = process.argv.indexOf('--samples')
+  const out = at === -1 ? undefined : process.argv[at + 1]
+  if (out !== undefined) {
+    mkdirSync(out, { recursive: true })
+    for (const [name, picture] of Object.entries(samples)) {
+      writeFileSync(
+        join(out, `${name}.png`),
+        checked(name, await templates.renderPicture(picture), templates),
+      )
+    }
+    console.log(`Wrote ${String(readdirSync(out).length)} samples to ${out}`)
+  }
+} finally {
+  await server.close()
+}

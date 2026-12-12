@@ -109,6 +109,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - (Decided 2026-12-10) The six losses under "Scoped reads" no longer wait on a switch: the four read rules replace it (C24.6).
 - (Decided 2026-12-10) The invite link will require an account once the Google client is published; until then it stays as it is (C21.15). C21.16 is cancelled.
 - A minor gets an empty Descobrir feed (the backend coordinator's choice; before, the same feed as an adult without answering).
+- Link previews (C26.6, [design/link-previews.md](design/link-previews.md), section 9): whether an invite's preview may name the pelada (it needs part of `invite` read signed out, against the decision above), a public page for a game of a published championship (its score on the scoreboard card), a public venue page, and `VITE_SITE_URL` set in production before the app has its own domain.
 - The "?" sweep left three definitions about money in sight (`ledger.cash.hint`, `ledger.scope.balancesHint`, `venue.rates.hint`), and three sections have a section "?" beside older per-row ones.
 - Every stepped flow hides the bottom nav on phones, not only the full-screen ones.
 - The rating scale: `neutralScore` is 74 (it changes the Nota of unrated players in live groups), the band edges, the name "Regua", last write wins with a warning.
@@ -174,6 +175,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Not exercised
 
+- Link previews on a real chat app (C26.6): every tag and picture was read from the server's HTML on this machine, but no real unfurl was seen. The steps, and how to refresh WhatsApp, are in [design/link-previews.md](design/link-previews.md), section 8; Vercel's previews are behind sign-in, so the proof is on the production address.
 - At a real pelada: the rotation proposals and the one-handed board.
 - Days whose teams change: the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once, who leaves and who comes in with a team waiting.
 - Match deciders: extra time, golden goal, entering a decider afterwards, the settings, a pelada's shoot-out, `/placar`, brackets.

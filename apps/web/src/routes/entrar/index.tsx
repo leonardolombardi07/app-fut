@@ -31,7 +31,7 @@ export const Route = createFileRoute('/entrar/')({
   beforeLoad: () => {
     if (prototypeEnabled) throw redirect({ to: '/app' })
   },
-  head: () => pageHead({ title: 'meta.signIn.title', hidden: true }),
+  head: () => pageHead({ title: 'meta.signIn.title', hidden: true, card: 'plain' }),
   headers: noFraming,
   ssr: false,
   component: SignIn,

@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SairRouteImport } from './routes/sair'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AppIndexRouteImport } from './routes/app/index'
@@ -46,6 +48,7 @@ import { Route as AppLigasSeriesIdIndexRouteImport } from './routes/app/ligas/$s
 import { Route as AppPeladaSessionIdIndexRouteImport } from './routes/app/pelada/$sessionId/index'
 import { Route as AppVoceEstatisticasIndexRouteImport } from './routes/app/voce/estatisticas/index'
 import { Route as OgCIdFileRouteImport } from './routes/og/c/$id/$file'
+import { Route as OgPAddressFileRouteImport } from './routes/og/p/$address/$file'
 import { Route as AppCampeonatosCompetitionIdAgendaIndexRouteImport } from './routes/app/campeonatos/$competitionId/agenda/index'
 import { Route as AppCampeonatosCompetitionIdArtilhariaIndexRouteImport } from './routes/app/campeonatos/$competitionId/artilharia/index'
 import { Route as AppCampeonatosCompetitionIdCaixaIndexRouteImport } from './routes/app/campeonatos/$competitionId/caixa/index'
@@ -106,9 +109,19 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SairRoute = SairRouteImport.update({
   id: '/sair',
   path: '/sair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
@@ -277,6 +290,11 @@ const AppVoceEstatisticasIndexRoute =
 const OgCIdFileRoute = OgCIdFileRouteImport.update({
   id: '/og/c/$id/$file',
   path: '/og/c/$id/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgPAddressFileRoute = OgPAddressFileRouteImport.update({
+  id: '/og/p/$address/$file',
+  path: '/og/p/$address/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCampeonatosCompetitionIdAgendaIndexRoute =
@@ -548,7 +566,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/sair': typeof SairRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/conectar/entrar': typeof ConectarEntrarRoute
@@ -573,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/i/$inviteId/': typeof IInviteIdIndexRoute
   '/p/$address/': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
+  '/og/p/$address/$file': typeof OgPAddressFileRoute
   '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo/': typeof AppCampeonatosNovoIndexRoute
   '/app/campo/$venueId/': typeof AppCampoVenueIdIndexRoute
@@ -630,7 +651,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/sair': typeof SairRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/conectar/entrar': typeof ConectarEntrarRoute
@@ -651,6 +674,7 @@ export interface FileRoutesByTo {
   '/i/$inviteId': typeof IInviteIdIndexRoute
   '/p/$address': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
+  '/og/p/$address/$file': typeof OgPAddressFileRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo': typeof AppCampeonatosNovoIndexRoute
   '/app/campo/$venueId': typeof AppCampoVenueIdIndexRoute
@@ -710,7 +734,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/robots.txt': typeof RobotsDottxtRoute
   '/sair': typeof SairRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/$': typeof ApiSplatRoute
   '/conectar/entrar': typeof ConectarEntrarRoute
@@ -735,6 +761,7 @@ export interface FileRoutesById {
   '/i/$inviteId/': typeof IInviteIdIndexRoute
   '/p/$address/': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
+  '/og/p/$address/$file': typeof OgPAddressFileRoute
   '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
   '/app/campeonatos/novo/': typeof AppCampeonatosNovoIndexRoute
   '/app/campo/$venueId/': typeof AppCampoVenueIdIndexRoute
@@ -795,7 +822,9 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/manifest.webmanifest'
+    | '/robots.txt'
     | '/sair'
+    | '/sitemap.xml'
     | '/.well-known/$'
     | '/api/$'
     | '/conectar/entrar'
@@ -820,6 +849,7 @@ export interface FileRouteTypes {
     | '/i/$inviteId/'
     | '/p/$address/'
     | '/og/c/$id/$file'
+    | '/og/p/$address/$file'
     | '/app/campeonatos/$competitionId/'
     | '/app/campeonatos/novo/'
     | '/app/campo/$venueId/'
@@ -877,7 +907,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/manifest.webmanifest'
+    | '/robots.txt'
     | '/sair'
+    | '/sitemap.xml'
     | '/.well-known/$'
     | '/api/$'
     | '/conectar/entrar'
@@ -898,6 +930,7 @@ export interface FileRouteTypes {
     | '/i/$inviteId'
     | '/p/$address'
     | '/og/c/$id/$file'
+    | '/og/p/$address/$file'
     | '/app/campeonatos/$competitionId'
     | '/app/campeonatos/novo'
     | '/app/campo/$venueId'
@@ -956,7 +989,9 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/manifest.webmanifest'
+    | '/robots.txt'
     | '/sair'
+    | '/sitemap.xml'
     | '/.well-known/$'
     | '/api/$'
     | '/conectar/entrar'
@@ -981,6 +1016,7 @@ export interface FileRouteTypes {
     | '/i/$inviteId/'
     | '/p/$address/'
     | '/og/c/$id/$file'
+    | '/og/p/$address/$file'
     | '/app/campeonatos/$competitionId/'
     | '/app/campeonatos/novo/'
     | '/app/campo/$venueId/'
@@ -1040,7 +1076,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
   SairRoute: typeof SairRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ConectarEntrarRoute: typeof ConectarEntrarRoute
@@ -1056,6 +1094,7 @@ export interface RootRouteChildren {
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
   PAddressIndexRoute: typeof PAddressIndexRoute
   OgCIdFileRoute: typeof OgCIdFileRoute
+  OgPAddressFileRoute: typeof OgPAddressFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1081,11 +1120,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sair': {
       id: '/sair'
       path: '/sair'
       fullPath: '/sair'
       preLoaderRoute: typeof SairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/$': {
@@ -1317,6 +1370,13 @@ declare module '@tanstack/react-router' {
       path: '/og/c/$id/$file'
       fullPath: '/og/c/$id/$file'
       preLoaderRoute: typeof OgCIdFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/p/$address/$file': {
+      id: '/og/p/$address/$file'
+      path: '/og/p/$address/$file'
+      fullPath: '/og/p/$address/$file'
+      preLoaderRoute: typeof OgPAddressFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/campeonatos/$competitionId/agenda/': {
@@ -1833,7 +1893,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
   SairRoute: SairRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiSplatRoute: ApiSplatRoute,
   ConectarEntrarRoute: ConectarEntrarRoute,
@@ -1849,6 +1911,7 @@ const rootRouteChildren: RootRouteChildren = {
   IInviteIdIndexRoute: IInviteIdIndexRoute,
   PAddressIndexRoute: PAddressIndexRoute,
   OgCIdFileRoute: OgCIdFileRoute,
+  OgPAddressFileRoute: OgPAddressFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

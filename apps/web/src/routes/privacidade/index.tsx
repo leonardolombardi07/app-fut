@@ -14,6 +14,7 @@ export const Route = createFileRoute('/privacidade/')({
       title: 'meta.privacy.title',
       description: 'meta.privacy.description',
       path: '/privacidade',
+      card: 'plain',
     }),
   component: Policy,
 })

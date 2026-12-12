@@ -5,17 +5,15 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { DataGate, useMembershipsOf, useSessionAt, useViewer } from '@/lib/data'
 import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 import { pageHead } from '@/lib/head'
-import { messageText } from '@/lib/messages'
 import { NotFoundActions } from '@/lib/route-states'
-import { dot } from '@/lib/punctuation'
 
 /*
  * A pelada's address to share: `/p/{id}` or `/p/{slug}`, the id first. A
  * member of its group goes on to the pelada in the app; anyone else is sent to
  * sign in, and comes back here once signed in. A chat app fetching the link
- * gets a preview with the pelada's name and the brand, nothing more, and only
- * from the address its organizers chose: an id or an address that is not one
- * answers with the generic page. A pelada is not public, so nothing else of
+ * gets a preview with the pelada's name on the calm card, nothing more, and
+ * only from the address its organizers chose: an id or an address that is not
+ * one answers with the card every pelada has. A pelada is not public, so nothing else of
  * it is in the page, and the address is kept out of search results.
  */
 export const Route = createFileRoute('/p/$address/')({
@@ -26,7 +24,7 @@ export const Route = createFileRoute('/p/$address/')({
      * browser build drops this branch and the server code with it. Within
      * the app, the page finds the pelada in the person's own data instead.
      */
-    if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { title: null }
+    if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { preview: null }
     const { sessionLanding } = await import('@/lib/link-preview/preview')
     const landing = await sessionLanding(params.address)
     if (landing.kind === 'member') {
@@ -35,25 +33,17 @@ export const Route = createFileRoute('/p/$address/')({
     if (landing.kind === 'moved') {
       throw redirect({ to: '/p/$address', params: { address: landing.address } })
     }
-    return { title: landing.title ?? null }
+    return { preview: landing.preview ?? null }
   },
-  head: ({ params, loaderData }) => {
-    const title = loaderData?.title
-    return pageHead({
+  head: ({ params, loaderData }) =>
+    pageHead({
       title: 'meta.public.session.title',
       description: 'meta.public.session.description',
       path: `/p/${params.address}`,
       hidden: true,
-      shared:
-        title === null || title === undefined
-          ? null
-          : {
-              title: `${title}${dot}${messageText('app.name')}`,
-              description: messageText('meta.public.session.description'),
-              path: `/p/${params.address}`,
-            },
-    })
-  },
+      card: 'session',
+      shared: loaderData?.preview,
+    }),
   component: PeladaAddress,
 })
 

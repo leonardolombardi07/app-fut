@@ -25,6 +25,15 @@ import { logLine, reasonOf } from './log'
 
 /** What of the page's request goes along: who is asking, and the trace. Not ranges or validators. */
 const passed: ReadonlySet<string> = new Set(['cookie', 'traceparent', 'user-agent'])
+/** The same for an answer everyone is given: nothing that says who asks. */
+const passedForAnyone: ReadonlySet<string> = new Set(['traceparent', 'user-agent'])
+
+/**
+ * Whose answer is asked for: the visitor's own (the page they are served), or
+ * the one a signed-out stranger gets, for what is kept and handed to everyone
+ * alike (a share picture).
+ */
+export type AskAs = 'visitor' | 'anyone'
 
 /** The API could not be reached, or did not answer in time: the page fails rather than hangs. */
 export class ApiUnreachable extends Error {
@@ -69,15 +78,16 @@ export type Asked<Name extends QueryName> =
 /** The status an answer this build cannot read is given: never one a caller reads as "not found". */
 export const unreadable = 502
 
-/** A named query as the visitor whose page is being rendered. Throws `ApiUnreachable`. */
+/** A named query as the visitor whose page is being rendered, or as no one. Throws `ApiUnreachable`. */
 export async function askQuery<Name extends QueryName>(
   name: Name,
   input: QueryInput<Name>,
+  as: AskAs = 'visitor',
 ): Promise<Asked<Name>> {
   const base = apiUrl()
   if (base === null) throw new ApiUnreachable('no API_URL')
   const request = getRequest()
-  const headers = linkHeaders(request, getRequestIP(), passed)
+  const headers = linkHeaders(request, getRequestIP(), as === 'anyone' ? passedForAnyone : passed)
   const requestId = renderIdOf(request)
   headers.set(requestIdHeader, requestId)
   headers.set(pageQueryHeader, '1')
