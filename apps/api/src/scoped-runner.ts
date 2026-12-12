@@ -15,6 +15,7 @@ import {
 import { note } from './context'
 import { newEntityId } from './entity-id'
 import { answer, scopedBase, type Loaded } from './scoped-load'
+import { ScopeCopies } from './scoped-copies'
 import { scopeWatch } from './scope-watch'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 import {
@@ -74,7 +75,12 @@ export type ScopedGiven = {
   at?: Date
   minted?: readonly string[]
   answered?: (questions: readonly Question[], answers: readonly Answer[]) => void
+  /** The copies scopes are read from: this instance's by default, `null` to read every scope whole. */
+  copies?: ScopeCopies | null
 }
+
+/** This instance's copies of the scopes it ran on (`scoped-copies.ts`). */
+export const scopeCopies = new ScopeCopies()
 
 /** What one run planned, or answered without writing. */
 type Ran =
@@ -122,6 +128,7 @@ async function runAndPlan(
   command: ScopedCommand,
   commandId: string,
   answered: ScopedGiven['answered'],
+  copies: ScopeCopies | undefined,
 ): Promise<Ran> {
   const copy = new ScopedCopy()
   const loaded: Loaded = new Map()
@@ -149,7 +156,7 @@ async function runAndPlan(
       }
     } catch (error) {
       if (!(error instanceof Need)) throw error
-      const answers = await answer(tx, loaded, error.questions)
+      const answers = await answer(tx, loaded, error.questions, copies)
       answered?.(error.questions, answers)
       takeAnswers(copy, error.questions, answers)
     }
@@ -283,6 +290,7 @@ export async function scopedWrite(
           command,
           envelope.success ? envelope.data.commandId : arrival.commandId,
           given.answered,
+          given.copies === null ? undefined : (given.copies ?? scopeCopies),
         )
         passes = ran.passes
         written.repeated = ran.repeated
