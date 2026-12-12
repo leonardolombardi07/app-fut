@@ -96,7 +96,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
             })
           }}
           data={{ squad: day.squad, bonds: day.bonds, sessionId: session.id }}
-          insights={day.insights}
+          form={day.form}
           editable={editable}
           commit={commit}
           matches={<TeamMatches team={team} day={day} />}

@@ -15,6 +15,7 @@ import {
   keepPreviousData,
   skipToken,
   useInfiniteQuery,
+  usePrefetchQuery,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
@@ -77,6 +78,12 @@ const answeredFrom = {
    * `sessions`; a correction to an old day arrives within the half minute.
    */
   groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  /*
+   * The same: tonight's games and presence are counted on the device
+   * (`useGroupBonds`), and the ties an organizer sees are read live there.
+   * Who brought whom, vouches, and a day joining the answer once finished.
+   */
+  groupBonds: ['sessions', 'memberships', 'vouches'],
   /* Each group's face, the reader's role and open days, and their balance there. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
   venueAgenda: [
@@ -135,6 +142,18 @@ async function ask<Name extends ScreenQuery>(
 ): Promise<QueryResult<Name>> {
   const { askNamed } = await import('./named-query-client')
   return askNamed(name, input)
+}
+
+/**
+ * Start asking now, without waiting: called before a read that suspends, so
+ * the answers a screen needs travel together instead of one after another.
+ */
+export function useAskAhead<Name extends ScreenQuery>(name: Name, input: QueryInput<Name>): void {
+  const viewer = useViewer().playerId
+  usePrefetchQuery(
+    { queryKey: keyOf(name, viewer, input), queryFn: () => ask(name, input) },
+    namedQueryClient,
+  )
 }
 
 /**
