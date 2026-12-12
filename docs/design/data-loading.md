@@ -633,6 +633,8 @@ The pace is one rule, final, not a stopgap: **fast while no live connection is o
 - Deaf is kept across reconnects, since a new token does not make a refused key work. Only a signal the socket delivers clears it, and coverage then starts afresh.
 - Being wrong costs only a fast poll, which is the pace without a vendor. Known false positives: a write that moves more than 40 publishes' worth tells none by design; a subject the feed names that no channel carried. Each makes a page poll fast until its next signal.
 - Only `moved` is evidence, never `changed`, which names resources across the store.
+- **No socket on the rows engine** (2026-12-12). There a write publishes nothing and the feed tells no subject, so a socket would subscribe and hear nothing, and no move would ever show it deaf. So `/api/v1/signals` answers `vendor: none` unless `store_meta.engine` is `typed`, read on every ask. This is in `connectionFor`, so no caller can forget it. After `move --back`, open pages poll at today's pace again from their next token (at most 14 minutes), a reload, or coming back on screen.
+  Seen on a local PGlite with `SIGNALS=fake`, on one running API: a visitor's `/api/v1/signals?public=copa-aterro` answered `fake` on `typed`, `none` after `backend.mjs move --back`, and `fake` again after `move`.
 
 Proof without AWS: the fake vendor's page side (`fake-vendor.ts`), on a local run with `SIGNALS=fake`. The API's fake keeps its publishes in its own process, so the tabs of one browser stand in for the vendor: the tab that applies a command's `wrote` tells the others over a `BroadcastChannel`, and itself as an echo. `/dev/subjects` shows the socket's state and a switch that makes the fake drop every publish.
 
