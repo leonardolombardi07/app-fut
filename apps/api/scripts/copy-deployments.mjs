@@ -25,6 +25,7 @@
  * is for the local proof and refused on CI.
  */
 
+import { setTimeout as pause } from 'node:timers/promises'
 import { URLSearchParams } from 'node:url'
 
 const [action, ...rest] = process.argv.slice(2)
@@ -109,15 +110,16 @@ async function main() {
      * x-vercel-error, no page of the app) until the edge knows it: that alone is asked
      * again, for a bounded time. A 200, the app's own 404 or any other answer fails at once.
      */
-    const stranger = () =>
-      fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+    function stranger() {
+      return fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+    }
     const patience = Number(process.env.COPY_ALIAS_WAIT_MS ?? '90000')
     const began = Date.now()
     let response = await stranger()
     let edge = response.headers.get('x-vercel-error') ?? ''
     while (response.status === 404 && edge !== '' && Date.now() - began < patience) {
       line('copy-deployments.not-yet', { address, status: 404, vercel: edge })
-      await new Promise((resolve) => setTimeout(resolve, 5000))
+      await pause(5000)
       response = await stranger()
       edge = response.headers.get('x-vercel-error') ?? ''
     }
