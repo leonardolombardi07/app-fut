@@ -1,23 +1,18 @@
 import {
   claimedCharges,
-  effectiveEntries,
   mayDecideClaim,
-  paidCharges,
   parseCentavos,
-  seesClaim,
   type AttachmentId,
-  type ChargeEntry,
   type CompetitionId,
   type GroupId,
   type LedgerAccess,
-  type LedgerEntry,
   type PaymentClaim,
   type PaymentMethod,
   type PlayerId,
   type PoolId,
   type SessionId,
 } from '@repo/domain'
-import { useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextArea, TextField } from '@/components/ui/field'
@@ -27,7 +22,6 @@ import {
   claimPayment,
   confirmPaymentClaim,
   refusePaymentClaim,
-  usePaymentClaims,
   usePlayers,
   withdrawPaymentClaim,
 } from '@/lib/data'
@@ -56,19 +50,6 @@ export type ClaimPlace = {
   sessionId?: SessionId | undefined
   competitionId?: CompetitionId | undefined
   poolId?: PoolId | undefined
-}
-
-/** The claims of the group the viewer reads: their own, or everyone's for whoever manages the caixa. */
-export function useVisibleClaims(
-  groupId: GroupId,
-  viewer: PlayerId,
-  access: LedgerAccess,
-): PaymentClaim[] {
-  const claims = usePaymentClaims(groupId)
-  return useMemo(
-    () => claims.filter((claim) => seesClaim(access, viewer, claim)),
-    [claims, access, viewer],
-  )
 }
 
 function useFeeLabel(): (fee: Fee) => string {
@@ -485,15 +466,6 @@ export function ClaimSheet({
         />
       </form>
     </Sheet>
-  )
-}
-
-/** A player's fees in the whole caixa that still count and are not paid. */
-export function unpaidFeesOf(ledger: readonly LedgerEntry[], playerId: PlayerId): ChargeEntry[] {
-  const paid = paidCharges(ledger)
-  return effectiveEntries(ledger).filter(
-    (entry): entry is ChargeEntry =>
-      entry.kind === 'charge' && entry.playerId === playerId && !paid.has(entry.id),
   )
 }
 

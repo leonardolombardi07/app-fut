@@ -1,4 +1,5 @@
 import { type ExpenseCategory } from './expense-category'
+import { type LedgerEntryId, type PlayerId } from './ids'
 import {
   chargedPeriods,
   effectiveEntries,
@@ -154,4 +155,55 @@ export function monthlyStates(
     period,
     state: charged.has(period) ? 'done' : 'due',
   }))
+}
+
+export type ViewTotals = {
+  spent: number
+  charges: ChargeEntry[]
+  charged: number
+  feesPaid: number
+  pending: number
+  /** What the players themselves carry, so "per head" never counts what the pot absorbed. */
+  shared: number
+  /** How many people carry a share of what was spent. */
+  sharers: number
+}
+
+/**
+ * The numbers above a narrowed caixa: a pelada's, championship's or person's
+ * caixa, the card on a championship's overview and `groupMoney`'s view read
+ * these, so they never disagree. `seen` is what the reader may see, so a
+ * total never tells more than the list does; `balances` gives what is still
+ * missing; `paid` the fees marked paid anywhere in the caixa.
+ */
+export function viewTotals(
+  seen: readonly MoneyEntry[],
+  balances: ReadonlyMap<PlayerId, number>,
+  paid: ReadonlyMap<LedgerEntryId, unknown>,
+): ViewTotals {
+  let spent = 0
+  let shared = 0
+  const sharers = new Set<PlayerId>()
+  const charges: ChargeEntry[] = []
+  for (const entry of seen) {
+    if (entry.kind === 'charge') charges.push(entry)
+    if (entry.kind !== 'expense') continue
+    spent += entry.amount
+    for (const share of entry.shares) {
+      if (share.party === 'pot') continue
+      shared += share.amount
+      sharers.add(share.party)
+    }
+  }
+  let pending = 0
+  for (const amount of balances.values()) if (amount > 0) pending += amount
+  return {
+    spent,
+    charges,
+    charged: charges.reduce((sum, entry) => sum + entry.amount, 0),
+    feesPaid: charges.filter((entry) => paid.has(entry.id)).length,
+    pending,
+    shared,
+    sharers: sharers.size,
+  }
 }

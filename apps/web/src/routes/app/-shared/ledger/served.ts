@@ -10,11 +10,12 @@ import {
   type ExpenseCategory,
   type GroupId,
   type LedgerView,
+  type PaymentClaim,
   type QueryResult,
   type Transfer,
 } from '@repo/domain'
-import { type Filters } from '../../../../-shared/ledger/filters'
-import { type Fee } from '../../../../-shared/ledger/model'
+import { type Filters } from './filters'
+import { type Fee } from './model'
 
 type Answer = QueryResult<'groupMoney'>
 
@@ -29,6 +30,10 @@ export type ServedView = {
   balances: ReadonlyMap<PlayerId, Centavos>
   debts: readonly Transfer[]
   positions: ReadonlyMap<Party, Centavos>
+  /** The fees the reader sees there: how many, how many are paid, what they come to. */
+  fees: { count: number; paid: number; amount: number }
+  /** What the players carry of what was spent there, and how many people carry it. */
+  shared: { amount: number; people: number }
 }
 
 /** The caixa as the server counted it (`groupMoney`), in the screen's types. */
@@ -47,6 +52,8 @@ export type ServedMoney = {
   pendingOn: ReadonlyMap<string, number>
   /** The fees not marked paid: everyone's to who sees everything, else the reader's. */
   fees: readonly Fee[]
+  /** The payment claims still open for the reader (`openClaims`). */
+  claims: readonly PaymentClaim[]
   view: ServedView | undefined
 }
 
@@ -63,6 +70,9 @@ function viewOf(served: NonNullable<Answer['inView']>): ServedView {
     positions: new Map(
       served.positions.map((row) => [Party.parse(row.party), Centavos.parse(row.amount)]),
     ),
+    /* An older server leaves these out: nothing counted is shown as nothing. */
+    fees: served.fees ?? { count: 0, paid: 0, amount: 0 },
+    shared: served.shared ?? { amount: 0, people: 0 },
   }
 }
 
@@ -105,6 +115,7 @@ export function servedMoney(groupId: GroupId, answer: Answer): ServedMoney {
       ),
     ),
     fees: answer.unpaidCharges.flatMap((row) => feeOf(groupId, row)),
+    claims: answer.claims ?? [],
     view: answer.inView === undefined ? undefined : viewOf(answer.inView),
   }
 }

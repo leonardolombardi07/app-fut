@@ -282,3 +282,43 @@ describe('the automatic path stays refused', () => {
     )
   })
 })
+
+describe('the claims a reader is sent', () => {
+  function sent(world: Harness, as: Parameters<Harness['query']>[2]) {
+    const answer = world.query('groupMoney', { groupId: group }, as)
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    const { claims } = answer.body.result as { claims?: { id: string; state: string }[] }
+    return (claims ?? []).map((row) => `${row.id}:${row.state}`)
+  }
+  function toConfirm(world: Harness, as: Parameters<Harness['query']>[2]) {
+    const answer = world.query('myGroups', {}, as)
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    const { groups } = answer.body.result as { groups: { groupId: string; toConfirm?: number }[] }
+    return groups.find((row) => row.groupId === group)?.toConfirm
+  }
+
+  it('sends every open claim to who manages the caixa, a member only their own and why one was refused', () => {
+    const world = harness()
+    world.ok('claimPayment', claim('c-member', 2500), 'member')
+    world.ok('claimPayment', claim('c-drop-in', 1500), 'dropIn')
+    world.ok('claimPayment', claim('c-refused', 1000), 'member')
+    world.ok('claimPayment', claim('c-confirmed', 900), 'dropIn')
+    world.ok('refusePaymentClaim', { claimId: 'c-refused', reason: 'Não chegou' }, 'admin')
+    world.ok('confirmPaymentClaim', { claimId: 'c-confirmed', entryId: 'pay-c' }, 'admin')
+
+    expect(sent(world, 'admin')).toEqual(['c-member:pending', 'c-drop-in:pending'])
+    /* Their own pending claim and their own refusal; never the drop-in's. */
+    expect(sent(world, 'member')).toEqual(['c-member:pending', 'c-refused:refused'])
+    expect(sent(world, 'dropIn')).toEqual(['c-drop-in:pending'])
+  })
+
+  it('counts the claims to confirm in the shell only for who decides them', () => {
+    const world = harness()
+    world.ok('claimPayment', claim('c-1', 2500), 'member')
+    world.ok('claimPayment', claim('c-2', 1500), 'dropIn')
+    expect(toConfirm(world, 'admin')).toBe(2)
+    expect(toConfirm(world, 'member')).toBeUndefined()
+    world.ok('withdrawPaymentClaim', { claimId: 'c-1' }, 'member')
+    expect(toConfirm(world, 'admin')).toBe(1)
+  })
+})

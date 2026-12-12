@@ -1252,9 +1252,39 @@ describe("the caixa's views", () => {
         entries: number
         balances: { playerId: string; balance: number }[]
         pairwiseDebts: { from: string; to: string }[]
+        fees?: { count: number; paid: number; amount: number }
+        shared?: { amount: number; people: number }
       }
     }
   }
+
+  it("counts a view's fees and what its players carry, of what the asker may see", () => {
+    const world = day()
+    world.ok(
+      'recordExpense',
+      {
+        groupId: ids.group,
+        entryId: 'day-food',
+        category: 'food',
+        amount: 3000,
+        paidBy: 'pot',
+        date: '2026-12-10',
+        sessionId: ids.live,
+        split: { method: 'equal', among: [people.member, people.dropIn] },
+      },
+      'admin',
+    )
+    const all = viewOf(world, 'admin', { view: live }).inView
+    /* The reversed fee is gone; the member's is paid, the drop-in's is not. */
+    expect(all?.fees).toEqual({ count: 2, paid: 1, amount: 3000 })
+    expect(all?.shared).toEqual({ amount: 3000, people: 2 })
+    /* The drop-in counts only the fees they may see: their own, unpaid. */
+    expect(viewOf(world, 'dropIn', { view: live }).inView?.fees).toEqual({
+      count: 1,
+      paid: 0,
+      amount: 1500,
+    })
+  })
 
   it('counts in a day what was charged there and the payments that settle it, after reversals', () => {
     const world = day()

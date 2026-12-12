@@ -56,8 +56,8 @@ import {
 } from '../../../-shared/ledger/expense-sheet'
 import { ViewControls, ViewToggle } from '../../../-shared/ledger/controls'
 import { FilterBar } from './-index/filter-bar'
-import { Entries } from './-index/entries'
-import { servedMoney, viewOfFilters, type ServedMoney } from './-index/served'
+import { Entries } from '../../../-shared/ledger/entries'
+import { servedMoney, viewOfFilters, type ServedMoney } from '../../../-shared/ledger/served'
 import {
   LedgerSearch,
   filtersOf,
@@ -67,7 +67,7 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
-import { ClaimsBlock, useVisibleClaims } from '../../../-shared/ledger/claims'
+import { ClaimsBlock } from '../../../-shared/ledger/claims'
 import {
   moneyText,
   type EditableEntry,
@@ -76,6 +76,7 @@ import {
 } from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
+import { useMoneyZone, useWholeMoneyInput, viewMoneyInput } from '../../../-shared/whole-money'
 import { usePartyNames } from '../../../-shared/ledger/parties'
 import { PaymentSheet, editTarget, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
 import { PoolSheet } from './-index/pool-sheet'
@@ -129,17 +130,16 @@ function LedgerScreen() {
   const { groupId } = Route.useParams()
   const search = Route.useSearch()
   const group = useGroup(groupId)
-  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
-  const thisMonth = calendarDay(Date.parse(useNow()), timeZone).slice(0, 7)
+  const timeZone = useMoneyZone()
   const view = viewOfFilters(filtersOf(search))
-  const wholeInput = { groupId, view: {}, zone: timeZone, month: thisMonth }
+  const wholeInput = useWholeMoneyInput(groupId)
   const whole = useGroupMoney(wholeInput)
   /*
    * No view chosen: the very question the whole caixa asked, so it is asked
    * once. A view leaves the month out: its totals are the whole caixa's.
    */
   const current = useGroupMoney(
-    Object.keys(view).length === 0 ? wholeInput : { groupId, view, zone: timeZone },
+    Object.keys(view).length === 0 ? wholeInput : viewMoneyInput(groupId, view, timeZone),
   )
   const served = useMemo(
     () =>
@@ -211,7 +211,8 @@ function LedgerBody({
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
 
-  const claims = useVisibleClaims(groupId, viewer, access)
+  /* Their own, or everyone's for who manages the caixa, as the server sent them. */
+  const claims = whole.claims
   const myFees = useMemo(
     () => whole.fees.filter((fee) => fee.playerId === viewer),
     [whole.fees, viewer],

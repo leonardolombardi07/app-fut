@@ -7,6 +7,10 @@ import {
   monthlyStates,
   monthSpending,
   moneyPlaces,
+  viewTotals,
+  claimsToConfirm,
+  mayDecideClaim,
+  openClaims,
   pairwiseDebts,
   positions,
   type LedgerAccess,
@@ -313,9 +317,12 @@ function moneyInView(
       (debt) => person === undefined || debt.from === person || debt.to === person,
     ),
   )
+  const totals = viewTotals(seen, new Map(), paidCharges(ledger))
   return {
     entries: seen.length,
-    spent: seen.reduce((sum, entry) => (entry.kind === 'expense' ? sum + entry.amount : sum), 0),
+    spent: totals.spent,
+    fees: { count: totals.charges.length, paid: totals.feesPaid, amount: totals.charged },
+    shared: { amount: totals.shared, people: totals.sharers },
     positions: [...positions(inView)]
       .filter(([party]) => shown(party))
       .map(([party, amount]) => ({ party, amount }))
@@ -1124,6 +1131,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               a.startsAt.localeCompare(b.startsAt) || a.sessionId.localeCompare(b.sessionId),
           )
         const ledger = ctx.rows('ledger').filter((entry) => entry.groupId === group.id)
+        const access = ledgerAccess(standingIn(ctx.db, group.id, membership.playerId), group.ledger)
+        const toConfirm = claimsToConfirm(
+          ctx.rows('paymentClaims').filter((claim) => claim.groupId === group.id),
+          access,
+        )
         return [
           {
             groupId: group.id,
@@ -1135,6 +1147,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             role: membership.role,
             open,
             myBalance: balances(ledger).get(membership.playerId) ?? 0,
+            ...(mayDecideClaim(access) ? { toConfirm } : {}),
           },
         ]
       }),
@@ -1209,6 +1222,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)),
           }
         : {}),
+      claims: openClaims(
+        ctx.rows('paymentClaims').filter((claim) => claim.groupId === group.id),
+        access,
+        me,
+      ),
       unpaidCharges: unpaid,
     }
   },
