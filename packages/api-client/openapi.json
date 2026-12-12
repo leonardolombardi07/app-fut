@@ -44765,7 +44765,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Starts an existing scheduled match (status live, real start at). For a championship game it also fixes the sides from the teams, refused unless both teams have people. Organizers of its session or championship. A no-op unless scheduled; to create and start a session match use startSessionMatch. Changes: matches.",
+        "description": "Starts an existing scheduled match (status live, real start at). For a championship game it also fixes the sides from the teams, refused unless both teams have people. Organizers of its session or championship. A no-op if it is live already (two organizers starting it at once); refused (conflict) once finished or discarded. To create and start a session match use startSessionMatch. Changes: matches.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -45054,7 +45054,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Ends a match (status finished, real end at). Organizers of its session or championship. A championship knockout game finishing may schedule the next round or end the championship. Undo with reopenMatch (session matches played live only). Changes: matches, competitions, competitionLog.",
+        "description": "Ends a live match (status finished, real end at). Organizers of its session or championship. A no-op once finished; refused (conflict) for a match that never started: start it with startMatch first, then record its goals, or for a pelada write a played match with recordMatch. A championship knockout game finishing may schedule the next round or end the championship. Undo with reopenMatch (session matches played live only). Changes: matches, competitions, competitionLog.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -45344,7 +45344,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a goal for one side of a match, with optional scorer, assist, penalty, extra time, minute and description. Organizers of its session or championship. Refused for a discarded match; in a championship only its two teams' people may be named. Own goals: recordOwnGoal. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends a goal for one side of a match, with optional scorer, assist, penalty, extra time, minute and description. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only its two teams' people may be named. Own goals: recordOwnGoal. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -45676,7 +45676,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends an own goal: teamId is the team of whoever put it in, and it counts for the other side. Organizers of its session or championship. Refused for a discarded match; in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends an own goal: teamId is the team of whoever put it in, and it counts for the other side. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -46000,7 +46000,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a commentary line to a match (a save, a miss, a foul, a comment) that counts in no score or rating. Organizers of its session or championship. Refused for a discarded match or if it names nobody and says nothing. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends a commentary line to a match (a save, a miss, a foul, a comment) that counts in no score or rating. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first) or if it names nobody and says nothing. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -46822,7 +46822,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a card shown to a player of one side of a match, with optional minute and description. Organizers of its session or championship. Refused for a discarded match; in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends a card shown to a player of one side of a match, with optional minute and description. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -59839,7 +59839,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Creates a championship with its format, stages, dates, venues and seeded teams, optionally with signed-up players of the group. Organizers of the group; without a group, anyone signed in. Refused if dates do not fit or a player is not in the group. New ids: competitionId, teams[].teamId. Changes: competitions, matches, competitionLog.",
+        "description": "Creates a championship with its format, stages, dates, venues and seeded teams, optionally with signed-up players of the group and an address (which publishes its page). Organizers of the group. Without a group, anyone signed in, with newGroup and an address: a group is made for it, with the caller as its organizer, and the championship is published from the start. Refused with neither groupId nor newGroup, with both, if dates do not fit, the address is taken, or a player is not in the group. New ids: competitionId, teams[].teamId; with newGroup, its groupId, membershipId and playerId (absent: the membershipId stands for it). Changes: competitions, matches, competitionLog, groups, players.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -59896,6 +59896,38 @@
                       "groupId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "newGroup": {
+                        "type": "object",
+                        "properties": {
+                          "groupId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "membershipId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "playerId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "groupId",
+                          "membershipId"
+                        ]
+                      },
+                      "address": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 40,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
                       },
                       "venueId": {
                         "type": "string",
@@ -77400,7 +77432,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Before answering, the person reads what comes with the player offered through linkOffer. A link writes a line to the group's log of links (playerLinks). Only the person invited. Refused if the invitation is no longer pending. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, players, people.",
+        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Before answering, the person reads what comes with the player offered through linkOffer. A link writes a line to the group's log of links (playerLinks). Only the person invited. Refused if the invitation is no longer pending. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, groupInvitations, players, people.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,

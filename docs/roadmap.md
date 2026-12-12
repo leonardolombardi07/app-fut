@@ -147,7 +147,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - An address for a group's weekly pelada (today each day needs its own).
 - The first script grew by about 1.2 KB gzip with sign-in.
 - A photo's `?w=` is ignored; a command that times out shows no code; the visitor page reads lists, not the championship query; `store_sessions` is unused.
-- An open championship's games cannot be operated: the handlers refuse a competition with no organizer.
+- A championship of no group created before C27.2 is still operated by nobody (its handlers refuse a competition with no organizer); whether to give such rows an organizer waits for the owner, who will decide whether production has any. Since C27.2 one of no group the creator had gets a group made for it (decision 5) and is operated by its creator. Founding that group through `createCompetition` follows the same invitation gate as `createGroup` (`mayFoundGroup`), proven by reading, not by a test.
 - `pnpm --filter @repo/api-client generate` writes `openapi.json` but exits 1 on a stale test (the path count, under "Tests").
 
 ### Tests (before they are needed again)

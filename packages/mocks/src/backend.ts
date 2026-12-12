@@ -186,7 +186,8 @@ import {
   agreedPrice,
   type Attendance,
   type AttendanceId,
-  type Centavos,
+  Centavos,
+  GroupName,
   type Membership,
   type MembershipId,
   type OpenCall,
@@ -2354,36 +2355,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   createGroup(ctx, input) {
-    const { membershipId, playerId, groupId, icon, colour, ...group } = input
-    if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
-    const person = personOf(ctx.db, signedIn(ctx))
-    if (person === undefined) refuse('forbidden', 'This needs a person')
-    const founder = playerIdFor(membershipId, playerId)
-    refuseTakenIds(ctx, { membershipId, playerId: founder })
-    ctx.db.put('groups', {
-      ...group,
-      ...(icon === undefined ? {} : { icon }),
-      ...(colour === undefined ? {} : { colour }),
-      id: groupId,
-      entryPolicy: { kind: 'open' },
-      ledger: defaultLedgerSettings,
-      timeZone: defaultTimeZone,
-      createdAt: ctx.now,
-    })
-    const membership: Membership = {
-      id: membershipId,
-      groupId,
-      playerId: founder,
-      role: 'admin',
-      /* Organizing is not paying monthly: how the creator pays is theirs to mark. */
-      billing: storedBilling('unset'),
-      attributes: {},
-      joinedAt: ctx.now,
-    }
-    ctx.db.put(
-      'players',
-      newMemberPlayer({ id: founder, groupId, membership, person, at: ctx.now }),
-    )
+    foundGroup(ctx, input)
   },
 
   addPlayers(ctx, input) {
@@ -5010,18 +4982,43 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   createCompetition(ctx, input) {
-    if (input.groupId === undefined) signedIn(ctx)
-    else allow(ctx, input.groupId, 'competition.manage')
+    const { newGroup } = input
+    /*
+     * Every championship belongs to a group (person-player.md, section 10,
+     * decision 5): one of no group the creator had gets a group made for it,
+     * published from the start by its address. Rows from before stay as they
+     * were: of no group, published, and operated by nobody.
+     */
+    if (input.groupId !== undefined) {
+      if (newGroup !== undefined) refuse('invalid', 'A group, or a new one: not both')
+      allow(ctx, input.groupId, 'competition.manage')
+    } else {
+      if (newGroup === undefined) refuse('invalid', 'A championship belongs to a group')
+      if (input.address === undefined) refuse('invalid', 'An open championship needs its address')
+      signedIn(ctx)
+    }
+    const groupId = input.groupId ?? newGroup?.groupId
+    if (groupId === undefined) return refuse('invalid', 'A championship belongs to a group')
+    const groupName =
+      newGroup === undefined ? undefined : (newGroup.name ?? input.name.slice(0, 40).trim())
+    if (groupName !== undefined && !GroupName.safeParse(groupName).success) {
+      refuse('invalid', 'Name the new group')
+    }
     if (input.players !== undefined && input.players.length > 0) {
+      /* A new group has its founder alone. */
       const members = new Set(
-        membershipsOf(ctx.db)
-          .filter((row) => row.groupId === input.groupId)
-          .map((row) => row.playerId),
+        newGroup === undefined
+          ? membershipsOf(ctx.db)
+              .filter((row) => row.groupId === input.groupId)
+              .map((row) => row.playerId)
+          : [playerIdFor(newGroup.membershipId, newGroup.playerId)],
       )
       if (input.players.some((id) => !members.has(id))) {
         refuse('invalid', 'Not a player of this group')
       }
     }
+    const address =
+      input.address === undefined ? undefined : checkedSlug(ctx, input.address, input.competitionId)
     if (ctx.db.get('competitions', input.competitionId)) {
       refuse('conflict', 'This competition id is taken')
     }
@@ -5039,10 +5036,26 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       main: input.venueId === undefined ? undefined : { venueId: input.venueId },
       uses: input.places ?? [],
     })
+    const timeZone =
+      input.timeZone ??
+      (newGroup === undefined ? groupTimeZone(ctx.db.get('groups', groupId)) : undefined)
+    if (newGroup !== undefined && groupName !== undefined) {
+      foundGroup(ctx, {
+        groupId,
+        membershipId: newGroup.membershipId,
+        ...(newGroup.playerId === undefined ? {} : { playerId: newGroup.playerId }),
+        name: groupName,
+        /* Its fees are its organizer's to set, as any group's. */
+        dropInFee: Centavos.parse(0),
+        monthlyFee: Centavos.parse(0),
+        ...(timeZone === undefined ? {} : { timeZone }),
+      })
+    }
     ctx.db.put('competitions', {
       id: input.competitionId,
       name: input.name,
-      ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
+      groupId,
+      ...(address === undefined ? {} : { slug: address }),
       ...(input.venueId === undefined ? {} : { venueId: input.venueId }),
       ...(uses.length === 0 ? {} : { places: uses }),
       ...(input.preset === undefined ? {} : { preset: input.preset }),
@@ -5064,11 +5077,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
       /* A group's championship keeps the group's clock unless it says otherwise. */
-      timeZone:
-        input.timeZone ??
-        (input.groupId === undefined
-          ? defaultSettings.timeZone
-          : groupTimeZone(ctx.db.get('groups', input.groupId))),
+      timeZone: timeZone ?? defaultSettings.timeZone,
       discipline: input.discipline ?? defaultSettings.discipline,
       players: [...new Set(input.players ?? [])],
     })
@@ -6046,6 +6055,46 @@ function withAddresses<Row extends Competition | Session>(row: Row, slug: string
   if (after.slug !== undefined) next.slug = after.slug
   if (after.formerSlugs.length > 0) next.formerSlugs = after.formerSlugs
   return next
+}
+
+/**
+ * A new group with the signed-in person as its organizer: `createGroup`, and
+ * the group a championship of no group gets (`createCompetition`'s `newGroup`).
+ */
+function foundGroup(
+  ctx: Context,
+  input: Omit<CommandData<'createGroup'>, 'slots'> & {
+    slots?: CommandData<'createGroup'>['slots']
+    timeZone?: string
+  },
+): void {
+  const { membershipId, playerId, groupId, icon, colour, timeZone, ...group } = input
+  if (ctx.db.get('groups', groupId)) refuse('conflict', 'This group id is taken')
+  const person = personOf(ctx.db, signedIn(ctx))
+  if (person === undefined) refuse('forbidden', 'This needs a person')
+  const founder = playerIdFor(membershipId, playerId)
+  refuseTakenIds(ctx, { membershipId, playerId: founder })
+  ctx.db.put('groups', {
+    ...group,
+    ...(icon === undefined ? {} : { icon }),
+    ...(colour === undefined ? {} : { colour }),
+    id: groupId,
+    entryPolicy: { kind: 'open' },
+    ledger: defaultLedgerSettings,
+    timeZone: timeZone ?? defaultTimeZone,
+    createdAt: ctx.now,
+  })
+  const membership: Membership = {
+    id: membershipId,
+    groupId,
+    playerId: founder,
+    role: 'admin',
+    /* Organizing is not paying monthly: how the creator pays is theirs to mark. */
+    billing: storedBilling('unset'),
+    attributes: {},
+    joinedAt: ctx.now,
+  }
+  ctx.db.put('players', newMemberPlayer({ id: founder, groupId, membership, person, at: ctx.now }))
 }
 
 /** A competition this person organizes. */

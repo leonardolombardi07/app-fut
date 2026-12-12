@@ -1824,7 +1824,27 @@ export const commands = {
       competitionId: CompetitionId,
       name,
       format: GameFormat,
+      /** The group that runs it. Absent: `newGroup` is made for it. */
       groupId: GroupId.optional(),
+      /**
+       * A championship of no group the creator had: a group is made for it,
+       * with the creator as its organizer, as `createGroup` makes one
+       * (docs/design/person-player.md, section 10, decision 5). Only without
+       * `groupId`, and with `address`: an open championship is published from
+       * the start. One without either is refused.
+       */
+      newGroup: z
+        .object({
+          groupId: GroupId,
+          membershipId: MembershipId,
+          /** The creator's Player in it. Absent: the membership's id stands for it. */
+          playerId: PlayerId.optional(),
+          /** Absent: the championship's name, cut to a group name's length. */
+          name: GroupName.optional(),
+        })
+        .optional(),
+      /** Its address from the start, as `setCompetitionAddress` sets it: it publishes the page. */
+      address: Slug.optional(),
       venueId: VenueId.optional(),
       /** More venues than the main one, as `setCompetitionPlaces` takes them. Needs `venueId`. */
       places: VenueUses.optional(),
@@ -1872,7 +1892,7 @@ export const commands = {
        */
       players: z.array(PlayerId).max(maxCompetitionPlayers).optional(),
     }),
-    touches: ['competitions', 'matches', 'competitionLog'],
+    touches: ['competitions', 'matches', 'competitionLog', 'groups', 'players'],
   }),
   /**
    * Sign players up for a championship, or take them off, before or between
