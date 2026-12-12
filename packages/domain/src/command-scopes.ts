@@ -205,6 +205,7 @@ export const commandScopes = {
   }),
   unlinkPlayer: (input) => ({ core: [row('players', input.playerId)], people: [input.playerId] }),
   setEntryPolicy: (input) => coreOf(group(input.groupId)),
+  setGroupTimeZone: (input) => coreOf(group(input.groupId)),
   setKeeperView: (input) => coreOf(group(input.groupId)),
   setAttributes: (input) => ({
     core: [row('memberships', input.membershipId)],
