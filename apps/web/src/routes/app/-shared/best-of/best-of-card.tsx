@@ -40,6 +40,7 @@ export function BestOfCard({
   viewerId,
   mayVote,
   closed: closedByCaller,
+  action,
   testId = 'best-of',
 }: {
   words: BestOfWords
@@ -52,6 +53,8 @@ export function BestOfCard({
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
   mayVote: boolean
+  /** Under the vote: what an organizer may do with it (closing it early). */
+  action?: ReactNode
   testId?: string
 }) {
   const name = useId()
@@ -191,6 +194,7 @@ export function BestOfCard({
         ) : closed ? null : (
           <p className="text-sm text-on-stage-muted">{words.cannot}</p>
         )}
+        {action}
       </div>
 
       <BallotSheet

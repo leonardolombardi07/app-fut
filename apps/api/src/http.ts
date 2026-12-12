@@ -182,6 +182,11 @@ async function answer(request: Request): Promise<Response> {
     channel: channel.kind,
     ...(channel.kind === 'agent' ? { client: channel.client } : {}),
   })
+  /* Before any read or write of the store: the polls past their deadline close (`polls.ts`). */
+  if (first !== 'telemetry') {
+    const { closeDuePollsSoon } = await import('./polls')
+    await closeDuePollsSoon(actor)
+  }
 
   if (first === 'telemetry' && second === undefined && method === 'POST') {
     /* Open to visitors: a public page's errors matter as much. */

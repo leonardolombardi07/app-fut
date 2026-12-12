@@ -271,7 +271,9 @@ import {
   type ShootoutStyle,
   historyFilterOf,
   isHistoryResource,
+  pollTakesVotes,
 } from '@repo/domain'
+import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden } from './deletions'
@@ -3433,6 +3435,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ballots: [],
       })
     }
+    /* Finished past its deadline (48 hours after the day ends): its polls close in this same write. */
+    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id })
   },
 
   changeTeams(ctx, input) {
@@ -4520,8 +4524,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   castVote(ctx, input) {
     const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
     if (poll.kind !== 'bestGoal') refuse('invalid', 'This poll takes a ranking')
-    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
+    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
     const voter = actingIn(ctx, session.groupId)
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
@@ -4558,7 +4562,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
             status: 'open' as const,
             ballots: [],
           }
-    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
+    /* Past its deadline it is closed, whether or not the close is written yet. */
+    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
 
     const there = whoWasThere(ctx, session.id)
 
@@ -4581,6 +4586,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           ? others
           : [...others, { voterId: voter, voice, ranking: input.ranking, at: ctx.now }],
     })
+  },
+
+  closePoll(ctx, input) {
+    const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
+    const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
+    if (poll.status === 'closed') return
+    ctx.db.put('polls', { ...poll, status: 'closed' })
   },
 
   reviewPlayer(ctx, input) {
@@ -6558,6 +6572,13 @@ function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
 export type MockBackend = {
   /** `GET /api/v1/{resource}` */
   list: (resource: string) => ApiResponse
+  /**
+   * Close the polls past their deadline (`closeDuePolls`) in the groups the
+   * reader belongs to, as the server does before answering: the mock's HTTP
+   * layer calls it on each request. Nobody signed in, or a reader in no group,
+   * closes nothing. Returns how many it closed.
+   */
+  closeDuePolls: (actorId: string | null) => number
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
   /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
@@ -7001,6 +7022,17 @@ export function createMockBackend(options: {
         now,
         db,
       )
+    },
+
+    closeDuePolls(actorId) {
+      if (actorId === null) return 0
+      db.sync()
+      const scope = { groups: readerOf(db, actorId).groups }
+      if (!hasDuePolls(db, at(), scope)) return 0
+      const closed = closeDuePolls(db, at(), scope)
+      db.commit()
+      options.signals?.publish(['polls'])
+      return closed
     },
 
     execute(name, body, actorId) {
