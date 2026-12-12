@@ -1,8 +1,16 @@
 import { Instant, SessionMinutes, pollOverdue } from '@repo/domain'
 import { describeError, writeLine } from './context'
-import { database, textOrNull, type Row } from './sql'
+import { database, textOrNull, whole, type Row } from './sql'
 import { type Loaded } from './scoped-load'
-import { operate, read, tellCommitted, type Written } from './store'
+import {
+  Importing,
+  Outdated,
+  operate,
+  read,
+  rowShape,
+  tellCommitted,
+  type Written,
+} from './store'
 
 /*
  * A day's polls close by themselves 48 hours after the day ends (C25.15,
@@ -161,6 +169,12 @@ async function closeScoped(actor: string, at: Instant): Promise<number> {
     }
     try {
       const closed = await database().transaction(async (tx) => {
+        /* The head as `typedWrite` checks it: never write a shape this build cannot read, nor during an import. */
+        const [meta] = await tx.query('SELECT shape, importing FROM store_meta WHERE id = 1')
+        if (!meta) throw new Error('The store was not set up')
+        const shape = whole(meta, 'shape')
+        if (shape > rowShape.reads) throw new Outdated(shape)
+        if (textOrNull(meta, 'importing') !== null) throw new Importing()
         /* Read again under the locks: whose groups, and their open polls. */
         const groups = [...(await listenerIn(tx, actor)).groups].sort()
         if (groups.length === 0) return 0
