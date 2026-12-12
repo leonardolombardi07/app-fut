@@ -493,18 +493,19 @@ A rollback never touches the database.
 - **Build it** only once release 19 is no longer a rollback target, with its rehearsal on a copy of production.
 - **Way back:** restore (from `pre-release/<commit>` or the export). A drop cannot be rolled back.
 
-## Not yet placed: the coordinator's to place
+## Not yet placed: for the owner to place
 
-### Day polls close by themselves (C25.15)
+### C25.15 A: day polls close by themselves, and learn a stored deadline
 
 - **What it carries:**
-  - a day's polls close 48 hours after the day ends, derived from its start and duration (`pollClosesAt`), with no new field;
+  - polls close 48 hours after their day ends, or at their stored `closesAt` once B writes one;
   - organizers may close them earlier (`closePoll`);
   - votes past the deadline are refused;
   - a request closes the overdue polls of its reader's own groups, at most once a minute per reader (`apps/api/src/polls.ts`).
 - **Built from:** `claude/w25-poll-close`, merged with `staging` at the time.
-- **Shape:** unchanged (no new field). **Migrations:** none.
-- **Row upgrade:** `20261211_polls_closed`: every open poll of a finished day closes at release, votes as they are (the owner, 2026-12-11). A day still inside its 48 hours at release loses the rest of its vote.
+- **Shape:** 10 / 8. It reads `closesAt` (shape 10) but writes none.
+- **Migrations:** none.
+- **Row upgrade:** `20261211_polls_closed`. Every open poll of a finished day closes at release, with the votes it holds (the owner, 2026-12-11). A day still inside its 48 hours at release loses the rest of its vote.
 - **Order:** after release 12, whose row upgrade gives every day its duration. Before it, a day with only the old end time would get a deadline counted from its start, 48 hours early. It can ride with release 16 or follow it.
 - **Read-only checks before:**
   ```sql
@@ -514,10 +515,22 @@ A rollback never touches the database.
   ```
 - **Verify after:**
   - `to_close` is 0, and `open` counts only polls of days not finished;
-  - the owner opens the resenha of the last pelada: "Votação encerrada", its best of the day counted in the group's numbers.
+  - `shape` reads 10;
+  - the owner opens the resenha of the last pelada and sees "Votação encerrada", with its best of the day counted in the group's numbers.
 - **Roll back:** to the release before. Closed polls stay closed: the release before reads them as it always did, and nothing reopens a poll.
 - **Wait:** 24 hours.
-- **Pending the coordinator's word:** if late-finished days must still get 48 hours from the finish, which nothing stored records today, a stored deadline follows. That is a learn release and a held write release (`claude/w25-poll-close-write`, not built).
+
+### C25.15 B: a poll stores its deadline (held branch, only after A is live)
+
+- **What it carries:** `finishSession` stores the poll's `closesAt`: 48 hours after the later of the day's end and the finish, so a day finished days late still gets its 48 hours of votes. Writes rise to 10. A deadline once stored does not move with the day's times.
+- **Built from:** `claude/w25-poll-close-write`, merged with `staging` only after A is live, then re-checked. It is not merged into `staging` before then.
+- **Migrations:** none. **Row upgrade:** none. Polls opened before it have no `closesAt` and keep the deadline derived from their day.
+- **Read-only checks before:** `shape` on the live API reads 10.
+- **Verify after:**
+  - `shape` is 10 / 10;
+  - a pelada finished after this release has a poll whose `closesAt` is 48 hours after its finish or its end, whichever is later.
+- **Roll back:** to A, which reads `closesAt`.
+- **Wait:** 24 hours.
 
 ## For the owner to decide
 
