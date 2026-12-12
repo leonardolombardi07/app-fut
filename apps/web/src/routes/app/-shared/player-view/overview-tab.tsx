@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
-  type GroupInsights,
+  type GroupForm,
   prototypeEnabled,
   useNow,
   useStanding,
@@ -246,7 +246,7 @@ export function OverviewTab({
 }: {
   player: Player
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
 }) {
   const intl = useIntl()
   const format = useFormat()

@@ -16,14 +16,14 @@ import { Suspense, useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { useGroup, useGroupInsights, useGroupMoney, useStanding, useViewer } from '@/lib/data'
+import { useGroup, useGroupMoney, useStanding, useViewer } from '@/lib/data'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
 import { useFormat } from '@/lib/format'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { Tile } from '../../../-shared/ledger/balances'
-import { useAboutHistory } from '../../../-shared/reviews/eligibility'
+import { championshipAbout } from '../../../-shared/reviews/eligibility'
 import { ReviewsCard } from '../../../-shared/reviews/session-reviews-card'
 import { useMoneyZone, viewMoneyInput } from '../../../-shared/whole-money'
 import { groupLetter } from '../-shared/group-letter'
@@ -539,17 +539,12 @@ function LedgerFigures({
   )
 }
 
-export function ReviewsBlock({
-  competitionId,
-  groupId,
-}: {
-  competitionId: CompetitionId
-  groupId: GroupId | undefined
-}) {
+export function ReviewsBlock({ championship }: { championship: Championship }) {
+  const { groupId } = championship.competition
   return groupId === undefined ? (
     <ReviewsOutside />
   ) : (
-    <MemberReviews competitionId={competitionId} groupId={groupId} />
+    <MemberReviews championship={championship} groupId={groupId} />
   )
 }
 
@@ -567,29 +562,23 @@ function ReviewsOutside() {
 }
 
 function MemberReviews({
-  competitionId,
+  championship,
   groupId,
 }: {
-  competitionId: CompetitionId
+  championship: Championship
   groupId: GroupId
 }) {
   const viewer = useViewer()
   const { standing } = useStanding(groupId, viewer.playerId)
   /* A review is a view of the group's people by the group's people. */
   if (standing === 'outsider') return <ReviewsOutside />
-  return <GroupReviews competitionId={competitionId} groupId={groupId} />
+  return <GroupReviews championship={championship} groupId={groupId} />
 }
 
-function GroupReviews({
-  competitionId,
-  groupId,
-}: {
-  competitionId: CompetitionId
-  groupId: GroupId
-}) {
-  /* The overview's one read of the group's insights: who may review whom. */
-  const insights = useGroupInsights(groupId)
-  const history = useAboutHistory(groupId, insights)
+function GroupReviews({ championship, groupId }: { championship: Championship; groupId: GroupId }) {
+  /* Who took part is read from the championship's own games, which this screen holds. */
+  const history = useMemo(() => championshipAbout(championship), [championship])
+  const competitionId = championship.competition.id
   const about = useMemo<ReviewAbout>(
     () => ({ kind: 'competition', competitionId }),
     [competitionId],
@@ -598,7 +587,6 @@ function GroupReviews({
     <ReviewsCard
       groupId={groupId}
       about={about}
-      insights={insights}
       history={history}
       allDone="review.competition.allDone"
       empty={<FormattedMessage id="championship.reviews.none" />}
