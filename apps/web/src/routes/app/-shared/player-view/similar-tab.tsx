@@ -12,7 +12,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useMemberships, usePlayers, type GroupInsights } from '@/lib/data'
+import { useMemberships, usePlayers, type GroupForm } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
 import { PlayerLink } from '../player-peek'
@@ -32,7 +32,7 @@ function SimilarList({
   title: string
   entries: readonly Similar[]
   players: ReadonlyMap<PlayerId, Player>
-  insights: GroupInsights
+  insights: GroupForm
   testId: string
 }) {
   const intl = useIntl()
@@ -97,7 +97,7 @@ export function SimilarTab({
   player: Player
   membership: Membership | undefined
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
 }) {
   const intl = useIntl()
   const memberships = useMemberships(groupId)
