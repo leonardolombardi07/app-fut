@@ -1,10 +1,10 @@
-# Release plan: from what production runs to `staging` and the held branches
+# Release plan: from what production runs to `staging`
 
-Written 2026-12-11 for the owner to approve **one release at a time**. Nothing in this document has been run. Every push to `main`, every export, every Neon branch and every query on production waits for the owner's word, given for that release.
+Written 2026-12-11 and rewritten 2026-12-12 for the owner. The owner approves the release day as a whole (decision 1, "Release day" below), then each release that drops data on its own word. Nothing in this document has been run on production. Every push to `main`, every export, every Neon branch and every query on production waits for the owner's word.
 
 ## What staging carries today
 
-`staging` (`5da21de2`, 2026-12-12) holds every release below up to 16: a release of it today is cut into these, in order, each at a commit that already exists on `staging`. Each row is detailed in "The releases, in order" and "Each release".
+`staging` (`9d0dbd16`, 2026-12-12) holds every release below except the last: no branch is held any more. Each release is a merge commit already on `staging`, in the order the merges landed. Release 11 is the exception: it is built from release 10 with `e730bfdc` cherry-picked. Each row is detailed in "The releases, in order" and "Each release".
 
 1. Waves 20 and 21, billing part two (`b0a71de2`).
 2. Seed photos out, time-ordered ids, the strict pipeline (`d63095cf`).
@@ -16,31 +16,52 @@ Written 2026-12-11 for the owner to approve **one release at a time**. Nothing i
 8. P1's readers (`e1f21579`).
 9. Person and Player P2 (`382c0252`).
 10. Person and Player P3a (`45d29759`).
-11. C25.4 read half: release 10 plus `e730bfdc` cherry-picked (the one release that is built, not cut).
+11. C25.4 read half: release 10 plus `e730bfdc` cherry-picked.
 12. The rest of C25.4 (`01380c09`).
 13. Positions by drag, read rules, named queries (`fc2db3a3`).
 14. Stored overall, read half (`b57d5e0e`).
 15. Stage B core, reading by subject (`58389ef4`).
-16. The rest of `staging`: shape 11 / 8. It now carries C25.15 A (day polls close, row upgrade `20261211_polls_closed`, reads 10) and the C25.14 learn half (groups read a time zone, reads 11), with the migration `subject_heads_by_version`. Nothing since has added a migration, a row upgrade or a shape change.
+16. Everything up to the write chain (`59f29c84`, 11 / 8). It carries:
+    - C25.15 A, day polls close (`20261211_polls_closed`);
+    - the C25.14 learn half (reads 11);
+    - the migration `subject_heads_by_version`;
+    - C25.16, pages across groups on each group's clock;
+    - the caixa view fix.
+16b. C25.15 B, a poll stores its deadline (`0ddeb215`, 11 / 10).
+17. Stored overall, write half, with the wave 26 review documents (`2717f5e3`, 11 / 10, `20261211_stored_overall`).
+17b. The C25.14 write half, a group sets its time zone (`d5d1af41`, 11 / 11, `20261211_group_time_zone`).
+18. Person and Player P3b, with the dress rehearsal's tool (`74747581`, 11 / 11, `person_id_backfill`, `20261212_person_player_settled`).
+19. P3c (`dedc8211`, 12 / 11, drops an index).
+20. P3d (`11d70aa5`, 12 / 12, drops `auth_user.player_id`).
+20b. The rest of `staging` (`9d0dbd16`, 12 / 12). It carries:
+    - the light branch check;
+    - decision 9b (an overall from the first rating);
+    - zone decisions 10 to 12;
+    - D2 pieces 4 and 5;
+    - C22.8 part 2, steps 1 to 4, with the migrations `scope_heads` and `probe_indexes`;
+    - the facts step.
+21. P3e, the membership tables go (`claude/w25-person-p3e`, not on `staging` yet, one migration).
 
-Then the held branches, in this order, each merged with `staging` when its turn comes and re-checked:
+16b, 17b and 20b keep lettered numbers so the notes and the rehearsal's steps still match (`B`, `r17z`; the rehearsal named 20b `r21`). Every other number is as before.
 
-- C25.15 B, a poll stores its deadline: `claude/w25-poll-close-write` (writes 10).
-- Release 17, the stored overall write half: `claude/w25-stored-overall-write` (11 / 10 once merged with `staging`).
-- The C25.14 write half, a group sets its time zone: `claude/w25-group-zone-write` (11 / 11, row upgrade `20261211_group_time_zone`).
-- Release 18, Person and Player P3b: `claude/w25-person-p3b-2`, merged on top of the zone write half (at least 11 / 11).
-- P3c: built (`claude/w25-person-p3c`). P3d: built (`claude/w25-person-p3d`). The membership tables drop one release after P3d (P3e, release 21, design section 10d).
+**Rehearsed** 2026-12-12 at these cuts, from production's shape through 20b, on a throwaway PGlite folder (`scripts/rehearse.ps1`, steps `B`, `r17z` and `r19` to `r21`; `docs/design/notes/w25-release-rehearsal.md`, "At staging's cuts"). Every check passed:
+- `shape.ok` at each step;
+- every migration rehearsed on a copy, then applied; no invalid index;
+- each row upgrade applied once;
+- `health` current after each step, and each rollback to the step before still served.
 
-The rehearsal ran this order (B, then 17, then the zone write half) with release 16 cut earlier, before the zone learn half; the learn half rode in 17 there instead. Release 18 is being rerun on top of the zone write half.
+The counts: release 16 closed 2 of 2 overdue polls; 17 stored 80 overalls; 17b gave 4 of 4 groups `America/Sao_Paulo`; 18 dropped 1 groupless Player (`loose_players` 1 to 0); 20 dropped `auth_user.player_id` with no account left without a Person; 20b applied `scope_heads` and `probe_indexes`.
 
-## Open before release (from the local rehearsal, 2026-12-12)
+## Open before release
 
-The whole chain, production through release 18, was rehearsed on a local PGlite copy of production's shape (`scripts/rehearse.ps1`; results and steps in `docs/design/notes/w25-release-rehearsal.md`). Releases 1 to 17 ran clean. Four questions stay open:
+Nothing is open from the local rehearsal: its four questions are settled.
 
-1. **Release 18 stops on someone with an account and no group.** P2 (release 9) makes their Person but leaves their old groupless Player row, and `20261212_person_player_settled` refuses it ("player ... has no group"), writing nothing. The seed has such a person on purpose (a newcomer on their first day); production very likely has some. **Decided by the owner on 2026-12-12: drop it** (release 18 below), accepting that a rollback to 17 leaves such a person unable to answer a call or show a card until the roll forward. **Production today:** 0 such accounts (2 accounts, both with a live membership).
-2. **Release 12 leaves sessions without a duration, as it should (settled).** `20261211_session_duration` rewrites only sessions holding one of the old times (`endsAt`, `startedAt`, `endedAt`). Production's 7 sessions hold none of them and no `durationMinutes`: the upgrade skips all 7 and they keep a start with no duration, which every reader accepts ("duration unsaid"; a poll's deadline counts from the start). The plan's "every session with a duration" was wrong and now reads "no `old_times`". The rehearsal data already has this case: 23 of its 24 sessions are like production's.
-3. **Production's store engine** (decision 3 below): answered, **`typed`** (2026-12-12). The SQL checks in this plan, written for the typed tables, apply as they are. A store seeded or imported locally starts on `rows`; the rehearsal moved it to `typed` first, as production is.
-4. **The C25.14 zone learn half must go live before its write half.** The write half (`claude/w25-group-zone-write`, shape 11 / 11, row upgrade `20261211_group_time_zone`) refuses itself after release 17 as built in the rehearsal (writes 11 over reads 10): "writes 11 is above the reads 10 of the release it replaces". Rolled back to that release 17 the store is not writable (stored 11, reads 10). The learn half (`182bbea8` on `staging`, reads 11) must be live first. Taken from `staging` today it rides with release 16; the rehearsal carried it inside release 17 (11 / 10) and every check passed (below, "Not yet placed").
+1. **Release 18 drops a Person's groupless Player.** Decided by the owner on 2026-12-12 (release 18 below). Production has no such account today (2 accounts, both with a live membership).
+2. **Release 12 leaves sessions without a duration, as it should.** `20261211_session_duration` rewrites only sessions holding an old time. Production's 7 sessions hold none and keep a start with no duration, which every reader accepts.
+3. **Production's store engine** is `typed` (2026-12-12). The SQL checks here apply as written.
+4. **The zone learn half goes live before its write half.** It does, by the cuts: release 16 (`59f29c84`) reads 11, so 17b writes 11 over 11. The rehearsal ran it in that order.
+
+What is open is for the owner, in "For the owner to decide": how long the observation interval is, and the gap that staging's order leaves between 17 and 17b and their fixes in 20b.
 
 ## Where things stand
 
@@ -48,51 +69,83 @@ The whole chain, production through release 18, was rehearsed on a local PGlite 
 - **Production's counts** (read-only, 2026-12-12, on the owner's word):
   - engine `typed`, stored shape 1, rows current; 13 migrations applied, no row upgrade recorded; no `people` table (production is before P2, release 9);
   - 2 accounts, both with `player_id` and a live membership, so no account without a group;
-  - 3 groups, none with `timeZone` (the C25.14 write half fills all 3);
+  - 3 groups, none with `timeZone` (17b fills all 3);
   - 85 players, none carrying `groupId`; 87 memberships; 0 removed memberships;
-  - polls: 0 open, 0 to close (C25.15 A's `20261211_polls_closed` will close none);
-  - 7 sessions: none with `endsAt`, `startedAt`, `endedAt` or `durationMinutes` (release 12's upgrade changes none, open question 2).
-- **Local `main`** (`b05445ef`) holds 104 commits that never shipped: waves 20 to 24. The owner decided on 2026-12-10 that they go out as two releases: everything except the "part twos", then the part twos. Release one cannot be built cleanly: reverting the four part-two merges on today's local `main` conflicts in nine files (`public-view.ts`, `group.ts`, `account.ts`, `store.ts`, `upgrades.ts`, a money and trust test and two docs), so it would be new hand-written code that never ran. This plan therefore ships local `main` as **six releases cut at its own merge commits**, in the order they were merged. Every cut is a commit that already exists, each part two lands after its part one, and no code is reverted. This replaces the two-release decision, for the owner to confirm.
-- **`staging`** (`5da21de2` today) holds local `main` plus wave 25, the Person and Player work up to P3a, C25.15 A and the C25.14 learn half ("What staging carries today" above).
-- **Held branches** wait for releases before them: `claude/w25-poll-close-write` (C25.15 B), `claude/w25-stored-overall-write` (the stored overall, write half), `claude/w25-group-zone-write` (the C25.14 write half) and `claude/w25-person-p3b-2` (Person and Player P3b). P3c is built on `claude/w25-person-p3c` and P3d on `claude/w25-person-p3d`, on top of it; they join the queue after P3b. P3e (one migration) is built once P3d is live.
+  - polls: 0 open, 0 to close (release 16's `20261211_polls_closed` will close none);
+  - 7 sessions: none with `endsAt`, `startedAt`, `endedAt` or `durationMinutes` (release 12's upgrade changes none).
+- **Local `main`** (`b05445ef`) holds 104 commits that never shipped: waves 20 to 24. They go out as releases 1 to 6, cut at local `main`'s own merge commits in the order they were merged. The owner's earlier plan of two releases would need the four part-two merges reverted, which conflicts in nine files and would ship hand-written code that never ran. Here every cut already exists, each part two lands after its part one, and nothing is reverted. This replaces the two-release decision, for the owner to confirm.
+- **`staging`** (`9d0dbd16`) holds local `main`, wave 25 and everything listed above up to release 20b.
+- **P3e** (release 21) is on `claude/w25-person-p3e`. It joins `staging` after 20b and ships after release 20's observation interval.
 
 ## The releases, in order
 
-"Shape" is `rowShape` (reads / writes) in `apps/api/src/store.ts`. The release refuses itself when its writes are above the reads of the release it replaces. "Wait" is how long the release should be live and healthy before the next one goes.
+"Shape" is `rowShape` (reads / writes) in `apps/api/src/store.ts`. A release refuses itself when its writes are above the reads of the release it replaces. "Next" is when the next release may go (decision 1): "same day" once this one is healthy, or "interval": the observation interval (proposed 7 days, the life of a `pre-release` branch) and a snapshot before the next release, which drops data.
 
-| # | Release | Built from | Shape | SQL migrations | Row upgrades | Export and Neon branch | Wait before next |
+| # | Release | Built from | Shape | SQL migrations | Row upgrades | Export and Neon branch | Next |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Waves 20 and 21: scoped reads, the feed, billing part two | `b0a71de2` | 5 / 4 | none | `20261209_billing_unset` | Yes, both | 24 h |
-| 2 | Seed photos out, time-ordered ids, the strict release pipeline | `d63095cf` | 5 / 4 | none | none | Export | 1 h, healthy |
-| 3 | Simulated identity checks refused (C23.6), alone | `27a13bd3` | 5 / 4 | none | `20261210_identity_unverified` | Yes, both | 24 h |
-| 4 | Mock out of builds, Sentry code, hired keeper, C20.10 read half | `34a8ac39` | 6 / 4 | none | none | Export | 24 h |
-| 5 | Wave 23 and the part twos of C20.10 and C21.17, C21.19 read half | `f2281164` | 6 / 6 | none | none | Export | 48 h |
-| 6 | C21.19 part two, the career, wave 24 | `b05445ef` (local `main`) | 6 / 6 | `payment_claims` (the first ever) | none | Yes, both | 24 h |
-| 7 | Person and Player P1: the migration | `45a8638c` | 6 / 6 | `person_player`, `validate_person_player_check`, `person_player_indexes` (concurrent) | none | Yes, both | 1 h, healthy |
-| 8 | P1: the readers, with `e1f21579` (`linkedAt`) | `e1f21579` | 7 / 6 | none | none | Export | 24 h |
-| 9 | Person and Player P2 | `382c0252` | 7 / 7 | none | `20261211_person_player` | Yes, both | 72 h |
-| 10 | Person and Player P3a | `45d29759` | 7 / 7 | none | `20261211_person_player_second` | Yes, both | 24 h |
-| 11 | C25.4 read half (sessions learn a duration) | To build: release 10 plus `e730bfdc` cherry-picked | 8 / 7 | none | none | Export | 24 h |
-| 12 | The rest of C25.4 (a start and a duration) | `01380c09` | 8 / 8 | none | `20261211_session_duration` | Yes, both | 24 h |
-| 13 | Positions by drag; read rules; named queries | `fc2db3a3` | 8 / 8 | none | none | Export | 24 h |
-| 14 | Stored overall, read half | `b57d5e0e` | 9 / 8 | none | none | Export | 24 h |
-| 15 | Stage B core: reading by subject | `58389ef4` | 9 / 8 | `subjects`, `subject_indexes` (concurrent) | none | Yes, both | 24 h |
-| 16 | The rest of `staging`, with C25.15 A and the C25.14 learn half | `staging` at the time | 11 / 8 | `subject_heads_by_version` | `20261211_polls_closed` | Yes, both | 24 h |
-| 17 | Stored overall, write half (held) | `claude/w25-stored-overall-write`, merged with `staging` | 11 / 10 | none | `20261211_stored_overall` | Yes, both | 72 h |
-| 18 | Person and Player P3b (held) | `claude/w25-person-p3b-2`, merged on top of the C25.14 write half | 11 / 11 | `person_id_backfill` | `20261212_person_player_settled` | Yes, both | 7 days |
-| 19 | P3c: stop writing what only the old shape read | `claude/w25-person-p3c`, merged on top of release 18 | 12 / 11 | `20261212084546_auth_user_player_index` (drops an index) | none | Yes, both | 7 days |
-| 20 | P3d: the Player forgets `account`; `auth_user.player_id` goes | `claude/w25-person-p3d`, merged on top of release 19 | 12 / 12 | `20261212092203_auth_user_player_id` (drops a column) | none (the fold's entries refuse a store of the old shape) | Yes, both | 7 days |
-| 21 | P3e: the membership tables go | to build: one migration, on top of release 20 | 12 / 12 | drops `memberships`, `removed_memberships` | none | Yes, both | - |
+| 1 | Waves 20 and 21: scoped reads, the feed, billing part two | `b0a71de2` | 5 / 4 | none | `20261209_billing_unset` | Yes, both | same day |
+| 2 | Seed photos out, time-ordered ids, the strict release pipeline | `d63095cf` | 5 / 4 | none | none | Export | same day |
+| 3 | Simulated identity checks refused (C23.6), alone | `27a13bd3` | 5 / 4 | none | `20261210_identity_unverified` | Yes, both | same day |
+| 4 | Mock out of builds, Sentry code, hired keeper, C20.10 read half | `34a8ac39` | 6 / 4 | none | none | Export | same day |
+| 5 | Wave 23 and the part twos of C20.10 and C21.17, C21.19 read half | `f2281164` | 6 / 6 | none | none | Export | same day |
+| 6 | C21.19 part two, the career, wave 24 | `b05445ef` (local `main`) | 6 / 6 | `payment_claims` (the first ever) | none | Yes, both | same day |
+| 7 | Person and Player P1: the migration | `45a8638c` | 6 / 6 | `person_player`, `validate_person_player_check`, `person_player_indexes` (concurrent) | none | Yes, both | same day |
+| 8 | P1: the readers, with `e1f21579` (`linkedAt`) | `e1f21579` | 7 / 6 | none | none | Export | same day |
+| 9 | Person and Player P2 | `382c0252` | 7 / 7 | none | `20261211_person_player` | Yes, both | same day |
+| 10 | Person and Player P3a | `45d29759` | 7 / 7 | none | `20261211_person_player_second` | Yes, both | same day |
+| 11 | C25.4 read half (sessions learn a duration) | To build: release 10 plus `e730bfdc` cherry-picked | 8 / 7 | none | none | Export | same day |
+| 12 | The rest of C25.4 (a start and a duration) | `01380c09` | 8 / 8 | none | `20261211_session_duration` | Yes, both | same day |
+| 13 | Positions by drag; read rules; named queries | `fc2db3a3` | 8 / 8 | none | none | Export | same day |
+| 14 | Stored overall, read half | `b57d5e0e` | 9 / 8 | none | none | Export | same day |
+| 15 | Stage B core: reading by subject | `58389ef4` | 9 / 8 | `subjects`, `subject_indexes` (concurrent) | none | Yes, both | same day |
+| 16 | Up to the write chain: C25.15 A, the C25.14 learn half, C25.16 | `59f29c84` | 11 / 8 | `subject_heads_by_version` | `20261211_polls_closed` | Yes, both | same day |
+| 16b | C25.15 B: a poll stores its deadline | `0ddeb215` | 11 / 10 | none | none | Export | same day |
+| 17 | Stored overall, write half | `2717f5e3` | 11 / 10 | none | `20261211_stored_overall` | Yes, both | same day |
+| 17b | C25.14 write half: a group sets its time zone | `d5d1af41` | 11 / 11 | none | `20261211_group_time_zone` | Yes, both | interval |
+| 18 | Person and Player P3b | `74747581` | 11 / 11 | `person_id_backfill` | `20261212_person_player_settled` | Yes, both | interval |
+| 19 | P3c: stop writing what only the old shape read | `dedc8211` | 12 / 11 | `20261212084546_auth_user_player_index` (drops an index) | none | Yes, both | interval |
+| 20 | P3d: the Player forgets `account`; `auth_user.player_id` goes | `11d70aa5` | 12 / 12 | `20261212092203_auth_user_player_id` (drops a column) | none (the fold's entries refuse a store of the old shape) | Yes, both | same day |
+| 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
+| 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b | 12 / 12 | drops `memberships`, `removed_memberships` | none | Yes, both | - |
 
-Twenty releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day, so the quota is not the limit; the waits are. A release that fails and is pushed again costs another two.
+Twenty-four releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
 
 Release order is forced by three things:
 
-1. **The row-shape guard.** A release may write only what the release it replaces reads. So every "learn" release (reads rises) goes live before its "write" release (writes rises). These are production before 1, 1 before 5 (C21.17), 4 before 5 (C20.10), 8 before 9, 11 before 12, and 14 before 17. C21.19 has no shape number, but its part two (release 6) also waits for its read half (release 5).
-2. **Migrations before readers.** The Person and Player migration ships alone (7) before the code that reads the new columns (8).
-3. **Rollback targets.** A release that removes something (P3a, P3b, P3c, P3d, P3e) only goes once the release before it can no longer be rolled back to.
+1. **The row-shape guard.** A release may write only what the release it replaces reads. So every "learn" release (reads rises) goes live before its "write" release (writes rises):
+   - production before 1; 1 before 5 (C21.17); 4 before 5 (C20.10);
+   - 8 before 9; 11 before 12; 14 before 17; 16 before 16b and 17b (reads 11); 19 before 20 (reads 12).
 
-## The dress rehearsal on a copy of production (before release 1)
+   C21.19 has no shape number, but its part two (release 6) also waits for its read half (release 5).
+2. **Migrations before readers.** The Person and Player migration ships alone (7) before the code that reads the new columns (8).
+3. **Drops after an interval (decision 1).** A release that drops data (18, 19, 20, 21) goes only after the release before it has been live for the observation interval with no finding, and after a snapshot taken just before it. Everything else goes the same day.
+
+## Release day (decision 1)
+
+The owner decided on 2026-12-12 how the releases go out:
+
+1. **A dress rehearsal first, on a copy of production** (the next section). It needs the owner's word: the owner makes the Neon branch. It runs the same cuts as this plan. If it fails, there is no release day until the cause is fixed and a new copy passes.
+2. **Release day: releases 1 to 17b, in order, the same day.** Each goes once the one before is healthy:
+   - the workflow run is green;
+   - `health --expect current` passes on its commit;
+   - the baseline SQL and the release's own "after" queries match;
+   - the owner has opened the screens its section names.
+
+   The exports and Neon branches of the table are taken as each release says. A release that fails stops the day there: roll back to the release before (it reads everything after it, by the shape guard) and fix forward on another day.
+3. **Release 18, after an interval.** It drops the groupless Player P2 left beside an account. It goes once 17b has been live for the observation interval with no finding. Just before it, a snapshot: an export, and the `pre-release/<commit>` branch the workflow makes for its migration and upgrade.
+4. **Release 19 the same way, then release 20.** 19 drops an index, 20 a column. Each waits for the interval after the one before, with a snapshot just before.
+5. **Release 20b the same day as 20**, once 20 is healthy: it drops nothing. Its two migrations add a table and indexes.
+6. **Release 21 (P3e)** after 20b's interval, with a snapshot: its migration drops the two membership tables, and only a restore brings them back.
+
+**What the same day gives up.** The earlier plan's waits kept a learn release live for a day or more, so that open tabs reloaded onto it before its write release went. On one day that margin is gone: a tab opened before a learn release may stay open through its write release. The pairs are:
+- releases 5 and 6, `withheld`;
+- releases 8 and 9, the Person;
+- releases 11 and 12, a duration;
+- releases 14 and 17, the stored overall.
+
+Whether such a tab fails was never tested. The decision accepts the risk, and a reload clears it. Rolling back on release day goes one release at a time, web app first, since each release is live for minutes, not days.
+
+## The dress rehearsal on a copy of production (before release day)
 
 Decision 1 (2026-12-12): before release day, the whole chain runs on a real copy of production.
 It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup.md`, item 9.
@@ -115,8 +168,9 @@ It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setu
 
   Production moves as people use it. On the day, read the counts again with the report's
   `production` query and update that file and this section in one commit.
-- **Before it runs:** the step table in `scripts/rehearse.ps1` must name the commits this plan
-  will ship. Today it names the 2026-12-12 rehearsal's commits.
+- **Before it runs:** the step table in `scripts/rehearse.ps1` names the commits this plan
+  ships: `staging`'s cuts through release 18 (2026-12-12). The rows for 19 to 21 come with the
+  P3e branch.
 - **What stays different from release day.**
   - It runs the API's development build on the machine, against the branch's direct endpoint
     only.
@@ -152,7 +206,7 @@ A push runs the workflow file of the commit pushed. Release 1 still carries the 
 
 ### Before
 
-1. **The owner's word** for this release, after reading its section below.
+1. **The owner's word**, after reading the release's section below: once for release day (releases 1 to 17b), then for each release after it.
 2. **Build the release commit, if the table says "to build".** Then run `pnpm check` on it and `SHAPE_BASE=<the commit production runs> pnpm db:check` from `apps/api`. For a release that is an existing commit, check out that commit and run the same two commands. Most cuts were never checked on their own (one merge on local `main` says so); a cut that fails becomes a built release: a branch from it with the fix, checked again.
 3. **Production is healthy.** From `apps/api`, with the production variables of `docs/operations.md`, run `node scripts/backend.mjs health --expect current`.
 4. **Read-only checks.** These are the baseline queries below plus the release's own. The owner runs them, or gives the word for them to be run, on the production database in Neon's SQL editor. They only read.
@@ -224,7 +278,7 @@ A rollback never touches the database.
   - `store_meta.shape` is 4;
   - the owner opens the invite page, Descobrir, a stepped flow on a phone, and a member's billing.
 - **Roll back:** to `73e808bf`, which reads shape 4.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 2: the seed photos out, time-ordered ids, the strict pipeline
 
@@ -243,7 +297,7 @@ A rollback never touches the database.
   The rollback steps it would take on a false page-check failure have never run either.
 - **Verify after:** health; the owner creates an invite and opens it.
 - **Roll back:** to release 1.
-- **Wait:** an hour of health.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 3: simulated identity checks refused (C23.6), alone
 
@@ -261,7 +315,7 @@ A rollback never touches the database.
   - `backend.mjs simulated` on the live store lists no identity;
   - each Pix that should not count is reversed by an organizer (`reverse-pix`, as `docs/operations.md` says), never edited.
 - **Roll back:** to release 2. The reset flags are not set back by a rollback; restore them from `pre-release/<commit>` only if they were wrong to reset.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 4: the mock out of builds, Sentry, the hired keeper, C20.10 read half
 
@@ -274,7 +328,7 @@ A rollback never touches the database.
 - **Read-only checks:** the baseline.
 - **Verify after:** health; Sentry receives the release; the owner opens a pelada as its keeper.
 - **Roll back:** to release 3.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 5: wave 23, the part twos of C20.10 and C21.17, C21.19 read half
 
@@ -297,7 +351,7 @@ A rollback never touches the database.
   - `store_meta.shape` is 6;
   - the owner removes and restores a test member, makes one upload, and opens the teams board and an open call.
 - **Roll back:** to release 4, which reads shape 6.
-- **Wait:** 48 hours. C21.19's part two (release 6) must only ship once this release is the oldest anyone could roll back to, and every open tab has reloaded onto it.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 6: C21.19 part two, the career, wave 24 (all of local `main`)
 
@@ -321,7 +375,7 @@ A rollback never touches the database.
   - `payment_claims` exists;
   - the owner opens a public championship page signed out, the legal pages and the caixa, and a member says they paid.
 - **Roll back:** to release 5. The new table stays unread.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 7: Person and Player P1, the migration
 
@@ -346,7 +400,7 @@ A rollback never touches the database.
   - `people` exists and is empty;
   - health is `current`.
 - **Roll back:** nothing in the code changed. If an index was left invalid, `pnpm db:status` names it; drop it (`DROP INDEX CONCURRENTLY IF EXISTS <name>`) and release again.
-- **Wait:** an hour of health, then release 8. It may go the same day.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 8: P1's readers, with the Player's `linkedAt`
 
@@ -360,7 +414,7 @@ A rollback never touches the database.
   - `shape` is still 6, since nothing writes the new shape yet;
   - the owner opens the players list, a player, the teams board, a pelada overview and the add-player sheet.
 - **Roll back:** to release 7.
-- **Wait:** 24 hours. P2's rollback target must be this release, live everywhere.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 9: Person and Player P2, the contract writes
 
@@ -395,7 +449,7 @@ A rollback never touches the database.
   - the shared organizer has a Player in Idish Fut;
   - the owner signs in, opens both groups, their own profile and the caixa, and edits a member's billing.
 - **Roll back:** the web app, then the API, to release 8. P1 reads the new shape, so it stays writable. Anything it writes in the old shape is folded by P3a's second fold. A wrong upgrade means restoring from `pre-release/<commit>`.
-- **Wait:** 72 hours. P3a only goes once nobody would roll back to P1.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 10: Person and Player P3a, the web lets go
 
@@ -415,7 +469,7 @@ A rollback never touches the database.
   - the network tab shows no `/memberships` request;
   - the owner opens a game day, the players list and the member editor.
 - **Roll back:** to release 9.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 11: sessions learn a duration (C25.4, read half)
 
@@ -424,7 +478,7 @@ A rollback never touches the database.
 - **Read-only checks:** the baseline.
 - **Verify after:** health, and the owner opens a pelada.
 - **Roll back:** to release 10.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 12: a pelada is a start and a duration (the rest of C25.4)
 
@@ -448,7 +502,7 @@ A rollback never touches the database.
   - `shape` is 8;
   - the owner opens a past pelada and a coming one, and the venue agenda.
 - **Roll back:** to release 11, which reads shape 8.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 13: positions by drag, the read rules and named queries
 
@@ -464,7 +518,7 @@ A rollback never touches the database.
   - someone signed out opens the landing page and a public page;
   - an organizer opens the caixa.
 - **Roll back:** to release 12.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 14: the stored overall, read half
 
@@ -473,7 +527,7 @@ A rollback never touches the database.
 - **Read-only checks:** the baseline.
 - **Verify after:** health; the players table and a player's card look as before.
 - **Roll back:** to release 13.
-- **Wait:** 24 hours. It must be live before release 17.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
 ### Release 15: stage B core, reading by subject
 
@@ -494,33 +548,52 @@ A rollback never touches the database.
   - `SELECT subjects_floor, subjects_seq FROM store_meta WHERE id = 1;` returns values;
   - the owner opens the group and a pelada.
 - **Roll back:** the web app, then the API, to release 14. The new tables stay unread. An invalid index is dropped and the release is run again.
-- **Wait:** 24 hours.
+- **Next:** the next release, the same day, once this one is healthy (decision 1).
 
-### Release 16: the rest of `staging`
+### Release 16: everything up to the write chain
 
-- **What it carries, today:**
+- **What it carries:**
   - C24.3 (the invite page shows who is going);
   - C22.5 part one (served history pages and their filters, poll backoff);
   - C24.21 (a player hired through a call reads that day; a feed leak fixed);
   - C22.3 batches 1 and 2 (`groupForm`, `myGroups` and `groupMoney` by subject, ETags);
   - C22.4 part one (the signals port, off: `SIGNALS` is unset, so production publishes nothing);
-  - C24.22 (pelada and championship pages act as the viewer's Player in the page's group).
-  - C24.23 (every page outside the sidebar's group reads as the viewer there; championship media for members) and C22.5's history pages read as the reader.
-
-  Anything merged into `staging` after today rides here. Before this release, the coordinator lists what came in and checks it for a migration, a row upgrade or a shape change. Any of those gets its own release.
-- **Built from:** `staging` at the time.
-- **Migration:** `20261211230000_subject_heads_by_version`. It came in after this plan was written; the rehearsal ran it cleanly.
-- **Read-only checks:** the baseline.
+  - C24.22 (pelada and championship pages act as the viewer's Player in the page's group);
+  - C24.23 (every page outside the sidebar's group reads as the viewer there; championship media for members) and C22.5's history pages read as the reader;
+  - C25.15 A: day polls close by themselves 48 hours after their day ends, organizers may close them earlier (`closePoll`), votes past the deadline are refused, and a request closes the overdue polls of its reader's own groups, at most once a minute per reader (`apps/api/src/polls.ts`). It reads a stored `closesAt` (shape 10) but writes none;
+  - the C25.14 learn half: groups read a time zone (reads 11);
+  - C25.16 (pages across groups on each group's clock) and the caixa view fix.
+- **Built from:** `59f29c84`.
+- **Migration:** `20261211230000_subject_heads_by_version`.
+- **Row upgrade:** `20261211_polls_closed`. Every open poll of a finished day closes at release, with the votes it holds (the owner, 2026-12-11). A day still inside its 48 hours at release loses the rest of its vote. It comes after release 12, whose upgrade gives every day its duration.
+- **Read-only checks before:**
+  ```sql
+  SELECT count(*) FILTER (WHERE p.body->>'status' = 'open') AS open,
+         count(*) FILTER (WHERE p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS to_close
+    FROM polls p JOIN sessions s ON s.key = p.session_id WHERE NOT p.gone;
+  ```
 - **Verify after:**
   - the migration is listed and no index is invalid;
-  - the owner opens an invite page, Você, Descobrir, the caixa and a pelada.
-- **Roll back:** to release 15.
-- **Wait:** 24 hours.
+  - `to_close` is 0, and `open` counts only polls of days not finished;
+  - `shape` is at most 8;
+  - the owner opens an invite page, Você, Descobrir, the caixa, a pelada and the resenha of the last pelada ("Votação encerrada").
+- **Roll back:** to release 15. Closed polls stay closed: release 15 reads them as it always did, and nothing reopens a poll.
+- **Next:** release 16b, the same day, once this one is healthy (decision 1).
 
-### Release 17: the stored overall, write half (held branch)
+### Release 16b: a poll stores its deadline (C25.15 B)
 
-- **What it carries:** each player's overall is stored as its own number (C25.3, 2.3), and writes rise to 9.
-- **Built from:** `claude/w25-stored-overall-write` (`c5fd8077` today), merged with `staging` only after release 14 is live, then re-checked.
+- **What it carries:** `finishSession` stores the poll's `closesAt`: 48 hours after the later of the day's end and the finish, so a day finished days late still gets its 48 hours of votes. Writes rise to 10. A deadline once stored does not move with the day's times.
+- **Built from:** `0ddeb215`.
+- **Migrations:** none. **Row upgrade:** none. Polls opened before it have no `closesAt` and keep the deadline derived from their day.
+- **Read-only checks:** the baseline.
+- **Verify after:** a pelada finished after this release has a poll whose `closesAt` is 48 hours after its finish or its end, whichever is later; `shape` is 10 after that write.
+- **Roll back:** to release 16, which reads `closesAt`.
+- **Next:** release 17, the same day, once this one is healthy (decision 1).
+
+### Release 17: the stored overall, write half
+
+- **What it carries:** each player's overall is stored as its own number (C25.3, 2.3). That is shape 9, inside the writes of 10 that release 16b already has. It also carries the wave 26 review documents.
+- **Built from:** `2717f5e3`.
 - **Row upgrade:** `20261211_stored_overall`. It stores each player's computed overall at their position, so nothing visibly changes.
 - **Read-only checks before:**
   ```sql
@@ -531,12 +604,29 @@ A rollback never touches the database.
   ```
 - **Verify after:**
   - `with_overall` equals `with_attributes`;
-  - `shape` is 9, or 10 when C25.15 B went before it (as in the rehearsal);
+  - `shape` is 10;
   - the owner compares a few players' overalls with a screenshot taken before.
-- **Roll back:** to release 16, which reads shape 9.
-- **Wait:** 72 hours.
+- **Roll back:** to release 16b, which reads shape 11.
+- **Next:** release 17b, the same day, once this one is healthy (decision 1).
 
-### Release 18: Person and Player P3b, the API lets go (held branch)
+### Release 17b: a group sets its time zone (C25.14 write half)
+
+- **What it carries:** an organizer sets the group's time zone (`setGroupTimeZone`, in the group's settings); writes rise to 11.
+- **Built from:** `d5d1af41`.
+- **Migrations:** none. **Row upgrade:** `20261211_group_time_zone`: every group without a zone gets `America/Sao_Paulo`, the zone it was already read in, so nothing visibly changes.
+- **Read-only checks before:**
+  ```sql
+  SELECT count(*) AS groups, count(*) FILTER (WHERE body ? 'timeZone') AS with_time_zone FROM groups WHERE NOT gone;
+  ```
+- **Verify after:**
+  - `with_time_zone` equals `groups`;
+  - `shape` is 11;
+  - the owner opens the caixa and a pelada and sees the same days and times as before.
+- **Until 20b:** a zone changed here moves the group's scheduled days by the change of offset. A 09:00 day reads 08:00 after a move to Manaus. Its fix, decision 12, ships in 20b ("For the owner to decide").
+- **Roll back:** to release 17, which reads 11 and stays writable.
+- **Next:** the observation interval, then release 18 with a snapshot just before (decision 1).
+
+### Release 18: Person and Player P3b, the API lets go
 
 - **What it carries:**
   - a migration fills `auth_user.person_id` from `player_id` where it is empty;
@@ -548,10 +638,10 @@ A rollback never touches the database.
 
   The rehearsal's finding 1 (`w25-release-rehearsal.md`) is why the drop exists. Rehearsed from `after-r17` (`w25-p3b-settle-C24.16.md`): the count read 1 / 1 / 0 / 0 before and 0 after, the upgrade wrote 1 row, `health` current. **Rolled back to 17**, someone dropped signs in and edits their contact and availability, but cannot answer a call and has no card: as anyone who signed up on 17 itself, whose sign-up also writes a Person only. Rolling forward restores it. Rehearsed again on 17 with the zone write half (`89872cf9`), with the same counts and the same rollback.
 
-  **Decided by the owner on 2026-12-12:** drop the groupless Player, and accept that rollback limit: after a rollback of release 18 such a person signs in and saves their contact, but answering a call is refused and their card is missing until release 18 is back. Still open: the read-only count of such people in production (the `loose_players` check above), on the owner's word.
+  **Decided by the owner on 2026-12-12:** drop the groupless Player, and accept that rollback limit: after a rollback of release 18 such a person signs in and saves their contact, but answering a call is refused and their card is missing until release 18 is back. Production's counts (2026-12-12) leave none: both accounts have a live membership. The `loose_players` check below reads it again on the day.
 
   The branch's hand-over is `w25-person-p3b-C24.16.md`, and its PGlite proof ran in release order.
-- **Built from:** `claude/w25-person-p3b-2` (`8f2338ea` today), merged with `staging` again and the proof run again. If `staging` gained a migration, its backfill folder is renamed and re-parented after it.
+- **Built from:** `74747581`. It also carries the dress rehearsal's tool (`scripts/rehearse.ps1 -Copy`), which never runs in production.
 - **Migration:** `20261211235000_person_id_backfill` (renamed so it follows release 16's migration).
 - **Row upgrade:** `20261212_person_player_settled`.
 - **Read-only checks before** (all expected 0):
@@ -630,15 +720,15 @@ SELECT count(*)::int AS loose_players,
   - the owner signs in and out, edits a member and removes and restores one;
   - Sentry shows no 404 on `/memberships`.
 - **Roll back:** to release 17. P3a reads either column and still answers the old paths.
-- **Wait:** 7 days, the life of its `pre-release` branch. P3c goes only when nobody would roll back to P3a.
+- **Next:** the observation interval, then release 19 with a snapshot just before (decision 1).
 
-### Release 19: P3c, stop writing the old shape (built on a branch)
+### Release 19: P3c, stop writing the old shape
 
 - **What it carries:**
   - who has an account, and whether they verified who they are, is read from the Person alone (`accountFactsOf`): the entry policy, the network card, the trust profile, search, joining, the claim link, the web's profile and guest badge. A Player's own `account` becomes optional (row shape 12, `reads`) and is read nowhere; it is still written, because release 18 reads it;
   - `auth_user.player_id` is no longer written (sign-up, claim, rebind, the export and the import) and no longer declared to the running build, so nothing it sends names the column release 20 drops;
   - its unique index `auth_user_player` goes (migration `20261212084546_auth_user_player_index`): an account that gave its Person up keeps a stale value, which must not refuse release 18 when it writes the column again after a rollback. One account per Person stays (`auth_user_person`).
-- **Built from:** `claude/w25-person-p3c`, cut from `claude/w25-person-p3b-2`; merged into `staging` after release 18's branch, and released only once release 18 is no longer a rollback target.
+- **Built from:** `dedc8211`.
 - **Before (decision 1, 2026-12-12):** release 18 live for its observation interval with no finding, and a snapshot of production taken just before (the `pre-release` branch and the export).
 - **Migration:** `20261212084546_auth_user_player_index` (no transaction: `DROP INDEX CONCURRENTLY IF EXISTS`, written to run again). Proved on a throwaway PGlite: applied, then a second run applied nothing; an account keeping a stale `player_id` no longer refuses another account taking that value, and a second account for one Person is still refused.
 - **Row upgrade:** none.
@@ -657,9 +747,9 @@ SELECT count(*)::int AS loose_players,
   ```
 - **Verify after:** the baseline; someone signs up, signs in and out; a claim link is made and used; the export runs; `SELECT indexname FROM pg_indexes WHERE indexname = 'auth_user_player'` is empty.
 - **Roll back:** to release 18. It reads `person_id` alone and a Player's `account`, which P3c still writes; the index is gone, so its writes of `player_id` are never refused.
-- **Wait:** 7 days and the observation interval. Release 20 goes only when nobody would roll back to 18.
+- **Next:** the observation interval, then release 20 with a snapshot just before (decision 1).
 
-### Release 20: P3d, the Player forgets `account` (built on a branch)
+### Release 20: P3d, the Player forgets `account`
 
 - **What it carries:**
   - the Player stops writing and knowing `account` (row shape 12, `writes`): who someone is, verified or not, is their Person's alone, served or stored. A card that withholds who someone is says so by its `withheld` age band (`isGuest`);
@@ -667,7 +757,7 @@ SELECT count(*)::int AS loose_players,
   - the fold goes (`planFold`, `planSettle`). Its row upgrades keep their names, as every shipped entry does, and now only check: on a store of the new shape they change nothing; one that still holds a Player of the shape before P3b is refused, writing nothing (bring it forward through release 19 first);
   - the seed is written in the new shape (`seed-people.ts`): a Player of each group and a Person for each account, never a membership row. Proved equal, row for row and in order, to what the fold made of the old seed (two dates, and the suite's fixture both ways), `account` aside;
   - `auth_user.player_id` is dropped. Release 19, which this replaces, already declares `auth_user` without it.
-- **Built from:** `claude/w25-person-p3d`, on top of `claude/w25-person-p3c`; merged into `staging` after it, and released only once release 19 is no longer a rollback target.
+- **Built from:** `11d70aa5`.
 - **Before (decision 1, 2026-12-12):** release 19 live for its observation interval with no finding, and a snapshot of production taken just before (the `pre-release` branch and the export).
 - **Migration:** `20261212092203_auth_user_player_id` (`ALTER TABLE auth_user DROP COLUMN player_id`, a catalog change, Squawk's `ban-drop-column` waived in the file with its reason). Proved on a throwaway PGlite carrying release 19's migrations and two accounts (one with a stale `player_id`): applied, a second run applied nothing, the column is gone, both accounts keep their `person_id`, and a second account for one Person is still refused (`auth_user_person`).
 - **Row upgrade:** none new. The fold's entries refuse a Player without its group or standing (proved on the seed: nothing changes; with one such Player added, each refuses).
@@ -683,75 +773,54 @@ SELECT count(*)::int AS loose_players,
   ```
 - **Verify after:** the baseline; sign up, sign in and out, a claim link made and used, the export; `scripts/rehearse/report.mjs` `p3dAfter` reads `player_id_column` 0 and `account_without_person` 0. A Player keeps an `account` key until it is written again (`players_still_with_account` only falls).
 - **Roll back:** to release 19, which reads none of what went: it never names `player_id`, reads no Player's `account` and treats it as optional. Past it, restore.
-- **Wait:** 7 days and the observation interval. Release 21 goes only when nobody would roll back to 19.
+- **Next:** release 20b, the same day, once this one is healthy. Release 21 waits for the observation interval after 20b.
 
-### Release 21: P3e, the membership tables go (to build)
+### Release 20b: the rest of `staging`
+
+- **What it carries:**
+  - decision 9b: a player has an overall from their first rating (the typical one, stored), so no screen shows a derived overall in place of a stored one;
+  - C25.14 decisions 10 to 12: a career's period cuts each day on its own calendar; a championship is on its own clock everywhere; a group's new zone keeps each scheduled day at the time it was set for;
+  - D2 pieces 4 and 5 (the subject store and the durable outbox beside the old layer) and TanStack DB pinned at rc.1.8;
+  - C22.8 part 2, steps 1 to 4: the scope declarations and the guard observing, the probes answered from memory, and `scope_heads`, kept by every typed write in the statement that already writes the subjects' heads (nothing reads it yet); the heavy readers ask named facts;
+  - the light branch check (`pnpm check:branch`) and the route-tree guard in CI.
+- **Built from:** `9d0dbd16`.
+- **Shape:** unchanged, 12 / 12.
+- **Migrations:**
+  - `20261212110847_scope_heads`: one table and two `store_meta` columns with constant defaults, in a transaction. The build writes them, so it ships with them, the migration first, as release 15 did.
+  - `20261212110853_probe_indexes`: seven indexes built `CONCURRENTLY`, no transaction, written to run again. They follow the scoped runner's probes (decision 17, measured at ten and a hundred times today's data: `docs/design/notes/w25-handlers-move.md` section 8).
+- **Row upgrade:** none.
+- **Read-only checks before:**
+  ```sql
+  SELECT to_regclass('public.scope_heads');   -- NULL
+  ```
+  Also the sizes of `sessions`, `competitions`, `players`, `attendances` and `bookings` from the baseline, since the concurrent builds follow them.
+- **Verify after:**
+  - both migrations are listed and no index is invalid;
+  - after the first write, `SELECT scopes_seq = seq FROM store_meta WHERE id = 1` is true, and `scope_heads` has a row for the group written;
+  - no `scope.outside` line in the logs other than those already listed in the note;
+  - the owner rates a new player, opens a championship's page and the career of a player.
+- **Roll back:** the web app, then the API, to release 20. The table, the columns and the indexes stay, unread.
+- **Next:** the observation interval, then release 21 with a snapshot just before (decision 1).
+
+### Release 21: P3e, the membership tables go
 
 - **What it carries:** one migration dropping `memberships` and `removed_memberships`, and their declarations for Drizzle Kit (`retiredMemberships`, `removedTable`). Nothing else.
 - **Why not with release 20:** release 19 still loads both tables (every stored resource, and the archive), so dropping them with release 20 would break release 19 between the migration and the deploy, and on a rollback to it (design section 10d).
-- **Before (decision 1):** release 20 live for its observation interval, a snapshot just before; the third read-only check of release 20 still 0.
+- **Built from:** `claude/w25-person-p3e`, merged into `staging` after 20b.
+- **Before (decision 1):** release 20b live for the observation interval, a snapshot just before; the third read-only check of release 20 still 0.
 - **Way back:** restore. A drop cannot be rolled back.
-
-## Not yet placed: for the owner to place
-
-### C25.15 A: day polls close by themselves, and learn a stored deadline
-
-- **What it carries:**
-  - polls close 48 hours after their day ends, or at their stored `closesAt` once B writes one;
-  - organizers may close them earlier (`closePoll`);
-  - votes past the deadline are refused;
-  - a request closes the overdue polls of its reader's own groups, at most once a minute per reader (`apps/api/src/polls.ts`).
-- **Built from:** `claude/w25-poll-close`, merged with `staging` at the time.
-- **Shape:** 10 / 8. It reads `closesAt` (shape 10) but writes none.
-- **Migrations:** none.
-- **Row upgrade:** `20261211_polls_closed`. Every open poll of a finished day closes at release, with the votes it holds (the owner, 2026-12-11). A day still inside its 48 hours at release loses the rest of its vote.
-- **Order:** after release 12, whose row upgrade gives every day its duration. Before it, a day with only the old end time would get a deadline counted from its start, 48 hours early. It can ride with release 16 or follow it.
-- **Read-only checks before:**
-  ```sql
-  SELECT count(*) FILTER (WHERE p.body->>'status' = 'open') AS open,
-         count(*) FILTER (WHERE p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS to_close
-    FROM polls p JOIN sessions s ON s.key = p.session_id WHERE NOT p.gone;
-  ```
-- **Verify after:**
-  - `to_close` is 0, and `open` counts only polls of days not finished;
-  - `shape` reads 10;
-  - the owner opens the resenha of the last pelada and sees "Votação encerrada", with its best of the day counted in the group's numbers.
-- **Roll back:** to the release before. Closed polls stay closed: the release before reads them as it always did, and nothing reopens a poll.
-- **Wait:** 24 hours.
-
-### C25.15 B: a poll stores its deadline (held branch, only after A is live)
-
-- **What it carries:** `finishSession` stores the poll's `closesAt`: 48 hours after the later of the day's end and the finish, so a day finished days late still gets its 48 hours of votes. Writes rise to 10. A deadline once stored does not move with the day's times.
-- **Built from:** `claude/w25-poll-close-write`, merged with `staging` only after A is live, then re-checked. It is not merged into `staging` before then.
-- **Migrations:** none. **Row upgrade:** none. Polls opened before it have no `closesAt` and keep the deadline derived from their day.
-- **Read-only checks before:** `shape` on the live API reads 10.
-- **Verify after:**
-  - `shape` is 10 / 10;
-  - a pelada finished after this release has a poll whose `closesAt` is 48 hours after its finish or its end, whichever is later.
-- **Roll back:** to A, which reads `closesAt`.
-- **Wait:** 24 hours.
-
-### C25.14: a group sets its time zone, write half (held branch)
-
-- **What it carries:** an organizer sets the group's time zone (`setGroupTimeZone`); writes rise to 11.
-- **Built from:** `claude/w25-group-zone-write` (`1b6971bf` today), merged after the write halves of shapes 9 and 10 (release 17 and C25.15 B), then re-checked.
-- **Order:** after a release that reads shape 11. The learn half (`182bbea8`) is on `staging`, so it rides with release 16 (11 / 8); release 17 merged with `staging` is then 11 / 10. Before P3b (release 18), whose branch must then be merged on top of it.
-- **Migrations:** none. **Row upgrade:** `20261211_group_time_zone`: every group without a zone gets `America/Sao_Paulo`, the zone it was already read in, so nothing visibly changes.
-- **Read-only checks before:**
-  ```sql
-  SELECT count(*) AS groups, count(*) FILTER (WHERE body ? 'timeZone') AS with_time_zone FROM groups WHERE NOT gone;
-  ```
-- **Verify after:**
-  - `with_time_zone` equals `groups`;
-  - `shape` is 11 / 11;
-  - the owner opens the caixa and a pelada and sees the same days and times as before.
-- **Roll back:** to the release before, which reads 11 and stays writable.
-- **Rehearsed** (2026-12-12): release 17 with the learn half (`9c2c5808`, shape 11 / 10, over B) then this release (`89872cf9`): 4 of 4 groups filled, health current, rollback writable.
-- **Wait:** 24 hours.
 
 ## For the owner to decide
 
 1. **Six releases instead of two for local `main`.** The two-release plan needs the four part twos reverted, which conflicts in nine files. Cutting at the existing merges needs no new code, keeps C23.6 alone as the roadmap first said, and puts each part two after its part one. Releases 1 and 2, and 4 and 5, could be joined if fewer pushes matter more.
-2. **The waits above are proposals.** 48 h, 24 h, 72 h and 7 days are chosen so each "learn" release, and each release before a removal, has served every open tab and is a safe place to roll back to.
-3. **Production's store engine** (`rows` or `typed`) decides which form of the SQL checks applies. Answered 2026-12-12: `typed`.
-4. **`staging` keeps moving.** Releases 12 to 14 are re-checked against it when their turn comes, and anything new with a migration, a row upgrade or a shape change gets its own row in this table.
+2. **The observation interval.** Proposed: 7 days, the life of a `pre-release` branch, so the snapshot the workflow makes is still there for as long as a finding could send production back.
+3. **Staging's order puts fixes behind the drops.** Releases 17 and 17b ship on release day. Their follow-ups are in 20b, which waits behind the intervals of 18, 19 and 20 (three weeks at 7 days):
+   - decision 9b: until 20b, a player first rated in "Geral fica" mode gets the overall computed from that first rating stored, so the order of the first moves decides it, not the typical overall;
+   - decision 12: until 20b, an organizer who changes the group's time zone (17b's setting) moves its scheduled days by the change of offset;
+   - decision 11: until 20b, a championship's pages show its group's clock.
+
+   Production's 3 groups are all on São Paulo's clock, and nobody needs to change it. The choices:
+   - accept the gap;
+   - hold 17b's setting until 20b;
+   - ship those commits earlier as a built release. That is code which never ran in that order, so it needs its own check and rehearsal.
+4. **`staging` keeps moving.** Anything merged after `9d0dbd16` with a migration, a row upgrade or a shape change gets its own row here, after 20b; the rest rides with 20b only if the owner moves its cut.

@@ -27,6 +27,7 @@
     "@repo/domain": "workspace:*",
     "@repo/i18n": "workspace:*",
     "@repo/mocks": "workspace:*",
+    "@repo/rules": "workspace:*",
     "@sentry/core": "11.24.0",
     "better-auth": "1.7.29",
     "drizzle-orm": "1.0.0-rc.6",

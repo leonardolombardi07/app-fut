@@ -54,7 +54,7 @@ To do, decided by the owner on 2026-12-09:
 - [x] **Unfinished areas are hidden in production behind configuration** (C23.7, on local `main`, not released): the notification switches, identity verification, venue bookings.
 - [x] **C20.7 does two things, not one**: the API sends only the rows of the reader's groups (`READ_SCOPE=on`), and it cuts from each row what the reader may not see, starting with a person's contact (by its audience) and a minor's birth date and contact. With one group only the second changes anything today. Decided 2026-12-10: `READ_SCOPE` is never turned on and leaves the code; four read rules, deny by default, answer every request from stage D2 on (C24.6). Done on staging (C24.6).
 - [ ] **An uptime check** (C23.8; Sentry is in the code on local `main`, off until the DSNs are set; the uptime check is an hourly workflow, on local `main`, never run) from outside on `/api/health` and one page, and Sentry (architecture.md section 14).
-- [ ] **The rules leave `@repo/mocks`** (C22.8): the command-to-permission map is in `@repo/domain` beside the contract (`commandPermissions`, done 2026-12-11; `allow` fails loudly on an action its entry does not name); still to do: the handlers to `apps/api`. After C20.10 (one writer at a time on the contract).
+- [ ] **The rules leave `@repo/mocks`** (C22.8): the command-to-permission map is in `@repo/domain` beside the contract (`commandPermissions`, done 2026-12-11; `allow` fails loudly on an action its entry does not name); part 2 (`docs/design/notes/w25-handlers-move.md`, section 8), on held branches 2026-12-12: what each command reads (`commandScopes`), the scope guard in the new `@repo/rules` (observing), the wide helpers behind probes, `scope_heads` and the probes' indexes (migrations, not released), the three heavy readers asking named facts; still to do: the scoped runner, the shadow week, the switch, and the handlers' move (step 8, by rename, in a quiet hour). After C20.10 (one writer at a time on the contract).
 - [x] **Tests come back for money and trust commands only** (C23.9, on local `main`, not released): `pnpm test:money-trust`, run by `pnpm check`, CI and the release; everything else stays as it was (`AGENTS.md`, "Tests: money and trust only").
 - [x] **A command refuses an id that is already taken** (C23.12, on local `main`, not released; should go soon): every command that stores a row under a sent id refuses a taken one with `conflict`. Left: `joinByInvite` does not check the sent session belongs to the invite's group.
 - [ ] **Age is ignored for now** (C24.2, replaces C23.10, decided 2026-12-10): any age may use the app; a player seen on a public page still cannot be contacted or invited from it.
@@ -105,7 +105,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Decided by the owner on 2026-12-11
 
-- **One stored overall** (C25.3, 2.3): one number per player, the same at every position; its slider moves no group, and groups or details move it only in "Geral acompanha" (architecture.md, "One scale"). Two releases, as every row field: the first learns `Attributes.overall` (`rowShape.reads` 9), the next writes it (`writes` 9) and runs the row upgrade `20261211_stored_overall`, which stores each player's computed overall at their position. Until that second release the editor works as before the decision.
+- **One stored overall** (C25.3, 2.3): one number per player, the same at every position; its slider moves no group, and groups or details move it only in "Geral acompanha" (architecture.md, "One scale"). Two releases, as every row field: the first learns `Attributes.overall` (`rowShape.reads` 9), the next writes it (`writes` 9) and runs the row upgrade `20261211_stored_overall`, which stores each player's computed overall at their position. Until that second release the editor works as before the decision. **9b** (the owner, 2026-12-12): a player has an overall from their first rating; the editor stores the typical player's at that first group or detail, so no screen shows the groups' sum in its place. A player never rated stays unknown.
 - Set by the owner: the export's GitHub variables and secrets (C23.5) and the two Sentry DSNs in Vercel (C23.8); both wait on the release.
 
 ### For the owner to confirm
@@ -113,6 +113,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - (Decided 2026-12-10) The six losses under "Scoped reads" no longer wait on a switch: the four read rules replace it (C24.6).
 - (Decided 2026-12-10) The invite link will require an account once the Google client is published; until then it stays as it is (C21.15). C21.16 is cancelled.
 - A minor gets an empty Descobrir feed (the backend coordinator's choice; before, the same feed as an adult without answering).
+- Link previews (C26.6, [design/link-previews.md](design/link-previews.md), section 9): whether an invite's preview may name the pelada (it needs part of `invite` read signed out, against the decision above), a public page for a game of a published championship (its score on the scoreboard card), a public venue page, and `VITE_SITE_URL`, now the one host that is indexed, changed in the same release as any new domain.
 - The "?" sweep left three definitions about money in sight (`ledger.cash.hint`, `ledger.scope.balancesHint`, `venue.rates.hint`), and three sections have a section "?" beside older per-row ones.
 - Every stepped flow hides the bottom nav on phones, not only the full-screen ones.
 - The rating scale: `neutralScore` is 74 (it changes the Nota of unrated players in live groups), the band edges, the name "Regua", last write wins with a warning.
@@ -178,6 +179,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Not exercised
 
+- Link previews on a real chat app (C26.6): every tag and picture was read from the server's HTML on this machine, but no real unfurl was seen. The steps, and how to refresh WhatsApp, are in [design/link-previews.md](design/link-previews.md), section 8; Vercel's previews are behind sign-in, so the proof is on the production address.
 - At a real pelada: the rotation proposals and the one-handed board.
 - Days whose teams change: the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once, who leaves and who comes in with a team waiting.
 - Match deciders: extra time, golden goal, entering a decider afterwards, the settings, a pelada's shoot-out, `/placar`, brackets.
@@ -185,6 +187,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Tooling
 
+- [x] **A light check per branch and the route-tree guard in CI** (decision 18 of 2026-12-12, on its branch): `pnpm check:branch` runs the full check's steps for the changed packages and their dependents only, and the full one when a root file changed; the full `pnpm check` on `staging` stays the gate. CI fails a pull request or a `staging` push whose `routeTree.gen.ts` is stale (`ci.yml`, `route-tree.yml`). Neither workflow has run yet.
 - The shadcn CLI has not been run; primitives follow its structure by hand.
 - The seed is created relative to the first load: once its Thursday kick-off passes, the home has no next game (schedule one, or reset the data in `/dev`).
 

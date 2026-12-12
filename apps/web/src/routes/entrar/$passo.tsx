@@ -24,7 +24,7 @@ export const Route = createFileRoute('/entrar/$passo')({
     if (prototypeEnabled) throw redirect({ to: '/app' })
     if (!['confirmar', 'perfil', 'vincular'].includes(params.passo)) throw notFound()
   },
-  head: ({ params }) => pageHead({ title: titleOf(params.passo), hidden: true }),
+  head: ({ params }) => pageHead({ title: titleOf(params.passo), hidden: true, card: 'plain' }),
   headers: noFraming,
   ssr: false,
   component: Step,

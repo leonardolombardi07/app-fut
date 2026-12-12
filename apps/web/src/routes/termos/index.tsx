@@ -13,6 +13,7 @@ export const Route = createFileRoute('/termos/')({
       title: 'meta.terms.title',
       description: 'meta.terms.description',
       path: '/termos',
+      card: 'plain',
     }),
   component: Terms,
 })

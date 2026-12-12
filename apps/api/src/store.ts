@@ -25,6 +25,7 @@ import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
 import { currentRequest, describeError, elapsed, note, noteLockWait, writeLine } from './context'
 import { forgetMigrationState } from './migrations'
+import { scopeWatch } from './scope-watch'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 import { type Upgrade } from './upgrades'
 import type * as TypedStoreModule from './typed-store'
@@ -704,6 +705,7 @@ async function rowsWrite(
         files: filesIn(tx),
         simulatedChecks: simulatedChecks(),
         open: openAreas(),
+        scopeGuard: scopeWatch,
       })
       const response = await work(backend, db, publish)
       if (response.status !== 204) return response

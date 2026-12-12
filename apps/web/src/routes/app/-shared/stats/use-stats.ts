@@ -1,4 +1,5 @@
 import {
+  groupTimeZone,
   type Competition,
   type GroupId,
   type GroupStats,
@@ -8,15 +9,16 @@ import {
   type Session,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useAskGroupStats, useGroupStats, useNow, useSessions } from '@/lib/data'
-import { useClockZone, wallClockIn } from '@/lib/local-time'
+import { useAskGroupStats, useGroup, useGroupStats, useNow, useSessions } from '@/lib/data'
+import { wallClockIn } from '@/lib/local-time'
 import { daysOf, type Period } from './period'
 import { weekdays, type Choice, type Sources, type Weekday } from './scope'
 
 /*
  * A group's statistics as the server counts them from its finished days
- * (`groupStats`). The period is on the group's clock (`useClockZone`), so
- * "this year" ends at the group's midnight, wherever the device is.
+ * (`groupStats`). The period is on the group's calendar (`groupTimeZone`), so
+ * "this year" ends at the group's midnight, wherever the device is and
+ * whichever page asks (a championship's page is on the championship's clock).
  */
 
 export type StatsView = {
@@ -91,7 +93,7 @@ function isWeekday(day: number): day is Weekday {
  */
 export function useAskStats(groupId: GroupId, period: Period, sources: Sources): void {
   /* The same question as `useStats`, zone included, or the two share no answer. */
-  const zone = useClockZone()
+  const zone = groupTimeZone(useGroup(groupId))
   const today = wallClockIn(useNow(), zone).day
   const ask = useMemo(
     () => askOf(groupId, period, sources, 'full', undefined, new Date(`${today}T12:00:00`), zone),
@@ -125,7 +127,7 @@ export function useStats(
   playerId?: PlayerId,
 ): StatsView {
   /* The day, not the instant: the question stays the same all day. */
-  const zone = useClockZone()
+  const zone = groupTimeZone(useGroup(groupId))
   const today = wallClockIn(useNow(), zone).day
   const ask = useMemo(
     () => askOf(groupId, period, sources, detail, playerId, new Date(`${today}T12:00:00`), zone),

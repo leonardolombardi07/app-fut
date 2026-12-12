@@ -316,3 +316,26 @@ matches. That is harmless (a copy with nothing to apply) and left as it was.
   Ctrl+C.
 - The step table still names this rehearsal's commits. It must be refreshed to release day's
   commits before the run.
+
+## At staging's cuts (2026-12-12, after the write chain)
+
+Once the chain was on `staging` (`9d0dbd16`), steps 16 to 18 were moved to `staging`'s own merges (`e5a92931`): `r16` `59f29c84`, `B` `0ddeb215`, `r17` `2717f5e3`, `r17z` `d5d1af41`, `r18` `74747581`. The whole chain ran from `prod` on a fresh folder. Three rows were added for this run only and not committed, since the P3e branch brings its own rows for 19 to 21:
+
+```powershell
+  @{ Id = 'r19'; Commit = 'dedc8211'; Checks = @('accountsNew') },
+  @{ Id = 'r20'; Commit = '11d70aa5'; Checks = @('p3dAfter') },
+  @{ Id = 'r21'; Commit = '9d0dbd16'; Checks = @('p3dAfter') }
+```
+
+Here `r21` is release 20b of `docs/release-plan.md` (the rest of `staging`), not P3e.
+
+The run took 8 minutes and every check passed (no `FAIL`), with these readings:
+
+- **r16:** polls 2 open, 2 to close, then 0 and 0. The rollback to r15 serves, `ahead` (the migration `subject_heads_by_version` is unknown to r15).
+- **B:** 13 polls, none with `closesAt`, as expected: none was finished during the run.
+- **r17:** 80 overalls stored, of the 83 attribute rows; this matches the earlier run.
+- **r17z:** 4 of 4 groups on `America/Sao_Paulo`.
+- **r18:** `loose_players` 1 to 0, `player_without_person` 1 to 0.
+- **r19:** 1 account with its Person.
+- **r20:** `player_id_column` 1 to 0, `account_without_person` 0.
+- **r21:** `scope_heads` and `probe_indexes` applied, on a copy first. Health is `current` (reads 12, writes 12, stored 11), with 25 migrations and 9 upgrades.

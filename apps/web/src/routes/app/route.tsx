@@ -22,12 +22,20 @@ import { UploadsIndicator } from './-route/uploads-indicator'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
+import { appCard } from '@/lib/link-preview/cards'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { cookieValue, returnCookieText, returnPath, viewerCookie } from '@repo/domain/wire'
 
-/* Signed-in area, rendered in the browser only: its data and the viewer's cookie are read there. */
+/*
+ * Signed-in area, rendered in the browser only: its data and the viewer's cookie are read there.
+ * So the server answers every address under it with this head alone, and a
+ * link pasted in a chat gets the card of the kind of screen it leads to (a
+ * scoreboard, a caixa), told from the address: nothing of the screen itself.
+ * In the browser each screen's own head then names it in the tab.
+ */
 export const Route = createFileRoute('/app')({
-  head: () => pageHead({ hidden: true }),
+  head: ({ matches }) =>
+    pageHead({ hidden: true, card: appCard(matches.at(-1)?.pathname ?? '/app') }),
   ssr: false,
   /* Only the page can tell (the cookie), and only these two small files are needed for it in the first script. */
   beforeLoad: () => {
@@ -115,7 +123,7 @@ function Shell() {
           {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
           <PageGroup value={pageGroup}>
             {/* So do the clock its times are shown on and the days they fall on. */}
-            <PageClock groupId={params.groupId ?? behind}>
+            <PageClock groupId={params.groupId ?? behind} competitionId={params.competitionId}>
               <PeekHost groupId={groupId} full={immersive}>
                 {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
                 <div

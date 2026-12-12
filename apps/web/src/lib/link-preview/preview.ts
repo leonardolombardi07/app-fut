@@ -6,54 +6,51 @@ import {
   type QueryResult,
   type Session,
 } from '@repo/domain'
-import { siteHref, type SharedPreview } from '@/lib/head'
+import { defaultLocale } from '@repo/i18n'
+import { siteHref, type SharedPreview, type StructuredData } from '@/lib/head'
 import { messageText as text } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
 import { askQuery } from '@/lib/api-link/ask'
-import { type ShareCard } from './share-image'
+import { cardNames, type CardName } from './cards'
+import { drawing } from './cards.gen'
+import { type Picture } from './share-image'
 
 /*
- * What a link preview says, made on the web app's server for the page's
- * head: a chat app fetches the HTML and runs no script. The data comes from
- * the API's named queries, asked as the visitor (`ask.ts`): a championship's
- * preview from what its public page shows anyway (`championship`), a
- * pelada's from `sessionAt`, which says its name and nothing else, and only
- * to a member of its group its id. Server code only, imported on demand.
+ * What a link preview says when the page's own data may be said, made on the
+ * web app's server for the page's head: a chat app fetches the HTML and runs
+ * no script (docs/design/link-previews.md). The data comes from the API's
+ * named queries (`ask.ts`): a championship's preview from what its public
+ * page shows anyway (`championship`), a pelada's from `sessionAt`, which says
+ * its name and nothing else, and only to a member of its group its id. Server
+ * code only, imported on demand.
+ *
+ * The page's words are asked as the visitor, since the page is theirs. A
+ * picture is asked as no one: it is kept and handed to everyone alike, so it
+ * holds only what a signed-out stranger is told.
  *
  * When the API cannot be reached the page fails (`ApiUnreachable`) rather
  * than hang; when it answers without a result (not found, limited, down for
- * a migration) the page keeps the generic preview.
+ * a migration) the page keeps its card.
  */
 
 /** The text and picture of one page's preview, ready to place in the head. */
 export type Preview = SharedPreview
 
-/** A championship's address as the server answers it: its page, or the address it has now. */
+/**
+ * A championship's address as the server answers it: its page, the address
+ * it has now, or no championship a stranger may see (kept out of search).
+ */
 export type CompetitionPage =
-  { kind: 'shown'; preview: Preview } | { kind: 'moved'; address: string }
+  { kind: 'shown'; preview: Preview } | { kind: 'moved'; address: string } | { kind: 'missing' }
 
 /** A pelada's address as the API answers it for the visitor (`sessionAt`). */
 export type SessionLanding =
   | { kind: 'member'; sessionId: Session['id'] }
   | { kind: 'moved'; address: string }
-  | { kind: 'visitor'; title: string | undefined }
+  /** `preview`: its name and picture, only from its own chosen address. */
+  | { kind: 'visitor'; preview: Preview | undefined }
 
 type Championship = QueryResult<'championship'>
-
-/** Bumped when the picture's layout changes, so every championship gets a new image address. */
-const layoutVersion = 1
-
-/**
- * Drawn and kept per instance, by address (`{id}/{version}.png`): an address
- * names one version for ever, so a kept picture is right for it. Whether the
- * championship is still shown is the API's to say, and a kept picture is
- * served without asking only for a minute after the API last said so: a
- * crawler fetching it again and again then costs one query a minute, and a
- * championship taken down stops being drawn within that minute.
- */
-const drawn = new Map<string, { png: Promise<Uint8Array>; confirmedAt: number }>()
-const keepDrawn = 64
-const trustDrawnFor = 60_000
 
 /** A championship's dates in words, on its own clock, as its pages show them. */
 function datesText(championship: Championship): string {
@@ -61,63 +58,156 @@ function datesText(championship: Championship): string {
   const startsAt = LocalDateTime.parse(championship.startsAt)
   const endsAt = LocalDateTime.parse(championship.endsAt)
   const whole = wholeDays({ startsAt, endsAt })
-  const format = new Intl.DateTimeFormat('pt-BR', {
+  const format = new Intl.DateTimeFormat(defaultLocale, {
     timeZone,
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     ...(whole ? {} : { hour: '2-digit', minute: '2-digit' }),
   })
-  const range = format.formatRange(localInstant(startsAt, timeZone), localInstant(endsAt, timeZone))
-  /* Thin and narrow spaces are not in the scoreboard type. */
-  return range.replace(/[\u2009\u202f]/g, ' ')
+  return format.formatRange(localInstant(startsAt, timeZone), localInstant(endsAt, timeZone))
 }
 
-function cardOf(championship: Championship): ShareCard {
+/** Text for the scoreboard type, which has no thin or narrow space and no en dash. */
+function inScoreboardType(said: string): string {
+  return said.replace(/[\u2009\u202f]/g, ' ').replace(/\u2013/g, '-')
+}
+
+/** Its page's name, and that it is over once it is. */
+function standing(championship: Championship): string {
+  const kind = text('meta.competition.overview.title')
+  return championship.status === 'finished'
+    ? `${kind}${dot}${text('meta.share.competition.finished')}`
+    : kind
+}
+
+function competitionPicture(championship: Championship): Picture {
+  const { champion } = championship
   return {
-    name: championship.name,
-    dates: datesText(championship),
-    place: championship.venueName ?? undefined,
+    register: 'celebration',
+    kicker: standing(championship),
+    headline: championship.name,
+    badge:
+      champion === null
+        ? undefined
+        : { label: text('meta.share.competition.champion'), value: champion.name },
+    detail: inScoreboardType(datesText(championship)),
+    line: championship.venueName ?? undefined,
+    signed: true,
   }
 }
 
-/** The picture's version: changes with anything drawn on it. */
-function versionOf(card: ShareCard): string {
+function sessionPicture(title: string): Picture {
+  return {
+    register: 'calm',
+    kicker: text('meta.public.session.title'),
+    headline: title,
+    line: text('meta.public.session.description'),
+    signed: true,
+  }
+}
+
+/** What a picture says, for who cannot see it. */
+function altOf(picture: Picture): string {
+  return [
+    picture.kicker,
+    picture.headline,
+    picture.badge === undefined ? undefined : `${picture.badge.label}: ${picture.badge.value}`,
+    picture.detail,
+    picture.line,
+  ]
+    .filter((part) => part !== undefined)
+    .join(dot)
+}
+
+/**
+ * The picture's version: changes with anything drawn on it, and with how it
+ * is drawn (`drawing`, a hash of the templates' output that `pnpm check`
+ * keeps current), so a picture whose drawing changed gets a new address.
+ */
+function versionOf(picture: Picture): string {
   return createHash('sha256')
-    .update(JSON.stringify([layoutVersion, card]))
+    .update(JSON.stringify([drawing, picture]))
     .digest('base64url')
     .slice(0, 12)
 }
 
+/** `c`: a championship, by its id. `p`: a pelada, by its chosen address. */
+type PictureKind = 'c' | 'p'
+
+function picturePath(kind: PictureKind, key: string, picture: Picture): string {
+  return `/og/${kind}/${encodeURIComponent(key)}/${versionOf(picture)}.png`
+}
+
+function imageOf(kind: PictureKind, key: string, picture: Picture): NonNullable<Preview['image']> {
+  return { url: siteHref(picturePath(kind, key, picture)), alt: altOf(picture) }
+}
+
+/** The most teams named to a search engine: a table's worth. */
+const teamsNamed = 32
+
+/**
+ * A published championship as schema.org data, from what its page shows:
+ * its name, dates, place and teams. No person is named.
+ */
+function competitionData(championship: Championship, preview: Preview): StructuredData {
+  const { timeZone } = championship
+  const startsAt = LocalDateTime.parse(championship.startsAt)
+  const endsAt = LocalDateTime.parse(championship.endsAt)
+  const whole = wholeDays({ startsAt, endsAt })
+  function dateOf(value: LocalDateTime): string {
+    return whole ? value.slice(0, 10) : new Date(localInstant(value, timeZone)).toISOString()
+  }
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SportsEvent',
+    name: championship.name,
+    description: preview.description,
+    url: siteHref(preview.path),
+    ...(preview.image === undefined ? {} : { image: [preview.image.url] }),
+    sport: 'https://www.wikidata.org/wiki/Q2736',
+    startDate: dateOf(startsAt),
+    endDate: dateOf(endsAt),
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    ...(championship.venueName === null
+      ? {}
+      : { location: { '@type': 'Place', name: championship.venueName } }),
+    competitor: championship.teams
+      .slice(0, teamsNamed)
+      .map((team) => ({ '@type': 'SportsTeam', name: team.name })),
+  }
+}
+
 /**
  * A championship's page from what it shows anyway, or the address it has now
- * when `address` is one it had. `undefined`: the generic preview.
+ * when `address` is one it had. `undefined`: the page keeps its card.
  */
 export async function competitionPage(address: string): Promise<CompetitionPage | undefined> {
   const asked = await askQuery('championship', { competition: address })
-  if (asked.kind !== 'answered') return undefined
+  if (asked.kind !== 'answered') return asked.status === 404 ? { kind: 'missing' } : undefined
   const championship = asked.result
   if (championship.formerAddress) {
     return { kind: 'moved', address: championship.address ?? championship.competitionId }
   }
-  const card = cardOf(championship)
-  const name = text('app.name')
+  const picture = competitionPicture(championship)
+  const { champion } = championship
   const preview: Preview = {
-    title: `${championship.name}${dot}${name}`,
-    description: [card.dates, card.place, text('meta.share.competition.description')]
+    title: championship.name,
+    description: [
+      champion === null
+        ? undefined
+        : `${text('meta.share.competition.champion')}: ${champion.name}`,
+      datesText(championship),
+      picture.line,
+      text('meta.share.competition.description'),
+    ]
       .filter((part) => part !== undefined)
       .join(dot),
     path: `/c/${championship.address ?? championship.competitionId}`,
-    image: {
-      url: siteHref(
-        `/og/c/${encodeURIComponent(championship.competitionId)}/${versionOf(card)}.png`,
-      ),
-      width: 1200,
-      height: 630,
-      alt: championship.name,
-    },
+    image: imageOf('c', championship.competitionId, picture),
   }
-  return { kind: 'shown', preview }
+  return { kind: 'shown', preview: { ...preview, data: [competitionData(championship, preview)] } }
 }
 
 /**
@@ -127,64 +217,182 @@ export async function competitionPage(address: string): Promise<CompetitionPage 
  */
 export async function sessionLanding(address: string): Promise<SessionLanding> {
   const asked = await askQuery('sessionAt', { address })
-  if (asked.kind !== 'answered') return { kind: 'visitor', title: undefined }
+  if (asked.kind !== 'answered') return { kind: 'visitor', preview: undefined }
   const landing = asked.result
-  if (landing.kind === 'visitor') return { kind: 'visitor', title: landing.title ?? undefined }
   if (landing.kind === 'member') return { kind: 'member', sessionId: landing.sessionId }
-  return landing
+  if (landing.kind === 'moved') return landing
+  if (landing.title === null) return { kind: 'visitor', preview: undefined }
+  return {
+    kind: 'visitor',
+    preview: {
+      title: landing.title,
+      description: text('meta.public.session.description'),
+      path: `/p/${address}`,
+      image: imageOf('p', address, sessionPicture(landing.title)),
+    },
+  }
 }
 
-function pictureResponse(bytes: Uint8Array): Response {
+/*
+ * Kept per instance, by subject (`{kind}/{key}`): its current picture, or
+ * that a stranger is shown nothing of it. Whether its subject is still shown
+ * is the API's to say, and what is kept is trusted only for a minute after
+ * the API last said so: a crawler fetching a picture again and again, at its
+ * own address, an older one or one made up, then costs one query a minute,
+ * and a championship taken down stops being drawn within that minute.
+ */
+type Kept = { file: string; png: Promise<Uint8Array>; confirmedAt: number }
+const drawn = new Map<string, Kept>()
+const keepDrawn = 64
+const hidden = new Map<string, number>()
+const keepHidden = 1024
+const trustFor = 60_000
+
+/** A picture's address ends in its version: twelve characters of base64url. */
+const fileShape = /^[\w-]{12}\.png$/
+
+/**
+ * How long the CDN in front of the server may hand a picture out without
+ * asking: the longest a picture outlives what it shows being taken down.
+ */
+const cdnKeepsFor = 3600
+/** An older version's address, and an address with nothing behind it. */
+const briefly = 300
+const goneFor = 60
+
+/** What a picture's address shows now, as a stranger is told. */
+type Found = { kind: 'shown'; picture: Picture } | { kind: 'gone' } | { kind: 'down' }
+
+function keep<Value>(map: Map<string, Value>, key: string, value: Value, most: number): void {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > most) map.delete(map.keys().next().value ?? key)
+}
+
+function pictureResponse(bytes: Uint8Array, current: boolean): Response {
+  /*
+   * The address names one version, so the picture never changes under it:
+   * whoever holds it keeps it. An older version's address is answered with
+   * the current picture (some chat apps follow no redirect for a picture),
+   * briefly, since the page already names the new address.
+   */
+  const keptFor = current ? cdnKeepsFor : briefly
   return new Response(Buffer.from(bytes), {
     status: 200,
     headers: {
       'content-type': 'image/png',
       'content-length': String(bytes.byteLength),
-      /* The address names one version, so the picture never changes under it. */
-      'cache-control': 'public, max-age=31536000, immutable',
+      'cache-control': current
+        ? 'public, max-age=31536000, immutable'
+        : `public, max-age=${String(briefly)}`,
+      'cdn-cache-control': `public, max-age=${String(keptFor)}`,
     },
   })
 }
 
-/** `/og/c/{id}/{version}.png`: the picture, or where its current version is. */
-export async function shareImageResponse(id: string, file: string): Promise<Response> {
-  const key = `${id}/${file}`
-  const kept = drawn.get(key)
-  if (kept !== undefined && Date.now() - kept.confirmedAt < trustDrawnFor) {
-    return pictureResponse(await kept.png)
+/** Nothing a stranger may see, here: said for a minute, by the CDN too. */
+function goneResponse(): Response {
+  const keptFor = `public, max-age=${String(goneFor)}`
+  return new Response(null, {
+    status: 404,
+    headers: { 'cache-control': keptFor, 'cdn-cache-control': keptFor },
+  })
+}
+
+/** The API is down, or the picture could not be drawn: the reader shows the text alone. */
+function unavailableResponse(): Response {
+  return new Response(null, { status: 503, headers: { 'cache-control': 'no-store' } })
+}
+
+async function pictureAt(
+  kind: PictureKind,
+  key: string,
+  file: string,
+  find: () => Promise<Found>,
+): Promise<Response> {
+  /* No address of ours looks otherwise: answered without asking the API. */
+  if (!fileShape.test(file)) return goneResponse()
+  const subject = `${kind}/${key}`
+  const now = Date.now()
+  const hiddenAt = hidden.get(subject)
+  if (hiddenAt !== undefined && now - hiddenAt < trustFor) return goneResponse()
+  let entry = drawn.get(subject)
+  if (entry === undefined || now - entry.confirmedAt >= trustFor) {
+    const found = await find()
+    if (found.kind === 'down') return unavailableResponse()
+    if (found.kind === 'gone') {
+      drawn.delete(subject)
+      keep(hidden, subject, now, keepHidden)
+      return goneResponse()
+    }
+    hidden.delete(subject)
+    const currentFile = `${versionOf(found.picture)}.png`
+    if (entry?.file === currentFile) {
+      entry.confirmedAt = now
+    } else {
+      const { renderPicture } = await import('./share-image')
+      entry = { file: currentFile, png: renderPicture(found.picture), confirmedAt: now }
+      keep(drawn, subject, entry, keepDrawn)
+    }
   }
-  const asked = await askQuery('championship', { competition: id })
-  /* By id only: the picture's address never changes with the championship's. */
-  if (asked.kind !== 'answered' || asked.result.competitionId !== id) {
-    const gone = asked.kind === 'answered' || asked.status === 404
-    if (gone) drawn.delete(key)
-    return new Response(null, {
-      status: gone ? 404 : 503,
-      headers: { 'cache-control': gone ? 'public, max-age=60' : 'no-store' },
-    })
+  try {
+    return pictureResponse(await entry.png, file === entry.file)
+  } catch {
+    /* Not kept: the next request draws it again. Satori names what it could not draw in the log. */
+    if (drawn.get(subject) === entry) drawn.delete(subject)
+    return unavailableResponse()
   }
-  const found = cardOf(asked.result)
-  const version = versionOf(found)
-  if (file !== `${version}.png`) {
-    /* An older version: the championship was renamed or moved. Send the current one. */
-    return new Response(null, {
-      status: 302,
-      headers: {
-        location: `/og/c/${encodeURIComponent(id)}/${version}.png`,
-        'cache-control': 'public, max-age=300',
-      },
-    })
+}
+/** `/og/c/{id}/{version}.png`: a published championship's picture. */
+export function competitionPictureResponse(id: string, file: string): Promise<Response> {
+  return pictureAt('c', id, file, async () => {
+    const asked = await askQuery('championship', { competition: id }, 'anyone')
+    if (asked.kind !== 'answered') return { kind: asked.status === 404 ? 'gone' : 'down' }
+    /* By id only: the picture's address never changes with the championship's. */
+    if (asked.result.competitionId !== id) return { kind: 'gone' }
+    return { kind: 'shown', picture: competitionPicture(asked.result) }
+  })
+}
+
+/** `/og/p/{address}/{version}.png`: a pelada's name, from the address its organizers chose. */
+export function sessionPictureResponse(address: string, file: string): Promise<Response> {
+  return pictureAt('p', address, file, async () => {
+    const asked = await askQuery('sessionAt', { address }, 'anyone')
+    if (asked.kind !== 'answered') return { kind: asked.status === 404 ? 'gone' : 'down' }
+    const landing = asked.result
+    if (landing.kind !== 'visitor' || landing.title === null) return { kind: 'gone' }
+    return { kind: 'shown', picture: sessionPicture(landing.title) }
+  })
+}
+
+/*
+ * The share cards are files (`public/og/{card}-{hash}.png`), served before
+ * any route. When a card is drawn again its file gets a new name and the old
+ * one is gone, but a page a chat app keeps may still name it, and Facebook,
+ * LinkedIn or Discord fetch it again later: that address reaches this route,
+ * which answers with the card as it is now, drawn once per instance. No
+ * redirect, which some readers do not follow for a picture.
+ */
+const oldCard = /^([a-z]+)-[0-9a-f]{8}\.png$/
+const cardsDrawn = new Map<CardName, Promise<Uint8Array>>()
+
+/** `/og/{card}-{hash}.png` whose file is gone: the card it was, as it is now. */
+export async function oldCardResponse(file: string): Promise<Response> {
+  const name = cardNames.find((card) => card === oldCard.exec(file)?.[1])
+  if (name === undefined) return goneResponse()
+  let png = cardsDrawn.get(name)
+  if (png === undefined) {
+    const [{ renderPicture }, { cardPicture }] = await Promise.all([
+      import('./share-image'),
+      import('./card-picture'),
+    ])
+    png = renderPicture(cardPicture(name))
+    cardsDrawn.set(name, png)
   }
-  let entry = drawn.get(key)
-  if (entry === undefined) {
-    const { renderShareImage } = await import('./share-image')
-    const png = renderShareImage(found)
-    entry = { png, confirmedAt: Date.now() }
-    drawn.set(key, entry)
-    if (drawn.size > keepDrawn) drawn.delete(drawn.keys().next().value ?? key)
-    png.catch(() => drawn.delete(key))
-  } else {
-    entry.confirmedAt = Date.now()
+  try {
+    return pictureResponse(await png, false)
+  } catch {
+    cardsDrawn.delete(name)
+    return unavailableResponse()
   }
-  return pictureResponse(await entry.png)
 }

@@ -11,16 +11,19 @@ import { type Db } from './db'
  * section 8, "Deleting").
  */
 
+/** Ids out of sight of one kind: only ever asked one id at a time. */
+export type HiddenIds = { has: (id: string) => boolean }
+
 /** The ids out of sight, by what they are. */
 export type Hidden = {
-  groups: ReadonlySet<string>
-  sessions: ReadonlySet<string>
-  competitions: ReadonlySet<string>
-  venues: ReadonlySet<string>
-  matches: ReadonlySet<string>
-  media: ReadonlySet<string>
+  groups: HiddenIds
+  sessions: HiddenIds
+  competitions: HiddenIds
+  venues: HiddenIds
+  matches: HiddenIds
+  media: HiddenIds
   /** Drafts of teams taken away one by one (`removeTeamDraft`). */
-  teamDrafts: ReadonlySet<string>
+  teamDrafts: HiddenIds
 }
 
 export function hiddenOf(db: Db): Hidden {
@@ -64,6 +67,59 @@ export function hiddenOf(db: Db): Hidden {
     matches,
     media,
     teamDrafts: ids('teamDraft'),
+  }
+}
+
+/**
+ * `hiddenOf`, asked by key: each id is looked up with the tombstones of what
+ * it is and of its parents (a session's or championship's group, a match's
+ * day or championship, a media item's group and context). The same answer as
+ * `hiddenOf` for every id, without reading every tombstone and every row: the
+ * check a command's input gets before it runs, as the scoped loader's resolve
+ * statement does it (C22.8 part 2, [d]).
+ */
+export function keyedHidden(db: Db): Hidden {
+  const groups: HiddenIds = { has: (id) => db.deletion('group', id) !== undefined }
+  const sessions: HiddenIds = {
+    has(id) {
+      if (db.deletion('session', id) !== undefined) return true
+      const session = db.get('sessions', id)
+      return session !== undefined && groups.has(session.groupId)
+    },
+  }
+  const competitions: HiddenIds = {
+    has(id) {
+      if (db.deletion('competition', id) !== undefined) return true
+      const groupId = db.get('competitions', id)?.groupId
+      return groupId !== undefined && groups.has(groupId)
+    },
+  }
+  function contextHidden(
+    context:
+      { kind: 'session'; sessionId: string } | { kind: 'competition'; competitionId: string },
+  ): boolean {
+    return context.kind === 'session'
+      ? sessions.has(context.sessionId)
+      : competitions.has(context.competitionId)
+  }
+  return {
+    groups,
+    sessions,
+    competitions,
+    venues: { has: (id) => db.deletion('venue', id) !== undefined },
+    matches: {
+      has(id) {
+        const match = db.get('matches', id)
+        return match !== undefined && contextHidden(match.context)
+      },
+    },
+    media: {
+      has(id) {
+        const item = db.get('media', id)
+        return item !== undefined && (groups.has(item.groupId) || contextHidden(item.context))
+      },
+    },
+    teamDrafts: { has: (id) => db.deletion('teamDraft', id) !== undefined },
   }
 }
 

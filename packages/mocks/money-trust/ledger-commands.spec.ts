@@ -502,6 +502,28 @@ describe("a group's time zone", () => {
     expect(world.db.get('groups', group)?.timeZone).toBe(auckland)
   })
 
+  it('keeps a scheduled day at the time it was set for, and a live one at its instant', () => {
+    const world = harness()
+    /* 19:00 in Sao Paulo (UTC-3); Manaus is UTC-4. */
+    world.ok('setGroupTimeZone', { groupId: group, timeZone: 'America/Manaus' }, 'admin')
+    expect(world.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T23:00:00.000Z')
+    expect(world.db.get('sessions', ids.live)?.startsAt).toBe('2026-12-10T22:00:00.000Z')
+    /* Another group's day is not this group's to move. */
+    expect(world.db.get('sessions', ids.otherLive)?.startsAt).toBe('2026-12-10T22:00:00.000Z')
+    /* The same zone again moves nothing. */
+    world.ok('setGroupTimeZone', { groupId: group, timeZone: 'America/Manaus' }, 'admin')
+    expect(world.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T23:00:00.000Z')
+    /* A refusal moves nothing either. */
+    const refused = harness()
+    refused.refused(
+      'setGroupTimeZone',
+      { groupId: group, timeZone: 'America/Manaus' },
+      'member',
+      'forbidden',
+    )
+    expect(refused.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T22:00:00.000Z')
+  })
+
   it("dates the court on the pelada's day on the group's clock", () => {
     const southern = harness()
     southern.ok(

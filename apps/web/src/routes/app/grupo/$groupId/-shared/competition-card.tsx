@@ -1,4 +1,4 @@
-import { isTableStage, presetIds, type Competition } from '@repo/domain'
+import { competitionTimeZone, isTableStage, presetIds, type Competition } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import {
   CalendarDays,
@@ -16,10 +16,12 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 import { useFormat } from '@/lib/format'
+import { ClockProvider } from '@/lib/intl'
 import { dot, space } from '@/lib/punctuation'
 import { type CompetitionFacts } from './use-competition-facts'
 import { competitionTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
+import { useZoneNote } from '../../../-shared/item-clock'
 import { CourtFormat } from '../../../-shared/places/format-icon'
 
 /** Above the title's stretched link, so it is its own target. */
@@ -109,13 +111,7 @@ const steps = [
  * chips. The whole card opens the championship: the title's link stretches
  * over it, and the facts sit above that layer as links of their own.
  */
-export function CompetitionCard({
-  competition,
-  facts,
-  venueName,
-  seriesName,
-  menu,
-}: {
+type CardProps = {
   competition: Competition
   facts: CompetitionFacts
   venueName: string | undefined
@@ -123,9 +119,25 @@ export function CompetitionCard({
   seriesName: string | undefined
   /** The "more" menu beside the name, for the group's organizers. */
   menu?: ReactNode
-}) {
+}
+
+/**
+ * On the championship's own clock, as its pages and rules are, not the
+ * group's page's: a game at 20h in Manaus reads 20h here too, named when the
+ * device would read it otherwise.
+ */
+export function CompetitionCard(props: CardProps) {
+  return (
+    <ClockProvider timeZone={competitionTimeZone(props.competition)}>
+      <CardOnClock {...props} />
+    </ClockProvider>
+  )
+}
+
+function CardOnClock({ competition, facts, venueName, seriesName, menu }: CardProps) {
   const intl = useIntl()
   const format = useFormat()
+  const note = useZoneNote()
   const preset = presetIds.find((id) => id === competition.preset)
   const table = competition.stages.some(isTableStage)
   const params = { competitionId: competition.id }
@@ -224,7 +236,7 @@ export function CompetitionCard({
                     data-testid={`competition-${competition.id}-next`}
                     className={factLinkClass}
                   >
-                    <span className="truncate">
+                    <span className="line-clamp-2">
                       <FormattedMessage
                         id="competitions.next"
                         values={{
@@ -232,6 +244,12 @@ export function CompetitionCard({
                           time: format.time(facts.next),
                         }}
                       />
+                      {note(facts.next) === undefined ? null : (
+                        <>
+                          {dot}
+                          {note(facts.next)}
+                        </>
+                      )}
                     </span>
                   </Link>
                 </Fact>

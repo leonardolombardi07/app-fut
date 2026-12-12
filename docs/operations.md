@@ -344,6 +344,63 @@ What it cannot do, honestly:
   at `<site>/api/health`, expecting 200. It cannot run the page check. With it in place this
   workflow can run less often or be removed.
 
+## Checks
+
+Who runs what:
+
+- **On a branch, a session runs `pnpm check:branch`** (`scripts/check-branch.mjs`). It runs the
+  steps of `pnpm check` (lint, build, type-check, the money and trust suite, the route-tree
+  guard) only for the packages changed since the merge base with `staging`, and every package
+  that depends on them. It prints what it checked and what it skipped, and runs every phase even
+  after one fails, so one run reports every failure.
+- **On `staging`, the coordinator runs the full `pnpm check`**: the gate before a push.
+- **In CI**, a pull request's `check` job and every push to `staging` (`route-tree.yml`) fail
+  when the committed `apps/web/src/routeTree.gen.ts` differs from what the build generates.
+
+**Its promise:** it never passes a change that the full check would fail because of that change.
+A package's result depends only on its own folder, its workspace dependencies, the lockfile and
+the root configuration, so an unchanged package whose dependencies are unchanged gives the result
+it gave at the merge base. Where it cannot reason that way it runs the full `pnpm check`: any
+root file other than `scripts/`, `docs/`, `.github/`, `.claude/` and top-level markdown (the
+lockfile, `package.json`, `turbo.json`, `eslint.config.js`, `.gitignore`, a tsconfig), or a file
+under `apps/` or `packages/` that is in no package. The suite runs when `@repo/domain` or
+`@repo/mocks` or `@repo/api` is affected; the guard when `@repo/web` is.
+
+**What it is not:** a shortcut past the web app. The web app depends on every package, and its
+build fails on code that lint and `tsc` accept (a message id in two areas, a server-only `?bytes`
+import in browser code), so any change outside `apps/api` and `scripts/` lints, builds and
+type-checks the web app.
+
+Time and memory, measured on the shared VM on 2026-12-12 with other sessions running:
+
+| The branch touches | Time | Peak | `HEAVY_PEAK_MB` |
+| --- | --- | --- | --- |
+| `docs/`, `.github/`, `.claude/`, top-level markdown only | under 1 s | none | no lock |
+| `scripts/` only | seconds | small | 1024 |
+| `apps/api` only | about 35 s, with the suite | 1.3 GB | 2048 |
+| the web app or any package | 5-6 min (web lint about 3, web build and type-check about 2) | 5.5 GB | 5632 (the default) |
+| a root file | the full `pnpm check`, about 6 min cold | 5.1 GB | 5632 |
+
+A light check that builds the web app reads Turborepo's cache but does not write the build to it:
+writing the web build's 2,400 output files kept turbo alive about 95 s after the build ended. The
+price: the full check on `staging` cannot replay a branch's build, which it rarely could anyway
+(`staging` has usually moved since the branch's base).
+
+On the shared machine, plan first, then queue behind the heavy lock (its script and rules live in
+the coordinator's notes folder):
+
+1. `pnpm check:branch --plan` prints what would run and the `HEAVY_PEAK_MB` to pass, in a second,
+   without running anything.
+2. Nothing to check: no lock. Otherwise run it through the lock with that peak, for example
+   `HEAVY_PEAK_MB=2048 bash <heavy-lock.sh> run "<label>" -- pnpm check:branch`.
+
+**Two at once:** the lock opens a second slot only when every holder has run 90 s and free memory
+covers the newcomer's peak, a 3 GB reserve and what the holders may still take. A light check that
+builds the web app needs about 8.7 GB free beyond the holders' debt, which this machine (3.4-7.6
+GB free) does not have: those run one at a time, like full checks. An `apps/api` or `scripts/`
+light check needs about 5.1 or 4.1 GB, so it can run beside a holder that is past its peak; the
+lock decides.
+
 ## Deploying
 
 A production release is `.github/workflows/release.yml`, started by hand: "Run workflow" on
