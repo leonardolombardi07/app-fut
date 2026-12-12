@@ -83,7 +83,7 @@
  *
  * Filters: --around <time> [--window <minutes, default 15>] | --since <time> --until <time>,
  * --person <name or playerId>, --name <command>, --command <commandId>, --request <code>,
- * --kind <refused|error|client|client.error|client.vitals> (events), --limit <n, default 50>,
+ * --kind <refused|error|client|client.error|client.vitals|client.data> (events), --limit <n, default 50>,
  * --json. A time is `20:10` (today), `2026-12-07 20:10` or ISO, read in this machine's time zone.
  *
  * The site comes from `--url <origin>` or `APP_URL`; the token from

@@ -2474,8 +2474,9 @@ describe('the public channel and the personal one (E1)', () => {
       expect(answer).toEqual({ status: 200, body: { result: expected } })
     /* By its id too; its players by name only. */
     expect(world.query('championshipPage', { address: cup }, null)).toEqual(answers[0])
-    expect(expected.rows.players).not.toHaveLength(0)
-    for (const player of expected.rows.players) {
+    const players = publicRows(visible, 'copa-publica', 'players')
+    expect(players).not.toHaveLength(0)
+    for (const player of players) {
       expect(Object.keys(player as object).sort()).toEqual(
         expect.arrayContaining(['ageBand', 'firstName', 'id']),
       )
