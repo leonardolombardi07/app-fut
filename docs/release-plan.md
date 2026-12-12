@@ -37,14 +37,21 @@ The rehearsal ran this order (B, then 17, then the zone write half) with release
 
 The whole chain, production through release 18, was rehearsed on a local PGlite copy of production's shape (`scripts/rehearse.ps1`; results and steps in `docs/design/notes/w25-release-rehearsal.md`). Releases 1 to 17 ran clean. Four questions stay open:
 
-1. **Release 18 stops on someone with an account and no group.** P2 (release 9) makes their Person but leaves their old groupless Player row, and `20261212_person_player_settled` refuses it ("player ... has no group"), writing nothing. The seed has such a person on purpose (a newcomer on their first day); production very likely has some. P3b decides: drop such a Player once its Person exists, or allow it. Until then release 18 cannot finish.
-2. **Release 12 leaves sessions without a duration.** On the rehearsal data 0 of 24 sessions had `durationMinutes` after `20261211_session_duration`, which only rewrites sessions holding the old times. Either "every session with a duration" below is wrong or the upgrade misses sessions.
-3. **Production's store engine** (decision 3 below). A store seeded or imported locally starts on `rows`, where every typed-table query reads empty; the rehearsal moved it to `typed` first. Answer it before reading any query here against production.
+1. **Release 18 stops on someone with an account and no group.** P2 (release 9) makes their Person but leaves their old groupless Player row, and `20261212_person_player_settled` refuses it ("player ... has no group"), writing nothing. The seed has such a person on purpose (a newcomer on their first day); production very likely has some. P3b decides: drop such a Player once its Person exists, or allow it. Until then release 18 cannot finish. **Production today:** 0 such accounts (2 accounts, both with a live membership); the owner confirmed dropping such a Player anyway.
+2. **Release 12 leaves sessions without a duration, as it should (settled).** `20261211_session_duration` rewrites only sessions holding one of the old times (`endsAt`, `startedAt`, `endedAt`). Production's 7 sessions hold none of them and no `durationMinutes`: the upgrade skips all 7 and they keep a start with no duration, which every reader accepts ("duration unsaid"; a poll's deadline counts from the start). The plan's "every session with a duration" was wrong and now reads "no `old_times`". The rehearsal data already has this case: 23 of its 24 sessions are like production's.
+3. **Production's store engine** (decision 3 below): answered, **`typed`** (2026-12-12). The SQL checks in this plan, written for the typed tables, apply as they are. A store seeded or imported locally starts on `rows`; the rehearsal moved it to `typed` first, as production is.
 4. **The C25.14 zone learn half must go live before its write half.** The write half (`claude/w25-group-zone-write`, shape 11 / 11, row upgrade `20261211_group_time_zone`) refuses itself after release 17 as built in the rehearsal (writes 11 over reads 10): "writes 11 is above the reads 10 of the release it replaces". Rolled back to that release 17 the store is not writable (stored 11, reads 10). The learn half (`182bbea8` on `staging`, reads 11) must be live first. Taken from `staging` today it rides with release 16; the rehearsal carried it inside release 17 (11 / 10) and every check passed (below, "Not yet placed").
 
 ## Where things stand
 
-- **Production** runs `73e808bf` (pushed 2026-12-09). Its rows are of shape 4 (it reads shape 4 and writes shape 1).
+- **Production** runs `73e808bf` (pushed 2026-12-09). It reads shape 4 and writes shape 1; its stored rows are of shape 1.
+- **Production's counts** (read-only, 2026-12-12, on the owner's word):
+  - engine `typed`, stored shape 1, rows current; 13 migrations applied, no row upgrade recorded; no `people` table (production is before P2, release 9);
+  - 2 accounts, both with `player_id` and a live membership, so no account without a group;
+  - 3 groups, none with `timeZone` (the C25.14 write half fills all 3);
+  - 85 players, none carrying `groupId`; 87 memberships; 0 removed memberships;
+  - polls: 0 open, 0 to close (C25.15 A's `20261211_polls_closed` will close none);
+  - 7 sessions: none with `endsAt`, `startedAt`, `endedAt` or `durationMinutes` (release 12's upgrade changes none, open question 2).
 - **Local `main`** (`b05445ef`) holds 104 commits that never shipped: waves 20 to 24. The owner decided on 2026-12-10 that they go out as two releases: everything except the "part twos", then the part twos. Release one cannot be built cleanly: reverting the four part-two merges on today's local `main` conflicts in nine files (`public-view.ts`, `group.ts`, `account.ts`, `store.ts`, `upgrades.ts`, a money and trust test and two docs), so it would be new hand-written code that never ran. This plan therefore ships local `main` as **six releases cut at its own merge commits**, in the order they were merged. Every cut is a commit that already exists, each part two lands after its part one, and no code is reverted. This replaces the two-release decision, for the owner to confirm.
 - **`staging`** (`5da21de2` today) holds local `main` plus wave 25, the Person and Player work up to P3a, C25.15 A and the C25.14 learn half ("What staging carries today" above).
 - **Held branches** wait for releases before them: `claude/w25-poll-close-write` (C25.15 B), `claude/w25-stored-overall-write` (the stored overall, write half), `claude/w25-group-zone-write` (the C25.14 write half) and `claude/w25-person-p3b-2` (Person and Player P3b). P3c and P3d are designed (design 6.3 on the P3b branch) but not built.
@@ -397,7 +404,7 @@ A rollback never touches the database.
     FROM sessions WHERE NOT gone;
   ```
 - **Verify after:**
-  - the same query shows no `old_times` and every session with a duration;
+  - the same query shows no `old_times` (a session that never had an end keeps no duration: production's 7 today);
   - `shape` is 8;
   - the owner opens a past pelada and a coming one, and the venue agenda.
 - **Roll back:** to release 11, which reads shape 8.
@@ -600,5 +607,5 @@ A rollback never touches the database.
 
 1. **Six releases instead of two for local `main`.** The two-release plan needs the four part twos reverted, which conflicts in nine files. Cutting at the existing merges needs no new code, keeps C23.6 alone as the roadmap first said, and puts each part two after its part one. Releases 1 and 2, and 4 and 5, could be joined if fewer pushes matter more.
 2. **The waits above are proposals.** 48 h, 24 h, 72 h and 7 days are chosen so each "learn" release, and each release before a removal, has served every open tab and is a safe place to roll back to.
-3. **Production's store engine** (`rows` or `typed`) decides which form of the SQL checks applies. The first baseline query answers it.
+3. **Production's store engine** (`rows` or `typed`) decides which form of the SQL checks applies. Answered 2026-12-12: `typed`.
 4. **`staging` keeps moving.** Releases 12 to 14 are re-checked against it when their turn comes, and anything new with a migration, a row upgrade or a shape change gets its own row in this table.
