@@ -246,9 +246,17 @@ const stopHearing = onHeard((heard) => {
   })
 })
 
+/*
+ * Without a provider nothing mounts the client, and an unmounted client never
+ * hears the window come back or the network return: the refetches on focus
+ * and on reconnect promised above would never run.
+ */
+if (typeof window !== 'undefined') namedQueryClient.mount()
+
 /* A hot reload makes this module again: the old one must stop listening. */
 import.meta.hot?.dispose(() => {
   stopHearing()
+  namedQueryClient.unmount()
 })
 
 /**
