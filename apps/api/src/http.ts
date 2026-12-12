@@ -102,6 +102,8 @@ function fileResponse(file: StoredFile, request: Request, ranged: boolean): Resp
   const headers = {
     'content-type': file.contentType,
     'cache-control': 'private, max-age=31536000, immutable',
+    /* Drawn as the type it was accepted as, never sniffed into another. */
+    'x-content-type-options': 'nosniff',
   }
   const total = file.bytes.byteLength
   const range = ranged ? /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '') : null
