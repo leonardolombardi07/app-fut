@@ -12,7 +12,7 @@ import { type SessionDay } from '../../-shared/use-session-day'
  */
 export function useSessionDrafts(day: SessionDay): { board: DraftBoard; use: DraftUse } {
   const intl = useIntl()
-  const { session, squad, bonds, insights, play, can } = day
+  const { session, squad, bonds, form, play, can } = day
   const participants = useParticipants(session.id)
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -26,7 +26,7 @@ export function useSessionDrafts(day: SessionDay): { board: DraftBoard; use: Dra
       groupId: session.groupId,
       squad,
       bonds,
-      insights,
+      form,
       playersPerTeam: session.playersPerTeam,
       stays: new Set(),
       checksGone: true,

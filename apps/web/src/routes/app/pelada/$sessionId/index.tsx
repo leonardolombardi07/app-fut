@@ -8,6 +8,7 @@ import {
   answerSession,
   setSessionDescription,
   useGroup,
+  useGroupInsights,
   useInvites,
   useMemberships,
   usePlayers,
@@ -67,7 +68,7 @@ function SessionDetail({ session }: { session: Session }) {
   const intl = useIntl()
   const group = useGroup(groupId)
   const day = useSessionDay(session)
-  const { viewer, can, standing, roster, insights, play, squad } = day
+  const { viewer, can, standing, roster, form, play, squad } = day
   const access = useSessionAccess(session)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
@@ -195,7 +196,7 @@ function SessionDetail({ session }: { session: Session }) {
   /* Right after the day is when people remember how everyone played. */
   const reviews =
     member && session.status === 'finished' ? (
-      <SessionReviewsCard key="reviews" session={session} insights={insights} />
+      <DayReviewsCard key="reviews" session={session} />
     ) : null
   /* Organizers see it empty too, as the place to write it; a called-off day takes no more words. */
   const writesAbout = manages
@@ -269,9 +270,9 @@ function SessionDetail({ session }: { session: Session }) {
           ) : (
             <AttributeTable
               rows={tableRows}
-              ratings={insights.ratings}
-              changes={insights.overallChanges}
-              diffs={insights.attributeDiffs}
+              ratings={form.ratings}
+              changes={form.overallChanges}
+              diffs={form.attributeDiffs}
               editable={can('ratings.edit')}
               caption={intl.formatMessage({ id: 'players.title' })}
             />
@@ -318,4 +319,13 @@ function DayMedia({
       offerWhenEmpty={offerWhenEmpty}
     />
   )
+}
+
+/*
+ * The reviews read the group's whole history (who may review whom): only a
+ * finished day shows them, so a day being played never derives it.
+ */
+function DayReviewsCard({ session }: { session: Session }) {
+  const insights = useGroupInsights(session.groupId)
+  return <SessionReviewsCard session={session} insights={insights} />
 }

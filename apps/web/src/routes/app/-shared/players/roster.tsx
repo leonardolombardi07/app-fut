@@ -240,12 +240,9 @@ function MemberRoster({
                 removable={adds}
                 affinity={
                   can('ties.edit')
-                    ? {
-                        insights,
-                        ...(place.affinityFirst === undefined
-                          ? {}
-                          : { first: place.affinityFirst }),
-                      }
+                    ? place.affinityFirst === undefined
+                      ? {}
+                      : { first: place.affinityFirst }
                     : undefined
                 }
                 review={member.review}

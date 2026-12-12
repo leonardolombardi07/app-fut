@@ -11,7 +11,7 @@ import {
   type Position,
 } from '@repo/domain'
 import { useMemo, useState } from 'react'
-import { now, type GroupInsights } from '@/lib/data'
+import { now, type GroupForm } from '@/lib/data'
 import { type Squad } from '../use-squad'
 
 export const factLenses = [
@@ -46,7 +46,7 @@ function readLens(
   playerId: PlayerId,
   from: {
     squad: Squad
-    insights: GroupInsights | undefined
+    form: Pick<GroupForm, 'records'> | undefined
     performances: ReadonlyMap<PlayerId, Performance> | undefined
     at: Instant
   },
@@ -77,19 +77,19 @@ function readLens(
         : { kind: 'position', position: person.position }
     case 'goals':
     case 'games':
-      return { kind: 'number', value: from.insights?.records.get(playerId)?.[lens] ?? null }
+      return { kind: 'number', value: from.form?.records.get(playerId)?.[lens] ?? null }
   }
 }
 
 export function useLens(
   lens: Lens,
   squad: Squad,
-  insights: GroupInsights | undefined,
+  form: Pick<GroupForm, 'records'> | undefined,
   performances?: ReadonlyMap<PlayerId, Performance>,
 ): (playerId: PlayerId) => LensValue {
   const [at] = useState(now)
   return useMemo(
-    () => (playerId) => readLens(lens, playerId, { squad, insights, performances, at }),
-    [lens, squad, insights, performances, at],
+    () => (playerId) => readLens(lens, playerId, { squad, form, performances, at }),
+    [lens, squad, form, performances, at],
   )
 }

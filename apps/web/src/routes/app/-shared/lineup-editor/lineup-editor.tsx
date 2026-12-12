@@ -18,7 +18,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } 
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
-import { type GroupInsights } from '@/lib/data'
+import { type GroupForm } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
@@ -122,7 +122,7 @@ export function LineupEditor<Team extends TeamSheet>({
   focusId,
   squad,
   bonds,
-  insights,
+  form,
   shapes = false,
   teamShape,
   lens: shownLens,
@@ -148,7 +148,7 @@ export function LineupEditor<Team extends TeamSheet>({
   squad: Squad
   bonds: Bonds
   /** For the lenses. Without it a marker shows the score and there is no menu. */
-  insights?: GroupInsights | undefined
+  form?: Pick<GroupForm, 'records'> | undefined
   shapes?: boolean
   /** With `shapes`, in place of a team's size and formation under its pitch. */
   teamShape?: ((team: Team, change: (lineup: Lineup) => void) => ReactNode) | undefined
@@ -196,7 +196,7 @@ export function LineupEditor<Team extends TeamSheet>({
   const [waitingOpen, setWaitingOpen] = useState(true)
   const waitingListId = useId()
   const lens = shownLens ?? ownLens
-  const read = useLens(lens, squad, insights)
+  const read = useLens(lens, squad, form)
   const editable = onEdit !== undefined
   const focused = focusId !== undefined
   const shown = focused
@@ -674,7 +674,7 @@ export function LineupEditor<Team extends TeamSheet>({
       {/* A host that drives the lens (the board's pitch) holds the view's controls itself. */}
       {shownLens === undefined ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          {insights ? (
+          {form ? (
             <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
           ) : null}
           <FacesToggle />
