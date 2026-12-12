@@ -1,4 +1,12 @@
-import { Attendance, InviteId, OpenCall, Poll, SessionId, UploadDeclaration } from '@repo/domain'
+import {
+  Attendance,
+  InviteId,
+  OpenCall,
+  Player,
+  Poll,
+  SessionId,
+  UploadDeclaration,
+} from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { membershipsOf } from '../src/standing'
 import { harness, ids, people, start, type Harness, type Person } from './fixture'
@@ -494,15 +502,34 @@ describe('the pelada a keeper from outside was hired for', () => {
 })
 
 describe("a day's polls, voted from outside the group", () => {
-  /** The outsider answered "in" for the day, hired through a call for it if `role` says so. */
+  /** The outsider's Player in the group, made when they were hired or answered. */
+  const visitor = 'p-outsider-visit'
+  /**
+   * The outsider answered "in" for the day, hired through a call for it if
+   * `role` says so. As P3b writes it (`admitPlayer`): the call names their
+   * Person, the day their visitor Player in the group, linked to it.
+   */
   function world(role?: 'outfield' | 'goalkeeper'): Harness {
     const made = harness()
+    made.db.put(
+      'players',
+      Player.parse({
+        id: visitor,
+        firstName: 'Hugo',
+        account: { kind: 'claimed', identityVerified: false },
+        ageBand: 'adult',
+        groupId: group,
+        personId: people.outsider,
+        linkedAt: start,
+        standing: { kind: 'visitor' },
+      }),
+    )
     made.db.put(
       'attendances',
       Attendance.parse({
         id: 'a-outsider-live',
         sessionId: ids.live,
-        playerId: people.outsider,
+        playerId: visitor,
         answer: 'in',
         answeredAt: start,
         present: null,
@@ -547,7 +574,7 @@ describe("a day's polls, voted from outside the group", () => {
     const hired = world('outfield')
     hired.ok('castVote', vote, 'outsider')
     expect(hired.db.get('polls', 'poll-goal')).toMatchObject({
-      votes: [{ voterId: people.outsider, choiceId: people.member }],
+      votes: [{ voterId: visitor, choiceId: people.member }],
     })
     hired.refused('submitBallot', ballot, 'outsider', 'conflict')
     hired.ok('castVote', vote, 'member')

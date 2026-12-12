@@ -299,8 +299,10 @@ import {
   departureOf,
   endMembership,
   membershipById,
+  networkSubjectOf,
   newMemberPlayer,
   ownPlayerIn,
+  personAsPlayer,
   personOf,
   playerIdFor,
   putMembership,
@@ -863,16 +865,6 @@ function reachedPerson(
   if (reach === undefined) refuse('notFound', 'Player not found')
   if (playerGroups.has(input.groupId) && !offering) refuse('conflict', 'Already in this group')
   return player
-}
-
-/** A Person read as a Player row of today, for the rules written over those (`joinWayOf`, `reachOf`). */
-function personAsPlayer(person: Person): Player {
-  const { identityVerified, ...rest } = person
-  return {
-    ...rest,
-    id: PlayerId.parse(person.id),
-    account: { kind: 'claimed', identityVerified },
-  }
 }
 
 /** A photo must have been uploaded for this very player. */
@@ -1548,15 +1540,18 @@ function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
   if (standing !== 'outsider') {
     return evaluateEntry(rule, trustProfile(ctx, call.groupId, playerId))
   }
-  const player = found(ctx.db.get('players', playerId), 'Player')
+  /* An outsider is known by their Person, who may have no Player anywhere (every sign-up from P3b). */
+  const subject = networkSubjectOf(ctx.db, playerId)
+  if (subject === undefined) refuse('notFound', 'Player not found')
   const card = networkCardOf(
-    player,
+    subject.player,
     {
       attendances: ctx.db.rows('attendances'),
       sessions: ctx.db.rows('sessions'),
       vouches: ctx.db.rows('vouches'),
     },
     ctx.now,
+    subject.ids,
   )
   if (!card) refuse('forbidden', 'Minors are never matched across groups')
   /* An outsider has no vouch and no debt in a group they are not in. */
@@ -4588,10 +4583,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   vouchFor(ctx, input) {
-    const voucher = actingIn(ctx, input.groupId)
+    /* Who may vouch first: an outsider has no Player there to act as, and is told why. */
     const standing = standingOf(ctx, input.groupId, signedIn(ctx))
     /* A guest cannot vouch: someone has to answer for them first. */
     if (standing !== 'admin' && standing !== 'member') refuse('forbidden', 'Only members vouch')
+    const voucher = actingIn(ctx, input.groupId)
     if (voucher === input.playerId) refuse('forbidden', 'You cannot vouch for yourself')
     const already = ctx.db
       .rows('vouches')

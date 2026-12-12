@@ -90,7 +90,7 @@ import { createMacacosSeed } from './macacos/seed'
 import { createMediaSeed } from './media-seed'
 import { createVenueSeed } from './venue-seed'
 import { createDb } from './db'
-import { planFold } from './fold'
+import { planFold, planSettle } from './fold'
 
 /*
  * One seed scenario: a Thursday pelada in Rio with history, money, a small
@@ -2538,8 +2538,9 @@ export function createSeed(now: Date): Seed {
 }
 
 /**
- * A seed of today's shape in P2's: a Person for each account holder, a Player
- * per group (`planFold`). A seed the fold cannot resolve is a mistake in it.
+ * A seed of today's shape in P3b's: a Person for each account holder, a Player
+ * per group (`planFold`), and no Player without its group (`planSettle`). A
+ * seed the fold or the settling cannot resolve is a mistake in it.
  */
 export function foldedSeed(seed: Seed): Seed {
   const db = createDb({ seed: () => seed })
@@ -2547,6 +2548,10 @@ export function foldedSeed(seed: Seed): Seed {
   if (plan.problems.length > 0)
     throw new Error(`The seed does not fold: ${plan.problems.join('; ')}`)
   plan.apply()
+  const settle = planSettle(db)
+  if (settle.problems.length > 0)
+    throw new Error(`The seed does not settle: ${settle.problems.join('; ')}`)
+  for (const id of settle.drop) db.remove('players', id)
   return Seed.parse(Object.fromEntries(resourceNames.map((name) => [name, db.rows(name)])))
 }
 

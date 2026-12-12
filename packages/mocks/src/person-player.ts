@@ -274,3 +274,34 @@ export function shownView(db: Db): Db {
 export function linkedPlayers(db: Db, personId: PersonId | string): Player[] {
   return db.rows('players').filter((row) => row.personId === personId)
 }
+
+/** A Person read as a Player row of today, for the rules written over those (`joinWayOf`, `reachOf`, the network card). */
+export function personAsPlayer(person: Person): Player {
+  const { identityVerified, ...rest } = person
+  return {
+    ...rest,
+    id: PlayerId.parse(person.id),
+    account: { kind: 'claimed', identityVerified },
+  }
+}
+
+/**
+ * Who the network knows by an id (design Appendix B: a call's applicant and a
+ * posted availability name a Person). A Person is read as a Player, and their
+ * history is that of every Player linked to them, in any group; an account
+ * holder has a Person from P2, and from P3b may have no Player at all. An id
+ * that is only a Player (a group's own record) is that Player alone.
+ */
+export function networkSubjectOf(
+  db: Db,
+  id: string,
+): { player: Player; ids: ReadonlySet<string> } | undefined {
+  const person = db.get('people', id)
+  if (person === undefined) {
+    const player = db.get('players', id)
+    return player === undefined ? undefined : { player, ids: new Set([player.id]) }
+  }
+  const ids = new Set<string>([person.id])
+  for (const row of db.rows('players')) if (row.personId === person.id) ids.add(row.id)
+  return { player: personAsPlayer(person), ids }
+}

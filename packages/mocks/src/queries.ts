@@ -129,7 +129,7 @@ import {
   visibleMembershipsOf,
   type Actor,
 } from './standing'
-import { shownView } from './person-player'
+import { networkSubjectOf, shownView } from './person-player'
 import { venueUsed, venueUsedBesidesBookings } from './venue-use'
 
 /*
@@ -1039,16 +1039,20 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   groupFacts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const before = daysCursorOf(input.before)
-    const facts = groupFactsOf(group.id, { limit: input.limit, before }, {
-      sessions: ctx.rows('sessions'),
-      attendances: ctx.rows('attendances'),
-      matches: ctx.rows('matches'),
-      matchEvents: ctx.rows('matchEvents'),
-      tallies: ctx.rows('tallies'),
-      polls: ctx.rows('polls'),
-      competitions: ctx.rows('competitions'),
-      rulings: ctx.rows('rulings'),
-    })
+    const facts = groupFactsOf(
+      group.id,
+      { limit: input.limit, before },
+      {
+        sessions: ctx.rows('sessions'),
+        attendances: ctx.rows('attendances'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        polls: ctx.rows('polls'),
+        competitions: ctx.rows('competitions'),
+        rulings: ctx.rows('rulings'),
+      },
+    )
     const last = facts.days.at(-1)
     return {
       groupId: group.id,
@@ -1460,23 +1464,26 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
     const posted = new Set<string>(ctx.rows('availabilities').map((row) => row.playerId))
     const none: ReadonlySet<string> = new Set()
-    function readsCard(player: Player): boolean {
-      /* Rows outside a group name a linked Player by its Person (`namedOutside`). */
-      const ids = player.personId === undefined ? [player.id] : [player.id, player.personId]
-      return readsNetworkCard(reader, player, {
+    /* Whoever knows any of their Players, or the Person the network names, reads the card. */
+    function readsCard(subject: { ids: ReadonlySet<string> }): boolean {
+      const ids = [...subject.ids]
+      const facts = {
         appliedTo: new Set(ids.flatMap((id) => [...(appliedTo.get(id) ?? none)])),
         posted: ids.some((id) => posted.has(id)),
-      })
+      }
+      return ids.some((id) => readsNetworkCard(reader, { id }, facts))
     }
     const data = {
-      attendances: ctx.rows('attendances').filter((row) => wanted.has(row.playerId)),
+      attendances: ctx.rows('attendances'),
       sessions: ctx.rows('sessions'),
       vouches: ctx.rows('vouches'),
     }
-    const cards = ctx.rows('players').flatMap((player) => {
+    const cards = [...wanted].flatMap((id) => {
+      /* A Person, with every Player linked to them, or a group's own record (`networkSubjectOf`). */
+      const subject = networkSubjectOf(ctx.db, id)
       /* A card nobody lets the asker read is left out as an unknown id is. */
-      if (!wanted.has(player.id) || !readsCard(player)) return []
-      const card = networkCardOf(player, data, ctx.now)
+      if (subject === undefined || !readsCard(subject)) return []
+      const card = networkCardOf(subject.player, data, ctx.now, subject.ids)
       if (!card) return []
       /* Field by field: what a player shares with the network (`contact`) is not given to whoever asks by id. */
       return [

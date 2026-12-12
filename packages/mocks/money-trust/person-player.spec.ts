@@ -213,8 +213,8 @@ describe('settling P3b: a Player without a group', () => {
     expect(world.db.get('players', 'p-nina')?.groupId).toBeUndefined()
     const ledger = JSON.stringify(world.ledger())
     const plan = planSettle(world.db)
-    /* The fixture's outsider is one too: signed in, in no group. */
-    expect(plan).toEqual({ drop: ['p-nina', people.outsider].sort(), problems: [] })
+    /* The fixture's outsider is settled already (`foldedSeed`): only she is left. */
+    expect(plan).toEqual({ drop: ['p-nina'], problems: [] })
     for (const id of plan.drop) world.db.remove('players', id)
     expect(world.db.rows('players').flatMap((row) => storedPlayerProblem(row) ?? [])).toEqual([])
     /* What the Player held, the Person holds: the names and how she plays. */
@@ -250,32 +250,26 @@ describe('settling P3b: a Player without a group', () => {
     expect(planSettle(world.db).drop).toContain('p-nina')
   })
 
-  it.fails(
-    'leaves an account with a Person only free to answer a call, as every sign-up from P3b is',
-    () => {
-      /*
-       * Known bug of P3b, and what holds the drop back: the network reads Player
-       * rows (`callDecision`, `networkCards`), so whoever has a Person and no
-       * Player is refused. A sign-up from P3b writes a Person only (`createProfile`).
-       */
-      const world = harness()
-      for (const id of planSettle(world.db).drop) world.db.remove('players', id)
-      world.ok(
-        'openCall',
-        {
-          kind: 'session',
-          callId: 'call-1',
-          groupId: group,
-          sessionId: ids.ahead,
-          role: 'outfield',
-          spots: 1,
-          policy: { kind: 'open' },
-        },
-        'admin',
-      )
-      world.ok('applyToCall', { callId: 'call-1' }, 'outsider')
-    },
-  )
+  it('leaves an account with a Person only free to answer a call, as every sign-up from P3b is', () => {
+    /* The fixture's outsider has a Person and no Player (`foldedSeed` settles it), as a sign-up from P3b. */
+    const world = harness()
+    expect(world.db.get('players', people.outsider)).toBeUndefined()
+    expect(world.db.get('people', people.outsider)).toBeDefined()
+    world.ok(
+      'openCall',
+      {
+        kind: 'session',
+        callId: 'call-1',
+        groupId: group,
+        sessionId: ids.ahead,
+        role: 'outfield',
+        spots: 1,
+        policy: { kind: 'open' },
+      },
+      'admin',
+    )
+    world.ok('applyToCall', { callId: 'call-1' }, 'outsider')
+  })
 
   it('refuses when a row of a group names it', () => {
     const world = harness({ shared: true })
@@ -293,7 +287,7 @@ describe('settling P3b: a Player without a group', () => {
     )
     const plan = planSettle(world.db)
     /* Any problem stops the upgrade whole, writing nothing (`20261212_person_player_settled`). */
-    expect(plan.drop).toEqual([people.outsider])
+    expect(plan.drop).toEqual([])
     expect(plan.problems).toEqual(['player p-nina has no group and is named by attendances'])
   })
 
@@ -309,7 +303,7 @@ describe('settling P3b: a Player without a group', () => {
       }),
     )
     const plan = planSettle(world.db)
-    expect(plan.drop).toEqual([people.outsider])
+    expect(plan.drop).toEqual([])
     expect(plan.problems).toEqual(['player p-loose has no group and no Person'])
   })
 })
