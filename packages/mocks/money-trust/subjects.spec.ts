@@ -542,7 +542,7 @@ describe('named queries by subject', () => {
   })
 
   it('tells who was at each finished day, by answer or on the pitch, to every reader alike', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     function presentOf(answer: TaggedQueryResponse): Map<string, string[] | undefined> {
       if (answer.status !== 200 || !('result' in answer.body))
         throw new Error(String(answer.status))
@@ -1082,7 +1082,7 @@ describe('reviews and trust by subject', () => {
   })
 
   it('names the day and the game a review is about, as served, to whoever may read that review', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     function side(id: string, players: string[]) {
       return { id, lineup: { formation: [players.length - 1], slots: players, bench: [] } }
     }
@@ -1521,7 +1521,7 @@ describe('a page of history, narrowed', () => {
    * caixa's list; the page had it, the list drew it only once scrolled to).
    */
   it("answers a championship's spending, whoever paid it", async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const [cup] = createSeed(new Date(start)).competitions
     if (cup === undefined) throw new Error('The seed has no championship')
     world.db.put('competitions', {
@@ -1595,7 +1595,7 @@ describe('a page of history, narrowed', () => {
   })
 
   it('answers an edited entry where it is now, never where it was', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     for (const poolId of ['pool-a', 'pool-b']) {
       world.ok(
         'createPool',
@@ -1653,7 +1653,7 @@ describe('a page of history, narrowed', () => {
 
   it("reads a day range with no zone on the group's own clock (C25.14)", async () => {
     /* 01:00 UTC on the 11th: the evening of the 10th in Sao Paulo, the morning of the 11th in Tokyo. */
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const group = world.db.get('groups', ids.group)
     if (group === undefined) throw new Error('No group')
     /* Kept on the row as the release that writes it will keep it (shape 11). */
@@ -1690,7 +1690,7 @@ describe("the caixa's places, month and monthly fee", () => {
    * rateio a member paid for, and the month's spending on two days.
    */
   function caixa(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     /* Any championship will do: the prototype's, made this group's. */
     const [cup] = createSeed(new Date(start)).competitions
     if (cup === undefined) throw new Error('The seed has no championship')
@@ -2772,12 +2772,8 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
   const other = ids.otherGroup
   /** The member, an organizer of the other group, made an organizer here too: someone who runs both. */
   function bothRun(): Harness {
-    const world = harness({ subjects: true, folded: true })
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' },
-      'admin',
-    )
+    const world = harness({ subjects: true, shared: true })
+    world.ok('updatePlayer', { playerId: people.member, role: 'admin' }, 'admin')
     return world
   }
 
@@ -2826,7 +2822,7 @@ describe('who may start a Player from whose (Person and Player, decision 6)', ()
   })
 
   it('offers nothing of a group the asker only plays in', async () => {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     /* An organizer of Domingo who is a member of Quinta: Quinta's Players are not theirs to copy. */
     expect(found(await ask(world, 'member', other, 'edu'))).toEqual([])
     /* Quinta's organizer, in no other group, has no one to start from. */
@@ -2867,7 +2863,7 @@ describe('who is free to play', () => {
 
   /** Free now: a member (who runs the other group's calls), then the outsider; a lapsed and a withdrawn post too. */
   function world() {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     world.at('2026-11-20T12:00:00.000Z')
     world.ok('postAvailability', post('post-hired'), 'hired')
     world.at(start)
@@ -2924,6 +2920,23 @@ describe('who is free to play', () => {
     })
   })
 
+  it('lists a post of someone with a Person and no Player, as every sign-up from P3b is', () => {
+    const free = world()
+    /* The outsider is settled (`foldedSeed`): a Person, no Player anywhere. */
+    expect(free.db.get('players', people.outsider)).toBeUndefined()
+    const [row] = freeOf(free, 'admin', { playerIds: [people.outsider] }).posts
+    expect(row?.player).toEqual({ playerId: people.outsider, firstName: 'Hugo' })
+  })
+
+  it('leaves out a member whose Player there has another id than the Person the post names', () => {
+    const free = world()
+    /* In Domingo the member is a Player derived from his Person's id; his post names the Person. */
+    const there = `${people.member}~${ids.otherGroup}`
+    expect(free.db.get('players', there)?.personId).toBe(people.member)
+    const hiring = freeOf(free, 'otherAdmin', { outside: ids.otherGroup })
+    expect(hiring.posts.map((row) => row.post.playerId)).toEqual([people.outsider])
+  })
+
   it("narrows to a role and leaves a group's own players out for whoever runs its calls", () => {
     const free = world()
     function who(answer: FreeAnswer) {
@@ -2972,7 +2985,7 @@ describe("a person's coming championship games by subject", () => {
 
   /** A knockout of four in `ids.group`, nobody on a team yet. */
   function cup(): Harness {
-    const world = harness({ subjects: true, folded: true })
+    const world = harness({ subjects: true, shared: true })
     const fit = presetFor('knockout', 4, stageNames)
     if (!fit.fits) throw new Error('A knockout of four does not fit')
     world.ok(

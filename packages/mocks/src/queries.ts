@@ -1925,16 +1925,19 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       refuse('forbidden', "outside: only whoever runs that group's calls")
     }
     const outside = input.outside
+    /* A post names a Person: a member is known by their Player there and the Person it is linked to. */
     const inGroup = new Set<string>(
       outside === undefined
         ? []
         : ctx
             .rows('memberships')
             .filter((row) => row.groupId === outside)
-            .map((row) => row.playerId),
+            .flatMap((row) => {
+              const personId = ctx.db.get('players', row.playerId)?.personId
+              return personId === undefined ? [row.playerId] : [row.playerId, personId]
+            }),
     )
     const role = input.role
-    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
     const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
     const all = ctx.rows('availabilities')
     /* Posts are withdrawn, never deleted, and keep their `postedAt`: a cursor naming none was not given here. */
@@ -1952,7 +1955,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         if (wanted !== undefined && !wanted.has(post.playerId)) return []
         if (role !== undefined && !fitsRole(post.role, role)) return []
         if (inGroup.has(post.playerId)) return []
-        const player = players.get(post.playerId)
+        /* Who posted: their Person, who may have no Player anywhere (`networkSubjectOf`). */
+        const player = networkSubjectOf(ctx.db, post.playerId)?.player
         /* Never a minor, who never plays across groups. */
         if (player === undefined || isMinorOn(player, ctx.now)) return []
         return [{ post, player }]

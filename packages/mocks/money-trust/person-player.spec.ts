@@ -517,12 +517,8 @@ describe("starting a Player from another group's (decision 6)", () => {
 
   /** The member, an organizer of the other group, made an organizer here too. */
   function bothRun(): Harness {
-    const world = harness({ folded: true })
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.member}-${group}`, role: 'admin' },
-      'admin',
-    )
+    const world = harness({ shared: true })
+    world.ok('updatePlayer', { playerId: people.member, role: 'admin' }, 'admin')
     return world
   }
 
@@ -533,11 +529,7 @@ describe("starting a Player from another group's (decision 6)", () => {
   it('copies only what is ticked, and nothing but the record: no history, money, reviews or ties', () => {
     const world = bothRun()
     world.ok('addCharge', charge('fee-davi', group, people.hired, 2500), 'admin')
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.hired}-${group}`, nickname: 'Paredao' },
-      'admin',
-    )
+    world.ok('updatePlayer', { playerId: people.hired, nickname: 'Paredao' }, 'admin')
     const before = tables(world)
     world.ok('addPlayers', startFrom(other, 'p-new', people.hired, ['firstName']), 'member')
     /* The name, ticked, is Quinta's Davi's; his nickname, not ticked, stays there. */
@@ -552,7 +544,7 @@ describe("starting a Player from another group's (decision 6)", () => {
 
   it('is refused, as if there were no such Player, from a group the actor does not run', () => {
     /* The member runs Domingo and only plays in Quinta. */
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     world.refused(
       'addPlayers',
       startFrom(other, 'p-new', people.dropIn, ['firstName']),
