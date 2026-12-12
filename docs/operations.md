@@ -812,6 +812,20 @@ only, and when N serves again its typed tables catch up by themselves (`syncedRo
 request, `engine.behind` back to 0); every other N instance then reads everything again (the
 sync raised `typed_generation`), so none serves what it read before.
 
+Once a web build that reads by subject serves (piece 9), its pages read only `POST /subjects`
+and the named queries, which the `rows` engine refuses (503). So `move --back` is refused
+within a day of the last subject read (`store_meta.subjects_read_at`, stamped at most every 10
+minutes): `A page read by subject at ...`. Roll the web back first (an Instant Rollback to the
+build before piece 9: it reads the lists, which both engines serve), then
+`node scripts/backend.mjs move --back --web-rolled-back`. Pages still open on the newer build
+cannot load until they are reloaded, which brings the older build. Their device's outbox
+waits: taps not yet sent stay on the device, unseen by the older build, until a build that
+reads by subject serves again (then they are sent, or after 30 days shown as not sent). A tap
+redone by hand on the older build meanwhile is then sent twice with different command ids:
+a goal, card, substitution, moment, clock or period mark, or a team draft, is recorded twice,
+and a presence, attributes or playstyles set then overwrites what was set since. Changes of
+teams, of the next match and of a draft name what they expected and are refused instead.
+
 After an import into a store on `typed`, the typed tables are behind (`engine.behind` is the
 imported `seq`) until the first request, which takes the rows in; `verify` then says
 `The same.`.

@@ -245,7 +245,9 @@ async function answer(request: Request): Promise<Response> {
 
   if (action === 'store/back' && method === 'POST') {
     const typed = await import('./typed-store')
-    return json(200, await typed.moveBack())
+    /* `?webRolledBack=1`: the operator says the web build that reads by subject no longer serves. */
+    const webRolledBack = new URL(request.url).searchParams.get('webRolledBack') === '1'
+    return json(200, await typed.moveBack({ webRolledBack }))
   }
 
   if (action === 'epoch' && method === 'POST') {
