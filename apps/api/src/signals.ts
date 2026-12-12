@@ -12,6 +12,7 @@ import {
 } from '@repo/domain'
 import { currentRequest, describeError, writeLine } from './context'
 import { keepWorking } from './report'
+import { database, text } from './sql'
 
 /*
  * The `signals` port (docs/design/data-loading.md section 7, docs/backend.md
@@ -319,6 +320,24 @@ export function adapter(): Adapter | undefined {
 const visitorSubject = 'visitor'
 
 /**
+ * Whether the typed engine serves the store. On the rows engine (after
+ * `backend.mjs move --back`) a write publishes nothing and the feed tells no
+ * subject, so a socket would subscribe and hear nothing, and the page would
+ * have no move to judge it deaf by (docs/design/data-loading.md section 17):
+ * there, nobody is handed a socket and every page polls at today's pace. Read
+ * per ask, never cached: an instance must not keep handing out sockets after
+ * a move back. A store that cannot be read answers no too.
+ */
+async function servedByTyped(): Promise<boolean> {
+  try {
+    const [meta] = await database().query('SELECT engine FROM store_meta WHERE id = 1')
+    return meta !== undefined && text(meta, 'engine') === 'typed'
+  } catch {
+    return false
+  }
+}
+
+/**
  * How a reader listens: their channels, and the public channel of the page
  * they are on, if any, named at the vendor, under a token for exactly those.
  * A visitor (no reader) gets the public channel alone.
@@ -330,6 +349,7 @@ export async function connectionFor(
 ): Promise<SignalsConnection> {
   const chosen = adapter()
   if (chosen === undefined) return { vendor: 'none' }
+  if (!(await servedByTyped())) return { vendor: 'none' }
   const channels = [
     ...(reader === null ? [] : readerChannels(reader)),
     ...(shown === undefined ? [] : [shown]),

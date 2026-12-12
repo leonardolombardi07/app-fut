@@ -507,7 +507,7 @@ into: ship the release that reads a new field first.
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |
 | After a rollback, writes answer 503 `outdated` | The release rolled back from had started writing a row shape the one before does not read. Roll forward (promote the newer deployment again), or fix forward | The guard refuses instead of stripping fields |
-| The typed store misbehaves (release N) | `backend.mjs move --back`: served from `store_rows` again at once; a rollback of the build works too | N keeps `store_rows` current on both engines ("Moving to the typed store") |
+| The typed store misbehaves (release N) | `backend.mjs move --back`: served from `store_rows` again at once; a rollback of the build works too. Nothing more for signals: on `rows` a write publishes nothing, so `/api/v1/signals` answers `vendor: none` there (`connectionFor`), and pages poll at today's pace from their next token | N keeps `store_rows` current on both engines ("Moving to the typed store") |
 | A row upgrade was wrong | A new upgrade forward; if rows were damaged, restore | Upgrades are commands in all but name: logged, in the feed |
 
 A rollback never touches the database. Vercel stops auto-assigning the production address
