@@ -100,5 +100,6 @@ export const meta = {
   'meta.venue.media.title': 'Fotos do local',
 
   'meta.dev.title': 'Índice de telas',
+  'meta.dev.subjects.title': 'Prova dos assuntos',
   'meta.catalog.title': 'Catálogo de componentes',
 } as const

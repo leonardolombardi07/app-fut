@@ -642,6 +642,18 @@ Small first, each its own batch with `pnpm check` and a proof that needs no AWS:
 
 The vendor adapter (AppSync's WebSocket) is built last, after the trial's first check, since that check may change how a token reaches AppSync. Until then the vendor answers `none` and the poll carries everything at today's pace. Built on 2026-12-11 after the trial passed (`lib/data/live-socket.ts`, docs/backend.md "Signals"): a new connection for every new token, a reconnect when the page comes back, and the feed asked at once after each (re)subscribe and each signal.
 
+**Piece 4 as built (2026-12-12, beside the old layer; no screen reads it yet).** `lib/data/subjects/`: one collection per resource fed by our sync adapter (`collections.ts`), the store (`store.ts`), its index (`held.ts`), readiness (`ready.ts`: `useSubjectsReady`, which takes `useReady`'s name at the switch, and `useSubject`) and the leader (`leader.ts`); the proof screen is `/dev/subjects`, also served on `pnpm local` in development. What it settled:
+
+- **One request in flight**, and what screens open in the same task goes in one request: two answers applied out of order could put an older copy of a shared row over a newer one. An answer is applied in one task, each collection in one sync transaction, every row checked against its resource's schema (a row that fails is dropped and reported; its subject still loads).
+- **Who holds a row the answer carries once.** A subject holds every row of a nameable resource (players, people, photos, venues) that its rows name, whichever part of the answer carried it, and what those name in turn: the core's own players are the day's named ones, and letting the core go must leave the day its players. A named row only an older row names (a "since" answer) keeps its holders.
+- **A subject is let go 30 s after nothing holds it**, so going back asks only "since"; its rows go unless another subject holds them.
+- **A move heard while an answer was on its way asks again**, as for named answers (piece 3 gaps).
+- **The prototype reads whole after another tab's write**: its mock cannot say what moved, so "since" would answer nothing changed.
+- **A subjects answer moves the change cursor**, as a list does (the API sends the sequence it was read at): a page that reads only subjects would otherwise never poll.
+- **The leader lock is taken but gates nothing** until device storage (piece 6): without the persistence coordinator a tab that did not run its own store would have no rows. Pieces 5 (forwarding to the leader) and 6 switch it on.
+
+Seen on `/dev/subjects`, on the mock and on the real API (local PGlite): core and day in one request; another tab's write read as "since" for the day alone (real API) or whole (prototype); another `access` and another epoch read whole, the epoch also re-asking what the answer left out; a missing subject settles as missing; letting a day go removes its own rows and keeps the shared ones; a second tab does not lead. Not seen: the in-flight re-ask, and a row that fails the contract.
+
 ### What is shared with other sessions
 
 - C22.5 owns `named-queries.ts` (`answeredFrom`, `askAgain`) and moves screens to named answers: piece 3 changes how those answers are asked again, so it is agreed with C22.5 before it is touched; the resource-name map stays for the queries that have no `ETag` (C20.7's, the rows engine).

@@ -324,7 +324,8 @@ async function subjects(request: Request, actor: string): Promise<Response> {
   const asked = SubjectsRequest.safeParse(await bodyOf(request))
   if (!asked.success) return refusal(400, 'invalid', issues(asked.error))
   const { readSubjects } = await import('./subjects')
-  return json(200, await readSubjects(asked.data, actor))
+  const { answer, seq } = await readSubjects(asked.data, actor)
+  return json(200, answer, { [changeSeqHeader]: String(seq) })
 }
 
 /**
