@@ -911,6 +911,17 @@ function playerPhoto(ctx: Context, playerId: PlayerId, photoId: PhotoId): PhotoI
   return photo.id
 }
 
+/**
+ * A line of play (a goal, a card, a moment, extra time, a shoot-out) goes on a
+ * match that started: on one ahead it would wait unseen and greet its kick-off
+ * as a score. A result entered afterwards starts the game first.
+ */
+function startedOnly(match: Match): void {
+  if (match.status === 'scheduled') {
+    refuse('conflict', 'This match has not started: start it, or record its result')
+  }
+}
+
 function eventBase(
   ctx: Context,
   input: { eventId: MatchEventId; matchId: MatchId; at: Instant; seq: number },
@@ -4021,7 +4032,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   startMatch(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
-    if (match.status !== 'scheduled') return
+    /* Started already: two organizers tapping at once both see it start. */
+    if (match.status === 'live') return
+    if (match.status === 'finished') refuse('conflict', 'This match has finished')
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
     if (match.context.kind === 'competition') {
       const competition = found(
         ctx.db.get('competitions', match.context.competitionId),
@@ -4042,11 +4056,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('matches', { ...match, status: 'live', startedAt: input.at })
   },
 
-  /* A level knockout game finishes too: a first leg may end level, and penalties can come after. */
+  /*
+   * A level knockout game finishes too: a first leg may end level, and penalties can come after.
+   * One that never started is refused: finishing it would write a 0-0 nobody played, with no
+   * sides to say who was there. A result entered afterwards starts the game first.
+   */
   finishMatch(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
     if (match.status === 'finished') return
+    if (match.status === 'scheduled') {
+      refuse('conflict', 'This match has not started: start it, or record its result')
+    }
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
   },
 
@@ -4065,6 +4086,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   recordGoal(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     inMatch(match, input.teamId)
     namedInGame(ctx, match, [input.scorerId, input.assistId])
     ctx.db.put('matchEvents', {
@@ -4082,6 +4104,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   recordOwnGoal(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     inMatch(match, input.teamId)
     namedInGame(ctx, match, [input.playerId])
     ctx.db.put('matchEvents', {
@@ -4097,6 +4120,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   recordMoment(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     if (input.teamId !== undefined) inMatch(match, input.teamId)
     namedInGame(ctx, match, input.players)
     ctx.db.put('matchEvents', {
@@ -4112,6 +4136,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   recordCard(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     inMatch(match, input.teamId)
     namedInGame(ctx, match, [input.playerId])
     ctx.db.put('matchEvents', {
@@ -5799,6 +5824,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   recordPeriod(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     if (extraTimeOf(matchLog(ctx, match.id)) !== undefined) {
       refuse('conflict', 'Extra time already began')
     }
@@ -5819,12 +5845,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   recordShootout(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     checkShootout(ctx, match, input, new Set([base.id]))
     putShootout(ctx, base, input)
   },
 
   recordKick(ctx, input) {
     const { match, base } = eventBase(ctx, input)
+    startedOnly(match)
     inMatch(match, input.teamId)
     const shootout = deciderOf(match, matchLog(ctx, match.id))
     /* Only the match's standing shoot-out, played kick by kick, takes a kick. */
@@ -6350,9 +6378,14 @@ function historyOf(name: Historied, ctx: Context, data: unknown, before: Before)
       const { matchId, decision } = commands.abandonMatch.input.parse(input)
       return matchEntry(matchId, { kind: 'abandoned', matchId, decision })
     }
-    case 'finishMatch':
+    case 'finishMatch': {
+      /* Sent again once over, it changes nothing and says nothing new. */
+      const { matchId } = commands.finishMatch.input.parse(input)
+      if (before.matches.get(matchId)?.status === 'finished') return []
+      return matchEntry(matchId, { kind: 'result', matchId })
+    }
     case 'recordDecider': {
-      const { matchId } = commands.finishMatch.input.pick({ matchId: true }).parse(input)
+      const { matchId } = commands.recordDecider.input.pick({ matchId: true }).parse(input)
       return matchEntry(matchId, { kind: 'result', matchId })
     }
     case 'recordShootout':
@@ -6526,6 +6559,13 @@ function watched(name: CommandName, ctx: Context, data: unknown): Context {
   return { ...ctx, db: guarded.store, probes, facts }
 }
 
+function matchAsked(ctx: Context, data: unknown): [MatchId, Match][] {
+  const asked = z.object({ matchId: MatchId }).safeParse(data)
+  if (!asked.success) return []
+  const row = ctx.db.get('matches', asked.data.matchId)
+  return row ? [[asked.data.matchId, row]] : []
+}
+
 /**
  * Run one validated command, then bring every championship it touched up to
  * date. Returns what else changed. The handler cast is sound: `name` selected
@@ -6541,7 +6581,8 @@ function run(name: CommandName, given: Context, data: unknown): ResourceName[] {
         return row ? [[id, row] as const] : []
       }),
     ),
-    matches: new Map(),
+    /* The match a command names, as it was: whether it changed decides its history line. */
+    matches: new Map(matchAsked(ctx, data)),
   }
   const handler = handlers[name] as (ctx: Context, input: unknown) => void
   handler({ ...ctx, command: name }, data)
