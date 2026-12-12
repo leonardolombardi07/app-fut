@@ -451,8 +451,9 @@ A rollback never touches the database.
   - `updateMember`, `updatePlayerDetails`, `setPlayerCode` and `addExistingPlayer` are gone;
   - handlers read member Players only, and the API reads `person_id` alone;
   - an upgrade drops the groupless Player P2 left beside an account in no group (it shares its Person's id and nothing names it), and refuses the release if any other Player lacks a group or a standing.
+  - the network knows a Person (`networkSubjectOf`): an account with a Person and no Player (every sign-up from P3b, and whoever the drop leaves so) answers calls, gets a card and is vouched for.
 
-  **Not ready while the suite's `it.fails` "leaves an account with a Person only free to answer a call" stands:** the network still reads Player rows, so a dropped account (like every sign-up from P3b) could not answer a call. The rehearsal's finding 1 (`w25-release-rehearsal.md`) is why the drop exists.
+  The rehearsal's finding 1 (`w25-release-rehearsal.md`) is why the drop exists. Rehearsed from `after-r17` (`w25-p3b-settle-C24.16.md`): the count read 1 / 1 / 0 / 0 before and 0 after, the upgrade wrote 1 row, `health` current. **Rolled back to 17**, someone dropped signs in and edits their contact and availability, but cannot answer a call and has no card: as anyone who signed up on 17 itself, whose sign-up also writes a Person only. Rolling forward restores it.
 
   The branch's hand-over is `w25-person-p3b-C24.16.md`, and its PGlite proof ran in release order.
 - **Built from:** `claude/w25-person-p3b` (`642e8694` today), merged with `staging` again and the proof run again. If `staging` gained a migration, its backfill folder is renamed and re-parented after it.
