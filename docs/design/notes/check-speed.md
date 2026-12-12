@@ -178,3 +178,54 @@ Not recommended:
   - In both orders, `pnpm dev` and every build regenerate the tree, so a stale file never ships.
 
   So nothing that was guarded before is lost. A cheap generate step would need `@tanstack/router-cli`, which is not installed. It is not worth a new dependency for a case the old order did not cover either.
+
+## Applied on 2026-12-12 (`claude/w25-check-lighter`)
+
+### What changed
+
+- **Route-tree guard.**
+  - `pnpm check` ends with `git diff --exit-code -- apps/web/src/routeTree.gen.ts`.
+  - `src/routeTree.gen.ts` is now also an output of the web build, so a build replayed from cache restores the regenerated tree, and the guard still sees a stale one.
+- **`api-client generate` exits 0.**
+  - It runs only the test that writes `openapi.json` (`-t "is up to date with the contract"`); the parked path-count test is skipped, not masked.
+  - Measured: exit 0, 1 passed and 1 skipped, 4 s, under 0.3 GB; `openapi.json` unchanged.
+- **Lint per package, cached by turbo.**
+  - Each package has `lint: eslint .`, and the root files have `lint-root`. `pnpm lint` is `turbo run lint lint-root`.
+  - The lint task depends on `^lint`, so web lints after the packages it imports, beside the API at most.
+  - Its inputs add the root `eslint.config.js`, and it passes `NODE_OPTIONS` through.
+  - Turbo folds every internal dependency's files into a task's hash. A dry run showed an edit to `@repo/config` changing every hash, and an edit to `domain` changing web's but not i18n's. So a type change in a dependency re-lints its dependents.
+
+### Proof that the per-package lint finds the same violations
+
+Sample violations were planted in four packages:
+- **type-aware:** `no-floating-promises` in mocks, `no-unsafe-assignment`;
+- **import bans:** domain importing `node:fs`, the API importing `@/lib/head`;
+- **literal JSX text** in web;
+- **a palette class and a raw colour** in web.
+
+Then:
+- `eslint .` and the turbo lint both reported the same 8 findings (normalized to `file:line rule`, compared with `diff`).
+- **A type change in `domain` only.** The web probe called a domain function without awaiting it. Then only that function's return type became a `Promise`.
+  - The turbo lint re-ran domain and every package that depends on it. Web now reported `no-floating-promises`. i18n, design-tokens and the root replayed from cache.
+  - Both ways reported the same 9 findings.
+  - Clean evidence of the dependency hashing: `api-client` had passed and was cached, then missed after the domain-only edit. Web had failed before, and failures are not cached.
+- No rule needs every package's types at once, so nothing was lost. The rules that read paths are matched against the root config's folder whatever the working folder is.
+
+### Numbers
+
+| | Before (one `eslint .`) | After (turbo, per package) |
+|---|---|---|
+| Lint, cold | 160-179 s | 158-171 s |
+| Lint, nothing changed | 160-179 s | 0.3 s |
+| Lint, web changed only | 160-179 s | about 145 s (web alone, measured 143 s) |
+| Lint peak | 4.8 GB | 3.9-4.1 GB |
+| Full `pnpm check`, cold, every task a miss | about 330 s | 352 s (lint 158 s, build and type-check 117 s, tests, guard) |
+
+**The check's peak is now the turbo phase, not lint:** 5.1 GB.
+- That is `vite build` (3.2 GB in this run, 2.3 GB on 2026-12-11) overlapping the web `tsc` (1.9 GB), since the type-check no longer waits for the build.
+- `heavy-lock.sh` now defaults to a peak of 5,632 MB (5.5 GB), up from 5,120.
+
+**Memory on the machine stays tight:**
+- During the single-run lint in this proof, free memory fell to 816 MB with the other sessions running.
+- The script's 4 GB test happens only at start.
+- So each hold should do one heavy step, which is what the coordinator asked for.
