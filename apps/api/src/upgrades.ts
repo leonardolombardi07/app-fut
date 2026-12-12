@@ -8,7 +8,7 @@ import {
   type ResourceName,
   type Session,
 } from '@repo/domain'
-import { planFold, type Db } from '@repo/mocks'
+import { planFold, storeOveralls, type Db } from '@repo/mocks'
 
 /*
  * Row upgrades (docs/backend.md, "Migrations and rollback", rule 3): filling a
@@ -159,6 +159,17 @@ export const upgrades: readonly Upgrade[] = [
       }
       return ['polls']
     },
+  },
+  {
+    /*
+     * C25.3, "One scale" (docs/architecture.md): the overall is stored, one
+     * number per player whatever the position. Each player's is stored as
+     * what their groups add up to at their position today, so nothing
+     * visibly changes; after the fold above, on the Players. A stored one is
+     * kept, so a second run changes nothing.
+     */
+    name: '20261211_stored_overall',
+    run: storeOveralls,
   },
 ]
 

@@ -15,7 +15,7 @@ import { publishSignal } from './signals'
  * `apiFetch`.
  */
 
-const storageKey = 'mock:db:v19'
+const storageKey = 'mock:db:v20'
 const filesDatabase = 'mock-files'
 
 let starting: Promise<void> | undefined
