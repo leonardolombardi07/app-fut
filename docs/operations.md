@@ -498,6 +498,39 @@ production; to read it, run the migrator against a branch you may read. `pnpm db
 fails a pull request whose `rowShape.writes` is above the `reads` of the branch it merges
 into: ship the release that reads a new field first.
 
+### The release window (W26)
+
+W26's release migrates in two hops (dedc8211, then the candidate). Production's build keeps the
+public address until the candidate is promoted, and people keep tapping meanwhile. Errors are
+accepted during that time; wrong or lost data is not. `apps/api/scripts/release-window.mjs`
+keeps the old build from writing what the hops would strand.
+
+**`close`**, before hop 1's first migration, does two things:
+
+- **A trigger on `auth_user` refuses any change to an account's player.** The old build links
+  an account outside the store (a claim, a rebind, a sign-up) in `player_id`. Hop 1's backfill
+  copies that column once and hop 2 drops it, so a link made in between would answer 200 and
+  be lost.
+- **The store's shape goes up to 11.** The old build, which reads up to 4, then answers 503
+  `outdated` to every store write before writing anything.
+
+**`reopen`** is the way back, and only before hop 1's first migration. It refuses once a later
+migration is recorded. After that there is only forward: run the failed hop again. If that
+cannot work, restore the `pre-release/` Neon branch; the "Restoring" section below says how.
+
+**`finish`** removes the trigger, once hop 2 has dropped `player_id`.
+
+Every command is idempotent and prints counts only, with `status` to read where things stand.
+The connection is as in `migrate.mjs`. What the people using the app see while the window is
+closed:
+
+- Pages load.
+- Every change fails with "try again".
+- Sign-in works, but taking a profile or signing up fails.
+
+Rehearsed on PGlite, with production's build writing throughout. The notes are in
+`w26-window-closure.md`, in the orchestrator's notes folder.
+
 ## Rolling back
 
 | What | Do | Safe because |
