@@ -200,6 +200,11 @@ function main() {
   if (names.length > 0) {
     // As in the full check: lint first, then type-check beside the build.
     results.push(run('lint', 'pnpm', ['exec', 'turbo', 'run', 'lint', '--continue', ...filters]))
+    /*
+     * Read from the cache, never written: writing the web build's outputs
+     * kept turbo alive about 100 s after the build ended (measured 2026-12-12),
+     * and a branch's build is one no later run asks for again.
+     */
     results.push(
       run('type-check and build', 'pnpm', [
         'exec',
@@ -208,6 +213,7 @@ function main() {
         'build',
         'typecheck',
         '--continue',
+        '--cache=local:r',
         ...filters,
       ]),
     )
