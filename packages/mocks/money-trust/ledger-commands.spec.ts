@@ -68,6 +68,24 @@ describe('recording money', () => {
     ])
   })
 
+  it("keeps a command id its caller's: another caller's same id is a command of its own", () => {
+    const world = harness()
+    const added = appendsOnly(world, () => {
+      world.ok('registerPayment', payment('pay-1', people.member, 'pot', 2400), 'admin', 'same')
+      /* Another organizer, in another group, happens on the same id: written, not acknowledged. */
+      world.ok(
+        'registerPayment',
+        { ...payment('pay-2', people.otherAdmin, 'pot', 1500), groupId: ids.otherGroup },
+        'otherAdmin',
+        'same',
+      )
+    })
+    expect(added).toMatchObject([
+      { id: 'pay-1', groupId: group, amount: 2400 },
+      { id: 'pay-2', groupId: ids.otherGroup, amount: 1500 },
+    ])
+  })
+
   it('refuses, writing nothing, whoever may not move this money', () => {
     const world = harness()
     world.ok('addCharge', charge('fee', people.member, 2500), 'admin')

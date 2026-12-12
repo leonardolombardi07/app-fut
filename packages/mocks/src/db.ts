@@ -58,8 +58,9 @@ export type Db = {
   get: <Name extends ResourceName>(name: Name, key: string) => Row<Name> | undefined
   put: <Name extends ResourceName>(name: Name, row: Row<Name>) => void
   remove: (name: ResourceName, key: string) => void
-  wasProcessed: (commandId: string) => boolean
-  markProcessed: (commandId: string) => void
+  /** By the key `processedKey` makes: a command id is its caller's. */
+  wasProcessed: (key: string) => boolean
+  markProcessed: (key: string) => void
   /** Every tombstone, for reads to skip what they cover. */
   deletions: () => Deletion[]
   deletion: (kind: DeletionKind, id: string) => Deletion | undefined
@@ -182,6 +183,27 @@ function deletionKey(kind: DeletionKind, id: string): string {
 
 function emptyTables(): Tables {
   return Object.fromEntries(resourceNames.map((name) => [name, new Map()])) as Tables
+}
+
+/**
+ * A command id is its caller's (C26.2): kept with the actor, so that another
+ * caller's same id is a command of its own, never acknowledged in its place.
+ * Without an actor the id stands alone.
+ */
+export function processedKey(actor: string | null, commandId: string): string {
+  return actor === null ? commandId : `${actor}\u001f${commandId}`
+}
+
+/**
+ * Whether this caller's command was applied: by its key, or by the bare id
+ * that a command applied before ids were the caller's was kept under.
+ */
+export function wasApplied(
+  db: Pick<Db, 'wasProcessed'>,
+  actor: string | null,
+  commandId: string,
+): boolean {
+  return db.wasProcessed(processedKey(actor, commandId)) || db.wasProcessed(commandId)
 }
 
 function fill<Name extends ResourceName>(tables: Tables, name: Name, rows: Row<Name>[]): void {
