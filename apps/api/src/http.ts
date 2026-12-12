@@ -204,7 +204,9 @@ async function answer(request: Request): Promise<Response> {
 
   if (first === 'changes' && second === undefined && method === 'GET') {
     if (actor === null && visiting === null) return signedOut()
-    return await countedRead(request, actor, 'feed', () => feed(url, actor, visiting, origin))
+    return await countedRead(request, actor, 'feed', () =>
+      feed(url, actor, visiting, origin, 'sql'),
+    )
   }
 
   if (first === 'subjects' && second === undefined && method === 'POST') {
@@ -216,7 +218,7 @@ async function answer(request: Request): Promise<Response> {
     /* A visitor listens only on a public page: its channel is anyone's. */
     const shown = url.searchParams.get(publicChannelParam)
     if (actor === null && shown === null) return signedOut()
-    return await countedRead(request, actor, 'queries', () => signals(actor, shown))
+    return await countedRead(request, actor, 'queries', () => signals(actor, shown, 'sql'))
   }
 
   if (first === 'commands' && second === undefined && method === 'POST') {
@@ -251,7 +253,9 @@ function feedVersionOf(url: URL): number {
  * Where the poll and `/signals` learn who listens: the whole-store cache, or
  * SQL alone (`listenerOf` in `subjects.ts`, step 9a of
  * w25-handlers-move.md), so a cold instance answers without loading the
- * store. The routes still read the cache; the rows engine always does.
+ * store. The routes read SQL (switched on 2026-12-13, owner decision 3);
+ * the cache stays callable for the equivalence proofs, and the rows engine
+ * always reads it.
  */
 export type ListenFrom = 'cache' | 'sql'
 

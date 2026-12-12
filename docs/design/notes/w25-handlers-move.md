@@ -243,7 +243,7 @@ This is the one list of the cache's readers: the performance review's table ("Fo
 Steps to add before 9. Each is small and independent of piece 9 unless marked otherwise:
 
 - **9a. Listening in SQL.** The poll and `/signals` learn who listens without the cache, and `/signals` with no vendor reads nothing.
-  - *Built 2026-12-12, beside the old path.* The routes still read the cache, and the rows engine always does. Switching is passing `from: 'sql'` at the two route calls. The reader is now one statement for the subject reads too (it was two).
+  - *Built 2026-12-12, beside the old path; switched on 2026-12-13* (owner decision 3, `docs/design/notes/owner-decisions-2026-12-13.md`): the two route calls pass `from: 'sql'`. The cache path stays callable for the proofs, and the rows engine always reads it. The reader is now one statement for the subject reads too (it was two).
   - *Proof (PGlite, scripts not committed).* Every captured world was replayed (186 worlds, 774 commands). After each command, every actor in it was asked both ways: 8,201 readers, 32,804 `/changes` answers and 8,201 `/signals` answers (since the last command, feed 1 and 2, with and without a championship's page), plus 1,055 addresses (ids, addresses and former addresses in either case, and an unknown one). There were 0 differences. A Person with three Players, one of them in a deleted group, and that group's other members also matched: 25 actors, 0 differences.
   - *Measured* on a fresh process (a cold instance), as player-leo, with vendor `fake`, on the demo seed (1,324 rows) and on 100 cloned groups (78,024 rows), at 0 / 5 / 20 ms a round trip:
 
