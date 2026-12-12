@@ -1,0 +1,286 @@
+# C22.8 part 2: the handlers leave `@repo/mocks`, and writes load per scope
+
+A design note, written 2026-12-12 from `origin/staging`. No code changed. Part 1 (the command-to-permission map, `commandPermissions`, enforced by `allow`) is done. This note covers the rest of stage F of `docs/design/data-loading.md` (decision 11, section 11): where the command handlers live, what each one declares that it reads, and how the API stops holding every row.
+
+Read from code, not from memory of it: `packages/mocks/src/backend.ts` (7,160 lines; `handlers` is lines 2224 to 5908), `standing.ts`, `deletions.ts`, `fold.ts`, `apps/api/src/typed-store.ts`, `store.ts`, `eslint.config.js`. Section 3's table comes from a script that walked every handler's calls to `ctx.db` through its helpers; the cross-scope helpers were then read by hand. The script is not in the repo; step 2 of section 4 replaces it with a recorder that runs in the product.
+
+## 1. How it works today
+
+### The journey of one command
+
+Ana taps "gol" on the board. `POST /api/v1/commands/recordGoal` reaches `store.ts` `execute`, which calls `typedWrite` (`typed-store.ts`):
+
+1. **Guess the locks.** `guessScopes` walks every string in the input and looks each up in `cache.scopeOf`, a map of every key in the store to its scope. It takes the global lock shared and the guessed scopes exclusive.
+2. **Catch the copy up.** `catchUp` reads `store_changes` since the instance's `cache.seq` and re-reads the rows those writes name. An instance with nothing (`cache.seq === 0`) runs `loadAll`: every table, whole.
+3. **Run the mock's handler.** An `Overlay` (copy-on-write over the cache) is handed to `createMockBackend` as its `Db`; `backend.execute(name, body, actor)` is exactly what the prototype runs in the browser. The handler is synchronous and reads whatever it likes.
+4. **Store the difference.** The rows the handler put or removed are written, each only if its `version` is still the one read. If a written row's scope was not held, or a version moved, the transaction rolls back and the command runs again (a third attempt takes the global lock exclusive).
+
+Reads (`typedRead`: the lists, the untagged named queries, the upload checks) answer from the same cache. The subject reads of stage B do not: they are SQL.
+
+### On what copy
+
+One `cache` per API instance: every row of every resource, every tombstone, every applied command id, and `scopeOf` for every key. Nothing in it is per group.
+
+### What that costs
+
+| Cost | Number | Source |
+|---|---|---|
+| Memory per instance | heap +32 MB (353 MB resident) at today's size; +104 MB (459 MB) at ten times | data-loading.md section 12, PGlite, 2026-12-11 |
+| A fresh instance's first answer | every list 3.2 s; 10.5 s at ten times (14.4 s at a 20 ms round trip) | same |
+| A named query still on the cache, cold | `groupMoney` 1.9 s, because it loads every row first | same |
+| Growth | 0.6 to 1 MB and 2,500 to 4,000 rows per group per year; 100 groups for a year is about 100 MB held by every instance | data-loading.md section 2, arithmetic |
+| Work per command, unmeasured | every command scans whole tables (below) | read from code |
+
+Three things every command does today, whatever it is about:
+
+- `execute` calls `hiddenOf(db)`: all tombstones, then every session, competition, match and media row in the store, to learn whether the input names something deleted.
+- `allow` (and `actingIn`, `standingOf`) calls `playerIn` and `membershipsOf`: every player and every membership in the store, filtered to one group.
+- `run` calls `competitionsTouched`, and for a championship `settleCompetition`, which scans every match event and ruling in the store to find one championship's.
+
+So a goal in one group costs time proportional to every group. That is invisible with one group and is the second reason, after memory, that this is due "before a tenth group exists or a cold start passes 5 s".
+
+### What already holds, and is kept
+
+- No handler changes a row it was handed; append-only resources only get new rows (backend.md, "Typed store").
+- Versions are the guarantee and locks the fairness: a stale read can never overwrite a newer row.
+- Every row has a stored scope (`g:`, `k:`, `s:`, `p:`, `v:`, `c:`) and every row's subjects are computed by `placementOf` (`@repo/domain` `subjects.ts`). `subject_heads` holds each subject's version, kept by every typed write.
+- Handlers are synchronous and pure over the `Db` seam. All I/O is before and after them.
+
+## 2. The target
+
+### The same journey afterwards
+
+Ana taps "gol". The API:
+
+1. **Asks the declaration.** `commandScopes.recordGoal(input)` answers, from the input alone: "the match `M`'s day or championship, and its group's core".
+2. **Resolves and checks, in one statement.** `M` -> `day:S` -> `g:G`; whether `M`, `S` or `G` is deleted; Ana's own rows; the version of group `G` and of the subjects asked.
+3. **Takes exactly the locks it needs.** The scopes are known before the handler runs. No guess, no "ran outside, run again".
+4. **Checks its copy of group `G`.** Same version: no row is read. Moved: the subjects whose heads moved are read again. Not held: `core:G` and `day:S` are loaded (about 45 rows for a day today).
+5. **Runs the same handler**, on a view that holds only what was declared. A read outside it throws.
+6. **Stores the difference** as today, version-checked.
+
+A cold instance loads nothing. Its first command loads one group's core and one day. Memory is the groups recently written to, evicted least recently used.
+
+### Where things live
+
+| What | Where | Why |
+|---|---|---|
+| Pure rules: `can`, `evaluateEntry`, the ledger, `championshipOf`, `reconcile`, `trustProfileOf`, `placementOf`, ... | `@repo/domain`, unchanged | architecture.md section 3 |
+| `commandPermissions` (part 1) and `commandScopes` (new): one entry per command, `satisfies Record<CommandName, ...>` | `@repo/domain`, beside the contract | Both are facts about a command that the browser may also use (the outbox, a prefetch); neither needs a database |
+| The handlers, their helpers, the runner (`run`: tombstones, settle, championship history) and the scope guard | `apps/api/src/commands/`, importing `@repo/domain` only (lint-fenced: no driver, no `node:`, no Hono) | The owner's decision of 2026-12-09. See open question 1: this collides with a lint rule, and there is an alternative |
+| Resolve, load, per-group copies, locks, store | `apps/api` (`typed-store.ts`'s successor) | Server only |
+| Seed, personas, the crude `Db` (`db.ts`), the MSW handlers (`http.ts`), provider simulators, the mock subject log, the browser file store | `@repo/mocks` | What a mock is |
+
+**What `@repo/mocks` keeps for the web's mock build: no rule code at all.** `createMockBackend` becomes a shell: it takes the handlers, the runner and the guard from the one place they live and runs them over its in-memory `Db`. The mock runs every command through the *same guard with the same declarations*, with its whole memory standing in for "loaded". So:
+
+- mock and API cannot drift, because there is one copy of every handler and every declaration;
+- a declaration that is too narrow fails in `pnpm dev`, on the developer's screen, before it reaches the API.
+
+### The declaration
+
+In the vocabulary the reads already use (subjects), plus what subjects do not cover. A sketch of the shape, not final names:
+
+```ts
+/* What a command reads, from its input alone. Pure; lives beside the contract. */
+type ScopeAsk = {
+  /* The actor's own rows: Person, their Players in every group, memberships, availabilities. */
+  me?: true
+  /* Group parts. `of` is a group id, or an id the loader resolves to one. */
+  core?: Ref
+  day?: Ref /* a session, or a match, poll, attendance or draft of one */
+  cup?: Ref /* a competition, or a match, ruling or draft of one */
+  history?: { of: Ref; parts: readonly ('money' | 'media' | 'record')[] }
+  /* Rows of other scopes, read by key, fresh, never cached. */
+  venues?: readonly VenueId[]
+  people?: readonly PlayerId[]
+  /* Questions about the whole store, each answered by an index. */
+  probes?: readonly Probe[] /* idFree, addressFree, codeFree, venueInUse, courtsHeldFor, ... */
+}
+```
+
+Rules:
+
+- **From the input alone.** A declaration never reads a row. What the input cannot say directly (a match's day) is a `Ref` the loader resolves in SQL through the generated columns that exist (`session_id`, `competition_id`, `match_id`, `group_id`).
+- **A write scope is the read scope** unless the entry says otherwise. A put outside it throws, where today it means "run again with more locks".
+- **Group parts are cached; everything else is read fresh** inside the write's transaction: person rows, venue rows, named rows and probes are by key or by index, a handful of rows.
+- **Named rows travel as they do for reads**: the Players, people and venues that loaded rows name (`idsNamedBy`) are fetched with them.
+
+### The copy, and the group's version
+
+- **One copy per group per instance**, made of the parts loaded so far (`core`, some `day:`, some `cup:`, parts of `history`), each with the version it was read at. Least recently used groups are dropped past a memory bound.
+- **Checked against the group's version**: a new `scope_heads` table, one row per stored scope, the sequence number of the last write that touched it, written in the statement that already writes the change row and `subject_heads`. Under the group's lock, "my copy is at the head" means no row of the group changed; that is the common case and costs no read. When it moved, `subject_heads` says which parts to read again (`subject_changes` gives the rows; below its floor, the part whole).
+- **A write the log did not see is never "nothing changed"**, the same rule as subjects: the previous build during a release, the rows engine, the sync and the move leave `scope_heads` behind `store_meta.seq`; every copy is then stale until a write that keeps it has passed. A new epoch or `typed_generation` drops every copy.
+- The row `version` check on every stored row stays. The copy is an optimisation; it is never the guarantee.
+
+`scope_heads` is one additive table and one `store_meta` column, no backfill (a scope with no row reads as "not held"). It is a migration, so it ships alone and on the owner's word. Without it the same check is `subject_heads` for every held part, which is exact only if every row of a group sits in a subject the copy holds; the table makes it exact by construction.
+
+### Reaching outside fails loudly
+
+| The handler does | The guard answers |
+|---|---|
+| `get(resource, key)`, the row is in a loaded part or was fetched by key | The row |
+| `get` misses, and the loader looked for that key (an id in the input, an id a loaded row names, a new id's `idFree` probe) | `undefined`: known absent |
+| `get` misses on a key nobody looked for | Throws `OutsideScope` |
+| `rows(resource)`, the entry declares that resource as scanned in a part that is loaded whole | Those rows only |
+| `rows(resource)` for anything else | Throws `OutsideScope` |
+| `put` or `remove` a row whose scope or subject is outside the entry | Throws `OutsideScope` |
+
+`OutsideScope` is a bug, never a refusal: `500`, nothing stored, the command id not marked applied, one log line (`scope.outside`: command, resource, key) and an alert. It is the same stance as part 1's `allow`. A missing row may never read as "does not exist": that was the reason per-scope loading was rejected in package 7 (backend.md), and this table is the answer to it.
+
+### What it does not change
+
+The contract, any command's input, any refusal, the rows written, `store_changes`, subjects, signals, replay (`minted` ids), the `effect` digest of confirmed-first commands. Handlers stay synchronous.
+
+## 3. The scope vocabulary, and all 170 commands
+
+### Kinds
+
+| Kind | Rows | Stored scope | Cached |
+|---|---|---|---|
+| `me` | the actor's Person, their Players in every group, live and archived memberships, availabilities, photos | `p:` and the Players' `g:` | No |
+| `core:G` | the group, its Players and memberships, invites, invitations, ties, pools, series, vouches, open calls, its competitions' rows, its sessions not yet finished | `g:G` | Yes |
+| `day:S` | the session, attendances, teams, next match, drafts, matches, their events, tallies, polls | `g:G` | Yes |
+| `cup:K` | the competition, its matches and events, rulings, log, notices seen, polls, drafts | `g:G`, or `k:K` when no group hosts it | Yes |
+| `history:G` / `money` | the whole ledger, payment claims; attachments by id | `g:G` | Yes |
+| `history:G` / `media` | media, notes and files of the group | `g:G` | Yes |
+| `history:G` / `record` | every session, attendance, match, event and tally of the group | `g:G` | Yes |
+| `venue:V` | the venue, its changes, media, bookings, its clubs | `v:V`, `c:` | No |
+| probes | a question about the whole store, by index | - | No |
+
+`core`, `day`, `cup` and `me` are exactly the subjects of data-loading.md section 14; `history` is cut in three because no handler needs all of it and one (`record`) is the only part that grows without bound.
+
+### Every command, by the widest thing it reads
+
+Every command also reads `me` (who acts) and the tombstones of what its input names; those are left out of the table. "+" marks what a command reads beyond its row's kind. Letters point at the hard cases below.
+
+| Reads | n | Commands |
+|---|---|---|
+| **`me` only** | 7 | `updatePerson`, `setContact`, `verifyIdentity`, `postAvailability`, `withdrawAvailability`; + probe `codeFree` [b]: `setPersonCode`, `setPlayerCode` |
+| **`core:G`** | 25 | `setEntryPolicy`, `setKeeperView`, `setGroupRotation`, `setGroupFees`, `removeGroupSlot`, `setMainSlot`, `setLedgerSettings`, `setTie`, `setPlaystyles`, `setAttributes`, `saveAttributes`, `updateMember`, `removeMember`, `restoreMember`, `unlinkPlayer`, `revokeInvite`, `vouchFor`, `closeCall`, `withdrawGroupInvitation`, `addExistingPlayer`, `restoreGroup`; + a media file by key: `setGroupIdentity`; + a venue by key: `setGroupSlot`; + a session by key: `createInvite`; + probes `idFree`, `addressFree` [a] and a venue: `createSession` |
+| **`core:G` + `day:S`** | 18 | `updateSession`, `setSessionTiming`, `setSessionTimes`, `renameSession`, `setSessionDescription`, `setSessionRules`, `saveTally`, `markPresence`, `startSession`, `changeTeams`, `planNextMatch`, `restoreSession`; + venues by key: `setSessionPlaces`, `startSessionMatch`, `recordMatch`; + probe `addressFree` [a]: `setSessionAddress`; reads far wider than it needs [k]: `castVote`, `submitBallot` |
+| **`core:G` + the match's `day:S` or `cup:K`**, resolved from a match, draft or call id | 37 | `startMatch`, `finishMatch`, `restoreMatch`, `reopenMatch`, `discardMatch`, `resetGame`, `setMatchColours`, `setMatchTimes`, `swapMatchSides`, `setMatchGoalLimit`, `correctLineups`, `recordGoal`, `recordOwnGoal`, `recordMoment`, `recordSubstitution`, `recordCard`, `voidEvent`, `amendEvent`, `recordDecider`, `recordPeriod`, `recordClock`, `recordShootout`, `recordKick`, `amendKick`, `claimGoal`, `confirmClaim`, `rejectClaim`, `recordWalkover`, `abandonMatch`, `createTeamDraft`, `createCompetitionTeamDraft`, `changeTeamDraft`, `renameTeamDraft`, `removeTeamDraft`, `restoreTeamDraft`, `openCall`; reads every venue [q]: `setMatchPlace`. In a championship the runner settles it afterwards [o], so the cup is read whole |
+| **`core:G` + `cup:K`** (`cup:K` alone for an open championship) | 19 | `changeCompetitionPlayers`, `changeCompetitionTeams`, `scheduleCompetitionMatch`, `planMatches`, `issueRuling`, `changeStages`, `changeCompetitionSettings`, `setCompetitionDates`, `updateCompetition`, `setCompetitionDescription`, `submitCompetitionBallot`, `closeCompetitionVote`, `setCompetitionPlaces`, `markNoticesSeen`, `restoreCompetition`; + probes [a]: `createCompetition`, `setCompetitionAddress`; several cups at once [n]: `createSeries`, `startSeason` |
+| **`core:G` + `money`** | 15 | by key only: `refusePaymentClaim`, `withdrawPaymentClaim`; + everyone who ever played in the group [r]: `registerPayment`, `claimPayment`, `confirmPaymentClaim`, `addCharge`, `recordExpense`, `createPool`, `editPool`; `reverseEntry`, `chargeMonthly`; + `day:S`: `chargeDropIns`, `splitCourt`, `setSessionCourtCost`, `finishSession` |
+| **`core:G` + `media`** | 8 | `removeMedia`, `restoreMedia`, `addMediaNote`, `editMediaNote`, `removeMediaNote`, `restoreMediaNote`; + a match and its events in its day or cup: `addMedia`, `editMedia` |
+| **`core:G` + `record`** | 4 | `answerSession` (+ `day:S`, `money`: the entry policy, [s]), `reviewPlayer` (+ `cup:K` when about a championship), `mergePlayers` (rewrites the group, [j]); one review by key: `withdrawReview` |
+| **A person and a group** (`p:` and `g:` together) | 14 | `createGroup`, `addPlayers`, `updatePlayerDetails`, `updatePlayer`, `claimProfile`, `joinByInvite` (+ `day:S`), `inviteToGroup`, `inviteToCall` (+ another person's availabilities [l]), `withdrawApplication` (+ `day:S`), `decideApplication`, `answerInvitation` (+ `day:S` or `cup:K`); + `record`: `applyToCall` [h], `linkPlayer`, `answerGroupInvitation` [j] |
+| **`venue:V`** (and the groups the actor runs, [f]) | 16 | `createVenue`, `editVenue`, `setCourt`, `setVenueStaff`, `removeVenueStaff`, `setCourtRate`, `removeCourtRate`, `addClubManager`, `removeClubManager`, `decideBooking`, `cancelBooking`, `addVenueMedia`, `editVenueMedia`, `removeVenueMedia`, `restoreVenueMedia`, `restoreVenue` |
+| **A venue and every group, or a group and every venue** | 7 | venue -> groups [e]: `removeCourt`, `deleteVenue`; group -> venues [g]: `requestBooking`, `cancelSession`, `deleteSession`, `deleteCompetition`, `deleteGroup` |
+
+Total 170. 99 of them (rows 2 to 5) need only a group's core and at most one day or championship: the match day never loads history.
+
+### The hard cases
+
+Each is a read that crosses groups, venues or persons today. "Fix" is how the declared, narrow read gives the same answer.
+
+| | What | Commands | Reads today | Fix |
+|---|---|---|---|---|
+| a | **An address is free** (`slugsInUse`, `refuseIdThatIsAnAddress`) | `createSession`, `setSessionAddress`, `createCompetition`, `setCompetitionAddress`, `startSeason` | every session and competition of every group | Probe `addressFree`, under the `a:addresses` lock that already exists; needs an index that covers `formerSlugs` |
+| b | **A code is free** (`personWithCode`) | `setPersonCode`, `setPlayerCode` | every person and player | Probe `codeFree`; `players.code` is unique already |
+| c | **A new id is free** (`refuseTakenId`, `refuseTakenIds`) | most commands that create a row | one `get` per id; for a membership id also the archive and every player | Probe `idFree`: primary-key lookups, part of the resolve statement |
+| d | **Is it deleted** (`namesHidden(input, hiddenOf(db))` in `execute`) | all 170 | all tombstones and every session, competition, match and media row | The resolve statement reads the tombstones of the ids the input names and of their parents |
+| e | **A venue or court is in use** | `removeCourt`, `deleteVenue` | every session, competition, match, group and booking | Probe `venueInUse(venue, court?)`. A venue command reading every group is real: the answer is a yes or no, never rows |
+| f | **Who may edit a venue** (`reachOf`) | most venue commands, `requestBooking`, `deleteVenue`, `removeCourt` | every membership and player (the groups the actor is admin of), every club | `me` already holds the actor's memberships; the groups by key; the clubs the actor manages by index |
+| g | **A group lets go of courts** (`releaseCourts`), **and asks for one** | `cancelSession`, `deleteSession`, `deleteCompetition`, `deleteGroup`, `requestBooking`, `cancelBooking` | every booking | Bookings by purpose (session, competition, group) and by court; the write is to `v:` scopes found by that read, so the locks are known only after the resolve |
+| h | **An outsider's network card** (`callDecision`) | `applyToCall` | every attendance, session and vouch | The applicant's own attendances and vouches by `player_id`, and those sessions by key: one person across groups, never a group's rows |
+| i | **A person meets a group** | the 14 of the person-and-group row | `p:` and `g:` rows together; `reachedPerson` reads both people's memberships in every group | `me`, `people: [the other]`, `core:G`. Both scopes are locked; this is the case package 7 handles by running again |
+| j | **A Player is folded into another** (`repointGroup`, `meetOnADay`) | `linkPlayer`, `mergePlayers`, `answerGroupInvitation` | every resource, filtered to the group; rewrites every row that names the id, append-only logs included (`app.rewrite = 'merge'`) | `core` + every part of the group. The one honest "whole group" write; rare |
+| k | **May they vote** (`votesOnDay` -> `readerOf`) | `castVote`, `submitBallot` | builds the whole `Reader`: every membership, player, open call and group | It needs one fact: is this day one the actor was hired for. `me` + the group's open calls (in `core`). The helper is narrowed, same answer |
+| l | **Has the invitee said they are free** | `inviteToCall` | every availability | `people: [invitee]`: that person's availabilities by `player_id` |
+| m | **Naming a manager** | `addClubManager` | the club, and that the person exists | the club by key, `people: [them]` |
+| n | **A league's next season** | `startSeason`, `createSeries` | every competition; each of last season's cups whole | Competitions by series (an index on the row's `series.seriesId`), then each as `cup:K`; they are one group's |
+| o | **The runner settles a championship** after any command that names a competition, a championship's match or a team call | every cup-side command | every match event and ruling in the store | The cup is in the declaration, so it is loaded whole; `settleCompetition` then scans only it |
+| q | **Where a match is** (`placeOfMatch(match, session, rows('venues'))`) | `setMatchPlace` | every venue | the venues the session names, by key |
+| r | **Who may be a party in the caixa** (`knownParties`) | the seven marked [r] | every session and attendance of the group | Honest today: `record` (attendances only). Asks for one fact, "ever played here"; see open question 3 |
+| s | **The entry policy** (`trustProfile`) | `answerSession`, `applyToCall` (a member) | the group's every session, match, event, tally, attendance, vouch and ledger entry | `record` + `money`. The hottest heavy command: every "vou" reads a group's whole record. Open question 3 |
+| u | **Uploads** (`admitAttachment`, `admitPhoto`, `admitMedia`, `recordUpload`) | not commands, but they run on the same cache | the group's core, or a person | They get entries of the same shape and go through the same loader, or the cache cannot be deleted |
+
+Found on the way, to be decided when its step comes, not here: `addExistingPlayer` passes its gate and then always refuses `notFound`; `postAvailability` and `personWithCode` carry "mock only" behaviour (a client-sent code) that the API runs too.
+
+## 4. The way there
+
+Each step is one or a few pull requests into `staging`, keeps `pnpm check` green (which runs the money-and-trust suite), and changes no behaviour: the same input gives the same refusal or the same rows. "Suite" says whether the step touches `packages/*/money-trust`.
+
+| # | Step | Touches | Suite | Done when |
+|---|---|---|---|---|
+| 1 | **`commandScopes` in `@repo/domain`**: the `ScopeAsk` type and all 170 entries, from section 3. Nothing reads it | `packages/domain` (one new file, one export) | A new spec beside `command-permissions.spec.ts`: every command has an entry; every caixa command declares `money`; no match-day command declares `history` | It compiles; `satisfies` fails without an entry |
+| 2 | **The guard, observing.** `run` wraps `ctx.db` once. Every read is answered as today, and also checked against the entry. In the prototype (`pnpm dev`) a read outside throws; in the API it writes one `scope.outside` log line and carries on | `backend.ts` (`run` and `Context` only: about 20 lines), one new file for the guard | None | Dev, a replay on PGlite and a week of production logs show no `scope.outside` |
+| 3 | **The wide helpers are narrowed, one per pull request**, each behind a small `probes` port on `Context`, answered from memory for now: [d] tombstones by named id, [k] `votesOnDay`, [a] addresses, [b] codes, [e] venue in use, [g] courts held, [q] the match's venues, [f] `reachOf`, [o] the runner's scans | `backend.ts`, small hunks | Must pass **unedited**: that is the proof nothing changed. [k], [s]-adjacent and [g] are covered by `trust-commands.spec.ts` and `ledger-commands.spec.ts` | Step 2's log stays empty with the narrow helpers |
+| 4 | **`scope_heads`**: the migration, and the typed write keeps it. Nothing reads it | `apps/api` (a migration, `typed-store.ts`'s `recordChanges`) | None | `verify` shows every scope's head equals its newest write. Ships alone, watched, on the owner's word |
+| 5 | **The scoped runner, beside the old one**: resolve, probes in SQL, per-group copies, eviction, the guard enforcing. `execute` does not use it | `apps/api` (new files only) | A new spec: the money and trust scripts give the same rows through both runners | Section 5's proofs pass on PGlite |
+| 6 | **Shadow in production.** After the real write is planned, the scoped runner plans the same command as a dry run (`dryRun` exists) and the two plans are compared; a difference is logged, the real one is stored | `typed-store.ts` | None | A week with no difference, and every money and trust command seen at least once (the rest driven by hand on a preview) |
+| 7 | **The switch.** `execute` uses the scoped runner; the guard throws. The old path stays in the build for one release (the version-skew rule) | `store.ts`, `typed-store.ts` | Runs through the scoped runner | The numbers of section 5, item 7, in production. The way back is Instant Rollback of the API: no stored shape changed |
+| 8 | **The handlers change home**, by rename, with no line edited (open question 1 decides where to) | `packages/mocks`, `apps/api`, `eslint.config.js`, root `package.json` | The specs that drive handlers move with them; only their imports and the script's filter change | The API no longer runs code from `@repo/mocks`; the prototype runs the same files |
+| 9 | **The cache goes**: `cache`, `loadAll`, `catchUp`, `guessScopes`, `scopeOf`, the whole-store `Overlay`; the uploads' checks use the loader | `apps/api` | None | No reader of the cache is left (after stage E removes the lists, and release N+2 the rows engine). A cold instance's first answer loads one group |
+| 10 | **Docs**, in the commit of each step: architecture.md sections 5 and 10, backend.md "Typed store" and "Reading", `AGENTS.md` ("Where code lives", "A contract change touches"), the roadmap and backlog rows | `docs` | - | - |
+
+Notes on the order:
+
+- **Steps 1 to 3 are the cheap, early ones**, and they already give "reaching outside fails loudly" to every developer. They can start as soon as C20.10 and C22.6 are off `backend.ts`.
+- **`backend.ts` is never split in this plan.** Many branches touch it; a rename (step 8) merges through git's rename detection, a split does not. Splitting by area is worth doing later, when it is quiet, one zero-edit pull request per area, the ledger last and alone. See open question 4.
+- **The gain arrives in two halves.** Step 7 ends the per-command scans and the lock guessing. Memory and cold start only fall at step 9, because the lists and the untagged queries read the same cache until stage E.
+- **Money and trust are touched by behaviour in steps 3, 5, 6 and 7**, and by file moves in step 8. In step 3 the suite must not be edited.
+
+## 5. What must be proven first, on throwaway PGlite only
+
+Never against Neon, never with a migration run from an agent's session. Each is a script or a spec that fails loudly, on a PGlite folder made for it and deleted after.
+
+1. **Same rows.** A command log replayed through the old runner and the scoped runner ends in the same `typedDigest`, row for row. Logs: the seed's scenario scripts; the money and trust fixtures; and the nightly export loaded into PGlite by the owner (the export is the only production data this needs, and it is a file).
+2. **Every command was in it.** The replay prints which of the 170 names ran. The ones that did not are driven by hand and listed.
+3. **Loud means loud.** With one entry narrowed on purpose: `500`, a `scope.outside` line, no row written, the command id not applied; with the entry fixed, the same request applies once.
+4. **A stale copy is noticed.** Two runners over one database, writing to one group in turn: the second's copy is seen as behind `scope_heads`, read again, and nothing is lost. And with the version check alone (the head check switched off): still nothing lost, only a retry.
+5. **A write the heads did not see.** The previous build's write (no `scope_heads` row), a sync, a move, a new epoch: every copy is dropped; none answers "unchanged".
+6. **The crossings**, each by name, with two groups, two venues and two people: `createGroup`, `addPlayers`, `joinByInvite`, `answerGroupInvitation` with a link (the fold, with the append-only rewrite), `applyToCall` from outside, `requestBooking`, `cancelSession` freeing a court, `deleteVenue` in use, `removeCourt` in use, `startSeason`, an address and a code taken in another group.
+7. **The numbers**, at today's size, ten times, and 100 synthetic groups, with the 5 ms and 20 ms round trips stage B used: a fresh instance's first command (target under 300 ms); statements per command (target: no more than today plus two); heap per held group; heap flat while writing to 100 groups in turn (eviction works); the wait for the head, unchanged.
+8. **Locks.** With scopes known up front: no deadlock under two groups, a person and a venue written from both sides; the address lock still serialises two address writes.
+9. **Replay still reproduces** (`backend.mjs replay`, the same minted ids) and a confirmed-first command's `effect` digest is the same through both runners.
+10. **The migration**, if step 4 is taken: applied and rolled forward on a copy, with the previous build writing beside it.
+
+## 6. Risks and open questions for the owner
+
+### 1. "The handlers live in `apps/api`" collides with a lint rule
+
+The prototype runs the handlers in the browser, and it must keep running the *same* ones or it drifts. Today it can because they sit in a package. `eslint.config.js` refuses a package importing an app (`appImports`, "share through a package"), and Turborepo refuses a cycle, so the API could not import anything from `@repo/mocks` once `@repo/mocks` imports the API.
+
+| | A. `apps/api/src/commands`, and `@repo/mocks` imports `@repo/api/commands` | B. A package of the API's rules (say `@repo/rules`) that the API and the mock both import |
+|---|---|---|
+| The decision's letter | Kept | Bent: the folder is `packages/`, the owner is the API |
+| Lint | One named exception to "packages import no app", for that one entry | None |
+| Step 8 | One pull request renaming everything the API takes from `@repo/mocks` at once (handlers, `queries.ts`, `subjects.ts`, `standing.ts`, `fold.ts`: about 12,000 lines), since both arrows cannot exist together | File by file, small, in any order |
+| The web's prototype bundle | Carries code from `apps/api`, through the mock | Carries a package |
+
+**Recommendation: B.** It gives what the decision was for (no rule lives in a package called "mocks", one copy, the API is the authority and holds everything that touches a database), with no exception to a rule the repo enforces and no large flip. Everything else in this note is the same under A. If the letter matters more, A works and the note's steps hold; step 8 is then one big rename.
+
+### 2. A wrong declaration fails a person's action
+
+Carla, the treasurer, registers a payment from a visitor who played once in March. Suppose `registerPayment`'s entry forgot that "who may be a party" looks at past attendances.
+
+- **Loud (proposed):** she sees "could not save, try again"; nothing is stored; we get an alert naming the command and the row; the fix is one line in `commandScopes`.
+- **Quiet (rejected):** the handler does not find the visitor and refuses with "Not a player of this group". Carla believes it. Nobody is told.
+
+The cost of loud is that a bug in our map becomes her failed tap. **Recommendation: loud everywhere, money included, but only after** step 2's week of observing, step 6's week of shadow, and every money and trust command having been seen in shadow at least once. No command is enforced before it was observed clean.
+
+### 3. Three heavy readers: load the group's record, or ask for a fact
+
+Bruno taps "vou" for Thursday. To apply the entry policy the handler reads his games, his show-up rate and his debt, from the group's every session, match, event, tally and attendance and its whole ledger. The caixa's commands read every attendance to know who ever played. With this design the first "vou" on a cold instance loads the group's whole record (after a year: about 3,000 rows, 1 MB); the next ones find it held and cost one version check.
+
+The alternative is that such a handler asks for a *fact* ("Bruno's trust profile", "everyone who ever played here") that the loader computes with the same `@repo/domain` function from a narrow query, remembered until the history version moves, as the named queries already do. Then "vou" loads about 50 rows always. But it changes the handlers' shape, so it cannot be a no-behaviour-change step.
+
+**Recommendation: ship with `record`**, the same code and the same answers, and reopen facts by name when a cold "vou" passes 300 ms or a group's record passes 5 MB. The declarations do not change when that day comes; three helpers do.
+
+### 4. `backend.ts` and the branches in flight
+
+Steps 2 and 3 edit small parts of a file most branches touch; step 8 moves it. **Recommendation:** never split it as part of C22.8; move it whole, so branches merge through the rename; the coordinator lands step 8 in a quiet hour and rebases what is open the same day. Split by area afterwards if wanted. One writer at a time on the file for steps 3 and 8, as for the contract.
+
+### 5. Two migrations, and when the gain shows
+
+- `scope_heads` (step 4) and the indexes the probes need (an address's former names, a venue's use inside `places` and `slots`, bookings by purpose, a competition's series) are migrations: additive, built `CONCURRENTLY`, each shipped alone on the owner's word. **Recommendation:** take `scope_heads`; for the probes, add an index only where the command is frequent (addresses) and let the rare ones (`deleteVenue`, `removeCourt`, `startSeason`) scan their table until it is measured slow.
+- Memory and cold start do not fall until the cache has no reader, which is after stage E and release N+2. **Recommendation:** run steps 1 to 7 now-ish regardless, since they end the per-command scans and prove the declarations while there is one group; let step 9 follow stage E.
+
+## 7. In one page
+
+- Today every API instance holds every row and runs `@repo/mocks`' handlers on it; every command scans tables of every group.
+- Target: each command declares what it reads in the subjects' vocabulary; the API loads that, per group, checked against the group's version; a read outside throws.
+- 99 of 170 commands need a group's core and at most one day or championship. 21 cross a person and a group or a venue and a group. Three helpers read a group's whole record.
+- The mock keeps no rules and runs the same handlers under the same guard.
+- Ten steps, none changing behaviour; the guard observes before it enforces; a shadow week before the switch.
