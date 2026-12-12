@@ -202,6 +202,8 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 The rules are in `AGENTS.md`, "Performance". The measurements behind them (2026-12-03 and 2026-12-07) are in this file's history, at commit `64aae206`. Left open: the roster's rows (54 rows of 45 elements; windowing needs a way to keep a focused input mounted); each live-query hook compiles its query on mount; the jogadores tabs share one 173 kB chunk; Zod (about 98 kB) and the ICU parser are in the first script.
 
+The 2026-12-12 analysis (C26.1, [reviews/2026-12-12-performance.md](reviews/2026-12-12-performance.md)) names ten problems, worst first: a cold API instance reads the whole database before any answer, the poll and `/signals` included (0.4 s at today's data, 5 to 6 s at 100 times); about 530 KB of JavaScript before the first data request; the home's whole lists followed by three chained queries; whole lists read again on every write; "vou" with no pending state; the 1.5 s poll; whole-store list scans under the instance's lock; venue lists that grow with the platform; an unminified 6 MB API bundle; the board's whole-store scans. Four are removed by the switch; the fixes wait for the branches in flight.
+
 ## 5. Native app
 
 Not started. Preceded by the throwaway Expo spike on a low-end Android phone (architecture.md section 2).
