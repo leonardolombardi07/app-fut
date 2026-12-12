@@ -11,8 +11,10 @@ import {
 } from '@repo/domain'
 import {
   QueryClient,
+  infiniteQueryOptions,
   keepPreviousData,
   skipToken,
+  useInfiniteQuery,
   usePrefetchQuery,
   useQuery,
   useSuspenseInfiniteQuery,
@@ -321,21 +323,23 @@ export const factsPageSize = 20
  * page is: a page that fails leaves the rest on screen (`failed`), a refused
  * cursor starts again from the top.
  */
+function factsPages(viewer: PlayerId, groupId: GroupId) {
+  const input = { groupId, limit: factsPageSize }
+  return infiniteQueryOptions({
+    queryKey: [...keyOf('groupFacts', viewer, input), 'pages'],
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      ask('groupFacts', pageParam === null ? input : { ...input, before: pageParam }),
+    initialPageParam: firstPage,
+    retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
+    getNextPageParam: (last: QueryResult<'groupFacts'>) => last.next,
+  })
+}
+
 export function useGroupFactsPages(groupId: GroupId) {
   const viewer = useViewer().playerId
-  const input = { groupId, limit: factsPageSize }
-  const queryKey = [...keyOf('groupFacts', viewer, input), 'pages'] as const
-  const query = useSuspenseInfiniteQuery(
-    {
-      queryKey,
-      queryFn: ({ pageParam }) =>
-        ask('groupFacts', pageParam === null ? input : { ...input, before: pageParam }),
-      initialPageParam: firstPage,
-      retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
-      getNextPageParam: (last: QueryResult<'groupFacts'>) => last.next,
-    },
-    namedQueryClient,
-  )
+  const options = factsPages(viewer, groupId)
+  const { queryKey } = options
+  const query = useSuspenseInfiniteQuery(options, namedQueryClient)
   const stale = query.isFetchNextPageError && refusedAsInvalid(query.error)
   useEffect(() => {
     if (stale) void namedQueryClient.resetQueries({ queryKey, exact: true })
@@ -355,6 +359,44 @@ export function useGroupFactsPages(groupId: GroupId) {
 }
 
 export type GroupFactsPages = ReturnType<typeof useGroupFactsPages>
+
+/** The pages read so far, for a read that must not take its page down. */
+export type GroupFactsKept =
+  | { status: 'waiting' }
+  /** The first page failed: draw what is known without it while it is asked again. */
+  | { status: 'failed' }
+  | {
+      status: 'ready'
+      days: GroupFactsPages['days']
+      championships: GroupFactsPages['championships']
+      hasMore: boolean
+    }
+
+/**
+ * The same pages as `useGroupFactsPages`, from the same question, for the
+ * shell and the home's order: it never suspends or throws. It waits
+ * (`waiting`) for the first page, keeps what it read, and after a failure
+ * asks again now and then.
+ */
+export function useGroupFactsKept(groupId: GroupId): GroupFactsKept {
+  const viewer = useViewer().playerId
+  const query = useInfiniteQuery(
+    {
+      ...factsPages(viewer, groupId),
+      refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
+    },
+    namedQueryClient,
+  )
+  const pages = query.data?.pages
+  const days = useMemo(() => pages?.flatMap((page) => page.days) ?? [], [pages])
+  if (pages === undefined) return query.isError ? { status: 'failed' } : { status: 'waiting' }
+  return {
+    status: 'ready',
+    days,
+    championships: pages[0]?.championships ?? [],
+    hasMore: query.hasNextPage,
+  }
+}
 
 /** A group's history read page after page: `before` is the `next` of the page before. */
 async function historyPage<Name extends HistoryResource>(

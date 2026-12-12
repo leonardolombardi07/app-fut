@@ -87,4 +87,10 @@ export { useAskGroupFormAndBonds, useGroupBonds } from './group-bonds'
 export { useNamedQueryKept } from './named-queries'
 export { usePlayerReviewRows, usePlayerReviewsView, useReviewOptions } from './reviews'
 export { useTrustProfile } from './trust'
-export { factsPageSize, useGroupFactsPages, type GroupFactsPages } from './named-queries'
+export {
+  factsPageSize,
+  useGroupFactsKept,
+  useGroupFactsPages,
+  type GroupFactsKept,
+  type GroupFactsPages,
+} from './named-queries'
