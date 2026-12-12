@@ -478,7 +478,11 @@ web project's id, `health --web-commit` through it, `vercel promote`).
 
 A pull request that adds a migration is linted (Squawk) and rehearsed on a one-day copy of
 `production` by `ci.yml`, which posts the migrator's lines and the schema diff on it; the
-release does both again for what production has not applied (step 1). Writing
+release does both again for what production has not applied (step 1). The rehearsal job
+(`rehearsal`) runs the migrator of the branch the pull request merges into on the pull request's
+migration files, and nothing else of it: it holds `NEON_API_KEY`. A change to the migrator itself
+is rehearsed only once it is on that branch. `export.yml`, `subjects-prune.yml` and
+`seed-preview.yml` run only from `main` (C26.2). Writing
 one: change `apps/api/src/schema.ts`, `pnpm db:generate`, read the SQL, and say in
 the pull request how it is undone. A migration only adds (expand, then contract); a file never
 changes once on `main` (`scripts/new-migrations.mjs`, in `ci.yml` and the release, compares each

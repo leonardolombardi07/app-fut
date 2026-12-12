@@ -19,6 +19,9 @@ permissions:
 
 jobs:
   export:
+    # Production's secrets: only `main`'s copy of this file runs with them, never a
+    # branch's, which could change the script they are handed to (C26.2).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -50,6 +53,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
         if: steps.gate.outputs.ready == 'true'
       - uses: actions/setup-node@v4
         if: steps.gate.outputs.ready == 'true'

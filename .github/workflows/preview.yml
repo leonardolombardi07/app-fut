@@ -84,6 +84,7 @@ jobs:
         with:
           # The branch as pushed, not GitHub's merge commit: both builds then report its commit.
           ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
       - uses: actions/setup-node@v4
