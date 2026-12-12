@@ -25,8 +25,11 @@ export type PlayersScope = 'group' | 'session' | 'competition'
  */
 export type PlayersMember = {
   groupId: GroupId
-  /** The screen's one read of the group's insights. */
-  insights: GroupInsights
+  /**
+   * How the group's people stand, read once by the screen: the served form
+   * (`useGroupForm`), or the insights where a screen still reads them.
+   */
+  insights: Pick<GroupInsights, 'records' | 'ratings' | 'overallChanges' | 'attributeDiffs'>
   standing: Exclude<Standing, 'outsider'>
   can: (action: Action) => boolean
   memberships: readonly Membership[]
