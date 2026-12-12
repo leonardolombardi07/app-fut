@@ -364,7 +364,7 @@ it gave at the merge base. Where it cannot reason that way it runs the full `pnp
 root file other than `scripts/`, `docs/`, `.github/`, `.claude/` and top-level markdown (the
 lockfile, `package.json`, `turbo.json`, `eslint.config.js`, `.gitignore`, a tsconfig), or a file
 under `apps/` or `packages/` that is in no package. The suite runs when `@repo/domain` or
-`@repo/mocks` is affected; the guard when `@repo/web` is.
+`@repo/mocks` or `@repo/api` is affected; the guard when `@repo/web` is.
 
 **What it is not:** a shortcut past the web app. The web app depends on every package, and its
 build fails on code that lint and `tsc` accept (a message id in two areas, a server-only `?bytes`
@@ -377,13 +377,14 @@ Time and memory, measured on the shared VM on 2026-12-12 with other sessions run
 | --- | --- | --- | --- |
 | `docs/`, `.github/`, `.claude/`, top-level markdown only | under 1 s | none | no lock |
 | `scripts/` only | seconds | small | 1024 |
-| `apps/api` only | about 30 s | 1.3 GB | 2048 |
+| `apps/api` only | about 35 s, with the suite | 1.3 GB | 2048 |
 | the web app or any package | 5-6 min (web lint about 3, web build and type-check about 2) | 5.5 GB | 5632 (the default) |
 | a root file | the full `pnpm check`, about 6 min cold | 5.1 GB | 5632 |
 
 A light check that builds the web app reads Turborepo's cache but does not write the build to it:
-writing the web build's 2,400 output files kept turbo alive about 95 s after the build ended, and
-no later run asks for a branch's build.
+writing the web build's 2,400 output files kept turbo alive about 95 s after the build ended. The
+price: the full check on `staging` cannot replay a branch's build, which it rarely could anyway
+(`staging` has usually moved since the branch's base).
 
 On the shared machine, plan first, then queue behind the heavy lock (its script and rules live in
 the coordinator's notes folder):

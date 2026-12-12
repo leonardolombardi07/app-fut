@@ -20,8 +20,9 @@
  * - lint, then type-check and build together, for every package that changed
  *   and every package that depends on one (turbo replays a task whose inputs it
  *   has seen, as in the full check);
- * - the money and trust suite when `@repo/domain` or `@repo/mocks` is among them
- *   (the suite lives there and imports nothing else of the workspace);
+ * - the money and trust suite when `@repo/domain`, `@repo/mocks` or
+ *   `@repo/api` is among them (the suite lives in the first two; the API runs
+ *   their handlers and read rules, so a change there runs it too);
  * - the route-tree guard when `@repo/web` is among them (its build regenerates
  *   the tree);
  * - the lint of the root scripts when `scripts/` changed.
@@ -174,7 +175,7 @@ function main() {
   const names = packages.map((pkg) => pkg.name).filter((name) => affected.has(name))
   const skipped = packages.map((pkg) => pkg.name).filter((name) => !affected.has(name))
   const web = affected.has('@repo/web')
-  const suite = affected.has('@repo/domain') || affected.has('@repo/mocks')
+  const suite = ['@repo/domain', '@repo/mocks', '@repo/api'].some((name) => affected.has(name))
   const peak = web ? peakMb.web : affected.size > 0 ? peakMb.api : scripts ? peakMb.scripts : 0
 
   console.log(`Changed packages: ${[...changed].sort().join(', ') || 'none'}`)
@@ -182,7 +183,7 @@ function main() {
   console.log(`NOT checked, unchanged with their dependencies: ${skipped.join(', ') || 'none'}`)
   console.log(`Root scripts lint: ${scripts ? 'yes' : 'NOT run, scripts/ unchanged'}`)
   console.log(
-    `Money and trust suite: ${suite ? 'yes' : 'NOT run, @repo/domain and @repo/mocks unaffected'}`,
+    `Money and trust suite: ${suite ? 'yes' : 'NOT run, @repo/domain, @repo/mocks and @repo/api unaffected'}`,
   )
   console.log(`Route-tree guard: ${web ? 'yes' : 'NOT run, @repo/web unaffected'}`)
   if (inertFiles.length > 0) {
@@ -202,8 +203,9 @@ function main() {
     results.push(run('lint', 'pnpm', ['exec', 'turbo', 'run', 'lint', '--continue', ...filters]))
     /*
      * Read from the cache, never written: writing the web build's outputs
-     * kept turbo alive about 100 s after the build ended (measured 2026-12-12),
-     * and a branch's build is one no later run asks for again.
+     * kept turbo alive about 100 s after the build ended (measured 2026-12-12).
+     * The price: the full check on `staging` rebuilds what a branch built,
+     * which it does anyway whenever `staging` moved since the branch's base.
      */
     results.push(
       run('type-check and build', 'pnpm', [

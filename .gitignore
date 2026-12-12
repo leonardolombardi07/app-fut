@@ -17,5 +17,8 @@ test-results/
 # Local development database (PGlite) and scratch files
 .data/
 
+# Command output saved by hand (pnpm check > check.log): not a root file the light check must weigh
+*.log
+
 # Source maps of the browser build, sent to Sentry and never served (apps/web/vite/source-maps.ts)
 .source-maps/
