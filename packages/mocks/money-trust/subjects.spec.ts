@@ -2353,6 +2353,20 @@ describe('the public channel and the personal one (E1)', () => {
         'recordGoal',
         { eventId: 'e-public', matchId: game.id, at, seq: 0, teamId: game.homeTeamId },
       ],
+      [
+        'a call for one of its teams',
+        'openCall',
+        {
+          kind: 'competitionTeam',
+          callId: 'call-cup-team',
+          groupId: ids.group,
+          competitionId: cup,
+          teamId: `${cup}-a`,
+          role: 'outfield',
+          spots: 1,
+          policy: { kind: 'open' },
+        },
+      ],
       ['an unpublished championship game', 'startMatch', { matchId: hidden.id, at }],
       [
         "an unpublished championship's goal",
@@ -2468,6 +2482,27 @@ describe('the public channel and the personal one (E1)', () => {
       'admin',
     )
     expect(told(world, hired, 'outsider')).toContain(theirs)
+  })
+
+  it("tells a Player's application to the Person behind it, whatever the Player's id", () => {
+    const world = harness({ subjects: true, shared: true })
+    /* In Domingo the member is a Player derived from his Person's id. */
+    const there = PlayerId.parse(`${people.member}~${ids.otherGroup}`)
+    expect(world.db.get('players', there)?.personId).toBe(people.member)
+    const call = OpenCall.parse({
+      id: 'call-there',
+      groupId: ids.otherGroup,
+      policy: { kind: 'open' },
+      status: 'open',
+      openedAt: '2026-12-09T12:00:00.000Z',
+      spots: 1,
+      kind: 'session',
+      sessionId: ids.otherLive,
+      role: 'outfield',
+      applications: [{ playerId: there, status: 'invited', at: '2026-12-09T12:30:00.000Z' }],
+    })
+    const lookup: SubjectLookup = { get: world.db.get, playersOfPerson: () => [] }
+    expect(placementOf('openCalls', call, lookup).moves).toEqual([callsHead(people.member)])
   })
 })
 

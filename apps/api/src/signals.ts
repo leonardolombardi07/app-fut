@@ -358,7 +358,9 @@ export function publishAfterCommit(
     for (const channel of entry.channels) {
       const name = chosen.nameOf(channel)
       const list = byName.get(name) ?? []
-      list.push({ subject: entry.subject, version: entry.version, origin: originOf(origin) })
+      /* Which page wrote is nobody's business on a channel anyone may hear. */
+      const from = channel.kind === 'public' ? null : originOf(origin)
+      list.push({ subject: entry.subject, version: entry.version, origin: from })
       byName.set(name, list)
     }
   }
