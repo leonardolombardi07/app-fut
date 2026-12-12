@@ -21,7 +21,7 @@ Written 2026-12-11 for the owner to approve **one release at a time**. Nothing i
 13. Positions by drag, read rules, named queries (`fc2db3a3`).
 14. Stored overall, read half (`b57d5e0e`).
 15. Stage B core, reading by subject (`58389ef4`).
-16. The rest of `staging`: shape 11 / 8. It now carries C25.15 A (day polls close, row upgrade `20261211_polls_closed`, reads 10) and the C25.14 learn half (groups read a time zone, reads 11), with the migration `subject_heads_by_version`. Nothing else on `staging` has added a migration, a row upgrade or a shape change. `claude/w25-link-players-screens` (the row "Links" below) adds the migrations `player_links` and `player_links_indexes`: once it is merged into `staging`, release 16 carries them too, and this line and row 16 say so.
+16. The rest of `staging`: shape 11 / 8. It now carries C25.15 A (day polls close, row upgrade `20261211_polls_closed`, reads 10) and the C25.14 learn half (groups read a time zone, reads 11), with the migration `subject_heads_by_version`. Nothing else on `staging` has added a migration, a row upgrade or a shape change. The log of links (`claude/w25-link-players-screens`, the row "Links" below) is built on the final Person and Player model and ships after release 20, with its own two migrations.
 
 Then the held branches, in this order, each merged with `staging` when its turn comes and re-checked:
 
@@ -758,17 +758,16 @@ SELECT count(*)::int AS loose_players,
   - two named queries: the offer's summary, for the invitee alone, and the join's preview, for organizers;
   - the photo copy (`POST /api/v1/photos/{id}/copy`);
   - the screens.
-- **Built from:** `claude/w25-link-players-screens`, merged with `staging` when its turn comes.
-- **Shape:** unchanged. The table is new and only this release's code reads or writes it.
+- **Built from:** `claude/w25-link-players-screens`, which carries `staging` up to P3d (release 20); merged with `staging` when its turn comes.
+- **Shape:** unchanged from release 20 (12 / 12). The table is new and only this release's code reads or writes it.
 - **Migrations:**
-  - `player_links`: the table, deferred keys to `groups`, `players` and `people`, added `NOT VALID`, and the append-only triggers.
-  - `player_links_indexes`: two indexes, built concurrently.
-  - Both only add. They were proven on a throwaway PGlite on 2026-12-12, never on a real database.
+  - `20261212112532_player_links`: the table, deferred keys to `groups`, `players` and `people`, added `NOT VALID`, and the append-only triggers.
+  - `20261212112543_player_links_indexes`: two indexes, built concurrently.
+  - Both only add, and both are dated after P3d's `20261212092203_auth_user_player_id`. They were proven on a throwaway PGlite on 2026-12-12, after all the migrations before them, never on a real database.
 - **Row upgrade:** none. Links made before this release have no line: the log starts at the release.
 - **Order:**
-  - after release 9 (P2), whose commands it writes beside;
-  - independent of the shape releases; it can ride with any release from 16 on, and with release 16 itself once merged into `staging` (then row 16 lists its migrations);
-  - its folders are dated 2026-12-12 08:47, after P3b's `person_id_backfill` (2026-12-11 23:50). `migrate.mjs` applies what is pending by name, so either may ship first; the branch merged second re-runs `pnpm db:check` against the other's Drizzle snapshot;
+  - after release 20 (P3d): its code reads the Player as P3d leaves it (no `account`, no membership rows);
+  - independent of P3e (release 21), which only drops the membership tables; either may go first, and the branch merged second re-runs `pnpm db:check` against the other's Drizzle snapshot;
   - the migration goes before the code, as every migration does. The release before it ignores the table, so it stays a rollback target.
 - **Read-only checks before:** none beyond the baseline.
 - **Verify after:**
