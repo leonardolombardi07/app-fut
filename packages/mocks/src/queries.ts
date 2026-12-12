@@ -54,6 +54,7 @@ import {
   currentTallies,
   displayName,
   groupTimeZone,
+  competitionTimeZone,
   inviteState,
   AvailabilityId,
   Instant,
@@ -901,7 +902,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       status: competition.status,
       startsAt: competition.startsAt,
       endsAt: competition.endsAt,
-      timeZone: competition.timeZone,
+      timeZone: competitionTimeZone(competition),
       address: competition.slug ?? null,
       formerAddress: rowAt(ctx.rows('competitions'), input.competition)?.by === 'former',
       venueName:
@@ -1847,7 +1848,6 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const wanted = new Set<string>(input.callIds)
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
-    const zones = groupZones(ctx)
     /* Field by field: team names and counts, never who plays for them. */
     const answered = ctx.rows('openCalls').flatMap((call) => {
       /* A call nobody lets the asker read is left out as a gone one is. */
@@ -1882,9 +1882,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         {
           callId: call.id,
           competitionId: competition.id,
-          ...(competition.groupId === undefined
-            ? {}
-            : { groupId: competition.groupId, timeZone: zones(competition.groupId) }),
+          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          timeZone: competitionTimeZone(competition),
           name: competition.name,
           status: competition.status,
           format: competition.format,
@@ -2117,7 +2116,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               : { mine: { status: own.status, at: own.at, teamName: own.teamName } }),
           },
           groupName: group.name,
-          timeZone: groupTimeZone(group),
+          timeZone: competitionTimeZone(competition),
           ...venueOf(competition.venueId),
           competition: {
             ...about,
@@ -2138,7 +2137,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...ownAnswer(call),
         },
         groupName: group.name,
-        timeZone: groupTimeZone(group),
+        timeZone: competitionTimeZone(competition),
         ...venueOf(competition.venueId),
         competition: {
           ...about,
@@ -2866,7 +2865,7 @@ function servedCareer(
       competitionId: competition.id,
       groupId: competition.groupId,
       name: competition.name,
-      timeZone: competition.timeZone,
+      timeZone: competitionTimeZone(competition),
       matches: [],
       days: [],
     }

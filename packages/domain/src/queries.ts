@@ -284,7 +284,7 @@ const feedItem = z.object({
     }),
   ]),
   groupName: z.string(),
-  /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+  /** The clock its times are on: a pelada's group's (`groupTimeZone`), a championship's own (`competitionTimeZone`); the page across groups shows them there. Absent from an API before it. */
   timeZone: GroupTimeZone.optional(),
   venue: z.object({ venueId: VenueId, name: z.string(), neighborhood: z.string() }).optional(),
   /** On a call for a pelada. */
@@ -646,7 +646,8 @@ export const queries = {
       cupsHead(input.groupId),
     ],
     /* 2: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
-    revision: 2,
+    /* 3: a championship's day carries its own clock (C25.14 decision 11). */
+    revision: 3,
     days: true,
     description:
       "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone (the group's when unsaid); peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
@@ -1396,7 +1397,7 @@ export const queries = {
           callId: OpenCallId,
           competitionId: CompetitionId,
           groupId: GroupId.optional(),
-          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          /** The championship's own clock (`competitionTimeZone`), group or none: the page across groups shows its times there. Absent from an API before it. */
           timeZone: GroupTimeZone.optional(),
           name: z.string(),
           status: Competition.shape.status,

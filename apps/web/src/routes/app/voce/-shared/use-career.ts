@@ -157,17 +157,10 @@ export function useCareer(
 
   const history = useMemo(() => careerHistory(answer, input, row), [answer, input, row])
 
-  const clocks = useMemo((): DayClocks => {
-    const groupOf = new Map(
-      input.competitions.flatMap((competition) =>
-        competition.groupId === undefined ? [] : [[competition.id, competition.groupId] as const],
-      ),
-    )
-    return {
-      zoneOf: (id) => groupTimeZone(groupById.get(id)),
-      groupOfCompetition: (id) => groupOf.get(id),
-    }
-  }, [input, groupById])
+  const clocks = useMemo(
+    (): DayClocks => ({ zoneOf: (id) => groupTimeZone(groupById.get(id)) }),
+    [groupById],
+  )
 
   return {
     input,
