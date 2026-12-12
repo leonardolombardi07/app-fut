@@ -352,6 +352,20 @@ Bruno taps "vou" for Thursday. Before, the handler read his games, his show-up r
 - **Left on `record`**: `reviewPlayer` (whether two played together, and what a linked review is about) reads finished days; it is rare and stays on `record`.
 - **Proven**: the suite unedited except `command-scopes.spec.ts` (its [r] and entry-policy assertions now ask for the facts and refuse `record` and `money`); strict and observe by hand, all pass and nothing outside; and with `answerSession`'s fact taken out, strict refuses 17 of the suite's tests with `fact trustProfile`, so the guard sees every ask.
 
+### Step 5: the scoped runner, designed (not built)
+
+The handlers are synchronous: `run`, `Probes` and `Facts` answer at once, and a scoped runner cannot await SQL in the middle of a command. Making them asynchronous would edit every handler in a file other branches are in, and step 8 must be a rename with no line edited, so the runner works around them:
+
+- **Ask, then run again.** The runner hands the handlers ports that answer only from what it has already loaded. An ask it has no answer for (a probe, a fact, a `get` of a key nobody loaded) throws a sentinel naming the question; the runner answers it in SQL in the same transaction, remembers it, and runs the command again on a fresh copy, with the same `at` and the same minted ids (as `replay` holds them). `typedWrite`'s `Again` loop is the precedent. Most commands need one pass: what they read is in their declaration, loaded before the first run; a probe or fact whose arguments come from a row (`trustProfile`'s group from the session, `attendees`' from a claim) costs a second.
+- **Never a quiet fallback.** `watched` builds `memoryProbes(ctx.db)` and `memoryFacts(ctx.db)`, and `probesOf` and `factsOf` fall back to them. Over a partial copy those would answer wrong without a sound: an address reads as free, a trust profile as no games. `createMockBackend` takes the runner's ports instead (a few lines in `watched` and `Context`), and in the scoped runner nothing falls back to memory: an unanswered ask throws.
+- **The guard enforces** (`mode: 'strict'`) inside the runner only. A read outside the declaration is a bug there, `500` and no row written; the old runner stays the one `execute` uses (decision 14).
+- **In two slices.**
+  - First, no copy: each command loads its declared parts fresh, from the typed tables by scope (`g:`, `p:`, `v:`, `c:`) and by key, with SQL probes and facts. That is enough for proofs 1, 2, 3 and 6 of section 5 (the same rows as the old runner, every command seen, loud means loud, the crossings).
+  - Then the copy per group, checked against `scope_heads` and evicted past a bound (proofs 4, 5 and 7). The copy is an optimisation; the row `version` check stays the guarantee.
+- **Where**: new files in `apps/api` only (`scoped-runner.ts`, `sql-probes.ts`, `sql-facts.ts`), taking the guard and the ports from `@repo/rules`. The proofs are scripts on throwaway PGlite, never committed. The suite keeps running with no database.
+
+Step 6 (the shadow) gives the scoped dry run the real run's `at` and minted ids, or every plan that creates a row would differ, and logs a difference without storing anything.
+
 ### Decision 17: the probes measured
 
 Each probe and fact as the scoped runner will ask it, on PGlite, the seed loaded ten and a hundred times with every id, address and code its own (the seed is the size of production's export: 274 answers, 81 Players, 24 days). Median of five, after one warm-up, in milliseconds; "seq" a scan of the table, "idx" an index.
