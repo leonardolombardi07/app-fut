@@ -80,7 +80,7 @@ Rejected: full event sourcing for every aggregate; plain CRUD with an audit tabl
 
 ## 6. Identity and authentication
 
-**Decided by the owner on 2026-12-10, not built** (the design: [design/person-player.md](design/person-player.md); until it ships, the rest of this section is what is true now):
+**Decided by the owner on 2026-12-10, built in P1 to P3e** (the design and its releases: [design/person-player.md](design/person-player.md)):
 
 - **A Person is who someone is**: the same in every group, made by the person and edited only by them.
 - **A Player is how one group sees and records someone**: made by the organizer, edited only by the group. It absorbs the membership and may be linked to a Person; at most one Player per group and Person. Linking and unlinking change only the link.
@@ -113,15 +113,15 @@ Rejected: OTP before confirming; Neon Auth (phone OTP signs in existing users on
 
 ### One person, many groups
 
-- **A person belongs to the app, not to a group**: one `Player` per person, one `Membership` per group. A guest is a `Player` nobody claimed.
-- **What is the person's** (on `Player`, the same in every group): names, `nickname`, photo, birth date, country, foot, weak foot, talent, height, weight, positions, club, contact, account and `code`. **What is the group's** (on `Membership`): role, billing, attributes, playstyles, who brought them and when. Reviews, ties, attendance and money are rows that carry their group. Nothing of a membership is copied to another group.
+- **A person belongs to the app, not to a group**: someone with an account is one `Person`, and in each group they are in, that group's `Player`. A guest is a group's `Player` linked to no Person.
+- **Who someone is is their Person's**: the same in every group and edited only by them, including their account and whether they verified who they are. **How a group sees them is that group's Player**: its record of them and their standing there (role, billing, the organizers' assessment), edited only by the group. Reviews, ties, attendance and money are rows that carry their group. Nothing of one group's Player is copied to another group.
 - **Who an organizer can find** (`reachOf`): by name, only adults they already share a group with; anyone else only by the person's own code (`Person.code`, eight characters, made and replaced by its owner, `setPersonCode`). A minor (`isMinorOn`) is never found.
 - **What they see before the person joins** is `PersonCard`: names, shown photo, whether there is an account, groups in common. Nothing else.
-- **A guest is one group's record and is never shared** (`addPlayers` may start one from another group's the organizer also runs). **Someone with an account is asked** (`inviteToGroup`, resource `groupInvitations`) and joins only on accepting (`answerGroupInvitation`), since a membership opens their contact, birth date and reviews to the group. One invitation per person and group waits at a time; after a refusal the group may not ask again for `reinviteAfterDays` (30). An organizer may withdraw it (`withdrawGroupInvitation`).
-- Someone removed and found again starts a fresh membership; `restoreMember` puts back a removal as it was. A removal keeps the day it happened (`leftAt` on the archived row); putting it back drops that day.
+- **A guest is one group's record and is never shared** (`addPlayers` may start one from another group's the organizer also runs). **Someone with an account is asked** (`inviteToGroup`, resource `groupInvitations`) and joins only on accepting (`answerGroupInvitation`), since joining opens their contact, birth date and reviews to the group. One invitation per person and group waits at a time; after a refusal the group may not ask again for `reinviteAfterDays` (30). An organizer may withdraw it (`withdrawGroupInvitation`).
+- Someone removed keeps their Player in that group, standing `left`; `restoreMember` puts it back as it was. A removal keeps the day it happened (`leftAt` on the standing); putting it back drops that day.
 - **Known gaps**: (1) `nickname` and `position` sit on `Player`, so one group's organizer renames or repositions a person for every group (`updatePlayer` writes them on the group's Player); a per-group display name is a change of its own. (2) Organizers may edit a person's details even after they have an account (`mayEditPlayer`); this should narrow to unclaimed profiles. (3) `joinByInvite` always creates a new `Player`, even for someone signed in. (4) Merging is not built.
 
-Rejected: a `Player` per group linked to an account (every cross-group read needs the link, and merging becomes the normal case). **Reversed by the owner on 2026-12-10** (the decision above); built in P1 to P3b (docs/design/person-player.md, section 6.3): from P3b nothing reads a membership row or a global `Player`, and the tables go in P3c. Also rejected: adding an account holder without asking; searching everyone by name; finding people by phone number (confirms an account to a stranger); a pending status on `Membership` (every reader would have to skip it).
+Rejected: a `Player` per group linked to an account (every cross-group read needs the link, and merging becomes the normal case). **Reversed by the owner on 2026-12-10** (the decision above); built in P1 to P3e (docs/design/person-player.md, section 6.3): from P3b nothing reads a membership row or a global `Player`, P3c and P3d stop writing and knowing them, and P3e drops the membership tables. Also rejected: adding an account holder without asking; searching everyone by name; finding people by phone number (confirms an account to a stranger); a pending status on `Membership` (every reader would have to skip it).
 
 ## 7. Authorization
 
@@ -430,7 +430,7 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 | `Player` | How one group sees and records someone: belongs to one group, holds the membership (`standing`), may be linked to a Person (`personId`). A Person's Player in a group is found with `playerIn` |
 | `adultFrom` | A minor's first day as an adult, recorded on some rows by C20.10 and written by nothing since age is ignored; whether someone is a minor is `isMinorOn` |
 | `Group` | A set of people who play together. It has no format or team size: those are its court's (`Play`) |
-| `Membership` | A Player's standing as the previous release read it: derived from Players (`membershipsOf`), never written from P2 on |
+| `Membership` | A member Player's standing, read as a membership: derived from the Players (`membershipsOf`), never stored |
 | `EntryRule` | An entry policy: a rule tree of trust requirements for a context |
 | `Invite` | A limited-use, expiring link carrying its own requirements |
 | `GroupInvitation` | A group asking an account holder to join |

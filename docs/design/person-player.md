@@ -1,6 +1,6 @@
 # Person and Player (design D8)
 
-Backlog row C24.1. Written on 2026-12-10 from the owner's decision of the same day (`docs/roadmap.md`, "Decided by the owner on 2026-12-10") and from the code on local `main` at `a2ae10b2`. Nothing here is built. `docs/architecture.md` section 6 carries the principle; where the two differ, architecture.md wins. Stage B (C22.3, [data-loading.md](data-loading.md)) waits for this design.
+Backlog row C24.1. Written on 2026-12-10 from the owner's decision of the same day (`docs/roadmap.md`, "Decided by the owner on 2026-12-10") and from the code on local `main` at `a2ae10b2`. **Built, in P1 to P3e** (section 6.3; `docs/release-plan.md`, releases 9 to 21): sections 1 and Appendix A describe the code before it, the rest what it became. `docs/architecture.md` section 6 carries the principle; where the two differ, architecture.md wins. Stage B (C22.3, [data-loading.md](data-loading.md)) waits for this design.
 
 The owner decided the model; this file designs it in full, says where it costs something, and answers each hole. The owner settled its eight questions on 2026-12-10 (section 10).
 
@@ -302,7 +302,7 @@ Seed data, previews and local databases are made again from the seed, which is r
 
 P1 already reads this shape: an actor that is a Person acts in each group as their Player there, and `players_person_once` allows one Player per Person and group (proved with the organizer's Players under new ids in three groups).
 
-### 6.3 Three releases
+### 6.3 The releases
 
 | Release | Contract and rows | Tables | The web app |
 | --- | --- | --- | --- |
@@ -314,7 +314,7 @@ P1 already reads this shape: an actor that is a Person acts in each group as the
 | **P3d, the Player forgets `account`** | The Player stops writing, then knowing, `account` (shape 12, `writes`); `memberships` leaves `resources` and the archive leaves the store, with the fold; the seed is written in the new shape (`seed-people.ts`) | Drops `auth_user.player_id` (section 10e) | - |
 | **P3e, the tables go** | - | Drops `memberships` and `removed_memberships`, alone (section 10d) | - |
 
-Why P3 is several releases (C24.16): a release migrates before its deploy and runs its row upgrades after it, so a drop shipped with the second fold would delete the rows before the fold reads them; the API serves the previous web app (`docs/backend.md`, "The version-skew rule"), so it removes only what that web app no longer uses; and a field ships its removal the other way round from its arrival (stop writing, then stop knowing). Each of P3a, P3b and P3c goes out alone, and only once the one before it is live and no longer a rollback target:
+Why P3 is several releases (C24.16): a release migrates before its deploy and runs its row upgrades after it, so a drop shipped with the second fold would delete the rows before the fold reads them; the API serves the previous web app (`docs/backend.md`, "The version-skew rule"), so it removes only what that web app no longer uses; and a field ships its removal the other way round from its arrival (stop writing, then stop knowing). Each of P3a to P3e goes out alone, and only once the one before it is live and no longer a rollback target:
 
 - **P3a** after P2 has been live long enough that nobody rolls back to P1. Shipped with P2, a rollback to P1 would write membership rows that no recorded upgrade folds again.
 - **P3b** after P3a has been live and is no longer a rollback target: no open tab reads `/memberships` or sends an old command, and the second fold has run (`/api/health` lists no pending upgrade). Before it, read-only on production: no `memberships` or `removed_memberships` row, no Player without a group or a standing, no account with `player_id` and no `person_id` after its backfill.
@@ -324,7 +324,7 @@ Why P3 is several releases (C24.16): a release migrates before its deploy and ru
 
 A Player's group and standing stay optional in the contract: they are required of every stored Player (`storedPlayerProblem`, checked by P3b's upgrade), but a reader outside the group is served a Player without its standing, and a stranger one with a name only.
 
-P3c and P3d are built ahead and merged into `staging` in order (the owner's decision of 2026-12-12: everything is finished and tested here, then released in sequence): `staging`'s merge order is the release cut order, so each still goes out alone, and only once the release before it is no longer a rollback target, with an observation interval and a snapshot before each of 18, P3c, P3d and P3e.
+P3c, P3d and P3e are built ahead and merged into `staging` in order (the owner's decision of 2026-12-12: everything is finished and tested here, then released in sequence): `staging`'s merge order is the release cut order, so each still goes out alone, and only once the release before it is no longer a rollback target, with an observation interval and a snapshot before each of 18, P3c, P3d and P3e.
 
 Going back:
 
@@ -332,6 +332,7 @@ Going back:
 - **The web app from P2 to P1**: P1's web app reads the old shape, which P2's API still answers.
 - **A P1 tab open across the release**: right for every account that existed at the upgrade, since their Person and their Player keep today's id. Someone who signs up or accepts a link after the upgrade, in a tab opened before it, is shown as before (no profile, or not yet linked) until that tab is reloaded; the API judges every command by the new rules, so nothing is written wrong.
 - **Restore** (rule 5) stays the way back from a wrong row upgrade: Neon's branch taken before the production run.
+- **From P3c to P3b, P3d to P3c, P3e to P3d** (rehearsed on PGlite, `docs/release-plan.md`, releases 19 to 21): each build runs on the database its successor left, healthy and writable, and an account signs in, writes and signs up on it. None names what its successor dropped: P3c no longer declares `auth_user.player_id`, and P3d no longer declares the membership tables. Past one release back, restore.
 
 Notes:
 
@@ -455,10 +456,15 @@ Choices made while the owner was away, for the owner to confirm.
 - **The store's move from `store_rows` leaves the membership rows behind**, and its digest leaves them out too, so the two digests still agree by construction.
 - **A confirmed phone on an invite link is no account**: the Player it makes is the group's own, linked to no Person. Before P3d it said `claimed`, which nothing read since P3c.
 
+## 10f. Added on 2026-12-12, while building P3e (C24.16)
+
+- **P3e is one migration** (`20261212110545_membership_tables`): it drops `memberships` and `removed_memberships` and their declarations, nothing else. Its rows in `store_rows` (the mirror the typed store keeps until its own N+1 release, `docs/backend.md`) stay: nothing reads them, and the move and the digest leave them out since P3d.
+- **The rehearsal signs in at every step from 18** (`scripts/rehearse/probe.mjs`): on each release and on its rollback, an account signs in, reads itself and writes, and someone new signs up. `health` alone would not see a build that still names a dropped column, since only the account flows read `auth_user`.
+
 ## 11. What changes elsewhere
 
-- **architecture.md section 6**: the owner's principle, marked decided and not built, and this design's recommendations, marked as awaiting the owner (done with this file). "One person, many groups" stays as what is true now, and the rejected entry it reverses is marked reversed, standing until built; both are rewritten when P3 ships.
-- **Glossary (section 13)**: `Person` added; `Player` becomes "how one group sees and records someone"; `Membership` goes in P3 (a Player's standing).
+- **architecture.md section 6**: the owner's principle, marked built in P1 to P3e; "One person, many groups" rewritten for the Person and the Player (done with P3e).
+- **Glossary (section 13)**: `Person` added; `Player` becomes "how one group sees and records someone"; `Membership` is a member Player's standing, derived and never stored (done).
 - **Section 10**: the "Personal data" and "A person's history across groups" items read the Person; the examples of C24.6 use the journeys of section 3.
 - **Section 17**: "Merging two profiles of one person" is replaced by this design.
 - **Section 20**, "Members and how they pay": every way into a group makes a member Player; a hired keeper is a visitor.
@@ -507,5 +513,5 @@ Choices made while the owner was away, for the owner to confirm.
 2. **P1**: the contract learns and every reader reads the new shape (the actor, standing); the tables are added (a migration, watched alone: Squawk and the rehearsal).
 3. **P2**: the row upgrade, the actor as Person, the new commands and named queries, the web app on the new shape, the seed rewritten, the money and trust suite updated. The largest piece; it is one release because the web app switches with it.
 4. **Stage B** (C22.3) on the new resources.
-5. **P3**: the old shape removed, once P2 is no longer a rollback target; may ride with B.
+5. **P3a to P3e**: the old shape removed, one release at a time, each once the one before is no longer a rollback target (section 6.3).
 6. **C24.3, C24.5, C24.6** read through the model (rule 2 by link, rule 4 by member Players).

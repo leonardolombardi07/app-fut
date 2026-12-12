@@ -18,7 +18,8 @@ The branch `claude/w25-rehearsal` is staging e6678ee5 with three branches merged
 | --- | --- |
 | prod through r17 | Ran in order. Every migration passed on a copy first, then on the folder. Every row upgrade applied. `health` said `current` and writable. The API of the release before still served the new data (`ahead` or `current`, writable). |
 | r17z (C25.14 zone write half) | Refused by `db:check` over r17 as first built (writes 11 over reads 10; rolled back, that r17 was not writable). With the learn half `182bbea8` inside r17 (`9c2c5808`, 11 / 10), r17 and r17z (`89872cf9`) ran clean from B: 4 of 4 groups got `America/Sao_Paulo`, health current, rollback writable (finding 12). |
-| r18 (P3b) | **Stops.** `person_id_backfill` migrates. Then `20261212_person_player_settled` refuses and writes nothing, with "player player-nina has no group". The release cannot finish (finding 1). |
+| r18 (P3b) | First run: **stopped.** `person_id_backfill` migrates. Then `20261212_person_player_settled` refuses and writes nothing, with "player player-nina has no group". The release cannot finish (finding 1). Fixed in P3b (the drop the owner confirmed), then rehearsed again from `after-r17z` (below). |
+| r18 to r21 (P3b to P3e, `staging` 74747581, dedc8211, 11d70aa5 and P3e 32b33ab7) | Ran clean from `after-r17z`, 37 checks. P3b dropped the one groupless Player. P3c dropped the index, P3d the column and P3e the two tables. Each rollback was `ahead` and writable, and the account probe passed on each release and rollback. That includes P3c's build on P3d's data: sign-in, a write and a sign-up. |
 
 ## How to run it
 
@@ -41,6 +42,8 @@ Around those steps it adds:
 - assertions on the upgrades, the shape and invalid indexes;
 - a rollback check: the previous build on the new data must be healthy and writable;
 - a snapshot of the folder in `<Data>\after-<id>`.
+
+From release 18 a step may carry `Probe`: `scripts/rehearse/probe.mjs` runs on the release and on its rollback. The accounts earlier probes signed in read themselves (the organizer also writes), and someone new signs up. `health` reads no account, so only this catches a build that names a dropped column of `auth_user`. A sign-up with no profile has no Person, so it reads and does not act. Links are asked sparingly: the API allows one a minute per address, and five per machine until a quiet minute.
 
 Other modes:
 
