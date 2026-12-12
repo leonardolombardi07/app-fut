@@ -2,6 +2,7 @@ import {
   CompetitionId,
   GroupId,
   VenueId,
+  groupTimeZone,
   presetFor,
   trialCompetition,
   type Competition,
@@ -146,12 +147,15 @@ describe('an open call asked for by id', () => {
         'sessionId',
         'startsAt',
         'status',
+        'timeZone',
         'venueId',
       ].filter((key) => key !== 'capacity' || limited),
     )
     const totals = typeof row === 'object' && row !== null ? row : {}
     expect(typeof Reflect.get(totals, 'groupDays')).toBe('number')
     expect(typeof Reflect.get(totals, 'groupHired')).toBe('number')
+    /* The group's clock, so a page across groups shows the day as the group does (C25.16): no secret. */
+    expect(Reflect.get(totals, 'timeZone')).toBe(groupTimeZone(world.db.get('groups', group)))
   })
 })
 

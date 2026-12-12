@@ -93070,7 +93070,7 @@
         "tags": [
           "queries"
         ],
-        "description": "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+        "description": "The asker's groups, in the order they joined: each one's face and clock, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -93169,6 +93169,11 @@
                               "colour": {
                                 "type": "string",
                                 "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "role": {
                                 "type": "string",
@@ -99570,6 +99575,11 @@
                                 "type": "string",
                                 "minLength": 1
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "startsAt": {
                                 "type": "string",
                                 "format": "date-time",
@@ -100366,6 +100376,11 @@
                                 "type": "string",
                                 "minLength": 1
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "name": {
                                 "type": "string"
                               },
@@ -101062,6 +101077,11 @@
                               "groupName": {
                                 "type": "string"
                               },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
                               "venue": {
                                 "type": "object",
                                 "properties": {
@@ -101511,6 +101531,11 @@
                               },
                               "groupName": {
                                 "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "venue": {
                                 "type": "object",
@@ -104358,6 +104383,11 @@
                               "colour": {
                                 "type": "string",
                                 "pattern": "^#[0-9a-f]{6}$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
                               },
                               "days": {
                                 "type": "integer",
