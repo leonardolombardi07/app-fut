@@ -249,8 +249,12 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
   const [added, setAdded] = useState<string>()
-  /* Who this sheet added: never a look-alike of the names it still holds, while it closes or after. */
-  const [addedIds, setAddedIds] = useState<readonly PlayerId[]>([])
+  /*
+   * Added and closing: the form still holds its names while the sheet slides
+   * away, and the new Player is no look-alike of itself. After "add another"
+   * the form is empty, so a second entry of the same name is still warned.
+   */
+  const [closingWith, setClosingWith] = useState<PlayerId>()
   /* Invited is not in the group yet, and that is said. */
   const [invited, setInvited] = useState<string>()
   const [query, setQuery] = useState('')
@@ -326,9 +330,9 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     () =>
       lookAlikes(
         { firstName: first, lastName: last, nickname: called },
-        members.map((member) => member.player).filter((player) => !addedIds.includes(player.id)),
+        members.map((member) => member.player).filter((player) => player.id !== closingWith),
       ).slice(0, lookAlikeLimit),
-    [members, addedIds, first, last, called],
+    [members, closingWith, first, last, called],
   )
   const alikesKey = alikes.map((alike) => alike.person.id).join(' ')
   const alikesPending = alikes.length > 0 && clearedAlikes !== alikesKey
@@ -472,9 +476,9 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     })
     setSaving(undefined)
     if (playerId === undefined) return
-    setAddedIds((ids) => [...ids, playerId])
     onEach?.(playerId)
     if (then === 'close') {
+      setClosingWith(playerId)
       onOpenChange(false)
       onAdded?.(playerId)
       return

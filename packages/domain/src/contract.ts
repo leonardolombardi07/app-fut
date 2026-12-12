@@ -2387,7 +2387,8 @@ export const commands = {
       accept: z.boolean(),
       take: z.array(PersonTrait).max(PersonTrait.options.length).optional(),
     }),
-    touches: [...groupScoped, 'players', 'people'],
+    /* The invitation itself closes: without it, the page answering would still show it waiting. */
+    touches: [...groupScoped, 'groupInvitations', 'players', 'people'],
   }),
   /** By an organizer of the group, while it waits. */
   withdrawGroupInvitation: command({
