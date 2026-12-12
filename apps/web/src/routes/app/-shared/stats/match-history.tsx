@@ -1,6 +1,7 @@
 import {
   cardColours,
   type CardColour,
+  competitionTimeZone,
   type GroupId,
   type MatchTeam,
   type PlayResult,
@@ -70,6 +71,19 @@ const dayHeight = 240
 /** The group a day belongs to; a championship may have none. */
 function groupIdOf(day: PlayerHistoryDay): GroupId | undefined {
   return day.session?.groupId ?? day.competition?.groupId
+}
+
+/** What a day's clock is: a pelada's group's, a championship game's own. */
+function clockOf(day: PlayerHistoryDay): {
+  groupId: GroupId | undefined
+  timeZone: string | undefined
+} {
+  return day.session === undefined
+    ? {
+        groupId: undefined,
+        timeZone: day.competition === undefined ? undefined : competitionTimeZone(day.competition),
+      }
+    : { groupId: day.session.groupId, timeZone: undefined }
 }
 
 /** Whether a day's pages are the viewer's to open: not those of a group they are not in. */
@@ -187,7 +201,7 @@ function Days({
         const groupId = groupIdOf(day)
         return (
           <li key={day.key} className="min-w-0">
-            <DayClock groupId={groupId}>
+            <DayClock {...clockOf(day)}>
               <DayCard
                 day={day}
                 matches={matches}
@@ -580,7 +594,7 @@ export function RecentMatches({
     >
       {shown.map(({ day, item }) => (
         <li key={lineKey(item)}>
-          <DayClock groupId={groupIdOf(day)}>
+          <DayClock {...clockOf(day)}>
             <RecentLine day={day} item={item} opens={opensDay(day, closed)} />
           </DayClock>
         </li>

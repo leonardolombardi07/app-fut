@@ -1,6 +1,11 @@
-import { calendarDay, type GroupId, type LedgerView, type QueryInput } from '@repo/domain'
-import { useIntl } from 'react-intl'
-import { useGroupMoney, useNow } from '@/lib/data'
+import {
+  calendarDay,
+  groupTimeZone,
+  type GroupId,
+  type LedgerView,
+  type QueryInput,
+} from '@repo/domain'
+import { useGroup, useGroupMoney, useNow } from '@/lib/data'
 
 /*
  * Every screen that asks for a group's money asks the same question, so the
@@ -9,14 +14,18 @@ import { useGroupMoney, useNow } from '@/lib/data'
  * loads none of them.
  */
 
-/** The page's clock, which the caixa's days are read in: the group's zone on its pages (`PageClock`). */
-export function useMoneyZone(): string {
-  return useIntl().timeZone ?? 'America/Sao_Paulo'
+/**
+ * The clock the caixa's days are read in: its group's, on whatever page it
+ * shows (a championship's page is on the championship's clock, its caixa is
+ * not).
+ */
+export function useMoneyZone(groupId: GroupId): string {
+  return groupTimeZone(useGroup(groupId))
 }
 
 /** The whole caixa, with the reader's month for its spending and its monthly fee. */
 export function useWholeMoneyInput(groupId: GroupId): QueryInput<'groupMoney'> {
-  const zone = useMoneyZone()
+  const zone = useMoneyZone(groupId)
   const month = calendarDay(Date.parse(useNow()), zone).slice(0, 7)
   return { groupId, view: {}, zone, month }
 }

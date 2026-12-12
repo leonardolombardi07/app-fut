@@ -160,7 +160,7 @@ function ScopedMoney({
   access: LedgerAccess
   nameOf: NameOf
 }) {
-  const zone = useMoneyZone()
+  const zone = useMoneyZone(groupId)
   const whole = useGroupMoney(useWholeMoneyInput(groupId))
   const view = useMemo(() => viewOfSubject(subject), [subject])
   const current = useGroupMoney(viewMoneyInput(groupId, view, zone))

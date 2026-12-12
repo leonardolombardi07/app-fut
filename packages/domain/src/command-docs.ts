@@ -105,7 +105,7 @@ export const commandDocs = {
   },
   setGroupTimeZone: {
     description:
-      "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. Entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only.",
+      "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. A scheduled day keeps the day and time it was set for, now on the new clock; days begun or past and entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only.",
     money: true,
   },
   setAttributes: {

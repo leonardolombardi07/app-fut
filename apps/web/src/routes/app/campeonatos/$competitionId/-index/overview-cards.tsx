@@ -499,7 +499,7 @@ function LedgerFigures({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const zone = useMoneyZone()
+  const zone = useMoneyZone(groupId)
   const view = useMemo(
     () => ({ scope: { kind: 'competition' as const, id: competitionId } }),
     [competitionId],
