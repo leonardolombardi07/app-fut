@@ -3,9 +3,9 @@ import { type Action } from './permissions'
 
 /*
  * Who may send each command: the command-to-permission map, beside the
- * contract (C22.8). The handlers in `@repo/mocks`, which the API runs, take
- * the group actions they check from here: an `allow` for an action the
- * command's entry does not name fails loudly instead of refusing.
+ * contract (C22.8). The handlers in `@repo/mocks`, which the API runs, still
+ * name the group actions they check; this map bounds them: an `allow` for an
+ * action the command's entry does not name fails loudly instead of refusing.
  *
  * An entry says how the handler decides, not every rule it applies: a
  * command that passes its gate can still be refused by the domain's own
@@ -35,6 +35,8 @@ export type CommandRule =
   | 'callEntry'
   /** The group's entry policy for an answer to a day (`evaluateEntry`). */
   | 'groupEntry'
+  /** An open invite link, and a confirmed phone where it asks for one (`inviteState`). */
+  | 'invite'
   /** Who votes for a championship's awards (`awardBallotRefusal`). */
   | 'awardBallot'
 
@@ -70,6 +72,7 @@ const ruleActions: Record<CommandRule, readonly Action[]> = {
   profileClaim: [],
   callEntry: [],
   groupEntry: [],
+  invite: [],
   awardBallot: [],
 }
 
@@ -138,7 +141,7 @@ export const commandPermissions = {
   removeVenueMedia: { kind: 'venue' },
   restoreVenueMedia: { kind: 'venue' },
   createInvite: { kind: 'group', action: 'session.manage' },
-  joinByInvite: { kind: 'person' },
+  joinByInvite: { kind: 'rule', rule: 'invite' },
   createSession: { kind: 'group', action: 'session.manage' },
   updateSession: { kind: 'group', action: 'session.manage' },
   setSessionTiming: { kind: 'group', action: 'session.manage' },
