@@ -1,6 +1,7 @@
 import {
   defaultLedgerSettings,
   displayName,
+  isGuest,
   isMinorOn,
   ledgerAccess,
   overallOf,
@@ -122,11 +123,11 @@ function Heading({
           ) : null}
           <DebtBadge groupId={groupId} playerId={player.id} />
           {/*
-           * Only for someone in this group: a row from elsewhere (a public
-           * championship's players, in their visitor version) reads as a
-           * guest whatever is true.
+           * Only for someone in this group, and only a Player nobody stands
+           * behind: a card that withholds who they are is never a guest's
+           * (`isGuest`).
            */}
-          {membership !== undefined && player.personId === undefined ? (
+          {membership !== undefined && isGuest(player) ? (
             <Badge>
               <FormattedMessage id="profile.guest" />
             </Badge>
@@ -134,7 +135,7 @@ function Heading({
           {/* Real API only: someone added by hand gets a link to take this profile. */}
           {!prototypeEnabled &&
           membership !== undefined &&
-          player.personId === undefined &&
+          isGuest(player) &&
           !isMinorOn(player, today) &&
           viewerCan('roster.edit') ? (
             <ClaimLink player={player} />

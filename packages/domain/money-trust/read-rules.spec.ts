@@ -8,6 +8,7 @@ import {
   Session,
   groupAsRead,
   hiredDays,
+  isGuest,
   personAsRead,
   playerAsRead,
   readerFrom,
@@ -240,6 +241,21 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
     expect(seen.contact).toBeUndefined()
     expect(seen.account).toEqual({ kind: 'withheld' })
     expect(seen.attributes).toEqual({ pace: { kind: 'simple', value: 60 } })
+    /* The card names no Person, and still never reads as a guest's (P3c): no claim link for him. */
+    expect(seen.personId).toBeUndefined()
+    expect(isGuest(seen)).toBe(false)
+  })
+
+  it('reads as a guest only a Player nobody stands behind, never a card that withholds it (P3c)', () => {
+    const guest = Player.parse({
+      id: 'fabio',
+      groupId: quinta,
+      firstName: 'Fabio',
+      ageBand: 'adult',
+      standing: { kind: 'member', role: 'member', billing: 'monthly', joinedAt: today },
+    })
+    expect(isGuest(playerAsRead(as.ana, guest, today))).toBe(true)
+    expect(isGuest(playerAsRead(as.edu, guest, today))).toBe(false)
   })
 
   it('reads a card picture only: the shown photo, not the others', () => {

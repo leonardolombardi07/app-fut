@@ -389,3 +389,13 @@ export function initials(name: string): string {
   const last = named.length > 1 ? (named[named.length - 1]?.[0] ?? '') : ''
   return (first + last).toLocaleUpperCase('pt-BR')
 }
+
+/**
+ * Whether a Player as served is a guest's: nobody stands behind it (no
+ * Person, P3c). A card that withholds who they are (`ageBand` `withheld`:
+ * a stranger's card, a group's view of someone linked) names no Person
+ * either, and is never read as a guest's.
+ */
+export function isGuest(player: Pick<Player, 'personId' | 'ageBand'>): boolean {
+  return player.personId === undefined && player.ageBand !== 'withheld'
+}
