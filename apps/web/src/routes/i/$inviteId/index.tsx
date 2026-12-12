@@ -37,6 +37,7 @@ export const Route = createFileRoute('/i/$inviteId/')({
       description: 'meta.invite.description',
       path: `/i/${params.inviteId}`,
       hidden: true,
+      card: 'invite',
     }),
   component: GatedInvite,
 })

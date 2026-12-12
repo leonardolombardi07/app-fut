@@ -969,14 +969,26 @@ exactly and runs on the `Database` seam through Drizzle's `pg-proxy`; its tables
   may be taken back) to the current one. Former addresses never expire.
 - A stranger at `/p/{id}`, an unknown address or a deleted pelada gets the same generic page;
   only the chosen address shows the pelada's name, and a stranger never learns the id.
-- Previews are rendered by the web app's server (`apps/web/src/lib/link-preview`): `og:`, Twitter
-  and canonical tags (absolute from `VITE_SITE_URL`, else the request's origin, never
-  `x-forwarded-host`), and for a championship a 1200x630 picture at
-  `/og/c/{id}/{version}.png`, the version a hash of what is drawn (`layoutVersion` in
-  `preview.ts`: bump it when the drawing changes). A kept picture is served for one minute
-  after the API last confirmed the championship is still shown. Another version answers 302 to
-  the current one; the picture itself is `immutable` for a year and kept in memory (64 per
-  instance).
+- Previews are rendered by the web app's server (`apps/web/src/lib/link-preview`, designed in
+  [design/link-previews.md](design/link-previews.md)): `og:`, Twitter and canonical tags
+  (absolute from `VITE_SITE_URL`, else the request's origin, never `x-forwarded-host`) and
+  JSON-LD on the pages a search engine may index. Every page has a 1200x630 picture. A page
+  whose content a stranger may not read has the **share card** of its kind (`cards.ts`,
+  fifteen files in `public/og`, drawn by `node apps/web/scripts/share-cards.ts`: run it after
+  changing a card, its texts or the templates, and commit what it writes); under `/app` the
+  kind is told from the address, in the `/app` route's head, the only one the server runs
+  there. A published championship has its own at `/og/c/{id}/{version}.png` (name, dates,
+  place, the champion once decided) and a pelada with a name and a chosen address at
+  `/og/p/{address}/{version}.png` (its name alone), the version a hash of what is drawn
+  (`drawing` in `cards.gen.ts`, a hash of what draws the pictures; `pnpm check` runs `share-cards.ts --check`, which refuses stale cards). A picture is asked of
+  the API as no one (`askQuery(..., 'anyone')`), whoever asks for it. A kept picture is served
+  for one minute after the API last confirmed its subject is still shown, and the CDN keeps
+  it for an hour (`CDN-Cache-Control`). Another version's address answers with the current
+  picture for five minutes, not a redirect; the picture itself is `immutable` for a year and
+  kept in memory (64 per instance).
+- `robots.txt` and `sitemap.xml` are routes. Only `VITE_SITE_URL`'s host is indexed: there only
+  `/api/` is closed, since private pages say `noindex` themselves and the crawlers that draw
+  previews obey the file; any other host is `noindex` and closed to search engines.
 
 ## Rate limits
 

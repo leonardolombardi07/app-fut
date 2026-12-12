@@ -4,11 +4,11 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { prototypeEnabled } from '@/lib/data/prototype'
-import { pageHead } from '@/lib/head'
+import { pageHead, siteData } from '@/lib/head'
 
 /* Public entry. Server-rendered: it needs no data. */
 export const Route = createFileRoute('/')({
-  head: () => pageHead({ description: 'meta.description', path: '/' }),
+  head: () => pageHead({ description: 'meta.description', path: '/', data: [siteData()] }),
   component: Landing,
 })
 

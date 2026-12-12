@@ -24,6 +24,7 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - the typed client and `openapi.json`, after changing the contract
 - `pnpm --filter @repo/design-tokens generate` - `tokens.css`, after editing `tokens/tokens.json`
+- `node apps/web/scripts/share-cards.ts` - the share cards in `apps/web/public/og` and `cards.gen.ts`, after changing a card, its texts, the tokens or the templates; `pnpm check` refuses stale ones
 - `pnpm db:check`, `db:generate`, `db:migrate`, `db:status` - the migrations, in `apps/api`
 
 ## Principles
@@ -121,4 +122,4 @@ In flat config a later block that sets the same rule replaces the earlier option
 - TypeScript stays on 6.0 until `typescript-eslint` supports 7.
 - `Screen` uses the room it gets; pass `width="form"` only for one column to fill in. Give a responsive grid its base `grid-cols-1`.
 - Every new screen is added to `apps/web/src/lib/screens.ts`.
-- Every new route sets `head: () => pageHead({ title, description })` from `@/lib/head`, its text in `@repo/i18n` (`meta.ts`), after `params`. A layout route sets what its subtree shares (a description, `hidden` for `noindex`); a leaf sets its title. Public pages also pass `path`.
+- Every new route sets `head: () => pageHead({ title, description })` from `@/lib/head`, its text in `@repo/i18n` (`meta.ts`), after `params`. A layout route sets what its subtree shares (a description, `hidden` for `noindex`); a leaf sets its title. Public pages also pass `path` and a `card`, the picture a shared link shows; a screen under `/app` gets its card from its address (`appCard` in `@/lib/link-preview/cards.ts`: add a pattern for a new kind of screen). A preview never says what the page would not show someone signed out (`docs/design/link-previews.md`).

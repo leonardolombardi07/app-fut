@@ -1,15 +1,14 @@
 /*
- * Renders the brand's files in `apps/web/public` from the in-app mark's
- * geometry and the messages, so the name is written in one place. A local
- * Chrome or Edge draws them; set CHROME_PATH if neither is found.
+ * Renders the brand's icons in `apps/web/public` from the in-app mark's
+ * geometry. A local Chrome or Edge draws them; set CHROME_PATH if neither is
+ * found. The share pictures are drawn by `share-cards.ts`.
  *
  *   node apps/web/scripts/brand-assets.ts
  *
- * Run it again after changing the mark, the name or the tagline, and commit
- * what it writes.
+ * Run it again after changing the mark, and commit what it writes.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -21,8 +20,6 @@ import {
   logoTile,
 } from '../src/components/icons/logo-geometry.ts'
 import tokens from '../../../packages/design-tokens/tokens/tokens.json' with { type: 'json' }
-import { common } from '../../../packages/i18n/src/messages/pt-BR/common.ts'
-import { meta } from '../../../packages/i18n/src/messages/pt-BR/meta.ts'
 
 /** The brand's two colours, from the token primitives: the stage's ink and the volt. */
 const logoInk = tokens.color.ink.$value
@@ -30,12 +27,6 @@ const logoVolt = tokens.color.volt.$value
 
 const here = dirname(fileURLToPath(import.meta.url))
 const publicDir = join(here, '..', 'public')
-const fontFile = join(
-  here,
-  '..',
-  'node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-900-normal.woff2',
-)
-
 const rasters = [
   { file: 'favicon-16.png', width: 16, height: 16, kind: 'tile' },
   { file: 'favicon-32.png', width: 32, height: 32, kind: 'tile' },
@@ -46,7 +37,6 @@ const rasters = [
   { file: 'apple-touch-icon.png', width: 180, height: 180, kind: 'bleed' },
   /* Launchers crop to any shape inside the central 80% circle. */
   { file: 'icon-maskable-512.png', width: 512, height: 512, kind: 'maskable' },
-  { file: 'og.png', width: 1200, height: 630, kind: 'share' },
 ] as const
 
 /** Packed into favicon.ico, for whatever ignores the SVG. */
@@ -70,13 +60,11 @@ function findChrome(): string {
 function pageScript(input: {
   rasters: typeof rasters
   geometry: { size: number; tile: string; ball: string; panel: string; lines: string }
-  colours: { ink: string; volt: string; muted: string; ghost: string; scan: string }
-  text: { name: string; kicker: string; tagline: string }
+  colours: { ink: string; volt: string }
 }): string {
   return `
 (async () => {
-  const { rasters, geometry: g, colours: c, text } = ${JSON.stringify(input)}
-  await document.fonts.load('900 100px Brand')
+  const { rasters, geometry: g, colours: c } = ${JSON.stringify(input)}
   const shapes = {
     tile: new Path2D(g.tile),
     ball: new Path2D(g.ball),
@@ -109,14 +97,12 @@ function pageScript(input: {
         ctx.fill(shapes.tile)
         motif(ctx, c.volt, c.ink)
       })
-    } else if (r.kind === 'bleed' || r.kind === 'maskable') {
+    } else {
       ctx.fillStyle = c.ink
       ctx.fillRect(0, 0, r.width, r.height)
       const side = r.kind === 'maskable' ? r.width * 0.78 : r.width
       const offset = (r.width - side) / 2
       at(ctx, offset, offset, side, () => motif(ctx, c.volt, c.ink))
-    } else {
-      share(ctx, r.width, r.height)
     }
     out.push(r.file + ' ' + canvas.toDataURL('image/png').split(',')[1])
   }
@@ -124,52 +110,11 @@ function pageScript(input: {
   pre.id = 'out'
   pre.textContent = out.join('\\n')
   document.body.append(pre)
-
-  function share(ctx, w, h) {
-    const left = 96
-    ctx.fillStyle = c.ink
-    ctx.fillRect(0, 0, w, h)
-    /* The scoreboard's scanlines, as on the landing page. */
-    ctx.fillStyle = c.scan
-    for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1)
-    /* The ball, huge and faint, running off the right edge. */
-    at(ctx, 720, -120, 600, () => {
-      ctx.fillStyle = c.ghost
-      ctx.fill(shapes.lines)
-      ctx.fill(shapes.ball)
-    })
-    /* The mark, inverted to stand on ink. */
-    at(ctx, left, 80, 112, () => {
-      ctx.fillStyle = c.volt
-      ctx.fill(shapes.tile)
-      motif(ctx, c.ink, c.volt)
-    })
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = c.volt
-    ctx.font = '900 34px Brand'
-    ctx.letterSpacing = '4px'
-    ctx.fillText(text.kicker.toLocaleUpperCase('pt-BR'), left, 316)
-    const name = text.name.toLocaleUpperCase('pt-BR')
-    ctx.letterSpacing = '2px'
-    let size = 200
-    ctx.font = '900 ' + size + 'px Brand'
-    while (ctx.measureText(name).width > w - left * 2) {
-      size -= 4
-      ctx.font = '900 ' + size + 'px Brand'
-    }
-    ctx.fillStyle = '#ffffff'
-    ctx.fillText(name, left - 4, 480)
-    ctx.letterSpacing = '0px'
-    ctx.fillStyle = c.muted
-    ctx.font = '500 44px "Segoe UI", "Helvetica Neue", Arial, sans-serif'
-    ctx.fillText(text.tagline + '.', left, 550)
-  }
 })()
 `
 }
 
 function render(): Map<string, Buffer> {
-  const font = readFileSync(fontFile).toString('base64')
   const script = pageScript({
     rasters,
     geometry: {
@@ -179,20 +124,9 @@ function render(): Map<string, Buffer> {
       panel: logoPanel,
       lines: logoLines,
     },
-    colours: {
-      ink: logoInk,
-      volt: logoVolt,
-      muted: '#9e9ea0',
-      ghost: 'rgba(255,255,255,0.045)',
-      scan: 'rgba(255,255,255,0.03)',
-    },
-    text: {
-      name: common['app.name'],
-      kicker: common['landing.kicker'],
-      tagline: meta['meta.tagline'],
-    },
+    colours: { ink: logoInk, volt: logoVolt },
   })
-  const html = `<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Brand;font-weight:900;src:url(data:font/woff2;base64,${font}) format('woff2')}</style><body><script>${script}</script>`
+  const html = `<!doctype html><meta charset="utf-8"><body><script>${script}</script>`
   const page = join(mkdtempSync(join(tmpdir(), 'brand-')), 'page.html')
   writeFileSync(page, html)
   const dom = execFileSync(
