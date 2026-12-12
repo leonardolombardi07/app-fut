@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 import { useGroup, useStanding, useViewer } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { NotFound } from '../../../../-shared/not-found'
+import { GroupMark } from '../../../../-shared/group-mark'
 import { Bar, Block, ScreenSkeleton } from '../../../../-shared/screen-skeleton'
 import { Moves } from './-index/moves'
 import { MovesSearch } from './-index/search'
@@ -32,7 +33,11 @@ function Guarded({ groupId }: { groupId: GroupId }) {
   return (
     <Suspense
       fallback={
-        <ScreenSkeleton group={group} title={intl.formatMessage({ id: 'moves.title' })}>
+        <ScreenSkeleton
+          mark={group && <GroupMark group={group} zoomable={false} />}
+          groupName={group?.name}
+          title={intl.formatMessage({ id: 'moves.title' })}
+        >
           <div className="flex flex-col gap-4">
             <div className="flex gap-2 overflow-hidden">
               {Array.from({ length: 3 }, (_, index) => (

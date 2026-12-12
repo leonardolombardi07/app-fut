@@ -1,9 +1,13 @@
-import { type GroupLook } from '../group-mark'
+import { GroupMark, type GroupLook } from '../group-mark'
 import { Bar, Block, ScreenSkeleton } from '../screen-skeleton'
 
 export function StatsSkeleton({ group, title }: { group: GroupLook | undefined; title: string }) {
   return (
-    <ScreenSkeleton group={group} title={title}>
+    <ScreenSkeleton
+      mark={group && <GroupMark group={group} zoomable={false} />}
+      groupName={group?.name}
+      title={title}
+    >
       <div className="flex flex-col gap-4">
         <div className="flex min-h-11 items-center gap-6 overflow-hidden border-b border-border">
           {Array.from({ length: 7 }, (_, index) => (

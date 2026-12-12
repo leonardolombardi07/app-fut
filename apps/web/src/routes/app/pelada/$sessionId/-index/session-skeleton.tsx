@@ -1,7 +1,7 @@
 import { type Session } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
 import { useFormat } from '@/lib/format'
-import { type GroupLook } from '../../../-shared/group-mark'
+import { GroupMark, type GroupLook } from '../../../-shared/group-mark'
 import { HubSkeleton } from '../../../-shared/screen-skeleton'
 
 /** A pelada's page while its reads arrive: the hub's frame, already titled. */
@@ -15,7 +15,7 @@ export function SessionSkeleton({
   const format = useFormat()
   return (
     <HubSkeleton
-      group={group}
+      mark={group && <GroupMark group={group} zoomable={false} />}
       title={
         session.name ?? (
           <FormattedMessage

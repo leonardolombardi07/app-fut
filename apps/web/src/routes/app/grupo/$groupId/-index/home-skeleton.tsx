@@ -1,4 +1,4 @@
-import { type GroupLook } from '../../../-shared/group-mark'
+import { GroupMark, type GroupLook } from '../../../-shared/group-mark'
 import { Bar, Block, ScreenSkeleton, SectionSkeleton } from '../../../-shared/screen-skeleton'
 
 /** Laid out as `GroupHome`. */
@@ -11,7 +11,10 @@ export function HomeSkeleton({
   shortcuts: number
 }) {
   return (
-    <ScreenSkeleton group={group}>
+    <ScreenSkeleton
+      mark={group && <GroupMark group={group} zoomable={false} />}
+      groupName={group?.name}
+    >
       <div className="flex flex-col gap-6">
         {shortcuts === 0 ? null : (
           <div className="-mx-4 flex gap-2 overflow-hidden px-4 md:mx-0 md:flex-wrap md:px-0">

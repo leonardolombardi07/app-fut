@@ -6,7 +6,7 @@ import { firstField } from '@/lib/first-field'
 import { FieldHelp } from './field'
 import { IconButton } from './icon-button'
 import { useOpenChangeComplete } from './sheet'
-import { ToastAnchor } from './toast'
+import { ToastAnchor } from '@/lib/toast-region'
 
 /*
  * Modal. Unlike `SidePanel` (details beside a list that stays usable), a

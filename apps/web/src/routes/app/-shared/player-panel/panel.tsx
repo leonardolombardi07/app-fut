@@ -1,4 +1,4 @@
-import { ToastAnchor } from '@/components/ui/toast'
+import { ToastAnchor } from '@/lib/toast-region'
 import { Dialog } from '@base-ui/react/dialog'
 import {
   attributeKey,
