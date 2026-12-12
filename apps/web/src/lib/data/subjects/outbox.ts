@@ -14,6 +14,7 @@ import { reportFailure } from '../errors'
 import { currentPlayerId } from '../persona'
 import { showNotSaved } from '../toast-store'
 import { layerOf } from './collections'
+import { countPendingWith, countRefused } from './counters'
 import { isLeading, onLeading } from './leader'
 import { forget, keep, waitingFor, waitingOne, type Mutation, type Waiting } from './outbox-storage'
 import { applyWrote, askHeldAgain, isRereading, onStore, whenStoreOpen } from './store'
@@ -183,7 +184,8 @@ function writeOver(row: Mutation): void {
   const layer = layerOf(row.resource)
   if (layer === undefined) return
   if ('put' in row) {
-    if (!layer.put(row.put)) reportCaught(new Error(`An optimistic ${row.resource} row failed its schema`))
+    if (!layer.put(row.put))
+      reportCaught(new Error(`An optimistic ${row.resource} row failed its schema`))
   } else layer.remove(row.remove)
 }
 
@@ -228,6 +230,10 @@ let started = false
 export function startOutbox(): void {
   if (started) return
   started = true
+  countPendingWith(() => {
+    const made = [...shown.values()].map((entry) => entry.waiting.madeAt)
+    return { count: made.length, oldestMadeAt: made.length === 0 ? undefined : Math.min(...made) }
+  })
   if (typeof BroadcastChannel !== 'undefined') {
     channel = new BroadcastChannel('outbox')
     channel.onmessage = (event: MessageEvent<Told>) => {
@@ -464,6 +470,7 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
             status: outcome.status,
           }
     if (settled.kind === 'refused') {
+      countRefused(settled.code)
       refused += 1
       reasons.add(`${settled.code}: ${settled.message}`)
     }

@@ -23,6 +23,7 @@ import {
   type SignalChannel,
 } from '@repo/domain'
 import {
+  contentTagged,
   isTaggedQuery,
   lookupIn,
   type ApiResponse,
@@ -346,8 +347,7 @@ function issues(error: z.ZodError): string {
  */
 async function signals(actor: string | null, address: string | null): Promise<Response> {
   const { readerOf } = await import('./scope')
-  const reader =
-    actor === null ? null : (await read((_backend, db) => readerOf(db, actor))).result
+  const reader = actor === null ? null : (await read((_backend, db) => readerOf(db, actor))).result
   const shown = address === null ? undefined : await publicChannelOf(address)
   const { connectionFor } = await import('./signals')
   return json(200, await connectionFor(reader, shown, new Date()))
@@ -524,7 +524,23 @@ async function rest(
       }
     }
     const { runQuery } = await import('./agent')
-    return toResponse(await runQuery(second, input, actor))
+    /* A public page's answer, the same for every reader: tagged by its content (`follows`). */
+    const answered = await contentTagged(
+      second,
+      await runQuery(second, input, actor),
+      request.headers.get('if-none-match'),
+    )
+    const tagged =
+      answered.etag === undefined
+        ? {}
+        : {
+            etag: answered.etag,
+            ...(answered.reads === undefined ? {} : { [readsHeader]: readsValue(answered.reads) }),
+          }
+    if (answered.status === 304) {
+      return new Response(null, { status: 304, headers: { ...noStore, ...tagged } })
+    }
+    return toResponse(answered, tagged)
   }
 
   if ((first === 'files' || first === 'photos' || first === 'media') && second !== undefined) {

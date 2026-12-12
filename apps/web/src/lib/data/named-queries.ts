@@ -151,6 +151,19 @@ const answeredFrom = {
    * played.
    */
   seriesTable: ['series', 'competitions', 'matches', 'rulings'],
+  /*
+   * A championship's public page, the same for every reader: tagged by its
+   * content and asked again when its `public:` head moves (piece 8).
+   */
+  championshipPage: [
+    'competitions',
+    'series',
+    'matches',
+    'matchEvents',
+    'rulings',
+    'venues',
+    'players',
+  ],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom

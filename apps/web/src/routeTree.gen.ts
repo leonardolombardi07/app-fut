@@ -39,6 +39,7 @@ import { Route as AppVoceIndexRouteImport } from './routes/app/voce/index'
 import { Route as CAddressIndexRouteImport } from './routes/c/$address/index'
 import { Route as DevDeviceIndexRouteImport } from './routes/dev/device/index'
 import { Route as DevOutboxIndexRouteImport } from './routes/dev/outbox/index'
+import { Route as DevPrefetchIndexRouteImport } from './routes/dev/prefetch/index'
 import { Route as DevSubjectsIndexRouteImport } from './routes/dev/subjects/index'
 import { Route as IInviteIdIndexRouteImport } from './routes/i/$inviteId/index'
 import { Route as PAddressIndexRouteImport } from './routes/p/$address/index'
@@ -247,6 +248,11 @@ const DevDeviceIndexRoute = DevDeviceIndexRouteImport.update({
 const DevOutboxIndexRoute = DevOutboxIndexRouteImport.update({
   id: '/dev/outbox/',
   path: '/dev/outbox/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevPrefetchIndexRoute = DevPrefetchIndexRouteImport.update({
+  id: '/dev/prefetch/',
+  path: '/dev/prefetch/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevSubjectsIndexRoute = DevSubjectsIndexRouteImport.update({
@@ -617,6 +623,7 @@ export interface FileRoutesByFullPath {
   '/c/$address/': typeof CAddressIndexRoute
   '/dev/device/': typeof DevDeviceIndexRoute
   '/dev/outbox/': typeof DevOutboxIndexRoute
+  '/dev/prefetch/': typeof DevPrefetchIndexRoute
   '/dev/subjects/': typeof DevSubjectsIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
   '/p/$address/': typeof PAddressIndexRoute
@@ -702,6 +709,7 @@ export interface FileRoutesByTo {
   '/c/$address': typeof CAddressIndexRoute
   '/dev/device': typeof DevDeviceIndexRoute
   '/dev/outbox': typeof DevOutboxIndexRoute
+  '/dev/prefetch': typeof DevPrefetchIndexRoute
   '/dev/subjects': typeof DevSubjectsIndexRoute
   '/i/$inviteId': typeof IInviteIdIndexRoute
   '/p/$address': typeof PAddressIndexRoute
@@ -793,6 +801,7 @@ export interface FileRoutesById {
   '/c/$address/': typeof CAddressIndexRoute
   '/dev/device/': typeof DevDeviceIndexRoute
   '/dev/outbox/': typeof DevOutboxIndexRoute
+  '/dev/prefetch/': typeof DevPrefetchIndexRoute
   '/dev/subjects/': typeof DevSubjectsIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
   '/p/$address/': typeof PAddressIndexRoute
@@ -885,6 +894,7 @@ export interface FileRouteTypes {
     | '/c/$address/'
     | '/dev/device/'
     | '/dev/outbox/'
+    | '/dev/prefetch/'
     | '/dev/subjects/'
     | '/i/$inviteId/'
     | '/p/$address/'
@@ -970,6 +980,7 @@ export interface FileRouteTypes {
     | '/c/$address'
     | '/dev/device'
     | '/dev/outbox'
+    | '/dev/prefetch'
     | '/dev/subjects'
     | '/i/$inviteId'
     | '/p/$address'
@@ -1060,6 +1071,7 @@ export interface FileRouteTypes {
     | '/c/$address/'
     | '/dev/device/'
     | '/dev/outbox/'
+    | '/dev/prefetch/'
     | '/dev/subjects/'
     | '/i/$inviteId/'
     | '/p/$address/'
@@ -1142,6 +1154,7 @@ export interface RootRouteChildren {
   CAddressIndexRoute: typeof CAddressIndexRoute
   DevDeviceIndexRoute: typeof DevDeviceIndexRoute
   DevOutboxIndexRoute: typeof DevOutboxIndexRoute
+  DevPrefetchIndexRoute: typeof DevPrefetchIndexRoute
   DevSubjectsIndexRoute: typeof DevSubjectsIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
   PAddressIndexRoute: typeof PAddressIndexRoute
@@ -1359,6 +1372,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/outbox'
       fullPath: '/dev/outbox/'
       preLoaderRoute: typeof DevOutboxIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/prefetch/': {
+      id: '/dev/prefetch/'
+      path: '/dev/prefetch'
+      fullPath: '/dev/prefetch/'
+      preLoaderRoute: typeof DevPrefetchIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/subjects/': {
@@ -1991,6 +2011,7 @@ const rootRouteChildren: RootRouteChildren = {
   CAddressIndexRoute: CAddressIndexRoute,
   DevDeviceIndexRoute: DevDeviceIndexRoute,
   DevOutboxIndexRoute: DevOutboxIndexRoute,
+  DevPrefetchIndexRoute: DevPrefetchIndexRoute,
   DevSubjectsIndexRoute: DevSubjectsIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
   PAddressIndexRoute: PAddressIndexRoute,

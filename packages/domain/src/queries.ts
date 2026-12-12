@@ -18,14 +18,17 @@ import {
   VenueId,
 } from './ids'
 import { Slug } from './address'
-import { Competition } from './competition'
+import { Competition, Ruling } from './competition'
+import { Match, MatchEvent } from './match'
+import { Series } from './series'
+import { Venue } from './venue'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
 import { SkillScore } from './score'
 import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, GroupTimeZone, InviteRequirement, UsualSlot } from './group'
-import { Foot, PersonName, Position } from './player'
+import { Foot, PersonName, Player, Position } from './player'
 import {
   CallRole,
   PlayerApplication,
@@ -39,7 +42,7 @@ import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
 import { ExpenseCategory } from './expense-category'
 import { PaymentClaim } from './payment-claim'
-import { cupsHead, subjectKey, type SubjectKey } from './subjects'
+import { cupsHead, publicHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
 import { AttributeGroup } from './attributes'
@@ -84,6 +87,13 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
    * for an answer the clock does not change.
    */
   reads?: (input: z.output<Input>, reader: QueryReader) => readonly SubjectKey[]
+  /**
+   * For an answer read by no subject, the same for every reader (a public
+   * page's): it is tagged by its own content, and these heads say when it is
+   * worth asking again. A move the heads do not cover (a renamed player)
+   * shows when it is asked again for another reason.
+   */
+  follows?: (output: z.output<Output>) => readonly string[]
   /** Raised whenever how the answer is made changes, so every `ETag` held before changes with it. */
   revision?: number
   /**
@@ -609,6 +619,27 @@ export const queries = {
       games: z.array(matchBrief.extend({ stageId: z.string(), round: z.number().int() })),
       scorers: z.array(person.extend({ goals: z.number().int(), assists: z.number().int() })),
       champion: matchTeam.nullable(),
+    }),
+  }),
+
+  championshipPage: query({
+    description:
+      "The rows a published championship's public page is drawn from: the championship, its games and their events, its rulings, and the series, venues and players they name, as a visitor reads them (players by name only, venues without contact or prices). The same for every reader, signed in or not; refused for an unpublished championship or an unknown address.",
+    input: z.object({ address: z.string().min(1).max(80) }),
+    public: true,
+    forPages: true,
+    follows: (output) => [publicHead(output.competitionId)],
+    output: z.object({
+      competitionId: z.string(),
+      rows: z.object({
+        competitions: z.array(Competition),
+        series: z.array(Series),
+        matches: z.array(Match),
+        matchEvents: z.array(MatchEvent),
+        rulings: z.array(Ruling),
+        venues: z.array(Venue),
+        players: z.array(Player),
+      }),
     }),
   }),
 

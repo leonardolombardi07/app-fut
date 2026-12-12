@@ -169,7 +169,7 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | Every request to `/api/*`, `/entrar/pronto`, `/sair`, and every call the web app's server makes for a page: one line | The API's stdout, so the API project's runtime logs | Vercel: 1 hour on Hobby, 1 day on Pro, longer with Observability Plus or a log drain (check the plan's current terms) |
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
-| Browser errors and each page's web vitals | `store_events` (`client.error`, `client.vitals`) | 30 days |
+| Browser errors, each page's web vitals and what its subject store counted | `store_events` (`client.error`, `client.vitals`, `client.data`) | 30 days |
 | What each write did to each subject, for the devices' "since" reads | `subject_changes` | 30 days: `subjects-prune.yml` calls `backend.mjs prune` daily; a device away longer reads whole |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
@@ -222,7 +222,7 @@ panel's Timing tab.
 
 ## The durable tables
 
-`store_events`: `at`, `kind` (`refused`, `error`, `client.error`, `client.vitals`, `signIn`,
+`store_events`: `at`, `kind` (`refused`, `error`, `client.error`, `client.vitals`, `client.data`, `signIn`,
 `account`), `request_id`,
 `trace_id`, `actor`, `client_id`, `route`, `command`, `command_id`, `status`, `code` (the outcome;
 for a browser error where it was caught: `error`, `rejection` or `boundary`), `message` (a

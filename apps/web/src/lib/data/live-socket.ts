@@ -1,5 +1,6 @@
 import { apiPaths, Signal, SignalsConnection } from '@repo/domain'
 import { heard, onHeard, setLiveSocket } from './live'
+import { countOwnSignal } from './subjects/counters'
 import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn } from './real-api'
 
 /*
@@ -236,8 +237,12 @@ export function startLiveSocket(askFeed: () => void): void {
         const event: unknown =
           typeof data === 'object' && data !== null ? Reflect.get(data, 'event') : undefined
         const signal = signalOf(event)
-        /* This page's own writes come back through their `wrote`. */
-        if (signal === undefined || signal.origin === currentClientId()) return
+        if (signal === undefined) return
+        /* This page's own writes come back through their `wrote`: only timed. */
+        if (signal.origin === currentClientId()) {
+          countOwnSignal(signal.subject, signal.version)
+          return
+        }
         heard([{ subject: signal.subject, version: signal.version }])
         askFeed()
       }

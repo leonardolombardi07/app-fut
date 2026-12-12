@@ -147,5 +147,6 @@ export const meta = {
   'meta.dev.subjects.title': 'Prova dos assuntos',
   'meta.dev.outbox.title': 'Prova da fila de envio',
   'meta.dev.device.title': 'Prova do armazenamento no aparelho',
+  'meta.dev.prefetch.title': 'Prova da leitura antecipada',
   'meta.catalog.title': 'Catálogo de componentes',
 } as const

@@ -291,7 +291,12 @@ import { isHidden, keyedHidden, namesHidden, visibleRows } from './deletions'
 import { memoryFacts } from './memory-facts'
 import { memoryProbes } from './memory-probes'
 import { answerQuery, type QueryResponse } from './queries'
-import { answerQueryBySubject, isTaggedQuery, type TaggedQueryResponse } from './query-subjects'
+import {
+  answerQueryBySubject,
+  contentTagged,
+  isTaggedQuery,
+  type TaggedQueryResponse,
+} from './query-subjects'
 import {
   actorFrom,
   departuresOf,
@@ -6955,7 +6960,11 @@ export function createMockBackend(options: {
       const log = options.subjectLog
       const actor = actorFrom(db, actorId)
       if (log === undefined || actor === undefined || !isTaggedQuery(name, input)) {
-        return answerQuery(db, options.now(), name, input, actorId)
+        return await contentTagged(
+          name,
+          answerQuery(db, options.now(), name, input, actorId),
+          ifNoneMatch,
+        )
       }
       const now = options.now()
       return await answerQueryBySubject(
