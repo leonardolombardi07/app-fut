@@ -736,9 +736,20 @@ type RowWrite = {
   /** The contract's text of the row, for `store_rows`: what the rows engine would store. */
   data: string | null
   scope: string
+  /**
+   * The scope the row leaves, when the write moves it to another: that
+   * scope changes too, so it is locked and its head moves (a copy of it must
+   * not keep the row).
+   */
+  left?: string
   /** 0: the key was never stored. */
   version: number
   deletion?: { by: string; at: string } | null
+}
+
+/** The stored scopes a write changes: its own, and the one it moves the row out of. */
+function scopesOfWrite(write: RowWrite): string[] {
+  return write.left === undefined ? [write.scope] : [write.scope, write.left]
 }
 
 /** What a write does to the subjects, and the rows as written, for `wrote`. */
@@ -853,6 +864,7 @@ export function changesOf(overlay: Overlay): Plan {
         gone: false,
         data,
         scope,
+        ...(entry !== undefined && entry.scope !== scope ? { left: entry.scope } : {}),
         version: entry?.version ?? 0,
       })
       mirror.push({ r: resource, k: key, d: data })
@@ -916,9 +928,10 @@ export function changesOf(overlay: Overlay): Plan {
     mirror,
     keys,
     scopes: [
-      ...new Set([...sorted.map((write) => write.scope), ...(addresses ? [addressScope] : [])]),
+      ...new Set([...sorted.flatMap(scopesOfWrite), ...(addresses ? [addressScope] : [])]),
     ].sort(),
-    audience: [...new Set([...sorted.map((write) => write.scope), ...audience])].sort(),
+    /* A row that moves is told to the scope it leaves too: a copy or a screen of that scope must drop it. */
+    audience: [...new Set([...sorted.flatMap(scopesOfWrite), ...audience])].sort(),
     changed,
   }
 }
@@ -1469,7 +1482,7 @@ export async function storePlan(
       audience: pgArray(plan.audience),
     },
     plan.subjects,
-    [...new Set(plan.writes.map((write) => write.scope))],
+    [...new Set(plan.writes.flatMap(scopesOfWrite))],
   )
   /* A subject's version is never below the floor: as a read reports it. */
   const floor = whole(moved, 'subjects_floor')
