@@ -403,7 +403,7 @@ Follows the pelada's: what waits on someone first, cards ordered by where the ch
 
 ## 12. Quality gate
 
-While prototyping (see `AGENTS.md`), a change is done when `pnpm check` passes (lint, build, type-check) and it was looked at in the running app at 360, 768, 1280 and 1920 wide. Lint enforces: domain purity, no raw colours, palette classes, arbitrary values or inline style, no literal text in JSX or text props, named exports only, and no reach into collection internals.
+While prototyping (see `AGENTS.md`), a change is done when `pnpm check:branch` passes on its branch and `pnpm check` on `staging` (lint, build, type-check; `docs/operations.md`, "Checks") and it was looked at in the running app at 360, 768, 1280 and 1920 wide. Lint enforces: domain purity, no raw colours, palette classes, arbitrary values or inline style, no literal text in JSX or text props, named exports only, and no reach into collection internals.
 
 Before a public release the tests come back: unit and contract tests (Vitest, parked in `packages/*/src/*.test.ts`), and the Playwright suite (flows, route walk, accessibility, catalog visual baselines in four themes), removed after commit `1ef24ab`. The roadmap lists what to restore.
 
