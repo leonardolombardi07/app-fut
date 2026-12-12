@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Suspense, use, useEffect, useState, useSyncExternalStore } from 'react'
 import { AttendanceId, type Row, type SubjectKey } from '@repo/domain'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import {
 } from '@/lib/data/subjects/outbox'
 import { type Waiting } from '@/lib/data/subjects/outbox-storage'
 import { useSubject } from '@/lib/data/subjects/ready'
+import { whenStoreOpen } from '@/lib/data/subjects/store'
 
 /* Dev-only (D2 piece 5's proof): optimistic taps through the outbox, beside the old layer. */
 
@@ -52,7 +53,17 @@ function markPresence(row: Row<'attendances'>, present: boolean, refused = false
   ])
 }
 
+/** The collections open with the device (piece 6): the proof waits for them. */
 export function OutboxProof() {
+  return (
+    <Suspense fallback={<p className="p-8 text-sm text-text-muted">Opening the device...</p>}>
+      <Opened />
+    </Suspense>
+  )
+}
+
+function Opened() {
+  use(whenStoreOpen())
   useEffect(() => {
     startOutbox()
   }, [])

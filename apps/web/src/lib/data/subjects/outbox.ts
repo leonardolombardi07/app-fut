@@ -16,7 +16,7 @@ import { showNotSaved } from '../toast-store'
 import { layerOf } from './collections'
 import { isLeading, onLeading } from './leader'
 import { forget, keep, waitingFor, waitingOne, type Mutation, type Waiting } from './outbox-storage'
-import { applyWrote, askHeldAgain, isRereading, onStore } from './store'
+import { applyWrote, askHeldAgain, isRereading, onStore, whenStoreOpen } from './store'
 
 /*
  * The outbox (docs/design/data-loading.md sections 6 and 17, D2 piece 5).
@@ -150,6 +150,13 @@ function show(waiting: Waiting): void {
   })
   changed()
   if (waiting.rows.length === 0) return
+  /* The collections open with the device; a tap made before that shows as soon as they do. */
+  void whenStoreOpen().then(() => {
+    layOver(waiting, settledHere)
+  })
+}
+
+function layOver(waiting: Waiting, settledHere: Promise<Settled>): void {
   const transaction = createTransaction({
     autoCommit: false,
     /* Resolves when the leader has its outcome: the layer stays until then. */
@@ -228,6 +235,7 @@ export function startOutbox(): void {
     }
   }
   onLeading(() => {
+    void reconcile()
     void drain()
   })
   /* The epoch read again, or the store moved: the leader may send again. */
@@ -258,6 +266,41 @@ export async function restore(): Promise<void> {
   }
   changed()
   void drain()
+}
+
+/**
+ * Match what this tab shows to what is kept: a leader that closed between
+ * forgetting answered commands and telling the other tabs left them shown as
+ * waiting. Gone from storage means answered, and how is not known here, so
+ * the layer goes and every held subject asks "since" (it holds the truth).
+ */
+async function reconcile(): Promise<void> {
+  if (shownAccount === undefined || shown.size === 0) return
+  let kept: Set<string>
+  try {
+    kept = new Set((await waitingFor(shownAccount)).map((waiting) => waiting.commandId))
+  } catch (error) {
+    reportCaught(error)
+    return
+  }
+  let gone = false
+  for (const [commandId, entry] of [...shown]) {
+    if (kept.has(commandId)) continue
+    gone = true
+    entry.settle({ kind: 'applied', wrote: [] })
+  }
+  if (gone) askHeldAgain()
+}
+
+/** Sign-out: the account's waiting commands go with it, as its rows do. */
+export async function forgetAccount(account: string): Promise<void> {
+  const waiting = await waitingFor(account)
+  await forget(waiting.map((entry) => entry.commandId))
+  if (account === shownAccount) {
+    for (const entry of shown.values()) entry.settle({ kind: 'setAside' })
+    shown.clear()
+    changed()
+  }
 }
 
 /* -------------------------------- Making ---------------------------------- */
@@ -442,51 +485,111 @@ async function sendBatch(account: string, batch: readonly Waiting[]): Promise<bo
 
 /* ---------------------------- Confirmed first ----------------------------- */
 
-/** Resolves once this tab shows nothing waiting. */
-function drained(): Promise<void> {
-  if (shown.size === 0) return Promise.resolve()
+/** How long a confirmed command waits, for the taps before it and for its own answer. */
+const confirmedWithin = 20_000
+const confirmedTries = 3
+const confirmedRetryAfterMs = 400
+
+/** Resolves to whether this tab showed nothing waiting within `ms`. */
+function drained(ms: number): Promise<boolean> {
+  if (shown.size === 0) return Promise.resolve(true)
   return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      stop()
+      resolve(false)
+    }, ms)
     const stop = onOutbox(() => {
       if (shown.size > 0) return
+      clearTimeout(timer)
       stop()
-      resolve()
+      resolve(true)
     })
   })
 }
 
+/** No answer, or the server's own failure: the command may or may not have been applied. */
+function unanswered(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    (error.code === 'network' || (error.status !== undefined && error.status >= 500))
+  )
+}
+
+/** Apply what a confirmed command's outcome says, whether or not the caller still waits. */
+function confirmedOutcome(outcome: BatchOutcome): boolean {
+  if (outcome.outcome === 'refused') {
+    askHeldAgain()
+    return false
+  }
+  if (outcome.wrote.length > 0) applyWrote(outcome.wrote)
+  else askHeldAgain()
+  return true
+}
+
 /**
  * A confirmed-first command (section 6): never kept, never shown before it is
- * true. It waits for the outbox to drain, so it lands after the taps made
- * before it, then needs the connection: without one it fails at once. Any tab
- * sends it. Resolves to whether it was applied, a failure already reported.
+ * true. It needs the connection, so without one it fails at once; it waits
+ * for the taps made before it to be sent, so it lands after them. It is sent
+ * as `send.ts` sends: again when no answer came, always under one command id
+ * (the API applies an id once), and given up after `confirmedWithin`, failing
+ * as a lost connection; what lands after that is applied all the same. Any
+ * tab sends it. Resolves to whether it was applied, a failure already reported.
  */
 export async function sendConfirmed<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
 ): Promise<boolean> {
   startOutbox()
-  await drained()
   if (!navigator.onLine) {
     reportFailure(new ApiRequestError('network', 'Offline'))
     return false
   }
-  try {
+  const began = Date.now()
+  if (!(await drained(confirmedWithin))) {
+    reportFailure(new ApiRequestError('network', 'Earlier actions are still waiting'))
+    return false
+  }
+  /* Minted once: every try carries the same id. */
+  const commandId = newCommandId()
+  /* Set when the caller stops waiting: no retry after that. */
+  const gave = { up: false }
+  const sending = (async (): Promise<BatchOutcome> => {
     await ensureBackend()
-    const [outcome] = await api.commands({
-      commands: [{ name, commandId: newCommandId(), input }],
-    })
-    if (outcome === undefined) throw new ApiRequestError('contract', 'No outcome')
-    if (outcome.outcome === 'refused') {
-      askHeldAgain()
-      reportFailure(refusalError(outcome))
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const [outcome] = await api.commands({ commands: [{ name, commandId, input }] })
+        if (outcome === undefined) throw new ApiRequestError('contract', 'No outcome')
+        return outcome
+      } catch (error) {
+        if (attempt >= confirmedTries || !unanswered(error) || gave.up) throw error
+        await new Promise((resume) => setTimeout(resume, confirmedRetryAfterMs * attempt))
+      }
+    }
+  })()
+  const left = Math.max(0, confirmedWithin - (Date.now() - began))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const gaveUp = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => {
+      resolve('late')
+    }, left)
+  })
+  try {
+    const first = await Promise.race([sending, gaveUp])
+    if (first === 'late') {
+      gave.up = true
+      /* It may still land: what it wrote reaches the screen then. */
+      sending.then(confirmedOutcome, () => undefined)
+      reportFailure(new ApiRequestError('network', 'The API did not answer in time'))
       return false
     }
-    if (outcome.wrote.length > 0) applyWrote(outcome.wrote)
-    else askHeldAgain()
-    return true
+    const applied = confirmedOutcome(first)
+    if (!applied && first.outcome === 'refused') reportFailure(refusalError(first))
+    return applied
   } catch (error) {
     reportFailure(error)
     return false
+  } finally {
+    clearTimeout(timer)
   }
 }
 
