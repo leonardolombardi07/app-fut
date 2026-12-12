@@ -422,6 +422,12 @@ Choices made in P2, for the owner to confirm.
 - **Returning to P2 after a rollback needs a new upgrade entry.** A recorded upgrade never runs again, so what P1 wrote meanwhile (membership rows, personal edits on a same-id Player) stays as P1 left it: still read, but not folded. The re-release appends an entry (`<date>_person_player_again`) whose `run` is the same fold; the fold carries those rows over (proven on PGlite, C24.15).
 - **One person sees one group differently in an open tab of the previous release.** That tab knows the viewer by today's id, and in the group joined second their Player now has a derived id, so it takes them for someone outside that group until reloaded (in production: the one account holder in both live groups, in Idish Fut). The same holds after a rollback to P1.
 
+## 10c. Decided by the owner on 2026-12-12, for P3b (C24.16)
+
+- **The groupless Player P2 left beside an account in no group is dropped** by P3b's row upgrade, once its Person exists, when it shares the Person's id and nothing names it; any other Player without a group or a standing refuses the release. Such a person stays a Person only, as every sign-up from P3b, and the network reads the Person (`networkSubjectOf`): they answer calls, have a card and are vouched for.
+- **The rollback limit is accepted.** After a rollback of P3b's release, such a person signs in and saves their contact and availability, but answering a call is refused and their card is missing until P3b is back, as anyone who signed up on the previous release. The other choice, allowing a Player without a group, was not taken.
+- Still open: a read-only count of such people in production, on the owner's word.
+
 ## 11. What changes elsewhere
 
 - **architecture.md section 6**: the owner's principle, marked decided and not built, and this design's recommendations, marked as awaiting the owner (done with this file). "One person, many groups" stays as what is true now, and the rejected entry it reverses is marked reversed, standing until built; both are rewritten when P3 ships.
