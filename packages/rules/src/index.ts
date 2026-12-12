@@ -5,3 +5,4 @@
  * `@repo/domain`: no framework, database, network or Node import.
  */
 export * from './scope-guard'
+export * from './probes'

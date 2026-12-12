@@ -436,6 +436,15 @@ function mayWrite(raw: Raw, reach: Reach, resource: ResourceName, row: object): 
 }
 
 /**
+ * A watched store, and how a probe's answer is let in as read by key: only
+ * read, unless the probe hands back rows the command changes (`write`).
+ */
+export type Guarded<Store> = {
+  store: Store
+  admit: (resource: ResourceName, rows: readonly { id: string }[], use: 'read' | 'write') => void
+}
+
+/**
  * The store a command's handler runs on: `store` itself, watched. `input`
  * is the parsed input (every string in it is a key the loader looks up),
  * `selves` the actor's Person and Players.
@@ -447,7 +456,7 @@ export function guardStore<Store extends GuardedStore>(
   input: unknown,
   selves: ReadonlySet<string>,
   options: ScopeGuardOptions,
-): Store {
+): Guarded<Store> {
   const raw: Raw = {
     get: (name, key) => store.get(name, key),
     rows: (name) => store.rows(name),
@@ -459,6 +468,9 @@ export function guardStore<Store extends GuardedStore>(
   idsNamedBy(input, looked)
   /* Named rows travel with the rows that name them (`idsNamedBy`), for the named resources only. */
   const named = new Set<string>()
+  /* Rows a probe answered with: read by key, and the command may write them (`releaseCourts`). */
+  const admitted = new Set<string>()
+  const writable = new Set<string>()
   const told = new Set<string>()
 
   function outside(read: OutsideRead): void {
@@ -474,6 +486,7 @@ export function guardStore<Store extends GuardedStore>(
   function byKey(name: ResourceName, key: string): boolean {
     return (
       looked.has(key) ||
+      admitted.has(`${name}\u0000${key}`) ||
       reach.persons.has(key) ||
       ((namedResources as readonly ResourceName[]).includes(name) && named.has(key))
     )
@@ -513,7 +526,7 @@ export function guardStore<Store extends GuardedStore>(
       return inside
     },
     put(name, row) {
-      if (!mayWrite(raw, reach, name, row)) {
+      if (!writable.has(`${name}\u0000${rowKey(name, row)}`) && !mayWrite(raw, reach, name, row)) {
         outside({ command, kind: 'write', resource: name, key: rowKey(name, row) })
       }
       store.put(name, row)
@@ -539,7 +552,7 @@ export function guardStore<Store extends GuardedStore>(
       return store.archivedMembershipsOf(playerId)
     },
   }
-  return new Proxy(store, {
+  const watchedStore = new Proxy(store, {
     get(target, property, receiver) {
       if (typeof property === 'string' && property in watched) {
         return watched[property as keyof GuardedStore]
@@ -547,4 +560,14 @@ export function guardStore<Store extends GuardedStore>(
       return Reflect.get(target, property, receiver) as unknown
     },
   })
+  return {
+    store: watchedStore,
+    admit(resource, rows, use) {
+      for (const row of rows) {
+        admitted.add(`${resource}\u0000${row.id}`)
+        if (use === 'write') writable.add(`${resource}\u0000${row.id}`)
+        saw(row)
+      }
+    },
+  }
 }

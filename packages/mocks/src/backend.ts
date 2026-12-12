@@ -174,6 +174,7 @@ import {
   squadOf,
   startersOf,
   tieKey,
+  hiredDays,
   trustProfileOf,
   untrackedGames,
   withoutPlayers,
@@ -277,12 +278,18 @@ import {
   pollClosesAtOnOpen,
   pollTakesVotes,
 } from '@repo/domain'
-import { guardStore, type ScopeGuardOptions } from '@repo/rules'
+import {
+  admittedProbes,
+  guardStore,
+  type BookingTarget,
+  type Probes,
+  type ScopeGuardOptions,
+} from '@repo/rules'
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
-import { hiddenOf, isHidden, namesHidden } from './deletions'
-import { venueUsed } from './venue-use'
+import { isHidden, keyedHidden, namesHidden } from './deletions'
+import { memoryProbes } from './memory-probes'
 import { answerQuery, type QueryResponse } from './queries'
 import { answerQueryBySubject, isTaggedQuery, type TaggedQueryResponse } from './query-subjects'
 import {
@@ -375,6 +382,13 @@ type Context = {
   command?: CommandName
   /** Watch the command's reads against its entry in `commandScopes` (`@repo/rules` `guardStore`). Absent: not watched. */
   guard?: ScopeGuardOptions
+  /** The questions about the whole store (`@repo/rules` `Probes`). Absent: answered from `db` (`probesOf`). */
+  probes?: Probes
+}
+
+/** The context's probes: those of the run, or answered from its store. */
+function probesOf(ctx: Context): Probes {
+  return ctx.probes ?? memoryProbes(ctx.db)
 }
 
 /**
@@ -518,7 +532,26 @@ function allowMatch(ctx: Context, match: Match): PlayerId {
 function votesOnDay(ctx: Context, session: Session): boolean {
   const actor = signedIn(ctx)
   if (standingOf(ctx, session.groupId, actor) !== 'outsider') return true
-  return readerOf(ctx.db, actor).days.has(session.id)
+  /*
+   * `readerOf(db, actor).days.has(session.id)`, asked of this day alone ([k]):
+   * only a call for this day can hire for it, and it sits in the day's group.
+   */
+  const hidden = keyedHidden(ctx.db)
+  const calls = ctx.db
+    .rows('openCalls')
+    .filter(
+      (call) =>
+        call.kind === 'session' &&
+        call.sessionId === session.id &&
+        !isHidden('openCalls', call, hidden),
+    )
+  const groups = [...new Set(calls.map((call) => call.groupId))].flatMap((id) => {
+    const group = ctx.db.get('groups', id)
+    return group === undefined || isHidden('groups', group, hidden) ? [] : [group]
+  })
+  const selves = new Set<string>(playersOf(ctx.db, actor))
+  selves.add(actor)
+  return hiredDays({ selves, calls, groups }).has(session.id)
 }
 
 function whoWasThere(ctx: Context, sessionId: SessionId): Set<PlayerId> {
@@ -1328,13 +1361,7 @@ function checkInPlaces(
 
 /** The groups someone organizes, and the clubs they manage. */
 function reachOf(ctx: Context, actor: Actor) {
-  const mine = playersOf(ctx.db, actor)
-  return {
-    adminOf: membershipsOf(ctx.db)
-      .filter((membership) => mine.has(membership.playerId) && membership.role === 'admin')
-      .flatMap((membership) => ctx.db.get('groups', membership.groupId) ?? []),
-    managerOf: ctx.db.rows('clubs').filter((club) => club.managers.includes(namedOutside(actor))),
-  }
+  return probesOf(ctx).venueReach(actor)
 }
 
 /**
@@ -1575,15 +1602,7 @@ function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
     return evaluateEntry(rule, trustProfile(ctx, call.groupId, playerId))
   }
   const player = found(ctx.db.get('players', playerId), 'Player')
-  const card = networkCardOf(
-    player,
-    {
-      attendances: ctx.db.rows('attendances'),
-      sessions: ctx.db.rows('sessions'),
-      vouches: ctx.db.rows('vouches'),
-    },
-    ctx.now,
-  )
+  const card = networkCardOf(player, probesOf(ctx).networkOf(player.id), ctx.now)
   if (!card) refuse('forbidden', 'Minors are never matched across groups')
   /* An outsider has no vouch and no debt in a group they are not in. */
   return evaluateEntry(rule, outsiderProfile(card, { vouched: false, hasDebt: false }))
@@ -1840,9 +1859,10 @@ function personWithCode(ctx: Context, person: Person, code: PlayerCode | null): 
   // Mock only: the real API mints the code itself instead of taking the client's.
   const rest = without(person, ['code'])
   if (code === null) return rest
+  const holders = probesOf(ctx).codeHolders(code)
   const taken =
-    ctx.db.rows('people').some((row) => row.id !== person.id && row.code === code) ||
-    ctx.db.rows('players').some((row) => !sameId(row.id, person.id) && row.code === code)
+    holders.people.some((row) => row.id !== person.id && row.code === code) ||
+    holders.players.some((row) => !sameId(row.id, person.id) && row.code === code)
   if (taken) refuse('conflict', 'This code is taken')
   return { ...rest, code }
 }
@@ -2792,28 +2812,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     )
     if (venue.courts.length === 1) refuse('conflict', 'A venue keeps at least one court')
     /* A court that something points at stays: its sessions and games would lose their place. */
-    const used =
-      ctx.db
-        .rows('sessions')
-        .some(
-          (session) =>
-            session.courtId === input.courtId ||
-            session.places?.some((use) => use.courtIds.includes(input.courtId)),
-        ) ||
-      ctx.db
-        .rows('competitions')
-        .some((row) => row.places?.some((use) => use.courtIds.includes(input.courtId))) ||
-      ctx.db
-        .rows('matches')
-        .some((match) =>
-          match.context.kind === 'competition'
-            ? match.context.courtId === input.courtId
-            : match.context.place?.courtId === input.courtId,
-        ) ||
-      ctx.db
-        .rows('groups')
-        .some((group) => (group.slots ?? []).some((slot) => slot.courtId === input.courtId))
-    if (used) refuse('conflict', 'This court is in use')
+    if (probesOf(ctx).courtInUse(input.courtId)) refuse('conflict', 'This court is in use')
     const held = ctx.db
       .rows('bookings')
       .some((booking) => booking.courtId === input.courtId && holdsCourt(booking))
@@ -3922,7 +3921,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const { context } = match
     if (context.kind !== 'session') refuse('invalid', 'A championship game moves by its plan')
     const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
-    const now = placeOfMatch(match, session, ctx.db.rows('venues'))
+    /* A pelada's game is placed by its day: no venue is looked up ([q]). */
+    const now = placeOfMatch(match, session, [])
     if (!samePlace(now, input.before)) refuse('conflict', 'Someone moved this match')
     checkInPlaces(ctx, sessionPlaces(session), input.after)
     ctx.db.put('matches', { ...match, context: { ...context, place: input.after } })
@@ -5571,14 +5571,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   startSeason(ctx, input) {
     const series = found(ctx.db.get('series', input.seriesId), 'Series')
-    const last = ctx.db
-      .rows('competitions')
-      .filter((row) => row.series?.seriesId === series.id && row.series.season === input.season - 1)
+    const cups = probesOf(ctx).seriesCups(series.id)
+    const last = cups.filter(
+      (row) => row.series?.seriesId === series.id && row.series.season === input.season - 1,
+    )
     if (last.length === 0) refuse('conflict', 'The season before this one does not exist')
     if (
-      ctx.db
-        .rows('competitions')
-        .some((row) => row.series?.seriesId === series.id && row.series.season === input.season)
+      cups.some((row) => row.series?.seriesId === series.id && row.series.season === input.season)
     ) {
       refuse('conflict', 'This season has started')
     }
@@ -5656,12 +5655,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (groupId !== undefined) {
       refuseStandingMoney(ctx, groupId, { competitionId: competition.id })
     }
-    releaseCourts(
-      ctx,
-      personActing(ctx),
-      (booking) =>
-        booking.purpose.kind === 'competition' && booking.purpose.competitionId === competition.id,
-    )
+    releaseCourts(ctx, personActing(ctx), { competitions: [competition.id] })
     ctx.db.markDeleted({ kind: 'competition', id: competition.id, by: actor, at: ctx.now })
   },
 
@@ -5690,14 +5684,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         .filter((row) => row.groupId === input.groupId)
         .map((row) => row.id),
     )
-    releaseCourts(
-      ctx,
-      actor,
-      (booking) =>
-        booking.groupId === input.groupId ||
-        (booking.purpose.kind === 'session' && sessions.has(booking.purpose.sessionId)) ||
-        (booking.purpose.kind === 'competition' && competitions.has(booking.purpose.competitionId)),
-    )
+    releaseCourts(ctx, actor, {
+      group: input.groupId,
+      sessions: [...sessions],
+      competitions: [...competitions],
+    })
     ctx.db.markDeleted({ kind: 'group', id: input.groupId, by: actor, at: ctx.now })
   },
 
@@ -5962,9 +5953,9 @@ function refuseStandingMoney(
 }
 
 /** Courts held for what will not happen are given back. */
-function releaseCourts(ctx: Context, actor: PlayerId, held: (booking: Booking) => boolean): void {
-  for (const booking of ctx.db.rows('bookings')) {
-    if (holdsCourt(booking) && held(booking)) {
+function releaseCourts(ctx: Context, actor: PlayerId, target: BookingTarget): void {
+  for (const booking of probesOf(ctx).bookingsFor(target)) {
+    if (holdsCourt(booking)) {
       ctx.db.put('bookings', {
         ...booking,
         status: 'cancelled',
@@ -5975,10 +5966,8 @@ function releaseCourts(ctx: Context, actor: PlayerId, held: (booking: Booking) =
   }
 }
 
-function forSession(sessionId: SessionId) {
-  return function held(booking: Booking): boolean {
-    return booking.purpose.kind === 'session' && booking.purpose.sessionId === sessionId
-  }
+function forSession(sessionId: SessionId): BookingTarget {
+  return { sessions: [sessionId] }
 }
 
 /** Who added the venue, or who may edit it now. */
@@ -5995,11 +5984,7 @@ function mayDeleteVenue(ctx: Context, venue: Venue, actor: PlayerId): boolean {
 
 /** Whether anything still in sight points at the venue (`venue-use.ts`, the `venueAgenda` query's rule too). */
 function venueInUse(ctx: Context, venueId: VenueId): boolean {
-  const hidden = hiddenOf(ctx.db)
-  return venueUsed(
-    (name) => ctx.db.rows(name).filter((row) => !isHidden(name, row, hidden)),
-    venueId,
-  )
+  return probesOf(ctx).venueInUse(venueId)
 }
 
 /** Whether a game has happened: finished, live, or decided by W.O. */
@@ -6039,13 +6024,14 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
  * Every address in use and every id of a championship or a pelada, but those of `owner`
  * (`address.ts`). Deleted ones count too: their addresses and ids may come back with them.
  */
-function slugsInUse(ctx: Context, owner: string): SlugsInUse {
-  return slugsInUseOf([...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')], owner)
+function slugsInUse(ctx: Context, slug: string, owner: string): SlugsInUse {
+  const users = probesOf(ctx).addressUsers(slug.toLowerCase())
+  return slugsInUseOf([...users.competitions, ...users.sessions], owner)
 }
 
 /** `slug` as `owner`'s address, or a refusal naming what is wrong with it. */
 function checkedSlug<Slug extends string>(ctx: Context, slug: Slug, owner: string): Slug {
-  switch (slugProblem(slug, slugsInUse(ctx, owner))) {
+  switch (slugProblem(slug, slugsInUse(ctx, slug, owner))) {
     case undefined:
       return slug
     case 'shape':
@@ -6062,7 +6048,8 @@ function checkedSlug<Slug extends string>(ctx: Context, slug: Slug, owner: strin
 /** A new championship or pelada cannot take an id that is someone's address: the id would win. */
 function refuseIdThatIsAnAddress(ctx: Context, id: string): void {
   const lower = id.toLowerCase()
-  const rows = [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')]
+  const users = probesOf(ctx).addressUsers(lower)
+  const rows = [...users.competitions, ...users.sessions]
   const named = rows.some((row) => row.slug === lower || row.formerSlugs?.includes(lower) === true)
   if (named) refuse('conflict', 'This id is an address in use')
 }
@@ -6583,7 +6570,10 @@ function watched(name: CommandName, ctx: Context, data: unknown): Context {
   const selves = new Set<string>(ctx.actor === undefined ? [] : playersOf(ctx.db, ctx.actor))
   if (ctx.actor !== undefined) selves.add(ctx.actor)
   const ask = scopeOf(name, data as never)
-  return { ...ctx, db: guardStore(ctx.db, name, ask, data, selves, ctx.guard) }
+  const guarded = guardStore(ctx.db, name, ask, data, selves, ctx.guard)
+  /* The probes read the store unwatched, and what they return is read by key. */
+  const probes = admittedProbes(memoryProbes(ctx.db), guarded.admit)
+  return { ...ctx, db: guarded.store, probes }
 }
 
 /**
@@ -7105,7 +7095,7 @@ export function createMockBackend(options: {
       /* Idempotency: a command id that was already applied is acknowledged, not repeated. */
       if (db.wasProcessed(envelope.data.commandId)) return { status: 204 }
       /* What was deleted is not there for anyone; restoring looks at its own target. */
-      if (!restores.has(name) && namesHidden(input.data, hiddenOf(db))) {
+      if (!restores.has(name) && namesHidden(input.data, keyedHidden(db))) {
         return refusal('notFound', 'Not found: it was deleted')
       }
       let alsoChanged: ResourceName[]

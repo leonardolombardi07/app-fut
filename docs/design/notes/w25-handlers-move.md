@@ -301,6 +301,25 @@ The owner's decisions of 2026-12-12: 13 (option B: a package of the API's rules,
 - **The guard** (`packages/rules/src/scope-guard.ts`, `guardStore`): wraps the store `run` hands the handler and the runner. Inside is the actor's own subjects, keys the input names, named rows (Players, people, photos, venues) that a row read names, and the declared parts by `placementOf`. Writes are checked by stored scope (the lock): the row's group, championship, venue or person must be one the entry holds.
   - `observe`: answers as today. It tells `get` misses on keys nobody looked for, `rows` of a resource no declared part holds, writes outside, the whole tombstone list, another person's archive. It does no work per row: a `get` hit outside is told only in `strict`, because an observing scan answers whole and the guard cannot tell a key the scan gave from one the handler should not have had.
   - `strict`: throws `OutsideScope`, and `rows` answers only what is inside the declared parts, as the scoped loader will. A declaration too narrow for a scan shows as a different answer, so the money and trust suite in strict mode is the proof that the declarations hold for what it drives.
-- **Where it runs.** The API (both engines) observes, one `scope.outside` line per finding (`apps/api/src/scope-watch.ts`); no alert while observing. The prototype observes and tells the console. The suite runs strict from step 3 (its fixture), once the vote helper is narrowed.
+- **Where it runs.** The API (both engines) observes, one `scope.outside` line per finding (`apps/api/src/scope-watch.ts`); no alert while observing. The prototype observes and tells the console. The suite's fixture passes no guard: step 3's proof is that it passes unedited. Strict is a second pass run by hand (the fixture given `scopeGuard: { mode: 'strict' }`, nothing committed), until step 5's spec runs the suite through both runners.
 - **What strict found on the suite before any narrowing:** a membership of P2's shape (held on its Player) had to resolve to its group (the loader reads `players.membership_id`), and `castVote`/`submitBallot` read every tombstone through `readerOf` ([k]). Nothing else: the suite's commands read inside their declarations.
 - **Not proven by this step:** commands the suite does not drive (venues, bookings, most of the match day, media). A clean observing log cannot prove a scan's declaration; step 5's dual run and step 6's shadow do.
+
+### Step 3: the wide helpers behind probes
+
+- **The port** (`packages/rules/src/probes.ts`, `Probes`): eight questions about the whole store, each answered today by `memoryProbes` (`packages/mocks/src/memory-probes.ts`) with exactly the scan its helper made, over the store unwatched. The scoped loader will answer each with an indexed query (decision 17 measures them).
+  - [a] `addressUsers(address)`: the sessions and championships whose id, address or former address it is, case aside; `slugsInUse` and `refuseIdThatIsAnAddress` ask it instead of scanning both tables.
+  - [b] `codeHolders(code)`: the people and Players holding a code (`personWithCode`).
+  - [e] `venueInUse(venue)`, `courtInUse(court)`: yes or no, never rows (`deleteVenue`, `removeCourt`).
+  - [f] `venueReach(actor)`: the groups the actor runs and the clubs they manage (`reachOf`).
+  - [g] `bookingsFor({ sessions, competitions, group })`: what `releaseCourts` gives back.
+  - [h] `networkOf(player)`: one person's attendances, those days and the vouches for them (`callDecision` for an outsider); the facts step replaces it with the card itself.
+  - [n] `seriesCups(series)`: a league's championships (`startSeason`).
+- **Rows a probe returns are read by key**: the guard admits them, read only, except the bookings `releaseCourts` changes (admitted to be written). A yes-or-no probe admits nothing.
+- **Narrowed without a probe**:
+  - [d] `execute` checks the input against `keyedHidden(db)` (`deletions.ts`): each id asked with the tombstones of what it is and of its parents, the same answer as `hiddenOf` without reading every tombstone and every row.
+  - [k] `votesOnDay` asks only the day's own open calls and `hiredDays` of them, with `keyedHidden`, instead of building the whole `Reader`.
+  - [q] `setMatchPlace` passes no venues: a session's match never reads them.
+- **Proof**: the money and trust suite passes unedited (182 of 182). Its strict pass, by hand, now passes whole (it failed three [k] tests before), and its observing pass logs nothing.
+- **Not done here**: the prototype keeps observing rather than throwing. The suite does not drive venues, bookings, most of the match day or media, so a strict prototype could break `pnpm dev` for every other branch on a declaration nothing has checked. It goes strict after a pass of `/dev` with the console watched.
+
