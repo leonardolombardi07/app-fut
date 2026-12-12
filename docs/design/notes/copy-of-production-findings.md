@@ -51,4 +51,4 @@ Screens and behaviours only: no names, addresses or ids of real people.
   `copy-deployments.not-yet` with the header's value). A 200, the app's own 404 (no such header) or
   anything else still fails at once, and the refusal names the header. If the alias is truly
   outside the protection, the run ends in a refusal naming what it saw.
-- **Status**: re-pinned at 70491b93, waiting for its Linux check before the next run.
+- **Status**: confirmed on 70491b93 (run of 23:38 UTC): the alias answered once 404 with `x-vercel-error: DEPLOYMENT_NOT_FOUND`, then the wall (302) five seconds later. The copy passed whole.
