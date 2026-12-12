@@ -11,6 +11,12 @@ import {
   type PlayerId,
   type ReviewAbout,
   type ReviewRefusal,
+  type Attendance,
+  type Match,
+  type MatchEvent,
+  type MatchId,
+  type Session,
+  type SessionId,
   type Standing,
 } from '@repo/domain'
 import { useMemo } from 'react'
@@ -50,6 +56,44 @@ function usePeladaHistory(groupId: GroupId, insights: GroupInsights): AboutHisto
   )
 }
 
+const noPresence: AboutHistory['present'] = new Map<SessionId, ReadonlySet<PlayerId>>()
+
+/**
+ * One day's own rows, which its screen holds: enough for a review about this
+ * pelada or one of its games, and no other day's.
+ */
+export function dayAbout(
+  session: Pick<Session, 'id' | 'groupId' | 'status' | 'startsAt'>,
+  attendances: readonly Attendance[],
+  play: { matches: readonly Match[]; eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]> },
+): AboutHistory {
+  return {
+    present: presentBySession({ attendances, ...play }),
+    sessions: [session],
+    matches: play.matches,
+    eventsByMatch: play.eventsByMatch,
+    competitions: [],
+  }
+}
+
+/**
+ * A championship's own games, which its screens hold: enough for a review
+ * about it, one of its days or one of its games.
+ */
+export function championshipAbout(championship: {
+  competition: AboutHistory['competitions'][number]
+  matches: readonly Match[]
+  events: ReadonlyMap<MatchId, readonly MatchEvent[]>
+}): AboutHistory {
+  return {
+    present: noPresence,
+    sessions: [],
+    matches: championship.matches,
+    eventsByMatch: championship.events,
+    competitions: [championship.competition],
+  }
+}
+
 /** Reads the championships' games and logs, so only the review sheet and championship screens ask for it. */
 export function useAboutHistory(groupId: GroupId, insights: GroupInsights): AboutHistory {
   const peladas = usePeladaHistory(groupId, insights)
@@ -83,12 +127,20 @@ export function useReviewRefusal(
   insights: GroupInsights,
   history?: AboutHistory,
 ): ReviewRefusalOf {
+  const peladas = usePeladaHistory(groupId, insights)
+  return useRefusalWith(groupId, history ?? peladas)
+}
+
+/**
+ * The same rule over the history a screen holds. Without the group's whole
+ * history, never played together cannot be told: give every refusal an
+ * `about` the history covers (`dayAbout`, `championshipAbout`).
+ */
+export function useRefusalWith(groupId: GroupId, known: AboutHistory): ReviewRefusalOf {
   const viewer = useViewer()
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const peladas = usePeladaHistory(groupId, insights)
   const today = useToday()
-  const known = history ?? peladas
   return useMemo(() => {
     const standings = new Map<PlayerId, Standing>(
       memberships.map((row) => [row.playerId, row.role]),

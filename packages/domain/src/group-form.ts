@@ -8,7 +8,7 @@ import {
 import { type MatchId, type PlayerId, type SessionId } from './ids'
 import { type Match, type MatchEvent } from './match'
 import { type Player, type Position } from './player'
-import { peerOf, peerScoresOf, type Review } from './review'
+import { peerOf, peerScoresOf, presentBySession, type Review } from './review'
 import { currentTallies, type Attendance, type Session, type SessionTally } from './session'
 import { computeRecords, showUpHistory, type PlayerRecord } from './stats'
 import { reliabilityOf } from './trust'
@@ -31,6 +31,12 @@ export type PlayerForm = {
   reliability: number | null
   overallChange: OverallChange | null
   attributeDiff: AttributeDiff | null
+  /**
+   * The finished days they were at, in id order: answered in and not marked
+   * absent, or on the pitch in one of the day's finished games
+   * (`presentBySession`, the reading reviews use to tell who played together).
+   */
+  present: SessionId[]
 }
 
 export type GroupFormInput = {
@@ -46,7 +52,7 @@ export type GroupFormInput = {
   attributeChanges: readonly AttributeChange[]
 }
 
-/** Every member, and everyone a finished game or tally counts, by player id. */
+/** Every member, and everyone a finished day counts (a game, a tally, being there), by player id. */
 export function groupFormOf(groupId: string, input: GroupFormInput): PlayerForm[] {
   const sessions = input.sessions.filter((session) => session.groupId === groupId)
   const finished = new Set<SessionId>(
@@ -79,7 +85,15 @@ export function groupFormOf(groupId: string, input: GroupFormInput): PlayerForm[
   const overallChanges = lastOverallChanges(changes, positionOfMember)
   const diffs = lastDiffs(changes, positionOfMember)
   const reviews = input.reviews.filter((review) => review.groupId === groupId)
-  const everyone = [...new Set<PlayerId>([...members, ...records.keys()])].sort()
+  const presentByDay = presentBySession({ attendances, matches, eventsByMatch })
+  const presentOf = new Map<PlayerId, SessionId[]>()
+  for (const [sessionId, there] of presentByDay) {
+    for (const playerId of there)
+      presentOf.set(playerId, [...(presentOf.get(playerId) ?? []), sessionId])
+  }
+  const everyone = [
+    ...new Set<PlayerId>([...members, ...records.keys(), ...presentOf.keys()]),
+  ].sort()
   return everyone.map((playerId) => ({
     playerId,
     record: records.get(playerId),
@@ -91,5 +105,6 @@ export function groupFormOf(groupId: string, input: GroupFormInput): PlayerForm[
       : null,
     overallChange: overallChanges.get(playerId) ?? null,
     attributeDiff: diffs.get(playerId) ?? null,
+    present: [...(presentOf.get(playerId) ?? [])].sort(),
   }))
 }
