@@ -9,7 +9,7 @@ import { type z } from 'zod'
 import { expect } from 'vitest'
 import { createMockBackend, type ApiResponse } from '../src/backend'
 import { createSubjectLog } from '../src/subjects'
-import { createDb } from '../src/db'
+import { createDb, wasApplied } from '../src/db'
 import { Seed } from '../src/seed'
 import { seedPeople, type SeedSomeone } from '../src/seed-people'
 
@@ -260,7 +260,7 @@ export function harness(
     }
     expect(answer, `${name} as ${String(as)}`).toMatchObject({ code })
     expect(snapshot(), `${name} as ${String(as)} wrote something`).toBe(before)
-    expect(db.wasProcessed(commandId)).toBe(false)
+    expect(wasApplied(db, as === null ? null : people[as], commandId)).toBe(false)
   }
 
   function query(name: QueryName, input: object, as: Person | null) {

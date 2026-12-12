@@ -290,7 +290,7 @@ import {
 } from '@repo/rules'
 import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
-import { type Db } from './db'
+import { processedKey, wasApplied, type Db } from './db'
 import { isHidden, keyedHidden, namesHidden, visibleRows } from './deletions'
 import { memoryFacts } from './memory-facts'
 import { memoryProbes } from './memory-probes'
@@ -5730,19 +5730,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('conflict', 'This invitation id is taken')
     }
     refuseTakenIds(ctx, { membershipId: input.membershipId })
+    /* The invitee is a Person, whose id fills `playerId` too so the release before reads it. */
+    const person = personOf(ctx.db, player.personId ?? player.id)
+    const invitee = PlayerId.parse(person?.id ?? player.id)
+    /* Looked up under the id the invitation is kept under: found by a group's Player, asked as a Person. */
     const block = invitationBlock(
       ctx.db.rows('groupInvitations'),
-      { groupId: input.groupId, playerId: player.id },
+      { groupId: input.groupId, playerId: invitee },
       ctx.now,
     )
     if (block === 'pending') refuse('conflict', 'Already invited')
     if (block === 'declined') refuse('conflict', 'They said no not long ago')
-    /* The invitee is a Person, whose id fills `playerId` too so the release before reads it. */
-    const person = personOf(ctx.db, player.personId ?? player.id)
     ctx.db.put('groupInvitations', {
       id: input.invitationId,
       groupId: input.groupId,
-      playerId: PlayerId.parse(person?.id ?? player.id),
+      playerId: invitee,
       ...(person === undefined ? {} : { personId: person.id }),
       ...(offered === undefined ? {} : { linkPlayerId: offered.id }),
       membershipId: input.membershipId,
@@ -7165,8 +7167,8 @@ export function createMockBackend(options: {
       if (actor === undefined && !('anonymous' in commands[name])) {
         return refusal('unauthenticated', 'This action needs a signed-in player')
       }
-      /* Idempotency: a command id that was already applied is acknowledged, not repeated. */
-      if (db.wasProcessed(envelope.data.commandId)) return { status: 204 }
+      /* Idempotency: this caller's command id, already applied, is acknowledged, not repeated. */
+      if (wasApplied(db, actorId, envelope.data.commandId)) return { status: 204 }
       /* What was deleted is not there for anyone; restoring looks at its own target. */
       if (!restores.has(name) && namesHidden(input.data, keyedHidden(db))) {
         return refusal('notFound', 'Not found: it was deleted')
@@ -7190,7 +7192,7 @@ export function createMockBackend(options: {
         if (error instanceof Refusal) return refusal(error.code, error.message)
         throw error
       }
-      db.markProcessed(envelope.data.commandId)
+      db.markProcessed(processedKey(actorId, envelope.data.commandId))
       db.commit()
       options.signals?.publish([...new Set([...commands[name].touches, ...alsoChanged])])
       return { status: 204 }

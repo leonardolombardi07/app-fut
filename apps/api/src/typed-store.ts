@@ -13,6 +13,7 @@ import {
 } from '@repo/domain'
 import {
   subjectWrites,
+  wasApplied,
   wroteOf,
   type ApiResponse,
   type Db,
@@ -1260,7 +1261,8 @@ export async function typedWrite(
           }
           const overlay = new Overlay()
           const db = overlay.db()
-          const repeated = arrival !== undefined && db.wasProcessed(arrival.commandId)
+          const repeated =
+            arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
           written.repeated = repeated
           const changed = new Set<ResourceName>()
           const minted: string[] = []

@@ -635,7 +635,7 @@ async function rowsWrite(
   ) => ApiResponse | Promise<ApiResponse>,
 ): Promise<Written> {
   const { arrival, upgrade, replay, dryRun, confirmed } = options
-  const { createMockBackend } = await rules()
+  const { createMockBackend, wasApplied } = await rules()
   /* Read once, here: what runs inside the driver's callbacks may not see it. */
   const request = currentRequest()
   /* Waiting counts both the line of this instance's requests and the lock across instances. */
@@ -684,7 +684,8 @@ async function rowsWrite(
       const copy = privateCopy()
       const db = dbOver(copy)
       /* A command id applied before asks for no ids and changes nothing: it is not a mismatch. */
-      const repeated = arrival !== undefined && db.wasProcessed(arrival.commandId)
+      const repeated =
+        arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
       stored.repeated = repeated
       const changed = new Set<ResourceName>()
       const minted: string[] = []

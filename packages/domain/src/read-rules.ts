@@ -58,6 +58,8 @@ export type Reader = {
   championships: ReadonlySet<string>
   /** Groups whose caixa they manage: they read everyone's payment claims there. */
   caixa: ReadonlySet<string>
+  /** Groups whose entry policy they set: they read who was let past it there. */
+  policy: ReadonlySet<string>
   /**
    * The pelada days they were hired to play from outside the group
    * (`hiredDays`): each day's own rows, nothing else of its group.
@@ -94,6 +96,7 @@ export function readerFrom(input: {
   const board = new Set<string>()
   const championships = new Set<string>()
   const caixa = new Set<string>()
+  const policy = new Set<string>()
   const callGroups = new Set<string>()
   for (const member of input.members) {
     if (!selves.has(member.playerId)) continue
@@ -103,6 +106,7 @@ export function readerFrom(input: {
     if (can(member.role, 'board.operate')) board.add(member.groupId)
     if (can(member.role, 'competition.manage')) championships.add(member.groupId)
     if (can(member.role, 'ledger.edit')) caixa.add(member.groupId)
+    if (can(member.role, 'policy.edit')) policy.add(member.groupId)
     if (can(member.role, 'call.manage')) callGroups.add(member.groupId)
   }
   const teammates = new Set<string>(selves)
@@ -123,6 +127,7 @@ export function readerFrom(input: {
     board,
     championships,
     caixa,
+    policy,
     teammates,
     days: new Set(input.days ?? []),
   }
@@ -362,7 +367,8 @@ const access: Record<ResourceName, Decide> = {
   competitionPolls: groupData,
   vouches: groupData,
   reviews: groupData,
-  overrides: groupData,
+  /* Who was let past the entry policy is the organizers' to know, as the subjects cut it (C26.2). */
+  overrides: groupDataWith((reader) => reader.policy),
 }
 
 function isResourceName(name: string): name is ResourceName {

@@ -102,6 +102,10 @@ describe('rule 1: a group data is read only by its members', () => {
     expect(readers('teamDrafts', draft, quintaRow)).toEqual(['ana'])
   })
 
+  it('opens who was let past the entry policy to who sets it (policy.edit), as the subjects do', () => {
+    expect(readers('overrides', { id: 'o' }, quintaRow)).toEqual(['ana'])
+  })
+
   it('shows a group to someone outside it only as its face', () => {
     const group = Group.parse({
       id: quinta,

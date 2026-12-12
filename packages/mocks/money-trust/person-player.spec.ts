@@ -127,6 +127,36 @@ describe('acting from P3b', () => {
   })
 })
 
+describe('inviting a Person found through one of their Players', () => {
+  it('asks once while pending, under the Person, whichever Player found them', () => {
+    const world = harness({ shared: true })
+    world.ok(
+      'createGroup',
+      {
+        groupId: 'g-third',
+        membershipId: 'm-third',
+        name: 'Sabado',
+        dropInFee: 2000,
+        monthlyFee: 8000,
+        slots: [{ id: 'slot-3', weekday: 6, startTime: '09:00', venueId: ids.venue }],
+      },
+      'otherAdmin',
+    )
+    /* Found through the member's Player in the group both are in, whose id is not their Person's. */
+    function invite(invitationId: string) {
+      return {
+        invitationId,
+        groupId: 'g-third',
+        playerId: memberThere,
+        membershipId: `m-${invitationId}`,
+      }
+    }
+    world.ok('inviteToGroup', invite('inv-a'), 'otherAdmin')
+    expect(world.db.get('groupInvitations', 'inv-a')).toMatchObject({ playerId: people.member })
+    world.refused('inviteToGroup', invite('inv-b'), 'otherAdmin', 'conflict')
+  })
+})
+
 describe('money through a Person in two groups', () => {
   it("is their Player's in each group, with that group's permissions", () => {
     const world = harness({ shared: true })
