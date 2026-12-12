@@ -31,6 +31,7 @@ import { EntryRule } from './trust'
 import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
+import { ExpenseCategory } from './expense-category'
 import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
@@ -794,7 +795,7 @@ export const queries = {
       subjectKey('history', input.groupId),
       ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
     ],
-    revision: 2,
+    revision: 3,
     days: true,
     description:
       "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
@@ -835,6 +836,12 @@ export const queries = {
           last: z.string().optional(),
           /** Every dated game on the schedule, earliest first: the device picks the next. */
           scheduled: z.array(z.string()),
+          /**
+           * When each game still owed a result was planned (on the schedule or
+           * under way, not postponed), earliest first: the device tells which
+           * are late. Absent from an API before revision 3.
+           */
+          awaiting: z.array(z.string()).optional(),
           goals: z.number().int().optional(),
           champion: TeamId.optional(),
         }),
@@ -845,8 +852,8 @@ export const queries = {
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    /* 2: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
-    revision: 2,
+    /* 3: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 3,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({
@@ -855,7 +862,10 @@ export const queries = {
       view: LedgerView.optional(),
       /** The time zone a view's days and a recorded entry's day are read in. Absent: the group's own (`groupTimeZone`). */
       zone: QueryZone.optional(),
-      /** The asker's month (YYYY-MM): then `monthlyDue` says whether its fee is still to charge. */
+      /**
+       * The asker's month (YYYY-MM): then `monthSpent` is that month's
+       * spending, and `monthly` (and the older `monthlyDue`) its fee's state.
+       */
       month: BillingPeriod.optional(),
     }),
     output: z.object({
@@ -866,6 +876,38 @@ export const queries = {
        * monthly fee, someone pays monthly and that month is not charged yet.
        */
       monthlyDue: z.boolean().optional(),
+      /**
+       * Only with `month`, to who manages the caixa of a group with a monthly
+       * fee: that month's fee and the next's, charged (`done`) or not (`due`).
+       */
+      monthly: z
+        .array(z.object({ period: BillingPeriod, state: z.enum(['due', 'done']) }))
+        .optional(),
+      /**
+       * Only with `month`: what the caixa itself paid that month, and every
+       * expense of the month by category, of what the asker may see.
+       */
+      monthSpent: z
+        .object({
+          total: z.number().int(),
+          byCategory: z.array(z.object({ category: ExpenseCategory, amount: z.number().int() })),
+        })
+        .optional(),
+      /**
+       * Each pelada, championship and rateio with spending or money owed: what
+       * was spent there of what the asker may see, and, only to who sees
+       * everyone's money, what players still miss there.
+       */
+      places: z
+        .array(
+          z.object({
+            kind: z.enum(['session', 'competition', 'pool']),
+            id: z.string(),
+            spent: z.number().int(),
+            pending: z.number().int().optional(),
+          }),
+        )
+        .optional(),
       /**
        * Only with `view`: what counts in it, as the asker may see it. Balances
        * and debts are everyone's to who sees everything, else only the asker's.
@@ -903,6 +945,7 @@ export const queries = {
           /** The month a monthly fee is for, as YYYY-MM. */
           period: z.string().optional(),
           sessionId: z.string().optional(),
+          competitionId: z.string().optional(),
         }),
       ),
     }),
@@ -1067,6 +1110,30 @@ export const queries = {
           reach: z.enum(['groups', 'code']),
           /** Groups the caller and the person are both in. Empty when found by code. */
           groupsInCommon: z.array(GroupId),
+        }),
+      ),
+    }),
+  }),
+
+  startFromCandidates: query({
+    forPages: true,
+    /* Each group's Players and who runs it are its core; only the reader's groups can be organized by them. */
+    reads: (_input, reader) => reader.groups.map((group) => subjectKey('core', group)),
+    revision: 1,
+    /* A minor's photo is not shown: the answer turns with a birthday. */
+    ages: true,
+    description:
+      "Players of the asker's other groups to start a new Player of this group from (then addPlayers with `from`): by a name, the Players of each group other than this one where the asker may edit the roster. Each is the name and photo that group shows and the group it is in; nothing of their history, money or ratings, which only addPlayers copies, and only what is ticked. Organizers of this group only; text of at least two letters.",
+    input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
+    output: z.object({
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          groupId: GroupId,
+          firstName: PersonName,
+          lastName: PersonName.optional(),
+          nickname: z.string().optional(),
+          photo: PhotoId.optional(),
         }),
       ),
     }),

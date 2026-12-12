@@ -1,9 +1,4 @@
-import {
-  type ExpenseCategory,
-  type LedgerEntryId,
-  type LedgerSummary,
-  type PlayerId,
-} from '@repo/domain'
+import { type Centavos, type ExpenseCategory } from '@repo/domain'
 import { ArrowRight } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -17,10 +12,8 @@ import {
   SummaryTiles,
   type MonthlyAction,
 } from '../../../../-shared/ledger/balances'
-import { Feed } from '../../../../-shared/ledger/feed'
 import { type Scope } from '../../../../-shared/ledger/filters'
-import { categoryLabel, type FeedItem } from '../../../../-shared/ledger/model'
-import { type NameOf } from '../../../../-shared/ledger/parties'
+import { categoryLabel } from '../../../../-shared/ledger/model'
 import { Pending } from '../../../../-shared/ledger/pending'
 
 export type ScopeRow = { scope: Scope; label: string; spent: number; pending: number | undefined }
@@ -29,37 +22,28 @@ export const recentShown = 6
 
 export function Dashboard({
   mine,
-  summary,
-  seesPot,
+  cash,
+  outstanding,
   spentThisMonth,
   monthName,
   monthly,
   byCategory,
   scopes,
   recent,
-  viewer,
-  nameOf,
-  describe,
-  contextOf,
-  paid,
-  onOpen,
   onScope,
 }: {
   mine: ReactNode
-  summary: LedgerSummary
-  seesPot: boolean
+  /** The pot's cash: absent to who does not see the group's spending. */
+  cash: Centavos | undefined
+  /** What players still owe: absent to who does not see everyone's money. */
+  outstanding: Centavos | undefined
   spentThisMonth: number
   monthName: string
   monthly: MonthlyAction | undefined
   byCategory: readonly { category: ExpenseCategory; amount: number }[]
   scopes: readonly ScopeRow[]
-  recent: readonly FeedItem[]
-  viewer: PlayerId
-  nameOf: NameOf
-  describe: (item: FeedItem) => string
-  contextOf: (item: FeedItem) => string | undefined
-  paid: ReadonlySet<LedgerEntryId>
-  onOpen: (item: FeedItem) => void
+  /** The last few entries, a list of their own: they come apart from these totals. */
+  recent: ReactNode
   onScope: (scope: Scope) => void
 }) {
   const intl = useIntl()
@@ -70,9 +54,14 @@ export function Dashboard({
     /* Laid out by its own width: on a desktop it is the column between two panes. */
     <div className="@container/dashboard flex flex-col gap-6" data-testid="ledger-dashboard">
       {mine}
-      {seesPot ? (
-        <SummaryTiles summary={summary} spentThisMonth={spentThisMonth} monthName={monthName} />
-      ) : null}
+      {cash === undefined ? null : (
+        <SummaryTiles
+          cash={cash}
+          outstanding={outstanding}
+          spentThisMonth={spentThisMonth}
+          monthName={monthName}
+        />
+      )}
       {monthly ? <MonthlyCharge monthly={monthly} /> : null}
 
       <div className="grid grid-cols-1 gap-6 @2xl/dashboard:grid-cols-2">
@@ -167,16 +156,7 @@ export function Dashboard({
           </Button>
         }
       >
-        <Feed
-          items={recent}
-          viewer={viewer}
-          nameOf={nameOf}
-          describe={describe}
-          contextOf={contextOf}
-          paid={paid}
-          onOpen={onOpen}
-          grouped={false}
-        />
+        {recent}
       </Section>
     </div>
   )

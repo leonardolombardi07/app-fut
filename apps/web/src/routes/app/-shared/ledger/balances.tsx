@@ -1,9 +1,7 @@
 import {
   fullName,
   type Centavos,
-  type ChargeEntry,
   type LedgerAccess,
-  type LedgerSummary,
   type Player,
   type PlayerId,
   type Transfer,
@@ -18,6 +16,7 @@ import { useFormat } from '@/lib/format'
 import { notificationsShown } from '@/lib/unfinished'
 import { PlayerRow } from '../player-row'
 import { Section } from '../screen'
+import { type Fee } from './model'
 import { type NameOf } from './parties'
 import { type PaymentTarget } from './payment-sheet'
 
@@ -84,11 +83,14 @@ export function TileGrid({ tiles, testId }: { tiles: readonly ReactElement[]; te
 }
 
 export function SummaryTiles({
-  summary,
+  cash,
+  outstanding,
   spentThisMonth,
   monthName,
 }: {
-  summary: LedgerSummary
+  cash: Centavos
+  /** Absent: the reader does not see what others owe, so the tile is not there. */
+  outstanding: Centavos | undefined
   spentThisMonth: number
   monthName: string
 }) {
@@ -101,16 +103,20 @@ export function SummaryTiles({
         <Tile
           key="cash"
           label={intl.formatMessage({ id: 'ledger.cash' })}
-          value={format.money(summary.cash)}
+          value={format.money(cash)}
           hint={intl.formatMessage({ id: 'ledger.cash.hint' })}
-          tone={summary.cash > 0 ? 'positive' : summary.cash < 0 ? 'danger' : 'neutral'}
+          tone={cash > 0 ? 'positive' : cash < 0 ? 'danger' : 'neutral'}
         />,
-        <Tile
-          key="outstanding"
-          label={intl.formatMessage({ id: 'ledger.outstanding' })}
-          value={format.money(summary.outstanding)}
-          tone={summary.outstanding > 0 ? 'warning' : 'positive'}
-        />,
+        ...(outstanding === undefined
+          ? []
+          : [
+              <Tile
+                key="outstanding"
+                label={intl.formatMessage({ id: 'ledger.outstanding' })}
+                value={format.money(outstanding)}
+                tone={outstanding > 0 ? 'warning' : 'positive'}
+              />,
+            ]),
         <Tile
           key="spent"
           label={intl.formatMessage({ id: 'ledger.spentIn' }, { month: monthName })}
@@ -158,7 +164,7 @@ export function MonthlyCharge({ monthly }: { monthly: MonthlyAction }) {
 }
 
 /** Each fee its own payment to the pot, stopping at the first one refused (already reported). */
-async function markFeesPaid(fees: readonly ChargeEntry[]): Promise<boolean> {
+async function markFeesPaid(fees: readonly Fee[]): Promise<boolean> {
   for (const fee of fees) {
     const applied = await markPaid({
       groupId: fee.groupId,
@@ -181,7 +187,7 @@ function PayButton({
   variant,
   testId,
 }: {
-  fees: readonly ChargeEntry[]
+  fees: readonly Fee[]
   onSheet: () => void
   variant: 'secondary' | 'ghost'
   testId?: string
@@ -225,7 +231,7 @@ export function Balances({
   access: LedgerAccess
   nameOf: NameOf
   /** A player's unpaid fees in this view: paying marks them paid. */
-  feesOf: (party: Transfer['from']) => readonly ChargeEntry[]
+  feesOf: (party: Transfer['from']) => readonly Fee[]
   onPay: (target: PaymentTarget) => void
 }) {
   const intl = useIntl()

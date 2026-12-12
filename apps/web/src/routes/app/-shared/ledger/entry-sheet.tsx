@@ -33,7 +33,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * Paid or not, for one fee. Marking it paid records a payment that names it;
- * unmarking reverses that payment, so the log keeps both.
+ * unmarking reverses that payment, so the log keeps both. `null` is paid by a
+ * payment outside the view: it reads as paid and is undone where it shows.
  */
 function PaidToggle({
   paid,
@@ -42,16 +43,17 @@ function PaidToggle({
   onMark,
   testId,
 }: {
-  paid: PaymentEntry | undefined
+  paid: PaymentEntry | null | undefined
   editable: boolean
   label: string
   onMark: () => Promise<boolean>
   testId: string
 }) {
   const [sending, setSending] = useState(false)
-  const text = <FormattedMessage id={paid ? 'ledger.charge.paid' : 'ledger.charge.unpaid'} />
-  if (!editable) {
-    return <Badge tone={paid ? 'positive' : 'warning'}>{text}</Badge>
+  const isPaid = paid !== undefined
+  const text = <FormattedMessage id={isPaid ? 'ledger.charge.paid' : 'ledger.charge.unpaid'} />
+  if (!editable || paid === null) {
+    return <Badge tone={isPaid ? 'positive' : 'warning'}>{text}</Badge>
   }
   return (
     <button
@@ -177,8 +179,8 @@ export function EntrySheet({
   viewer: PlayerId
   nameOf: NameOf
   sessionDay: (id: SessionId) => string | undefined
-  /** Which fees are marked paid, and by which payment. */
-  paid: ReadonlyMap<LedgerEntryId, PaymentEntry>
+  /** Which fees are marked paid, and by which payment (`null`: one outside the view). */
+  paid: ReadonlyMap<LedgerEntryId, PaymentEntry | null>
 }) {
   const intl = useIntl()
   const format = useFormat()

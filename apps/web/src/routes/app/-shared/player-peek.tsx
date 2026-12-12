@@ -9,7 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react'
-import { useGroupInsights } from '@/lib/data'
+import { useGroupForm } from '@/lib/data'
 import { PlayerPanel, opened, preloadPlayerPanel, type OpenPlayer } from './player-panel'
 import { type ProfileTab } from './player-view/profile-tab'
 
@@ -287,7 +287,7 @@ function OpenPeek({
   onChange: (shown: Shown) => void
   onClose: () => void
 }) {
-  const insights = useGroupInsights(groupId)
+  const insights = useGroupForm(groupId)
   return (
     <PlayerPanel
       key={`${shown.playerId}:${shown.tab}`}

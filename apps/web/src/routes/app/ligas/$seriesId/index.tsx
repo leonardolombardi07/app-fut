@@ -3,8 +3,10 @@ import {
   SeriesId,
   leagueSeasons,
   nextSeason,
-  type LeagueSeason,
+  type Competition,
+  type SeasonDivision,
   type Series,
+  type TeamId,
 } from '@repo/domain'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, ChevronRight, Trophy } from 'lucide-react'
@@ -17,12 +19,14 @@ import {
   groupEventsByMatch,
   startSeason,
   useCompetitions,
+  useGroupCompetitions,
   useGroups,
   useMatchEvents,
   useMatches,
   useMemberships,
   useRulingsIn,
   useSeriesList,
+  useSeriesTable,
   useViewer,
 } from '@/lib/data'
 import { NotFound } from '../../-shared/not-found'
@@ -40,12 +44,44 @@ function SeriesScreen() {
   const { seriesId } = Route.useParams()
   const series = useSeriesList().find((row) => row.id === seriesId)
   if (!series) return <NotFound />
-  return <SeriesView series={series} />
+  return series.groupId === undefined ? (
+    <OpenSeries series={series} />
+  ) : (
+    <GroupSeries series={series} groupId={series.groupId} />
+  )
 }
 
-type Season = LeagueSeason
+type Season = {
+  season: number
+  /** Top division first. */
+  divisions: { competition: Competition; champion: TeamId | undefined }[]
+}
 
-function useSeasons(series: Series): Season[] {
+type Proposal = readonly SeasonDivision[]
+
+/** A group's league is served whole (`seriesTable`): no game of any season is read here. */
+function GroupSeries({ series, groupId }: { series: Series; groupId: GroupId }) {
+  const table = useSeriesTable(series.id, groupId)
+  const competitions = useGroupCompetitions(groupId)
+  const seasons = useMemo(() => {
+    const byId = new Map(competitions.map((row) => [row.id, row]))
+    return table.seasons.map(({ season, divisions }): Season => ({
+      season,
+      divisions: divisions.flatMap(({ competitionId, champion }) => {
+        const competition = byId.get(competitionId)
+        return competition === undefined ? [] : [{ competition, champion }]
+      }),
+    }))
+  }, [table, competitions])
+  return <SeriesView series={series} seasons={seasons} proposal={table.next?.divisions} />
+}
+
+/**
+ * A league of no group is not served (`seriesTable` is a group's): its
+ * championships are each opened on the device, as a championship's page reads
+ * them, until championships move to their own subjects.
+ */
+function OpenSeries({ series }: { series: Series }) {
   const competitions = useCompetitions()
   const ids = useMemo(
     () => competitions.flatMap((row) => (row.series?.seriesId === series.id ? [row.id] : [])),
@@ -62,16 +98,38 @@ function useSeasons(series: Series): Season[] {
   )
   const log = useMatchEvents(useMemo(() => matches.map((match) => match.id), [matches]))
   const rulings = useRulingsIn(ids)
-  return useMemo(
+  const league = useMemo(
     () => leagueSeasons(series.id, competitions, matches, groupEventsByMatch(log), rulings),
     [series.id, competitions, matches, log, rulings],
   )
+  const seasons = useMemo(
+    () =>
+      league.map(({ season, divisions }): Season => ({
+        season,
+        divisions: divisions.map(({ competition, view }) => ({
+          competition,
+          champion: view.champion,
+        })),
+      })),
+    [league],
+  )
+  const [latest] = league
+  const proposal = latest === undefined ? undefined : nextSeason(series, latest.divisions)
+  return <SeriesView series={series} seasons={seasons} proposal={proposal} />
 }
 
 /** The next season proposed from the last one's tables, promotion and relegation shown before it starts. */
-function SeriesView({ series }: { series: Series }) {
+function SeriesView({
+  series,
+  seasons,
+  proposal,
+}: {
+  series: Series
+  seasons: readonly Season[]
+  /** None until every division of the latest season is settled. */
+  proposal: Proposal | undefined
+}) {
   const intl = useIntl()
-  const seasons = useSeasons(series)
   const viewer = useViewer()
   const groups = useGroups()
   const memberships = useMemberships(series.groupId ?? GroupId.parse('none'))
@@ -80,7 +138,6 @@ function SeriesView({ series }: { series: Series }) {
     (row) => row.playerId === viewer.playerInGroup(series.groupId) && row.role === 'admin',
   )
   const latest = seasons[0]
-  const proposal = latest ? nextSeason(series, latest.divisions) : undefined
   return (
     <Screen
       /* A league of one group wears it; an open league is nobody's. */
@@ -115,9 +172,9 @@ function SeriesView({ series }: { series: Series }) {
       {seasons.map(({ season, divisions }) => (
         <Section key={season} title={intl.formatMessage({ id: 'series.season' }, { season })}>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {divisions.map(({ competition, view }) => {
-              const champion = view.champion
-                ? competition.teams.find((team) => team.id === view.champion)
+            {divisions.map(({ competition, champion: championId }) => {
+              const champion = championId
+                ? competition.teams.find((team) => team.id === championId)
                 : undefined
               return (
                 <li key={competition.id}>
@@ -168,7 +225,7 @@ function NextSeason({
 }: {
   series: Series
   season: number
-  proposal: NonNullable<ReturnType<typeof nextSeason>>
+  proposal: Proposal
   latest: Season
   manages: boolean
 }) {
