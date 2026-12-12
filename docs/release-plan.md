@@ -46,7 +46,7 @@ Release order is forced by three things:
 
 ## How a release runs
 
-`.github/workflows/release.yml` runs on every push to `main`, one at a time and never cancelled (`docs/operations.md`, "Deploying"):
+`.github/workflows/release.yml` runs when the owner starts it on `main` ("Run workflow"; from the release that carries that trigger, 2026-12-11; that release itself runs on its push), one at a time and never cancelled (`docs/operations.md`, "Deploying"):
 
 1. It refuses to start if any of its secrets is missing.
 2. It lints, builds, type-checks and runs the money and trust suite.

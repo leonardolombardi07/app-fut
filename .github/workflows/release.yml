@@ -18,14 +18,18 @@ name: Release
 #
 # Secrets are given to the steps that use them and to no other: installing
 # packages and building run code from the registry, and never see one.
+#
+# A push to main releases nothing: a release starts only when the owner presses "Run workflow"
+# on main in GitHub's Actions tab (the owner, 2026-12-11). Sessions push branches unattended,
+# some in the cloud, and branch protection is not on GitHub's free plan for a private
+# repository, so the trigger is the guard. A run from any other branch is refused.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # One release at a time, and a running one is never cancelled: a migration cut
-# short is the worst moment to stop. A newer push waits; if several wait, only
+# short is the worst moment to stop. A newer run waits; if several wait, only
 # the newest runs, which is fine because migrations are cumulative. That is
-# also why nothing below compares with "the push before": a release replaces
+# also why nothing below compares with "the run before": a release replaces
 # what production runs, however many pushes ago that was.
 concurrency:
   group: production-release
@@ -46,6 +50,8 @@ env:
 
 jobs:
   release:
+    # The run is from main or it does nothing: production only ever runs main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

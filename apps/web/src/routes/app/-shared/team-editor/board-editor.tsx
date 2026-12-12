@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
-import { newTeamId, type GroupInsights } from '@/lib/data'
+import { newTeamId, type GroupForm } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { teamLenses, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
@@ -77,7 +77,7 @@ export function BoardEditor({
   board,
   squad,
   bonds,
-  insights,
+  form,
   playersPerTeam,
   editable,
   commit,
@@ -116,7 +116,7 @@ export function BoardEditor({
   board: BoardTeams
   squad: Squad
   bonds: Bonds
-  insights: GroupInsights
+  form: Pick<GroupForm, 'records'>
   playersPerTeam: TeamSize
   editable: boolean
   /** Resolves to whether it was stored. */
@@ -512,7 +512,7 @@ export function BoardEditor({
           teams={teams}
           squad={squad}
           bonds={bonds}
-          insights={insights}
+          form={form}
           lens={lens}
           onEdit={editable ? (edit) => void commit(edit) : undefined}
           matches={matches}

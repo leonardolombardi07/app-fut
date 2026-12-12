@@ -92153,7 +92153,7 @@
         "tags": [
           "queries"
         ],
-        "description": "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair.",
+        "description": "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -92264,11 +92264,19 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "sessionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
                         }
                       },
                       "required": [
                         "groupId",
-                        "pairs"
+                        "pairs",
+                        "sessionIds"
                       ],
                       "additionalProperties": false
                     }
@@ -92818,7 +92826,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+        "description": "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -92850,6 +92858,11 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 100
+                      },
+                      "before": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
                       }
                     },
                     "required": [
@@ -92887,6 +92900,12 @@
                         "groupId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "days": {
                           "type": "array",
@@ -93257,6 +93276,7 @@
                       },
                       "required": [
                         "groupId",
+                        "next",
                         "days",
                         "championships"
                       ],
@@ -101871,6 +101891,11 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "dayMatches": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -102115,6 +102140,43 @@
                                     "cards",
                                     "stageId",
                                     "round"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "startsAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayMatches": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "day",
+                                    "startsAt",
+                                    "dayMatches"
                                   ],
                                   "additionalProperties": false
                                 }
@@ -102920,6 +102982,11 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "dayMatches": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -103164,6 +103231,43 @@
                                     "cards",
                                     "stageId",
                                     "round"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "startsAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayMatches": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "day",
+                                    "startsAt",
+                                    "dayMatches"
                                   ],
                                   "additionalProperties": false
                                 }

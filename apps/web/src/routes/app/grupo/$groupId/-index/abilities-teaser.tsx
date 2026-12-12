@@ -40,7 +40,7 @@ export function AbilitiesTeaser({
   viewerId: PlayerId
   /** The deck's held cards, from the home's own read of the memberships. */
   held: readonly Card[]
-  /** From the home's single insights pass. */
+  /** The group's ratings, read once on the home (`useGroupForm`). */
   ratings: ReadonlyMap<PlayerId, Rating>
 }) {
   const intl = useIntl()

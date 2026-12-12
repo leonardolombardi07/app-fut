@@ -21,7 +21,7 @@ export function DuelTab({ member, ...duel }: { member: PlayersMember | undefined
 function MemberDuel({ member, ...duel }: { member: PlayersMember } & DuelProps) {
   const contenders = useContenders(member.groupId, member.insights)
   return (
-    <WithBonds groupId={member.groupId} insights={member.insights}>
+    <WithBonds groupId={member.groupId}>
       {(bonds) => (
         <Duel {...duel} skills={contenders} {...(bonds === undefined ? {} : { bonds })} />
       )}

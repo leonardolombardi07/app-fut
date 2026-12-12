@@ -323,6 +323,8 @@ const careerPelada = z.object({
   crowns: count,
   bestGoals: count,
   matches: z.array(servedMatch),
+  /** The day's finished matches, theirs or not ("3 of 9"). Absent from an API before it. */
+  dayMatches: count.optional(),
 })
 
 /** A championship of a career: its own games they played. */
@@ -333,6 +335,16 @@ const careerChampionship = z.object({
   /** What a game's date is read in, as the championship's own pages read it. */
   timeZone: z.string(),
   matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
+  /**
+   * Per day they played (in `timeZone`; `null`: undated games), its first
+   * game's start and its finished games, theirs or not ("3 of 9"). Absent
+   * from an API before it.
+   */
+  days: z
+    .array(
+      z.object({ day: z.string().nullable(), startsAt: Instant.nullable(), dayMatches: count }),
+    )
+    .optional(),
 })
 
 /** A career's numbers, as a player's row of the statistics counts them. */
@@ -706,10 +718,10 @@ export const queries = {
     forPages: true,
     /* Who is in, who brought whom, vouches and ties are the core's; games and days together, the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    revision: 2,
     days: true,
     description:
-      "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair.",
+      "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",
     input: z.object({ groupId: GroupId }),
     output: z.object({
       groupId: GroupId,
@@ -726,6 +738,8 @@ export const queries = {
           tie: z.enum(['together', 'apart']).optional(),
         }),
       ),
+      /** The finished days counted, in id order: any other day of the group is not in these numbers. */
+      sessionIds: z.array(SessionId),
     }),
   }),
 
@@ -774,22 +788,27 @@ export const queries = {
   groupFacts: query({
     forPages: true,
     /* Finished days are the history's; championships and their games and rulings, the cups head; who may ask, the core. */
+    /* A later page holds days alone: the cups head is the first page's. */
     reads: (input) => [
       subjectKey('core', input.groupId),
       subjectKey('history', input.groupId),
-      cupsHead(input.groupId),
+      ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
     ],
-    revision: 1,
+    revision: 2,
     days: true,
     description:
-      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
     input: z.object({
       groupId: GroupId,
       /** The latest finished days, newest first. */
       limit: z.number().int().min(1).max(100).default(8),
+      /** A page's `next`: the days older than its last. */
+      before: z.string().min(1).max(200).optional(),
     }),
     output: z.object({
       groupId: GroupId,
+      /** Where the next page starts, as `before`; null: these are the oldest days. */
+      next: z.string().nullable(),
       days: z.array(
         z.object({
           session: Session,
@@ -1439,7 +1458,7 @@ export const queries = {
       ]),
     unopened: (input, reader) =>
       input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
-    revision: 1,
+    revision: 2,
     days: true,
     description:
       "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",

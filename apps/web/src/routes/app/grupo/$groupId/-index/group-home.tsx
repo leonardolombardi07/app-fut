@@ -4,7 +4,6 @@ import {
   lineOf,
   rosterOf,
   type Group,
-  type Match,
   type Competition,
   type GroupId,
   type PlayerId,
@@ -19,6 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import {
   useGroup,
+  useGroupForm,
   useGroupInsights,
   useLedger,
   useMemberships,
@@ -102,8 +102,6 @@ function useIdle(): boolean {
 const pulseSkeleton = <Block className="h-56" />
 
 const abilitiesSkeleton = <Block className="h-80" />
-
-const noMatches: readonly Match[] = []
 
 const recentSkeleton = (
   <div className="@container/pair">
@@ -191,8 +189,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const groupId = group.id
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  /* Computed once here and passed down. */
+  /* Computed once here and passed down: the balance and the statistics, until they are served too. */
   const insights = useGroupInsights(groupId)
+  const form = useGroupForm(groupId)
   const ledger = useLedger(groupId)
   const source = useRecent(groupId)
   const { can, standing } = useStanding(groupId, viewerId)
@@ -245,7 +244,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     }
   }, [source])
   const leadItems = useMemo(() => (lead === undefined ? [] : [lead]), [lead])
-  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.matches : noMatches)
+  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.served : undefined)
 
   /* The pelada the home leads with is the likeliest press: its screen is fetched once this one is drawn. */
   const router = useRouter()
@@ -280,7 +279,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     [memberships, players, today],
   )
 
-  const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
+  const top = useMemo(() => topRated(form.ratings, players), [form.ratings, players])
   const members = useMemo(
     () => new Set(memberships.map((membership) => membership.playerId)),
     [memberships],
@@ -310,7 +309,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     <Sessions
       groupId={groupId}
       sessions={sessions}
-      insights={insights}
+      ratings={form.ratings}
       onSchedule={
         manages
           ? () => {
@@ -469,7 +468,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                   groupId={groupId}
                   viewerId={viewerId}
                   held={held}
-                  ratings={insights.ratings}
+                  ratings={form.ratings}
                 />
               </Suspense>
             </div>
@@ -479,7 +478,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               </div>
             ) : null}
             <div className="order-12 @3xl/screen:order-none">
-              <RatingMoves groupId={groupId} insights={insights} />
+              <RatingMoves groupId={groupId} overallChanges={form.overallChanges} />
             </div>
           </div>
         </div>

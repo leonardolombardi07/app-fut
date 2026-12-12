@@ -26,7 +26,7 @@ import {
   removeTeamDraft,
   renameTeamDraft,
   useNow,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { colon, dot, space } from '@/lib/punctuation'
 import { type BoardPlace } from '../../team-board/board-place'
@@ -46,7 +46,7 @@ export type DraftBoard = {
   groupId: GroupId
   squad: Squad
   bonds: Bonds
-  insights: GroupInsights
+  form: Pick<GroupForm, 'records'>
   playersPerTeam: TeamSize
   /**
    * Who stays on the place's teams though not among who waits: a
@@ -105,7 +105,7 @@ export function DraftEditor({
 }) {
   const intl = useIntl()
   const now = useNow()
-  const { context, squad, bonds, insights, setups } = place
+  const { context, squad, bonds, form, setups } = place
   const words = draftWords(context)
   const [asking, setAsking] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -264,7 +264,7 @@ export function DraftEditor({
         board={board}
         squad={squad}
         bonds={bonds}
-        insights={insights}
+        form={form}
         playersPerTeam={place.playersPerTeam}
         editable
         commit={commit}

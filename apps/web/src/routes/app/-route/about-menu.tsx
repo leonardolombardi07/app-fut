@@ -9,7 +9,7 @@ import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { aboutTabs } from '../-shared/about-tabs'
 import { GroupMark } from '../-shared/group-mark'
-import { useRecent } from '../-shared/recent/recent'
+import { useOrderedSessions } from '../-shared/recent/recent'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
 /*
@@ -27,16 +27,13 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const venues = useVenues()
   const memberships = useMemberships(groupId)
-  const recent = useRecent(groupId)
+  const ordered = useOrderedSessions(groupId)
   const members = useMemo(
     () => memberships.filter((membership) => membership.role !== 'guest').length,
     [memberships],
   )
   if (!group) return null
-  const next =
-    recent.status === 'ready'
-      ? recent.ordered.find((item) => item.phase !== 'history')?.session
-      : undefined
+  const next = ordered?.find((item) => item.phase !== 'history')?.session
   return (
     <div className="flex flex-col">
       <p className="flex items-center gap-2 px-2 pb-1 font-semibold">
@@ -87,7 +84,7 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
         </li>
         <li className={rowClass}>
           <CalendarClock aria-hidden="true" className={iconClass} />
-          {recent.status === 'loading' ? (
+          {ordered === undefined ? (
             <span className="mt-1 h-3 w-32 animate-pulse rounded bg-surface-muted" />
           ) : next === undefined ? (
             <span className="text-text-muted">
