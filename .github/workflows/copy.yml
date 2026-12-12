@@ -18,9 +18,10 @@ name: Copy of production
 # preview.yml already do, and its own workflow file decides which steps get them; a fork gets
 # none and is refused. So the guard is the label, and what a step is given:
 # - NEON_API_KEY reaches every Neon branch, production included: only the steps that make or
-#   delete the copy hold it, they run before any of this repository's code (nothing installed,
-#   no script of it) and from an empty folder, so no `.npmrc` of the pull request picks the
-#   registry `npx` takes neonctl from (C26.2).
+#   delete the copy hold it, they run before anything is installed and from an empty folder,
+#   so no `.npmrc` of the pull request picks the registry `npx` takes neonctl from (C26.2).
+#   The scripts of the pull request that run before them (copy-deployments.mjs, Node's own
+#   modules only) never get that key.
 # - The code of the pull request then runs with the copy's addresses only: the hops, the
 #   builds. Production's database address and admin token are never given to this workflow.
 # - The copy's API gets secrets of its own (COPY_*), set by the owner's hand in GitHub, never
@@ -28,11 +29,6 @@ name: Copy of production
 on:
   pull_request:
     types: [labeled, unlabeled, closed]
-
-# One copy at a time, never cancelled: a half-made copy is replaced by the next run.
-concurrency:
-  group: copy-of-production
-  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -63,6 +59,11 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # One copy at a time, never cancelled: a half-made copy is replaced by the next run. Per
+    # job, so a waiting copy never displaces a waiting teardown.
+    concurrency:
+      group: copy-of-production
+      cancel-in-progress: false
     steps:
       # Asked for by hand: a missing secret fails at once, naming it, instead of a notice.
       - name: Everything the copy needs is set
@@ -137,6 +138,7 @@ jobs:
             if [ "$VIA" = "$HEAD_SHA" ]; then echo "::error::via is this commit: two hops need two commits."; exit 1; fi
             if ! git merge-base --is-ancestor "$commit" "$VIA"; then echo "::error::Production's commit $commit is not an ancestor of via."; exit 1; fi
             if ! git merge-base --is-ancestor "$VIA" HEAD; then echo "::error::via is not an ancestor of this commit."; exit 1; fi
+            if [ ! -f apps/api/scripts/release-window.mjs ]; then echo "::error::Two hops close the store, and this commit has no release-window.mjs."; exit 1; fi
           fi
           echo "Production runs $commit; the copy goes ${VIA:+through $VIA }to $HEAD_SHA."
 
@@ -242,6 +244,9 @@ jobs:
             cd apps/api
             node scripts/invariants.mjs snapshot "$RUNNER_TEMP/invariants.json"
             if [ -n "$VIA" ]; then
+              # As the release does: closed before the first migration (finished below, once
+              # the API copy answers, as the release finishes once it is promoted).
+              node scripts/release-window.mjs close
               ahead=$(comm -13 <(ls "$RUNNER_TEMP/via/apps/api/migrations" | sort) <(ls migrations | sort) | paste -sd, -)
               node scripts/rehearse-hop.mjs --dist "$RUNNER_TEMP/via/apps/api/dist" --migrations "$RUNNER_TEMP/via/apps/api/migrations" \
                 --commit "$VIA" --allow-ahead "$ahead" --logs "$RUNNER_TEMP/hop-logs" --port 3461
@@ -256,7 +261,7 @@ jobs:
             echo
             node apps/api/scripts/migrate-summary.mjs hops.ndjson "$code"
             echo
-            grep -E '"event":"(hop|upgrade|invariants)\.' hops.ndjson | cut -c1-600 || true
+            grep -E '"event":"(hop|upgrade|invariants|window)\.' hops.ndjson | cut -c1-600 || true
           } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$code" != "0" ]; then
             echo "::error::The release failed on the copy: nothing is deployed. The copy stays until it expires or the label is removed."
@@ -291,11 +296,25 @@ jobs:
             --env EMAIL_TO_ONLY="$COPY_EMAIL_TO_ONLY")
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
+      # Public championship pages show real names: a stranger must meet Vercel's sign-in wall
+      # at every address of the copy, not the app. The API first, before anything uses it.
+      - name: A stranger meets Vercel's protection (API)
+        env:
+          API: ${{ steps.api.outputs.url }}
+        run: node apps/api/scripts/copy-deployments.mjs protected "$API"
+
       - name: The API copy must be current
         env:
           APP_URL: ${{ steps.api.outputs.url }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
         run: node apps/api/scripts/backend.mjs health --expect current --commit "$HEAD_SHA"
+
+      # As the release finishes once both are promoted: accounts may change their player again.
+      - name: Finish the window on the copy
+        if: steps.settings.outputs.via != ''
+        env:
+          DATABASE_URL_UNPOOLED: ${{ steps.database.outputs.direct }}
+        run: node apps/api/scripts/release-window.mjs finish
 
       # Vercel's docs do not say that a deployment's --env wins over a project variable of the
       # same name: asked here. Its own admin token must open the admin reading of the upgrades,
@@ -344,7 +363,7 @@ jobs:
           done
           if [ -z "$found" ]; then echo "::error::No web build output (.vercel/output/static) to check."; exit 1; fi
 
-      - name: Deploy the web copy, at its address
+      - name: Deploy the web copy
         id: web
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -352,20 +371,24 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           url=$(npx --yes vercel@68.7.0 deploy --prebuilt --archive=tgz --meta copyOf="$TAG" --token="$VERCEL_TOKEN")
-          # Moves the address from an earlier copy, if any.
-          npx --yes vercel@68.7.0 alias set "$url" "$WEB_ALIAS" --token="$VERCEL_TOKEN"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
-      # Public championship pages show real names: a stranger must meet Vercel's sign-in wall
-      # at every address of the copy, not the app.
-      - name: A stranger meets Vercel's protection
+      # Before it gets the shared name.
+      - name: A stranger meets Vercel's protection (web)
         env:
-          API: ${{ steps.api.outputs.url }}
+          WEB: ${{ steps.web.outputs.url }}
+        run: node apps/api/scripts/copy-deployments.mjs protected "$WEB"
+
+      - name: Give the web copy its address
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           WEB: ${{ steps.web.outputs.url }}
         run: |
-          for address in "https://$WEB_ALIAS" "$WEB" "$API"; do
-            node apps/api/scripts/copy-deployments.mjs protected "$address"
-          done
+          # Moves the address from an earlier copy, if any.
+          npx --yes vercel@68.7.0 alias set "$WEB" "$WEB_ALIAS" --token="$VERCEL_TOKEN"
+          node apps/api/scripts/copy-deployments.mjs protected "https://$WEB_ALIAS"
 
       - name: The web copy must reach its API and draw its home page
         env:
@@ -407,6 +430,22 @@ jobs:
           echo "A copy of production with this commit (${HEAD_SHA::12}) is ready: its address is on the run's page, $RUN. Remove the label \`$LABEL\` to delete it." > comment.md
           gh pr comment "$PR" --repo "${{ github.repository }}" --body-file comment.md
 
+      # A copy that failed a check after it was deployed (its protection, its own tokens, its
+      # answers) is not left up: every deployment of a copy goes, and its address. The earlier
+      # copy's database was deleted at the start, so it would not work either. The Neon branch
+      # stays until it expires or the label is removed, for reading what failed.
+      - name: On failure, take the copy down
+        if: failure() && (steps.api.outputs.url != '' || steps.web.outputs.url != '')
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_API_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+        run: |
+          node apps/api/scripts/copy-deployments.mjs remove --tag "$TAG"
+          npx --yes vercel@68.7.0 alias rm "$WEB_ALIAS" --yes --token="$VERCEL_TOKEN" || true
+          echo "::error::The copy failed after it was deployed: its deployments are removed."
+
   teardown:
     # The label removed, or the pull request closed while it had it.
     if: >-
@@ -415,6 +454,9 @@ jobs:
       (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'copy-of-production')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: copy-of-production-teardown
+      cancel-in-progress: false
     steps:
       - name: Everything the teardown needs is set
         env:

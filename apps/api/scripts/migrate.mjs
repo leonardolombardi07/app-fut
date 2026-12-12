@@ -112,7 +112,12 @@ async function upgrade() {
       },
     })
   } catch (error) {
-    fail('upgrade.failed', { error: messageOf(error) })
+    fail(
+      'upgrade.failed',
+      redact
+        ? { error: error instanceof Error ? error.name : 'error' }
+        : { error: messageOf(error) },
+    )
     return
   }
   const text = await response.text()
@@ -123,10 +128,15 @@ async function upgrade() {
     answer = undefined
   }
   if (!response.ok || answer === undefined) {
-    const said = String(answer?.error ?? text.slice(0, 300))
-    /* A rehearsal's log is read widely: the reason stays, the ids it names go. */
-    const error = redact ? said.replace(/[A-Za-z0-9_-]{16,}/g, '<id>') : said
-    fail('upgrade.failed', { status: response.status, error })
+    /* A rehearsal's log is read widely, and a refusal may quote a row: the status only. */
+    if (redact) {
+      fail('upgrade.failed', { status: response.status })
+      return
+    }
+    fail('upgrade.failed', {
+      status: response.status,
+      error: String(answer?.error ?? text.slice(0, 300)),
+    })
     return
   }
   for (const applied of answer.applied) line('upgrade.applied', applied)

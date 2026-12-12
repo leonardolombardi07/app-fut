@@ -194,6 +194,15 @@ const was = summary(before)
 const is = summary(now)
 const broken = []
 
+/* A reading that failed on both sides would compare equal: unread money is broken. */
+for (const [name, value] of Object.entries({
+  ledgerRows: is.ledgerRows,
+  moneyHash: is.moneyHash,
+  centavos: is.centavos,
+  balancesHash: is.balancesHash,
+})) {
+  if (value === null || was[name] === null) broken.push(`${name} could not be read`)
+}
 if (was.ledgerRows !== is.ledgerRows) broken.push('ledger rows')
 if (was.moneyHash !== is.moneyHash) broken.push('money (kind, amount, group, time)')
 if (was.centavos !== is.centavos) broken.push('centavos')

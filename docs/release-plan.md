@@ -201,7 +201,7 @@ It uses `scripts/rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setu
 9. It builds the web app, checks that the build holds nothing of the prototype, sends source maps to Sentry, deploys and checks the home page, then promotes the web app.
 10. If anything fails after a promotion, it rolls back the web app first and then the API, to the deployments it noted before migrating. The database stays migrated.
 
-A release production cannot take in one step goes as **two hops** with a `via` commit (`docs/operations.md`, "Two hops in one release"): production to `via` with its upgrades, then this commit, in one run, either gated (the closed window: the app answers no one else) or ungated (the app answers with errors meanwhile; the owner accepted that on 2026-12-12). It never rolls back by itself. Before it, the candidate can be tried by hand on a copy of production (`copy.yml`, "A copy of production to try").
+A release production cannot take in one step goes as **two hops** with a `via` commit (`docs/operations.md`, "Two hops in one release"): production to `via` with its upgrades, then this commit, in one run, the store closed meanwhile (`release-window.mjs`: no account changes its player, production's build is refused on every store write, so it answers with errors and loses nothing; the owner accepted the errors on 2026-12-12). It never rolls back by itself. Before it, the candidate can be tried by hand on a copy of production (`copy.yml`, "A copy of production to try").
 
 A push runs the workflow file of the commit pushed. Release 1 still carries the workflow from before C23.2, which checks less (no fail-closed start, no page check). From release 2 on, the workflow is the strict one described above, and release 2 is its first real run (its section names the steps to watch).
 
@@ -250,7 +250,7 @@ The per-release queries read the typed tables (`players`, `memberships`, `groups
 
 ### Rolling back (`docs/operations.md`, "Rolling back")
 
-- **The web app misbehaves:** promote the web project's deployment before (`vercel promote <deployment>`; `vercel rollback` with no deployment takes the one before). The API of this release serves the web app before it.
+- **The web app misbehaves:** promote the web project's deployment before (`vercel promote <deployment>`, always naming the deployment). The API of this release serves the web app before it.
 - **The API misbehaves:** roll back the web app first, then the API. Never the API alone while this release's web app is promoted.
 - **A migration failed:** nothing to do. It left nothing, and the release stopped before deploying. Fix it in a new commit.
 - **A migration or row upgrade was wrong:** a fix forward, or a restore from `pre-release/<commit>` (kept 7 days) or from the export (`docs/operations.md`, "Restoring").

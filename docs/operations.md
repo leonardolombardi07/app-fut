@@ -473,16 +473,16 @@ release at once, naming it.
 9. Promote the web app; then both public addresses must report this release within a minute,
    and the web app's address must pass the same page check.
 10. On a failure after a promotion: the web app is rolled back first, then the API, each by
-    promoting the deployment noted before step 3 (`vercel rollback` to the one before, if none
-    was noted). The database stays migrated (rule 1 makes that safe). Never in two hops
-    (below).
+    promoting the deployment noted before step 3; if none was noted, the step fails naming the
+    command to type, since `vercel rollback` without a deployment only reports. The database
+    stays migrated (rule 1 makes that safe). Never in two hops (below).
 
 **The version-skew rule** (`docs/backend.md`, "The backend as its own app"): between steps 7
 and 9, for any page loaded before step 9, and after a web rollback, the API of release N serves
 the web app of release N-1. So the API only adds, and a web app is never promoted before its
 API and is rolled back first.
 
-`node scripts/release-dry.mjs [--closed | --ungated] [--via <commit>]`, from the repository root, prints
+`node scripts/release-dry.mjs [--two-hops --via <commit>]`, from the repository root, prints
 every step of the workflow in order with whether it runs in that mode, the secrets it would be
 given (named, never read) and its commands; it fails if the file does not parse or a step uses
 a secret the first step does not check.
@@ -493,35 +493,40 @@ For a release production cannot take in one step: one whose migrations drop what
 upgrades of an earlier commit still have to read (from `73e808bf`, the memberships P3d and P3e
 drop before the upgrades through P3c have run; `docs/release-plan.md`). "Run workflow" on `main`
 with **mode** set to two hops and **via** to the full commit to go through first (the last one
-whose row upgrades bring the store forward). The mode says whether the app is closed meanwhile:
+whose row upgrades bring the store forward). Production's build keeps answering, with errors,
+until the new API is promoted; the owner accepted that on 2026-12-12 (errors for minutes or
+hours, never lost or wrong data). What keeps the data right is the closed store
+(`apps/api/scripts/release-window.mjs`), which the run handles itself:
 
-- `two-hops-gated`, the closed window: the API answers no one but the release
-  (`/api/health`, `/api/admin/*` and the web app's pages stay open; everything else answers
-  503 `closed`), so no build that cannot read the store serves anyone. Close it first
-  (`backend.mjs close`, which needs a release that carries the gate) and check that
-  `/api/health` says `"closed": true`; the run asks at the start, before migrating to via and
-  before migrating to this commit, and refuses otherwise. It never opens the window.
-- `two-hops-ungated`: production's build keeps answering, with errors on a store it cannot
-  read, from the first migration until the new API is promoted. The owner accepted that on
-  2026-12-12: errors for minutes or hours, never lost or wrong data.
+- `close`, before the first migration: a trigger on `auth_user` first, so no account changes
+  its player (a claim or a sign-up after hop 1's backfill would otherwise lose it at hop 2's
+  drop), then the store's shape raised, so production's build answers 503 `outdated` to every
+  store write. It refuses a store that is not production's expected state, and is idempotent.
+- `reopen`, only on a failure before hop 1 migrated: the shape it found and no trigger. It
+  refuses once a newer migration is recorded.
+- `finish`, after both promotions and the page check: the trigger goes. It refuses while
+  `auth_user.player_id` still exists.
+- `status` reads only.
 
-1. The run refuses via without a two-hop mode, a two-hop mode without via, and a via that is
-   not a full commit of this history between production's commit and this one.
+1. The run refuses via without two hops, two hops without via, a via that is not a full commit
+   of this history between production's commit and this one, and a commit without
+   `release-window.mjs`.
 2. The shape rule is checked per hop: production to via with "writes at most what production
-   reads" waived, every other rule kept; via to this commit in full. The rehearsal on the copy
-   runs both hops with their upgrades and health and compares what may never change across
-   both.
-3. Hop 1: via's migrations on `production`, via's API deployed and never promoted, its row
-   upgrades through it, its health `current` (only the migrations this commit adds after via
-   may be unknown to it). Then this commit as in an ordinary release, from step 3 above.
+   reads" waived, every other rule kept; via to this commit in full. The rehearsal on the
+   copy runs the same sequence (close, both hops with their upgrades and health, finish) and
+   compares what may never change across it.
+3. The state before is kept (`pre-release/<commit>`), then `close`. Hop 1: via's migrations on
+   `production`, via's API deployed and never promoted, its row upgrades through it, its
+   health `current` (only the migrations this commit adds after via may be unknown to it).
+   Hop 2: this commit as in an ordinary release, from step 3 above, then `finish`.
 4. It never rolls back by itself: once `production` is migrated, the builds before fail on its
-   store. On a failure it stops (gated, with the window closed) and prints what it had done and
-   the two ways on: forward (fix on `main` and run the two hops again; the rerun keeps
-   `pre-release/<commit>`), or back (restore `production` from `pre-release/<commit>`, promote
-   the deployments the run began with, then open the window if gated). Never put the builds
-   before back on a database migrated past them.
-5. On success, gated, the window is still closed: look at the app, then open it
-   (`backend.mjs open`).
+   store. On a failure before hop 1 migrated, it runs `reopen`; after, the store stays closed
+   and it prints what it had done and the two ways on: forward (fix on `main` and run the two
+   hops again; `close` and the migrations are idempotent and the rerun keeps
+   `pre-release/<commit>`), or back (restore `production` from `pre-release/<commit>`, which
+   is open, then promote the deployments the run began with). Never put the builds before
+   back on a database migrated past them.
+5. On success: look at the app.
 
 ### A copy of production to try
 
@@ -572,7 +577,10 @@ store (C26.3 audit).
 - **Teardown**: remove the label, or close the pull request: the Neon branches `copy-*`, the
   deployments tagged `copyOf=copy` and the address go. By hand: `neonctl branches delete
   copy-<commit>`, and `node apps/api/scripts/copy-deployments.mjs remove --tag copy` with the
-  Vercel token, or each deployment's page in Vercel.
+  Vercel token, or each deployment's page in Vercel. A copy that fails a check after it is
+  deployed (its protection, its own tokens, its answers) takes its deployments down itself.
+  Removing the label while a copy is still being made can leave that copy's later
+  deployments: remove the label again once that run ends.
 - **Read without running it**: `node scripts/release-dry.mjs --workflow copy --job copy` (and
   `--job teardown`).
 
@@ -636,7 +644,7 @@ into: ship the release that reads a new field first.
 
 | What | Do | Safe because |
 | --- | --- | --- |
-| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; with no deployment named, `vercel rollback` takes the one before) | The version-skew rule: the API serves the web app before |
+| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; always name the deployment) | The version-skew rule: the API serves the web app before |
 | The API misbehaves | Roll the web app back first, then the API's project | Migrations only add, so the API before runs on the newer tables and says `ahead` |
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |

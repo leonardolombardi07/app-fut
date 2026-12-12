@@ -6,8 +6,7 @@
  * inputs filled in (docs/operations.md, "Deploying").
  *
  *   node scripts/release-dry.mjs                          an ordinary release
- *   node scripts/release-dry.mjs --closed --via <commit>  two hops, gated (the closed window)
- *   node scripts/release-dry.mjs --ungated --via <commit> two hops, ungated
+ *   node scripts/release-dry.mjs --two-hops --via <commit>  two hops, the store closed meanwhile
  *   node scripts/release-dry.mjs --workflow copy --job copy  another workflow, the same reading
  *
  * It proves the file parses and shows what each mode would do; what the
@@ -23,14 +22,8 @@ import yaml from 'js-yaml'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
-function modeAsked() {
-  if (args.includes('--ungated')) return 'two-hops-ungated'
-  if (args.includes('--closed')) return 'two-hops-gated'
-  return 'ordinary'
-}
-const mode = modeAsked()
-const twoHops = mode !== 'ordinary'
-const gated = mode === 'two-hops-gated'
+const twoHops = args.includes('--two-hops')
+const mode = twoHops ? 'two-hops' : 'ordinary'
 const viaAt = args.indexOf('--via')
 const via = viaAt === -1 ? '' : (args[viaAt + 1] ?? '')
 
@@ -71,7 +64,6 @@ function runs(condition) {
   const mode = text
     .replaceAll("env.TWO_HOPS == 'true'", String(twoHops))
     .replaceAll("env.TWO_HOPS != 'true'", String(!twoHops))
-    .replaceAll("env.GATED == 'true'", String(gated))
   if (/\bfalse\b/.test(mode) && !/\|\|/.test(mode)) return 'no (this mode)'
   if (/failure\(\)/.test(text)) return `on failure: ${mode}`
   if (/steps\.|success\(\)|always\(\)/.test(text)) return `depends: ${mode}`

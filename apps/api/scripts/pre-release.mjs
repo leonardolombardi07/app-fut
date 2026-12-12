@@ -4,7 +4,7 @@
  * (`pre-release/<commit>`, 7 days): the release job's way back for data
  * (docs/operations.md, "Rolling back").
  *
- *   node scripts/pre-release.mjs <commit> [--dry]
+ *   node scripts/pre-release.mjs <commit> [--fresh] [--dry]
  *
  * Needs `NEON_API_KEY` and `NEON_PROJECT_ID`; `--dry` prints what it would
  * run and needs neither.
@@ -12,7 +12,10 @@
  * - A branch of this commit that exists already is kept, never made again: it
  *   is from an earlier attempt of the same release, made just before that
  *   attempt migrated, so it is the only copy of the state before. Making it
- *   again would copy what that attempt changed.
+ *   again would copy what that attempt changed. With `--fresh` (the release
+ *   found every migration of its own still pending: the earlier attempt
+ *   migrated nothing) it is cut again, since the old one misses production's
+ *   writes since. A release of row upgrades alone cannot tell, and keeps it.
  * - Every other `pre-release/` branch is deleted once this one exists: one is
  *   kept at a time, since Neon's free plan holds 10 branches per project, root
  *   included. The one kept is the newest state before, and the release
@@ -70,11 +73,17 @@ const branches = (Array.isArray(listed) ? listed : (listed.branches ?? [])).map(
 }))
 const mine = branches.find((branch) => branch.name === name)
 
-if (mine !== undefined) {
+const fresh = process.argv.includes('--fresh')
+if (mine !== undefined && fresh) {
+  /* The earlier attempt migrated nothing: its branch predates production's writes since. */
+  neon(['branches', 'delete', mine.id])
+  line('pre-release.replaced', { branch: name, reason: 'the earlier attempt migrated nothing' })
+}
+if (mine !== undefined && !fresh) {
   line('pre-release.kept', {
     branch: name,
     created: mine.created,
-    reason: 'made by an earlier attempt of this release, before it migrated',
+    reason: 'made by an earlier attempt of this release, which migrated',
   })
 } else {
   const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19) + 'Z'

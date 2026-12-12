@@ -28,20 +28,19 @@ name: Release
 # Two hops (docs/operations.md, "Two hops in one release") is the same run with two inputs: the
 # release goes through `via` first, a commit whose row upgrades must run before this commit's
 # migrations drop what they read. Only then is "writes at most what production reads" waived,
-# for the hop from production to `via` alone, and nothing rolls back by itself. The mode says
-# whether the app is closed meanwhile: `two-hops-gated` refuses to start unless its health
-# says `closed` (the closed window, which stays closed until the owner opens it);
-# `two-hops-ungated` lets production's build answer, with errors, until the new one is promoted.
+# for the hop from production to `via` alone, and nothing rolls back by itself. Before the
+# first migration the store is closed (release-window.mjs `close`): no account may change its
+# player, and production's build is refused on every store write, so it answers with errors,
+# never with lost or wrong data, until the new one is promoted; `finish` after promotion.
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'ordinary, or two hops through via: gated (the app already answers "closed") or ungated (docs/operations.md)'
+        description: 'ordinary, or two hops through via, the store closed meanwhile (docs/operations.md, "Two hops in one release")'
         type: choice
         options:
           - ordinary
-          - two-hops-gated
-          - two-hops-ungated
+          - two-hops
         default: ordinary
       via:
         description: 'Two hops only: the full commit to release through first (its migrations, API and row upgrades)'
@@ -70,8 +69,7 @@ env:
   # What the page check looks for on `/`: the landing's button (apps/web/src/routes/index.tsx).
   PAGE_MARKER: 'data-testid="landing-open"'
   # The inputs, as variables: typed text never goes into a script's source (`${{ }}` in `run:`).
-  TWO_HOPS: ${{ (inputs.mode == 'two-hops-gated' || inputs.mode == 'two-hops-ungated') && 'true' || 'false' }}
-  GATED: ${{ inputs.mode == 'two-hops-gated' && 'true' || 'false' }}
+  TWO_HOPS: ${{ inputs.mode == 'two-hops' && 'true' || 'false' }}
   VIA: ${{ inputs.via }}
 
 jobs:
@@ -138,7 +136,8 @@ jobs:
           if ! git cat-file -e "$VIA^{commit}" 2> /dev/null; then echo "::error::via is not a commit of this repository."; exit 1; fi
           if [ "$VIA" = "$GITHUB_SHA" ]; then echo "::error::via is this commit: two hops need two commits."; exit 1; fi
           if ! git merge-base --is-ancestor "$VIA" HEAD; then echo "::error::via is not an ancestor of this commit."; exit 1; fi
-          echo "Two hops through $VIA (gated: $GATED)."
+          if [ ! -f apps/api/scripts/release-window.mjs ]; then echo "::error::Two hops close the store, and this commit has no release-window.mjs."; exit 1; fi
+          echo "Two hops through $VIA, the store closed meanwhile."
 
       - name: What production runs now
         id: base
@@ -163,28 +162,23 @@ jobs:
             echo "::warning::What production runs is unknown (reported: '${commit:-nothing}'): the row-shape check refuses this release."
           fi
 
-      # Two hops: production comes before `via`; gated, the app is closed now.
-      - name: Production comes before via, and the window
+      # Two hops: production comes before `via`.
+      - name: Production comes before via
         if: env.TWO_HOPS == 'true'
         env:
           BASE: ${{ steps.base.outputs.commit }}
         run: |
           if [ -z "$BASE" ]; then echo "::error::What production runs is unknown."; exit 1; fi
           if ! git merge-base --is-ancestor "$BASE" "$VIA"; then echo "::error::Production's commit $BASE is not an ancestor of via."; exit 1; fi
-          if [ "$GATED" = "true" ]; then
-            APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --closed
-          else
-            echo "::warning::Ungated: production's build keeps answering, with errors, from the first migration until the new API is promoted."
-          fi
 
       # Migrations that do not commute; and a release that would write a row
       # shape the build it replaces does not read, which would turn production
       # read-only in the middle of the release (docs/backend.md, rule 2).
       # `unknown` fails: with no base, the check would compare this commit with itself.
       # Two hops check each hop against its own base: production to `via` with the one
-      # clause waived (gated, production's build serves nobody meanwhile; ungated, it answers
-      # with errors until the new API is promoted, which the owner accepted on 2026-12-12:
-      # errors for minutes or hours, never lost or wrong data), `via` to this commit in full.
+      # clause waived (the store is closed meanwhile: production's build answers with errors
+      # until the new API is promoted, which the owner accepted on 2026-12-12: errors for
+      # minutes or hours, never lost or wrong data), `via` to this commit in full.
       - name: Migrations and row shape against what it replaces
         env:
           SHAPE_BASE: ${{ steps.base.outputs.commit || 'unknown' }}
@@ -296,10 +290,13 @@ jobs:
             cd apps/api
             node scripts/invariants.mjs snapshot "$RUNNER_TEMP/invariants.json"
             if [ "$TWO_HOPS" = "true" ]; then
+              # As production: closed before the first migration, finished after the last hop.
+              node scripts/release-window.mjs close
               node scripts/rehearse-hop.mjs --dist "$VIA_DIR/apps/api/dist" --migrations "$VIA_DIR/apps/api/migrations" \
                 --commit "$VIA" --allow-ahead "$AHEAD" --logs "$logs" --port 3461
             fi
             node scripts/rehearse-hop.mjs --dist dist --migrations migrations --commit "$GITHUB_SHA" --logs "$logs" --port 3462
+            if [ "$TWO_HOPS" = "true" ]; then node scripts/release-window.mjs finish; fi
             node scripts/invariants.mjs compare "$RUNNER_TEMP/invariants.json"
           ) > rehearsal.ndjson 2> /dev/null
           code=$?
@@ -310,7 +307,7 @@ jobs:
             node apps/api/scripts/migrate-summary.mjs rehearsal.ndjson "$code"
             echo
             # Names, counts and hashes only: the hop, upgrade and invariant lines.
-            grep -E '"event":"(hop|upgrade|invariants)\.' rehearsal.ndjson | cut -c1-600 || true
+            grep -E '"event":"(hop|upgrade|invariants|window)\.' rehearsal.ndjson | cut -c1-600 || true
           } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$code" != "0" ]; then
             echo "::error::The release failed on the copy of production (the summary is above and on the run's page). Nothing was migrated or deployed."
@@ -331,6 +328,7 @@ jobs:
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
           BASE: ${{ steps.base.outputs.commit }}
+          FILES: ${{ steps.new.outputs.files }}
         run: |
           status=$(node apps/api/scripts/migrate.mjs status)
           echo "$status"
@@ -344,18 +342,23 @@ jobs:
             upgrades=$(git diff --name-only "$BASE" HEAD -- apps/api/src/upgrades.ts apps/web/src/lib/server/upgrades.ts | wc -l)
           fi
           if [ "$pending" -gt 0 ] || [ "$upgrades" -gt 0 ] || [ "$TWO_HOPS" = "true" ]; then echo "database=true" >> "$GITHUB_OUTPUT"; else echo "database=false" >> "$GITHUB_OUTPUT"; fi
+          # Every migration of this release still pending: nothing of it is applied, so a branch
+          # an earlier attempt left is older than production's writes since, and is cut again.
+          added=$(echo "$FILES" | wc -w)
+          if [ "$added" -gt 0 ] && [ "$pending" -eq "$added" ]; then echo "fresh=true" >> "$GITHUB_OUTPUT"; else echo "fresh=false" >> "$GITHUB_OUTPUT"; fi
 
       # Only for a release that carries a migration or a row upgrade. One such branch at a time
       # (Neon's free plan holds 10 per project, root included); a rerun of this commit keeps the
-      # one its first attempt made before migrating (pre-release.mjs).
+      # one its first attempt made if that attempt migrated, else cuts it again (pre-release.mjs).
       - name: Keep the state before it (a branch, for 7 days)
         if: steps.carries.outputs.database == 'true'
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-        run: node apps/api/scripts/pre-release.mjs "$GITHUB_SHA"
+          FRESH: ${{ steps.carries.outputs.fresh }}
+        run: node apps/api/scripts/pre-release.mjs "$GITHUB_SHA" $([ "$FRESH" = "true" ] && echo --fresh)
 
       # What answers each public address now, read before anything is deployed: a rollback
-      # promotes exactly that again. Unknown, it warns, and a rollback falls back.
+      # promotes exactly that again. Unknown, it warns, and a rollback stops for a hand.
       - name: What serves each address now
         id: serving
         env:
@@ -367,10 +370,17 @@ jobs:
 
       # --- Two hops: the first, `via`: `via`, unpromoted, its row upgrades -----------
 
-      # Asked again just before migrating: the checks above take minutes.
-      - name: The window is still closed (before via)
-        if: env.GATED == 'true'
-        run: APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --closed
+      # Before the first migration, and after the state before is kept: no account may change
+      # its player, then production's build is refused on every store write (release-window.mjs).
+      # Its errors are the window; its writes can no longer land in a shape the hops convert.
+      - name: Close the store
+        id: closed
+        if: env.TWO_HOPS == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          echo "done=true" >> "$GITHUB_OUTPUT"
+          node apps/api/scripts/release-window.mjs close
 
       - name: Migrate production to via
         id: via-migrated
@@ -412,10 +422,6 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.API_BYPASS_SECRET }}
           AHEAD: ${{ steps.new.outputs.ahead }}
         run: node apps/api/scripts/backend.mjs health --expect current --commit "$VIA" --allow-ahead "$AHEAD"
-
-      - name: The window is still closed (before this commit)
-        if: env.GATED == 'true'
-        run: APP_URL="$API_PRODUCTION_URL" node apps/api/scripts/backend.mjs health --closed
 
       - name: Migrate production
         id: migrated
@@ -588,8 +594,9 @@ jobs:
 
       # --- On failure: back to what was promoted before, web first --------------
       # The deployment that answered each address when the run began is promoted again, the
-      # command the release already uses; unknown, `vercel rollback` to the one before. Never
-      # in two hops: the builds before cannot read the store it leaves (the next step).
+      # command the release already uses. Unknown, nothing is guessed: `vercel rollback` without
+      # a deployment only reports, so the step fails naming the command to type. Never in two
+      # hops: the builds before cannot read the store it leaves (the next step).
 
       - name: Roll back the web app
         if: failure() && env.TWO_HOPS != 'true' && steps.web-promoted.outputs.done == 'true'
@@ -603,7 +610,8 @@ jobs:
           if [ -n "$BEFORE" ]; then
             npx --yes vercel@68.7.0 promote "$BEFORE" --yes --token="$VERCEL_TOKEN"
           else
-            npx --yes vercel@68.7.0 rollback --yes --token="$VERCEL_TOKEN"
+            echo "::error::Not rolled back: what served the web app before is unknown. By hand: vercel promote <the deployment before> (the project's Deployments page shows it)."
+            exit 1
           fi
 
       - name: Roll back the API
@@ -621,36 +629,51 @@ jobs:
           if [ -n "$BEFORE" ]; then
             npx --yes vercel@68.7.0 promote "$BEFORE" --yes --cwd apps/api --token="$VERCEL_TOKEN"
           else
-            npx --yes vercel@68.7.0 rollback --yes --cwd apps/api --token="$VERCEL_TOKEN"
+            echo "::error::Not rolled back: what served the API before is unknown. By hand: vercel promote <the deployment before> --cwd apps/api (the project's Deployments page shows it)."
+            exit 1
           fi
 
-      # --- Two hops: never rolled back by itself, and never opened -----------------
-      # Once production is migrated the builds before fail on its store (signed-in requests
-      # answer 500), so nothing is rolled back: gated, the window stays closed; the way back is
-      # the owner's (docs/operations.md, "Two hops in one release").
+      # --- Two hops: the store opened again, or never rolled back --------------------
+      # Closed but not migrated: `reopen` gives production's build its store back (it refuses
+      # by itself once any newer migration is recorded). Once migrated, the builds before fail
+      # on the store, so nothing is rolled back and it stays closed: the way back is the owner's
+      # (docs/operations.md, "Two hops in one release").
+      - name: Open the store again (stopped before migrating)
+        id: reopened
+        if: failure() && env.TWO_HOPS == 'true' && steps.closed.outputs.done == 'true' && steps.via-migrated.outputs.done != 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          node apps/api/scripts/release-window.mjs reopen
+          echo "done=true" >> "$GITHUB_OUTPUT"
+
       - name: The way back (two hops)
         if: failure() && env.TWO_HOPS == 'true'
         env:
+          CLOSED: ${{ steps.closed.outputs.done }}
+          REOPENED: ${{ steps.reopened.outputs.done }}
           VIA_MIGRATED: ${{ steps.via-migrated.outputs.done }}
           MIGRATED: ${{ steps.migrated.outcome }}
           API_PROMOTED: ${{ steps.api-promoted.outputs.done }}
           WEB_PROMOTED: ${{ steps.web-promoted.outputs.done }}
         run: |
-          if [ "$GATED" = "true" ]; then
-            echo "::error::The two-hop release stopped. The app stays closed; nothing was rolled back."
-          else
-            echo "::error::The two-hop release stopped, ungated: production's build answers with errors on a store it cannot read; nothing was rolled back."
-          fi
-          if [ "$VIA_MIGRATED" != "true" ]; then
-            echo "Production's database was not migrated: open the window again if gated (docs/operations.md, \"Two hops in one release\"), fix, and run again."
+          echo "::error::The two-hop release stopped; nothing was rolled back."
+          if [ "$CLOSED" != "true" ] || [ "$REOPENED" = "true" ]; then
+            echo "Production's database was not migrated and its store is open: fix, and run again."
             exit 0
           fi
-          echo "Production's database was migrated (to via${MIGRATED:+, then this commit: $MIGRATED}); the API promoted: ${API_PROMOTED:-no}; the web app promoted: ${WEB_PROMOTED:-no}."
-          echo "1. Forward (first choice): fix on main and run these two hops again; a rerun keeps pre-release/${GITHUB_SHA::12}."
-          echo "2. Back: restore Neon's production from pre-release/${GITHUB_SHA::12} (the state before this run), promote the deployments the run began with, then open the window if gated."
-          echo "Never open the window, nor promote the builds before, onto a migrated database served by the builds before it."
+          echo "The store stays closed: production's build answers with errors and writes nothing."
+          echo "Production's database: via migrated ${VIA_MIGRATED:-no}, this commit ${MIGRATED:-not reached}; the API promoted: ${API_PROMOTED:-no}; the web app promoted: ${WEB_PROMOTED:-no}."
+          echo "1. Forward (first choice): fix on main and run these two hops again (close and the migrations are idempotent; pre-release/${GITHUB_SHA::12} is kept)."
+          echo "2. Back: restore Neon's production from pre-release/${GITHUB_SHA::12} (the state before this run, store open), then promote the deployments the run began with."
+          echo "Stopped before any migration and reopen refused: release-window.mjs status, then reopen by hand (docs/operations.md)."
+          echo "Never promote the builds before onto a migrated database."
 
-      - name: The window is still closed
-        if: success() && env.GATED == 'true'
+      # After both promotions and the page check: accounts may change their player again.
+      - name: Finish the window
+        if: success() && env.TWO_HOPS == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
-          echo "::notice::Released through $VIA. The app is still closed: look at it, then open the window (docs/operations.md, \"Two hops in one release\")."
+          node apps/api/scripts/release-window.mjs finish
+          echo "::notice::Released through $VIA. Look at the app (docs/operations.md, \"Two hops in one release\")."

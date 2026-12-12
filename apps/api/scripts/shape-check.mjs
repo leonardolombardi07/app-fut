@@ -28,8 +28,8 @@
  *
  * `--two-hops` waives one clause, "writes at most the reads of the release it
  * replaces", and nothing else: a release in two hops (docs/operations.md, "Two
- * hops in one release"), where production's build serves no one (gated) or
- * answers with errors the owner accepted (ungated) while the store moves. Each hop
+ * hops in one release"), where the store is closed to production's build, which
+ * answers with errors the owner accepted while the store moves. Each hop
  * must still read what it writes, and no number may go down. The release job
  * passes it for the hop from production to `via` only; the hop from `via` to
  * the release keeps the full rule.

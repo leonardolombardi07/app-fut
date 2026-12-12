@@ -9,11 +9,9 @@
  *                                                     asked through the web app's address,
  *                                                     also that the web app is that build
  *                                                     and vouches for its visitors (forward)
- *       [--closed]                                    and fail unless the app is closed to
- *                                                     everyone (a closed window's release)
  *       [--allow-ahead <name,name>]                   accept `ahead` when the database's extra
- *                                                     migrations are only these (a closed
- *                                                     window's first hop, built before them)
+ *                                                     migrations are only these (the first
+ *                                                     of two hops, built before them)
  *   node scripts/backend.mjs page [--path /]          load a page of the web app as a browser would
  *       [--marker <text>]                             first: 200, HTML, the text in it, and its own
  *                                                     scripts and styles answering 200 (no token
@@ -106,7 +104,7 @@ import { URL, URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back', 'apply', 'closed'])
+const switches = new Set(['json', 'dry', 'abandon', 'rebind', 'back', 'apply'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -699,20 +697,13 @@ if (action === 'health') {
   console.log(`${String(response.status)} ${text}`)
   if (!response.ok) process.exitCode = 1
   const expected = options.get('expect')
-  const mustBeClosed = options.get('closed') === true
   let said
-  if (typeof expected === 'string' || mustBeClosed) {
+  if (typeof expected === 'string') {
     try {
       said = JSON.parse(text)
     } catch {
       stop('The answer is not the health report: is the deployment behind a login?')
     }
-  }
-  /* The closed window's one signal: the app answers no one but the release (docs/operations.md). */
-  if (mustBeClosed && said.closed !== true) {
-    stop(
-      'The app is not closed: close the window first (docs/operations.md, "Two hops in one release")',
-    )
   }
   if (typeof expected === 'string') {
     /* Only the first of two hops: a build from before the release's own new migrations. */
