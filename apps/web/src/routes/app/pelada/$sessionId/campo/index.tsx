@@ -2,11 +2,11 @@ import { type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Moon, Sun, Tv, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
-import { startSession, useGroup, usePlayers, useSession } from '@/lib/data'
+import { startSession, useAskDayLedger, useGroup, usePlayers, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { NotFound } from '../../../-shared/not-found'
 import { useSessionDay } from '../-shared/use-session-day'
@@ -51,6 +51,8 @@ function Board({ session }: { session: Session }) {
   const players = usePlayers()
   const day = useSessionDay(session)
   const { can, roster, play } = day
+  /* The wrap step checks the day's money: asked while the games are played, not when they end. */
+  useAskDayLedger(session.groupId, sessionId, day.viewer.playerId)
 
   const [theme, setTheme] = useState<'court' | 'court-night'>('court')
   /* Derived on every render because the data arrives after mount; a step chosen by hand wins. */
@@ -180,21 +182,24 @@ function Board({ session }: { session: Session }) {
           />
         ) : null}
         {step === 'wrap' ? (
-          <WrapStep
-            day={day}
-            group={group}
-            onPresence={() => {
-              go('presence')
-            }}
-            onFinished={() => {
-              /* Replaces the day in the history: Back from the recap leads out, not into a finished day. */
-              void navigate({
-                to: '/app/pelada/$sessionId/resenha',
-                params: { sessionId },
-                replace: true,
-              })
-            }}
-          />
+          /* Its own boundary: the day's money is asked from the start, so this rarely waits. */
+          <Suspense fallback={null}>
+            <WrapStep
+              day={day}
+              group={group}
+              onPresence={() => {
+                go('presence')
+              }}
+              onFinished={() => {
+                /* Replaces the day in the history: Back from the recap leads out, not into a finished day. */
+                void navigate({
+                  to: '/app/pelada/$sessionId/resenha',
+                  params: { sessionId },
+                  replace: true,
+                })
+              }}
+            />
+          </Suspense>
         ) : null}
       </main>
     </div>
