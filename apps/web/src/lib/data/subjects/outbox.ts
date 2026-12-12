@@ -139,15 +139,9 @@ function logSend(entry: Sent): void {
 /** Put a waiting command's rows over the confirmed ones, until its outcome. */
 function show(waiting: Waiting): void {
   if (shown.has(waiting.commandId)) return
-  let settle: (settled: Settled) => void = () => undefined
+  /* The executor runs at once, so the command is shown before this returns. */
   const outcome = new Promise<Settled>((resolve) => {
-    settle = resolve
-  })
-  shown.set(waiting.commandId, {
-    waiting,
-    settle: (settled) => {
-      settle(settled)
-    },
+    shown.set(waiting.commandId, { waiting, settle: resolve })
   })
   const settledHere = outcome.then((settled) => {
     shown.delete(waiting.commandId)
