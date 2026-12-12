@@ -10,7 +10,15 @@ import {
 import { text, whole, type Param, type Queryable, type Row as Record_ } from './sql'
 import { heldFact, sqlFact } from './sql-facts'
 import { sqlProbe } from './sql-probes'
-import { canonical, deletionOf, pgArray, tableName, type Base, type Entry } from './typed-store'
+import {
+  canonical,
+  deletionOf,
+  pgArray,
+  storedForms,
+  tableName,
+  type Base,
+  type Entry,
+} from './typed-store'
 import { deletionTables, processedTable } from './typed-tables'
 import { readHeads, type RunStart, type ScopeCopies, type ScopeHead } from './scoped-copies'
 
@@ -411,12 +419,12 @@ class Batch {
   /** A part that finds whether a command was done: one row if it was. */
   processed(commandId: string): { found: () => boolean } {
     const tag = this.selects.length
-    this.params.push(commandId)
+    this.params.push(pgArray(storedForms(commandId)))
     this.selects.push(
       `SELECT ${String(tag)} AS part, NULL::text AS resource, command_id AS key, NULL::integer AS version,
               NULL::boolean AS gone, NULL::text AS scope, NULL::text AS body, NULL::text AS deleted_by,
               NULL::timestamptz AS deleted_at
-       FROM ${processedTable} WHERE command_id = $${String(this.params.length)}`,
+       FROM ${processedTable} WHERE command_id = ANY(${String(this.params.length)}::text[])`,
     )
     return { found: () => this.of(tag).length > 0 }
   }

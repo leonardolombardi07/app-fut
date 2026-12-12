@@ -173,7 +173,7 @@ export type Base = {
 const cacheBase: Base = {
   entry: (resource, key) => cache.rows.get(resource)?.get(key),
   entries: (resource) => cache.rows.get(resource) ?? [],
-  processed: (commandId) => cache.processed.has(commandId),
+  processed: (commandId) => storedForms(commandId).some((form) => cache.processed.has(form)),
 }
 
 /* One request at a time reads or changes the cache; never held while waiting for a lock or writing. */
@@ -1113,8 +1113,26 @@ export function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
 
 /* ------------------------------- Storing ---------------------------------- */
 
+/**
+ * A Postgres array literal of text. Each element is quoted the way Postgres
+ * reads it: only `"` and `\` are escaped. Not JSON: Postgres reads JSON's
+ * `\u001f` as `u001f`, which stored every caller's applied command id
+ * (`processedKey`, actor, U+001F, id) as `<actor>u001f<id>`, and a cold
+ * instance, loading them, never found a resent command.
+ */
 export function pgArray(values: readonly string[]): string {
-  return `{${values.map((value) => JSON.stringify(value)).join(',')}}`
+  return `{${values.map((value) => `"${value.replace(/[\\"]/g, (one) => `\\${one}`)}"`).join(',')}}`
+}
+
+/**
+ * The forms an applied id may be stored under: as it is, and, for a caller's
+ * key, as `pgArray` mangled it before it was fixed (stores written by a
+ * build before 2026-12-12 that had per-caller ids; production never ran one).
+ */
+export function storedForms(commandId: string): string[] {
+  return commandId.includes('\u001f')
+    ? [commandId, commandId.replaceAll('\u001f', 'u001f')]
+    : [commandId]
 }
 
 function writesGroupId(resource: string): boolean {
@@ -1307,8 +1325,7 @@ export async function typedWrite(
           }
           const overlay = new Overlay()
           const db = overlay.db()
-          const repeated =
-            arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
+          const repeated = arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
           written.repeated = repeated
           const changed = new Set<ResourceName>()
           const minted: string[] = []
