@@ -25,7 +25,7 @@ import { asWeekday } from '@/lib/weekday'
 import { GroupMark } from '../../../../-shared/group-mark'
 import { type Can } from '../../../../-shared/group-tabs'
 import { Faces } from '../../../../-shared/stats/faces'
-import { zoneName, zoneOptions } from '../../../../-shared/time-zones'
+import { useZoneName, useZoneOptions } from '../../../../-shared/time-zones'
 import { entryRuleCount } from './entry-policy'
 import { LedgerFigures } from './ledger-tab'
 import { FirstAction, SummaryCard } from './summary-card'
@@ -66,7 +66,9 @@ export function OverviewTab({
  */
 function Clock({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
+  const nameOf = useZoneName()
   const zone = groupTimeZone(group)
+  const zoneOptions = useZoneOptions(zone)
   const label = intl.formatMessage({ id: 'about.timeZone' })
   const help = intl.formatMessage({ id: 'about.timeZone.help' })
 
@@ -80,7 +82,7 @@ function Clock({ group, editable }: { group: Group; editable: boolean }) {
           label={label}
           help={help}
           value={zone}
-          options={zoneOptions(zone)}
+          options={zoneOptions}
           data-testid="about-time-zone-field"
           onValueChange={(timeZone) => {
             if (timeZone !== zone) void setGroupTimeZone({ groupId: group.id, timeZone })
@@ -92,7 +94,7 @@ function Clock({ group, editable }: { group: Group; editable: boolean }) {
             <span className="min-w-0 flex-1 truncate font-semibold">{label}</span>
             <FieldHelp label={label} help={help} />
           </span>
-          <span className="text-sm">{zoneName(zone)}</span>
+          <span className="text-sm">{nameOf(zone)}</span>
         </>
       )}
     </div>

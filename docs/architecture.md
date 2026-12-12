@@ -873,9 +873,10 @@ Rejected: several payers per expense; editing rows in place; a stored balance; a
 
 **A group keeps its days in its own time zone** (`Group.timeZone`, IANA, read only through `groupTimeZone`, absent `America/Sao_Paulo`; C25.14), never the browser's or a fixed one. Every day boundary of the group follows it:
 
-- the day and month an entry counts on in the caixa (`dayOfEntry`, `groupMoney`'s view, whose `zone` defaults to the group's), and the date the court split is recorded on;
+- the day and month an entry counts on in the caixa (`dayOfEntry`, `groupMoney`'s view, whose `zone` defaults to the group's, as does a ledger history page asked by day range), and the date the court split is recorded on;
 - schedules and the dates and times typed in (`fromWallClock`, `wallClockIn`), calendars, statistics periods and the times shown (`PageClock` gives a group's, pelada's or championship's page and its side panel an `intl` on that clock);
 - a group's new championship starts on it unless it names its own.
+- a zone is shown by its city, accents and all (`useZoneName`).
 
 An organizer sets it in the group's Geral tab (`setGroupTimeZone`, `group.edit`, confirmed first). Instants never change: a new zone moves what falls near midnight to another day or month, while an expense keeps its own date. Pages across groups (Voce, Descobrir) keep the default clock.
 

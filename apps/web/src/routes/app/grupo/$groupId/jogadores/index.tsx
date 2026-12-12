@@ -8,8 +8,9 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { type TabItem } from '@/components/ui/tabs'
 import {
   now,
+  useAskGroupFormAndBonds,
   useGroup,
-  useGroupInsights,
+  useGroupForm,
   useGroupPlay,
   useMemberships,
   useNow,
@@ -30,11 +31,12 @@ import {
 } from '../../../-shared/players/scope'
 import {
   PlayersSearch,
+  StatsTab,
   type PlayersAddress,
   type PlayersTab,
 } from '../../../-shared/players/search'
 import { StatsSkeleton } from '../../../-shared/players/stats-skeleton'
-import { useTableReview } from '../../../-shared/reviews/eligibility'
+import { useOverallReview } from '../../../-shared/reviews/eligibility'
 import { gamesParamOf } from '../../../-shared/stats/games-filter'
 import { periodOptions } from '../../../-shared/stats/period-options'
 import {
@@ -48,7 +50,7 @@ import {
 import { allSources, sourcesOf, sourcesParams, type Sources } from '../../../-shared/stats/scope'
 import { SourcesSplit } from '../../../-shared/stats/sources-split'
 import { useSourcesLabel } from '../../../-shared/stats/stats-filters'
-import { useStats } from '../../../-shared/stats/use-stats'
+import { useAskStats, useStats } from '../../../-shared/stats/use-stats'
 
 export const Route = createFileRoute('/app/grupo/$groupId/jogadores/')({
   head: () => pageHead({ title: 'meta.group.roster.title' }),
@@ -69,26 +71,76 @@ function PlayersScreen() {
   )
 }
 
-/** The shared screen (`-shared/players`) in the group's scope (architecture.md 21 "Jogadores"). */
+/**
+ * The shared screen (`-shared/players`) in the group's scope (architecture.md
+ * 21 "Jogadores"). Someone from outside is told none of the group's form.
+ */
 function GroupPlayers({ groupId }: { groupId: GroupId }) {
+  const viewer = useViewer()
+  const { standing, can } = useStanding(groupId, viewer.playerId)
+  const { aba } = Route.useSearch()
+  return standing === 'outsider' ? (
+    <GroupPlayersOf groupId={groupId} member={undefined} />
+  ) : (
+    <>
+      {/* First, so a numbers tab's statistics travel with the form and bonds below. */}
+      {aba !== undefined && isStatsTab(aba) ? <StatsAhead groupId={groupId} /> : null}
+      <MemberPlayers groupId={groupId} standing={standing} can={can} />
+    </>
+  )
+}
+
+function isStatsTab(tab: PlayersTab): tab is StatsTab {
+  return StatsTab.options.some((option) => option === tab)
+}
+
+/** Asks for the statistics `GroupNumbers` reads, as it will ask them. */
+function StatsAhead({ groupId }: { groupId: GroupId }): ReactNode {
+  const { periodo, peladas, campeonatos, dias } = Route.useSearch()
+  const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
+  const sources = useMemo(
+    () => sourcesOf({ peladas, campeonatos, dias }),
+    [peladas, campeonatos, dias],
+  )
+  useAskStats(groupId, period, sources)
+  return null
+}
+
+function MemberPlayers({
+  groupId,
+  standing,
+  can,
+}: {
+  groupId: GroupId
+  standing: PlayersMember['standing']
+  can: PlayersMember['can']
+}) {
+  /* Both asked at once: the form, then the bonds the review gate reads, wait for one round trip. */
+  useAskGroupFormAndBonds(groupId)
+  const memberships = useMemberships(groupId)
+  /* Read once here and passed down. */
+  const form = useGroupForm(groupId)
+  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
+  const review = useOverallReview(groupId)
+  const member = useMemo(
+    (): PlayersMember => ({ groupId, insights: form, standing, can, memberships, review }),
+    [groupId, form, standing, can, memberships, review],
+  )
+  return <GroupPlayersOf groupId={groupId} member={member} />
+}
+
+function GroupPlayersOf({
+  groupId,
+  member,
+}: {
+  groupId: GroupId
+  member: PlayersMember | undefined
+}) {
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
-  const viewer = useViewer()
   const group = useGroup(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const { standing, can } = useStanding(groupId, viewer.playerId)
-  /* Computed once here and passed down. */
-  const insights = useGroupInsights(groupId)
-  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
-  const review = useTableReview(groupId, insights)
-  const member = useMemo(
-    (): PlayersMember | undefined =>
-      standing === 'outsider'
-        ? undefined
-        : { groupId, insights, standing, can, memberships, review },
-    [groupId, insights, standing, can, memberships, review],
-  )
   const people = useMemo(
     () =>
       memberships.flatMap((membership) => {
@@ -119,13 +171,7 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
       place={place}
       routing={routing}
       numbers={({ tab, items }) => (
-        <GroupNumbers
-          groupId={groupId}
-          place={place}
-          routing={routing}
-          tab={tab}
-          items={items}
-        />
+        <GroupNumbers groupId={groupId} place={place} routing={routing} tab={tab} items={items} />
       )}
     />
   )

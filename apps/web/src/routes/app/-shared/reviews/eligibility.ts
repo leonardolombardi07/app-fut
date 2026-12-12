@@ -2,6 +2,7 @@ import {
   aboutFacts,
   aboutKey,
   isMinorOn,
+  pairKey,
   type AboutFacts,
   presentBySession,
   reviewRefusal,
@@ -23,6 +24,7 @@ import { useMemo } from 'react'
 import {
   type GroupInsights,
   groupEventsByMatch,
+  useGroupBonds,
   useGroupCompetitions,
   useMatchEvents,
   useMatches,
@@ -167,21 +169,64 @@ export function useRefusalWith(groupId: GroupId, known: AboutHistory): ReviewRef
   }, [groupId, known, memberships, players, today, viewer.playerId])
 }
 
-/** Who the viewer may review from a players table's rows, about what the table is of or at all. */
-export function useTableReview(
+/**
+ * Who the viewer may review from a players table of one pelada or
+ * championship: about it, from the rows its screen holds (`dayAbout`,
+ * `championshipAbout`), or else overall, from the served bonds
+ * (`useOverallReview`), so a game of a day not yet over counts only once the
+ * day is, as a send counts it.
+ */
+export function useLinkedReview(
   groupId: GroupId,
-  insights: GroupInsights,
-  about?: ReviewAbout,
-  history?: AboutHistory,
-): { groupId: GroupId; about?: ReviewAbout; mayReview: (playerId: PlayerId) => boolean } {
-  const refusal = useReviewRefusal(groupId, insights, history)
+  about: ReviewAbout,
+  known: AboutHistory,
+): { groupId: GroupId; about: ReviewAbout; mayReview: (playerId: PlayerId) => boolean } {
+  const refusal = useRefusalWith(groupId, known)
+  const overall = useOverallReview(groupId)
   return useMemo(
     () => ({
       groupId,
-      ...(about === undefined ? {} : { about }),
+      about,
       mayReview: (playerId: PlayerId) =>
-        (about !== undefined && refusal(playerId, about) === null) || refusal(playerId) === null,
+        refusal(playerId, about) === null || overall.mayReview(playerId),
     }),
-    [about, groupId, refusal],
+    [about, groupId, overall, refusal],
   )
+}
+
+/**
+ * Who the viewer may give an overall impression to, from a group's served
+ * bonds: the days two people were both at are counted as a send counts them
+ * (`useGroupBonds`, finished days, tonight's once it is over), so a table
+ * with no link reads no history. A link needs `useLinkedReview`.
+ */
+export function useOverallReview(groupId: GroupId): {
+  groupId: GroupId
+  mayReview: (playerId: PlayerId) => boolean
+} {
+  const viewer = useViewer()
+  const players = usePlayers()
+  const memberships = useMemberships(groupId)
+  const today = useToday()
+  /* Days together only: ties are not part of the rule. */
+  const bonds = useGroupBonds(groupId, false)
+  return useMemo(() => {
+    const standings = new Map<PlayerId, Standing>(
+      memberships.map((row) => [row.playerId, row.role]),
+    )
+    const reviewer = { id: viewer.playerId, standing: standings.get(viewer.playerId) ?? 'outsider' }
+    return {
+      groupId,
+      mayReview: (playerId: PlayerId) =>
+        reviewRefusal({
+          reviewer,
+          player: {
+            id: playerId,
+            standing: standings.get(playerId) ?? 'outsider',
+            minor: isMinorOn(players.get(playerId) ?? { ageBand: 'adult' }, today),
+          },
+          sharedSessions: bonds.get(pairKey(viewer.playerId, playerId))?.sessionsTogether ?? 0,
+        }) === null,
+    }
+  }, [bonds, groupId, memberships, players, today, viewer.playerId])
 }

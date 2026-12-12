@@ -1,4 +1,9 @@
 import {
+  aboutNamesOf,
+  aboutKey,
+  type AboutNames,
+  type Review,
+  type ReviewAbout,
   chargedPeriods,
   calendarDay,
   ledgerEntriesIn,
@@ -50,6 +55,7 @@ import {
   displayName,
   groupTimeZone,
   inviteState,
+  AvailabilityId,
   Instant,
   OpenCallId,
   invitesAsker,
@@ -60,6 +66,7 @@ import {
   findPeople,
   startFromCandidates,
   groupStats,
+  availabilityOpen,
   isMinorOn,
   isPublicResource,
   isPublished,
@@ -360,6 +367,33 @@ function reviewedIn(ctx: Context, groupId: GroupId, playerId: string): Player {
   return player
 }
 
+/** What names each day or game these reviews are about, once each. */
+function reviewAboutNames(
+  ctx: Context,
+  groupId: GroupId,
+  reviews: readonly Pick<Review, 'about'>[],
+): { about: ReviewAbout; names: AboutNames }[] {
+  const sessions = ctx.rows('sessions').filter((row) => row.groupId === groupId)
+  const sessionIds = new Set<string>(sessions.map((row) => row.id))
+  const competitionIds = new Set<string>(
+    ctx.rows('competitions').flatMap((row) => (row.groupId === groupId ? [row.id] : [])),
+  )
+  const matches = ctx
+    .rows('matches')
+    .filter((row) =>
+      row.context.kind === 'session'
+        ? sessionIds.has(row.context.sessionId)
+        : competitionIds.has(row.context.competitionId),
+    )
+  const seen = new Set<string>()
+  return reviews.flatMap(({ about }) => {
+    if (about === undefined || seen.has(aboutKey(about))) return []
+    seen.add(aboutKey(about))
+    const names = aboutNamesOf(about, { sessions, matches })
+    return names === undefined ? [] : [{ about, names }]
+  })
+}
+
 function myGroupIds(ctx: Context): Set<GroupId> {
   signedIn(ctx)
   const visible = new Set(ctx.rows('groups').map((group) => group.id))
@@ -546,6 +580,17 @@ function cursorOf(cursor: string): { openedAt: string; id: string } {
     return refuse('invalid', 'cursor: not one this query gave')
   }
   return { openedAt: openedAt.data, id: id.data }
+}
+
+/** A page of free players' cursor: the last post's `postedAt` and id. Anything else is refused as invalid. */
+function postCursorOf(cursor: string): { postedAt: string; id: string } {
+  const cut = cursor.indexOf('~')
+  const postedAt = Instant.safeParse(cursor.slice(0, cut))
+  const id = AvailabilityId.safeParse(cursor.slice(cut + 1))
+  if (cut <= 0 || !postedAt.success || !id.success) {
+    return refuse('invalid', 'cursor: not one this query gave')
+  }
+  return { postedAt: postedAt.data, id: id.data }
 }
 
 /**
@@ -1113,6 +1158,45 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  comingGames(ctx) {
+    const groups = myGroupIds(ctx)
+    const mine = ctx.mine()
+    /* The side each of the asker's Players is on, in each running championship of their groups. */
+    const sides = new Map<string, { groupId: GroupId; teamIds: Set<string> }>()
+    for (const competition of ctx.rows('competitions')) {
+      if (competition.status !== 'running') continue
+      if (competition.groupId === undefined || !groups.has(competition.groupId)) continue
+      const teamIds = new Set(
+        competition.teams
+          .filter((team) => teamRoster(team).some((playerId) => mine.has(playerId)))
+          .map((team) => team.id),
+      )
+      if (teamIds.size > 0) sides.set(competition.id, { groupId: competition.groupId, teamIds })
+    }
+    const games = ctx.rows('matches').flatMap((match) => {
+      if (match.context.kind !== 'competition') return []
+      const side = sides.get(match.context.competitionId)
+      if (side === undefined) return []
+      if (match.status !== 'scheduled' || match.scheduledAt === undefined) return []
+      if (!side.teamIds.has(match.homeTeamId) && !side.teamIds.has(match.awayTeamId)) return []
+      return [
+        {
+          matchId: match.id,
+          competitionId: match.context.competitionId,
+          groupId: side.groupId,
+          scheduledAt: match.scheduledAt,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        },
+      ]
+    })
+    return {
+      games: games.sort(
+        (a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.matchId.localeCompare(b.matchId),
+      ),
+    }
+  },
+
   myGroups(ctx) {
     signedIn(ctx)
     const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
@@ -1246,10 +1330,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   playerReviews(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     const player = reviewedIn(ctx, group.id, input.playerId)
+    const reviews = ctx
+      .rows('reviews')
+      .filter((row) => row.groupId === group.id && row.playerId === player.id)
     const view = playerReviewsOf({
-      reviews: ctx
-        .rows('reviews')
-        .filter((row) => row.groupId === group.id && row.playerId === player.id),
+      reviews,
       viewer: { standing, isSelf: (id) => names(ctx, id) },
       player,
       at: ctx.now,
@@ -1274,6 +1359,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       attributesHeld: view.attributesHeld,
       trend: view.trend,
       mine: view.mine,
+      abouts: reviewAboutNames(ctx, group.id, view.access === 'everything' ? reviews : view.mine),
     }
   },
 
@@ -1325,7 +1411,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       groupId: group.id,
       playerId: player.id,
       ...(options.refusal === null ? {} : { refusal: options.refusal }),
-      options: options.options.map((about) => (about === undefined ? {} : { about })),
+      options: options.options.map((about) => {
+        if (about === undefined) return {}
+        const names = aboutNamesOf(about, { sessions, matches })
+        return names === undefined ? { about } : { about, names }
+      }),
     }
   },
 
@@ -1812,6 +1902,69 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { competitions: answered }
+  },
+
+  freePlayers(ctx, input) {
+    signedIn(ctx)
+    if (input.playerIds !== undefined && input.cursor !== undefined) {
+      refuse('invalid', 'playerIds: asked alone, without a cursor')
+    }
+    const after = input.cursor === undefined ? undefined : postCursorOf(input.cursor)
+    const reader = ctx.reader()
+    /* Only whoever runs a group's calls has someone to invite: the rest get an empty page. */
+    if (!reader.calls) return { posts: [], nextCursor: null }
+    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
+    const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
+    const all = ctx.rows('availabilities')
+    /* Posts are withdrawn, never deleted, and keep their `postedAt`: a cursor naming none was not given here. */
+    if (
+      after !== undefined &&
+      !all.some((row) => row.id === after.id && row.postedAt === after.postedAt)
+    ) {
+      refuse('invalid', 'cursor: not one this query gave')
+    }
+    const open = all
+      .flatMap((post) => {
+        if (!availabilityOpen(post, ctx.now)) return []
+        /* The asker's own post is theirs in `me`, not someone to invite. */
+        if (names(ctx, post.playerId)) return []
+        if (wanted !== undefined && !wanted.has(post.playerId)) return []
+        const player = players.get(post.playerId)
+        /* Never a minor, who never plays across groups. */
+        if (player === undefined || isMinorOn(player, ctx.now)) return []
+        return [{ post, player }]
+      })
+      /* Newest first; the id settles posts made at the same instant, so the cursor is stable. */
+      .sort((a, b) =>
+        a.post.postedAt === b.post.postedAt
+          ? b.post.id.localeCompare(a.post.id)
+          : b.post.postedAt.localeCompare(a.post.postedAt),
+      )
+    const from =
+      after === undefined
+        ? open
+        : open.filter(
+            ({ post }) =>
+              post.postedAt < after.postedAt ||
+              (post.postedAt === after.postedAt && post.id.localeCompare(after.id) < 0),
+          )
+    const page = wanted === undefined ? from.slice(0, input.limit) : from
+    const last = page.at(-1)
+    const more = wanted === undefined && from.length > page.length
+    return {
+      /* Field by field: names and photo recognise them; contact, birth date and the rest stay home. */
+      posts: page.map(({ post, player }) => ({
+        post,
+        player: {
+          playerId: player.id,
+          firstName: player.firstName,
+          ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+          ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+          ...(player.photo === undefined ? {} : { photo: player.photo }),
+        },
+      })),
+      nextCursor: more && last !== undefined ? `${last.post.postedAt}~${last.post.id}` : null,
+    }
   },
 
   discoverFeed(ctx, input) {

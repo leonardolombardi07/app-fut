@@ -11,7 +11,8 @@ import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  useGroupInsights,
+  useAskGroupFormAndBonds,
+  useGroupForm,
   useGroups,
   useMemberships,
   usePlayers,
@@ -31,7 +32,7 @@ import {
   type PlayersRouting,
 } from '../../../-shared/players/scope'
 import { ScopedPlayersSearch, type PlayersAddress } from '../../../-shared/players/search'
-import { useAboutHistory, useTableReview } from '../../../-shared/reviews/eligibility'
+import { championshipAbout, useLinkedReview } from '../../../-shared/reviews/eligibility'
 import { useCompetitionStats } from '../../../-shared/stats/use-subject-stats'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { Discipline } from './-index/discipline'
@@ -100,9 +101,12 @@ function Member({
   manages: boolean
   groupId: GroupId
 }) {
+  /* Both asked at once: the form, then the bonds the review gate reads, wait for one round trip. */
+  useAskGroupFormAndBonds(groupId)
   const viewer = useViewer()
   const { standing, can } = useStanding(groupId, viewer.playerId)
-  const insights = useGroupInsights(groupId)
+  /* The players' numbers: the group's served form, read once here and passed down. */
+  const insights = useGroupForm(groupId)
   const memberships = useMemberships(groupId)
   const competitionId = championship.competition.id
   /* Reviews from here are about this championship, unless the reviewer says otherwise. */
@@ -110,8 +114,8 @@ function Member({
     () => ({ kind: 'competition', competitionId }),
     [competitionId],
   )
-  const history = useAboutHistory(groupId, insights)
-  const review = useTableReview(groupId, insights, about, history)
+  const known = useMemo(() => championshipAbout(championship), [championship])
+  const review = useLinkedReview(groupId, about, known)
   const member = useMemo(
     (): PlayersMember | undefined =>
       standing === 'outsider'

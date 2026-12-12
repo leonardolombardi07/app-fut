@@ -254,7 +254,7 @@ Named queries (`packages/domain/src/queries.ts`, and stage B's):
 | `networkCards` | By Person, counted over the Person's linked Players; vouches listed with who made them (their minimal card) and their group |
 | `careerOutside` and stage B's `career` | One query, `career`, by Person: every linked Player in any standing |
 | `invite` | Who is going: minimal cards for linked Players, the recorded name for the others |
-| `keeperJob`, `myCalls`, `discoverFeed` | By Person |
+| `keeperJob`, `myCalls`, `discoverFeed`, `freePlayers` | By Person |
 | `myGroups` | The reader's member Players |
 | `groupSessions`, `sessionDay`, `match`, `championship`, `groupMoney`, `groupTies`, `sessionAt`, `callSessions`, `venueAgenda`, `callCompetitions` | Unchanged: they name Players, shown by their shown name; the public ones (`championship`, `sessionAt`) never show a Person's profile |
 

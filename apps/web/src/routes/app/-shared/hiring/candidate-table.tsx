@@ -21,8 +21,14 @@ import { ApplicantActions } from './applicant-actions'
 import { ContactLinks } from './contact-links'
 import { PlayerAvatar } from '../player-avatar'
 
+/** What a row and the table show of a person: their names and face, nothing of their groups. */
+export type CandidateFace = Pick<
+  Player,
+  'id' | 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'adultFrom' | 'photo'
+>
+
 export type Candidate = {
-  player: Player
+  player: CandidateFace
   card: NetworkFacts
   post?: PlayerAvailability | undefined
 }
