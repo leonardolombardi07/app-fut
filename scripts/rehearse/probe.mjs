@@ -7,7 +7,9 @@
  * - Every account an earlier probe of this run signed in (their sessions are
  *   kept in <sessions file>) reads itself. The first probe of a run signs in
  *   the fixture's organizer, an account from before the chain, who also
- *   writes. Someone who only signed up has no Person yet (no profile), so
+ *   writes: their contact, and a guest of their group (`updatePlayer`), so
+ *   the build after a release that changed a Player's shape reads one it
+ *   wrote, through the list of players. Someone who only signed up has no Person yet (no profile), so
  *   may read but not act: that is the app, not a failure.
  * - Someone new signs up by emailed link, and is kept for the next probes.
  *
@@ -93,7 +95,7 @@ async function signIn(email) {
   return verified.cookies.map((cookie) => cookie.split(';')[0]).join('; ')
 }
 
-/** An account already signed in reads itself; one with a profile also makes one write. */
+/** An account already signed in reads itself; one with a profile also writes. */
 async function uses(who, { cookie, acts }) {
   say(`${who} reads their account`, await call('/api/account/state', undefined, cookie, 'GET'))
   if (!acts) return
@@ -108,6 +110,36 @@ async function uses(who, { cookie, acts }) {
       cookie,
     ),
   )
+  const listed = await call('/api/v1/players', undefined, cookie, 'GET')
+  if (!say(`${who} reads the players`, listed)) return
+  const { rows: players } = JSON.parse(await fullList(cookie))
+  const guest = players.find(
+    (player) => player.groupId !== undefined && player.personId === undefined,
+  )
+  if (guest === undefined) {
+    say(`${who} finds a guest`, { status: 0, text: 'no guest in their groups' })
+    return
+  }
+  say(
+    `${who} rewrites a guest (updatePlayer)`,
+    await call(
+      '/api/v1/commands/updatePlayer',
+      {
+        commandId: `probe-${label}-${who.replaceAll(' ', '-')}-player`,
+        input: { playerId: guest.id, nickname: `probe ${label}` },
+      },
+      cookie,
+    ),
+  )
+  say(`${who} reads the players again`, await call('/api/v1/players', undefined, cookie, 'GET'))
+}
+
+/* `call` keeps a short excerpt for the log; the list itself is read whole. */
+async function fullList(cookie) {
+  const answer = await fetch(`${apiUrl}/api/v1/players`, {
+    headers: { ...headers, cookie },
+  })
+  return await answer.text()
 }
 
 const sessions = existsSync(sessionsFile)

@@ -94,7 +94,7 @@ const queries = {
   accountsNew: `SELECT count(*)::int AS accounts, count(person_id)::int AS with_person FROM auth_user`,
   p3dAfter: `SELECT
       (SELECT count(*)::int FROM information_schema.columns WHERE table_name = 'auth_user' AND column_name = 'player_id') AS player_id_column,
-      (SELECT count(*)::int FROM auth_user u WHERE NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone)) AS account_without_person,
+      (SELECT count(*)::int FROM auth_user u WHERE u.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone)) AS account_dangling,
       (SELECT count(*)::int FROM players WHERE NOT gone AND body ? 'account') AS players_still_with_account`,
   /* Production's counts as docs/release-plan.md records them ("Where things stand"); read on
      production with this same text, in Neon's SQL editor, to refresh production.json. */

@@ -673,13 +673,20 @@ SELECT count(*)::int AS loose_players,
 - **Row upgrade:** none new. The fold's entries refuse a Player without its group or standing (proved on the seed: nothing changes; with one such Player added, each refuses).
 - **Read-only checks before** (all expected 0):
   ```sql
+  -- An account naming a Person that is missing or gone: it could no longer act. (An account
+  -- with no Person yet, someone who signed up and made no profile, is not a fault.)
+  SELECT count(*) FROM auth_user u
+   WHERE u.person_id IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM people p WHERE p.key = u.person_id AND NOT p.gone);
+  -- An account still linked only by the column this release drops: past it, the link is lost.
+  SELECT count(*) FROM auth_user WHERE player_id IS NOT NULL AND person_id IS NULL;
   -- A Player of the shape before P3b: the release would refuse to start.
   SELECT count(*) FROM players WHERE NOT gone AND (body->>'groupId' IS NULL OR body->'standing' IS NULL);
   -- A membership row or an archived one still live: nothing reads them since release 18.
   SELECT (SELECT count(*) FROM memberships WHERE NOT gone) + (SELECT count(*) FROM removed_memberships WHERE NOT gone);
   ```
-- **Verify after:** the baseline; sign up, sign in and out, a claim link made and used, the export; `scripts/rehearse/report.mjs` `p3dAfter` reads `player_id_column` 0. A Player keeps an `account` key until it is written again (`players_still_with_account` only falls). `account_without_person` is not a fault: someone who signed up and has made no profile yet has no Person, may read, and acts once they make one (the rehearsal's newcomers are such accounts, as on every release since 18).
-- **Roll back:** to release 19, which reads none of what went: it never names `player_id`, reads no Player's `account` and treats it as optional. **Rehearsed** (release 21 below): P3c's build on the database this release migrated, `player_id` gone, said `ahead` and writable. On it the organizer, an account from before the chain, read their account and wrote. Every account signed up on releases 18 to 20 read itself, and someone new signed up, which inserts an `auth_user` row with no `player_id`. Past release 19, restore.
+- **Verify after:** the baseline; sign up, sign in and out, a claim link made and used, the export; `scripts/rehearse/report.mjs` `p3dAfter` reads `player_id_column` 0 and `account_dangling` 0. A Player keeps an `account` key until it is written again (`players_still_with_account` only falls). An account with no Person is not a fault: someone who signed up and made no profile yet may read, and acts once they make one.
+- **Roll back:** to release 19, which reads none of what went: it never names `player_id`, reads no Player's `account` and treats it as optional. **Rehearsed** (release 21 below): P3c's build on the database this release migrated, `player_id` gone, said `ahead` and writable. On it the organizer, an account from before the chain, read their account and wrote. They read the players' list, which included a guest Player that release 20 had rewritten without `account` (`players_still_with_account` 83 to 82), and rewrote that guest. Every account signed up on releases 18 to 20 read itself, and someone new signed up, which inserts an `auth_user` row with no `player_id`. `account_dangling` stayed 0 throughout. Past release 19, restore.
 - **Wait:** 7 days and the observation interval. Release 21 goes only when nobody would roll back to 19.
 
 ### Release 21: P3e, the membership tables go (built on a branch)

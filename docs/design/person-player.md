@@ -332,7 +332,7 @@ Going back:
 - **The web app from P2 to P1**: P1's web app reads the old shape, which P2's API still answers.
 - **A P1 tab open across the release**: right for every account that existed at the upgrade, since their Person and their Player keep today's id. Someone who signs up or accepts a link after the upgrade, in a tab opened before it, is shown as before (no profile, or not yet linked) until that tab is reloaded; the API judges every command by the new rules, so nothing is written wrong.
 - **Restore** (rule 5) stays the way back from a wrong row upgrade: Neon's branch taken before the production run.
-- **From P3c to P3b, P3d to P3c, P3e to P3d** (rehearsed on PGlite, `docs/release-plan.md`, releases 19 to 21): each build runs on the database its successor left, healthy and writable, and an account signs in, writes and signs up on it. None names what its successor dropped: P3c no longer declares `auth_user.player_id`, and P3d no longer declares the membership tables. Past one release back, restore.
+- **From P3c to P3b, P3d to P3c, P3e to P3d** (rehearsed on PGlite, `docs/release-plan.md`, releases 19 to 21): each build runs on the database its successor left, healthy and writable: an account from before the chain reads itself and writes (its contact, and a group's guest Player, read back through the players' list), the accounts signed up earlier read themselves, and someone new signs up. None names what its successor dropped: P3c no longer declares `auth_user.player_id`, and P3d no longer declares the membership tables. Past one release back, restore.
 
 Notes:
 
@@ -459,7 +459,7 @@ Choices made while the owner was away, for the owner to confirm.
 ## 10f. Added on 2026-12-12, while building P3e (C24.16)
 
 - **P3e is one migration** (`20261212110545_membership_tables`): it drops `memberships` and `removed_memberships` and their declarations, nothing else. Its rows in `store_rows` (the mirror the typed store keeps until its own N+1 release, `docs/backend.md`) stay: nothing reads them, and the move and the digest leave them out since P3d.
-- **The rehearsal signs in at every step from 18** (`scripts/rehearse/probe.mjs`): on each release and on its rollback, an account signs in, reads itself and writes, and someone new signs up. `health` alone would not see a build that still names a dropped column, since only the account flows read `auth_user`.
+- **The rehearsal signs in at every step from 18** (`scripts/rehearse/probe.mjs`): on each release and on its rollback, the accounts signed in earlier read themselves, the organizer writes (their contact and a guest Player, read back through the players' list), and someone new signs up. The Player write is what makes a rollback read a row the newer build wrote, so it proves a row shape as well as a dropped column. `health` alone would not see a build that still names a dropped column, since only the account flows read `auth_user`.
 
 ## 11. What changes elsewhere
 
