@@ -656,6 +656,12 @@ keeps the old build from writing what the hops would strand.
 - **The store's shape goes up to 11.** The old build, which reads up to 4, then answers 503
   `outdated` to every store write before writing anything.
 
+It changes nothing and refuses while someone without an account is tied to more than one live
+group (a membership, a removed membership or a day as a visitor). Hop 1's fold refuses that
+person only after hop 1 has migrated, which would leave the store closed with a restore as the
+only way back. The count runs under the same lock as the closing, so nothing lands in between.
+Clear it first: the organizer removes the extra tie, or the person makes an account.
+
 **`reopen`** is the way back, and only before hop 1's first migration. It refuses once a later
 migration is recorded. After that there is only forward: run the failed hop again. If that
 cannot work, restore the `pre-release/` Neon branch; the "Restoring" section below says how.
