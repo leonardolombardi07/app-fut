@@ -18,7 +18,7 @@ The work that is ready to be built is in [backlog.csv](backlog.csv), one row per
 
 ### Safety net
 
-- [ ] **The owner's one-sitting setup before release day**: [owner-setup.md](owner-setup.md) lists every cloud setting only the owner can make, with the release that needs it. Left on 2026-12-12: the AWS billing check and AppSync cleanup, Neon's retention, the Neon dress-rehearsal branch (its tooling is not built). Then `SUBJECTS_PRUNE` after release 15, and the Google client's publication.
+- [ ] **The owner's one-sitting setup before release day**: [owner-setup.md](owner-setup.md) lists every cloud setting only the owner can make, with the release that needs it. Left on 2026-12-12: the AWS billing check and AppSync cleanup, Neon's retention, the Neon dress-rehearsal branch (the tool is built, `rehearse.ps1 -Copy`, never run on Neon). Then `SUBJECTS_PRUNE` after release 15, and the Google client's publication.
 
 - **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
 - [ ] **A bucket for the nightly export** (C23.5; the bucket exists since 2026-12-10, the owner sets two variables and two secrets in GitHub, backlog.csv): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
@@ -102,6 +102,10 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 - **Invites**: a clashing code is redrawn (C24.4); the page shows who is going (C24.3); `joinByInvite` stays in the invite's group (C24.9).
 - **Money**: a player says they paid and the organizer confirms (C24.8); identity and automatic Pix wait for real providers.
 - **Hidden areas**: the API refuses bookings while the agenda is hidden (C24.11). **Uploads** pace themselves under the limit (C24.10). **Sentry** gets the internal account id only (C24.12). An outside keeper's tabs are the organizer's to open (C24.5).
+
+### Decided by the owner on 2026-12-11
+
+- **One stored overall** (C25.3, 2.3): one number per player, the same at every position; its slider moves no group, and groups or details move it only in "Geral acompanha" (architecture.md, "One scale"). Two releases, as every row field: the first learns `Attributes.overall` (`rowShape.reads` 9), the next writes it (`writes` 9) and runs the row upgrade `20261211_stored_overall`, which stores each player's computed overall at their position. Until that second release the editor works as before the decision.
 - Set by the owner: the export's GitHub variables and secrets (C23.5) and the two Sentry DSNs in Vercel (C23.8); both wait on the release.
 
 ### For the owner to confirm
