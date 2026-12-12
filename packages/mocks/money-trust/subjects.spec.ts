@@ -2328,3 +2328,81 @@ describe('a day poll closes by itself (C25.15)', () => {
     )
   })
 })
+
+describe('who may start a Player from whose (Person and Player, decision 6)', () => {
+  const other = ids.otherGroup
+  /** The member, an organizer of the other group, made an organizer here too: someone who runs both. */
+  function bothRun(): Harness {
+    const world = harness({ subjects: true, folded: true })
+    world.ok(
+      'updateMember',
+      { membershipId: `m-${people.member}-${ids.group}`, role: 'admin' },
+      'admin',
+    )
+    return world
+  }
+
+  async function ask(world: Harness, as: Person, groupId: string, text: string) {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const now = world.now()
+    const input = { groupId, text }
+    const answer = await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+      'startFromCandidates',
+      input,
+      null,
+      now,
+    )
+    /* By subject, as the API answers it, is what the whole store answers. */
+    expect({ status: answer.status, body: answer.body }, as).toEqual(
+      world.query('startFromCandidates', input, as),
+    )
+    return answer
+  }
+
+  function found(answer: TaggedQueryResponse): [string, string][] {
+    const body: unknown = answer.body
+    if (typeof body !== 'object' || body === null || !('result' in body)) return []
+    const result: unknown = body.result
+    if (typeof result !== 'object' || result === null || !('players' in result)) return []
+    return (result.players as { playerId: string; groupId: string }[]).map((row) => [
+      row.playerId,
+      row.groupId,
+    ])
+  }
+
+  it("lists the Players of the asker's other groups they organize, never this group's own", async () => {
+    const world = bothRun()
+    /* Quinta's organizer, who also runs Domingo, finds Domingo's Iara. */
+    expect(found(await ask(world, 'member', ids.group, 'iara'))).toEqual([
+      [people.otherAdmin, other],
+    ])
+    /* "Bruno" is two Players: only Domingo's is offered to Quinta, and only Quinta's to Domingo. */
+    const bruno = found(await ask(world, 'member', ids.group, 'bruno'))
+    expect(bruno.every(([, group]) => group === other)).toBe(true)
+    expect(bruno.length).toBe(1)
+    expect(found(await ask(world, 'member', other, 'edu'))).toEqual([[people.dropIn, ids.group]])
+  })
+
+  it('offers nothing of a group the asker only plays in', async () => {
+    const world = harness({ subjects: true, folded: true })
+    /* An organizer of Domingo who is a member of Quinta: Quinta's Players are not theirs to copy. */
+    expect(found(await ask(world, 'member', other, 'edu'))).toEqual([])
+    /* Quinta's organizer, in no other group, has no one to start from. */
+    expect(found(await ask(world, 'admin', ids.group, 'iara'))).toEqual([])
+  })
+
+  it('is refused to whoever does not organize the group the Player joins', async () => {
+    const world = bothRun()
+    for (const as of ['dropIn', 'guest'] as const) {
+      expect((await ask(world, as, ids.group, 'iara')).body).toMatchObject({
+        error: { code: 'forbidden' },
+      })
+    }
+    expect((await ask(world, 'outsider', ids.group, 'iara')).body).toMatchObject({
+      error: { code: 'notFound' },
+    })
+  })
+})
