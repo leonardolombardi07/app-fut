@@ -1,4 +1,5 @@
 import {
+  groupTimeZone,
   Moved,
   heardBy,
   readerChannels,
@@ -643,9 +644,6 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
   })
 }
 
-/** Groups keep their books in Brazil's time until a group has a time zone of its own. */
-const ledgerTimeZone = 'America/Sao_Paulo'
-
 /**
  * Who came and had a place: the waiting list pays nothing, as the screens that
  * ask for the money count only the confirmed.
@@ -706,7 +704,13 @@ function recordCourt(
     category: 'court',
     amount: session.courtCost,
     paidBy: 'pot',
-    date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
+    /* The court is paid on the day the pelada was, on the group's own clock. */
+    date: LocalDate.parse(
+      calendarDay(
+        Date.parse(session.startsAt),
+        groupTimeZone(ctx.db.get('groups', session.groupId)),
+      ),
+    ),
     /* Equal parts as long as nobody's part went to the pot. */
     method: split.pot > 0 ? 'amounts' : 'equal',
     shares: split.shares,
@@ -5042,7 +5046,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...defaultSettings,
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
-      timeZone: input.timeZone ?? defaultSettings.timeZone,
+      /* A group's championship keeps the group's clock unless it says otherwise. */
+      timeZone:
+        input.timeZone ??
+        (input.groupId === undefined
+          ? defaultSettings.timeZone
+          : groupTimeZone(ctx.db.get('groups', input.groupId))),
       discipline: input.discipline ?? defaultSettings.discipline,
       players: [...new Set(input.players ?? [])],
     })

@@ -109,6 +109,7 @@ describe('rule 1: a group data is read only by its members', () => {
       monthlyFee: 12000,
       dropInFee: 2500,
       entryPolicy: { kind: 'noDebt' },
+      timeZone: 'America/Manaus',
       createdAt: today,
     })
     /* Edu reads it only where a row of his names it (an invitation, say). */
@@ -123,6 +124,8 @@ describe('rule 1: a group data is read only by its members', () => {
     /* Its usual days are its members' (the owner, 2026-12-11): the face goes without. */
     expect(face.slots).toBeUndefined()
     expect('slots' in face).toBe(false)
+    /* Its times are on its own clock, so the face keeps the zone. */
+    expect(face.timeZone).toBe('America/Manaus')
     expect(groupAsRead(as.bruno, group)).toEqual(group)
   })
 })

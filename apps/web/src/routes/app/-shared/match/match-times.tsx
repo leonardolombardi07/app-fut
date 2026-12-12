@@ -6,7 +6,7 @@ import { lazySheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat, type Format } from '@/lib/format'
-import { localDay } from '@/lib/local-time'
+import { useClockZone, wallClockIn } from '@/lib/local-time'
 import { dot } from '@/lib/punctuation'
 
 const editor = lazySheet(() =>
@@ -14,8 +14,8 @@ const editor = lazySheet(() =>
 )
 
 /** The time on the match's own day, else the date too. */
-function at(format: Format, instant: Instant, day: string): string {
-  return localDay(new Date(instant)) === day
+function at(format: Format, instant: Instant, day: string, timeZone: string): string {
+  return wallClockIn(instant, timeZone).day === day
     ? format.time(instant)
     : `${format.date(instant)} ${format.time(instant)}`
 }
@@ -24,21 +24,22 @@ function at(format: Format, instant: Instant, day: string): string {
 function useTimesLine(match: Match, day: Instant | undefined): string | undefined {
   const intl = useIntl()
   const format = useFormat()
+  const timeZone = useClockZone()
   const reference = match.scheduledAt ?? match.startedAt ?? day
-  const base = reference === undefined ? '' : localDay(new Date(reference))
+  const base = reference === undefined ? '' : wallClockIn(reference, timeZone).day
   const parts: string[] = []
   if (match.scheduledAt !== undefined) {
     parts.push(
       match.scheduledEndAt === undefined
         ? intl.formatMessage(
             { id: 'match.times.line.plannedAt' },
-            { start: at(format, match.scheduledAt, base) },
+            { start: at(format, match.scheduledAt, base, timeZone) },
           )
         : intl.formatMessage(
             { id: 'match.times.line.planned' },
             {
-              start: at(format, match.scheduledAt, base),
-              end: at(format, match.scheduledEndAt, base),
+              start: at(format, match.scheduledAt, base, timeZone),
+              end: at(format, match.scheduledEndAt, base, timeZone),
             },
           ),
     )
@@ -49,8 +50,8 @@ function useTimesLine(match: Match, day: Instant | undefined): string | undefine
       intl.formatMessage(
         { id: 'match.times.line.played' },
         {
-          start: at(format, match.startedAt, base),
-          end: at(format, match.endedAt, base),
+          start: at(format, match.startedAt, base, timeZone),
+          end: at(format, match.endedAt, base, timeZone),
           duration: format.duration(ran),
         },
       ),

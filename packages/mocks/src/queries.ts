@@ -48,6 +48,7 @@ import {
   competitionTeamOrdinal,
   currentTallies,
   displayName,
+  groupTimeZone,
   inviteState,
   Instant,
   OpenCallId,
@@ -983,7 +984,14 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   groupStats(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const { detail, from, to, zone, weekdays, sessionIds, competitionIds } = input
-    const period = { from, to, zone, weekdays, sessionIds, competitionIds }
+    const period = {
+      from,
+      to,
+      zone: zone ?? groupTimeZone(group),
+      weekdays,
+      sessionIds,
+      competitionIds,
+    }
     const view = groupStatsView(
       group.id,
       {
@@ -1183,8 +1191,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     )
     const me = playerIn(ctx.db, group.id, actor)
     const seen = ledgerSeenBy(me, access)
+    /* The asker's zone, else the group's own (C25.14). */
+    const zone = input.zone ?? groupTimeZone(group)
     function dayOf(instant: string): string {
-      return calendarDay(Date.parse(instant), input.zone)
+      return calendarDay(Date.parse(instant), zone)
     }
     return {
       groupId: group.id,
@@ -1208,7 +1218,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       places: moneyPlaces(entries, seen, everything),
       ...(input.view === undefined
         ? {}
-        : { inView: moneyInView(entries, input.view, input.zone, me, access) }),
+        : {
+            inView: moneyInView(entries, input.view, zone, me, access),
+          }),
       myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
         ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }

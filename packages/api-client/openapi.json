@@ -2600,6 +2600,11 @@
                               "day"
                             ]
                           },
+                          "timeZone": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 60
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -84773,7 +84778,7 @@
         "tags": [
           "queries"
         ],
-        "description": "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone; peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
+        "description": "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone (the group's when unsaid); peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -84807,7 +84812,6 @@
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       "zone": {
-                        "default": "America/Sao_Paulo",
                         "type": "string",
                         "minLength": 3,
                         "maxLength": 60
@@ -93899,7 +93903,6 @@
                         }
                       },
                       "zone": {
-                        "default": "America/Sao_Paulo",
                         "type": "string",
                         "minLength": 3,
                         "maxLength": 60

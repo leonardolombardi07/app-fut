@@ -9,14 +9,14 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import { useGroupStats, useNow, useSessions } from '@/lib/data'
-import { localDay } from '@/lib/local-time'
+import { useClockZone, wallClockIn } from '@/lib/local-time'
 import { daysOf, type Period } from './period'
 import { weekdays, type Choice, type Sources, type Weekday } from './scope'
 
 /*
  * A group's statistics as the server counts them from its finished days
- * (`groupStats`). The period is this device's: its days in its own zone, so
- * "this year" ends at this device's midnight, as the screens always counted it.
+ * (`groupStats`). The period is on the group's clock (`useClockZone`), so
+ * "this year" ends at the group's midnight, wherever the device is.
  */
 
 export type StatsView = {
@@ -43,11 +43,6 @@ export type SourceOptions = {
   weekdays: readonly Weekday[]
 }
 
-/** The device's zone: the calendar every period here is read in. */
-function deviceZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone
-}
-
 function idsOf<Id extends string>(choice: Choice<Id>): Id[] | undefined {
   switch (choice.kind) {
     case 'all':
@@ -70,13 +65,14 @@ function askOf(
   detail: 'full' | 'players',
   playerId: PlayerId | undefined,
   today: Date,
+  zone: string,
 ): QueryInput<'groupStats'> {
   const sessionIds = idsOf(sources.sessions)
   const competitionIds = idsOf(sources.competitions)
   return {
     groupId,
     detail,
-    zone: deviceZone(),
+    zone,
     ...daysOf(period, today),
     ...(sessionIds === undefined ? {} : { sessionIds }),
     ...(competitionIds === undefined ? {} : { competitionIds }),
@@ -114,10 +110,11 @@ export function useStats(
   playerId?: PlayerId,
 ): StatsView {
   /* The day, not the instant: the question stays the same all day. */
-  const today = localDay(new Date(useNow()))
+  const zone = useClockZone()
+  const today = wallClockIn(useNow(), zone).day
   const ask = useMemo(
-    () => askOf(groupId, period, sources, detail, playerId, new Date(`${today}T12:00:00`)),
-    [groupId, period, sources, detail, playerId, today],
+    () => askOf(groupId, period, sources, detail, playerId, new Date(`${today}T12:00:00`), zone),
+    [groupId, period, sources, detail, playerId, today, zone],
   )
   const served = useGroupStats(ask)
   const sessions = useSessions(groupId)

@@ -24,6 +24,7 @@ import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
 import { useAttributeChanges, useMemberships, useNow, usePlayers } from '@/lib/data'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { useFormat } from '@/lib/format'
 import { needlesOf, normalize } from '@/lib/search'
 import { ExpandingSearch } from '../../../../../-shared/data-table/expanding-search'
@@ -87,13 +88,14 @@ function movesOf(
   key: AttributeKey,
   period: Period,
   today: Date,
+  timeZone: string,
 ): { moves: Move[]; still: number } {
   const byPlayer = changesByPlayer(changes)
   const moves: Move[] = []
   let still = 0
   for (const player of members) {
     const inPeriod = historyOf(byPlayer.get(player.id) ?? []).snapshots.filter((snapshot) =>
-      within(period, snapshot.at, today),
+      within(period, snapshot.at, today, timeZone),
     )
     const first = inPeriod[0]
     const last = inPeriod.at(-1)
@@ -134,7 +136,8 @@ export function Moves({
   const memberships = useMemberships(groupId)
   const changes = useAttributeChanges(groupId)
   const [query, setQuery] = useState('')
-  const today = useMemo(() => new Date(at), [at])
+  const timeZone = useClockZone()
+  const today = useMemo(() => calendarDateIn(at, timeZone), [at, timeZone])
   const key = keyOf(search.atributo)
   const side: MovesSide = search.lado ?? 'subiram'
   const period = useMemo(() => periodOf(search.periodo, today), [search.periodo, today])
@@ -155,8 +158,8 @@ export function Moves({
     [memberships, players],
   )
   const { moves, still } = useMemo(
-    () => movesOf(changes, members, key, period, today),
-    [changes, members, key, period, today],
+    () => movesOf(changes, members, key, period, today, timeZone),
+    [changes, members, key, period, today, timeZone],
   )
   /* Places come from everyone, so a search narrows the list without renumbering it. */
   const { rises, falls } = useMemo(() => {

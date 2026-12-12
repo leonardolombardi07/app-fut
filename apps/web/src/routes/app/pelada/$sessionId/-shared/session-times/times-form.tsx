@@ -2,7 +2,7 @@ import { sessionTimingOf, type Session, type SessionTiming } from '@repo/domain'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TextField } from '@/components/ui/field'
-import { fromLocal, localDay, localTime } from '@/lib/local-time'
+import { fromWallClock, wallClockIn } from '@/lib/local-time'
 import { DurationField } from '../../../../-shared/duration-field'
 
 /**
@@ -10,14 +10,21 @@ import { DurationField } from '../../../../-shared/duration-field'
  * 18, "When a day is played"): one pair, the organizers' word, set before or
  * after it is played.
  */
-export type TimesDraft = { day: string; time: string; durationMinutes: number | null }
+export type TimesDraft = {
+  day: string
+  time: string
+  durationMinutes: number | null
+  /** The group's clock the day and time are on (`groupTimeZone`). */
+  timeZone: string
+}
 
-export function timesDraftOf(session: Session): TimesDraft {
-  const date = new Date(session.startsAt)
+export function timesDraftOf(session: Session, timeZone: string): TimesDraft {
+  const shown = wallClockIn(session.startsAt, timeZone)
   return {
-    day: localDay(date),
-    time: localTime(date),
+    day: shown.day,
+    time: shown.time,
     durationMinutes: session.durationMinutes ?? null,
+    timeZone,
   }
 }
 
@@ -28,9 +35,9 @@ export function timesDraftOf(session: Session): TimesDraft {
  * offset, which would read as a move.
  */
 export function readTimes(value: TimesDraft, session: Session): SessionTiming | undefined {
-  const startsAt = fromLocal(value.day, value.time)
+  const startsAt = fromWallClock(value.day, value.time, value.timeZone)
   if (startsAt === undefined) return undefined
-  const shown = timesDraftOf(session)
+  const shown = timesDraftOf(session, value.timeZone)
   const unchanged = value.day === shown.day && value.time === shown.time
   return {
     startsAt: unchanged ? session.startsAt : startsAt,
@@ -64,7 +71,7 @@ export function TimesForm({
 }) {
   const intl = useIntl()
   const [left, setLeft] = useState(false)
-  const startsAt = fromLocal(value.day, value.time)
+  const startsAt = fromWallClock(value.day, value.time, value.timeZone)
 
   return (
     <div

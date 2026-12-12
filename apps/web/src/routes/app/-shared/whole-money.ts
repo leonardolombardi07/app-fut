@@ -9,7 +9,7 @@ import { useGroupMoney, useNow } from '@/lib/data'
  * loads none of them.
  */
 
-/** The reader's time zone, which the caixa's days are read in. */
+/** The page's clock, which the caixa's days are read in: the group's zone on its pages (`PageClock`). */
 export function useMoneyZone(): string {
   return useIntl().timeZone ?? 'America/Sao_Paulo'
 }

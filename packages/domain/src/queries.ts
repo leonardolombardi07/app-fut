@@ -637,10 +637,11 @@ export const queries = {
       subjectKey('history', input.groupId),
       cupsHead(input.groupId),
     ],
-    revision: 1,
+    /* 2: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 2,
     days: true,
     description:
-      "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone; peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
+      "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone (the group's when unsaid); peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
     input: StatsPeriod.extend({
       groupId: GroupId,
       detail: z.enum(['full', 'players']).default('full'),
@@ -860,15 +861,16 @@ export const queries = {
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 3,
+    /* 4: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 4,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({
       groupId: GroupId,
       /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
       view: LedgerView.optional(),
-      /** The time zone a view's days and a recorded entry's day are read in. */
-      zone: QueryZone.default('America/Sao_Paulo'),
+      /** The time zone a view's days and a recorded entry's day are read in. Absent: the group's own (`groupTimeZone`). */
+      zone: QueryZone.optional(),
       /**
        * The asker's month (YYYY-MM): then `monthSpent` is that month's
        * spending, and `monthly` (and the older `monthlyDue`) its fee's state.

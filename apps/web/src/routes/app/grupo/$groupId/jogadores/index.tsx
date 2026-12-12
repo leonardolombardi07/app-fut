@@ -17,6 +17,7 @@ import {
   useStanding,
   useViewer,
 } from '@/lib/data'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -149,6 +150,7 @@ function GroupNumbers({
 }): ReactNode {
   const intl = useIntl()
   const at = useNow()
+  const timeZone = useClockZone()
   const format = useFormat()
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
@@ -159,8 +161,14 @@ function GroupNumbers({
     () => sourcesOf({ peladas, campeonatos, dias }),
     [peladas, campeonatos, dias],
   )
-  const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
-  const drawnPeriod = useMemo(() => periodOf(drawn.periodo, new Date(now())), [drawn.periodo])
+  const period = useMemo(
+    () => periodOf(periodo, calendarDateIn(now(), timeZone)),
+    [periodo, timeZone],
+  )
+  const drawnPeriod = useMemo(
+    () => periodOf(drawn.periodo, calendarDateIn(now(), timeZone)),
+    [drawn.periodo, timeZone],
+  )
   const drawnSources = useMemo(
     () => sourcesOf({ peladas: drawn.peladas, campeonatos: drawn.campeonatos, dias: drawn.dias }),
     [drawn.peladas, drawn.campeonatos, drawn.dias],
@@ -180,8 +188,13 @@ function GroupNumbers({
   const usualPlay = useGroupPlay(groupId)
   const teamSize = place.group === undefined ? undefined : usualPlay.playersPerTeam
   const range = useMemo(
-    () => rangeOf(drawnPeriod, new Date(now()), firstDayOf(stats.days[0]?.startsAt ?? undefined)),
-    [drawnPeriod, stats.days],
+    () =>
+      rangeOf(
+        drawnPeriod,
+        calendarDateIn(now(), timeZone),
+        firstDayOf(stats.days[0]?.startsAt ?? undefined, timeZone),
+      ),
+    [drawnPeriod, stats.days, timeZone],
   )
 
   function setFilters(next: {
@@ -192,7 +205,9 @@ function GroupNumbers({
     void navigate({
       search: (previous) => ({
         ...previous,
-        ...(next.periodo === undefined ? {} : { periodo: searchOf(next.periodo, new Date(now())) }),
+        ...(next.periodo === undefined
+          ? {}
+          : { periodo: searchOf(next.periodo, calendarDateIn(now(), timeZone)) }),
         ...(next.sources === undefined ? {} : sourcesParams(next.sources)),
         ...('jogos' in next ? { jogos: next.jogos } : {}),
       }),
@@ -201,7 +216,7 @@ function GroupNumbers({
     })
   }
 
-  const today = new Date(at)
+  const today = calendarDateIn(at, timeZone)
   const periods = periodOptions(intl, today, years)
   const rangeLabel =
     period.kind === 'range'
@@ -308,6 +323,6 @@ function dayInstant(day: string): string {
   return new Date(`${day}T12:00:00`).toISOString()
 }
 
-function firstDayOf(instant: string | undefined): Date | undefined {
-  return instant === undefined ? undefined : new Date(instant)
+function firstDayOf(instant: string | undefined, timeZone: string): Date | undefined {
+  return instant === undefined ? undefined : calendarDateIn(instant, timeZone)
 }

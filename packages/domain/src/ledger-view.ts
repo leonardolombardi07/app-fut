@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ExpenseCategory } from './expense-category'
 import { CompetitionId, LocalDate, PlayerId, PoolId, SessionId } from './ids'
+import { isKnownTimeZone } from './zoned-time'
 import {
   effectiveEntries,
   involves,
@@ -42,18 +43,8 @@ export type LedgerCut = {
   category?: ExpenseCategory | undefined
 }
 
-/** Whether this runtime knows a time zone by that name: an unknown one would throw on the first day read. */
-function knownZone(name: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: name })
-    return true
-  } catch {
-    return false
-  }
-}
-
 /** An IANA time zone the days of a query are read in, refused when unknown rather than failing later. */
-export const QueryZone = z.string().min(3).max(60).refine(knownZone, 'Not a known time zone')
+export const QueryZone = z.string().min(3).max(60).refine(isKnownTimeZone, 'Not a known time zone')
 
 /** The calendar day an instant falls on, in the zone the view is read in. */
 export type DayOf = (instant: string) => string

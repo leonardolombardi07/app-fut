@@ -13,6 +13,10 @@ import {
   type UsualSlot,
   type Venue,
   type VenueUse,
+  addDays,
+  groupTimeZone,
+  instantOf,
+  zoned,
 } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
@@ -25,7 +29,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { createSession, useGroupDays, useNow, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { fromLocal, localDay, localTime } from '@/lib/local-time'
+import { fromWallClock, wallClockIn } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { DurationField } from './duration-field'
@@ -34,26 +38,34 @@ import { VenueUsesField } from './places/venue-uses-field'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
 
-/** The drawer never proposes a second pelada for a day already scheduled. */
+/**
+ * The next time a usual day comes round on the group's clock. The drawer never
+ * proposes a second pelada for a day already scheduled.
+ */
 function nextStartOf(
   slot: Pick<UsualSlot, 'weekday' | 'startTime'>,
   taken: ReadonlySet<string>,
-): Date {
+  timeZone: string,
+): { day: string; time: string; at: number } {
   const [hours = 21, minutes = 0] = slot.startTime.split(':').map(Number)
-  const start = new Date()
-  start.setHours(hours, minutes, 0, 0)
-  let daysAhead = (slot.weekday - start.getDay() + 7) % 7
-  if (daysAhead === 0 && start.getTime() <= Date.now()) daysAhead = 7
-  start.setDate(start.getDate() + daysAhead)
-  while (taken.has(localDay(start))) start.setDate(start.getDate() + 7)
-  return start
+  const minute = hours * 60 + minutes
+  const now = Date.now()
+  const today = zoned(now, timeZone)
+  let day = addDays(today.day, (slot.weekday - today.weekday + 7) % 7)
+  if (day === today.day && instantOf(day, minute, timeZone) <= now) day = addDays(day, 7)
+  while (taken.has(day)) day = addDays(day, 7)
+  return {
+    day,
+    time: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    at: instantOf(day, minute, timeZone),
+  }
 }
 
-function takenStarts(sessions: readonly Session[]): Set<string> {
+function takenStarts(sessions: readonly Session[], timeZone: string): Set<string> {
   return new Set(
     sessions
       .filter((session) => session.status === 'scheduled' || session.status === 'live')
-      .map((session) => localDay(new Date(session.startsAt))),
+      .map((session) => wallClockIn(session.startsAt, timeZone).day),
   )
 }
 
@@ -100,15 +112,15 @@ type Draft = {
 }
 
 /** One per distinct way of playing. */
-function pastSources(sessions: readonly Session[]): Session[] {
+function pastSources(sessions: readonly Session[], timeZone: string): Session[] {
   const seen = new Set<string>()
   const sources: Session[] = []
   for (const session of sessions) {
     if (session.status === 'cancelled') continue
-    const start = new Date(session.startsAt)
+    const start = wallClockIn(session.startsAt, timeZone)
     const signature = [
-      start.getDay(),
-      localTime(start),
+      start.weekday,
+      start.time,
       session.venueId,
       session.courtId ?? '',
       (session.places ?? []).map((use) => `${use.venueId}:${use.courtIds.join('+')}`).join(','),
@@ -135,16 +147,18 @@ function draftFrom(
   context: { group: Group; sessions: readonly Session[]; venues: readonly Venue[] },
   name: string,
 ): Draft {
+  const timeZone = groupTimeZone(context.group)
   if (source.kind === 'past') {
     const { session } = source
-    const was = new Date(session.startsAt)
+    const was = wallClockIn(session.startsAt, timeZone)
     const start = nextStartOf(
-      { weekday: was.getDay(), startTime: localTime(was) },
-      takenStarts(context.sessions),
+      { weekday: was.weekday, startTime: was.time },
+      takenStarts(context.sessions, timeZone),
+      timeZone,
     )
     return {
-      day: localDay(start),
-      time: localTime(start),
+      day: start.day,
+      time: start.time,
       places: placeList(sessionPlaces(session)).map((use) =>
         /* The main venue's default court comes first, as it is read back. */
         use.venueId === session.venueId && session.courtId !== undefined
@@ -167,15 +181,15 @@ function draftFrom(
     }
   }
   const { slot } = source
-  const start = nextStartOf(slot, takenStarts(context.sessions))
+  const start = nextStartOf(slot, takenStarts(context.sessions, timeZone), timeZone)
   const last = context.sessions.find(
     (session) => session.venueId === slot.venueId && session.courtId !== undefined,
   )
   const venue = context.venues.find((row) => row.id === slot.venueId)
   const courtId = slot.courtId ?? last?.courtId ?? venue?.courts[0]?.id
   return {
-    day: localDay(start),
-    time: localTime(start),
+    day: start.day,
+    time: start.time,
     places: [{ venueId: slot.venueId, courtIds: courtId === undefined ? [] : [courtId] }],
     /* The day's own number a side, else its one court's (read when shown). */
     size: slot.playersPerTeam,
@@ -249,16 +263,19 @@ function ScheduleDrawer({
   const at = useNow()
   const formId = useId()
   const venues = useVenues()
+  const timeZone = groupTimeZone(group)
   const sources = useMemo((): Source[] => {
+    const taken = takenStarts(sessions, timeZone)
     const usual = [...(group.slots ?? [])]
-      .map((slot) => ({ slot, at: nextStartOf(slot, takenStarts(sessions)).getTime() }))
+      .map((slot) => ({ slot, at: nextStartOf(slot, taken, timeZone).at }))
       .sort((a, b) => a.at - b.at)
       .map(({ slot }): Source => ({ kind: 'usual', slot }))
     const past = pastSources(
       sessions.filter((session) => session.startsAt <= new Date().toISOString()),
+      timeZone,
     )
     return [...usual, ...past.map((session): Source => ({ kind: 'past', session }))]
-  }, [group.slots, sessions])
+  }, [group.slots, sessions, timeZone])
   const context = { group, sessions, venues }
   const [first] = sources
   /* Fixed when the drawer opens: the day it starts from does not move while filling it in. */
@@ -287,7 +304,7 @@ function ScheduleDrawer({
         : size === undefined
           ? undefined
           : size * 2 + 2
-  const startsAt = fromLocal(draft.day, draft.time)
+  const startsAt = fromWallClock(draft.day, draft.time, timeZone)
   const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.parse(at)
   const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
   const costValid = cost !== undefined
