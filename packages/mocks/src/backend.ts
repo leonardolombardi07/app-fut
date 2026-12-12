@@ -274,6 +274,7 @@ import {
   type ShootoutStyle,
   historyFilterOf,
   isHistoryResource,
+  pollClosesAtOnOpen,
   pollTakesVotes,
 } from '@repo/domain'
 import { guardStore, type ScopeGuardOptions } from '@repo/rules'
@@ -3450,15 +3451,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       status: 'finished',
     })
     if (!hasPoll) {
+      /* 48 hours from the later of the day's end and now: a day finished late still gets its vote. */
       ctx.db.put('polls', {
         id: input.pollId,
         sessionId: session.id,
         kind: 'bestPlayer',
         status: 'open',
         ballots: [],
+        closesAt: pollClosesAtOnOpen(session, ctx.now),
       })
     }
-    /* Finished past its deadline (48 hours after the day ends): its polls close in this same write. */
+    /* A poll already there without a stored deadline, past the one its day gives: it closes in this same write. */
     closeDuePolls(ctx.db, ctx.now, { sessionId: session.id })
   },
 
