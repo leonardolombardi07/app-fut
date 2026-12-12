@@ -30,7 +30,7 @@ Running checks in parallel does not help while memory stays where it is. One che
 |---|---|---|---|
 | `pnpm install` (new worktree or lockfile change only) | 42 s | - | small |
 | `eslint .` (type-aware, whole repo, no cache) | **166 s** | 166 s (no cache) | **4.8 GB** (one process) |
-| `turbo run build typecheck`, the order before this change | about 150-200 s | 1 s | about 2.3 GB |
+| `turbo run build typecheck`, the order before this change | at least 147 s of tasks (history: about 150-200 s, `check.log` 2m20) | 1 s | about 2.3 GB |
 | `turbo run build typecheck`, the new order (below) | 109 s of tasks + about 60 s of tail | 1 s | 4.1 GB |
 | `pnpm test:money-trust` | 5 s | 5 s | 0.7 GB |
 
@@ -80,6 +80,7 @@ Lint:
   | C25.3 | 0-10 min, once more than 10 min |
 
   Waiting was 80-95% of a session's turnaround.
+- **The FIFO queue, first evening.** This study's last run arrived third in the new queue at 23:24 and took the lock at 00:09, 44 min later. The holds in front of it lasted about 22, 17 and 5.5 min, because those sessions ran `generate` plus one or two checks per hold.
 - **There was no queue.** Whoever polled first got the lock: a 15 s poller beat a 60 s poller every time, so some sessions starved. Each handover left the lock idle for half a poll on average.
 - **Repeated checks:**
   - **Per change:** each one got 2 to 4 full checks.
@@ -110,8 +111,10 @@ The script is in the notes folder, beside the lock folders.
 - **Another slot (at most 3):** only when every held slot was taken at least 90 s ago, and free memory covers:
   - the newcomer's peak;
   - a 3 GB reserve;
-  - what each holder has still to grow: its declared peak minus the private memory its node processes hold now.
-  - A holder from the old mkdir loop has no recorded folder, so it counts as owing its whole peak.
+  - what each holder has still to grow: its declared peak minus the private memory its own process tree holds now. The tree is found from the Windows pid the script records in `owner.txt`.
+  - Private commit is used, not the working set, because Windows memory compression hides part of the working set.
+  - A holder from the old mkdir loop is unknown, so it counts as owing its whole peak, as does any number the script cannot read.
+- **Why not just "free memory 90 s after the last take":** a check 90 s in may still be in `pnpm install` at about 1 GB, with about 4 GB still to come. Charging each holder for what it has still to grow covers that. The 90 s wait is kept as well.
 - **The numbers:**
   - The peak is 5,120 MB by default: the measured 4.8 GB plus a margin. It can be lowered per command with `HEAVY_PEAK_MB`, but only for a command measured lower.
   - The reserve is 3 GB, as the coordinator asked.
@@ -119,19 +122,25 @@ The script is in the notes folder, beside the lock folders.
 - **Compatibility:** the script uses the same folders (`heavy-lock`, `heavy-lock-2`, `heavy-lock-3`) and writes `owner.txt`, so the old mkdir loop keeps working beside it. Order is strict only once every session uses the script.
 - **Safety:**
   - A slot older than 45 minutes is stale and taken over.
-  - A release only removes a slot this script wrote.
+  - A run releases only the slot it took itself, matched by its own pid. A holder whose slot was taken over as stale leaves the new holder's slot alone.
+  - The only way in is `run`, which also waits for 4 GB free before starting.
   - The script never stops or kills any process.
 
-The tests ran in a scratch copy. They covered:
-- arrival order, with a holder on the old loop;
-- a dead ticket dropped;
-- a stale slot taken over;
-- the 90 s wait;
-- the debt of a holder on the old loop;
-- the second slot opening once the holder had little left to grow;
-- the cap of three;
-- the exit code passed through;
-- a release refused on a slot it did not write.
+The tests ran on the final file, in a scratch copy. They covered:
+- **Order:** arrival order for three waiters, including with a holder on the old loop; a dead ticket dropped.
+- **A holder's memory, counted** (it held 1,576 MB):
+  - With its declared peak set so the newcomer needs free memory − 800 MB, the second slot opened.
+  - With the same peak and the holder unknown, it needed free memory + 736 MB and stayed shut.
+- **Holders that must block:** a holder on the old loop owes 5,120 MB and blocks; a holder younger than 90 s blocks; three slots held blocks.
+- **Takeover and release:** a stale slot is taken over, and its old holder's exit leaves the new holder's slot in place.
+
+How a session takes it. Run this in the background, from the root of its own worktree:
+
+```bash
+bash "C:/Users/Leona/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_80033a1b-ebda-471c-8895-156112d5ae5e/heavy-lock.sh" run "<session>: pnpm check" -- env NODE_OPTIONS=--max-old-space-size=6144 pnpm check > check.log 2>&1
+```
+
+`bash .../heavy-lock.sh status` shows the slots and the queue.
 
 ## Changes, by expected gain
 
@@ -139,8 +148,9 @@ The tests ran in a scratch copy. They covered:
 |---|---|---|---|---|
 | 1 | No new branch check after a re-merge of staging without conflicts; no check for a docs-only change. The staging check stays the gate. | Roughly halves the checks: 2-4 per change becomes about 1.5. The waits shrink in proportion, since the queue is saturated. | Low: the staging check catches what a clean merge breaks. | Approved by the coordinator |
 | 2 | FIFO queue for the lock (`heavy-lock.sh`) | No more starvation: a wait is bounded by queue length × about 5.5 min. Handover in 5 s, not half a 60 s poll. | Low; mixed with the old loop until everyone has switched. | Done |
-| 3 | `turbo.json`: `typecheck` no longer depends on `build` | 109 s instead of about 160-200 s of turbo tasks on a cold run, so 50-90 s per check that rebuilds the web app. The peak is unchanged (4.1 GB, under lint's 4.8). | See below. | Done on this branch (`b700bb2b`) |
-| 4 | Find the turbo tail of about 60 s (try `--cache=local:r`, or `.source-maps/**` out of the cached outputs) | Up to about 60 s per check | Low | Proposed |
+| 3 | `turbo.json`: `typecheck` no longer depends on `build` | 109 s of turbo tasks cold instead of at least 147 s (the same run's `web:build` 90 s + `web:typecheck` 57 s in series), so about 40-55 s per check that rebuilds the web app. Not A/B-timed as whole checks. The peak is unchanged (4.1 GB, under lint's 4.8). | See the proof below. | Done on this branch (`b700bb2b`) |
+| 4 | Find the turbo tail of about 60 s (try `--cache=local:r`, or `.source-maps/**` out of the cached outputs). One try with `local:r` was inconclusive: the probe's type-check failed and cancelled the build, so nothing was left to write. | Up to about 60 s per check | Low | Proposed |
+| 4b | `git diff --exit-code -- apps/web/src/routeTree.gen.ts` after the build in `pnpm check` | Catches a route tree left stale in git, which neither order catches reliably today | Low | Proposed |
 | 5 | Lint by package as a turbo task, cached, the root config a global input | A web-only branch stops re-linting `packages` and the API (about 50 s). A re-merge that leaves a package unchanged replays its lint from cache. Peak 3.4 GB instead of 4.8. | Medium: the hash must include the package's dependencies (turbo does this) and the root `eslint.config.js`. | Proposed |
 | 6 | A lighter check for a session's own branch: lint by package (5), type-check, money and trust, no `web:build`. The staging check stays the full one. | About 90 s of CPU less and a peak of about 3.4 GB. With `HEAVY_PEAK_MB=3584` a second slot opens at about 6.6 GB free once the first light check is at its peak, which today's memory can just reach. | Medium: a build-only failure (bundling, SSR, server code reaching the client) shows up only at the staging check and bounces the branch. | Proposed; needs 5 |
 | 7 | `api-client generate` should not run the parked test or should not fail on it | Ends the re-runs | Low | Proposed |
@@ -160,6 +170,11 @@ Not recommended:
   - The generated tree starts with `// @ts-nocheck`, so its dangling import is not reported.
   - The route types then degrade to `any`, which here surfaced as 4 implicit-`any` errors (`media-gallery.tsx`, `viewer-search.ts`).
   - In the old order this case was not caught either: the build had already regenerated the tree before the type-check read it.
+- **Through the real `turbo run build typecheck`** (the package type-checks from cache), the stale tree was caught:
+  - `web:typecheck` started at the same second as `web:build`, read the committed stale tree and failed. It reported TS2345 for the added route and the four implicit-`any` errors for the deleted one.
+  - The build regenerates the tree a few seconds into its run, so in principle this is a race. A slow type-check start could read the regenerated tree and pass.
+  - Either way the build leaves the regenerated tree as a modified file (`git status`: `M apps/web/src/routeTree.gen.ts`).
+  - The deterministic guard is cheap: `git diff --exit-code -- apps/web/src/routeTree.gen.ts` after the build, in `pnpm check`. It fails when the tree in git is stale, in either order. Proposed, not applied, because it changes the shared check script.
   - In both orders, `pnpm dev` and every build regenerate the tree, so a stale file never ships.
 
   So nothing that was guarded before is lost. A cheap generate step would need `@tanstack/router-cli`, which is not installed. It is not worth a new dependency for a case the old order did not cover either.
