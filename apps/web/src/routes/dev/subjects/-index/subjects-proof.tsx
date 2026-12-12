@@ -17,6 +17,7 @@ import {
   storeRevision,
   type Asked,
 } from '@/lib/data/subjects/store'
+import { SocketPanel } from './socket-panel'
 
 /* Dev-only (D2 piece 4's proof): the subject store beside the old layer. */
 
@@ -70,6 +71,8 @@ export function SubjectsProof() {
           {shown.epoch ?? 'none'}
         </p>
       </header>
+
+      <SocketPanel />
 
       <section className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-sm">

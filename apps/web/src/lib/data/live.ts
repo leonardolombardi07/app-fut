@@ -1,4 +1,5 @@
-import { type Moved } from '@repo/domain'
+import { socketGraceMs, untoldBySocket, type Moved } from '@repo/domain'
+import { countDeaf } from './subjects/counters'
 
 /*
  * One way in for everything live (docs/design/data-loading.md section 17):
@@ -85,19 +86,99 @@ export function onHeard(listener: Listener): () => void {
 }
 
 /*
- * Whether a vendor's socket is open (section 17, the pace rule): the poll is
- * fast while none is, and only the fallback while one is. No vendor is
- * configured yet, so nothing opens one.
+ * The vendor's socket and whether it is trusted (section 17, the pace rule
+ * and "A deaf socket"): the poll is fast while no socket is open or the one
+ * open is deaf, and only the fallback while one is open and telling. Deaf is
+ * kept across reconnects (a new token does not make a refused vendor key
+ * work); only something the socket tells clears it.
  */
 let socketOpen = false
+let deaf = false
+/** The highest version the socket told of each subject, this page's own writes included. */
+const toldBySocket = new Map<string, number>()
+/** The feed's head from which the socket covered every move; unset until a poll asked after `coverageFrom`. */
+let coveredAfter: number | undefined
+/** When coverage last started (the socket subscribed, or told again after being deaf): an earlier poll does not judge it. */
+let coverageFrom = 0
 
-export function liveSocketOpen(): boolean {
-  return socketOpen
+type SocketState = 'none' | 'open' | 'deaf'
+const stateListeners = new Set<() => void>()
+
+/** For the proof screens: whether a socket is open, and whether it is deaf. */
+export function socketState(): SocketState {
+  if (!socketOpen) return 'none'
+  return deaf ? 'deaf' : 'open'
 }
 
-/** The vendor's adapter says when its socket opens and closes. */
+/** Listen to `socketState`; answers how to stop. */
+export function onSocketState(listener: () => void): () => void {
+  stateListeners.add(listener)
+  return function stop() {
+    stateListeners.delete(listener)
+  }
+}
+
+function stateChanged(): void {
+  for (const listener of stateListeners) listener()
+}
+
+/** Whether the poll may slow down: a socket is open and has not been found deaf. */
+export function liveSocketTells(): boolean {
+  return socketOpen && !deaf
+}
+
+/** The vendor's adapter says when its socket is subscribed and when it closes. */
 export function setLiveSocket(open: boolean): void {
+  if (open) coverageFrom = Date.now()
+  /* Whatever moved between two connections was not the socket's to tell. */
+  coveredAfter = undefined
+  if (socketOpen === open) return
   socketOpen = open
+  stateChanged()
+}
+
+/** The socket told this subject at this version (this page's own writes too: an echo proves delivery). */
+export function socketTold(subject: string, version: number): void {
+  if (version > (toldBySocket.get(subject) ?? -1)) toldBySocket.set(subject, version)
+  if (!deaf) return
+  deaf = false
+  /* Heard again: judged afresh from here, not on what moved while it was deaf. */
+  coverageFrom = Date.now()
+  coveredAfter = undefined
+  stateChanged()
+}
+
+/**
+ * The poll answered, asked at `askedAt`, up to the feed's head `seq`, with
+ * the subjects that moved, or `undefined` when it could not say (`everything`,
+ * a restored store, an API from before subjects): versions may have started
+ * over, so what the socket told is forgotten and coverage starts again.
+ */
+export function pollAnswered(askedAt: number, seq: number, moved: readonly Moved[] | undefined): void {
+  if (!socketOpen) return
+  if (moved === undefined) {
+    toldBySocket.clear()
+    coveredAfter = askedAt >= coverageFrom ? seq : undefined
+    return
+  }
+  /* The first answer asked after the socket subscribed only says where its coverage starts. */
+  if (coveredAfter === undefined) {
+    if (askedAt >= coverageFrom) coveredAfter = seq
+    return
+  }
+  if (deaf) return
+  const from = coveredAfter
+  const since = coverageFrom
+  const untold = untoldBySocket(moved, toldBySocket, from)
+  if (untold.length === 0) return
+  setTimeout(() => {
+    /* Closed or reconnected meanwhile: another connection is judged on its own. */
+    if (deaf || !socketOpen || coverageFrom !== since) return
+    if (untoldBySocket(untold, toldBySocket, from).length === 0) return
+    deaf = true
+    countDeaf()
+    stateChanged()
+  }, socketGraceMs)
 }
 
 /* A hot reload makes this module again: nothing old may tell the new listeners. */

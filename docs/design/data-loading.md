@@ -624,6 +624,25 @@ Two things listen:
 
 The pace is one rule, final, not a stopgap: **fast while no live connection is open, slow while one is.** With the vendor `none` (production today), or its socket down, the poll keeps today's pace (1.5 s signed in, 5 s a visitor) with its backoff, so the match day loses nothing while the trial waits. With a socket open, every 60 s as the fallback section 7 names. So D2 can ship before the trial, and the vendor's arrival only slows the poll down.
 
+**A deaf socket** (2026-12-12, before AppSync's first release). "Open" means open and telling, proven by evidence, not trusted because it subscribed. A socket can subscribe and then hear nothing: the pages use the API's tokens, while the API publishes with the vendor's key, so a key refused or expired, a wrong HTTP host, or publishes timing out leave every socket subscribed and silent. Without a check every page would sit at the 60 s fallback and nothing would notice. So:
+
+- Every signal the socket delivers is noted with its version, this page's own writes included (an echo proves delivery).
+- Each poll answer's `moved` is compared with what the socket told (`untoldBySocket` in `@repo/domain` `deaf-socket.ts`, stated in the money and trust suite). A move the socket has not told within 5 s (`socketGraceMs`) makes it **deaf**. The poll goes back to its fast pace at once, and the page counts it (`deaf` in the `client.data` report).
+- This covers the start as well: a socket that subscribed and never delivered anything is judged the same way, by the first slow poll that shows a move. It never waits at 60 s on trust alone.
+- Only a window the socket covered end to end is judged. The first answer asked after it subscribes (the catch-up of what moved before it listened) only marks where coverage starts. `everything`, a restored store or an API that names no `moved` forget what the socket told and start coverage again.
+- Deaf is kept across reconnects, since a new token does not make a refused key work. Only a signal the socket delivers clears it, and coverage then starts afresh.
+- Being wrong costs only a fast poll, which is the pace without a vendor. Known false positives: a write that moves more than 40 publishes' worth tells none by design; a subject the feed names that no channel carried. Each makes a page poll fast until its next signal.
+- Only `moved` is evidence, never `changed`, which names resources across the store.
+
+Proof without AWS: the fake vendor's page side (`fake-vendor.ts`), on a local run with `SIGNALS=fake`. The API's fake keeps its publishes in its own process, so the tabs of one browser stand in for the vendor: the tab that applies a command's `wrote` tells the others over a `BroadcastChannel`, and itself as an echo. `/dev/subjects` shows the socket's state and a switch that makes the fake drop every publish.
+
+Seen on 2026-12-12: a fresh local PGlite, seeded, `SIGNALS=fake`, two tabs; tab A on `/dev/subjects` reached from the app (a page needs a list read first, or it has no cursor and never polls), tab B leading on `/dev/outbox`.
+
+- With the vendor carrying signals, tab A asked the feed once a minute.
+- With the drop switch on, B marked a presence. A's next slow poll found the move. Five seconds later A was deaf and asked every 1.5 s.
+- With the switch off, B marked another. Its signal reached A, A trusted the socket again, and the 1.5 s asks stopped.
+- In the leading tab, which runs the subject store, its own dropped echo made it deaf too, and `deaf` counted 1. A follower tab does not open the store, so it counts nothing.
+
 ### Building order
 
 Small first, each its own batch with `pnpm check` and a proof that needs no AWS:

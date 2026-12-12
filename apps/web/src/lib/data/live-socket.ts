@@ -1,5 +1,6 @@
 import { apiPaths, Signal, SignalsConnection } from '@repo/domain'
-import { heard, onHeard, setLiveSocket } from './live'
+import { listenToFakeVendor } from './fake-vendor'
+import { heard, onHeard, setLiveSocket, socketTold } from './live'
 import { countOwnSignal } from './subjects/counters'
 import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn } from './real-api'
 
@@ -16,7 +17,12 @@ import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn 
  * ended: so every new token is a new connection, or a person removed from a
  * group would keep hearing it. And a phone's browser drops the socket in the
  * background: so the page reconnects when it comes back, and asks the feed
- * what it missed. A vendor `none` (production today) or `fake` opens nothing.
+ * what it missed. A vendor `none` opens nothing. `fake` (local runs only)
+ * listens to the other tabs of this browser instead (`fake-vendor.ts`).
+ *
+ * Every signal the socket delivers, this page's own included, is noted
+ * (`socketTold`): the poll compares it with what moved, and a socket that
+ * subscribed but does not tell is deaf (section 17).
  */
 
 /** A new token is asked this long before the old one ends. */
@@ -31,6 +37,7 @@ const defaultKeepAlive = 300_000
 const answerWithin = 10_000
 
 type Appsync = Extract<SignalsConnection, { vendor: 'appsync' }>
+type Fake = Extract<SignalsConnection, { vendor: 'fake' }>
 
 function base64url(text: string): string {
   const bytes = new TextEncoder().encode(text)
@@ -66,6 +73,12 @@ function signalOf(event: unknown): Signal | undefined {
   return parsed.success ? parsed.data : undefined
 }
 
+/** The person's own subject (`me:<id>`), from the person channel the token names. */
+function ownSubjectOf(connection: Appsync | Fake): string | undefined {
+  const id = connection.channels.find((one) => one.channel.kind === 'person')?.channel.id
+  return id === undefined ? undefined : `me:${id}`
+}
+
 let started = false
 
 /**
@@ -80,6 +93,8 @@ export function startLiveSocket(askFeed: () => void): void {
   started = true
 
   let socket: WebSocket | undefined
+  /** Listening to the fake vendor (local runs): how to stop. */
+  let fake: (() => void) | undefined
   let renewTimer: number | undefined
   let retryTimer: number | undefined
   let keepAliveTimer: number | undefined
@@ -105,6 +120,8 @@ export function startLiveSocket(askFeed: () => void): void {
     generation += 1
     const old = socket
     socket = undefined
+    fake?.()
+    fake = undefined
     setLiveSocket(false)
     if (old !== undefined && old.readyState <= WebSocket.OPEN) old.close(1000)
   }
@@ -150,18 +167,53 @@ export function startLiveSocket(askFeed: () => void): void {
       return
     }
     /* No vendor here: the poll is all there is, at its own pace. */
-    if (answer.vendor !== 'appsync') {
+    if (answer.vendor === 'none') {
       stopped = true
       return
     }
-    open(answer)
+    if (answer.vendor === 'fake') openFake(answer)
+    else open(answer)
+  }
+
+  /** The channels the token names are heard: renew before it ends, and ask what moved meanwhile. */
+  function subscribed(expiresAt: string): void {
+    failures = 0
+    setLiveSocket(true)
+    /* Whatever moved before the socket could hear it. */
+    askFeed()
+    const ends = Date.parse(expiresAt)
+    const wait = Number.isFinite(ends)
+      ? Math.max(renewAtLeast, ends - Date.now() - renewBefore)
+      : renewAtLeast
+    if (renewTimer !== undefined) window.clearTimeout(renewTimer)
+    renewTimer = window.setTimeout(() => {
+      renewTimer = undefined
+      void connect()
+    }, wait)
+  }
+
+  /** A signal the socket delivered: noted, then heard unless it is this page's own write coming back. */
+  function delivered(signal: Signal): void {
+    socketTold(signal.subject, signal.version)
+    /* This page's own writes come back through their `wrote`: only timed. */
+    if (signal.origin === currentClientId()) {
+      countOwnSignal(signal.subject, signal.version)
+      return
+    }
+    heard([{ subject: signal.subject, version: signal.version }])
+    askFeed()
+  }
+
+  function openFake(connection: Fake): void {
+    ownSubject = ownSubjectOf(connection)
+    fake = listenToFakeVendor(delivered)
+    subscribed(connection.expiresAt)
   }
 
   function open(connection: Appsync): void {
     const mine = generation
     const auth = { host: connection.host, Authorization: connection.token }
-    ownSubject = connection.channels.find((one) => one.channel.kind === 'person')?.channel.id
-    ownSubject = ownSubject === undefined ? undefined : `me:${ownSubject}`
+    ownSubject = ownSubjectOf(connection)
     const next = new WebSocket(connection.url, [
       'aws-appsync-event-ws',
       `header-${base64url(JSON.stringify(auth))}`,
@@ -179,22 +231,6 @@ export function startLiveSocket(askFeed: () => void): void {
       keepAliveTimer = window.setTimeout(() => {
         if (mine === generation) retry()
       }, keepAliveFor)
-    }
-
-    function subscribed(): void {
-      failures = 0
-      setLiveSocket(true)
-      /* Whatever moved before the socket could hear it. */
-      askFeed()
-      const ends = Date.parse(connection.expiresAt)
-      const wait = Number.isFinite(ends)
-        ? Math.max(renewAtLeast, ends - Date.now() - renewBefore)
-        : renewAtLeast
-      if (renewTimer !== undefined) window.clearTimeout(renewTimer)
-      renewTimer = window.setTimeout(() => {
-        renewTimer = undefined
-        void connect()
-      }, wait)
     }
 
     next.addEventListener('open', () => {
@@ -224,12 +260,14 @@ export function startLiveSocket(askFeed: () => void): void {
             JSON.stringify({ type: 'subscribe', id, channel: one.name, authorization: auth }),
           )
         })
-        if (waiting.size === 0) subscribed()
+        if (waiting.size === 0) subscribed(connection.expiresAt)
       } else if (type === 'ka') {
         watchKeepAlive()
       } else if (type === 'subscribe_success') {
         const id = stringIn(data, 'id')
-        if (id !== undefined && waiting.delete(id) && waiting.size === 0) subscribed()
+        if (id !== undefined && waiting.delete(id) && waiting.size === 0) {
+          subscribed(connection.expiresAt)
+        }
       } else if (type === 'subscribe_error' || type === 'connection_error' || type === 'error') {
         /* A channel refused means the token and the memberships disagree: ask for a new token. */
         retry()
@@ -237,14 +275,7 @@ export function startLiveSocket(askFeed: () => void): void {
         const event: unknown =
           typeof data === 'object' && data !== null ? Reflect.get(data, 'event') : undefined
         const signal = signalOf(event)
-        if (signal === undefined) return
-        /* This page's own writes come back through their `wrote`: only timed. */
-        if (signal.origin === currentClientId()) {
-          countOwnSignal(signal.subject, signal.version)
-          return
-        }
-        heard([{ subject: signal.subject, version: signal.version }])
-        askFeed()
+        if (signal !== undefined) delivered(signal)
       }
     })
   }
@@ -252,7 +283,7 @@ export function startLiveSocket(askFeed: () => void): void {
   function backOnScreen(): void {
     if (stopped || document.hidden) return
     /* Back on screen or online with no socket: a new connection, and a new token with it. */
-    if (socket === undefined || socket.readyState > WebSocket.OPEN) {
+    if (fake === undefined && (socket === undefined || socket.readyState > WebSocket.OPEN)) {
       failures = 0
       void connect()
     }
@@ -260,7 +291,7 @@ export function startLiveSocket(askFeed: () => void): void {
 
   /* The person's own subject moved (a membership may have changed): their channels may have too. */
   onHeard((told) => {
-    if (stopped || socket === undefined) return
+    if (stopped || (socket === undefined && fake === undefined)) return
     if (told.kind === 'moved' && told.moved.some((one) => one.subject === ownSubject)) {
       void connect()
     }

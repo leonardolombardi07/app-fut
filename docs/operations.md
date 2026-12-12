@@ -853,6 +853,43 @@ Vercel's `SIGNALS_KEY` for the API project), a stack with `Issuer=https://app-fu
 (once a release carrying `/api/signals` is out), and the variables of `docs/backend.md`,
 "Configuration". Until `SIGNALS` is set, nothing is published.
 
+## Signals: after a release, and going back
+
+**Right after the first release with `SIGNALS=appsync`** (the full reasoning: the coordinator's
+note `w26-appsync-first-contact.md`). `/api/health` says nothing about signals. Look at these, in
+this order:
+
+1. **The runtime logs of the deployment that ran the row upgrades:** `event = signals.publish`.
+   Its upgrades are the first real publishes. `failed: 0` means the key and the host work.
+   `AppSync answered 401` or `403` means the key is wrong; `fetch failed` or `TimeoutError` means
+   the host is.
+2. **The new deployment's runtime logs:** `event = signals.publish`, one line per write that moved
+   a subject. Healthy is `level: info`, `failed: 0`, `durationMs` in the low hundreds. Any `warn`
+   reads as in step 1.
+3. **The issuer, in a browser:** `https://app-fut-beta.vercel.app/api/signals/.well-known/openid-configuration`.
+   Its `issuer` must equal, character for character, the stack's `Issuer` parameter
+   (CloudFormation, stack `app-fut-signals`, Parameters), and `.../api/signals/jwks` must show
+   one key.
+4. **One signed-in page, in the browser's developer tools** (Network, WS):
+   - a `wss://...appsync-realtime-api.sa-east-1...` connection with `connection_ack`, one
+     `subscribe_success` per channel, and `ka` about once a minute;
+   - mark a presence on a second device: within about a second the first page shows a `data` frame
+     and the change;
+   - the page's `/api/v1/changes` asks drop to about one a minute.
+   If they stay at one every 1.5 s while the socket is subscribed, the page found it deaf
+   (`docs/design/data-loading.md` section 17): its publishes are not arriving, so read steps 1
+   and 2.
+5. **Not yet:** the `client.data` reports (`deaf` counts the times a page found its socket deaf).
+   They start when a page opens the subject store, which no real screen does before piece 9, so
+   they are empty after this release. Empty is not a failure.
+
+**Going back to the poll:** delete `SIGNALS` from `app-fut-api`'s Production variables (the other
+`SIGNALS_*` may stay), then **redeploy the same build** of the API: a variable reaches only a new
+deployment, so there is no way back without a deploy. The web is untouched. `/api/v1/signals`
+then answers `vendor: none`. Open pages go back to today's poll at their next connect: a token
+renewal (at most 14 minutes), a reload, or coming back on screen. A page whose socket was deaf
+already polls fast.
+
 ## Limits worth knowing
 
 - A refused command's message is the contract's English text from the handlers; the person saw

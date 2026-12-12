@@ -73,6 +73,8 @@ const Report = z.discriminatedUnion('kind', [
     /** The page's own writes whose signal came back: how many, and ms after the answer. */
     signals: z.object({ count: Count, totalMs: z.number().int().min(0).max(1e9), maxMs: Vital }),
     prefetch: z.object({ asked: Count, kept: Count, skipped: Count, used: Count }),
+    /** Times the vendor's socket subscribed but did not tell what the poll found. Optional: a page from before it has none. */
+    deaf: Count.optional(),
   }),
 ])
 
@@ -192,6 +194,7 @@ function eventOf(
           refused,
           signals,
           prefetch: report.prefetch,
+          deaf: report.deaf ?? 0,
         },
       }
     }
