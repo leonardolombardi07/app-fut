@@ -982,7 +982,10 @@ describe('reviews and trust by subject', () => {
     expect(own).toMatchObject({ access: 'consensus', mine: [] })
   })
 
-  type Options = { refusal?: string; options: { about?: { kind: string } }[] }
+  type Options = {
+    refusal?: string
+    options: { about?: { kind: string }; names?: { number?: number; at?: string } }[]
+  }
 
   const reviewOptions = {
     groupId: ids.group,
@@ -1002,7 +1005,12 @@ describe('reviews and trust by subject', () => {
     const world = played()
     const options = await optionsOf(world, 'monthly')
     expect(options.refusal).toBeUndefined()
-    expect(options.options).toEqual([{}, { about: { kind: 'session', sessionId: ids.live } }])
+    /* The day comes with what names it: its date, from the history. */
+    const startsAt = world.db.get('sessions', ids.live)?.startsAt
+    expect(options.options).toEqual([
+      {},
+      { about: { kind: 'session', sessionId: ids.live }, names: { at: startsAt } },
+    ])
     for (const option of options.options) {
       world.ok(
         'reviewPlayer',
@@ -1024,6 +1032,66 @@ describe('reviews and trust by subject', () => {
       refusal: 'self',
       options: [],
     })
+  })
+
+  it('names the day and the game a review is about, as served, to whoever may read that review', async () => {
+    const world = harness({ subjects: true, folded: true })
+    function side(id: string, players: string[]) {
+      return { id, lineup: { formation: [players.length - 1], slots: players, bench: [] } }
+    }
+    world.ok(
+      'recordMatch',
+      {
+        matchId: 'm-label',
+        sessionId: ids.live,
+        home: side('t-home', [people.member, people.admin]),
+        away: side('t-away', [people.monthly, people.dropIn]),
+        at: world.now().toISOString(),
+        keepAsTeams: true,
+        goals: [],
+      },
+      'admin',
+    )
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-l', courtEntryId: 'court-l' },
+      'admin',
+    )
+    const offered = await optionsOf(world, 'monthly')
+    const game = offered.options.find((option) => option.about?.kind === 'match')
+    expect(game).toMatchObject({ names: { number: 1 } })
+    for (const about of [
+      { kind: 'session', sessionId: ids.live },
+      { kind: 'match', matchId: 'm-label' },
+    ] as const) {
+      world.ok(
+        'reviewPlayer',
+        {
+          reviewId: `r-label-${about.kind}`,
+          groupId: ids.group,
+          playerId: people.member,
+          overall: 72,
+          attributes: {},
+          about,
+        },
+        'monthly',
+      )
+    }
+    const input = { groupId: ids.group, playerId: people.member }
+    for (const as of ['admin', 'member', 'monthly', 'dropIn'] as const) {
+      const answer = await bySubject(world, as, 'playerReviews', input)
+      const fromStore = world.query('playerReviews', input, as)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    }
+    type Named = { abouts?: { about: { kind: string }; names: { number?: number; at?: string } }[] }
+    const own = resultOf(await bySubject(world, 'monthly', 'playerReviews', input)) as Named
+    expect(own.abouts?.map((entry) => entry.about.kind).sort()).toEqual(['match', 'session'])
+    expect(own.abouts?.find((entry) => entry.about.kind === 'match')?.names.number).toBe(1)
+    /* The organizers read every review, so every name; a teammate, none of another's. */
+    const organizer = resultOf(await bySubject(world, 'admin', 'playerReviews', input)) as Named
+    expect(organizer.abouts).toHaveLength(2)
+    const other = resultOf(await bySubject(world, 'dropIn', 'playerReviews', input)) as Named
+    expect(other.abouts).toEqual([])
   })
 
   it('offers a championship both played and its days, read by its cups head, and moves with its games', async () => {

@@ -36,7 +36,7 @@ import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
 import { AttributeGroup } from './attributes'
-import { Review, ReviewAbout } from './review'
+import { AboutNames, Review, ReviewAbout } from './review'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -976,11 +976,17 @@ export const queries = {
   playerReviews: query({
     forPages: true,
     /* The reviews are the history's; who is in the group and who is a minor, the core's. */
-    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    /* A review's day or game, which `abouts` names, is the history's; a championship game, `cups:<group>`. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 2,
+    days: true,
     ages: true,
     description:
-      "What the asker may read of one player's reviews in a group: the consensus, per group and per detail, and its trend, from three reviewers for anyone but the organizers; each voice apart only for the organizers; and the asker's own reviews of that player. Never another person's review.",
+      "What the asker may read of one player's reviews in a group: the consensus, per group and per detail, and its trend, from three reviewers for anyone but the organizers; each voice apart only for the organizers; and the asker's own reviews of that player. Never another person's review. `abouts`: what names each day or game those reviews are about (the asker's own; the organizers', every review of the player).",
     input: z.object({ groupId: GroupId, playerId: PlayerId }),
     output: z.object({
       groupId: GroupId,
@@ -1002,6 +1008,12 @@ export const queries = {
       trend: z.array(z.object({ at: Instant, value: SkillScore, reviewers: z.number().int() })),
       /** The asker's own reviews of the player, withdrawn ones included, newest first. */
       mine: z.array(Review),
+      /**
+       * The facts that name each day or game the reviews the asker may read
+       * are about: their own, and for the organizers every review of the
+       * player. Absent from an API before revision 2.
+       */
+      abouts: z.array(z.object({ about: ReviewAbout, names: AboutNames })).optional(),
     }),
   }),
 
@@ -1013,7 +1025,7 @@ export const queries = {
       subjectKey('history', input.groupId),
       cupsHead(input.groupId),
     ],
-    revision: 1,
+    revision: 2,
     days: true,
     ages: true,
     description:
@@ -1032,7 +1044,13 @@ export const queries = {
       /** Why an overall impression would be refused; absent when it may be sent. */
       refusal: reviewRefusalCode.optional(),
       /** Every link a send would accept, in the order offered; no `about`: an overall impression. */
-      options: z.array(z.object({ about: ReviewAbout.optional() })),
+      options: z.array(
+        z.object({
+          about: ReviewAbout.optional(),
+          /** What names a day or game offered. Absent from an API before revision 2. */
+          names: AboutNames.optional(),
+        }),
+      ),
     }),
   }),
 

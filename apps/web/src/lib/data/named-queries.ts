@@ -110,8 +110,11 @@ const answeredFrom = {
     'players',
     'people',
   ],
-  /* Standing and age decide what the viewer reads (a minor's reviews are the organizers'). */
-  playerReviews: ['reviews', 'memberships', 'players'],
+  /*
+   * Standing and age decide what the viewer reads (a minor's reviews are the
+   * organizers'); a day moved names its reviews anew.
+   */
+  playerReviews: ['reviews', 'memberships', 'players', 'sessions'],
   /*
    * Not the games or presence, for the reason given at `groupForm`: a day is
    * offered once it is finished, a change to `sessions`, and a championship's

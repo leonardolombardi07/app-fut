@@ -1,4 +1,9 @@
 import {
+  aboutNamesOf,
+  aboutKey,
+  type AboutNames,
+  type Review,
+  type ReviewAbout,
   chargedPeriods,
   calendarDay,
   ledgerEntriesIn,
@@ -350,6 +355,33 @@ function reviewedIn(ctx: Context, groupId: GroupId, playerId: string): Player {
     return refuse('notFound', 'No such player in this group')
   }
   return player
+}
+
+/** What names each day or game these reviews are about, once each. */
+function reviewAboutNames(
+  ctx: Context,
+  groupId: GroupId,
+  reviews: readonly Pick<Review, 'about'>[],
+): { about: ReviewAbout; names: AboutNames }[] {
+  const sessions = ctx.rows('sessions').filter((row) => row.groupId === groupId)
+  const sessionIds = new Set<string>(sessions.map((row) => row.id))
+  const competitionIds = new Set<string>(
+    ctx.rows('competitions').flatMap((row) => (row.groupId === groupId ? [row.id] : [])),
+  )
+  const matches = ctx
+    .rows('matches')
+    .filter((row) =>
+      row.context.kind === 'session'
+        ? sessionIds.has(row.context.sessionId)
+        : competitionIds.has(row.context.competitionId),
+    )
+  const seen = new Set<string>()
+  return reviews.flatMap(({ about }) => {
+    if (about === undefined || seen.has(aboutKey(about))) return []
+    seen.add(aboutKey(about))
+    const names = aboutNamesOf(about, { sessions, matches })
+    return names === undefined ? [] : [{ about, names }]
+  })
 }
 
 function myGroupIds(ctx: Context): Set<GroupId> {
@@ -1254,10 +1286,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   playerReviews(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     const player = reviewedIn(ctx, group.id, input.playerId)
+    const reviews = ctx
+      .rows('reviews')
+      .filter((row) => row.groupId === group.id && row.playerId === player.id)
     const view = playerReviewsOf({
-      reviews: ctx
-        .rows('reviews')
-        .filter((row) => row.groupId === group.id && row.playerId === player.id),
+      reviews,
       viewer: { standing, isSelf: (id) => names(ctx, id) },
       player,
       at: ctx.now,
@@ -1282,6 +1315,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       attributesHeld: view.attributesHeld,
       trend: view.trend,
       mine: view.mine,
+      abouts: reviewAboutNames(ctx, group.id, view.access === 'everything' ? reviews : view.mine),
     }
   },
 
@@ -1333,7 +1367,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       groupId: group.id,
       playerId: player.id,
       ...(options.refusal === null ? {} : { refusal: options.refusal }),
-      options: options.options.map((about) => (about === undefined ? {} : { about })),
+      options: options.options.map((about) => {
+        if (about === undefined) return {}
+        const names = aboutNamesOf(about, { sessions, matches })
+        return names === undefined ? { about } : { about, names }
+      }),
     }
   },
 
