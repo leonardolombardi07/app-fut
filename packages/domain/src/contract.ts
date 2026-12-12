@@ -42,6 +42,7 @@ import {
   inviteCodeSpares,
   InviteRequirement,
   KeeperView,
+  GroupTimeZone,
   MemberRole,
   Membership,
   UsualSlot,
@@ -602,6 +603,15 @@ export const commands = {
    */
   setKeeperView: command({
     input: z.object({ groupId: GroupId, keeperView: KeeperView }),
+    touches: ['groups'],
+  }),
+  /**
+   * The time zone the group's days are kept in (`Group.timeZone`): its caixa's
+   * days and months, schedules, calendars and statistics, and the clock its
+   * times are shown on. An IANA name the runtime knows.
+   */
+  setGroupTimeZone: command({
+    input: z.object({ groupId: GroupId, timeZone: GroupTimeZone }),
     touches: ['groups'],
   }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */

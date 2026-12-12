@@ -1,4 +1,5 @@
 import {
+  defaultTimeZone,
   groupTimeZone,
   Moved,
   heardBy,
@@ -2363,6 +2364,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       id: groupId,
       entryPolicy: { kind: 'open' },
       ledger: defaultLedgerSettings,
+      timeZone: defaultTimeZone,
       createdAt: ctx.now,
     })
     const membership: Membership = {
@@ -2588,6 +2590,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, input.groupId, 'policy.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
     ctx.db.put('groups', { ...group, keeperView: input.keeperView })
+  },
+
+  setGroupTimeZone(ctx, input) {
+    allow(ctx, input.groupId, 'group.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    ctx.db.put('groups', { ...group, timeZone: input.timeZone })
   },
 
   setAttributes(ctx, input) {
