@@ -1,0 +1,21 @@
+{
+  "name": "@repo/rules",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "typescript": "~6.0.0"
+  },
+  "dependencies": {
+    "@repo/domain": "workspace:*"
+  }
+}
