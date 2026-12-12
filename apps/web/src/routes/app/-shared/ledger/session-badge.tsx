@@ -2,7 +2,7 @@ import { balances, defaultLedgerSettings, ledgerAccess, type Session } from '@re
 import { Check } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
+import { useDayLedger, useGroup, useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { entriesIn } from './entries-in'
 import { noFilters, type Filters } from './filters'
@@ -35,7 +35,7 @@ function anyDay(instant: string): string {
 export function SessionLedgerBadge({ session }: { session: Session }) {
   const viewer = useViewer().playerId
   const group = useGroup(session.groupId)
-  const ledger = useLedger(session.groupId)
+  const ledger = useDayLedger(session.groupId, session.id, viewer)
   const { standing } = useStanding(session.groupId, viewer)
   const short = useShortMoney()
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)

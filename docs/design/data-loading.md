@@ -361,7 +361,7 @@ Where each screen reads after D2:
 | Shell | `me`, the core | `myGroups` (the badge too) |
 | Group home, peladas and championships lists | the core; history pages of past sessions | `groupFacts`, `groupForm`, `groupMoney` |
 | Statistics, players, skills, compare, affinity | the core | `groupStats`, `groupForm`, `groupBonds` |
-| Pelada day, board, scoreboard, resenha | the core, `day:` | `groupForm`, `groupBonds` (for making teams) |
+| Pelada day, board, scoreboard, resenha | the core, `day:`; the day's ledger pages (`session=`) | `groupForm`, `groupBonds` (for making teams) |
 | A past pelada | the core, `day:` | - |
 | Championship | the core, `cup:` | `groupForm` where a player's numbers show |
 | Player profile | the core | `groupForm`, `groupStats`, `playerReviews`, `reviewOptions`, `trustProfile`, `groupMoney` |
@@ -485,6 +485,8 @@ Every answer travels with an `ETag` made of the versions of **every subject the 
 | `myGroups` (done) | the reader's `me`, and the core and history of each of their groups |
 | `seriesTable` (done) | the core and the `cups:<group>` head |
 | `addressFree` (done), `networkCards` | no `ETag`: never remembered |
+
+The pelada day reads its money from the ledger's history pages with `session=` (C22.5): the day's entries, their reversals and the payments that settle its charges, every page read before the screen decides (`useDayLedger`, over `useHistorySlice`). The overview's caixa card and quick actions, the hub's badge, the board's wrap step, the goalkeeper bookings and deleting a pelada read it; the day's caixa tab and a player's debt still read the whole ledger until the caixa moves. The question starts beside the day's other reads (`useAskDayLedger`), and each reader that waits for it sits under its own boundary, so the screen never blanks for it. Someone from outside the group asks nothing and gets no entries; a history that refuses the reader meanwhile reads as no entries too.
 
 Voce reads `career` (C22.5): its numbers card and the career screen, every period and group chip one question, the last answer kept drawn while the next comes; the device turns the served days into the person's own rows (`careerOutsideInput`, `careerHistory`) for the games one by one. Nothing of Voce reads a list over history; `careerOutside` has no reader left in the web.
 

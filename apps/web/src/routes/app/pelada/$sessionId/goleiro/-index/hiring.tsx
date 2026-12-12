@@ -13,7 +13,7 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -29,7 +29,7 @@ import {
   recordKeeperPayment,
   useAvailabilities,
   useContacts,
-  useLedger,
+  useDayLedger,
   useMemberships,
   useNetworkCards,
   useNow,
@@ -329,13 +329,26 @@ function OfferSummary({ call }: { call: KeeperCall }) {
   )
 }
 
-function Booked({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
+/**
+ * The goalkeepers booked for the day, with pay and cancel. Waits for the
+ * day's money under its own boundary: until it is read, no pay button shows,
+ * so nobody is offered a payment the caixa already holds.
+ */
+function Booked(props: { session: Session; calls: readonly KeeperCall[] }) {
+  return (
+    <Suspense fallback={null}>
+      <BookedKeepers {...props} />
+    </Suspense>
+  )
+}
+
+function BookedKeepers({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
   const players = usePlayers()
-  const ledger = useLedger(session.groupId)
+  const ledger = useDayLedger(session.groupId, session.id, viewer.playerId)
   const booked = calls.flatMap((call) =>
     call.applications
       .filter((row) => row.status === 'accepted')

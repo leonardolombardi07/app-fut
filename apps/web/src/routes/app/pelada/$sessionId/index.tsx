@@ -6,6 +6,8 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import {
   answerSession,
+  useAskDayLedger,
+  useViewer,
   setSessionDescription,
   useGroup,
   useGroupInsights,
@@ -56,6 +58,9 @@ function SessionScreen() {
 
 function SessionLoading({ session }: { session: Session }) {
   const group = useGroup(session.groupId)
+  const viewer = useViewer()
+  /* The day's money travels beside the day's other reads, not after them. */
+  useAskDayLedger(session.groupId, session.id, viewer.playerId)
   return (
     <Suspense fallback={<SessionSkeleton session={session} group={group} />}>
       <SessionDetail session={session} />

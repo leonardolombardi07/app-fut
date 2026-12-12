@@ -19,10 +19,11 @@ import {
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
+  useSuspenseQuery,
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { useViewer } from './persona'
-import { type HistoryPage } from '@repo/api-client'
+import { ApiRequestError, type HistoryPage } from '@repo/api-client'
 
 /*
  * Named queries asked by the screens, for what lies outside the reader's
@@ -466,4 +467,71 @@ export function useWholeHistory<Name extends HistoryResource>(
     if (hasMore && !loading && !failed) more()
   }, [hasMore, loading, failed, more])
   return { rows: pages.rows, complete: !hasMore, failed, more }
+}
+
+/** A narrowed history read whole: one question for the slice, its pages one after another. */
+function historySlice<Name extends HistoryResource>(
+  resource: Name,
+  viewer: PlayerId,
+  groupId: GroupId,
+  filter: HistoryFilter,
+  asked: boolean,
+) {
+  return {
+    queryKey: ['history', resource, viewer, groupId, filter, { whole: asked }] as const,
+    queryFn: async (): Promise<Row<Name>[]> => {
+      if (!asked) return []
+      const rows: Row<Name>[] = []
+      let before: string | null = firstPage
+      try {
+        do {
+          const page: HistoryPage<Name> = await historyPage(resource, groupId, before, filter)
+          rows.push(...page.rows)
+          before = page.next
+        } while (before !== null)
+      } catch (error) {
+        /* A history that refuses the reader (they left the group meanwhile) holds nothing for them. */
+        if (error instanceof ApiRequestError && error.status === 404) return []
+        throw error
+      }
+      return rows
+    },
+  }
+}
+
+/**
+ * Every row of a narrowed history at once, waiting for the last page as a
+ * list read waits for its rows: for a check that must see the whole of a
+ * small slice before it decides (is a day's court in the caixa, are its
+ * goalkeepers paid). Asked again with its history (`askAgain`), keeping the
+ * rows it holds meanwhile. `asked` false asks nothing and holds no rows: a
+ * reader the history refuses (someone from outside the group).
+ */
+export function useHistorySlice<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  filter: HistoryFilter,
+  asked: boolean,
+): readonly Row<Name>[] {
+  const viewer = useViewer().playerId
+  return useSuspenseQuery(historySlice(resource, viewer, groupId, filter, asked), namedQueryClient)
+    .data
+}
+
+/**
+ * Starts the same question before the screen that reads it suspends on
+ * something else, so the two travel side by side rather than one after the
+ * other. Called from an effect: it never suspends and never throws.
+ */
+export function askHistorySliceAhead(
+  resource: HistoryResource,
+  viewer: PlayerId,
+  groupId: GroupId,
+  filter: HistoryFilter,
+  asked: boolean,
+): void {
+  /* A failure here is the reader's to report when it asks: nothing to say twice. */
+  namedQueryClient
+    .query(historySlice(resource, viewer, groupId, filter, asked))
+    .catch(() => undefined)
 }
