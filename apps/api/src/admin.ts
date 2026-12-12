@@ -208,6 +208,20 @@ async function answer(request: Request): Promise<Response> {
     return json(200, await pruneSubjectLog())
   }
 
+  /*
+   * What the scoped runner's shadow saw (C22.8 step 6, `shadow.ts`): counts by
+   * command name, the money and trust commands not seen, and whether the window
+   * is clean. `days` 1 to 30 (events are kept 30), 7 by default.
+   */
+  if (action === 'shadow' && method === 'GET') {
+    const asked = Number(url.searchParams.get('days') ?? '7')
+    if (!Number.isInteger(asked) || asked < 1 || asked > 30) {
+      return json(400, { error: 'days is a whole number from 1 to 30' })
+    }
+    const { shadowReport } = await import('./shadow')
+    return json(200, await shadowReport(asked))
+  }
+
   /* The typed store (docs/operations.md, "Moving to the typed store"). */
   if (action === 'store' && method === 'GET') {
     const typed = await import('./typed-store')
