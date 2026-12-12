@@ -454,7 +454,7 @@ A rollback never touches the database.
 
   The branch's hand-over is `w25-person-p3b-C24.16.md`, and its PGlite proof ran in release order.
 - **Built from:** `claude/w25-person-p3b` (`642e8694` today), merged with `staging` again and the proof run again. If `staging` gained a migration, its backfill folder is renamed and re-parented after it.
-- **Migration:** `20261211150000_person_id_backfill`.
+- **Migration:** `20261211235000_person_id_backfill`.
 - **Row upgrade:** `20261212_person_player_settled`.
 - **Read-only checks before** (all expected 0):
   ```sql

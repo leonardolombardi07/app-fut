@@ -98,8 +98,8 @@ export async function agentGrantOf(
     return { ok: false, reason: 'audience' }
   }
   const [found] = await database().query(
-    /* Who the grant acts as: the account's Person once it has one (P2), else its player. */
-    `SELECT COALESCE(u.person_id, u.player_id) AS actor, c.name FROM auth_user u, auth_oauth_client c
+    /* Who the grant acts as: the account's Person. */
+    `SELECT u.person_id AS actor, c.name FROM auth_user u, auth_oauth_client c
      WHERE u.id = $1 AND c.client_id = $2`,
     [checked.userId, checked.clientId],
   )

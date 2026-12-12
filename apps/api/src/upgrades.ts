@@ -1,6 +1,7 @@
 import {
   resourceNames,
   sessionTimesOf,
+  storedPlayerProblem,
   timingOfTimes,
   type Membership,
   type Player,
@@ -158,6 +159,27 @@ export const upgrades: readonly Upgrade[] = [
         db.put('polls', next)
       }
       return ['polls']
+    },
+  },
+  {
+    /*
+     * C24.16, Person and Player P3b: from this release nothing reads a
+     * membership row, the archive or a Player without its group and standing
+     * (docs/design/person-player.md, section 6.3). Anything of the old shape
+     * left is folded once more, and a Player still without either stops the
+     * release before it is promoted, writing nothing. With the second fold
+     * recorded it finds nothing and writes no row.
+     */
+    name: '20261212_person_player_settled',
+    run(db) {
+      const touched = fold(db)
+      const problems = db.rows('players').flatMap((player) => storedPlayerProblem(player) ?? [])
+      if (problems.length > 0) {
+        throw new Error(
+          `Person and Player: players of the old shape remain, writing nothing: ${problems.join('; ')}`,
+        )
+      }
+      return touched
     },
   },
 ]

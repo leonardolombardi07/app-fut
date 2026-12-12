@@ -1,4 +1,4 @@
-import { Membership, Player } from '@repo/domain'
+import { LedgerEntry, Membership, Player } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { createDb } from '../src/db'
 import { planFold } from '../src/fold'
@@ -60,7 +60,7 @@ function walkIn(world: Harness, code: string, playerId: string, sessionId: strin
 
 describe('the row upgrade', () => {
   it('makes a Person of an account holder, with a Player in each group they are in', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     expect(world.db.get('people', people.member)).toMatchObject({ firstName: 'Bruno' })
     expect(world.db.get('players', people.member)).toMatchObject({
       groupId: group,
@@ -77,7 +77,7 @@ describe('the row upgrade', () => {
   })
 
   it('finds nothing to do the second time', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     const before = world.snapshot()
     const plan = planFold(world.db)
     expect(plan.problems).toEqual([])
@@ -107,7 +107,7 @@ describe('the row upgrade', () => {
   })
 
   it('folds again what P1 wrote after a rollback, and moves no money (P3a)', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     /* P1 back in production: a new member as a membership row, and a contact edited on an account's own Player. */
     world.db.put(
       'players',
@@ -139,7 +139,24 @@ describe('the row upgrade', () => {
         contact: { whatsapp: { value: '5521911112222', audience: 'groups' } },
       }),
     )
-    world.ok('addCharge', charge('fee-p1', group, 'p-p1', 2500), 'admin')
+    /*
+     * The fee P1 charged them, as P1 wrote it: from P3b no command reads a
+     * membership row, so none can charge someone who is only one.
+     */
+    world.refused('addCharge', charge('fee-p1', group, 'p-p1', 2500), 'admin', 'invalid')
+    world.db.put(
+      'ledger',
+      LedgerEntry.parse({
+        id: 'fee-p1',
+        kind: 'charge',
+        groupId: group,
+        playerId: 'p-p1',
+        amount: 2500,
+        reason: 'other',
+        recordedBy: people.admin,
+        at: '2026-12-12T12:00:00.000Z',
+      }),
+    )
     const ledger = JSON.stringify(world.ledger())
 
     const plan = planFold(world.db)
@@ -161,6 +178,8 @@ describe('the row upgrade', () => {
     const after = world.snapshot()
     planFold(world.db).apply()
     expect(world.snapshot()).toBe(after)
+    /* Folded, they are a member every command sees. */
+    world.ok('addCharge', charge('fee-p1-again', group, 'p-p1', 2500), 'admin')
   })
 
   it("folds the prototype's own seed", () => {
@@ -169,9 +188,54 @@ describe('the row upgrade', () => {
   })
 })
 
+describe('acting from P3b', () => {
+  it('is done by a Person: a guest record of a group founds nothing and claims no membership', () => {
+    const world = harness()
+    /* The guest is the group's record, never an account: no Person acts as them. */
+    expect(world.person('guest')).toBeUndefined()
+    world.refused(
+      'createGroup',
+      {
+        groupId: 'g-new',
+        membershipId: 'm-new',
+        name: 'Nova',
+        dropInFee: 2000,
+        monthlyFee: 8000,
+        slots: [{ id: 'slot-1', weekday: 4, startTime: '21:00', venueId: ids.venue }],
+      },
+      'guest',
+      'forbidden',
+    )
+  })
+
+  it('reads no membership row: one alone makes nobody a member, so nobody is charged by it', () => {
+    const world = harness()
+    world.db.put(
+      'memberships',
+      Membership.parse({
+        id: 'm-row',
+        groupId: group,
+        playerId: people.outsider,
+        role: 'admin',
+        billing: 'monthly',
+        attributes: {},
+        joinedAt: '2026-12-12T12:00:00.000Z',
+      }),
+    )
+    expect(membershipsOf(world.db).some((row) => row.id === 'm-row')).toBe(false)
+    /* Not an organizer by it either. */
+    world.refused(
+      'addCharge',
+      charge('by-row', group, people.member, 2500),
+      'outsider',
+      'forbidden',
+    )
+  })
+})
+
 describe('money through a Person in two groups', () => {
   it("is their Player's in each group, with that group's permissions", () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     /* An organizer of the other group, a member here. */
     const added = appendsOnly(world, () => {
       world.ok('addCharge', charge('fee-there', other, people.otherAdmin, 900), 'member')
@@ -183,7 +247,7 @@ describe('money through a Person in two groups', () => {
 
 describe('linking', () => {
   it('needs both sides: the group offers, the person accepts', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     walkIn(world, 'abcd0001', 'p-record')
     /* The person alone cannot take a record of the group's. */
     world.refused('linkPlayer', { playerId: 'p-record' }, 'member', 'forbidden')
@@ -194,7 +258,7 @@ describe('linking', () => {
   })
 
   it('moves no money, and joins the Player they had there with the one offered', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     walkIn(world, 'abcd0002', 'p-record')
     world.ok('addCharge', charge('fee-record', group, 'p-record', 2500), 'admin')
     offer(world, 'inv-2', 'p-record')
@@ -214,7 +278,7 @@ describe('linking', () => {
 
 describe('unlinking', () => {
   it("is the person's at any time, an organizer's only within 30 days", () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     walkIn(world, 'abcd0003', 'p-record')
     /* Someone with no Player here, reached by the code they handed over. */
     world.ok('setPersonCode', { code: 'ABCD2345' }, 'otherAdmin')
@@ -248,7 +312,7 @@ describe('unlinking', () => {
   })
 
   it("never ends an account's own profile, which shares its Person's id", () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     world.refused('unlinkPlayer', { playerId: people.member }, 'member', 'conflict')
     world.refused('unlinkPlayer', { playerId: people.member }, 'admin', 'conflict')
   })
@@ -256,7 +320,7 @@ describe('unlinking', () => {
 
 describe('joining two Players of a group', () => {
   it("re-points the merged one's money and nothing else", () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     walkIn(world, 'abcd0004', 'p-twice')
     world.ok('addCharge', charge('fee-twice', group, 'p-twice', 2500), 'admin')
     const count = world.ledger().length
@@ -276,7 +340,7 @@ describe('joining two Players of a group', () => {
   })
 
   it('is refused when both were there on one day, or either is linked', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     walkIn(world, 'abcd0005', 'p-same-day', ids.live)
     world.refused(
       'mergePlayers',
@@ -295,7 +359,7 @@ describe('joining two Players of a group', () => {
 
 describe('an invite link', () => {
   it('never makes a second Player for a Person already in the group', () => {
-    const world = harness({ folded: true })
+    const world = harness({ shared: true })
     world.ok('createInvite', { inviteId: 'abcd0006', groupId: group, requires: 'nothing' }, 'admin')
     const players = world.db.rows('players').length
     world.ok('joinByInvite', join('abcd0006', 'p-again', ids.ahead), 'member')

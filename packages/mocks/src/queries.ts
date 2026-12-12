@@ -2756,7 +2756,7 @@ export function answerQuery(
     rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
       let rows = read.get(resource)
       if (!rows) {
-        /* Memberships of both shapes (`standing.ts`): a member Player of P2's counts as one. */
+        /* Memberships as member Players have them (`standing.ts`). */
         rows = resource === 'memberships' ? visibleMembershipsOf(db) : visibleRows(db, resource)
         read.set(resource, rows)
       }
