@@ -493,6 +493,32 @@ A rollback never touches the database.
 - **Build it** only once release 19 is no longer a rollback target, with its rehearsal on a copy of production.
 - **Way back:** restore (from `pre-release/<commit>` or the export). A drop cannot be rolled back.
 
+## Not yet placed: the coordinator's to place
+
+### Day polls close by themselves (C25.15)
+
+- **What it carries:**
+  - a day's polls close 48 hours after the day ends, derived from its start and duration (`pollClosesAt`), with no new field;
+  - organizers may close them earlier (`closePoll`);
+  - votes past the deadline are refused;
+  - a request closes the overdue polls of its reader's own groups, at most once a minute per reader (`apps/api/src/polls.ts`).
+- **Built from:** `claude/w25-poll-close`, merged with `staging` at the time.
+- **Shape:** unchanged (no new field). **Migrations:** none.
+- **Row upgrade:** `20261211_polls_closed`: every open poll of a finished day closes at release, votes as they are (the owner, 2026-12-11). A day still inside its 48 hours at release loses the rest of its vote.
+- **Order:** after release 12, whose row upgrade gives every day its duration. Before it, a day with only the old end time would get a deadline counted from its start, 48 hours early. It can ride with release 16 or follow it.
+- **Read-only checks before:**
+  ```sql
+  SELECT count(*) FILTER (WHERE p.body->>'status' = 'open') AS open,
+         count(*) FILTER (WHERE p.body->>'status' = 'open' AND s.body->>'status' = 'finished') AS to_close
+    FROM polls p JOIN sessions s ON s.key = p.session_id WHERE NOT p.gone;
+  ```
+- **Verify after:**
+  - `to_close` is 0, and `open` counts only polls of days not finished;
+  - the owner opens the resenha of the last pelada: "Votação encerrada", its best of the day counted in the group's numbers.
+- **Roll back:** to the release before. Closed polls stay closed: the release before reads them as it always did, and nothing reopens a poll.
+- **Wait:** 24 hours.
+- **Pending the coordinator's word:** if late-finished days must still get 48 hours from the finish, which nothing stored records today, a stored deadline follows. That is a learn release and a held write release (`claude/w25-poll-close-write`, not built).
+
 ## For the owner to decide
 
 1. **Six releases instead of two for local `main`.** The two-release plan needs the four part twos reverted, which conflicts in nine files. Cutting at the existing merges needs no new code, keeps C23.6 alone as the roadmap first said, and puts each part two after its part one. Releases 1 and 2, and 4 and 5, could be joined if fewer pushes matter more.
