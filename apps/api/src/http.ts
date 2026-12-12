@@ -493,6 +493,26 @@ async function rest(
     return toResponse(await runQuery(second, input, actor))
   }
 
+  /* A copy of another group's picture, for a Player about to be started from it (`files.ts`). */
+  const third = url.pathname.replace(/^\/api\/v1\//, '').split('/')[2]
+  if (first === 'photos' && second !== undefined && third === 'copy' && method === 'POST') {
+    if (actor === null) return signedOut()
+    note({ durable: true })
+    const wait = await limited(request, actor, 'uploads')
+    if (wait !== undefined) return wait
+    const copy = {
+      id: second,
+      playerId: url.searchParams.get('playerId'),
+      from: url.searchParams.get('from'),
+    }
+    const place = s3Place()
+    if (place) {
+      const { copyThrough } = await import('./files')
+      return await copyThrough(place, copy, actor, origin)
+    }
+    return toResponse(await upload(origin, (backend) => backend.copyPhoto(copy, actor)))
+  }
+
   if ((first === 'files' || first === 'photos' || first === 'media') && second !== undefined) {
     if (actor === null) return signedOut()
     const id = second

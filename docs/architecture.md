@@ -100,6 +100,14 @@ Rejected: full event sourcing for every aggregate; plain CRUD with an audit tabl
 - Inside a group's rows a person is named by their Player there; outside any group, by their Person. The actor is the Person, acting in a group through its Player there. Cross-group reads follow the current link, never a past one.
 - Opinions (attributes, playstyles, reviews, ratings, ties) and money never leave the group. A vouch is not an opinion but a statement made for the network: in favour only, and shown on the network card with who made it.
 - A guest is never shared between groups; an organizer of both may start a Player from the other group's, copying what they choose (never history or money), warned before ratings are copied.
+
+**Decided on 2026-12-12, from the link-players note's questions** ([design/notes/w25-link-players.md](design/notes/w25-link-players.md), section 3):
+
+- Before accepting a link, the person reads a summary the API serves (the group, the name the group uses, the days played and the balance) and nothing else of the Player.
+- An organizer never joins a linked Player. They offer the other one, and the person's acceptance joins the two.
+- A Player started from another group's gets a copy of its picture, a file of its own.
+- A join asks first, is logged, and tells no one else.
+- **Who a Player is has a log of its own** (`playerLinks`): one line per link, undoing and join, never edited. The group's organizers read their group's lines; the person a line names reads it in their own subject, so an organizer's undoing reaches them after the link is gone. Você tells them of it for the 30 days after.
 - Two Players of one person in one group are joined: one logged write makes the group's rows name one Player, the person confirming when linked. It is the one write allowed to rewrite who append-only rows name, never what happened; nothing reads through an alias.
 - Deleting an account erases the Person and ends its links; each group keeps its Player under the name it recorded, with its history and money.
 

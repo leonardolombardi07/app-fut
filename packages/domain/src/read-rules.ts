@@ -304,6 +304,9 @@ const access: Record<ResourceName, Decide> = {
   /* Rule 2, and rule 1 for who manages the roster. */
   groupInvitations: (reader, row) =>
     own(reader, row, 'playerId') || reader.roster.has(fieldOf(row, 'groupId') ?? ''),
+  /* Rule 2 (the person a line names), and rule 1 for who manages the roster. */
+  playerLinks: (reader, row) =>
+    own(reader, row, 'personId') || reader.roster.has(fieldOf(row, 'groupId') ?? ''),
   /* Rule 2, and rule 1 for who manages the caixa. */
   paymentClaims: (reader, row) =>
     own(reader, row, 'playerId') || reader.caixa.has(fieldOf(row, 'groupId') ?? ''),

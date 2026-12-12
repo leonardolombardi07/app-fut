@@ -63,6 +63,8 @@ import { BillingField } from './billing-field'
 import { LookAlikes } from './add-person/look-alikes'
 import { type Professional } from './add-person/professionals/pro-picker'
 import { StartFrom, type Source } from './add-person/start-from'
+import { StartFromOther, type FromOther } from './add-person/start-from-other'
+import { useMyGroups } from './my-groups'
 import { PersonSummary, type PersonStepId } from './add-person/summary'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
@@ -236,9 +238,23 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const [attributes, setAttributes] = useState<Attributes>({})
   const [playstyles, setPlaystyles] = useState<AnyPlaystyle[]>([])
   const [sourceId, setSourceId] = useState<Membership['id']>()
+  /* A Player of another group the organizer runs, and what comes from it (owner's decision 6). */
+  const [fromOther, setFromOther] = useState<FromOther>()
+  const myGroups = useMyGroups()
+  const otherGroupNames = new Map(
+    myGroups
+      .filter((mine) => mine.group.id !== groupId && mine.role === 'admin')
+      .map((mine) => [mine.group.id, mine.group.name] as const),
+  )
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
   const [added, setAdded] = useState<string>()
+  /*
+   * Added and closing: the form still holds its names while the sheet slides
+   * away, and the new Player is no look-alike of itself. After "add another"
+   * the form is empty, so a second entry of the same name is still warned.
+   */
+  const [closingWith, setClosingWith] = useState<PlayerId>()
   /* Invited is not in the group yet, and that is said. */
   const [invited, setInvited] = useState<string>()
   const [query, setQuery] = useState('')
@@ -314,9 +330,9 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     () =>
       lookAlikes(
         { firstName: first, lastName: last, nickname: called },
-        members.map((member) => member.player),
+        members.map((member) => member.player).filter((player) => player.id !== closingWith),
       ).slice(0, lookAlikeLimit),
-    [members, first, last, called],
+    [members, closingWith, first, last, called],
   )
   const alikesKey = alikes.map((alike) => alike.person.id).join(' ')
   const alikesPending = alikes.length > 0 && clearedAlikes !== alikesKey
@@ -404,6 +420,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     setAttributes({})
     setPlaystyles([])
     setSourceId(undefined)
+    setFromOther(undefined)
     setShowError(false)
     setClearedAlikes(undefined)
     setWarnedAlikes(undefined)
@@ -424,7 +441,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       setFocus('alikes')
       return
     }
-    const person: NewPerson = {
+    const typed: NewPerson = {
       ...known,
       firstName: first,
       ...(last === '' ? {} : { lastName: last }),
@@ -434,17 +451,34 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       ...(billing === 'unset' ? {} : { billing }),
       ...(rates ? { attributes, playstyles } : {}),
     }
+    /* What the form says wins: a copied part fills only what it leaves empty. */
+    const take = fromOther?.take.filter((part) =>
+      part === 'attributes'
+        ? Object.values(attributes).every((value) => value === undefined)
+        : part === 'playstyles'
+          ? playstyles.length === 0
+          : typed[part] === undefined,
+    )
+    const person: NewPerson =
+      fromOther === undefined || take === undefined
+        ? typed
+        : { ...typed, from: { playerId: fromOther.candidate.playerId, take } }
     setSaving(then)
     form.setSummaryOpen(false)
     const playerId = await addPlayer({
       groupId,
       person,
-      ...(photo === undefined ? {} : { photo: photo.blob }),
+      ...(photo === undefined
+        ? fromOther?.photo === true
+          ? { copyPhotoOf: fromOther.candidate.playerId }
+          : {}
+        : { photo: photo.blob }),
     })
     setSaving(undefined)
     if (playerId === undefined) return
     onEach?.(playerId)
     if (then === 'close') {
+      setClosingWith(playerId)
       onOpenChange(false)
       onAdded?.(playerId)
       return
@@ -540,6 +574,27 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       </div>
     )
 
+  /* Only for who runs another group: the Players of those groups, never this one's. */
+  const startFromOther =
+    otherGroupNames.size === 0 ? null : (
+      <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
+        <StartFromOther
+          groupId={groupId}
+          groupNames={otherGroupNames}
+          rates={rates}
+          value={fromOther}
+          onChange={(next) => {
+            setFromOther(next)
+            if (next === undefined) return
+            /* The names show in the form, where they may be edited: the form wins over the copy. */
+            setFirstName(next.candidate.firstName)
+            setLastName(next.candidate.lastName ?? '')
+            setNickname(next.candidate.nickname ?? '')
+          }}
+        />
+      </div>
+    )
+
   const bodies: Record<PersonStepId, ReactNode> = {
     existing: (
       <div className="flex flex-col gap-4">
@@ -560,6 +615,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     basic: (
       <div className="flex flex-col gap-5">
         {added === undefined ? null : status}
+        {startFromOther}
         <PhotoField
           initials={shownInitials}
           value={photo}

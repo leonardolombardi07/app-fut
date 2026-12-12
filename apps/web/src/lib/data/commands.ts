@@ -39,6 +39,7 @@ import {
   type Markdown,
   type Party,
   type PhotoId,
+  type PersonTrait,
   type PaymentMethod,
   type SplitInput,
   type Billing,
@@ -76,7 +77,7 @@ import {
 import { newId, now } from './clock'
 import { collections } from './collections'
 import { stamp } from './match-log'
-import { uploadPhoto } from './photos'
+import { copyPhoto, uploadPhoto } from './photos'
 import { currentPlayerId, currentPlayerIdIn } from './persona'
 import { sameValue } from './same-value'
 import { reportStale, send, sendOptimistic } from './send'
@@ -149,12 +150,21 @@ export async function addPlayer(input: {
   person: NewPerson
   /** The cropped square from the photo editor. */
   photo?: Blob
+  /** Or a copy of the picture of the Player started from (`person.from`), as a file of its own. */
+  copyPhotoOf?: PlayerId
 }): Promise<PlayerId | undefined> {
   const playerId = PlayerId.parse(newId())
   const membershipId = MembershipId.parse(newId())
   const { attributes, playstyles, ...person } = input.person
-  const photo = input.photo === undefined ? undefined : await uploadPhoto(playerId, input.photo)
-  if (input.photo !== undefined && photo === undefined) return undefined
+  const photo =
+    input.photo !== undefined
+      ? await uploadPhoto(playerId, input.photo)
+      : input.copyPhotoOf === undefined
+        ? undefined
+        : await copyPhoto(playerId, input.copyPhotoOf)
+  if ((input.photo !== undefined || input.copyPhotoOf !== undefined) && photo === undefined) {
+    return undefined
+  }
   const added = await send('addPlayers', {
     groupId: input.groupId,
     players: [
@@ -1238,14 +1248,46 @@ export async function addExistingPerson(input: {
   return invited ? 'invited' : undefined
 }
 
-/** By the person invited: accepting puts them in the group. */
+/**
+ * By an organizer: offer someone in the app an unlinked Player of the group,
+ * to take as theirs (owner's decision 5, 2026-12-12). Nothing changes until
+ * they accept; they read only the group, the name, the days and the balance
+ * first (`linkOffer`). `personId` is their own profile's id, `code` the code
+ * they were found by, when that is how.
+ */
+export async function offerPlayer(input: {
+  groupId: string
+  personId: string
+  linkPlayerId: string
+  /** The offered record's role, which accepting keeps. */
+  role: MemberRole
+  code?: PlayerCode | undefined
+}): Promise<boolean> {
+  return send('inviteToGroup', {
+    invitationId: GroupInvitationId.parse(newId()),
+    groupId: GroupId.parse(input.groupId),
+    playerId: PlayerId.parse(input.personId),
+    membershipId: MembershipId.parse(newId()),
+    linkPlayerId: PlayerId.parse(input.linkPlayerId),
+    role: input.role,
+    ...(input.code === undefined ? {} : { code: input.code }),
+  })
+}
+
+/**
+ * By the person invited: accepting puts them in the group, or makes the
+ * Player offered theirs. `take`: the details of that Player their own profile
+ * takes, by name only (they lack them).
+ */
 export function answerGroupInvitation(input: {
   invitationId: string
   accept: boolean
+  take?: readonly PersonTrait[]
 }): Promise<boolean> {
   return send('answerGroupInvitation', {
     invitationId: GroupInvitationId.parse(input.invitationId),
     accept: input.accept,
+    ...(input.take === undefined || input.take.length === 0 ? {} : { take: [...input.take] }),
   })
 }
 
@@ -1269,7 +1311,7 @@ export function linkPlayer(input: { playerId: string }): Promise<boolean> {
 
 /**
  * Ends a Player's link to its Person: by the person at any time, by an
- * organizer within `organizerUnlinkDays` of the link.
+ * organizer within `unlinkNoticeDays` of the link (`organizerMayUnlink`).
  */
 export function unlinkPlayer(input: { playerId: string }): Promise<boolean> {
   return send('unlinkPlayer', { playerId: PlayerId.parse(input.playerId) })

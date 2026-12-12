@@ -462,6 +462,17 @@ function createAll() {
         }),
       ),
     ),
+    playerLinks: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'playerLinks',
+          queryKey: ['playerLinks'],
+          queryFn: () => load('playerLinks'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     reviews: createCollection(
       whole(
         queryCollectionOptions({

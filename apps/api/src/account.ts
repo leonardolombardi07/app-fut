@@ -12,7 +12,7 @@ import {
   GroupId,
   type Membership,
 } from '@repo/domain'
-import { actorFrom, membershipsOf, standingIn } from '@repo/mocks'
+import { actorFrom, linkOfferOf, membershipsOf, standingIn } from '@repo/mocks'
 import { z } from 'zod'
 import {
   claimPath,
@@ -295,11 +295,18 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
   if (!player) throw new Refused('badLink')
   const refusal = unclaimable(player, claim)
   if (refusal !== null) throw new Refused(refusal)
+  /*
+   * What the person takes with it, served as the invitation's `linkOffer`
+   * serves it (owner's decision 4, 2026-12-12): the group, the name it uses,
+   * the days and the balance. None for a profile in no group.
+   */
+  const { result: offer } = await read((_backend, db) => linkOfferOf(db, new Date(), player.id))
   return json(200, {
     state: 'open',
     firstName: player.firstName,
     lastName: player.lastName ?? null,
     nickname: player.nickname ?? null,
+    offer: offer ?? null,
   })
 }
 

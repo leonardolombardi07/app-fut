@@ -171,6 +171,7 @@ function where(kind: SubjectKind, resource: ResourceName): string {
         return `((body #>> '{personId}') = $1 OR (key = $1 AND group_id IS NULL))`
       }
       if (resource === 'photos') return `((body #>> '{personId}') = $1 OR player_id = $1)`
+      if (resource === 'playerLinks') return 'person_id = $1'
       return 'player_id = $1'
   }
 }

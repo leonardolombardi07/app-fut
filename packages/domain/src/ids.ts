@@ -139,6 +139,10 @@ export type PoolId = z.infer<typeof PoolId>
 export const PaymentClaimId = z.string().min(1).brand<'PaymentClaimId'>()
 export type PaymentClaimId = z.infer<typeof PaymentClaimId>
 
+/** A line of a group's log of who became, stopped being or was joined into one of its Players (`player-link.ts`). */
+export const PlayerLinkId = z.string().min(1).brand<'PlayerLinkId'>()
+export type PlayerLinkId = z.infer<typeof PlayerLinkId>
+
 /** One of a group's usual days: a weekday, a time and a venue. */
 export const SlotId = z.string().min(1).brand<'SlotId'>()
 export type SlotId = z.infer<typeof SlotId>

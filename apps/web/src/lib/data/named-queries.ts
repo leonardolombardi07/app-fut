@@ -151,6 +151,11 @@ const answeredFrom = {
    * played.
    */
   seriesTable: ['series', 'competitions', 'matches', 'rulings'],
+  /* The offer itself, and what moves the offered Player's days and balance. */
+  linkOffer: ['groupInvitations', 'players', 'groups', 'ledger', 'sessions', 'competitions'],
+  /* A day both were there is a presence, a goal or a side; the balances are the caixa's. */
+  joinPreview: ['players', 'ledger', 'sessions', 'competitions', 'matches', 'attendances'],
+  startFromCandidates: ['players', 'groups'],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom
@@ -376,6 +381,29 @@ export function useNamedQueryWhileTyping<Name extends ScreenQuery>(
       queryKey,
       queryFn: input === undefined ? skipToken : () => ask(name, input, { queryKey }),
       placeholderData: keepPreviousData,
+    },
+    namedQueryClient,
+  ).data
+}
+
+/**
+ * An answer that never suspends nor keeps another input's answer:
+ * `undefined` until it comes, or while `input` is `undefined`. For a sheet or
+ * a card that draws its own skeleton meanwhile.
+ */
+export function useNamedQueryUnwaited<Name extends ScreenQuery>(
+  name: Name,
+  input: QueryInput<Name> | undefined,
+  // Kept as it is and not asked again, as while a write that ends what it reads is under way.
+  paused = false,
+): QueryResult<Name> | undefined {
+  const viewer = useViewer().playerId
+  const queryKey = keyOf(name, viewer, input ?? null)
+  return useQuery(
+    {
+      queryKey,
+      queryFn: input === undefined ? skipToken : () => ask(name, input, { queryKey }),
+      enabled: !paused,
     },
     namedQueryClient,
   ).data

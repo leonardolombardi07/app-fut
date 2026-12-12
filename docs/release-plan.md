@@ -106,6 +106,7 @@ What is open is for the owner, in "For the owner to decide": how long the observ
 | 19 | P3c: stop writing what only the old shape read | `dedc8211` | 12 / 11 | `20261212084546_auth_user_player_index` (drops an index) | none | Yes, both | interval |
 | 20 | P3d: the Player forgets `account`; `auth_user.player_id` goes | `11d70aa5` | 12 / 12 | `20261212092203_auth_user_player_id` (drops a column) | none (the fold's entries refuse a store of the old shape) | Yes, both | same day |
 | 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
+| Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
 | 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b | 12 / 12 | drops `memberships`, `removed_memberships` | none | Yes, both | - |
 
 Twenty-four releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
@@ -809,6 +810,36 @@ SELECT count(*)::int AS loose_players,
 - **Built from:** `claude/w25-person-p3e`, merged into `staging` after 20b.
 - **Before (decision 1):** release 20b live for the observation interval, a snapshot just before; the third read-only check of release 20 still 0.
 - **Way back:** restore. A drop cannot be rolled back.
+
+### C24.15 screens: linking, undoing and joining Players, and the log of links
+
+- **What it carries:**
+  - the owner's four answers of 2026-12-12 to `docs/design/notes/w25-link-players.md`;
+  - a new append-only table, `player_links`: one line per link, undoing and join, read by the group's organizers and by the person a line names;
+  - two named queries: the offer's summary, for the invitee alone, and the join's preview, for organizers;
+  - the photo copy (`POST /api/v1/photos/{id}/copy`);
+  - the screens.
+- **Built from:** `claude/w25-link-players-screens`, which carries `staging` up to P3d (release 20); merged with `staging` when its turn comes.
+- **Shape:** unchanged from release 20 (12 / 12). The table is new and only this release's code reads or writes it.
+- **Migrations:**
+  - `20261212112532_player_links`: the table, deferred keys to `groups`, `players` and `people`, added `NOT VALID`, and the append-only triggers.
+  - `20261212112543_player_links_indexes`: two indexes, built concurrently.
+  - Both only add, and both are dated after P3d's `20261212092203_auth_user_player_id`. They were proven on a throwaway PGlite on 2026-12-12, after all the migrations before them, never on a real database.
+- **Row upgrade:** none. Links made before this release have no line: the log starts at the release.
+- **Order:**
+  - after release 20 (P3d): its code reads the Player as P3d leaves it (no `account`, no membership rows);
+  - after C22.8 step 4 ("Not yet placed" below), wherever the owner places it: the branch carries that code (the scope guard, the probes, the writes that keep `scope_heads`), and its folders come after `20261212110847_scope_heads` and `20261212110853_probe_indexes`, its Drizzle snapshot chained on theirs;
+  - independent of P3e (release 21), which only drops the membership tables; either may go first, and the branch merged second re-runs `pnpm db:check` against the other's Drizzle snapshot;
+  - the migration goes before the code, as every migration does. The release before it ignores the table, so it stays a rollback target.
+- **Read-only checks before:** none beyond the baseline.
+- **Verify after:**
+  - `SELECT count(*) FROM player_links` answers (0 right after the release);
+  - an organizer's link, undoing or join on staging writes one line, and `UPDATE player_links` is refused;
+  - the owner opens an invitation that offers a profile on Você and sees the group, the name, the days and the balance.
+- **Roll back:**
+  - to the release before; the table stays, unread;
+  - drop it only with a later migration, if the log is ever abandoned.
+- **Wait:** 24 hours.
 
 ## For the owner to decide
 
