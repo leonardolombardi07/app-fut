@@ -911,6 +911,9 @@ address: people sign in there, and every return address is on it (the web app pa
    DKIM; DMARC advised) at the registrar and wait for "Verified". Make an API key with "Sending
    access" only. Production and Preview: `RESEND_API_KEY` and `EMAIL_FROM`
    (`Joga Bonito <entrar@mail.<domain>>`). Never set `RESEND_API_URL` outside a rehearsal.
+   Off production Resend mails only the addresses in `EMAIL_TO_ONLY` (Preview: the owner's and
+   testers' own), nobody while it is unset: a preview on a copy of production cannot mail a
+   real person.
 4. **Google: an OAuth client** (in use; console.cloud.google.com).
    - OAuth consent screen: External; app name, support email, the domain under "Authorized
      domains"; scopes `openid`, `email`, `profile` only (no review needed). Publish it ("In

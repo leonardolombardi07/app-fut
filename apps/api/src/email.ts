@@ -12,6 +12,13 @@ import { writeLine } from './context'
  *
  * With neither, there is no email: the email way in is hidden and refused
  * (`auth.ts`), never silently logged.
+ *
+ * Off production, Resend itself mails only the addresses `EMAIL_TO_ONLY`
+ * names, and nobody while it is unset. A preview or a deployment on a copy of
+ * production's database holds real people's addresses: whoever reaches it may
+ * type one, and the person must not be mailed. Fail closed, so a copy is safe
+ * without anyone remembering a switch. A stand-in (`RESEND_API_URL`, a
+ * rehearsal) reaches nobody and is not limited.
  */
 
 export type Email = {
@@ -34,6 +41,43 @@ function resendConfigured(): boolean {
   return key !== undefined && key !== '' && from !== undefined && from !== ''
 }
 
+/** Raised when an address may not be mailed from here (`mayMail`). Never carries the address. */
+export class EmailWithheld extends Error {
+  constructor() {
+    super('Not an address this deployment mails (EMAIL_TO_ONLY)')
+    this.name = 'EmailWithheld'
+  }
+}
+
+function production(): boolean {
+  return process.env.VERCEL_ENV === 'production'
+}
+
+function standIn(): string | undefined {
+  const other = process.env.RESEND_API_URL
+  return other !== undefined && other !== '' && !production() ? other : undefined
+}
+
+/** The addresses `EMAIL_TO_ONLY` names, compared as sign-in compares them. */
+function onlyTo(): Set<string> {
+  return new Set(
+    (process.env.EMAIL_TO_ONLY ?? '')
+      .split(',')
+      .map((address) => address.trim().toLowerCase())
+      .filter((address) => address !== ''),
+  )
+}
+
+/**
+ * Whether this address may be mailed from here: always in production and to a
+ * stand-in; elsewhere only when `EMAIL_TO_ONLY` names it. The development
+ * adapter mails nobody, so it is not asked.
+ */
+export function mayMail(to: string): boolean {
+  if (production() || standIn() !== undefined || emailWay() !== 'resend') return true
+  return onlyTo().has(to.trim().toLowerCase())
+}
+
 /** Which adapter sends, if any. */
 export function emailWay(): 'resend' | 'log' | null {
   if (resendConfigured()) return 'resend'
@@ -46,9 +90,7 @@ export function emailWay(): 'resend' | 'log' | null {
  * talks to Resend itself.
  */
 function resendUrl(): string {
-  const other = process.env.RESEND_API_URL
-  if (other !== undefined && other !== '' && process.env.VERCEL_ENV !== 'production') return other
-  return 'https://api.resend.com/emails'
+  return standIn() ?? 'https://api.resend.com/emails'
 }
 
 /** How long the provider gets: the person is waiting on the page meanwhile. */
@@ -72,6 +114,8 @@ export async function sendEmail(email: Email): Promise<void> {
     })
     return
   }
+  /* Checked here too, so no later caller can mail a real person from a copy. */
+  if (!mayMail(email.to)) throw new EmailWithheld()
   const response = await fetch(resendUrl(), {
     method: 'POST',
     headers: {

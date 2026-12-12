@@ -24,6 +24,7 @@ The work that is ready to be built is in [backlog.csv](backlog.csv), one row per
 
 - **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
 - [ ] **A bucket for the nightly export** (C23.5; the bucket exists since 2026-12-10, the owner sets two variables and two secrets in GitHub, backlog.csv): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.
+- [ ] **A test deployment on a copy of production** (C26.3): mail is fenced in code (`EMAIL_TO_ONLY`, off production only listed addresses are mailed, nobody while unset). Before the copy exists the owner sets `EMAIL_TO_ONLY` on Preview, gives the copy its own `ADMIN_TOKEN`, and leaves `SIGNALS_*` and `FILES_S3_*` unset there (or a read-only S3 key); the audit is in the notes folder, `w26-copy-environment-audit.md`.
 - Later, not now: an uptime check on `/api/health`; a rollback rehearsal (the release workflow's rollback steps have never run).
 
 ### Before inviting the group
