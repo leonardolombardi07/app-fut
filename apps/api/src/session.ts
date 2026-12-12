@@ -22,9 +22,9 @@ export type Account = {
   userId: string
   sessionId: string
   /**
-   * Its Person (`auth_user.person_id`), once it named or claimed one. From
-   * P3b the only column read: `player_id` is still written, for the release
-   * before, and dropped later (docs/design/person-player.md, section 6.3).
+   * Its Person (`auth_user.person_id`), once it named or claimed one: the
+   * only column read since P3b and written since P3c; P3d drops `player_id`
+   * (docs/design/person-player.md, section 6.3).
    */
   personId: string | null
   /** Who it acts as: its Person. */

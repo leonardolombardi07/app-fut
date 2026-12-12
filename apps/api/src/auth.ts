@@ -334,8 +334,6 @@ function build(config: Configured) {
     }),
     user: {
       additionalFields: {
-        /* Set only by `account.ts`: never taken from a request. */
-        playerId: { type: 'string', required: false, input: false },
         /* The account's Person (docs/design/person-player.md): written from P2, read since P1. */
         personId: { type: 'string', required: false, input: false },
       },

@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch'
 import {
   claimProfile,
   prototypeEnabled,
+  useAccountFacts,
   useHomeGroupId,
   usePlayer,
   useViewer,
@@ -39,10 +40,11 @@ function MeScreen() {
   const groupId = useHomeGroupId(viewer.playerId)
   const theme = useAppTheme()
   const [verifying, setVerifying] = useState(false)
+  const account = useAccountFacts(viewer.playerId)
 
   if (!player) return <NotFound />
-  const claimed = player.account.kind === 'claimed'
-  const verified = player.account.kind === 'claimed' && player.account.identityVerified
+  const claimed = account.claimed
+  const verified = account.claimed && account.identityVerified
 
   return (
     <Screen
@@ -111,7 +113,7 @@ function MeScreen() {
             </Card>
           </Section>
 
-          <CodeCard player={player} />
+          <CodeCard player={player} claimed={claimed} />
 
           <DetailsEditor player={player} />
           <ContactEditor player={player} />

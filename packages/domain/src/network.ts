@@ -1,6 +1,7 @@
 import { visibleContact, type ContactLink } from './contact'
 import { type GroupId, type Instant, type PlayerId, type SessionId } from './ids'
 import { isMinorOn } from './minor'
+import { type AccountFacts } from './person'
 import { otherPositionsOf, type Foot, type Player, type Position } from './player'
 import { type Attendance, type Session } from './session'
 import { reliabilityOf, type TrustProfile, type Vouch } from './trust'
@@ -51,6 +52,8 @@ type NetworkData = {
  */
 export function networkCardOf(
   player: Player,
+  /** Their Person's (`accountFactsOf`), never the Player's own `account`. */
+  account: AccountFacts,
   data: NetworkData,
   at: Instant,
   /** Whose rows are theirs: a Person's every linked Player (`networkSubjectOf`). Default: the one id. */
@@ -74,8 +77,8 @@ export function networkCardOf(
     position: player.position,
     otherPositions: otherPositionsOf(player),
     foot: player.foot,
-    phone: player.account.kind === 'claimed',
-    identity: player.account.kind === 'claimed' && player.account.identityVerified,
+    phone: account.claimed,
+    identity: account.claimed && account.identityVerified,
     vouches: vouchers.size,
     days: played.length,
     groups: groups.size,

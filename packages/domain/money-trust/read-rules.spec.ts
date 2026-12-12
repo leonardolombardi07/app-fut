@@ -8,6 +8,7 @@ import {
   Session,
   groupAsRead,
   hiredDays,
+  isGuest,
   personAsRead,
   playerAsRead,
   readerFrom,
@@ -148,7 +149,6 @@ describe('rule 2: what is about you is yours', () => {
       groupId: quinta,
       personId: 'duda',
       firstName: 'Duda',
-      account: { kind: 'claimed', identityVerified: false },
       ageBand: 'adult',
       birthDate: '1990-05-01',
       attributes: { pace: { kind: 'simple', value: 70 } },
@@ -160,7 +160,6 @@ describe('rule 2: what is about you is yours', () => {
       groupId: quinta,
       personId: 'carlos',
       firstName: 'Carlos',
-      account: { kind: 'claimed', identityVerified: false },
       ageBand: 'adult',
     })
     expect(playerAsRead(as.carlos, carlos, today)).toEqual(carlos)
@@ -228,7 +227,6 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
       groupId: quinta,
       personId: 'carlos',
       firstName: 'Carlos',
-      account: { kind: 'claimed', identityVerified: true },
       ageBand: 'adult',
       birthDate: '1985-01-01',
       contact: { whatsapp: { value: '5521911112222', audience: 'groups' } },
@@ -238,8 +236,23 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
     const seen = playerAsRead(as.bruno, carlos, today)
     expect(seen.birthDate).toBeUndefined()
     expect(seen.contact).toBeUndefined()
-    expect(seen.account).toEqual({ kind: 'withheld' })
+    expect(seen.ageBand).toBe('withheld')
     expect(seen.attributes).toEqual({ pace: { kind: 'simple', value: 60 } })
+    /* The card names no Person, and still never reads as a guest's (P3c): no claim link for him. */
+    expect(seen.personId).toBeUndefined()
+    expect(isGuest(seen)).toBe(false)
+  })
+
+  it('reads as a guest only a Player nobody stands behind, never a card that withholds it (P3c)', () => {
+    const guest = Player.parse({
+      id: 'fabio',
+      groupId: quinta,
+      firstName: 'Fabio',
+      ageBand: 'adult',
+      standing: { kind: 'member', role: 'member', billing: 'monthly', joinedAt: today },
+    })
+    expect(isGuest(playerAsRead(as.ana, guest, today))).toBe(true)
+    expect(isGuest(playerAsRead(as.edu, guest, today))).toBe(false)
   })
 
   it('reads a card picture only: the shown photo, not the others', () => {
@@ -274,7 +287,6 @@ describe('a group assessments and records never leave the group', () => {
       groupId: quinta,
       personId: 'bruno',
       firstName: 'Bruno',
-      account: { kind: 'claimed', identityVerified: false },
       ageBand: 'adult',
       standing: { kind: 'member', role: 'member', billing: 'monthly', joinedAt: today },
       attributes: { pace: { kind: 'simple', value: 70 } },

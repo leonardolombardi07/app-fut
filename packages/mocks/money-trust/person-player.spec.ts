@@ -1,24 +1,15 @@
-import {
-  Attendance,
-  LedgerEntry,
-  Membership,
-  Player,
-  resourceNames,
-  storedPlayerProblem,
-} from '@repo/domain'
+import { resourceNames, storedPlayerProblem } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { createDb } from '../src/db'
-import { planFold, planSettle } from '../src/fold'
 import { createSeed } from '../src/seed'
 import { membershipsOf } from '../src/standing'
 import { appendsOnly, harness, ids, people, type Harness } from './fixture'
 
 /*
- * Person and Player, P2 (docs/design/person-player.md), on the world after
- * the row upgrade: the member is a Person with a Player in each group. Who
+ * Person and Player (docs/design/person-player.md), on the world as it is
+ * stored from P3d: the member is a Person with a Player in each group. Who
  * someone is moves no money: linking needs both sides, unlinking has its
- * rules, joining two Players re-points their rows and nothing else, and the
- * fold plans before it writes.
+ * rules, and joining two Players re-points their rows and nothing else.
  */
 
 const group = ids.group
@@ -65,8 +56,8 @@ function walkIn(world: Harness, code: string, playerId: string, sessionId: strin
   world.ok('joinByInvite', join(code, playerId, sessionId), null)
 }
 
-describe('the row upgrade', () => {
-  it('makes a Person of an account holder, with a Player in each group they are in', () => {
+describe('the store from P3d: Players of each group, a Person for each account', () => {
+  it('keeps a Person with a Player in each group they are in, each with its standing', () => {
     const world = harness({ shared: true })
     expect(world.db.get('people', people.member)).toMatchObject({ firstName: 'Bruno' })
     expect(world.db.get('players', people.member)).toMatchObject({
@@ -78,187 +69,23 @@ describe('the row upgrade', () => {
       personId: people.member,
       standing: { kind: 'member', role: 'admin' },
     })
-    /* Every membership now lives on its Player. */
-    expect(world.db.rows('memberships')).toEqual([])
+    /* Every membership lives on its Player: a group's members are its member Players. */
     expect(membershipsOf(world.db).filter((row) => row.groupId === other)).toHaveLength(2)
-  })
-
-  it('finds nothing to do the second time', () => {
-    const world = harness({ shared: true })
-    const before = world.snapshot()
-    const plan = planFold(world.db)
-    expect(plan.problems).toEqual([])
-    plan.apply()
-    expect(world.snapshot()).toBe(before)
-  })
-
-  it('plans before it writes: a world it cannot resolve is refused whole', () => {
-    const world = harness()
-    /* Someone without an account in both groups: which group's record is whose is a person's call. */
-    world.db.put(
-      'memberships',
-      Membership.parse({
-        id: 'm-guest-2',
-        groupId: other,
-        playerId: people.guest,
-        role: 'guest',
-        billing: 'unset',
-        attributes: {},
-        joinedAt: '2026-01-02T12:00:00.000Z',
-      }),
-    )
-    const before = world.snapshot()
-    const plan = planFold(world.db)
-    expect(plan.problems).not.toEqual([])
-    expect(world.snapshot()).toBe(before)
-  })
-
-  it('folds again what P1 wrote after a rollback, and moves no money (P3a)', () => {
-    const world = harness({ shared: true })
-    /* P1 back in production: a new member as a membership row, and a contact edited on an account's own Player. */
-    world.db.put(
-      'players',
-      Player.parse({
-        id: 'p-p1',
-        firstName: 'Pia',
-        account: { kind: 'claimed', identityVerified: false },
-        ageBand: 'adult',
-      }),
-    )
-    world.db.put(
-      'memberships',
-      Membership.parse({
-        id: 'm-p1',
-        groupId: group,
-        playerId: 'p-p1',
-        role: 'member',
-        billing: 'unset',
-        attributes: {},
-        joinedAt: '2026-12-12T12:00:00.000Z',
-      }),
-    )
-    const own = world.db.get('players', people.member)
-    if (own === undefined) throw new Error('The member has no Player')
-    world.db.put(
-      'players',
-      Player.parse({
-        ...own,
-        contact: { whatsapp: { value: '5521911112222', audience: 'groups' } },
-      }),
-    )
-    /*
-     * The fee P1 charged them, as P1 wrote it: from P3b no command reads a
-     * membership row, so none can charge someone who is only one.
-     */
-    world.refused('addCharge', charge('fee-p1', group, 'p-p1', 2500), 'admin', 'invalid')
-    world.db.put(
-      'ledger',
-      LedgerEntry.parse({
-        id: 'fee-p1',
-        kind: 'charge',
-        groupId: group,
-        playerId: 'p-p1',
-        amount: 2500,
-        reason: 'other',
-        recordedBy: people.admin,
-        at: '2026-12-12T12:00:00.000Z',
-      }),
-    )
-    const ledger = JSON.stringify(world.ledger())
-
-    const plan = planFold(world.db)
-    expect(plan.problems).toEqual([])
-    plan.apply()
-    expect(world.db.rows('memberships')).toEqual([])
-    expect(world.db.get('players', 'p-p1')).toMatchObject({
-      groupId: group,
-      personId: 'p-p1',
-      standing: { kind: 'member', role: 'member' },
-    })
-    expect(world.db.get('people', people.member)?.contact).toMatchObject({
-      whatsapp: { value: '5521911112222' },
-    })
-    expect(world.db.get('players', people.member)?.contact).toBeUndefined()
-    /* The same rows and amounts: P1's charge still names the Player it was written to. */
-    expect(JSON.stringify(world.ledger())).toBe(ledger)
-    /* And then nothing is left to fold. */
-    const after = world.snapshot()
-    planFold(world.db).apply()
-    expect(world.snapshot()).toBe(after)
-    /* Folded, they are a member every command sees. */
-    world.ok('addCharge', charge('fee-p1-again', group, 'p-p1', 2500), 'admin')
-  })
-
-  it("folds the prototype's own seed", () => {
-    const db = createDb({ seed: () => createSeed(new Date(Date.parse('2026-12-11T12:00:00Z'))) })
-    expect(planFold(db).problems).toEqual([])
-    /* Nina, signed in and in no group, is the one P3b drops; nothing names her Player. */
-    expect(planSettle(db).problems).toEqual([])
-  })
-})
-
-describe('settling P3b: a Player without a group', () => {
-  /** Someone who signed in and joined no group, in today's shape, then folded (P2). */
-  function newcomer(world: Harness, id: string) {
-    world.db.put(
-      'players',
-      Player.parse({
-        id,
-        firstName: 'Nina',
-        ageBand: 'adult',
-        position: 'rightWinger',
-        account: { kind: 'claimed', identityVerified: false },
-      }),
-    )
-    planFold(world.db).apply()
-  }
-
-  it('drops the one P2 left beside an account in no group, keeping its Person and all it holds', () => {
-    const world = harness({ shared: true })
-    newcomer(world, 'p-nina')
-    expect(world.db.get('players', 'p-nina')).toMatchObject({ personId: 'p-nina' })
-    expect(world.db.get('players', 'p-nina')?.groupId).toBeUndefined()
-    const ledger = JSON.stringify(world.ledger())
-    const plan = planSettle(world.db)
-    /* The fixture's outsider is settled already (`foldedSeed`): only she is left. */
-    expect(plan).toEqual({ drop: ['p-nina'], problems: [] })
-    for (const id of plan.drop) world.db.remove('players', id)
     expect(world.db.rows('players').flatMap((row) => storedPlayerProblem(row) ?? [])).toEqual([])
-    /* What the Player held, the Person holds: the names and how she plays. */
-    expect(world.db.get('people', 'p-nina')).toMatchObject({
-      firstName: 'Nina',
-      position: 'rightWinger',
-    })
-    expect(JSON.stringify(world.ledger())).toBe(ledger)
-    /* Settled, there is nothing left to do. */
-    expect(planSettle(world.db)).toEqual({ drop: [], problems: [] })
+    /* A Player holds no account of its own: who has one is their Person's. */
+    for (const row of world.db.rows('players')) expect(Object.keys(row)).not.toContain('account')
   })
 
-  it('still drops it once she joined a group: her Player there names her Person, not it', () => {
-    const world = harness({ shared: true })
-    newcomer(world, 'p-nina')
-    world.db.put(
-      'players',
-      Player.parse({
-        id: 'p-nina-there',
-        groupId: group,
-        personId: 'p-nina',
-        firstName: 'Nina',
-        ageBand: 'adult',
-        account: { kind: 'claimed', identityVerified: false },
-        standing: {
-          kind: 'member',
-          role: 'member',
-          billing: 'unset',
-          joinedAt: '2026-12-11T12:00:00.000Z',
-        },
-      }),
-    )
-    expect(planSettle(world.db).drop).toContain('p-nina')
+  it("writes the prototype's own seed the same way: no Player without its group or standing", () => {
+    const db = createDb({ seed: () => createSeed(new Date(Date.parse('2026-12-11T12:00:00Z'))) })
+    expect(db.rows('players').flatMap((row) => storedPlayerProblem(row) ?? [])).toEqual([])
+    for (const row of db.rows('players')) expect(Object.keys(row)).not.toContain('account')
+    /* Nina signed in and joined no group: a Person only. */
+    expect(db.get('players', 'player-nina')).toBeUndefined()
+    expect(db.get('people', 'player-nina')).toBeDefined()
   })
 
   it('leaves an account with a Person only free to answer a call, as every sign-up from P3b is', () => {
-    /* The fixture's outsider has a Person and no Player (`foldedSeed` settles it), as a sign-up from P3b. */
     const world = harness()
     expect(world.db.get('players', people.outsider)).toBeUndefined()
     expect(world.db.get('people', people.outsider)).toBeDefined()
@@ -276,42 +103,6 @@ describe('settling P3b: a Player without a group', () => {
       'admin',
     )
     world.ok('applyToCall', { callId: 'call-1' }, 'outsider')
-  })
-
-  it('refuses when a row of a group names it', () => {
-    const world = harness({ shared: true })
-    newcomer(world, 'p-nina')
-    world.db.put(
-      'attendances',
-      Attendance.parse({
-        id: 'a-nina',
-        sessionId: ids.ahead,
-        playerId: 'p-nina',
-        answer: 'in',
-        answeredAt: '2026-12-11T12:00:00.000Z',
-        present: true,
-      }),
-    )
-    const plan = planSettle(world.db)
-    /* Any problem stops the upgrade whole, writing nothing (`20261212_person_player_settled`). */
-    expect(plan.drop).toEqual([])
-    expect(plan.problems).toEqual(['player p-nina has no group and is named by attendances'])
-  })
-
-  it('refuses one with no Person: whose record it is, nobody can say', () => {
-    const world = harness({ shared: true })
-    world.db.put(
-      'players',
-      Player.parse({
-        id: 'p-loose',
-        firstName: 'Solto',
-        ageBand: 'adult',
-        account: { kind: 'guest' },
-      }),
-    )
-    const plan = planSettle(world.db)
-    expect(plan.drop).toEqual([])
-    expect(plan.problems).toEqual(['player p-loose has no group and no Person'])
   })
 })
 
@@ -331,30 +122,6 @@ describe('acting from P3b', () => {
         slots: [{ id: 'slot-1', weekday: 4, startTime: '21:00', venueId: ids.venue }],
       },
       'guest',
-      'forbidden',
-    )
-  })
-
-  it('reads no membership row: one alone makes nobody a member, so nobody is charged by it', () => {
-    const world = harness()
-    world.db.put(
-      'memberships',
-      Membership.parse({
-        id: 'm-row',
-        groupId: group,
-        playerId: people.outsider,
-        role: 'admin',
-        billing: 'monthly',
-        attributes: {},
-        joinedAt: '2026-12-12T12:00:00.000Z',
-      }),
-    )
-    expect(membershipsOf(world.db).some((row) => row.id === 'm-row')).toBe(false)
-    /* Not an organizer by it either. */
-    world.refused(
-      'addCharge',
-      charge('by-row', group, people.member, 2500),
-      'outsider',
       'forbidden',
     )
   })
@@ -538,7 +305,7 @@ describe("starting a Player from another group's (decision 6)", () => {
     expect(started?.nickname).toBeUndefined()
     const after = tables(world)
     const changed = resourceNames.filter((name) => before.get(name) !== after.get(name))
-    expect(changed.every((name) => name === 'players' || name === 'memberships')).toBe(true)
+    expect(changed).toEqual(['players'])
     expect(world.ledger().some((row) => JSON.stringify(row).includes('p-new'))).toBe(false)
   })
 

@@ -62,50 +62,6 @@
                               "striker"
                             ]
                           },
-                          "account": {
-                            "oneOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "const": "guest"
-                                  }
-                                },
-                                "required": [
-                                  "kind"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "const": "claimed"
-                                  },
-                                  "identityVerified": {
-                                    "type": "boolean"
-                                  }
-                                },
-                                "required": [
-                                  "kind",
-                                  "identityVerified"
-                                ]
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "kind": {
-                                    "type": "string",
-                                    "const": "withheld"
-                                  }
-                                },
-                                "required": [
-                                  "kind"
-                                ]
-                              }
-                            ]
-                          },
                           "ageBand": {
                             "type": "string",
                             "enum": [
@@ -993,7 +949,6 @@
                         "required": [
                           "id",
                           "firstName",
-                          "account",
                           "ageBand"
                         ]
                       }

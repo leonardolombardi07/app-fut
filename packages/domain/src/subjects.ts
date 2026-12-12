@@ -63,7 +63,6 @@ export const subjectContent = {
   core: [
     'groups',
     'players',
-    'memberships',
     'invites',
     'groupInvitations',
     'ties',
@@ -112,7 +111,7 @@ export const subjectContent = {
     'mediaNotes',
     'mediaFiles',
   ],
-  me: ['people', 'players', 'memberships', 'groupInvitations', 'availabilities', 'photos'],
+  me: ['people', 'players', 'groupInvitations', 'availabilities', 'photos'],
 } as const satisfies Record<SubjectKind, readonly ResourceName[]>
 
 /**
@@ -275,14 +274,6 @@ export function placementOf<Name extends ResourceName>(
       }
       placed.named = [...new Set(placed.named)].sort()
       return placed
-    }
-    case 'memberships': {
-      const membership = row as Row<'memberships'>
-      return {
-        in: [subjectKey('core', membership.groupId), subjectKey('me', membership.playerId)],
-        named: [],
-        moves: [subjectKey('history', membership.groupId)],
-      }
     }
     case 'groupInvitations': {
       const invitation = row as Row<'groupInvitations'>

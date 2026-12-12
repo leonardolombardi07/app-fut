@@ -2943,7 +2943,7 @@ describe('who is free to play', () => {
 
   it('lists a post of someone with a Person and no Player, as every sign-up from P3b is', () => {
     const free = world()
-    /* The outsider is settled (`foldedSeed`): a Person, no Player anywhere. */
+    /* The outsider has an account and no group (`seedPeople`): a Person, no Player anywhere. */
     expect(free.db.get('players', people.outsider)).toBeUndefined()
     const [row] = freeOf(free, 'admin', { playerIds: [people.outsider] }).posts
     expect(row?.player).toEqual({ playerId: people.outsider, firstName: 'Hugo' })
