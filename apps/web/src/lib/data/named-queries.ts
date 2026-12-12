@@ -11,15 +11,19 @@ import {
 } from '@repo/domain'
 import {
   QueryClient,
+  infiniteQueryOptions,
   keepPreviousData,
   skipToken,
+  useInfiniteQuery,
+  usePrefetchQuery,
   useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQueries,
+  useSuspenseQuery,
 } from '@tanstack/react-query'
 import { use, useEffect, useMemo } from 'react'
 import { useViewer } from './persona'
-import { type HistoryPage } from '@repo/api-client'
+import { ApiRequestError, type HistoryPage } from '@repo/api-client'
 
 /*
  * Named queries asked by the screens, for what lies outside the reader's
@@ -47,11 +51,13 @@ const answeredFrom = {
   callSessions: ['openCalls', 'sessions', 'attendances'],
   callCompetitions: ['openCalls', 'competitions', 'matches'],
   /*
-   * Not the days' own lists: a group one is not in is told to nobody here,
-   * and a goal logged anywhere would ask it again. A removal is told to the
-   * person removed (`memberships`).
+   * Not the games, tallies or presence, for the reason given at `groupForm`:
+   * a day joins a career when it is finished, a change to `sessions`, and a
+   * championship's games come with `competitions`; a group one is not in is
+   * told to nobody here. A removal is told to the person removed
+   * (`memberships`).
    */
-  careerOutside: ['memberships', 'groups', 'players', 'people'],
+  career: ['sessions', 'competitions', 'memberships', 'groups', 'players', 'people'],
   discoverFeed: [
     'openCalls',
     'sessions',
@@ -73,6 +79,20 @@ const answeredFrom = {
    * `sessions`; a correction to an old day arrives within the half minute.
    */
   groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
+  /*
+   * The same for the statistics: a pelada joins them when it is finished
+   * (`sessions`). Not `matches`: on a pelada night they change with every
+   * game, and the answer is the group's whole history. A championship game
+   * that ends, or a correction to an old day, shows once the answer is half a
+   * minute old and the screen is shown again or the window comes back.
+   */
+  groupStats: ['sessions', 'competitions'],
+  /*
+   * The same: tonight's games and presence are counted on the device
+   * (`useGroupBonds`), and the ties an organizer sees are read live there.
+   * Who brought whom, vouches, and a day joining the answer once finished.
+   */
+  groupBonds: ['sessions', 'memberships', 'vouches'],
   /* Each group's face, the reader's role and open days, and their balance there. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
   venueAgenda: [
@@ -96,6 +116,13 @@ const answeredFrom = {
   reviewOptions: ['sessions', 'competitions', 'memberships', 'players'],
   /* Tonight's games are counted on the device (`useTrustProfile`). */
   trustProfile: ['sessions', 'memberships', 'players', 'vouches', 'ledger'],
+  /*
+   * A day joins the answer when it is finished (`sessions`), its best player
+   * when its poll closes (`polls`); a championship moves with its games'
+   * start and end, schedule and rulings. Not the games' events: a goal of a
+   * game being played is not on any card.
+   */
+  groupFacts: ['sessions', 'polls', 'competitions', 'matches', 'rulings', 'memberships'],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom
@@ -124,6 +151,18 @@ async function ask<Name extends ScreenQuery>(
 ): Promise<QueryResult<Name>> {
   const { askNamed } = await import('./named-query-client')
   return askNamed(name, input)
+}
+
+/**
+ * Start asking now, without waiting: called before a read that suspends, so
+ * the answers a screen needs travel together instead of one after another.
+ */
+export function useAskAhead<Name extends ScreenQuery>(name: Name, input: QueryInput<Name>): void {
+  const viewer = useViewer().playerId
+  usePrefetchQuery(
+    { queryKey: keyOf(name, viewer, input), queryFn: () => ask(name, input) },
+    namedQueryClient,
+  )
 }
 
 /**
@@ -195,18 +234,18 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
-  if (query.data === undefined && query.isPending) {
-    const id = JSON.stringify(queryKey)
-    let first = firstAnswers.get(id)
-    if (first === undefined) {
-      first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
-        () => undefined,
-        () => undefined,
-      )
-      firstAnswers.set(id, first)
-    }
-    use(first)
+  const id = JSON.stringify(queryKey)
+  let first = firstAnswers.get(id)
+  if (first === undefined && query.data === undefined && query.isPending) {
+    first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
+      () => undefined,
+      () => undefined,
+    )
+    firstAnswers.set(id, first)
   }
+  /* Once a key has waited, every render of it reads the same promise: React wants the render that
+     suspended on it to call `use` again when it resumes, and a settled promise no longer suspends. */
+  if (first !== undefined) use(first)
   return query.data
 }
 
@@ -271,6 +310,92 @@ export function useNamedQueryPages(
     more: () => {
       if (!stale) void query.fetchNextPage()
     },
+  }
+}
+
+/** The days one page of a group's facts holds: the home's few, and the lists' first screenful. */
+export const factsPageSize = 20
+
+/**
+ * A group's facts (`groupFacts`) a page of days at a time, newest first,
+ * with every championship from the first page: one question for the home
+ * and both lists, so moving between them asks nothing new. Waits for the
+ * first page; `more` asks for older days. Paged and refused as a history
+ * page is: a page that fails leaves the rest on screen (`failed`), a refused
+ * cursor starts again from the top.
+ */
+function factsPages(viewer: PlayerId, groupId: GroupId) {
+  const input = { groupId, limit: factsPageSize }
+  return infiniteQueryOptions({
+    queryKey: [...keyOf('groupFacts', viewer, input), 'pages'],
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      ask('groupFacts', pageParam === null ? input : { ...input, before: pageParam }),
+    initialPageParam: firstPage,
+    retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
+    getNextPageParam: (last: QueryResult<'groupFacts'>) => last.next,
+  })
+}
+
+export function useGroupFactsPages(groupId: GroupId) {
+  const viewer = useViewer().playerId
+  const options = factsPages(viewer, groupId)
+  const { queryKey } = options
+  const query = useSuspenseInfiniteQuery(options, namedQueryClient)
+  const stale = query.isFetchNextPageError && refusedAsInvalid(query.error)
+  useEffect(() => {
+    if (stale) void namedQueryClient.resetQueries({ queryKey, exact: true })
+  }, [stale, queryKey])
+  const { pages } = query.data
+  const days = useMemo(() => pages.flatMap((page) => page.days), [pages])
+  return {
+    days,
+    championships: pages[0]?.championships ?? [],
+    hasMore: query.hasNextPage,
+    loading: query.isFetchingNextPage,
+    failed: query.isFetchNextPageError && !stale,
+    more: () => {
+      if (!stale) void query.fetchNextPage()
+    },
+  }
+}
+
+export type GroupFactsPages = ReturnType<typeof useGroupFactsPages>
+
+/** The pages read so far, for a read that must not take its page down. */
+export type GroupFactsKept =
+  | { status: 'waiting' }
+  /** The first page failed: draw what is known without it while it is asked again. */
+  | { status: 'failed' }
+  | {
+      status: 'ready'
+      days: GroupFactsPages['days']
+      championships: GroupFactsPages['championships']
+      hasMore: boolean
+    }
+
+/**
+ * The same pages as `useGroupFactsPages`, from the same question, for the
+ * shell and the home's order: it never suspends or throws. It waits
+ * (`waiting`) for the first page, keeps what it read, and after a failure
+ * asks again now and then.
+ */
+export function useGroupFactsKept(groupId: GroupId): GroupFactsKept {
+  const viewer = useViewer().playerId
+  const query = useInfiniteQuery(
+    {
+      ...factsPages(viewer, groupId),
+      refetchInterval: (state) => (state.state.data === undefined ? 30_000 : false),
+    },
+    namedQueryClient,
+  )
+  const pages = query.data?.pages
+  const days = useMemo(() => pages?.flatMap((page) => page.days) ?? [], [pages])
+  if (pages === undefined) return query.isError ? { status: 'failed' } : { status: 'waiting' }
+  return {
+    status: 'ready',
+    days,
+    championships: pages[0]?.championships ?? [],
+    hasMore: query.hasNextPage,
   }
 }
 
@@ -350,4 +475,71 @@ export function useWholeHistory<Name extends HistoryResource>(
     if (hasMore && !loading && !failed) more()
   }, [hasMore, loading, failed, more])
   return { rows: pages.rows, complete: !hasMore, failed, more }
+}
+
+/** A narrowed history read whole: one question for the slice, its pages one after another. */
+function historySlice<Name extends HistoryResource>(
+  resource: Name,
+  viewer: PlayerId,
+  groupId: GroupId,
+  filter: HistoryFilter,
+  asked: boolean,
+) {
+  return {
+    queryKey: ['history', resource, viewer, groupId, filter, { whole: asked }] as const,
+    queryFn: async (): Promise<Row<Name>[]> => {
+      if (!asked) return []
+      const rows: Row<Name>[] = []
+      let before: string | null = firstPage
+      try {
+        do {
+          const page: HistoryPage<Name> = await historyPage(resource, groupId, before, filter)
+          rows.push(...page.rows)
+          before = page.next
+        } while (before !== null)
+      } catch (error) {
+        /* A history that refuses the reader (they left the group meanwhile) holds nothing for them. */
+        if (error instanceof ApiRequestError && error.status === 404) return []
+        throw error
+      }
+      return rows
+    },
+  }
+}
+
+/**
+ * Every row of a narrowed history at once, waiting for the last page as a
+ * list read waits for its rows: for a check that must see the whole of a
+ * small slice before it decides (is a day's court in the caixa, are its
+ * goalkeepers paid). Asked again with its history (`askAgain`), keeping the
+ * rows it holds meanwhile. `asked` false asks nothing and holds no rows: a
+ * reader the history refuses (someone from outside the group).
+ */
+export function useHistorySlice<Name extends HistoryResource>(
+  resource: Name,
+  groupId: GroupId,
+  filter: HistoryFilter,
+  asked: boolean,
+): readonly Row<Name>[] {
+  const viewer = useViewer().playerId
+  return useSuspenseQuery(historySlice(resource, viewer, groupId, filter, asked), namedQueryClient)
+    .data
+}
+
+/**
+ * Starts the same question before the screen that reads it suspends on
+ * something else, so the two travel side by side rather than one after the
+ * other. Called from an effect: it never suspends and never throws.
+ */
+export function askHistorySliceAhead(
+  resource: HistoryResource,
+  viewer: PlayerId,
+  groupId: GroupId,
+  filter: HistoryFilter,
+  asked: boolean,
+): void {
+  /* A failure here is the reader's to report when it asks: nothing to say twice. */
+  namedQueryClient
+    .query(historySlice(resource, viewer, groupId, filter, asked))
+    .catch(() => undefined)
 }

@@ -3,7 +3,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { useMemo } from 'react'
-import { useAttendances, useBonds, useSession, type GroupInsights } from '@/lib/data'
+import { useAttendances, useGroupBonds, useSession } from '@/lib/data'
 import { TieEditor } from '../affinity/tie-editor'
 
 /** The pelada on screen, when the player is looked at from one. */
@@ -22,12 +22,10 @@ function useSessionOnScreen(): SessionId | undefined {
 export function AffinityTab({
   groupId,
   playerId,
-  insights,
   editable,
 }: {
   groupId: GroupId
   playerId: PlayerId
-  insights: GroupInsights
   editable: boolean
 }) {
   const sessionId = useSessionOnScreen()
@@ -44,13 +42,13 @@ export function AffinityTab({
         <ChevronRight aria-hidden="true" className="size-4" />
       </Link>
       {sessionId === undefined ? (
-        <Editor groupId={groupId} playerId={playerId} insights={insights} editable={editable} />
+        <Editor groupId={groupId} playerId={playerId} editable={editable} />
       ) : (
         <InSession
           sessionId={sessionId}
           groupId={groupId}
           playerId={playerId}
-          insights={insights}
+         
           editable={editable}
         />
       )}
@@ -65,7 +63,6 @@ function InSession({
   sessionId: SessionId
   groupId: GroupId
   playerId: PlayerId
-  insights: GroupInsights
   editable: boolean
 }) {
   const session = useSession(sessionId)
@@ -84,17 +81,15 @@ function InSession({
 function Editor({
   groupId,
   playerId,
-  insights,
   editable,
   first,
 }: {
   groupId: GroupId
   playerId: PlayerId
-  insights: GroupInsights
   editable: boolean
   first?: readonly PlayerId[] | undefined
 }) {
-  const bonds = useBonds(groupId, insights, true)
+  const bonds = useGroupBonds(groupId, true)
   return (
     /* Keyed by the person: the order is fixed while their tab is open. */
     <TieEditor

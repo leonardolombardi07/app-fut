@@ -270,7 +270,7 @@ function MatchDetail({
               events={events}
               squad={day.squad}
               bonds={day.bonds}
-              insights={day.insights}
+              form={day.form}
               teams={day.play.teams}
               onTeamEdit={(team, next) => {
                 void editTeams({

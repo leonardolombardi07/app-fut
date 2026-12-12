@@ -30,7 +30,7 @@ export function TeamEditor({
   /** On court: what follows having teams. */
   next?: { label: ReactNode; onNext: () => void }
 }) {
-  const { session, squad, bonds, insights, play, roster, can } = day
+  const { session, squad, bonds, form, play, roster, can } = day
   const participants = useParticipants(session.id)
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -74,7 +74,7 @@ export function TeamEditor({
         board={board}
         squad={squad}
         bonds={bonds}
-        insights={insights}
+        form={form}
         playersPerTeam={session.playersPerTeam}
         editable={editable}
         commit={commit}

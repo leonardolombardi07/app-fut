@@ -14114,6 +14114,11 @@
                                   "closed"
                                 ]
                               },
+                              "closesAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
                               "kind": {
                                 "type": "string",
                                 "const": "bestPlayer"
@@ -14182,6 +14187,11 @@
                                   "open",
                                   "closed"
                                 ]
+                              },
+                              "closesAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                               },
                               "kind": {
                                 "type": "string",
@@ -54968,7 +54978,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member of the session's group, or someone hired from outside to play that day (a goalkeeper only where the group opens the day to its hired keepers). Refused for a ranking poll (use submitBallot) or a closed poll. Changes: polls.",
+        "description": "Casts, changes or takes back (choiceId null) the signed-in person's vote in an open best-goal poll; their earlier vote is replaced. Any member of the session's group, or someone hired from outside to play that day (a goalkeeper only where the group opens the day to its hired keepers). Refused for a ranking poll (use submitBallot) or a closed poll, including one past its deadline (48 hours after the session ends). Changes: polls.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -55263,7 +55273,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there (from outside the group, only someone hired to play that day, a goalkeeper only where the group opens the day to its hired keepers), or any organizer. Cannot rank yourself or anyone not there. New ids: pollId (only if the session has no poll yet). Changes: polls.",
+        "description": "Submits the signed-in person's whole ranking of the best players of a finished session, replacing their earlier ballot; an empty ranking takes it back. Players who were there (from outside the group, only someone hired to play that day, a goalkeeper only where the group opens the day to its hired keepers), or any organizer. Cannot rank yourself or anyone not there. Refused once the poll is closed or past its deadline, 48 hours after the session ends. New ids: pollId (only if the session has no poll yet). Changes: polls.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -55321,6 +55331,289 @@
                       "sessionId",
                       "pollId",
                       "ranking"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: whether it would be accepted, and what it would change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/closePoll": {
+      "post": {
+        "operationId": "closePoll",
+        "tags": [
+          "commands"
+        ],
+        "description": "Closes a finished session's poll (best player or best goal) before it closes by itself, 48 hours after the session ends; the votes it holds count from then on (best of the day, crowns, career). Organizers only. Does nothing if already closed; nothing reopens a poll. Changes: polls.",
+        "x-money": false,
+        "x-trust": false,
+        "x-destructive": true,
+        "x-needs-confirmation": true,
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/dryRun"
+          },
+          {
+            "$ref": "#/components/parameters/confirmation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "pollId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "pollId"
                     ]
                   }
                 },
@@ -92446,7 +92739,7 @@
         "tags": [
           "queries"
         ],
-        "description": "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair.",
+        "description": "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -92557,11 +92850,19 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "sessionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
                         }
                       },
                       "required": [
                         "groupId",
-                        "pairs"
+                        "pairs",
+                        "sessionIds"
                       ],
                       "additionalProperties": false
                     }
@@ -93111,7 +93412,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+        "description": "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -93143,6 +93444,11 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 100
+                      },
+                      "before": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
                       }
                     },
                     "required": [
@@ -93180,6 +93486,12 @@
                         "groupId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "days": {
                           "type": "array",
@@ -93550,6 +93862,7 @@
                       },
                       "required": [
                         "groupId",
+                        "next",
                         "days",
                         "championships"
                       ],
@@ -102057,6 +102370,11 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "dayMatches": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -102301,6 +102619,43 @@
                                     "cards",
                                     "stageId",
                                     "round"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "startsAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayMatches": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "day",
+                                    "startsAt",
+                                    "dayMatches"
                                   ],
                                   "additionalProperties": false
                                 }
@@ -103106,6 +103461,11 @@
                                   ],
                                   "additionalProperties": false
                                 }
+                              },
+                              "dayMatches": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -103350,6 +103710,43 @@
                                     "cards",
                                     "stageId",
                                     "round"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "startsAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "dayMatches": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "day",
+                                    "startsAt",
+                                    "dayMatches"
                                   ],
                                   "additionalProperties": false
                                 }

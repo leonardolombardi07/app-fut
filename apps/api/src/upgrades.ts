@@ -5,6 +5,7 @@ import {
   timingOfTimes,
   type Membership,
   type Player,
+  type Poll,
   type ResourceName,
   type Session,
 } from '@repo/domain'
@@ -137,6 +138,27 @@ export const upgrades: readonly Upgrade[] = [
         db.put('sessions', next)
       }
       return ['sessions']
+    },
+  },
+  {
+    /*
+     * C25.15: until this release nothing closed a poll, so every real day's
+     * poll is still open and its votes count nowhere. The owner ruled
+     * (2026-12-11) that those left open close at release, counting the votes
+     * they hold: every open poll of a finished day closes, whatever its
+     * deadline, its votes as they are. A day not finished keeps its poll open.
+     * The writes move each day's history, so the crowns and the best of each
+     * day reach the answers counted from it. A second run finds none left.
+     */
+    name: '20261211_polls_closed',
+    run(db) {
+      for (const poll of db.rows('polls')) {
+        if (poll.status !== 'open') continue
+        if (db.get('sessions', poll.sessionId)?.status !== 'finished') continue
+        const next: Poll = { ...poll, status: 'closed' }
+        db.put('polls', next)
+      }
+      return ['polls']
     },
   },
   {

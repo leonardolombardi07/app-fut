@@ -77,6 +77,27 @@ export function within(period: Period, instant: string, today: Date, timeZone: s
   }
 }
 
+/**
+ * The first and last day a period counts, in the browser's calendar, as the
+ * server takes a period (`StatsPeriod`). "The last twelve months" runs from
+ * this day a year ago, the whole day.
+ */
+export function daysOf(period: Period, today: Date): { from?: LocalDay; to?: LocalDay } {
+  switch (period.kind) {
+    case 'all':
+      return {}
+    case 'year':
+      return { from: `${String(period.year)}-01-01`, to: `${String(period.year)}-12-31` }
+    case 'lastYear': {
+      const from = new Date(today)
+      from.setFullYear(from.getFullYear() - 1)
+      return { from: localDay(from), to: localDay(today) }
+    }
+    case 'range':
+      return { from: period.from, to: period.to }
+  }
+}
+
 function dateOf(local: LocalDay): Date {
   const [year, month, dayOfMonth] = local.split('-').map(Number)
   return new Date(year ?? 1970, (month ?? 1) - 1, dayOfMonth ?? 1)

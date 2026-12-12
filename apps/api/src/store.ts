@@ -129,13 +129,19 @@ const cache = {
  * next raises `writes` to 9 and ships the row upgrade that stores each
  * player's computed overall at their position, so nothing visibly changes.
  *
- * Shape 10: a group's `timeZone` (C25.14): the zone its days are kept in,
+ * Shape 10: a poll's `closesAt` (C25.15), when it closes by itself, so a day
+ * finished late still gets its 48 hours. Learned one release (a poll without
+ * it keeps the deadline derived from its day); the next raises `writes` to 10
+ * and `finishSession` sets it. No row upgrade: an open poll without it keeps
+ * the derived deadline.
+ *
+ * Shape 11: a group's `timeZone` (C25.14): the zone its days are kept in,
  * absent read as `defaultTimeZone`. Learned one release; the next raises
- * `writes` to 10 (past 9, so it ships after C25.3's write half or with it),
- * lets an organizer set it (`setGroupTimeZone`) and ships the row upgrade
- * `20261211_group_time_zone` that fills it.
+ * `writes` to 11 (past 9 and 10, so it ships with or after their write
+ * halves), lets an organizer set it (`setGroupTimeZone`) and ships the row
+ * upgrade `20261211_group_time_zone` that fills it.
  */
-export const rowShape = { reads: 10, writes: 10 } as const
+export const rowShape = { reads: 11, writes: 11 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {

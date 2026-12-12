@@ -1062,6 +1062,14 @@ export function submitBallot(input: {
   })
 }
 
+/**
+ * Close a day's poll before its deadline (48 hours after the day ends): its
+ * votes count from then on. Organizers; confirmed first, and nothing reopens it.
+ */
+export function closePoll(input: { pollId: string }): Promise<boolean> {
+  return send('closePoll', { pollId: PollId.parse(input.pollId) })
+}
+
 /* ---------------------------------- Trust ---------------------------------- */
 /* Trust is a statement others act on: confirmed first, and never quietly taken back. */
 

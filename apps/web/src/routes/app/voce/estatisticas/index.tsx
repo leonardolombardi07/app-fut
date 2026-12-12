@@ -1,4 +1,4 @@
-import { GroupId, displayName, playerHistory } from '@repo/domain'
+import { GroupId, displayName } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { CalendarRange, LayoutDashboard, ListOrdered } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
+import { cn } from '@/lib/cn'
 import { now, useMembershipsOf, useNow, usePlayer, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
@@ -72,8 +73,7 @@ function CareerScreen() {
     [periodo],
   )
   const career = useCareer(viewer.playerId, period, grupo)
-  const { stats, row, input } = career
-  const days = useMemo(() => playerHistory(input, row), [input, row])
+  const { stats, row, history: days } = career
   const { groupById, closed, closedDays } = career
   const memberOf = useMemo(
     () => new Set(memberships.map((membership) => membership.groupId)),
@@ -254,61 +254,67 @@ function CareerScreen() {
           }}
         />
 
-        <Tabs
-          label={intl.formatMessage({ id: 'career.tabs' })}
-          value={tab}
-          onValueChange={(next) => {
-            go({ aba: next })
-          }}
-          items={items}
+        {/* Another cut is asked: the last one stays drawn, dimmed, until it comes. */}
+        <div
+          aria-busy={career.pending}
+          className={cn('transition-opacity', career.pending && 'opacity-60')}
         >
-          {row === undefined ? (
-            <div className="pt-4">
-              <EmptyState
-                title={intl.formatMessage({ id: 'career.period.empty' })}
-                action={
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      go({ periodo: everything, grupo: null })
+          <Tabs
+            label={intl.formatMessage({ id: 'career.tabs' })}
+            value={tab}
+            onValueChange={(next) => {
+              go({ aba: next })
+            }}
+            items={items}
+          >
+            {row === undefined ? (
+              <div className="pt-4">
+                <EmptyState
+                  title={intl.formatMessage({ id: 'career.period.empty' })}
+                  action={
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        go({ periodo: everything, grupo: null })
+                      }}
+                    >
+                      {intl.formatMessage({ id: 'stats.period.seeAll' })}
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <TabPanel value="resumo" className="@container">
+                  <Summary
+                    name={name}
+                    kicker={kicker}
+                    stats={stats}
+                    row={row}
+                    days={days}
+                    playerId={viewer.playerId}
+                    groups={groupById}
+                    memberOf={memberOf}
+                    closed={closed}
+                    closedDays={closedDays}
+                    byGroup={grupo === undefined}
+                    range={range}
+                    onSeeGames={() => {
+                      go({ aba: 'jogos' })
                     }}
-                  >
-                    {intl.formatMessage({ id: 'stats.period.seeAll' })}
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <>
-              <TabPanel value="resumo" className="@container">
-                <Summary
-                  name={name}
-                  kicker={kicker}
-                  stats={stats}
-                  row={row}
-                  days={days}
-                  playerId={viewer.playerId}
-                  groups={groupById}
-                  memberOf={memberOf}
-                  closed={closed}
-                  closedDays={closedDays}
-                  byGroup={grupo === undefined}
-                  range={range}
-                  onSeeGames={() => {
-                    go({ aba: 'jogos' })
-                  }}
-                />
-              </TabPanel>
-              <TabPanel value="jogos">
-                <MatchHistory
-                  days={days}
-                  groups={career.groups.length > 1 ? groupById : undefined}
-                  closed={closed}
-                />
-              </TabPanel>
-            </>
-          )}
-        </Tabs>
+                  />
+                </TabPanel>
+                <TabPanel value="jogos">
+                  <MatchHistory
+                    days={days}
+                    groups={career.groups.length > 1 ? groupById : undefined}
+                    closed={closed}
+                  />
+                </TabPanel>
+              </>
+            )}
+          </Tabs>
+        </div>
       </div>
     </Screen>
   )

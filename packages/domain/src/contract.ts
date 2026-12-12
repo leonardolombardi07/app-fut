@@ -1637,6 +1637,15 @@ export const commands = {
     touches: ['polls'],
   }),
   /**
+   * Close a day's poll before its deadline (48 hours after the day ends, when
+   * it closes by itself): the votes it holds count from then on. Organizers
+   * only. Nothing reopens a poll.
+   */
+  closePoll: command({
+    input: z.object({ pollId: PollId }),
+    touches: ['polls'],
+  }),
+  /**
    * The actor's review of a player: the main score, and whatever attributes
    * they also rated. Reviewing again adds a review; only the latest counts.
    * The server stamps the time and the voice (organizer or player).

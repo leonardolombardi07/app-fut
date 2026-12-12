@@ -55,7 +55,6 @@ export function AffinityScreen({
           >
             <AffinityTab
               groupId={member.groupId}
-              insights={member.insights}
               editable={member.can('ties.edit')}
               among={place.tiesAmong}
               nivel={routing.search.nivel}

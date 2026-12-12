@@ -176,7 +176,7 @@ function Teams({
             board={board}
             squad={squad}
             bonds={data.bonds}
-            insights={data.insights}
+            form={data.form}
             playersPerTeam={competition.playersPerTeam}
             editable={editable}
             commit={data.commit}

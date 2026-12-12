@@ -400,12 +400,13 @@ export function useCompetitions() {
   return useLiveQuery((q) => q.from({ row: collections().competitions })).data
 }
 
-/** The championships one group runs. */
-export function useGroupCompetitions(groupId: GroupId) {
+/** The championships one group runs; none while no group is named (a booking for the venue itself). */
+export function useGroupCompetitions(groupId: GroupId | undefined) {
   useReady('competitions')
-  return useLiveQuery((q) =>
-    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
-  ).data
+  const { data } = useLiveQuery((q) =>
+    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId ?? '')),
+  )
+  return useMemo(() => (groupId === undefined ? [] : data), [data, groupId])
 }
 
 export function useCompetition(competitionId: CompetitionId) {
@@ -595,26 +596,20 @@ export function useAttributeChanges(groupId: GroupId) {
 /**
  * What the group's home and the rail's Peladas and Campeonatos cards read:
  * one source, so the two never load or derive the list differently. `ready`
- * is false until all three reads have arrived, and both then show the same
+ * is false until both reads have arrived, and both then show the same
  * skeleton instead of mistaking "not yet" for "none".
  */
 export function useRecentSource(groupId: GroupId) {
-  useReady('sessions', 'competitions', 'matches')
+  useReady('sessions', 'competitions')
   const sessions = useLiveQuery((q) =>
     q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
   )
   const competitions = useLiveQuery((q) =>
     q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
   )
-  const matches = useLiveQuery((q) => q.from({ row: collections().matches }))
-  const ready = sessions.isReady && competitions.isReady && matches.isReady
+  const ready = sessions.isReady && competitions.isReady
   return useMemo(
-    () => ({
-      ready,
-      sessions: sessions.data,
-      competitions: competitions.data,
-      matches: matches.data,
-    }),
-    [ready, sessions.data, competitions.data, matches.data],
+    () => ({ ready, sessions: sessions.data, competitions: competitions.data }),
+    [ready, sessions.data, competitions.data],
   )
 }

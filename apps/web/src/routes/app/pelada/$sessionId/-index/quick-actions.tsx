@@ -15,7 +15,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { finishSession, useLedger, useNow, useOpenCalls } from '@/lib/data'
+import { finishSession, useDayLedger, useNow, useOpenCalls, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { bookingsShown } from '@/lib/unfinished'
@@ -66,7 +66,8 @@ export function QuickActions({
   const [spending, setSpending] = useState(false)
   const calls = useOpenCalls()
   const format = useFormat()
-  const ledger = useLedger(session.groupId)
+  const viewer = useViewer().playerId
+  const ledger = useDayLedger(session.groupId, session.id, viewer)
   /* Finishing records the court price among those present: said before the tap, since it moves money. */
   const courtOnFinish =
     money &&

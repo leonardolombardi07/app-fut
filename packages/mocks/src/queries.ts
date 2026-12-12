@@ -10,6 +10,7 @@ import {
   type LedgerView,
   groupBondsOf,
   groupFactsOf,
+  HistoryCursor,
   groupFormOf,
   careerOutsideInput,
   occasionKey,
@@ -533,6 +534,23 @@ function cursorOf(cursor: string): { openedAt: string; id: string } {
   return { openedAt: openedAt.data, id: id.data }
 }
 
+/**
+ * A page of days' cursor: a history page's (`HistoryCursor`, the last day's
+ * start and id). Anything else is refused as invalid.
+ */
+function daysCursorOf(before: string | undefined): { at: string; key: string } | undefined {
+  if (before === undefined) return undefined
+  let json: unknown
+  try {
+    json = JSON.parse(before)
+  } catch {
+    return refuse('invalid', 'before: not one this query gave')
+  }
+  const parsed = HistoryCursor.safeParse(json)
+  if (!parsed.success) return refuse('invalid', 'before: not one this query gave')
+  return parsed.data
+}
+
 /** The actor's own row: their Person when they have one, else today's Player (C24.14). */
 function selfOf(ctx: Context, actor: Actor) {
   return (
@@ -1028,7 +1046,8 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   groupFacts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
-    const facts = groupFactsOf(group.id, input.limit, {
+    const before = daysCursorOf(input.before)
+    const facts = groupFactsOf(group.id, { limit: input.limit, before }, {
       sessions: ctx.rows('sessions'),
       attendances: ctx.rows('attendances'),
       matches: ctx.rows('matches'),
@@ -1038,8 +1057,13 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       competitions: ctx.rows('competitions'),
       rulings: ctx.rows('rulings'),
     })
+    const last = facts.days.at(-1)
     return {
       groupId: group.id,
+      next:
+        facts.more && last !== undefined
+          ? JSON.stringify({ at: last.session.startsAt, key: last.session.id })
+          : null,
       days: facts.days.map(({ mvp, ...day }) => (mvp === undefined ? day : { ...day, mvp })),
       championships: facts.championships.map(({ span, last, goals, champion, ...rest }) => ({
         ...rest,
@@ -1053,7 +1077,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   groupBonds(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
-    const pairs = groupBondsOf(group.id, {
+    const { pairs, sessionIds } = groupBondsOf(group.id, {
       sessions: ctx.rows('sessions'),
       matches: ctx.rows('matches'),
       matchEvents: ctx.rows('matchEvents'),
@@ -1066,6 +1090,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     return {
       groupId: group.id,
       pairs: pairs.map(({ tie, ...pair }) => (tie === undefined ? pair : { ...pair, tie })),
+      sessionIds,
     }
   },
 
@@ -2581,6 +2606,7 @@ function servedCareer(
         crowns: won(session.id, 'bestPlayer'),
         bestGoals: won(session.id, 'bestGoal'),
         matches: served,
+        dayMatches: day.dayMatches,
       })
       continue
     }
@@ -2592,8 +2618,16 @@ function servedCareer(
       name: competition.name,
       timeZone: competition.timeZone,
       matches: [],
+      days: [],
     }
     championships.set(competition.id, entry)
+    if (day.occasion.kind === 'competition') {
+      entry.days?.push({
+        day: day.occasion.day,
+        startsAt: day.startsAt === null ? null : Instant.parse(day.startsAt),
+        dayMatches: day.dayMatches,
+      })
+    }
     for (const match of served) {
       const context = day.matches.find((line) => line.match.id === match.matchId)?.match.context
       if (context?.kind !== 'competition') continue

@@ -65,19 +65,37 @@ export type GroupFactsInput = {
   rulings: readonly Ruling[]
 }
 
-/** The latest `limit` finished days, newest first, and every championship of the group. */
+/** Where a page of days starts: after the day with this start and id, as a history page's cursor. */
+export type DaysCursor = { at: string; key: string }
+
+/** The days a page holds: newest first, by start, then id. */
+function afterCursor(session: Session, before: DaysCursor | undefined): boolean {
+  if (before === undefined) return true
+  return session.startsAt < before.at || (session.startsAt === before.at && session.id > before.key)
+}
+
+/**
+ * The latest `limit` finished days, newest first, after `before` when given,
+ * and whether more are older (`more`); every championship of the group on
+ * the first page only (`before` absent), none on the next.
+ */
 export function groupFactsOf(
   groupId: string,
-  limit: number,
+  page: { limit: number; before?: DaysCursor | undefined },
   input: GroupFactsInput,
-): { days: DayFacts[]; championships: ChampionshipFacts[] } {
-  const days = input.sessions
-    .filter((session) => session.groupId === groupId && session.status === 'finished')
+): { days: DayFacts[]; more: boolean; championships: ChampionshipFacts[] } {
+  const older = input.sessions
+    .filter(
+      (session) =>
+        session.groupId === groupId &&
+        session.status === 'finished' &&
+        afterCursor(session, page.before),
+    )
     .sort((a, b) => compare(b.startsAt, a.startsAt) || compare(a.id, b.id))
-    .slice(0, limit)
+  const days = older.slice(0, page.limit)
   const dayIds = new Set<string>(days.map((session) => session.id))
   const competitions = input.competitions
-    .filter((competition) => competition.groupId === groupId)
+    .filter((competition) => page.before === undefined && competition.groupId === groupId)
     .sort((a, b) => compare(a.id, b.id))
   const competitionIds = new Set<string>(competitions.map((competition) => competition.id))
   const matches = input.matches.filter((match) =>
@@ -127,6 +145,7 @@ export function groupFactsOf(
         mvp: mvps.get(session.id),
       }
     }),
+    more: older.length > days.length,
     championships: competitions.map((competition) =>
       championshipFacts(competition, matches, eventsByMatch, input.rulings),
     ),
