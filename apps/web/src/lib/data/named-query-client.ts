@@ -1,4 +1,4 @@
-import { createQueryClient } from '@repo/api-client'
+import { createQueryClient, type TaggedAnswer } from '@repo/api-client'
 import { type QueryInput, type QueryName, type QueryResult } from '@repo/domain'
 import { apiOptions, ensureBackend } from './backend'
 
@@ -11,10 +11,12 @@ import { apiOptions, ensureBackend } from './backend'
 
 const client = createQueryClient(apiOptions)
 
+/** Ask a named query; `holds` is the `ETag` of the answer kept, told `held` while it is current. */
 export async function askNamed<Name extends QueryName>(
   name: Name,
   input: QueryInput<Name>,
-): Promise<QueryResult<Name>> {
+  holds?: string,
+): Promise<TaggedAnswer<QueryResult<Name>>> {
   await ensureBackend()
-  return client.query(name, input)
+  return client.queryTagged(name, input, holds)
 }
