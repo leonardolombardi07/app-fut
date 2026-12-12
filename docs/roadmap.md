@@ -18,7 +18,7 @@ The work that is ready to be built is in [backlog.csv](backlog.csv), one row per
 
 ### Safety net
 
-- [ ] **The owner's one-sitting setup before release day**: [owner-setup.md](owner-setup.md) lists every cloud setting only the owner can make, with the release that needs it. Left on 2026-12-12: the AWS billing check and AppSync cleanup, Neon's retention, the Neon dress-rehearsal branch (its tooling is not built). Then `SUBJECTS_PRUNE` after release 15, and the Google client's publication.
+- [ ] **The owner's one-sitting setup before release day**: [owner-setup.md](owner-setup.md) lists every cloud setting only the owner can make, with the release that needs it. Left on 2026-12-12: the AWS billing check and AppSync cleanup, Neon's retention, the Neon dress-rehearsal branch (the tool is built, `rehearse.ps1 -Copy`, never run on Neon). Then `SUBJECTS_PRUNE` after release 15, and the Google client's publication.
 
 - **Neon stays on Free** (decided 2026-12-09): 6 hours of history is enough while the app is a beta. Revisit before leaving beta.
 - [ ] **A bucket for the nightly export** (C23.5; the bucket exists since 2026-12-10, the owner sets two variables and two secrets in GitHub, backlog.csv): AWS S3 in sa-east-1 (decided 2026-12-09), the same provider as file storage. Until it exists there is no backup outside the database, so an export by hand goes before any release that changes stored rows.

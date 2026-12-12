@@ -1,0 +1,27 @@
+{
+  "about": "What rehearse.ps1 -Copy knows of production, recorded ahead of the run and reviewed in a commit. productionEndpoint: the Neon compute endpoint of the production branch (the first label of its host, ep-..., without -pooler); the script refuses a copy on it, and refuses to run while it is empty. counts: production as docs/release-plan.md records it ('Where things stand'); a copy that differs in any of them is stopped before its first write. Production moves as people use it: on the day, read them again on production with the baseline and the query 'production' of scripts/rehearse/report.mjs (Neon's SQL editor, read only), then update this file and the plan in one commit.",
+  "productionEndpoint": "",
+  "read": "2026-12-12",
+  "counts": {
+    "engine": "typed",
+    "shape": 1,
+    "migrations": 13,
+    "upgrades": 0,
+    "invalidIndexes": 0,
+    "groups": 3,
+    "groups_with_time_zone": 0,
+    "players": 85,
+    "players_with_group": 0,
+    "memberships": 87,
+    "removed_memberships": 0,
+    "accounts": 2,
+    "accounts_with_player": 2,
+    "accounts_without_group": 0,
+    "people_table": false,
+    "sessions": 7,
+    "sessions_old_times": 0,
+    "sessions_with_duration": 0,
+    "polls_open": 0,
+    "polls_to_close": 0
+  }
+}
