@@ -88,6 +88,8 @@ export function startLiveSocket(askFeed: () => void): void {
   /** Our own person channel's subject (`me:<id>`): when it moves, a membership may have changed. */
   let ownSubject: string | undefined
   let stopped = false
+  /** The championship page the token was asked on: another page asks for its own channel. */
+  let askedOn: string | undefined
 
   function clearTimers(): void {
     if (renewTimer !== undefined) window.clearTimeout(renewTimer)
@@ -125,6 +127,9 @@ export function startLiveSocket(askFeed: () => void): void {
     clearTimers()
     close()
     const mine = generation
+    askedOn = publicAddress()
+    /* Off a public page a visitor has nothing to hear, and a refusal would read as a lost session. */
+    if (!signedIn() && askedOn === undefined) return
     let answer: SignalsConnection | undefined
     try {
       const response = await apiFetch(`${apiPaths.signals}${publicChannelQuery('?')}`)
@@ -258,5 +263,13 @@ export function startLiveSocket(askFeed: () => void): void {
   document.addEventListener('visibilitychange', backOnScreen)
   window.addEventListener('online', backOnScreen)
   window.addEventListener('pagehide', close)
+  /*
+   * Moving within the app to another championship's page, or off one, asks
+   * for the channels of where the page is now. A comparison of the path,
+   * once a second: the router is not this module's to listen to.
+   */
+  window.setInterval(() => {
+    if (!stopped && !document.hidden && publicAddress() !== askedOn) void connect()
+  }, 1000)
   void connect()
 }
