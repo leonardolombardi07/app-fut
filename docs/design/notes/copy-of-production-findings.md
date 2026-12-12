@@ -46,5 +46,9 @@ Screens and behaviours only: no names, addresses or ids of real people.
   and the web deployment's own address met the wall.
 - **Left behind**: the failure step removed both deployments (the alias went with them). The Neon
   branch stays until the label is removed or it expires.
-- **Status**: sent to the coordinator (suggested: retry a 404 for a bounded time, still refusing an
-  open app at once).
+- **Fix** (candidate 35d14d19): `copy-deployments.mjs protected` asks again every 5 s for up to
+  90 s, only while the answer is a 404 carrying Vercel's `x-vercel-error` header (logged as
+  `copy-deployments.not-yet` with the header's value). A 200, the app's own 404 (no such header) or
+  anything else still fails at once, and the refusal names the header. If the alias is truly
+  outside the protection, the run ends in a refusal naming what it saw.
+- **Status**: re-pinned at 35d14d19, waiting for its Linux check before the next run.
