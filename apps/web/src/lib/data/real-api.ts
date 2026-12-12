@@ -119,10 +119,9 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     throw new Unanswered(error, requestId)
   }
   lastRequest = response.headers.get(requestIdHeader) ?? requestId
-  if ((init.method ?? 'GET') === 'GET') {
-    if (response.status === 401) sessionLost()
-    const seq = response.headers.get(changeSeqHeader)
-    if (response.ok && seq !== null) lowerCursor(Number(seq))
-  }
+  if ((init.method ?? 'GET') === 'GET' && response.status === 401) sessionLost()
+  /* A list or a subjects answer (a POST) says how far the store had got. */
+  const seq = response.headers.get(changeSeqHeader)
+  if (response.ok && seq !== null) lowerCursor(Number(seq))
   return response
 }

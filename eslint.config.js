@@ -31,6 +31,19 @@ const impureForDomain = {
   message: '@repo/domain is pure: no framework, database, network or Node imports.',
 }
 
+/** @repo/rules runs in the API and in the prototype's mock in the browser (C22.8): pure like the domain. */
+const impureForRules = {
+  group: impureForDomain.group,
+  message:
+    '@repo/rules runs in the API and the browser: no framework, database, network or Node imports.',
+}
+
+/** The mock runs the rules; the rules never run the mock (one arrow, no cycle). */
+const mockForRules = {
+  group: ['@repo/mocks', '@repo/mocks/**', '**/packages/mocks/**'],
+  message: '@repo/rules never imports @repo/mocks: the mock imports the rules.',
+}
+
 /** The web app is a frontend: the server is `apps/api`, reached over HTTP (`@/lib/api-link`). */
 const serverForWeb = {
   group: [
@@ -170,9 +183,15 @@ export default tseslint.config(
   },
   {
     files: ['packages/**/*.{ts,tsx}'],
-    ignores: ['packages/domain/**'],
+    ignores: ['packages/domain/**', 'packages/rules/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [appImports] }],
+    },
+  },
+  {
+    files: ['packages/rules/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [appImports, impureForRules, mockForRules] }],
     },
   },
   {

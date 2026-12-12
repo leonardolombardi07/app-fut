@@ -1,4 +1,4 @@
-import { type CompetitionId, type DayStats, type GroupId } from '@repo/domain'
+import { type DayStats, type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -10,10 +10,8 @@ import { SideView } from '../side-view'
 import { dayKey, occasionLink, opensOccasion, type ClosedDays } from './occasion'
 
 /** Which group's clock a day is on, on a list across groups (`DayClock`). */
-function clockKeys(day: DayStats): { groupId: GroupId | undefined; competitionId?: CompetitionId } {
-  return day.occasion.kind === 'session'
-    ? { groupId: day.session?.groupId }
-    : { groupId: undefined, competitionId: day.occasion.competitionId }
+function clockKeys(day: DayStats): { groupId: GroupId | undefined; timeZone: string | undefined } {
+  return { groupId: day.session?.groupId, timeZone: day.timeZone }
 }
 
 const cardClass = 'flex items-start gap-3 rounded-2xl border border-border bg-surface p-4'

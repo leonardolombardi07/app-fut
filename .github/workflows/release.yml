@@ -95,6 +95,8 @@ jobs:
       # The money and trust tests (AGENTS.md), before anything is migrated or
       # deployed: a release that breaks one stops here. No secret: they need none.
       - run: pnpm test:money-trust
+      # The committed share cards are what the templates draw now (docs/design/link-previews.md).
+      - run: node apps/web/scripts/share-cards.ts --check
 
       - name: What production runs now
         id: base

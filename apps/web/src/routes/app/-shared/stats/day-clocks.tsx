@@ -1,15 +1,14 @@
-import { type CompetitionId, type GroupId } from '@repo/domain'
+import { type GroupId } from '@repo/domain'
 import { createContext, use, type ReactNode } from 'react'
 import { ClockProvider } from '@/lib/intl'
 
 /**
- * On a list of days across groups (a career): which clock each group's days
- * are on, and the group of a championship. Absent: one group's page, whose
- * own clock is the page's (`PageClock`).
+ * On a list of days across groups (a career): which clock each group's
+ * peladas are on. Absent: one group's page, whose own clock is the page's
+ * (`PageClock`).
  */
 export type DayClocks = {
   zoneOf: (groupId: GroupId) => string
-  groupOfCompetition: (competitionId: CompetitionId) => GroupId | undefined
 }
 
 const Clocks = createContext<DayClocks | undefined>(undefined)
@@ -29,19 +28,23 @@ export function useDayClocks(): DayClocks | undefined {
   return use(Clocks)
 }
 
-/** One day on its own group's clock (C25.16); on one group's page, the page's. */
+/**
+ * One day on its own clock (C25.16): a championship's on the championship's
+ * (`timeZone`, which the day carries, on every page); a pelada's on its
+ * group's across groups, and on one group's page the page's.
+ */
 export function DayClock({
   groupId,
-  competitionId,
+  timeZone,
   children,
 }: {
   groupId: GroupId | undefined
-  competitionId?: CompetitionId | undefined
+  /** A championship's day: its own clock. */
+  timeZone?: string | undefined
   children: ReactNode
 }) {
   const clocks = use(Clocks)
-  const group =
-    groupId ?? (competitionId === undefined ? undefined : clocks?.groupOfCompetition(competitionId))
-  if (clocks === undefined || group === undefined) return children
-  return <ClockProvider timeZone={clocks.zoneOf(group)}>{children}</ClockProvider>
+  const zone = timeZone ?? (groupId === undefined ? undefined : clocks?.zoneOf(groupId))
+  if (zone === undefined) return children
+  return <ClockProvider timeZone={zone}>{children}</ClockProvider>
 }

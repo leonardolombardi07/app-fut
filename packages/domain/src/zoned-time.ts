@@ -71,6 +71,15 @@ export function zoned(at: number, timeZone: string): Zoned {
 }
 
 /**
+ * The instant (milliseconds) that shows on `to`'s clock the day and time `at`
+ * shows on `from`'s: a day typed on one clock, kept as typed on another.
+ */
+export function sameWallClock(at: number, from: string, to: string): number {
+  const { day, minutes } = zoned(at, from)
+  return instantOf(day, minutes, to)
+}
+
+/**
  * The instant (milliseconds) a time zone's clock shows a day and a minute of
  * it. Minutes may pass 1440: "25:00" is one in the morning of the next day.
  * A time a clock change skips lands on the hour after it.

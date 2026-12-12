@@ -208,6 +208,10 @@ SELECT count(*)::int AS loose_players,
   /* Release 19 drops the unique index on \`auth_user.player_id\`. */
   p3cAfter: `SELECT count(*)::int AS auth_user_player_index FROM pg_indexes WHERE indexname = 'auth_user_player'`,
   /* Release 21: the two membership tables are gone. */
+  /* Release 20b: the scope heads exist, and every write since kept them whole. */
+  scopeHeads: `SELECT to_regclass('public.scope_heads') IS NOT NULL AS table,
+      (SELECT count(*)::int FROM scope_heads) AS heads,
+      (SELECT scopes_seq = seq FROM store_meta WHERE id = 1) AS whole`,
   p3eAfter: `SELECT
       (to_regclass('public.memberships') IS NOT NULL)::int AS memberships_table,
       (to_regclass('public.removed_memberships') IS NOT NULL)::int AS removed_memberships_table`,

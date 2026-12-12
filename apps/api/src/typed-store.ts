@@ -23,6 +23,7 @@ import {
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
+import { scopeWatch } from './scope-watch'
 import { database, text, textOrNull, whole, type Queryable, type Row as Record_ } from './sql'
 import {
   EffectChanged,
@@ -50,6 +51,7 @@ import {
 import {
   deletionTables,
   processedTable,
+  scopeHeadsTable,
   subjectChangesTable,
   subjectHeadsTable,
   tables,
@@ -932,6 +934,7 @@ async function recordChanges(
   seq: number,
   change: { origin: string | null; resources: string; keys: string; audience: string },
   plan: SubjectPlan,
+  scopes: readonly string[],
 ): Promise<Map<string, number>> {
   const before = new Map<string, number>()
   const log = [
@@ -952,6 +955,9 @@ async function recordChanges(
     `WITH changes AS (
             INSERT INTO store_changes (seq, origin, resources, keys, scopes)
             VALUES ($2::bigint, $4, $5, $6, $7::text[])),
+          scopes AS (
+            INSERT INTO ${scopeHeadsTable} (scope, seq) SELECT unnest($8::text[]), $2::bigint
+            ON CONFLICT (scope) DO UPDATE SET seq = EXCLUDED.seq),
           old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
           heads AS (
             INSERT INTO ${subjectHeadsTable} (subject, version) SELECT unnest($1::text[]), $2::bigint
@@ -969,6 +975,7 @@ async function recordChanges(
       change.resources,
       change.keys,
       change.audience,
+      pgArray(scopes),
     ],
   )
   for (const row of old) before.set(text(row, 'subject'), whole(row, 'version'))
@@ -1267,6 +1274,7 @@ export async function typedWrite(
             files: filesIn(tx),
             simulatedChecks: simulatedChecks(),
             open: openAreas(),
+            scopeGuard: scopeWatch,
           })
           const response = await work(backend, db, publish)
           if (response.status !== 204) return { kind: 'answered' as const, response }
@@ -1322,7 +1330,10 @@ export async function typedWrite(
           `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer),
              subjects_floor = CASE WHEN subjects_seq = seq THEN subjects_floor
                                    ELSE GREATEST(subjects_floor, seq) END,
-             subjects_seq = seq + 1
+             subjects_seq = seq + 1,
+             scopes_floor = CASE WHEN scopes_seq = seq THEN scopes_floor
+                                 ELSE GREATEST(scopes_floor, seq) END,
+             scopes_seq = seq + 1
            WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq, subjects_floor`,
           [rowShape.writes],
         )
@@ -1349,6 +1360,7 @@ export async function typedWrite(
             audience: pgArray(plan.audience),
           },
           plan.subjects,
+          [...new Set(plan.writes.map((write) => write.scope))],
         )
         /* A subject's version is never below the floor: as a read reports it. */
         const floor = whole(moved, 'subjects_floor')
@@ -1685,7 +1697,7 @@ async function syncOnce(): Promise<{ from: number; to: number; rows: number }> {
             })),
           )
           await tx.query(
-            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1',
+            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq, scopes_floor = seq WHERE id = 1',
           )
           dropCache()
           note({ engine: 'typed', syncedRows: rows })
@@ -1858,7 +1870,7 @@ export async function moveToTyped(): Promise<MoveResult> {
             }
             const seq = whole(meta, 'seq')
             await tx.query(
-              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1`,
+              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq, scopes_floor = seq WHERE id = 1`,
             )
             dropCache()
             return { moved: true, seq, rows, digest: after.digest, counts: after.counts }

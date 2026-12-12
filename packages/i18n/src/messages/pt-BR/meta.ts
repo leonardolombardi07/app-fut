@@ -85,9 +85,53 @@ export const meta = {
   'meta.public.session.title': 'Pelada',
   'meta.public.session.description':
     'Quem é do grupo abre a pelada, com a lista, os times e o placar.',
-  /* Built on the server from a championship's data (`lib/server/preview.ts`). */
-  'meta.share.competition.kicker': 'Campeonato',
+  /* Built on the server from a championship's data (`lib/link-preview/preview.ts`). */
   'meta.share.competition.description': 'Tabela, jogos e artilharia ao vivo',
+  'meta.share.competition.finished': 'Encerrado',
+  'meta.share.competition.champion': 'Campeão',
+
+  /*
+   * The share cards (`lib/link-preview/cards.ts`): what a link shows in a chat
+   * before anyone opens it. A card's kicker is its page's name, its headline is
+   * drawn large, and its description is also the preview's text. They name no
+   * group, person, score or amount: the reader may not be signed in.
+   */
+  'meta.card.session.description':
+    'A lista de presença, os times e o placar do dia. Quem é do grupo abre e confirma.',
+  'meta.card.session.headline': 'Quem vai?',
+  'meta.card.invite.title': 'Convite',
+  'meta.card.invite.headline': 'Bora jogar?',
+  'meta.card.scoreboard.description':
+    'O placar da pelada, atualizado a cada gol. Quem é do grupo acompanha ao vivo.',
+  'meta.card.scoreboard.headline': 'Gol a gol',
+  'meta.card.recap.description':
+    'O resumo do dia: placares, artilheiros e destaques. Quem é do grupo abre e vê.',
+  'meta.card.recap.headline': 'Como foi o jogo',
+  'meta.card.stats.title': 'Estatísticas',
+  'meta.card.stats.description':
+    'Gols, assistências, vitórias e os rankings do grupo, para quem joga junto.',
+  'meta.card.stats.headline': 'Quem é o craque?',
+  'meta.card.media.title': 'Fotos e vídeos',
+  'meta.card.media.description': 'As fotos e os vídeos do jogo, para quem estava lá.',
+  'meta.card.media.headline': 'Os melhores lances',
+  'meta.card.competition.headline': 'Tabela e jogos',
+  'meta.card.teams.description':
+    'Os times, os jogadores, as regras e a disciplina do campeonato. Entre para ver.',
+  'meta.card.teams.headline': 'Times e regras',
+  'meta.card.group.title': 'Grupo',
+  'meta.card.group.headline': 'Nosso fut',
+  'meta.card.ledger.title': 'Caixa',
+  'meta.card.ledger.description':
+    'Quem pagou, quem falta e para onde foi o dinheiro. Só quem participa vê.',
+  'meta.card.ledger.headline': 'Contas em dia',
+  'meta.card.player.description':
+    'Jogos, gols e a trajetória de quem joga com você. Entre para ver o perfil.',
+  'meta.card.player.headline': 'Ficha do jogador',
+  'meta.card.venue.headline': 'Onde a bola rola',
+  'meta.card.keeper.title': 'Goleiro',
+  'meta.card.keeper.description': 'Peladas que precisam de goleiro e a agenda de quem defende.',
+  'meta.card.keeper.headline': 'Vaga no gol',
+  'meta.card.discover.headline': 'Tem jogo perto',
   'meta.invite.title': 'Convite para a pelada',
   'meta.invite.description':
     'Você foi chamado para a pelada. Confirme presença em um toque, sem baixar nada.',
@@ -100,5 +144,8 @@ export const meta = {
   'meta.venue.media.title': 'Fotos do local',
 
   'meta.dev.title': 'Índice de telas',
+  'meta.dev.subjects.title': 'Prova dos assuntos',
+  'meta.dev.outbox.title': 'Prova da fila de envio',
+  'meta.dev.device.title': 'Prova do armazenamento no aparelho',
   'meta.catalog.title': 'Catálogo de componentes',
 } as const

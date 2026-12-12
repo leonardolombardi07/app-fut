@@ -51,6 +51,8 @@ jobs:
       # Only the money and trust tests run (AGENTS.md, "Tests: money and trust
       # only"): seconds, no browser, no database. The other tests stay parked.
       - run: pnpm test:money-trust
+      # The committed share cards are what the templates draw now (docs/design/link-previews.md).
+      - run: node apps/web/scripts/share-cards.ts --check
       # Two branches whose migrations do not commute are refused here, and so is
       # a release that writes a row shape the one before it does not read.
       - run: pnpm db:check

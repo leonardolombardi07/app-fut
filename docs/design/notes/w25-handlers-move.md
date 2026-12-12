@@ -266,7 +266,7 @@ Bruno taps "vou" for Thursday. To apply the entry policy the handler reads his g
 
 The alternative is that such a handler asks for a *fact* ("Bruno's trust profile", "everyone who ever played here") that the loader computes with the same `@repo/domain` function from a narrow query, remembered until the history version moves, as the named queries already do. Then "vou" loads about 50 rows always. But it changes the handlers' shape, so it cannot be a no-behaviour-change step.
 
-**Recommendation: ship with `record`**, the same code and the same answers, and reopen facts by name when a cold "vou" passes 300 ms or a group's record passes 5 MB. The declarations do not change when that day comes; three helpers do.
+(Decided otherwise: decision 15, facts by name; section 8, "Facts".) **Recommendation was: ship with `record`**, the same code and the same answers, and reopen facts by name when a cold "vou" passes 300 ms or a group's record passes 5 MB. The declarations do not change when that day comes; three helpers do.
 
 ### 4. `backend.ts` and the branches in flight
 
@@ -284,3 +284,123 @@ Steps 2 and 3 edit small parts of a file most branches touch; step 8 moves it. *
 - 99 of 170 commands need a group's core and at most one day or championship. 21 cross a person and a group or a venue and a group. Three helpers read a group's whole record.
 - The mock keeps no rules and runs the same handlers under the same guard.
 - Ten steps, none changing behaviour; the guard observes before it enforces; a shadow week before the switch.
+
+## 8. As built (2026-12-12, while the owner was away)
+
+The owner's decisions of 2026-12-12: 13 (option B: a package of the API's rules, `@repo/rules`), 14 (loud everywhere, money included, only after the observing and shadow periods), 15 (the three heavy readers read named facts, as their own step after the no-behaviour-change ones), 16 (`backend.ts` moves whole in a quiet hour, then is split by area), 17 (`scope_heads` is taken; every probe is measured at ten times today's data and gets every index the measurement asks for).
+
+### Steps 1 and 2: the declarations and the guard
+
+- **`commandScopes`** (`packages/domain/src/command-scopes.ts`): one entry per command (170), a function of the parsed input. The shape moved from section 2's sketch:
+  - `me` is not a field: every command reads who acts, so the guard always holds the actor's Person and Players.
+  - A `ScopeRef` is a group id or any row by resource and key (`{ row: 'matches', id }`); the loader resolves it through the row's parents. So `day` and `cup` are one field, `game`: a match, draft, poll, call or attendance resolves to its day or its championship.
+  - `whole` names the groups read and written whole: `linkPlayer`, `mergePlayers`, `answerGroupInvitation` (the fold, [j]), `deleteGroup` and `restoreGroup`.
+  - `people` takes ids or refs (a membership's Player): a group command that edits a Player of P1's shape (no group) writes a person's scope.
+  - Any row whose key is in the input is read by key, fresh, whatever its scope. That covers [c] (a new id is free) and every venue, photo or session an input names, so they are not declared.
+  - A ledger command naming a championship declares it: the runner settles every championship an input names ([o]), today's behaviour.
+- **The guard** (`packages/rules/src/scope-guard.ts`, `guardStore`): wraps the store `run` hands the handler and the runner. Inside is the actor's own subjects, keys the input names, named rows (Players, people, photos, venues) that a row read names, and the declared parts by `placementOf`. Writes are checked by stored scope (the lock): the row's group, championship, venue or person must be one the entry holds.
+  - `observe`: answers as today. It tells `get` misses on keys nobody looked for, `rows` of a resource no declared part holds, writes outside, the whole tombstone list, another person's archive. It does no work per row: a `get` hit outside is told only in `strict`, because an observing scan answers whole and the guard cannot tell a key the scan gave from one the handler should not have had.
+  - `strict`: throws `OutsideScope`, and `rows` answers only what is inside the declared parts, as the scoped loader will. A declaration too narrow for a scan shows as a different answer, so the money and trust suite in strict mode is the proof that the declarations hold for what it drives.
+- **Where it runs.** The API (both engines) observes, one `scope.outside` line per finding (`apps/api/src/scope-watch.ts`); no alert while observing. The prototype observes and tells the console. The suite's fixture passes no guard: step 3's proof is that it passes unedited. Strict is a second pass run by hand (the fixture given `scopeGuard: { mode: 'strict' }`, nothing committed), until step 5's spec runs the suite through both runners.
+- **What strict found on the suite before any narrowing:** a membership of P2's shape (held on its Player) had to resolve to its group (the loader reads `players.membership_id`), and `castVote`/`submitBallot` read every tombstone through `readerOf` ([k]). Nothing else: the suite's commands read inside their declarations.
+- **Not proven by this step:** commands the suite does not drive (venues, bookings, most of the match day, media). A clean observing log cannot prove a scan's declaration; step 5's dual run and step 6's shadow do.
+
+### After P3 (2026-12-12): a membership is its Player
+
+P3b to P3d took away the `memberships` resource, the membership archive and `updatePlayerDetails`, `setPlayerCode`, `updateMember` and `addExistingPlayer`. The declarations follow: a membership command names its membership with a `{ membership }` ref, which resolves to the Player that holds it (by key or `players.membership_id`, indexed by `players_by_membership`), in the group or gone from it; the guard no longer watches an archive. An outsider's network card now covers their Person and every Player linked to them, so the [h] probe takes that set of ids.
+
+### Step 3: the wide helpers behind probes
+
+- **The port** (`packages/rules/src/probes.ts`, `Probes`): eight questions about the whole store, each answered today by `memoryProbes` (`packages/mocks/src/memory-probes.ts`) with exactly the scan its helper made, over the store unwatched. The scoped loader will answer each with an indexed query (decision 17 measures them).
+  - [a] `addressUsers(address)`: the sessions and championships whose id, address or former address it is, case aside; `slugsInUse` and `refuseIdThatIsAnAddress` ask it instead of scanning both tables.
+  - [b] `codeHolders(code)`: the people and Players holding a code (`personWithCode`).
+  - [e] `venueInUse(venue)`, `courtInUse(court)`: yes or no, never rows (`deleteVenue`, `removeCourt`).
+  - [f] `venueReach(actor)`: the groups the actor runs and the clubs they manage (`reachOf`).
+  - [g] `bookingsFor({ sessions, competitions, group })`: what `releaseCourts` gives back.
+  - [h] `networkOf(player)`: one person's attendances, those days and the vouches for them (`callDecision` for an outsider); the facts step replaced it with the card itself.
+  - [n] `seriesCups(series)`: a league's championships (`startSeason`).
+- **Rows a probe returns are read by key**: the guard admits them, read only, except the bookings `releaseCourts` changes (admitted to be written). A yes-or-no probe admits nothing.
+- **Narrowed without a probe**:
+  - [d] `execute` checks the input against `keyedHidden(db)` (`deletions.ts`): each id asked with the tombstones of what it is and of its parents, the same answer as `hiddenOf` without reading every tombstone and every row.
+  - [k] `votesOnDay` asks only the day's own open calls and `hiredDays` of them, with `keyedHidden`, instead of building the whole `Reader`.
+  - [q] `setMatchPlace` passes no venues: a session's match never reads them.
+- **Proof**: the money and trust suite passes unedited (182 of 182). Its strict pass, by hand, now passes whole (it failed three [k] tests before), and its observing pass logs nothing.
+- **Not done here**: the prototype keeps observing rather than throwing. The suite does not drive venues, bookings, most of the match day or media, so a strict prototype could break `pnpm dev` for every other branch on a declaration nothing has checked. It goes strict after a pass of `/dev` with the console watched.
+
+### Step 4: `scope_heads`
+
+- **The table** `scope_heads (scope text primary key, seq bigint)`: each stored scope's head, the sequence number of the last write that changed a row of it. It is written in the one statement that already writes the change row, `subject_heads` and the subject log (`recordChanges`), so a write costs no extra round trip.
+- **Two `store_meta` columns, not one**: `scopes_seq` (the last write the heads hold) and `scopes_floor` (the highest write they missed), as `subjects_seq` and `subjects_floor` do. A write that finds `scopes_seq` behind the head (the previous build during a release, the rows engine, a sync, an import) raises the floor to it; the move and the sync set it to the head. A copy of a scope read at or after the floor, whose head has not moved past it, is unchanged; anything else is read again. One column could only say "behind", not since when.
+- **No backfill**: a scope with no row reads as "not held"; the first write after the release keeps the heads from there.
+- **Shipped like stage B's tables**: the migration and the code that writes it go in one release, the migration first (`release.yml` migrates before it deploys), so a build that writes `scopes_seq` never meets a database without it. Previews and `pnpm local` migrate before they start. The release plan has its row.
+- **Proven on PGlite only** (a folder made for it and deleted): after the seed, every scope a typed table holds has a head, and each head equals that scope's newest write in `store_changes`; a write to one group moves only `g:<group>`; after a write that kept no heads, the next write raises `scopes_floor` (and `subjects_floor`) to it and `scopes_seq` is the head again.
+- Nothing reads it yet: the scoped runner (step 5) does.
+
+### Facts: the three heavy readers ask by name (decision 15)
+
+Bruno taps "vou" for Thursday. Before, the handler read his games, his show-up rate and his debt from the group's every session, match, event, tally and attendance and its whole ledger, so the command declared the group's `record` and `money`: a cold "vou" would load a year of the group. Now it asks one fact, `trustProfile(group, Bruno)`, and declares only that it asks it. Carla registers a payment from a visitor who played once in March: the caixa asked "who ever played here" by reading every attendance of the group; now it asks `attendees(group)`. Ana, from another group, applies to a call: her network card was built from every attendance, session and vouch of every group; now it is `networkCard(Ana, today)`, which finds her Person and every Player linked to it (P3) inside the fact.
+
+- **The port** (`packages/rules/src/facts.ts`): `Facts = { trustProfile, attendees, networkCard }`; `networkCard` answers `unknown`, `minor` or the card (`NetworkFact`), so the handler keeps its two refusals. A fact returns an answer, never rows: the guard admits nothing and a command cannot write through one.
+- **Declared like a probe**: `ScopeAsk.facts` names the facts a command may ask. The guard is told of each ask (`declaredFacts`) and reports (observe) or refuses (strict) one not declared.
+- **Same answers**: `memoryFacts` in `@repo/mocks` is the helpers' own code moved behind the port, over the store unwatched; each fact is computed with the same `@repo/domain` function (`trustProfileOf`, `networkCardOf`). The suite's entry-policy, caixa and call specs pass unedited.
+- **What each command now declares**:
+  - `answerSession`: its day (`game`) and the `trustProfile` fact; no `record`, no `money`.
+  - `applyToCall`: its call's day or championship and the `trustProfile` and `networkCard` facts.
+  - The seven caixa commands of [r]: `money` and the `attendees` fact; no `record`.
+- **Kept until the group moves, not the history**: the note's sketch said a fact is remembered "until the history version moves". It is not true of these: `attendees` counts answers to open days, and `trustProfile` counts the matches of unfinished days and a vouch (the group's core). So the scoped loader keeps `trustProfile` and `attendees` of a group while the group's `scope_heads` row (`g:<group>`, step 4) has not moved and the floor is below it, and computes them again otherwise. The account (phone, identity) is the Person's since P3 and is not kept: it is read by key each time, beside the kept counts. `networkCard` is a person across groups: never kept, one indexed query by its ids (`attendances_by_player`) each time.
+- **The narrow queries** (step 5's SQL, measured under decision 17): `trustProfile` reads the group's sessions, those days' matches, events and tallies, the person's attendances in the group, the group's vouches for them and the group's ledger rows naming them; `attendees` is `SELECT DISTINCT player_id` over the attendances of the group's sessions; `networkCard` the person's attendances, those sessions by key, and the vouches for them.
+- **Left on `record`**: `reviewPlayer` (whether two played together, and what a linked review is about) reads finished days; it is rare and stays on `record`.
+- **Proven**: the suite unedited except `command-scopes.spec.ts` (its [r] and entry-policy assertions now ask for the facts and refuse `record` and `money`); strict and observe by hand, all pass and nothing outside; and with `answerSession`'s fact taken out, strict refuses 17 of the suite's tests with `fact trustProfile`, so the guard sees every ask.
+
+### Step 5: the scoped runner, designed (not built)
+
+The handlers are synchronous: `run`, `Probes` and `Facts` answer at once, and a scoped runner cannot await SQL in the middle of a command. Making them asynchronous would edit every handler in a file other branches are in, and step 8 must be a rename with no line edited, so the runner works around them:
+
+- **Ask, then run again.** The runner hands the handlers ports that answer only from what it has already loaded. An ask it has no answer for (a probe, a fact, a `get` of a key nobody loaded) throws a sentinel naming the question; the runner answers it in SQL in the same transaction, remembers it, and runs the command again on a fresh copy, with the same `at` and the same minted ids (as `replay` holds them). `typedWrite`'s `Again` loop is the precedent. Most commands need one pass: what they read is in their declaration, loaded before the first run; a probe or fact whose arguments come from a row (`trustProfile`'s group from the session, `attendees`' from a claim) costs a second.
+- **Never a quiet fallback.** `watched` builds `memoryProbes(ctx.db)` and `memoryFacts(ctx.db)`, and `probesOf` and `factsOf` fall back to them. Over a partial copy those would answer wrong without a sound: an address reads as free, a trust profile as no games. `createMockBackend` takes the runner's ports instead (a few lines in `watched` and `Context`), and in the scoped runner nothing falls back to memory: an unanswered ask throws.
+- **The guard enforces** (`mode: 'strict'`) inside the runner only. A read outside the declaration is a bug there, `500` and no row written; the old runner stays the one `execute` uses (decision 14).
+- **In two slices.**
+  - First, no copy: each command loads its declared parts fresh, from the typed tables by scope (`g:`, `p:`, `v:`, `c:`) and by key, with SQL probes and facts. That is enough for proofs 1, 2, 3 and 6 of section 5 (the same rows as the old runner, every command seen, loud means loud, the crossings).
+  - Then the copy per group, checked against `scope_heads` and evicted past a bound (proofs 4, 5 and 7). The copy is an optimisation; the row `version` check stays the guarantee.
+- **Where**: new files in `apps/api` only (`scoped-runner.ts`, `sql-probes.ts`, `sql-facts.ts`), taking the guard and the ports from `@repo/rules`. The proofs are scripts on throwaway PGlite, never committed. The suite keeps running with no database.
+
+Step 6 (the shadow) gives the scoped dry run the real run's `at` and minted ids, or every plan that creates a row would differ, and logs a difference without storing anything.
+
+### Decision 17: the probes measured
+
+Each probe and fact as the scoped runner will ask it, on PGlite, the seed loaded ten and a hundred times with every id, address and code its own (the seed is the size of production's export: 274 answers, 81 Players, 24 days). Median of five, after one warm-up, in milliseconds; "seq" a scan of the table, "idx" an index.
+
+| Probe | 10x | 10x, indexed | 100x | 100x, indexed |
+|---|---|---|---|---|
+| a addressUsers sessions | 0.67 seq | 1.2 seq | 6.56 seq | 1.1 idx |
+| a addressUsers competitions | 0.85 seq | 0.82 seq | 4.84 seq | 2.09 idx |
+| c membership held on its Player | 0.64 seq | 0.44 idx | 6.87 seq | 0.97 idx |
+| b codeHolders players | 0.23 idx | 0.46 idx | 0.69 idx | 0.79 idx |
+| b codeHolders people | 0.19 idx | 0.47 idx | 0.62 idx | 0.57 idx |
+| e venueInUse sessions | 0.64 seq | 0.97 seq | 9.28 seq | 8.64 seq |
+| e venueInUse competitions | 0.58 seq | 0.81 seq | 7.09 seq | 5.19 seq |
+| e venueInUse matches | 0.45 seq | 0.37 idx | 8.26 seq | 0.7 idx |
+| e venueInUse groups | 0.31 seq | 0.46 seq | 2.25 seq | 1.26 seq |
+| e venueInUse bookings | 0.44 seq | 0.36 idx | 1.41 seq | 0.69 idx |
+| e courtInUse sessions | 1.24 seq | 0.98 seq | 11.32 seq | 9.96 seq |
+| e courtInUse matches | 0.6 seq | 0.87 seq | 11.59 seq | 8.65 seq |
+| e courtInUse competitions | 0.81 seq | 1.54 seq | 6.55 seq | 5.64 seq |
+| e courtInUse groups | 0.51 seq | 0.46 seq | 2.43 seq | 2.11 seq |
+| e courtInUse bookings | 0.45 seq | 0.42 seq | 1.84 seq | 1.95 seq |
+| g bookingsFor session | 0.23 seq | 0.33 idx | 2.04 seq | 0.37 idx |
+| g bookingsFor group | 0.17 idx | 0.8 idx | 0.55 idx | 0.4 idx |
+| h networkOf attendances | 0.31 idx | 0.65 idx | 8.36 seq | 0.55 idx |
+| h networkOf vouches | 0.21 seq | 0.43 seq | 0.84 seq | 0.64 idx |
+| n seriesCups | 0.56 seq | 0.68 idx | 3.29 seq | 0.49 idx |
+| f venueReach clubs | 0.19 seq | 0.55 seq | 0.78 seq | 0.44 seq |
+| fact attendees | 0.53 idx | 1.45 idx | 1.48 idx | 1.02 idx |
+| fact trustProfile ledger | 0.23 idx | 0.51 idx | 0.61 idx | 0.36 idx |
+| fact trustProfile events | 0.83 idx | 1.37 idx | 7.25 idx | 5.13 idx |
+
+- **At ten times, nothing asks for an index**: every probe answers in 1.5 ms or less, scan or not.
+- **At a hundred times**, the scans that read every group grow with the platform, not the group. Seven indexes, all used by the planner there, cut those of frequent commands by 3 to 15 times; they are `20261212110853_probe_indexes` (concurrent, its own file):
+  - `sessions_by_lower_id`, `competitions_by_lower_id`, `sessions_by_former_address`, `competitions_by_former_address`: an address is free ([a]: `createSession`, `setSessionAddress`, `createCompetition`, `setCompetitionAddress`). The address itself already has `sessions_slug` and `competitions_slug`: addresses are lowercase by their schema.
+  - `players_by_membership`: a membership held on its Player ([c], `refuseTakenIds` and every membership command since P2).
+  - `attendances_by_player`: an outsider's network card ([h], `applyToCall`).
+  - `bookings_by_session`: the courts a day gives back ([g], `cancelSession`, `deleteSession`).
+- **Left scanning**, rare and under 12 ms at a hundred times: whether a venue or a court is in use ([e], `deleteVenue`, `removeCourt`: the answer is spread over JSON arrays of places and slots, and an index helped only the matches' part), a league's championships ([n], `startSeason`), the clubs one manages ([f]), the vouches for one person (0.8 ms). Measure again when the platform passes fifty times today.

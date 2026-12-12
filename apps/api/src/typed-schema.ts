@@ -230,6 +230,19 @@ export const subjectHeads = pgTable('subject_heads', {
   version: bigint('version', { mode: 'number' }).notNull(),
 })
 
+/**
+ * Each stored scope's head: the sequence number of the last write that
+ * changed a row of it (C22.8 part 2, step 4; docs/design/notes/w25-handlers-move.md).
+ * Written in the statement that writes the change row and `subject_heads`,
+ * so it is whole up to `store_meta.scopes_seq`; a write that did not keep it
+ * raises `scopes_floor`. The scoped runner will read it to know a group it
+ * holds has not moved; nothing reads it yet.
+ */
+export const scopeHeads = pgTable('scope_heads', {
+  scope: text('scope').primaryKey(),
+  seq: bigint('seq', { mode: 'number' }).notNull(),
+})
+
 /** One row per write, subject and row it changed: `gone` when the row left the subject. */
 export const subjectChanges = pgTable(
   'subject_changes',

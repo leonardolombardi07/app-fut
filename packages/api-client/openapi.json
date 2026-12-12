@@ -20410,7 +20410,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. Entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only. Changes: groups.",
+        "description": "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. A scheduled day keeps the day and time it was set for, now on the new clock; days begun or past and entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only. Changes: groups, sessions.",
         "x-money": true,
         "x-trust": false,
         "x-destructive": false,
@@ -83365,6 +83365,9 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "timeZone": {
+                                    "type": "string"
+                                  },
                                   "matches": {
                                     "anyOf": [
                                       {
@@ -102361,7 +102364,7 @@
         "tags": [
           "queries"
         ],
-        "description": "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
+        "description": "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days: each day's on its own calendar, a pelada's group's and a championship game's championship's, or all in 'zone' when given) and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -102404,7 +102407,6 @@
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       },
                       "zone": {
-                        "default": "America/Sao_Paulo",
                         "type": "string",
                         "minLength": 3,
                         "maxLength": 60
