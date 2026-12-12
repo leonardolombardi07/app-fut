@@ -95,6 +95,8 @@ const answeredFrom = {
   groupBonds: ['sessions', 'memberships', 'vouches'],
   /* Each group's face, the reader's role and open days, their balance there and the claims waiting on them. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger', 'paymentClaims'],
+  /* Who is on which side, the schedule, and which groups the reader is in. */
+  comingGames: ['competitions', 'matches', 'memberships', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
   groupMoney: ['ledger', 'paymentClaims', 'pools', 'memberships', 'groups', 'players', 'people'],
   venueAgenda: [
@@ -108,8 +110,11 @@ const answeredFrom = {
     'players',
     'people',
   ],
-  /* Standing and age decide what the viewer reads (a minor's reviews are the organizers'). */
-  playerReviews: ['reviews', 'memberships', 'players'],
+  /*
+   * Standing and age decide what the viewer reads (a minor's reviews are the
+   * organizers'); a day moved names its reviews anew.
+   */
+  playerReviews: ['reviews', 'memberships', 'players', 'sessions'],
   /*
    * Not the games or presence, for the reason given at `groupForm`: a day is
    * offered once it is finished, a change to `sessions`, and a championship's
