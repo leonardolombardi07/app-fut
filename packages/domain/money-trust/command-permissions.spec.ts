@@ -54,6 +54,7 @@ describe('the command-to-permission map', () => {
     expect(gate('claimProfile')).toEqual({ kind: 'rule', rule: 'profileClaim' })
     expect(gate('reviewPlayer')).toEqual({ kind: 'rule', rule: 'review' })
     expect(gate('vouchFor')).toEqual({ kind: 'rule', rule: 'vouch' })
+    expect(gate('joinByInvite')).toEqual({ kind: 'rule', rule: 'invite' })
     expect(gate('setEntryPolicy')).toEqual({ kind: 'group', action: 'policy.edit' })
     expect(gate('setTie')).toEqual({ kind: 'group', action: 'ties.edit' })
     for (const name of [
