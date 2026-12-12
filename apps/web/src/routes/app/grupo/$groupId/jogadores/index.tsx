@@ -8,8 +8,9 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { type TabItem } from '@/components/ui/tabs'
 import {
   now,
+  useAskGroupFormAndBonds,
   useGroup,
-  useGroupInsights,
+  useGroupForm,
   useGroupPlay,
   useMemberships,
   useNow,
@@ -33,7 +34,7 @@ import {
   type PlayersTab,
 } from '../../../-shared/players/search'
 import { StatsSkeleton } from '../../../-shared/players/stats-skeleton'
-import { useTableReview } from '../../../-shared/reviews/eligibility'
+import { useOverallReview } from '../../../-shared/reviews/eligibility'
 import { gamesParamOf } from '../../../-shared/stats/games-filter'
 import { periodOptions } from '../../../-shared/stats/period-options'
 import {
@@ -68,26 +69,55 @@ function PlayersScreen() {
   )
 }
 
-/** The shared screen (`-shared/players`) in the group's scope (architecture.md 21 "Jogadores"). */
+/**
+ * The shared screen (`-shared/players`) in the group's scope (architecture.md
+ * 21 "Jogadores"). Someone from outside is told none of the group's form.
+ */
 function GroupPlayers({ groupId }: { groupId: GroupId }) {
+  const viewer = useViewer()
+  const { standing, can } = useStanding(groupId, viewer.playerId)
+  return standing === 'outsider' ? (
+    <GroupPlayersOf groupId={groupId} member={undefined} />
+  ) : (
+    <MemberPlayers groupId={groupId} standing={standing} can={can} />
+  )
+}
+
+function MemberPlayers({
+  groupId,
+  standing,
+  can,
+}: {
+  groupId: GroupId
+  standing: PlayersMember['standing']
+  can: PlayersMember['can']
+}) {
+  /* Both asked at once: the form, then the bonds the review gate reads, wait for one round trip. */
+  useAskGroupFormAndBonds(groupId)
+  const memberships = useMemberships(groupId)
+  /* Read once here and passed down. */
+  const form = useGroupForm(groupId)
+  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
+  const review = useOverallReview(groupId)
+  const member = useMemo(
+    (): PlayersMember => ({ groupId, insights: form, standing, can, memberships, review }),
+    [groupId, form, standing, can, memberships, review],
+  )
+  return <GroupPlayersOf groupId={groupId} member={member} />
+}
+
+function GroupPlayersOf({
+  groupId,
+  member,
+}: {
+  groupId: GroupId
+  member: PlayersMember | undefined
+}) {
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
-  const viewer = useViewer()
   const group = useGroup(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const { standing, can } = useStanding(groupId, viewer.playerId)
-  /* Computed once here and passed down. */
-  const insights = useGroupInsights(groupId)
-  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
-  const review = useTableReview(groupId, insights)
-  const member = useMemo(
-    (): PlayersMember | undefined =>
-      standing === 'outsider'
-        ? undefined
-        : { groupId, insights, standing, can, memberships, review },
-    [groupId, insights, standing, can, memberships, review],
-  )
   const people = useMemo(
     () =>
       memberships.flatMap((membership) => {
@@ -118,13 +148,7 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
       place={place}
       routing={routing}
       numbers={({ tab, items }) => (
-        <GroupNumbers
-          groupId={groupId}
-          place={place}
-          routing={routing}
-          tab={tab}
-          items={items}
-        />
+        <GroupNumbers groupId={groupId} place={place} routing={routing} tab={tab} items={items} />
       )}
     />
   )

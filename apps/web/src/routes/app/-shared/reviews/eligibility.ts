@@ -2,6 +2,7 @@ import {
   aboutFacts,
   aboutKey,
   isMinorOn,
+  pairKey,
   type AboutFacts,
   presentBySession,
   reviewRefusal,
@@ -17,6 +18,7 @@ import { useMemo } from 'react'
 import {
   type GroupInsights,
   groupEventsByMatch,
+  useGroupBonds,
   useGroupCompetitions,
   useMatchEvents,
   useMatches,
@@ -132,4 +134,41 @@ export function useTableReview(
     }),
     [about, groupId, refusal],
   )
+}
+
+/**
+ * Who the viewer may give an overall impression to, from a group's served
+ * bonds: the days two people were both at are counted as a send counts them
+ * (`useGroupBonds`, finished days, tonight's once it is over), so a table
+ * with no link reads no history. A link needs `useTableReview`.
+ */
+export function useOverallReview(groupId: GroupId): {
+  groupId: GroupId
+  mayReview: (playerId: PlayerId) => boolean
+} {
+  const viewer = useViewer()
+  const players = usePlayers()
+  const memberships = useMemberships(groupId)
+  const today = useToday()
+  /* Days together only: ties are not part of the rule. */
+  const bonds = useGroupBonds(groupId, false)
+  return useMemo(() => {
+    const standings = new Map<PlayerId, Standing>(
+      memberships.map((row) => [row.playerId, row.role]),
+    )
+    const reviewer = { id: viewer.playerId, standing: standings.get(viewer.playerId) ?? 'outsider' }
+    return {
+      groupId,
+      mayReview: (playerId: PlayerId) =>
+        reviewRefusal({
+          reviewer,
+          player: {
+            id: playerId,
+            standing: standings.get(playerId) ?? 'outsider',
+            minor: isMinorOn(players.get(playerId) ?? { ageBand: 'adult' }, today),
+          },
+          sharedSessions: bonds.get(pairKey(viewer.playerId, playerId))?.sessionsTogether ?? 0,
+        }) === null,
+    }
+  }, [bonds, groupId, memberships, players, today, viewer.playerId])
 }

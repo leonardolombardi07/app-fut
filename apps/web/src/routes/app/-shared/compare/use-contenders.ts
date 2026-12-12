@@ -15,7 +15,7 @@ const noSession = SessionId.parse('none')
 /** The group's members, and whoever plays the given session as its guest, by name. */
 export function useContenders(
   groupId: GroupId,
-  insights: GroupInsights,
+  insights: Pick<GroupInsights, 'ratings' | 'records'>,
   sessionId?: SessionId,
 ): ReadonlyMap<PlayerId, Candidate> {
   const intl = useIntl()

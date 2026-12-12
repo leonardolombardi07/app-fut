@@ -506,7 +506,6 @@ export function Numbers({
         <PlayerPanel
           key={openPlayer.playerId}
           groupId={member.groupId}
-          insights={member.insights}
           playerId={openPlayer.playerId}
           view={openPlayer.view}
           onViewChange={(next) => {
