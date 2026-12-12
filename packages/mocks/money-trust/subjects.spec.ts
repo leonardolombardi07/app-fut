@@ -1317,8 +1317,10 @@ describe("the caixa's views", () => {
     if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
     return answer.body.result as {
       monthlyDue?: boolean
+      myBalance: number
       inView?: {
         entries: number
+        positions: { party: string; amount: number }[]
         balances: { playerId: string; balance: number }[]
         pairwiseDebts: { from: string; to: string }[]
         fees?: { count: number; paid: number; amount: number }
@@ -1383,6 +1385,24 @@ describe("the caixa's views", () => {
     }
     expect(owesDropIn('member')).toBe(false)
     expect(owesDropIn('admin')).toBe(true)
+  })
+
+  /*
+   * The caixa shows a member's own place ("Sua situação") in the view they
+   * chose, beside the view's entries: never what they carry elsewhere
+   * (2026-12-12, a Copa view showed the whole caixa's debts).
+   */
+  it("counts a member's own place in a view by the view alone, the whole caixa's apart", () => {
+    const world = day()
+    /* The monthly paid the pot 900 for nothing of the day. */
+    expect(viewOf(world, 'monthly', {}).myBalance).toBe(-900)
+    const elsewhere = viewOf(world, 'monthly', { view: live }).inView
+    expect(elsewhere?.positions).toEqual([])
+    expect(elsewhere?.pairwiseDebts).toEqual([])
+    /* The drop-in owes the day's fee: their place in the day says so, and only theirs. */
+    expect(viewOf(world, 'dropIn', { view: live }).inView?.positions).toEqual([
+      { party: people.dropIn, amount: 1500 },
+    ])
   })
 
   it('refuses a time zone it does not know, rather than failing on the first day it reads', () => {
@@ -1497,6 +1517,44 @@ describe('a page of history, narrowed', () => {
     expect(day).toEqual(['fee-live', 'pay-fee', 'rev-fee'])
     const ahead = idsOf(await page(world, 'admin', 'ledger', `session=${ids.ahead}`))
     expect(ahead).toEqual(['pay-loose'])
+  })
+
+  /*
+   * A championship's page holds what a player paid for it and split, beside
+   * what the pot paid (2026-12-12: the Copa's trophy seemed missing from the
+   * caixa's list; the page had it, the list drew it only once scrolled to).
+   */
+  it("answers a championship's spending, whoever paid it", async () => {
+    const world = harness({ subjects: true, folded: true })
+    const [cup] = createSeed(new Date(start)).competitions
+    if (cup === undefined) throw new Error('The seed has no championship')
+    world.db.put('competitions', {
+      ...cup,
+      id: CompetitionId.parse('cup-page'),
+      groupId: GroupId.parse(ids.group),
+    })
+    const spend = {
+      groupId: ids.group,
+      category: 'equipment',
+      amount: 24000,
+      date: '2026-11-30',
+      split: { method: 'equal', among: [people.admin, people.member, people.dropIn] },
+    }
+    world.ok(
+      'recordExpense',
+      { ...spend, entryId: 'trophy', paidBy: people.admin, competitionId: 'cup-page' },
+      'admin',
+    )
+    world.ok(
+      'recordExpense',
+      { ...spend, entryId: 'referee', paidBy: 'pot', competitionId: 'cup-page' },
+      'admin',
+    )
+    world.ok('recordExpense', { ...spend, entryId: 'elsewhere', paidBy: people.admin }, 'admin')
+    expect(idsOf(await page(world, 'admin', 'ledger', 'competition=cup-page'))).toEqual([
+      'referee',
+      'trophy',
+    ])
   })
 
   it("answers a rateio's own spending and payments, never a fee", async () => {

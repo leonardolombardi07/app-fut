@@ -67,7 +67,7 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
-import { ClaimsBlock } from '../../../-shared/ledger/claims'
+import { ClaimsBlock, type ClaimPlace } from '../../../-shared/ledger/claims'
 import {
   moneyText,
   type EditableEntry,
@@ -118,6 +118,7 @@ const presets: readonly Preset[] = [
 const aboutSession: ReadonlySet<Preset> = new Set(['courtDay', 'goalkeeper', 'referee', 'food'])
 
 const noBalances: ReadonlyMap<PlayerId, Centavos> = new Map()
+const noFees: readonly Fee[] = []
 
 /**
  * The caixa's numbers come counted from the server (`groupMoney`): the whole
@@ -356,9 +357,14 @@ function LedgerBody({
     () => (simplify && inView ? settlePlan(inView.positions) : pairs),
     [simplify, inView, pairs],
   )
-  /* The viewer's own position is always the whole caixa: it is what they owe. */
-  const mine = whole.myBalance
-  const myPlan = whole.view?.debts ?? []
+  /*
+   * The viewer's own place is counted as the organizers' balances are: in the
+   * view, beside the view's entries and totals. A person's view is that
+   * person's place in the whole caixa, so the viewer's stays the whole one.
+   */
+  const ownView = filters.person === undefined ? inView : whole.view
+  const mine = filters.person === undefined ? (inView?.positions.get(viewer) ?? 0) : whole.myBalance
+  const myPlan = ownView?.debts ?? []
   const spent = inView?.spent ?? 0
   const { spentThisMonth, byCategory } = whole
   /* The fees unpaid in a pelada's or championship's view: paying someone there marks them paid. */
@@ -372,6 +378,14 @@ function LedgerBody({
     }
     return (party: string): readonly Fee[] => byPlayer.get(party) ?? []
   }, [whole.fees, scope])
+
+  /* The viewer's unpaid fees where their place is counted: a rateio holds none. */
+  const myViewFees =
+    scope.kind === 'session' || scope.kind === 'competition'
+      ? feesOf(viewer)
+      : scope.kind === 'pool'
+        ? noFees
+        : myFees
 
   const [expense, setExpense] = useState<ExpenseForm>()
   const [paying, setPaying] = useState<PaymentTarget>()
@@ -544,19 +558,37 @@ function LedgerBody({
     .filter((each) => each.spent > 0)
     .slice(0, scopesShown)
 
+  /* What the viewer says they paid from a view belongs to it, as a payment recorded there does. */
+  const claimPlace: ClaimPlace =
+    scope.kind === 'session'
+      ? { sessionId: scope.id }
+      : scope.kind === 'competition'
+        ? { competitionId: scope.id }
+        : scope.kind === 'pool'
+          ? { poolId: scope.id }
+          : {}
+
+  /* Counted in the view, it says so, as the organizers' balances do. */
   const mineCard = access.manage ? null : (
-    <Mine
-      groupId={groupId}
-      viewer={viewer}
-      position={mine}
-      plan={myPlan}
-      access={access}
-      nameOf={nameOf}
-      claims={claims}
-      fees={myFees}
-      place={{}}
-      onPaid={setPaying}
-    />
+    <div className="flex flex-col gap-3">
+      {home || filters.person !== undefined ? null : (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="ledger.scope.balancesHint" />
+        </p>
+      )}
+      <Mine
+        groupId={groupId}
+        viewer={viewer}
+        position={mine}
+        plan={myPlan}
+        access={access}
+        nameOf={nameOf}
+        claims={claims}
+        fees={myViewFees}
+        place={claimPlace}
+        onPaid={setPaying}
+      />
+    </div>
   )
 
   /* Every view of the caixa shows it: what was said and waits is about the whole caixa. */
