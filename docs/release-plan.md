@@ -108,8 +108,9 @@ What is open is for the owner, in "For the owner to decide": how long the observ
 | 20b | The rest of `staging`: 9b, zone decisions 10 to 12, C22.8 steps 1 to 4, D2 pieces 4 and 5 | `9d0dbd16` | 12 / 12 | `scope_heads`, `probe_indexes` (concurrent) | none | Yes, both | interval |
 | Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
 | 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links | 12 / 12 | `membership_tables` (drops two tables) | none | Yes, both | - |
+| Reader | C22.8 step 9a: the poll's reader finds hired calls by index | `staging` after 21 | unchanged | `reader_calls_index` (concurrent) | none | Yes, both | same day |
 
-Twenty-four releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
+Twenty-five releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
 
 Release order is forced by three things:
 
@@ -851,6 +852,18 @@ SELECT count(*)::int AS loose_players,
   - to the release before; the table stays, unread;
   - drop it only with a later migration, if the log is ever abandoned.
 - **Wait:** 24 hours.
+
+### Reader: the poll's reader finds hired calls by index (C22.8 step 9a)
+
+- **What it carries:** the poll and `/signals` read their reader from SQL (step 9a, switched on by owner decision 3 of 2026-12-13), and the statement asks for a person's hired calls through an indexed expression: the accepted applicants' ids of an open call. Without the index the statement reads every open call; with it, only the calls that hired one of the person's selves. The statement gives the same answers with or without the index, so the code may ship before the index or after it.
+- **Built from:** `staging` after release 21, which holds the migration folder last.
+- **Shape:** unchanged.
+- **Migration:** `20261212183300_reader_calls_index`: one GIN index, `open_calls_by_accepted`, built `CONCURRENTLY`, no transaction, written to run again (owner decision 5 of 2026-12-13). Players by Person needs none: `players_by_person` (release 15's `subject_indexes`) already serves the reader. Proven on a throwaway PGlite only, never on a real database: every migration in order, `status` with no invalid index, the file run twice; on the seed and on 100 cloned groups with answers written on every call after the index was built, the old and new statements found the same calls for all 2,283 ids, with and without sequential scans, and the reader's plan reads `open_calls` through the index (`docs/design/notes/w25-handlers-move.md`, step 9a).
+- **Row upgrade:** none.
+- **Read-only checks before:** the size of `open_calls` from the baseline, since the concurrent build follows it.
+- **Verify after:** the migration is listed and no index is invalid; a signed-in device's poll answers.
+- **Roll back:** the code to the release before; the index stays, unread. Drop it only with a later `DROP INDEX CONCURRENTLY IF EXISTS` file.
+- **Wait:** none beyond the baseline.
 
 ## For the owner to decide
 
