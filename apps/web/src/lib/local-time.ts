@@ -1,4 +1,5 @@
-import { Instant } from '@repo/domain'
+import { Instant, defaultTimeZone, instantOf, zoned } from '@repo/domain'
+import { useIntl } from 'react-intl'
 
 /* The wall-clock values of date and time inputs, in the browser's timezone. */
 
@@ -25,4 +26,55 @@ export function localTime(date: Date): string {
 export function fromLocal(day: string, time: string): Instant | undefined {
   const date = new Date(`${day}T${time}`)
   return Number.isNaN(date.getTime()) ? undefined : Instant.parse(date.toISOString())
+}
+
+/*
+ * The same values on a group's clock (`groupTimeZone`), whatever the browser's
+ * is: a group's peladas are set and read on the clock it plays by.
+ */
+
+/** An instant as a clock shows it, as input values: `YYYY-MM-DD`, `HH:mm` and the weekday (0 is Sunday). */
+export function wallClockIn(
+  instant: string | number,
+  timeZone: string,
+): { day: string; time: string; weekday: number } {
+  const shown = zoned(typeof instant === 'number' ? instant : Date.parse(instant), timeZone)
+  return {
+    day: shown.day,
+    time: `${pad(Math.floor(shown.minutes / 60))}:${pad(shown.minutes % 60)}`,
+    weekday: shown.weekday,
+  }
+}
+
+/** The instant a clock shows a day and a time, or `undefined` while either is incomplete. */
+export function fromWallClock(day: string, time: string, timeZone: string): Instant | undefined {
+  const minutes = minutesOf(time)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || minutes === undefined) return undefined
+  const at = instantOf(day, minutes, timeZone)
+  return Number.isNaN(at) ? undefined : Instant.parse(new Date(at).toISOString())
+}
+
+function minutesOf(time: string): number | undefined {
+  const match = /^(\d{2}):(\d{2})(?::\d{2})?$/.exec(time)
+  if (!match) return undefined
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : undefined
+}
+
+/** The clock of the page it is called in: its group's (`PageClock`), else the app's default. */
+export function useClockZone(): string {
+  return useIntl().timeZone ?? defaultTimeZone
+}
+
+/**
+ * The calendar day an instant falls on, on a clock, as a `Date` at the
+ * browser's midnight of that day: for calendar arithmetic (`getDay`,
+ * `getFullYear`, `localDay`), never as an instant.
+ */
+export function calendarDateIn(instant: string | number, timeZone: string): Date {
+  const [year = 1970, month = 1, day = 1] = wallClockIn(instant, timeZone)
+    .day.split('-')
+    .map(Number)
+  return new Date(year, month - 1, day)
 }

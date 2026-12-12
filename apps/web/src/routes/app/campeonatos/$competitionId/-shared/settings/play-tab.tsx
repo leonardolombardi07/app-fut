@@ -19,28 +19,9 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { changeSettings, updateCompetition } from '@/lib/data'
 import { TimingFields } from '../../../-shared/championship-play'
 import { FormatIcon } from '../../../../-shared/places/format-icon'
+import { timeZones, zoneName } from '../../../../-shared/time-zones'
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
-
-export const timeZones = [
-  'America/Sao_Paulo',
-  'America/Bahia',
-  'America/Fortaleza',
-  'America/Recife',
-  'America/Belem',
-  'America/Noronha',
-  'America/Cuiaba',
-  'America/Campo_Grande',
-  'America/Manaus',
-  'America/Porto_Velho',
-  'America/Boa_Vista',
-  'America/Rio_Branco',
-] as const
-
-/** "America/Campo_Grande" read as "Campo Grande". */
-export function zoneName(zone: string): string {
-  return zone.replace('America/', '').replaceAll('_', ' ')
-}
 
 const noEvents: readonly MatchEvent[] = []
 

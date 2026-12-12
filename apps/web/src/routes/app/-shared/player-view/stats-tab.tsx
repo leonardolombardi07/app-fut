@@ -2,6 +2,7 @@ import { type GroupId, type PlayerId } from '@repo/domain'
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { now } from '@/lib/data'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { useFormat } from '@/lib/format'
 import { ResultRecord } from '../result-disc'
 import { useOpenSide } from '../player-peek'
@@ -80,15 +81,16 @@ function Body({
       ))
     }
   }
+  const timeZone = useClockZone()
   const firstDay = stats.days.find((day) => day.startsAt !== null)?.startsAt ?? undefined
   const range = useMemo(
     () =>
       rangeOf(
         wholeHistory,
-        new Date(now()),
+        calendarDateIn(now(), timeZone),
         firstDay === undefined ? undefined : new Date(firstDay),
       ),
-    [firstDay],
+    [firstDay, timeZone],
   )
 
   const timed = row?.timedGames ?? 0

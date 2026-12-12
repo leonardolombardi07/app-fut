@@ -198,7 +198,6 @@ function MemberRoster({
         <PlayerPanel
           key={open.playerId}
           groupId={groupId}
-          insights={insights}
           playerId={open.playerId}
           view={open.view}
           onViewChange={(next) => {

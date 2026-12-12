@@ -14,6 +14,7 @@ import {
   channelsOfSubject,
   cupsHead,
   placementOf,
+  planOf,
   presetFor,
   rowKey,
   teamChanges,
@@ -1032,7 +1033,10 @@ describe('reviews and trust by subject', () => {
     expect(own).toMatchObject({ access: 'consensus', mine: [] })
   })
 
-  type Options = { refusal?: string; options: { about?: { kind: string } }[] }
+  type Options = {
+    refusal?: string
+    options: { about?: { kind: string }; names?: { number?: number; at?: string } }[]
+  }
 
   const reviewOptions = {
     groupId: ids.group,
@@ -1052,7 +1056,12 @@ describe('reviews and trust by subject', () => {
     const world = played()
     const options = await optionsOf(world, 'monthly')
     expect(options.refusal).toBeUndefined()
-    expect(options.options).toEqual([{}, { about: { kind: 'session', sessionId: ids.live } }])
+    /* The day comes with what names it: its date, from the history. */
+    const startsAt = world.db.get('sessions', ids.live)?.startsAt
+    expect(options.options).toEqual([
+      {},
+      { about: { kind: 'session', sessionId: ids.live }, names: { at: startsAt } },
+    ])
     for (const option of options.options) {
       world.ok(
         'reviewPlayer',
@@ -1074,6 +1083,66 @@ describe('reviews and trust by subject', () => {
       refusal: 'self',
       options: [],
     })
+  })
+
+  it('names the day and the game a review is about, as served, to whoever may read that review', async () => {
+    const world = harness({ subjects: true, folded: true })
+    function side(id: string, players: string[]) {
+      return { id, lineup: { formation: [players.length - 1], slots: players, bench: [] } }
+    }
+    world.ok(
+      'recordMatch',
+      {
+        matchId: 'm-label',
+        sessionId: ids.live,
+        home: side('t-home', [people.member, people.admin]),
+        away: side('t-away', [people.monthly, people.dropIn]),
+        at: world.now().toISOString(),
+        keepAsTeams: true,
+        goals: [],
+      },
+      'admin',
+    )
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-l', courtEntryId: 'court-l' },
+      'admin',
+    )
+    const offered = await optionsOf(world, 'monthly')
+    const game = offered.options.find((option) => option.about?.kind === 'match')
+    expect(game).toMatchObject({ names: { number: 1 } })
+    for (const about of [
+      { kind: 'session', sessionId: ids.live },
+      { kind: 'match', matchId: 'm-label' },
+    ] as const) {
+      world.ok(
+        'reviewPlayer',
+        {
+          reviewId: `r-label-${about.kind}`,
+          groupId: ids.group,
+          playerId: people.member,
+          overall: 72,
+          attributes: {},
+          about,
+        },
+        'monthly',
+      )
+    }
+    const input = { groupId: ids.group, playerId: people.member }
+    for (const as of ['admin', 'member', 'monthly', 'dropIn'] as const) {
+      const answer = await bySubject(world, as, 'playerReviews', input)
+      const fromStore = world.query('playerReviews', input, as)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    }
+    type Named = { abouts?: { about: { kind: string }; names: { number?: number; at?: string } }[] }
+    const own = resultOf(await bySubject(world, 'monthly', 'playerReviews', input)) as Named
+    expect(own.abouts?.map((entry) => entry.about.kind).sort()).toEqual(['match', 'session'])
+    expect(own.abouts?.find((entry) => entry.about.kind === 'match')?.names.number).toBe(1)
+    /* The organizers read every review, so every name; a teammate, none of another's. */
+    const organizer = resultOf(await bySubject(world, 'admin', 'playerReviews', input)) as Named
+    expect(organizer.abouts).toHaveLength(2)
+    const other = resultOf(await bySubject(world, 'dropIn', 'playerReviews', input)) as Named
+    expect(other.abouts).toEqual([])
   })
 
   it('offers a championship both played and its days, read by its cups head, and moves with its games', async () => {
@@ -2781,4 +2850,213 @@ describe('who is free to play', () => {
       error: { code: 'invalid' },
     })
   })
+})
+
+describe("a person's coming championship games by subject", () => {
+  async function coming(
+    world: Harness,
+    as: Person,
+    held: string | null = null,
+  ): Promise<TaggedQueryResponse> {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    const now = world.now()
+    return await answerQueryBySubject(
+      mockSubjectSource(world.db, log),
+      mockSubjectReader(world.db, people[as], Instant.parse(now.toISOString())),
+      'comingGames',
+      {},
+      held,
+      now,
+    )
+  }
+
+  function gamesOf(answer: TaggedQueryResponse) {
+    if (answer.status !== 200 || !('result' in answer.body)) throw new Error(String(answer.status))
+    return queries.comingGames.output.parse(answer.body.result).games
+  }
+
+  /** A knockout of four in `ids.group`, nobody on a team yet. */
+  function cup(): Harness {
+    const world = harness({ subjects: true, folded: true })
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId: 'cup-k',
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((key) => ({ teamId: `cup-k-${key}`, name: key })),
+      },
+      'admin',
+    )
+    /* The first round on the calendar, a day apart; later rounds wait for their teams. */
+    const games = world.db
+      .rows('matches')
+      .filter((row) => row.context.kind === 'competition' && row.context.competitionId === 'cup-k')
+      .map((match) => ({ match, plan: planOf(match) }))
+      .filter(({ plan }) => plan.round === 1)
+      .sort((a, b) => a.match.id.localeCompare(b.match.id))
+    world.ok(
+      'planMatches',
+      {
+        competitionId: 'cup-k',
+        changes: games.map(({ match, plan }, at) => ({
+          matchId: match.id,
+          before: plan,
+          after: { ...plan, scheduledAt: `2026-06-0${String(at + 1)}T20:00:00.000Z` },
+        })),
+      },
+      'admin',
+    )
+    return world
+  }
+
+  /** The cup's games with a time, earliest first. */
+  function dated(world: Harness) {
+    return world.db
+      .rows('matches')
+      .filter(
+        (row) =>
+          row.context.kind === 'competition' &&
+          row.context.competitionId === 'cup-k' &&
+          row.scheduledAt !== undefined,
+      )
+      .sort(
+        (a, b) =>
+          (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? '') || a.id.localeCompare(b.id),
+      )
+  }
+
+  /** Puts each person on the bench of a team. */
+  function onTeams(world: Harness, sides: ReadonlyMap<string, string>) {
+    const competition = world.db.get('competitions', 'cup-k')
+    if (competition === undefined) throw new Error('No cup')
+    world.ok(
+      'changeCompetitionTeams',
+      {
+        competitionId: 'cup-k',
+        changes: competition.teams.flatMap((team) => {
+          const playerId = sides.get(team.id)
+          return playerId === undefined
+            ? []
+            : [
+                {
+                  teamId: team.id,
+                  before: team,
+                  after: { ...team, lineup: { ...team.lineup, bench: [playerId] } },
+                },
+              ]
+        }),
+      },
+      'admin',
+    )
+  }
+
+  /** The member on the home side of the first dated game, the monthly payer on its away side. */
+  function sided(): { world: Harness; home: string; away: string } {
+    const world = cup()
+    const [first] = dated(world)
+    if (first === undefined) throw new Error('No game was dated')
+    onTeams(
+      world,
+      new Map([
+        [first.homeTeamId, people.member],
+        [first.awayTeamId, people.monthly],
+      ]),
+    )
+    return { world, home: first.homeTeamId, away: first.awayTeamId }
+  }
+
+  it('answers from its subjects as the whole store does, to every reader', async () => {
+    const { world } = sided()
+    for (const as of [
+      'admin',
+      'member',
+      'monthly',
+      'dropIn',
+      'guest',
+      'outsider',
+      'otherAdmin',
+    ] as const) {
+      const answer = await coming(world, as)
+      const fromStore = world.query('comingGames', {}, as)
+      expect({ status: answer.status, body: answer.body }, as).toEqual(fromStore)
+    }
+  })
+
+  it("serves only the games of the asker's own team", async () => {
+    const { world, home, away } = sided()
+    const member = gamesOf(await coming(world, 'member'))
+    expect(member.length).toBeGreaterThan(0)
+    expect(member.every((game) => game.homeTeamId === home || game.awayTeamId === home)).toBe(true)
+    const monthly = gamesOf(await coming(world, 'monthly'))
+    expect(monthly.every((game) => game.homeTeamId === away || game.awayTeamId === away)).toBe(true)
+    /* On no team: nothing, though they see the whole schedule elsewhere. */
+    expect(gamesOf(await coming(world, 'admin'))).toEqual([])
+    expect(gamesOf(await coming(world, 'otherAdmin'))).toEqual([])
+  })
+
+  it('serves nothing of a group left, and does not refuse', async () => {
+    const { world } = sided()
+    const membershipId = world.player('member')?.membershipId
+    if (membershipId === undefined) throw new Error('The member has no membership')
+    world.ok('removeMember', { membershipId }, 'admin')
+    const left = await coming(world, 'member')
+    expect(left.status).toBe(200)
+    expect(gamesOf(left)).toEqual([])
+  })
+
+  it("stays put on a day's taps, and moves when a game is moved or a team changes", async () => {
+    const { world } = sided()
+    const held = tagOf(await coming(world, 'member'))
+    world.ok(
+      'answerSession',
+      { attendanceId: 'a-ahead-k', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+      'member',
+    )
+    expect((await coming(world, 'member', held)).status).toBe(304)
+    const [first] = dated(world)
+    if (first === undefined) throw new Error('No game was dated')
+    const plan = planOf(first)
+    world.ok(
+      'planMatches',
+      {
+        competitionId: 'cup-k',
+        changes: [
+          {
+            matchId: first.id,
+            before: plan,
+            after: { ...plan, scheduledAt: '2026-06-09T20:00:00.000Z' },
+          },
+        ],
+      },
+      'admin',
+    )
+    const moved = await coming(world, 'member', held)
+    expect(moved.status).toBe(200)
+    expect(gamesOf(moved).find((game) => game.matchId === first.id)?.scheduledAt).toBe(
+      '2026-06-09T20:00:00.000Z',
+    )
+    /* The admin joins a team: their games appear. */
+    const before = tagOf(await coming(world, 'admin'))
+    const third = world.db
+      .get('competitions', 'cup-k')
+      ?.teams.find((team) => team.id !== first.homeTeamId && team.id !== first.awayTeamId)
+    if (third === undefined) throw new Error('No third team')
+    onTeams(world, new Map([[third.id, people.admin]]))
+    const joined = await coming(world, 'admin', before)
+    expect(joined.status).toBe(200)
+    expect(gamesOf(joined).length).toBeGreaterThan(0)
+  })
+
+  function tagOf(answer: TaggedQueryResponse): string {
+    if (answer.etag === undefined) throw new Error(`untagged: ${String(answer.status)}`)
+    return answer.etag
+  }
 })

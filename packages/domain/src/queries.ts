@@ -43,7 +43,7 @@ import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
 import { AttributeGroup } from './attributes'
-import { Review, ReviewAbout } from './review'
+import { AboutNames, Review, ReviewAbout } from './review'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -643,10 +643,11 @@ export const queries = {
       subjectKey('history', input.groupId),
       cupsHead(input.groupId),
     ],
-    revision: 1,
+    /* 2: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 2,
     days: true,
     description:
-      "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone; peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
+      "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone (the group's when unsaid); peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
     input: StatsPeriod.extend({
       groupId: GroupId,
       detail: z.enum(['full', 'players']).default('full'),
@@ -731,7 +732,7 @@ export const queries = {
     forPages: true,
     /* Who is in, who brought whom, vouches and ties are the core's; games and days together, the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 2,
+    revision: 3,
     days: true,
     description:
       "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",
@@ -753,6 +754,30 @@ export const queries = {
       ),
       /** The finished days counted, in id order: any other day of the group is not in these numbers. */
       sessionIds: z.array(SessionId),
+    }),
+  }),
+
+  comingGames: query({
+    /* Who is on which side, and the championships themselves, are each group's core; their games, its cups head. */
+    reads: (_input, reader) =>
+      reader.groups.flatMap((group) => [subjectKey('core', group), cupsHead(group)]),
+    /* A group left, or played in from outside, has no coming game of theirs to show. */
+    unopened: () => 'skip',
+    revision: 1,
+    description:
+      "The asker's championship games still to play, in every group they are in: each dated game on the schedule of a running championship where a side they are on plays, with the championship, the group, when it is planned and its two sides (team ids; their names are the championship's). No clock: which are coming up is the device's to say. A championship of no group is not here.",
+    input: z.object({}),
+    output: z.object({
+      games: z.array(
+        z.object({
+          matchId: MatchId,
+          competitionId: CompetitionId,
+          groupId: GroupId,
+          scheduledAt: Instant,
+          homeTeamId: TeamId,
+          awayTeamId: TeamId,
+        }),
+      ),
     }),
   }),
 
@@ -866,15 +891,16 @@ export const queries = {
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 3,
+    /* 4: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 4,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({
       groupId: GroupId,
       /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
       view: LedgerView.optional(),
-      /** The time zone a view's days and a recorded entry's day are read in. */
-      zone: QueryZone.default('America/Sao_Paulo'),
+      /** The time zone a view's days and a recorded entry's day are read in. Absent: the group's own (`groupTimeZone`). */
+      zone: QueryZone.optional(),
       /**
        * The asker's month (YYYY-MM): then `monthSpent` is that month's
        * spending, and `monthly` (and the older `monthlyDue`) its fee's state.
@@ -985,11 +1011,17 @@ export const queries = {
   playerReviews: query({
     forPages: true,
     /* The reviews are the history's; who is in the group and who is a minor, the core's. */
-    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    /* A review's day or game, which `abouts` names, is the history's; a championship game, `cups:<group>`. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 2,
+    days: true,
     ages: true,
     description:
-      "What the asker may read of one player's reviews in a group: the consensus, per group and per detail, and its trend, from three reviewers for anyone but the organizers; each voice apart only for the organizers; and the asker's own reviews of that player. Never another person's review.",
+      "What the asker may read of one player's reviews in a group: the consensus, per group and per detail, and its trend, from three reviewers for anyone but the organizers; each voice apart only for the organizers; and the asker's own reviews of that player. Never another person's review. `abouts`: what names each day or game those reviews are about (the asker's own; the organizers', every review of the player).",
     input: z.object({ groupId: GroupId, playerId: PlayerId }),
     output: z.object({
       groupId: GroupId,
@@ -1011,6 +1043,12 @@ export const queries = {
       trend: z.array(z.object({ at: Instant, value: SkillScore, reviewers: z.number().int() })),
       /** The asker's own reviews of the player, withdrawn ones included, newest first. */
       mine: z.array(Review),
+      /**
+       * The facts that name each day or game the reviews the asker may read
+       * are about: their own, and for the organizers every review of the
+       * player. Absent from an API before revision 2.
+       */
+      abouts: z.array(z.object({ about: ReviewAbout, names: AboutNames })).optional(),
     }),
   }),
 
@@ -1022,7 +1060,7 @@ export const queries = {
       subjectKey('history', input.groupId),
       cupsHead(input.groupId),
     ],
-    revision: 1,
+    revision: 2,
     days: true,
     ages: true,
     description:
@@ -1041,7 +1079,13 @@ export const queries = {
       /** Why an overall impression would be refused; absent when it may be sent. */
       refusal: reviewRefusalCode.optional(),
       /** Every link a send would accept, in the order offered; no `about`: an overall impression. */
-      options: z.array(z.object({ about: ReviewAbout.optional() })),
+      options: z.array(
+        z.object({
+          about: ReviewAbout.optional(),
+          /** What names a day or game offered. Absent from an API before revision 2. */
+          names: AboutNames.optional(),
+        }),
+      ),
     }),
   }),
 

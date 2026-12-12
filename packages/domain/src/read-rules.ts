@@ -497,7 +497,7 @@ export function sessionAsRead(reader: Reader, row: Session): Session {
 
 /**
  * A group as the reader gets it: whole to its members; to anyone else its
- * face (name, short name, icon, picture, colour, usual days), what an
+ * face (name, short name, icon, picture, colour, usual days, time zone), what an
  * invitation or a championship shows of it. Fees, the entry policy and the
  * caixa's settings are the group's (rule 1) and read as empty.
  */
@@ -511,6 +511,8 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     ...(row.colour === undefined ? {} : { colour: row.colour }),
     /* Usual days are the group's (rule 1; the owner, 2026-12-11): a face goes without. */
+    /* The clock its times are shown on, to whoever reads one of them (an invitation, a call). */
+    ...(row.timeZone === undefined ? {} : { timeZone: row.timeZone }),
     monthlyFee: centavos(0),
     dropInFee: centavos(0),
     entryPolicy: { kind: 'open' },

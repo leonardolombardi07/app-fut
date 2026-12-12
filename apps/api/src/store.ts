@@ -134,8 +134,14 @@ const cache = {
  * it keeps the deadline derived from its day); the next raises `writes` to 10
  * and `finishSession` sets it. No row upgrade: an open poll without it keeps
  * the derived deadline.
+ *
+ * Shape 11: a group's `timeZone` (C25.14): the zone its days are kept in,
+ * absent read as `defaultTimeZone`. Learned one release; the next raises
+ * `writes` to 11 (past 9 and 10, so it ships with or after their write
+ * halves), lets an organizer set it (`setGroupTimeZone`) and ships the row
+ * upgrade `20261211_group_time_zone` that fills it.
  */
-export const rowShape = { reads: 10, writes: 8 } as const
+export const rowShape = { reads: 11, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
