@@ -74,6 +74,7 @@ export const subjectContent = {
     'openCalls',
     'competitions',
     'sessions',
+    'playerLinks',
   ],
   day: [
     'sessions',
@@ -112,7 +113,15 @@ export const subjectContent = {
     'mediaNotes',
     'mediaFiles',
   ],
-  me: ['people', 'players', 'memberships', 'groupInvitations', 'availabilities', 'photos'],
+  me: [
+    'people',
+    'players',
+    'memberships',
+    'groupInvitations',
+    'availabilities',
+    'photos',
+    'playerLinks',
+  ],
 } as const satisfies Record<SubjectKind, readonly ResourceName[]>
 
 /**
@@ -287,6 +296,13 @@ export function placementOf<Name extends ResourceName>(
     case 'groupInvitations': {
       const invitation = row as Row<'groupInvitations'>
       return only(subjectKey('core', invitation.groupId), subjectKey('me', invitation.playerId))
+    }
+    /* The group's organizers read it in the core; the person a line names, in their own. */
+    case 'playerLinks': {
+      const line = row as Row<'playerLinks'>
+      const keys = [subjectKey('core', line.groupId)]
+      if (line.personId !== undefined) keys.push(subjectKey('me', line.personId))
+      return only(...keys)
     }
     case 'availabilities': {
       const availability = row as Row<'availabilities'>

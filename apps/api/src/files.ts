@@ -6,11 +6,12 @@ import {
   type DirectUpload,
   type ResourceName,
 } from '@repo/domain'
-import { type ApiResponse } from '@repo/mocks'
+import { type ApiResponse, type PhotoCopy } from '@repo/mocks'
 import { note } from './context'
 import {
   FileStoreFailed,
   firstBytes,
+  getObject,
   headObject,
   keepObject,
   pendingTag,
@@ -19,7 +20,7 @@ import {
   type S3Place,
 } from './s3'
 import { database, text, whole } from './sql'
-import { read, upload } from './store'
+import { read, readFile, upload } from './store'
 
 /*
  * Files in the S3 file store (docs/backend.md, "Files"). With no bucket
@@ -291,6 +292,43 @@ export async function redirectToStored(
     status: 302,
     headers: { location: url, 'cache-control': `private, max-age=${String(left - 3600)}` },
   })
+}
+
+/**
+ * `POST /photos/{id}/copy` with the file store on (owner's decision 6,
+ * 2026-12-12): the source's bytes are in Postgres (moved there before the
+ * file store) or in the store. From Postgres the handler copies them in the
+ * same write as the row; from the store they are copied to the new key,
+ * pending, kept, and only then is the row written, as a direct upload is.
+ */
+export async function copyThrough(
+  place: S3Place,
+  copy: PhotoCopy,
+  actor: string,
+  origin: string | null,
+): Promise<Response> {
+  const { result: admitted } = await read((backend) => backend.admitPhotoCopy(copy, actor))
+  if ('refused' in admitted) return answered(admitted.refused)
+  if ('repeated' in admitted) return answered({ status: 204 })
+  if ((await readFile(admitted.source)) !== undefined) {
+    return answered(await upload(origin, (backend) => backend.copyPhoto(copy, actor)))
+  }
+  const bytes = await getObject(place, objectKey(admitted.source))
+  if (bytes === undefined) return refused(404, 'notFound', 'No photo to copy')
+  const key = objectKey(copy.id)
+  /* `false` when the key holds a file already: a repeat whose row was not written yet. */
+  await putObject(place, {
+    key,
+    bytes,
+    contentType: admitted.contentType,
+    uploader: actor,
+    pending: true,
+  })
+  await keepObject(place, key)
+  note({ durable: true })
+  return answered(
+    await upload(origin, (backend) => Promise.resolve(backend.recordPhotoCopy(copy, actor))),
+  )
 }
 
 /*

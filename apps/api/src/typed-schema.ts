@@ -217,6 +217,9 @@ export const overrides = pgTable('overrides', frame(tables.overrides), () => [
 export const groupInvitations = pgTable('group_invitations', frame(tables.groupInvitations), () => [
   scopeCheck('group_invitations', byGroup),
 ])
+export const playerLinks = pgTable('player_links', frame(tables.playerLinks), () => [
+  scopeCheck('player_links', byGroup),
+])
 
 /** Memberships taken out of a group, as they were: `restoreMember` puts one back. */
 export const removedMemberships = pgTable(removedTable, {

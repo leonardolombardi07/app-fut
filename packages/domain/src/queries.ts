@@ -3,6 +3,7 @@ import {
   CompetitionId,
   CourtId,
   GroupId,
+  GroupInvitationId,
   Instant,
   InviteId,
   MatchId,
@@ -22,6 +23,7 @@ import { Competition } from './competition'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
+import { LinkOfferSummary } from './player-link'
 import { SkillScore } from './score'
 import { ContactLink } from './contact'
 import { GroupColour, GroupIcon, GroupTimeZone, InviteRequirement, UsualSlot } from './group'
@@ -1216,6 +1218,34 @@ export const queries = {
           photo: PhotoId.optional(),
         }),
       ),
+    }),
+  }),
+
+  linkOffer: query({
+    description:
+      "What a person reads of a Player a group offers them, before taking it (owner's decision 4, 2026-12-12): the group, the name the group knows the Player by, how many days it played there and its balance in the group's caixa (positive: it owes). Nothing else of its rows, which open to the person only once linked. Only the person a pending invitation offering a Player asks (inviteToGroup with linkPlayerId); anyone else, an invitation offering no Player and a closed one are answered as not found.",
+    input: z.object({ invitationId: GroupInvitationId }),
+    output: LinkOfferSummary,
+  }),
+
+  joinPreview: query({
+    description:
+      "Two unlinked Players of one group before they are joined (then mergePlayers): for each, how many days it played there and, to who reads the whole caixa, its balance (positive: it owes); and the first day both were there, if any, which refuses the join. Organizers of the group (roster.edit) only; a Player of another group is not found.",
+    input: z.object({ groupId: GroupId, keep: PlayerId, merge: PlayerId }),
+    output: z.object({
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          days: z.number().int().nonnegative(),
+          balance: Centavos.optional(),
+        }),
+      ),
+      metOn: z
+        .discriminatedUnion('kind', [
+          z.object({ kind: z.literal('session'), sessionId: SessionId }),
+          z.object({ kind: z.literal('competition'), competitionId: CompetitionId }),
+        ])
+        .optional(),
     }),
   }),
 

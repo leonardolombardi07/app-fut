@@ -179,6 +179,7 @@ import {
   BirthDate,
 } from './player'
 import { CopiedPart, Person, PersonTrait } from './person'
+import { PlayerLink } from './player-link'
 import { NextMatchPlan } from './next-match'
 import { TeamDraft, TeamDraftName } from './team-draft'
 import { GoalTarget, RotationRules } from './rotation-rules'
@@ -273,6 +274,11 @@ export const resources = {
   overrides: PolicyOverride,
   /** Groups asking account holders to join: to the group's organizers and to the person asked. */
   groupInvitations: GroupInvitation,
+  /**
+   * A group's log of who its Players are: each link, unlink and join, to the
+   * group's organizers and to the person a line names (`player-link.ts`).
+   */
+  playerLinks: PlayerLink,
 } as const
 
 export type ResourceName = keyof typeof resources
@@ -397,6 +403,7 @@ const groupScoped = [
   'openCalls',
   'reviews',
   'overrides',
+  'playerLinks',
 ] as const satisfies readonly ResourceName[]
 
 /** What someone is and how they play, as `updatePlayerDetails`, `updatePerson` and `updatePlayer` take it. `null` clears. */
@@ -564,7 +571,7 @@ export const commands = {
       playerId: PlayerId,
       take: z.array(PersonTrait).max(PersonTrait.options.length).optional(),
     }),
-    touches: ['players', 'people', 'groupInvitations'],
+    touches: ['players', 'people', 'groupInvitations', 'playerLinks'],
   }),
   /**
    * By the person at any time, or by an organizer of the Player's group
@@ -573,7 +580,7 @@ export const commands = {
    */
   unlinkPlayer: command({
     input: z.object({ playerId: PlayerId }),
-    touches: ['players'],
+    touches: ['players', 'playerLinks'],
   }),
   /**
    * Two Players of one group become one (`roster.edit`): every row of the
@@ -1667,7 +1674,7 @@ export const commands = {
   }),
   claimProfile: command({
     input: z.object({ playerId: PlayerId }),
-    touches: ['players'],
+    touches: ['players', 'people', 'playerLinks'],
     /* The claim is how a link-in guest gets an account in the first place. */
     anonymous: true,
   }),
@@ -2548,6 +2555,14 @@ export const apiPaths = {
    * photo belongs to a player, not to a group.
    */
   photo: (id: string) => `/api/v1/photos/${encodeURIComponent(id)}`,
+  /**
+   * `POST`: another group's picture of a Player (`from`, as a query
+   * parameter), copied as the new photo `id` of the Player `playerId` about
+   * to be started from it with `addPlayers` `from` (owner's decision 6,
+   * 2026-12-12). The bytes are copied: removing either picture leaves the
+   * other. Who runs the roster of the group copied from; never a minor's.
+   */
+  photoCopy: (id: string) => `/api/v1/photos/${encodeURIComponent(id)}/copy`,
   /**
    * The bytes of a photo or video, a group's or a venue's. `PUT` uploads them
    * (body: the bytes; `content-type`; `groupId` or `venueId` as a query

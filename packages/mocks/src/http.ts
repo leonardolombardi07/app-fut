@@ -173,6 +173,15 @@ export function createHttpHandlers(
         ),
       )
     }),
+    http.post('*/api/v1/photos/:id/copy', async ({ params, request }) => {
+      const query = new URL(request.url).searchParams
+      return toResponse(
+        await backend.copyPhoto(
+          { id: String(params.id), playerId: query.get('playerId'), from: query.get('from') },
+          request.headers.get(actorHeader),
+        ),
+      )
+    }),
     http.get('*/api/v1/photos/:id', async ({ params, request }) => {
       const id = String(params.id)
       const whole = await backend.downloadPhoto(id)

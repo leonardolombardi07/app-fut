@@ -132,11 +132,18 @@ import {
   type TeamId,
   type Venue,
   type VenueId,
+  type Centavos,
+  centavos,
+  CompetitionId,
+  SessionId,
+  type LinkOfferSummary,
 } from '@repo/domain'
 import { type Db } from './db'
+import { dayBothWereThere } from './fold'
 import { visibleRows } from './deletions'
 import {
   actorFrom,
+  asksActor,
   departuresOf,
   isActor,
   namedOutside,
@@ -1618,6 +1625,53 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  linkOffer(ctx, input) {
+    const actor = signedIn(ctx)
+    const invitation = ctx.rows('groupInvitations').find((row) => row.id === input.invitationId)
+    /* Only the person asked, while it waits: to anyone else it is not there. */
+    const offered =
+      invitation !== undefined &&
+      invitation.status === 'pending' &&
+      asksActor(ctx.db, invitation, actor)
+        ? invitation.linkPlayerId
+        : undefined
+    const summary = offered === undefined ? undefined : offerSummary(ctx, offered)
+    return summary ?? refuse('notFound', 'No such offer')
+  },
+
+  joinPreview(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'roster.edit')) refuse('forbidden', 'Only organizers join players')
+    const ids = [input.keep, input.merge]
+    for (const id of ids) {
+      if (ctx.db.get('players', id)?.groupId !== group.id) {
+        refuse('notFound', 'Player is not in this group')
+      }
+    }
+    /* Money is shown to who reads the whole caixa, as the caixa shows it. */
+    const seesMoney = ledgerAccess(standing, group.ledger).sees === 'everything'
+    const owed = seesMoney ? groupBalances(ctx, group.id) : undefined
+    const met = dayBothWereThere(ctx.db, group.id, input.keep, input.merge)
+    return {
+      players: ids.map((playerId) => ({
+        playerId,
+        days: daysPlayedIn(ctx, group.id, playerId),
+        ...(owed === undefined ? {} : { balance: owed.get(playerId) ?? centavos(0) }),
+      })),
+      ...(met === undefined
+        ? {}
+        : {
+            metOn:
+              met.kind === 'session'
+                ? { kind: 'session' as const, sessionId: SessionId.parse(met.sessionId) }
+                : {
+                    kind: 'competition' as const,
+                    competitionId: CompetitionId.parse(met.competitionId),
+                  },
+          }),
+    }
+  },
+
   networkCards(ctx, input) {
     signedIn(ctx)
     const reader = ctx.reader()
@@ -2688,6 +2742,42 @@ type ServedCareer = QueryResult<'careerOutside'>
  * the day they left, then the days they played). Only their own lines, per
  * Player of theirs; never anyone else's id.
  */
+/** Each player's balance in a group's caixa (positive: owes), as the caixa projects it. */
+function groupBalances(ctx: Context, groupId: GroupId): Map<PlayerId, Centavos> {
+  return balances(ctx.rows('ledger').filter((entry) => entry.groupId === groupId))
+}
+
+/**
+ * How many days a Player played in its group, as a career counts them
+ * (`career`): days with a game of theirs or a goal in the day's tally. The
+ * figure the person reads before taking it is the one their career shows after.
+ */
+function daysPlayedIn(ctx: Context, groupId: GroupId, playerId: PlayerId): number {
+  const served = servedCareer(ctx, { actor: playerId, selves: new Set([playerId]) }, (id) =>
+    id === groupId ? 'whole' : undefined,
+  )
+  const stats = groupStats({ ...careerOutsideInput(served, playerId), detail: 'players' })
+  const row = stats.players.get(playerId)
+  if (row === undefined) return 0
+  return stats.days.filter((day) => row.occasions.has(occasionKey(day.occasion))).length
+}
+
+/** The four facts a person reads of a Player offered to them (`LinkOfferSummary`). */
+function offerSummary(ctx: Context, playerId: string): LinkOfferSummary | undefined {
+  const player = ctx.db.get('players', playerId)
+  const groupId = player?.groupId
+  if (player === undefined || groupId === undefined) return undefined
+  const group = ctx.rows('groups').find((row) => row.id === groupId)
+  if (group === undefined) return undefined
+  return {
+    groupId: group.id,
+    groupName: group.name,
+    name: displayName(player),
+    days: daysPlayedIn(ctx, group.id, player.id),
+    balance: groupBalances(ctx, group.id).get(player.id) ?? centavos(0),
+  }
+}
+
 function servedCareer(
   ctx: Context,
   /** Whose career: every Player of theirs, and how departures are found. */
@@ -3014,10 +3104,33 @@ export function answerQuery(
   if (actor === undefined && !('public' in spec)) {
     return refusal('unauthenticated', 'This query needs a signed-in player')
   }
+  const ctx = queryContext(db, now, actor)
+  try {
+    const resolver = resolvers[name] as (ctx: Context, input: unknown) => unknown
+    return { status: 200, body: { result: spec.output.parse(resolver(ctx, parsed.data)) } }
+  } catch (error) {
+    if (error instanceof Refused) return refusal(error.code, error.message)
+    throw error
+  }
+}
+
+/**
+ * The summary of a Player offered by a claim link (`linkOfferOf`), for the
+ * API's claim page: the same four facts the invitation's `linkOffer` serves.
+ * The caller checked the link's secret; `undefined` for a Player that is
+ * not a group's.
+ */
+export function linkOfferOf(store: Db, now: Date, playerId: string): LinkOfferSummary | undefined {
+  const ctx = queryContext(shownView(store), now, undefined)
+  return offerSummary(ctx, playerId)
+}
+
+/** What a query reads with, over a store already shown as people see it (`shownView`). */
+function queryContext(db: Db, now: Date, actor: Actor | undefined): Context {
   const read = new Map<ResourceName, unknown[]>()
   let mine: ReadonlySet<string> | undefined
   let reader: Reader | undefined
-  const ctx: Context = {
+  return {
     db,
     rows<Resource extends ResourceName>(resource: Resource): Row<Resource>[] {
       let rows = read.get(resource)
@@ -3041,13 +3154,6 @@ export function answerQuery(
       return reader
     },
     now: Instant.parse(now.toISOString()),
-  }
-  try {
-    const resolver = resolvers[name] as (ctx: Context, input: unknown) => unknown
-    return { status: 200, body: { result: spec.output.parse(resolver(ctx, parsed.data)) } }
-  } catch (error) {
-    if (error instanceof Refused) return refusal(error.code, error.message)
-    throw error
   }
 }
 

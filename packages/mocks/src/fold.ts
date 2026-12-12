@@ -74,6 +74,8 @@ const personKeys: Partial<Record<ResourceName, ReadonlySet<string>>> = {
   openCalls: new Set(['playerId']),
   /* A group invitation's invitee. */
   groupInvitations: new Set(['playerId', 'personId']),
+  /* The log of links: the person a line names. `merged` is gone and never named again. */
+  playerLinks: new Set(['personId']),
 }
 
 function text(row: unknown, key: string): string | undefined {
@@ -207,6 +209,19 @@ export function repointGroup(
  * human cannot be both, so such two are never joined.
  */
 export function meetOnADay(db: Db, groupId: string, a: string, b: string): boolean {
+  return dayBothWereThere(db, groupId, a, b) !== undefined
+}
+
+/** Where two Players of a group were both there (`meetOnADay`): a pelada, or a championship. */
+export type Meeting = { kind: 'session'; sessionId: string } | { kind: 'competition'; competitionId: string }
+
+/** A day both Players were there, to name in a refusal and link to; `undefined` if none. */
+export function dayBothWereThere(
+  db: Db,
+  groupId: string,
+  a: string,
+  b: string,
+): Meeting | undefined {
   const days = new Map<string, Set<string>>()
   function seen(day: string, row: unknown): void {
     const ids = days.get(day) ?? new Set<string>()
@@ -230,7 +245,22 @@ export function meetOnADay(db: Db, groupId: string, a: string, b: string): boole
   for (const poll of db.rows('competitionPolls')) {
     if (groupOfRow(db, 'competitionPolls', poll) === groupId) seen(`c:${poll.id}`, poll)
   }
-  return [...days.values()].some((ids) => ids.size === 2)
+  for (const [day, ids] of days) {
+    if (ids.size < 2) continue
+    const id = day.slice(2)
+    if (day.startsWith('s:')) return { kind: 'session', sessionId: id }
+    if (day.startsWith('c:')) {
+      const poll = db.get('competitionPolls', id)
+      if (poll !== undefined) return { kind: 'competition', competitionId: poll.competitionId }
+      continue
+    }
+    const context = db.get('matches', id)?.context
+    if (context === undefined) continue
+    return context.kind === 'session'
+      ? { kind: 'session', sessionId: context.sessionId }
+      : { kind: 'competition', competitionId: context.competitionId }
+  }
+  return undefined
 }
 
 type Tie = {
