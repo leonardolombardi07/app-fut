@@ -485,26 +485,12 @@ describe('reading the caixa', () => {
  */
 describe("a group's time zone", () => {
   const auckland = 'Pacific/Auckland'
-
-  it('is set by an organizer alone, to a zone that exists, and a refusal writes nothing', () => {
-    const world = harness()
-    world.refused('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'member', 'forbidden')
-    world.refused(
-      'setGroupTimeZone',
-      { groupId: group, timeZone: auckland },
-      'outsider',
-      'forbidden',
-    )
-    world.refused(
-      'setGroupTimeZone',
-      { groupId: group, timeZone: 'Mars/Olympus' },
-      'admin',
-      'invalid',
-    )
-    expect(world.db.get('groups', group)?.timeZone).toBeUndefined()
-    world.ok('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'admin')
-    expect(world.db.get('groups', group)?.timeZone).toBe(auckland)
-  })
+  /* Kept on the row as the release that writes it will keep it (shape 11). */
+  function setAuckland(world: Harness): void {
+    const row = world.db.get('groups', group)
+    if (row === undefined) throw new Error('No group')
+    world.db.put('groups', { ...row, timeZone: auckland })
+  }
 
   it("dates the court on the pelada's day on the group's clock", () => {
     const southern = harness()
@@ -518,7 +504,7 @@ describe("a group's time zone", () => {
     })
 
     const far = harness()
-    far.ok('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'admin')
+    setAuckland(far)
     far.ok('finishSession', { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' }, 'admin')
     expect(far.ledger().find((entry) => entry.id === 'court')).toMatchObject({
       date: '2026-12-11',
@@ -527,7 +513,7 @@ describe("a group's time zone", () => {
 
   it("cuts the caixa's days on the group's clock unless the asker names one", () => {
     const world = harness()
-    world.ok('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'admin')
+    setAuckland(world)
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },

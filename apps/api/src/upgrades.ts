@@ -1,5 +1,4 @@
 import {
-  defaultTimeZone,
   resourceNames,
   sessionTimesOf,
   timingOfTimes,
@@ -159,22 +158,6 @@ export const upgrades: readonly Upgrade[] = [
         db.put('polls', next)
       }
       return ['polls']
-    },
-  },
-  {
-    /*
-     * C25.14: a group keeps its days in its own time zone. Every group stored
-     * before had none, and was read in Sao Paulo's: it now says so, which
-     * changes nothing a reader sees. A group that has one keeps it, so a
-     * second run finds none left.
-     */
-    name: '20261211_group_time_zone',
-    run(db) {
-      for (const row of db.rows('groups')) {
-        if (row.timeZone !== undefined) continue
-        db.put('groups', { ...row, timeZone: defaultTimeZone })
-      }
-      return ['groups']
     },
   },
 ]

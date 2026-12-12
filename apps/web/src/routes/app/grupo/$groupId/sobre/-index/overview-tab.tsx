@@ -9,23 +9,15 @@ import {
 } from '@repo/domain'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Combobox } from '@/components/ui/combobox'
 import { FieldHelp } from '@/components/ui/field'
-import {
-  setGroupTimeZone,
-  useInvites,
-  useMemberships,
-  useNow,
-  usePlayers,
-  useVenues,
-} from '@/lib/data'
+import { useInvites, useMemberships, useNow, usePlayers, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { GroupMark } from '../../../../-shared/group-mark'
 import { type Can } from '../../../../-shared/group-tabs'
 import { Faces } from '../../../../-shared/stats/faces'
-import { zoneName, zoneOptions } from '../../../../-shared/time-zones'
+import { zoneName } from '../../../../-shared/time-zones'
 import { entryRuleCount } from './entry-policy'
 import { LedgerFigures } from './ledger-tab'
 import { FirstAction, SummaryCard } from './summary-card'
@@ -55,16 +47,16 @@ export function OverviewTab({
       <SummaryCard tab="caixa">
         <LedgerFigures group={group} standing={standing} />
       </SummaryCard>
-      <Clock group={group} editable={can('group.edit')} />
+      <Clock group={group} />
     </div>
   )
 }
 
 /**
- * The time zone the group's days are kept in. Set here, as it is the group's
- * own and belongs to no other tab; everyone else reads it.
+ * The time zone the group's days are kept in: read here by everyone until the
+ * release that writes it lets an organizer set it here (C25.14, shape 11).
  */
-function Clock({ group, editable }: { group: Group; editable: boolean }) {
+function Clock({ group }: { group: Group }) {
   const intl = useIntl()
   const zone = groupTimeZone(group)
   const label = intl.formatMessage({ id: 'about.timeZone' })
@@ -75,26 +67,11 @@ function Clock({ group, editable }: { group: Group; editable: boolean }) {
       className="flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-4"
       data-testid="about-time-zone"
     >
-      {editable ? (
-        <Combobox
-          label={label}
-          help={help}
-          value={zone}
-          options={zoneOptions(zone)}
-          data-testid="about-time-zone-field"
-          onValueChange={(timeZone) => {
-            if (timeZone !== zone) void setGroupTimeZone({ groupId: group.id, timeZone })
-          }}
-        />
-      ) : (
-        <>
-          <span className="flex items-center gap-1">
-            <span className="min-w-0 flex-1 truncate font-semibold">{label}</span>
-            <FieldHelp label={label} help={help} />
-          </span>
-          <span className="text-sm">{zoneName(zone)}</span>
-        </>
-      )}
+      <span className="flex items-center gap-1">
+        <span className="min-w-0 flex-1 truncate font-semibold">{label}</span>
+        <FieldHelp label={label} help={help} />
+      </span>
+      <span className="text-sm">{zoneName(zone)}</span>
     </div>
   )
 }

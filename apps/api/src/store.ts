@@ -141,7 +141,7 @@ const cache = {
  * halves), lets an organizer set it (`setGroupTimeZone`) and ships the row
  * upgrade `20261211_group_time_zone` that fills it.
  */
-export const rowShape = { reads: 11, writes: 11 } as const
+export const rowShape = { reads: 11, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
