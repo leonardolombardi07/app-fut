@@ -16,6 +16,23 @@
   a worktree of its own (-Steps), never in this one. What each step printed is in
   <Data>\logs\<step>.txt, and the folder as each step left it in <Data>\after-<step> (the local
   stand-in for the pre-release Neon branch). The notes are docs/design/notes/w25-release-rehearsal.md.
+
+  The dress rehearsal (-Copy): the same chain, checks and report on a Neon branch cut from
+  production, a throwaway copy the owner makes by hand (docs/owner-setup.md, item 9):
+
+    $env:REHEARSAL_DATABASE_URL = ...          see owner-setup.md: typed at a masked prompt
+    .\scripts\rehearse.ps1 -Copy -Branch rehearsal/dress-2026-12-13 -Endpoint ep-...
+
+  The address is read from that variable only: never a parameter, never written to a file, never
+  printed (every line and log is masked). Before anything is written the script refuses unless:
+  the address is a direct (not pooled) Neon address, or this machine; its endpoint is the one
+  -Endpoint names and not production's, as recorded ahead of the run in
+  scripts/rehearse/production.json (empty there = refused); no database variable already set in
+  this window names the same host; the branch is called rehearsal/...; the owner types the branch
+  name again; and the copy's counts are production's (the same file).
+  It always starts at prod (a branch is used once: after a failure, make a new one) and keeps no
+  snapshots (the branch itself is the copy). -Expect <file> replaces the counts, for a target on
+  this machine only (the local proof of this mode, through a PGlite socket server).
 #>
 param(
   [string]$From = 'prod',
@@ -35,10 +52,30 @@ param(
   # Start from the bare sample data instead of rehearse\production-shape.ndjson (below).
   [switch]$Seed,
   # Serve one release as a run left it: its build on a copy of <Data>\after-<step>.
-  [string]$Show = ''
+  [string]$Show = '',
+  # The dress rehearsal on a copy of production (above). The rest name the copy, never its address.
+  [switch]$Copy,
+  [string]$Branch = '',
+  [string]$Endpoint = '',
+  [string]$Expect = ''
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Copy -and -not $PSBoundParameters.ContainsKey('Data')) { $Data = Join-Path $HOME 'app-fut-dress-rehearsal' }
+<#
+  Read before every variable below is cleared: the copy's address, and the hosts the window's own
+  database variables name (an operator's shell may hold production's). Only hosts are kept of those.
+#>
+$script:targetRaw = if ($Copy) { $env:REHEARSAL_DATABASE_URL } else { $null }
+$script:shellHosts = @()
+foreach ($value in @($env:DATABASE_URL, $env:DATABASE_URL_UNPOOLED, $env:PGHOST)) {
+  if ($value) {
+    $parsed = $null
+    $named = if ([Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$parsed)) { $parsed.Host } else { $value }
+    # A pooled address names the same compute: ep-x-pooler.<region> is ep-x.<region>.
+    $script:shellHosts += ($named.ToLowerInvariant() -replace '^([^.]+)-pooler\.', '$1.')
+  }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $report = Join-Path $PSScriptRoot 'rehearse\report.mjs'
 <#
@@ -49,6 +86,7 @@ $report = Join-Path $PSScriptRoot 'rehearse\report.mjs'
   `backend.mjs export`; no token is in it.
 #>
 $fixture = Join-Path $PSScriptRoot 'rehearse\production-shape.ndjson'
+$productionFile = Join-Path $PSScriptRoot 'rehearse\production.json'
 if ($Steps -eq '') { $Steps = Join-Path $Data 'steps' }
 $pglite = Join-Path $Data 'pglite'
 $logs = Join-Path $Data 'logs'
@@ -94,12 +132,70 @@ $cleared = @(
   'VERCEL_GIT_COMMIT_SHA', 'SENTRY_DSN', 'SENTRY_AUTH_TOKEN', 'VITE_SENTRY_DSN', 'RESEND_API_KEY', 'RESEND_API_URL',
   'EMAIL_FROM', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_REGION', 'S3_BUCKET',
   'S3_ENDPOINT', 'SIGNALS', 'SIGNALS_URL', 'APP_URL', 'API_URL', 'ADMIN_TOKEN', 'AUTH_SECRET', 'AUTH_URL',
-  'FORWARD_SECRET', 'SEED_ALLOWED', 'PORT', 'SHAPE_BASE', 'VITE_PROTOTYPE', 'FOUNDERS', 'READ_SCOPE'
+  'FORWARD_SECRET', 'SEED_ALLOWED', 'PORT', 'SHAPE_BASE', 'VITE_PROTOTYPE', 'FOUNDERS', 'READ_SCOPE',
+  'REHEARSAL_DATABASE_URL', 'FILES_S3_BUCKET', 'FILES_S3_REGION', 'FILES_S3_ACCESS_KEY_ID',
+  'FILES_S3_SECRET_ACCESS_KEY', 'FILES_S3_SESSION_TOKEN', 'FILES_S3_ENDPOINT', 'SIGNALS_KEY',
+  'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SIMULATED_CHECKS', 'OPEN_BOOKINGS', 'SIGN_UP'
 )
+<#
+  The window is left as it was found: run with `.\scripts\rehearse.ps1` the script shares the
+  owner's PowerShell session, so every variable it clears or sets is put back on any exit
+  (Reset-Window). A retry in the same window then finds REHEARSAL_DATABASE_URL again and no copy's
+  address in DATABASE_URL.
+#>
+$script:setHere = @('DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'ADMIN_TOKEN', 'AUTH_SECRET', 'FORWARD_SECRET',
+  'AUTH_URL', 'APP_URL', 'NODE_OPTIONS', 'PORT', 'SEED_ALLOWED', 'SHAPE_BASE', 'API_URL', 'VITE_PROTOTYPE')
+$script:window = @{}
+foreach ($name in @($cleared + $script:setHere | Select-Object -Unique)) {
+  $script:window[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
 foreach ($name in $cleared) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
 
+function Reset-Window {
+  foreach ($name in $script:window.Keys) {
+    [Environment]::SetEnvironmentVariable($name, $script:window[$name], 'Process')
+  }
+}
+
+<#
+  The copy's address stays out of what runs third-party code: pnpm install (twenty lockfiles'
+  install scripts), the builds and the web dev server get no database variable.
+#>
+function Invoke-WithoutAddress([scriptblock]$work) {
+  $pooled = $env:DATABASE_URL
+  $direct = $env:DATABASE_URL_UNPOOLED
+  Remove-Item Env:DATABASE_URL, Env:DATABASE_URL_UNPOOLED -ErrorAction SilentlyContinue
+  try { & $work } finally {
+    if ($pooled) { $env:DATABASE_URL = $pooled }
+    if ($direct) { $env:DATABASE_URL_UNPOOLED = $direct }
+  }
+}
+
+<# What is never printed: the copy's address and its parts (filled by Get-Target). #>
+$script:masks = @()
+
+function Protect-Text([string]$text) {
+  if ($null -eq $text) { return $text }
+  foreach ($secret in $script:masks) { if ($secret) { $text = $text.Replace($secret, '<masked>') } }
+  return $text
+}
+
+<# Every log this run wrote, masked in place: an API's own lines could name its database. #>
+function Protect-Logs {
+  if ($script:masks.Count -eq 0 -or -not $logs -or -not (Test-Path $logs)) { return }
+  foreach ($file in Get-ChildItem -File $logs) {
+    $text = [IO.File]::ReadAllText($file.FullName)
+    $clean = Protect-Text $text
+    if ($clean -ne $text) { [IO.File]::WriteAllText($file.FullName, $clean) }
+  }
+}
+
 function Stop-With([string]$message) {
-  Write-Host $message -ForegroundColor Red
+  Write-Host (Protect-Text $message) -ForegroundColor Red
+  if ($script:apiProcess) { Stop-Tree $script:apiProcess.Id }
+  if ($script:webProcess) { Stop-Tree $script:webProcess.Id }
+  Protect-Logs
+  Reset-Window
   exit 1
 }
 
@@ -121,13 +217,78 @@ function Stop-Served {
   }
 }
 
-if ($Stop) { Stop-Served; Write-Host 'Stopped.'; exit 0 }
+if ($Stop) { Stop-Served; Write-Host 'Stopped.'; Reset-Window; exit 0 }
 Stop-Served
 
 foreach ($port in $ApiPort, $WebPort) {
   if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
     Stop-With "Port $port is in use: stop what is running there first."
   }
+}
+
+<#
+  The copy, checked before anything else runs: every rule here only refuses. Each one alone would
+  stop a slip (the wrong string pasted, production's endpoint read off the wrong page, a window
+  that still holds production's variables); a copy that passes them all is then compared with
+  production's counts before the first write, which also stops a branch that is stale or not
+  production's.
+#>
+function Get-Target {
+  $raw = $script:targetRaw
+  if (-not $raw) { Stop-With 'Set REHEARSAL_DATABASE_URL in this window first, at a masked prompt (docs/owner-setup.md, item 9).' }
+  $uri = $null
+  if (-not [Uri]::TryCreate($raw.Trim(), [UriKind]::Absolute, [ref]$uri)) { Stop-With 'REHEARSAL_DATABASE_URL is not an address.' }
+  $user, $password = ($uri.UserInfo -split ':', 2)
+  $script:masks = @($raw, $raw.Trim(), $uri.AbsoluteUri, $uri.UserInfo, $password, [Uri]::UnescapeDataString([string]$password)) |
+    Where-Object { $_ -and $_.Length -ge 4 } | Sort-Object Length -Descending
+  if ($uri.Scheme -notin @('postgres', 'postgresql')) { Stop-With 'REHEARSAL_DATABASE_URL must be a postgres:// or postgresql:// address.' }
+  $hostName = $uri.Host.ToLowerInvariant()
+  $local = $hostName -in @('127.0.0.1', 'localhost', '::1', '[::1]')
+  if (-not $local -and -not $hostName.EndsWith('.neon.tech')) {
+    Stop-With 'Refusing: the copy must be a Neon branch (a *.neon.tech address) or a server on this machine.'
+  }
+  if ($hostName -match '-pooler\.') { Stop-With 'Refusing: use the branch''s direct address ("Connection pooling" off in Neon''s Connect dialog). Migrations never run through the pooler.' }
+  if ($script:shellHosts -contains $hostName) { Stop-With 'Refusing: a database variable already set in this window names the same host. Open a new window.' }
+  if ($local) {
+    if ($Branch -eq '') { Stop-With 'Name the copy with -Branch, even on this machine.' }
+  } else {
+    if ($Expect -ne '') { Stop-With 'Refusing: -Expect is only for a copy on this machine. A Neon branch is compared with production.json.' }
+    if ($Branch -notmatch '^rehearsal/[a-z0-9][a-z0-9._-]*$') { Stop-With 'Refusing: -Branch must be the copy''s Neon branch name, rehearsal/<something> (lowercase).' }
+    $label = $hostName.Split('.')[0]
+    $wanted = $Endpoint.ToLowerInvariant()
+    # Production's endpoint is recorded ahead of the run, in a reviewed commit, never read in the
+    # same moment as the copy's: one misread of Neon's console cannot pass both.
+    $recorded = (Get-Content -Raw $productionFile | ConvertFrom-Json).productionEndpoint
+    $production = ([string]$recorded).ToLowerInvariant() -replace '-pooler$', ''
+    if ($production -notmatch '^ep-[a-z0-9-]+$') {
+      Stop-With 'Refusing: production''s endpoint is not recorded in scripts/rehearse/production.json (docs/owner-setup.md, item 9).'
+    }
+    if ($wanted -notmatch '^ep-[a-z0-9-]+$') { Stop-With 'Refusing: pass -Endpoint, the copy''s compute endpoint (ep-...), read in Neon''s console.' }
+    if ($label -eq $production -or $wanted -eq $production) { Stop-With 'Refusing: that is production''s endpoint.' }
+    if ($label -ne $wanted) { Stop-With "Refusing: the address is not on the endpoint -Endpoint names ($wanted)." }
+  }
+  # Neon's connection string may carry channel_binding, which the postgres package would send to
+  # the server as a setting; TLS stays required.
+  $query = @($uri.Query.TrimStart('?') -split '&' | Where-Object { $_ -and $_ -notmatch '^channel_binding=' })
+  if (-not $local -and -not ($query -match '^sslmode=')) { $query += 'sslmode=require' }
+  # Rebuilt as text, so the password keeps the escaping it came with.
+  $clean = $raw.Trim().Split('?')[0]
+  if ($query.Count -gt 0) { $clean += '?' + ($query -join '&') }
+  $script:masks = @($script:masks + $clean) | Sort-Object Length -Descending
+  return @{ Url = $clean; Host = $hostName; Local = $local }
+}
+
+if ($Copy) {
+  if ($From -ne 'prod' -or $Show -ne '') { Stop-With 'Refusing: -Copy always runs from prod (a branch is used once; after a failure, make a new one).' }
+  if ($Serve) { Stop-With 'Refusing: -Serve leaves the copy open after the run; use -Look to see each release.' }
+  if ($Seed -or $Engine -ne 'typed') { Stop-With 'Refusing: -Copy runs on production''s own data and engine (typed): no -Seed, no -Engine.' }
+  $script:target = Get-Target
+  $where = if ($script:target.Local) { 'this machine' } else { "endpoint $Endpoint" }
+  Write-Host ''
+  Write-Host "The dress rehearsal migrates and rewrites rows on the copy $Branch ($where)." -ForegroundColor Yellow
+  Write-Host 'Nothing else is touched. Production must not be this branch.' -ForegroundColor Yellow
+  $typed = Read-Host 'Type the branch name to go on'
+  if ($typed -cne $Branch) { Stop-With 'Not confirmed: nothing was done.' }
 }
 
 $ids = $releases | ForEach-Object { $_.Id }
@@ -139,7 +300,7 @@ if ($first -lt 0 -or $last -lt $first) { Stop-With "No steps from '$From' to '$T
 if ($first -gt 0 -and -not (Test-Path $pglite)) { Stop-With "No data in $pglite yet: run from 'prod' first." }
 
 New-Item -ItemType Directory -Force $Data, $logs, $builds | Out-Null
-if ($Show -eq '' -and $first -eq 0 -and (Test-Path $pglite)) { Remove-Item -Recurse -Force $pglite }
+if (-not $Copy -and $Show -eq '' -and $first -eq 0 -and (Test-Path $pglite)) { Remove-Item -Recurse -Force $pglite }
 
 if (-not (Test-Path (Join-Path $Steps '.git'))) {
   Invoke-Quiet "git -C `"$root`" worktree add --detach `"$Steps`" 73e808bf" | Out-Null
@@ -157,14 +318,20 @@ if (-not (Test-Path $secretsFile)) {
 }
 $secrets = Get-Content -Raw $secretsFile | ConvertFrom-Json
 
-$env:DATABASE_URL = 'pglite://' + ($pglite -replace '\\', '/')
+if ($Copy) {
+  # One direct connection for both: migrations need it, and the API works on it too.
+  $env:DATABASE_URL = $script:target.Url
+  $env:DATABASE_URL_UNPOOLED = $script:target.Url
+} else {
+  $env:DATABASE_URL = 'pglite://' + ($pglite -replace '\\', '/')
+}
 $env:ADMIN_TOKEN = $secrets.admin
 $env:AUTH_SECRET = $secrets.auth
 $env:FORWARD_SECRET = $secrets.forward
 $env:AUTH_URL = $webUrl
 $env:APP_URL = $apiUrl
 $env:NODE_OPTIONS = '--max-old-space-size=6144'
-if (-not $env:DATABASE_URL.StartsWith('pglite://')) { Stop-With 'Refusing: DATABASE_URL is not a local PGlite folder.' }
+if (-not $Copy -and -not $env:DATABASE_URL.StartsWith('pglite://')) { Stop-With 'Refusing: DATABASE_URL is not a local PGlite folder.' }
 
 $script:apiProcess = $null
 $script:webProcess = $null
@@ -173,6 +340,7 @@ $script:step = ''
 $script:failures = @()
 
 function Write-Step([string]$text) {
+  $text = Protect-Text $text
   Write-Host $text
   Add-Content -Path $script:log -Value $text -Encoding ascii
 }
@@ -205,7 +373,9 @@ function Set-Release($release) {
   return (Invoke-Quiet "git -C `"$Steps`" rev-parse HEAD") | Select-Object -First 1
 }
 
-function Install-IfNeeded {
+function Install-IfNeeded { Invoke-WithoutAddress { Install-Now } }
+
+function Install-Now {
   $hash = (Get-FileHash (Join-Path $Steps 'pnpm-lock.yaml')).Hash
   $mark = Join-Path $Data 'installed.txt'
   $had = if (Test-Path $mark) { (Get-Content -Raw $mark).Trim() } else { '' }
@@ -220,7 +390,9 @@ function Install-IfNeeded {
   }
 }
 
-function Build-Api([string]$id) {
+function Build-Api([string]$id) { Invoke-WithoutAddress { Build-Now $id } }
+
+function Build-Now([string]$id) {
   $dist = Join-Path $api 'dist'
   if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
   Push-Location $api
@@ -233,9 +405,24 @@ function Build-Api([string]$id) {
   Copy-Item -Recurse $dist $keep
 }
 
-function Show-Report([string]$when, [string[]]$checks) {
+<#
+  migrate.mjs status prints one JSON line (migrate.status) with the lists pending, changed and
+  unknown. Its text always holds the word "pending", so the line is read, not searched. $null when
+  no such line could be read.
+#>
+function Get-MigrateStatus([string[]]$lines) {
+  foreach ($line in $lines) {
+    if ($line -match '"event":"migrate\.status"') { return ($line | ConvertFrom-Json) }
+  }
+  return $null
+}
+
+function Show-Report([string]$when, [string[]]$checks, [string]$expected = '') {
   Write-Step "  $when"
-  $lines = Invoke-Quiet "node `"$report`" `"$pglite`" `"$api`" $($checks -join ' ')"
+  # The copy is named by its variable, so its address is never on a command line.
+  $source = if ($Copy) { 'env:DATABASE_URL_UNPOOLED' } else { $pglite }
+  $compare = if ($expected) { "--expect `"$expected`"" } else { '' }
+  $lines = Invoke-Quiet "node `"$report`" `"$source`" `"$api`" $compare $($checks -join ' ')"
   Write-Lines $lines
   return $lines
 }
@@ -268,7 +455,9 @@ function Stop-Api {
   if ($script:apiProcess) { Stop-Tree $script:apiProcess.Id; $script:apiProcess = $null; Start-Sleep -Seconds 1 }
 }
 
-function Start-Web {
+function Start-Web { Invoke-WithoutAddress { Start-WebNow } }
+
+function Start-WebNow {
   $env:API_URL = $apiUrl
   $env:VITE_PROTOTYPE = '0'
   $script:webProcess = Start-Process cmd -PassThru -WindowStyle Hidden -WorkingDirectory $Steps `
@@ -314,18 +503,25 @@ if ($Show -ne '') {
   $null = Set-Release $releases[$first]
   Install-IfNeeded
   Build-Api $Show
-  $copy = Join-Path $Data 'show'
-  if (Test-Path $copy) { Remove-Item -Recurse -Force $copy }
-  Copy-Item -Recurse $snapshot $copy
-  $env:DATABASE_URL = 'pglite://' + ($copy -replace '\\', '/')
+  # Not $copy: PowerShell names ignore case, and -Copy is a switch.
+  $shown = Join-Path $Data 'show'
+  if (Test-Path $shown) { Remove-Item -Recurse -Force $shown }
+  Copy-Item -Recurse $snapshot $shown
+  $env:DATABASE_URL = 'pglite://' + ($shown -replace '\\', '/')
   $null = Start-Api 'dist' "show-$Show"
   Start-Web
   @{ api = $script:apiProcess.Id; web = $script:webProcess.Id } | ConvertTo-Json | Out-File -Encoding ascii $served
   Write-Host "Showing $Show on a copy: $webUrl (API $apiUrl). Stop with -Stop." -ForegroundColor Green
+  Reset-Window
   exit 0
 }
 
 $previous = if ($first -gt 0) { $releases[$first - 1] } else { $null }
+<#
+  Whatever ends the run (a refusal, an error, Ctrl+C at a -Look prompt), the copy is left with no
+  process of ours on it and every log masked. -Serve keeps its two processes by design.
+#>
+try {
 for ($index = $first; $index -le $last; $index++) {
   $release = $releases[$index]
   $script:step = $release.Id
@@ -338,6 +534,27 @@ for ($index = $first; $index -le $last; $index++) {
   $release.Sha = $sha
   Install-IfNeeded
   Build-Api $release.Id
+
+  if ($Copy -and $release.Seed) {
+    # Before the first write: the copy must be production as the plan last read it, with every
+    # migration production's build knows already applied.
+    $counts = if ($Expect) { (Resolve-Path $Expect).Path } else { $productionFile }
+    $before = Show-Report 'before: the copy against production''s counts' $checks $counts
+    $verdict = Get-Row $before 'expect'
+    if (-not $verdict) { Stop-With 'The copy''s counts could not be read: nothing was written.' }
+    $mismatches = @($verdict.mismatches)
+    foreach ($miss in $mismatches) { Write-Step "  MISMATCH $($miss.key): production had $($miss.expected), the copy has $($miss.found)" }
+    if ($mismatches.Count -gt 0) {
+      Stop-With "Stopped before any write: the copy is not production as read on $($verdict.read). Read production's counts again (scripts/rehearse/production.json says how), or make a fresh branch."
+    }
+    Write-Step "  PASS the copy has production's counts as read on $($verdict.read)"
+    $status = Invoke-InApi 'node scripts/migrate.mjs status'
+    Write-Lines $status
+    $known = Get-MigrateStatus $status
+    if ($script:code -ne 0 -or -not $known -or @($known.pending).Count -gt 0 -or @($known.changed).Count -gt 0 -or @($known.unknown).Count -gt 0) {
+      Stop-With 'Stopped before any write: the copy lacks migrations production''s build has applied, or they could not be read.'
+    }
+  }
 
   if ($previous) {
     # A built release (11) is compared as built: what production would run by then.
@@ -363,26 +580,32 @@ for ($index = $first; $index -le $last; $index++) {
 
   # The workflow's "Rehearse on it": migrations production lacks run on a copy first.
   $status = Invoke-InApi 'node scripts/migrate.mjs status'
-  if ($previous -and (($status -join ' ') -match 'pending')) {
-    $copy = Join-Path $Data 'rehearsal-copy'
-    if (Test-Path $copy) { Remove-Item -Recurse -Force $copy }
-    Copy-Item -Recurse $pglite $copy
+  $lacking = Get-MigrateStatus $status
+  if ($Copy -and $previous -and $lacking -and @($lacking.pending).Count -gt 0) {
+    # The branch is itself the copy; release.yml rehearses on its own one-day branch.
+    Write-Step '  migrations: not rehearsed on a second copy (the branch is the copy)'
+  } elseif (-not $Copy -and $previous -and (($status -join ' ') -match 'pending')) {
+    $spare = Join-Path $Data 'rehearsal-copy'
+    if (Test-Path $spare) { Remove-Item -Recurse -Force $spare }
+    Copy-Item -Recurse $pglite $spare
     $real = $env:DATABASE_URL
-    $env:DATABASE_URL = 'pglite://' + ($copy -replace '\\', '/')
+    $env:DATABASE_URL = 'pglite://' + ($spare -replace '\\', '/')
     $said = Invoke-InApi 'node scripts/migrate.mjs'
     $env:DATABASE_URL = $real
-    Remove-Item -Recurse -Force $copy
+    Remove-Item -Recurse -Force $spare
     Write-Step '  migrations rehearsed on a copy'
     Write-Lines $said
     Test-That ($script:code -eq 0) 'the migrations pass on a copy'
   }
 
-  $said = Invoke-InApi 'node scripts/migrate.mjs'
-  Write-Step '  migrate'
-  Write-Lines $said
-  Test-That ($script:code -eq 0) 'migrate'
+  if (-not ($Copy -and $release.Seed)) {
+    $said = Invoke-InApi 'node scripts/migrate.mjs'
+    Write-Step '  migrate'
+    Write-Lines $said
+    Test-That ($script:code -eq 0) 'migrate'
+  }
 
-  $null = Start-Api 'dist' $release.Id -Seed:([bool]$release.Seed)
+  $null = Start-Api 'dist' $release.Id -Seed:([bool]$release.Seed -and -not $Copy)
   $said = Invoke-InApi 'node scripts/migrate.mjs upgrade'
   Write-Step '  row upgrades'
   Write-Lines $said
@@ -391,7 +614,7 @@ for ($index = $first; $index -le $last; $index++) {
   Write-Step '  health'
   Test-That ((Invoke-Backend 'health --expect current') -eq 0) 'health says current'
 
-  if ($release.Seed) {
+  if ($release.Seed -and -not $Copy) {
     if ($Seed) {
       Write-Step '  seed'
       $null = Invoke-Backend 'seed'
@@ -442,9 +665,11 @@ for ($index = $first; $index -le $last; $index++) {
     Stop-Previous
   }
 
-  $snapshot = Join-Path $Data "after-$($release.Id)"
-  if (Test-Path $snapshot) { Remove-Item -Recurse -Force $snapshot }
-  Copy-Item -Recurse $pglite $snapshot
+  if (-not $Copy) {
+    $snapshot = Join-Path $Data "after-$($release.Id)"
+    if (Test-Path $snapshot) { Remove-Item -Recurse -Force $snapshot }
+    Copy-Item -Recurse $pglite $snapshot
+  }
   $previous = $release
 }
 
@@ -455,6 +680,15 @@ if ($Serve) {
   Write-Host "Serving $($releases[$last].Id): $webUrl (API $apiUrl). Stop with -Stop." -ForegroundColor Green
 }
 
+} finally {
+  if (-not $Serve) {
+    if ($script:webProcess) { Stop-Tree $script:webProcess.Id }
+    if ($script:apiProcess) { Stop-Tree $script:apiProcess.Id }
+  }
+  Protect-Logs
+  Reset-Window
+}
+if ($Copy) { Write-Host "The logs in $logs and any export there hold the copy's data: delete $Data when done." -ForegroundColor Yellow }
 Write-Host ''
 if ($script:failures.Count -eq 0) { Write-Host 'Every check passed.' -ForegroundColor Green }
 else {
