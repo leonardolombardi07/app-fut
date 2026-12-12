@@ -93101,7 +93101,7 @@
         "tags": [
           "queries"
         ],
-        "description": "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject.",
+        "description": "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
         "parameters": [
           {
             "name": "If-None-Match",
@@ -93133,6 +93133,11 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 100
+                      },
+                      "before": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
                       }
                     },
                     "required": [
@@ -93170,6 +93175,12 @@
                         "groupId": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "days": {
                           "type": "array",
@@ -93540,6 +93551,7 @@
                       },
                       "required": [
                         "groupId",
+                        "next",
                         "days",
                         "championships"
                       ],

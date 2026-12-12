@@ -1,8 +1,8 @@
-import { type GroupId, type OverallChange, type Player } from '@repo/domain'
+import { type GroupId, type OverallChange, type Player, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { now, usePlayers, type GroupInsights } from '@/lib/data'
+import { now, usePlayers } from '@/lib/data'
 import { PlayerRow } from '../../../-shared/player-row'
 import { EmptyBlock } from './empty-block'
 import { Section } from '../../../-shared/screen'
@@ -30,19 +30,26 @@ function picked(moves: Move[]): Move[] {
 }
 
 /** Who the organizers moved up or down lately. With no move, the section stays and says so. */
-export function RatingMoves({ groupId, insights }: { groupId: GroupId; insights: GroupInsights }) {
+export function RatingMoves({
+  groupId,
+  overallChanges,
+}: {
+  groupId: GroupId
+  /** The organizers' last change to each player's overall (`useGroupForm`). */
+  overallChanges: ReadonlyMap<PlayerId, OverallChange>
+}) {
   const intl = useIntl()
   const format = useFormat()
   const players = usePlayers()
   const moves = useMemo(() => {
     const since = new Date(Date.parse(now()) - recentMs).toISOString()
     return picked(
-      [...insights.overallChanges].flatMap(([playerId, change]) => {
+      [...overallChanges].flatMap(([playerId, change]) => {
         const player = players.get(playerId)
         return player && change.at >= since ? [{ player, change }] : []
       }),
     )
-  }, [insights.overallChanges, players])
+  }, [overallChanges, players])
 
   return (
     <Section

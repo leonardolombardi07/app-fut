@@ -98,6 +98,13 @@ const answeredFrom = {
   reviewOptions: ['sessions', 'competitions', 'memberships', 'players'],
   /* Tonight's games are counted on the device (`useTrustProfile`). */
   trustProfile: ['sessions', 'memberships', 'players', 'vouches', 'ledger'],
+  /*
+   * A day joins the answer when it is finished (`sessions`), its best player
+   * when its poll closes (`polls`); a championship moves with its games'
+   * start and end, schedule and rulings. Not the games' events: a goal of a
+   * game being played is not on any card.
+   */
+  groupFacts: ['sessions', 'polls', 'competitions', 'matches', 'rulings', 'memberships'],
 } as const satisfies Partial<Record<QueryName, readonly ResourceName[]>>
 
 type ScreenQuery = keyof typeof answeredFrom
@@ -197,18 +204,18 @@ export function useNamedQueryKept<Name extends ScreenQuery>(
     },
     namedQueryClient,
   )
-  if (query.data === undefined && query.isPending) {
-    const id = JSON.stringify(queryKey)
-    let first = firstAnswers.get(id)
-    if (first === undefined) {
-      first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
-        () => undefined,
-        () => undefined,
-      )
-      firstAnswers.set(id, first)
-    }
-    use(first)
+  const id = JSON.stringify(queryKey)
+  let first = firstAnswers.get(id)
+  if (first === undefined && query.data === undefined && query.isPending) {
+    first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input) }).then(
+      () => undefined,
+      () => undefined,
+    )
+    firstAnswers.set(id, first)
   }
+  /* Once a key has waited, every render of it reads the same promise: React wants the render that
+     suspended on it to call `use` again when it resumes, and a settled promise no longer suspends. */
+  if (first !== undefined) use(first)
   return query.data
 }
 
@@ -275,6 +282,52 @@ export function useNamedQueryPages(
     },
   }
 }
+
+/** The days one page of a group's facts holds: the home's few, and the lists' first screenful. */
+export const factsPageSize = 20
+
+/**
+ * A group's facts (`groupFacts`) a page of days at a time, newest first,
+ * with every championship from the first page: one question for the home
+ * and both lists, so moving between them asks nothing new. Waits for the
+ * first page; `more` asks for older days. Paged and refused as a history
+ * page is: a page that fails leaves the rest on screen (`failed`), a refused
+ * cursor starts again from the top.
+ */
+export function useGroupFactsPages(groupId: GroupId) {
+  const viewer = useViewer().playerId
+  const input = { groupId, limit: factsPageSize }
+  const queryKey = [...keyOf('groupFacts', viewer, input), 'pages'] as const
+  const query = useSuspenseInfiniteQuery(
+    {
+      queryKey,
+      queryFn: ({ pageParam }) =>
+        ask('groupFacts', pageParam === null ? input : { ...input, before: pageParam }),
+      initialPageParam: firstPage,
+      retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
+      getNextPageParam: (last: QueryResult<'groupFacts'>) => last.next,
+    },
+    namedQueryClient,
+  )
+  const stale = query.isFetchNextPageError && refusedAsInvalid(query.error)
+  useEffect(() => {
+    if (stale) void namedQueryClient.resetQueries({ queryKey, exact: true })
+  }, [stale, queryKey])
+  const { pages } = query.data
+  const days = useMemo(() => pages.flatMap((page) => page.days), [pages])
+  return {
+    days,
+    championships: pages[0]?.championships ?? [],
+    hasMore: query.hasNextPage,
+    loading: query.isFetchingNextPage,
+    failed: query.isFetchNextPageError && !stale,
+    more: () => {
+      if (!stale) void query.fetchNextPage()
+    },
+  }
+}
+
+export type GroupFactsPages = ReturnType<typeof useGroupFactsPages>
 
 /** A group's history read page after page: `before` is the `next` of the page before. */
 async function historyPage<Name extends HistoryResource>(
