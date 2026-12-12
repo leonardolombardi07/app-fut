@@ -1,8 +1,8 @@
 import { standingEntriesFor, type Competition, type GroupId } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
-import { deleteCompetition, useLedger } from '@/lib/data'
+import { deleteCompetition, useCompetitionLedger, useViewer } from '@/lib/data'
 import { bookingsShown } from '@/lib/unfinished'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
@@ -60,23 +60,39 @@ export function CompetitionMenu({
   )
 }
 
-/** Asks first; also the settings sheet's way to delete it. */
-export function DeleteCompetition({
-  competition,
-  groupId,
-  open,
-  onOpenChange,
-  leave,
-}: {
+type DeleteCompetitionProps = {
   competition: Competition
   groupId: GroupId
   open: boolean
   onOpenChange: (open: boolean) => void
   leave: boolean
-}) {
+}
+
+/**
+ * Asks first; also the settings sheet's way to delete it. The championship's
+ * money is read as the question opens, under its own boundary: while it
+ * arrives the screen stays as it is.
+ */
+export function DeleteCompetition(props: DeleteCompetitionProps) {
+  return (
+    <Suspense fallback={null}>
+      <DeleteCompetitionQuestion {...props} />
+    </Suspense>
+  )
+}
+
+function DeleteCompetitionQuestion({
+  competition,
+  groupId,
+  open,
+  onOpenChange,
+  leave,
+}: DeleteCompetitionProps) {
   const intl = useIntl()
   const navigate = useNavigate()
-  const ledger = useLedger(groupId)
+  const viewer = useViewer()
+  /* Its own slice of the caixa, as a pelada's question reads its day's; the server refuses the same. */
+  const ledger = useCompetitionLedger(groupId, competition.id, viewer.playerId)
   const money = standingEntriesFor(ledger, { competitionId: competition.id }).length > 0
   const blocked =
     competition.series !== undefined

@@ -116,6 +116,8 @@ $linksProcess = Start-Process powershell -PassThru -ArgumentList @('-NoProfile',
     $upgraded | ForEach-Object { Write-Host "  $_" }
   }
 
+  # As production was: an empty store set up serves from the typed tables, which history reads need.
+  Invoke-Quiet 'node scripts/backend.mjs setup' | Out-Null
   $seeded = Invoke-Quiet 'node scripts/backend.mjs seed'
   Write-Host ''
   if ($LASTEXITCODE -eq 0) {

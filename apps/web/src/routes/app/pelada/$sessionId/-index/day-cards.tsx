@@ -8,6 +8,7 @@ import {
   paidCharges,
   sideStart,
   squadOf,
+  viewTotals,
   type PreviewSide,
   type Session,
   type SessionId,
@@ -19,13 +20,12 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
+import { useDayLedger, useGroup, useStanding, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Tile } from '../../../-shared/ledger/balances'
 import { entriesIn } from '../../../-shared/ledger/entries-in'
 import { noFilters, type Filters } from '../../../-shared/ledger/filters'
 import { visibleTo } from '../../../-shared/ledger/model'
-import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
 import { StripClock } from '../../../-shared/match/strip-clock'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
@@ -127,7 +127,7 @@ export function LedgerCard({ session, money }: { session: Session; money: boolea
   const format = useFormat()
   const viewer = useViewer().playerId
   const group = useGroup(session.groupId)
-  const ledger = useLedger(session.groupId)
+  const ledger = useDayLedger(session.groupId, session.id, viewer)
   const { standing } = useStanding(session.groupId, viewer)
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'

@@ -1,25 +1,22 @@
 import {
   billingOf,
   fullName,
-  balances as balancesOf,
   calendarDay,
   defaultLedgerSettings,
   effectiveEntries,
   ledgerAccess,
-  pairwiseDebts,
-  paidCharges,
-  positions,
   settlePlan,
-  type ChargeEntry,
   type Competition,
   type GroupId,
+  type LedgerAccess,
   type LedgerEntryId,
+  type LedgerView,
   type PlayerId,
   type Session,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, ChevronDown, ListPlus, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { ComboboxMenu } from '@/components/ui/combobox'
@@ -27,9 +24,10 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
 import {
   useAttendancesOfSessions,
+  useDayLedger,
   useGroup,
   useGroupCompetitions,
-  useLedger,
+  useGroupMoney,
   useMemberships,
   useNow,
   usePlayers,
@@ -39,11 +37,11 @@ import {
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
+import { useMoneyZone, useWholeMoneyInput, viewMoneyInput } from '../whole-money'
 import { Balances, Tile, TileGrid } from './balances'
 import { ViewControls, ViewToggle } from './controls'
 import { useDescribe } from './describe'
-import { EntryMenu } from './entry-menu'
-import { EntrySheet } from './entry-sheet'
+import { Entries } from './entries'
 import {
   ExpenseSheet,
   draftOf,
@@ -51,16 +49,14 @@ import {
   type ExpenseDraft,
   type SessionChoice,
 } from './expense-sheet'
-import { Feed } from './feed'
-import { entriesIn } from './entries-in'
 import { noFilters, type Filters } from './filters'
 import { Mine } from './mine'
-import { ClaimsBlock, unpaidFeesOf, useVisibleClaims } from './claims'
-import { feedOf, moneyText, visibleTo, type EditableEntry, type FeedItem } from './model'
-import { usePartyNames } from './parties'
+import { ClaimsBlock } from './claims'
+import { moneyText, type EditableEntry, type Fee, type FeedItem } from './model'
+import { usePartyNames, type NameOf } from './parties'
 import { PaymentSheet, editTarget, type PaymentTarget } from './payment-sheet'
 import { PlannedCourt } from './planned-court'
-import { viewTotals } from './totals'
+import { servedMoney, type ServedMoney } from './served'
 
 /*
  * The group's caixa narrowed to one pelada, championship or player, with every
@@ -96,24 +92,189 @@ type ExpenseForm = { draft: ExpenseDraft; replacesId: LedgerEntryId | undefined;
 
 export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: LedgerSubject }) {
   const intl = useIntl()
+  const viewer = useViewer().playerId
+  const group = useGroup(groupId)
+  const { standing } = useStanding(groupId, viewer)
+  const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
+  const players = usePlayers()
+  const nameOf = usePartyNames(players, viewer)
+  const personId = subject.kind === 'player' ? subject.playerId : undefined
+  const seesBalances = access.sees === 'everything'
+  const seesPerson = personId === undefined || personId === viewer || access.manage || seesBalances
+
+  /* Who may not read this caixa is told so, and nothing is asked for them. */
+  if (access.sees === 'none') {
+    return <EmptyState title={intl.formatMessage({ id: 'embedded.ledger.none' })} />
+  }
+  if (!seesPerson) {
+    return (
+      <EmptyState
+        title={intl.formatMessage({ id: 'embedded.ledger.player.hidden' })}
+        action={<GroupCaixaLink groupId={groupId} subject={subject} seesBalances={seesBalances} />}
+      />
+    )
+  }
+  return (
+    <Suspense fallback={<ScopedSkeleton />}>
+      <ScopedMoney groupId={groupId} subject={subject} access={access} nameOf={nameOf} />
+    </Suspense>
+  )
+}
+
+function ScopedSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" aria-hidden="true" data-testid="scoped-ledger-loading">
+      <div className="h-20 animate-pulse rounded-xl bg-surface-muted" />
+      <div className="h-14 animate-pulse rounded-xl bg-surface-muted" />
+      <div className="h-14 animate-pulse rounded-xl bg-surface-muted" />
+    </div>
+  )
+}
+
+/** The caixa's own view of this pelada, championship or person. */
+function viewOfSubject(subject: LedgerSubject): LedgerView {
+  switch (subject.kind) {
+    case 'session':
+      return { scope: { kind: 'session', id: subject.session.id } }
+    case 'competition':
+      return { scope: { kind: 'competition', id: subject.competition.id } }
+    case 'player':
+      return { person: subject.playerId }
+  }
+}
+
+/**
+ * The numbers come counted from the server (`groupMoney`): the whole caixa for
+ * the reader's own place and the unpaid fees, this view for its totals and
+ * balances. The entries come a page at a time beside them. A first answer that
+ * fails says so and offers to ask again.
+ */
+function ScopedMoney({
+  groupId,
+  subject,
+  access,
+  nameOf,
+}: {
+  groupId: GroupId
+  subject: LedgerSubject
+  access: LedgerAccess
+  nameOf: NameOf
+}) {
+  const zone = useMoneyZone()
+  const whole = useGroupMoney(useWholeMoneyInput(groupId))
+  const view = useMemo(() => viewOfSubject(subject), [subject])
+  const current = useGroupMoney(viewMoneyInput(groupId, view, zone))
+  const served = useMemo(
+    () =>
+      whole.data === undefined || current.data === undefined
+        ? undefined
+        : { whole: servedMoney(groupId, whole.data), current: servedMoney(groupId, current.data) },
+    [groupId, whole.data, current.data],
+  )
+  if (served === undefined) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-col items-start gap-3"
+        data-testid="scoped-ledger-failed"
+      >
+        <p>
+          <FormattedMessage id="ledger.money.failed" />
+        </p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            whole.retry()
+            current.retry()
+          }}
+          data-testid="scoped-ledger-retry"
+        >
+          <FormattedMessage id="historyPages.retry" />
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <ScopedBody
+      groupId={groupId}
+      subject={subject}
+      access={access}
+      nameOf={nameOf}
+      zone={zone}
+      whole={served.whole}
+      current={served.current}
+    />
+  )
+}
+
+const noView: NonNullable<ServedMoney['view']> = {
+  entries: 0,
+  spent: 0,
+  balances: new Map(),
+  debts: [],
+  positions: new Map(),
+  fees: { count: 0, paid: 0, amount: 0 },
+  shared: { amount: 0, people: 0 },
+}
+
+function GroupCaixaLink({
+  groupId,
+  subject,
+  seesBalances,
+}: {
+  groupId: GroupId
+  subject: LedgerSubject
+  seesBalances: boolean
+}) {
+  return (
+    <Link
+      to="/app/grupo/$groupId/caixa"
+      params={{ groupId }}
+      search={
+        subject.kind === 'session'
+          ? { pelada: subject.session.id }
+          : subject.kind === 'competition'
+            ? { campeonato: subject.competition.id }
+            : seesBalances
+              ? { pessoa: subject.playerId }
+              : {}
+      }
+      className={buttonClass({ variant: 'ghost', size: 'sm' })}
+      data-testid="ledger-in-group"
+    >
+      <ArrowUpRight aria-hidden="true" className="size-4" />
+      <FormattedMessage id="embedded.ledger.inGroup" />
+    </Link>
+  )
+}
+
+function ScopedBody({
+  groupId,
+  subject,
+  access,
+  nameOf,
+  zone,
+  whole,
+  current,
+}: {
+  groupId: GroupId
+  subject: LedgerSubject
+  access: LedgerAccess
+  nameOf: NameOf
+  zone: string
+  whole: ServedMoney
+  current: ServedMoney
+}) {
+  const intl = useIntl()
   const at = useNow()
   const format = useFormat()
   const viewer = useViewer().playerId
-  const group = useGroup(groupId)
-  const ledger = useLedger(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const sessions = useSessions(groupId)
   const competitions = useGroupCompetitions(groupId)
-  const { standing } = useStanding(groupId, viewer)
-  const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
-  const nameOf = usePartyNames(players, viewer)
-  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
-  const today = calendarDay(Date.parse(at), timeZone)
-  const dayOf = useMemo(
-    () => (instant: string) => calendarDay(Date.parse(instant), timeZone),
-    [timeZone],
-  )
+  const today = calendarDay(Date.parse(at), zone)
+  const dayOf = useMemo(() => (instant: string) => calendarDay(Date.parse(instant), zone), [zone])
 
   const sessionId = subject.kind === 'session' ? subject.session.id : undefined
   const competitionId = subject.kind === 'competition' ? subject.competition.id : undefined
@@ -132,7 +293,8 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     [sessionId, competitionId, personId],
   )
 
-  const visibleClaims = useVisibleClaims(groupId, viewer, access)
+  /* Their own, or everyone's for who manages the caixa, as the server sent them. */
+  const visibleClaims = whole.claims
   /* Only what was said about this pelada, championship or person. */
   const claims = useMemo(
     () =>
@@ -145,55 +307,44 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       ),
     [visibleClaims, sessionId, competitionId, personId],
   )
-  const myFees = useMemo(() => unpaidFeesOf(ledger, viewer), [ledger, viewer])
+  const myFees = useMemo(
+    () => whole.fees.filter((fee) => fee.playerId === viewer),
+    [whole.fees, viewer],
+  )
 
   const seesBalances = access.sees === 'everything'
-  const seesPerson = personId === undefined || personId === viewer || access.manage || seesBalances
-
-  const inView = useMemo(() => entriesIn(ledger, filters, dayOf), [ledger, filters, dayOf])
-  const paid = useMemo(() => paidCharges(ledger), [ledger])
-  const paidIds = useMemo(() => new Set(paid.keys()), [paid])
-  const feed = useMemo(() => feedOf(inView, viewer, access, dayOf), [inView, viewer, access, dayOf])
+  const served = current.view ?? noView
   const [simplify, setSimplify] = useState(false)
 
   /*
    * A pelada's or championship's balances count only its entries. A player's
-   * are their position in the whole caixa and the debts that involve them.
+   * are their position in the whole caixa and the debts that involve them, as
+   * the server counted them for this reader.
    */
-  const viewBalances = useMemo(() => {
-    if (personId === undefined) return balancesOf(inView)
-    const own = balancesOf(effectiveEntries(ledger)).get(personId)
-    return new Map(own === undefined ? [] : [[personId, own]])
-  }, [personId, inView, ledger])
-  /* Who owes whom pair by pair; simplifying only pays off where there are several. */
-  const pairs = useMemo(() => pairwiseDebts(inView), [inView])
-  const plan = useMemo(() => {
-    if (personId === undefined) {
-      return simplify ? settlePlan(positions(inView)) : pairs
-    }
-    return pairwiseDebts(effectiveEntries(ledger)).filter(
-      (each) => each.from === personId || each.to === personId,
-    )
-  }, [personId, simplify, inView, pairs, ledger])
-
-  /*
-   * The numbers come from what this person may see, so a total never tells a
-   * member more than the list does.
-   */
-  const seen = useMemo(() => inView.filter(visibleTo(viewer, access)), [inView, viewer, access])
-  const totals = useMemo(() => viewTotals(seen, viewBalances, paid), [seen, viewBalances, paid])
-  const { spent, charges, charged, feesPaid, pending, shared, sharers } = totals
-  const unpaidFees = useMemo(
-    () => (personId === undefined ? charges.filter((entry) => !paid.has(entry.id)) : []),
-    [personId, charges, paid],
+  const viewBalances = served.balances
+  const pairs = served.debts
+  const plan = useMemo(
+    () => (personId === undefined && simplify ? settlePlan(served.positions) : pairs),
+    [personId, simplify, served.positions, pairs],
   )
+  const pending = useMemo(() => {
+    let sum = 0
+    for (const amount of viewBalances.values()) if (amount > 0) sum += amount
+    return sum
+  }, [viewBalances])
+  /* What players still owe here, by player: the fees the whole caixa names as unpaid. */
   const feesOf = useMemo(() => {
-    const byPlayer = new Map<string, ChargeEntry[]>()
-    for (const fee of unpaidFees) {
-      byPlayer.set(fee.playerId, [...(byPlayer.get(fee.playerId) ?? []), fee])
+    const byPlayer = new Map<string, Fee[]>()
+    if (personId === undefined) {
+      for (const fee of whole.fees) {
+        const here =
+          (sessionId !== undefined && fee.sessionId === sessionId) ||
+          (competitionId !== undefined && fee.competitionId === competitionId)
+        if (here) byPlayer.set(fee.playerId, [...(byPlayer.get(fee.playerId) ?? []), fee])
+      }
     }
-    return (party: string): readonly ChargeEntry[] => byPlayer.get(party) ?? []
-  }, [unpaidFees])
+    return (party: string): readonly Fee[] => byPlayer.get(party) ?? []
+  }, [personId, whole.fees, sessionId, competitionId])
 
   /* The pelada's people, so splitting its court is one tap. */
   const attendanceIds = useMemo(() => (sessionId === undefined ? [] : [sessionId]), [sessionId])
@@ -206,21 +357,6 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
         .map((row) => row.playerId),
     [attendances],
   )
-  /*
-   * The price set when the pelada was marked, until its court expense stands.
-   * Read from the whole ledger, not what this viewer sees, so it never shows
-   * twice.
-   */
-  const plannedCourt = useMemo(() => {
-    if (subject.kind !== 'session') return undefined
-    const { session } = subject
-    if (session.status === 'cancelled' || session.courtCost <= 0) return undefined
-    const recorded = effectiveEntries(ledger).some(
-      (entry) =>
-        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
-    )
-    return recorded ? undefined : session.courtCost
-  }, [subject, ledger])
   const sessionChoices: SessionChoice[] = useMemo(() => {
     if (subject.kind !== 'session') {
       return sessions
@@ -267,18 +403,21 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       ),
     [people, memberships],
   )
-  const mine = useMemo(() => positions(ledger).get(viewer), [ledger, viewer])
-  const myPlan = useMemo(() => pairwiseDebts(ledger), [ledger])
+  /*
+   * The viewer's own place here is counted as the organizers' balances are:
+   * the pelada's or championship's entries alone. On their own page it is
+   * their place in the whole caixa.
+   */
+  const ownHere = personId === undefined
+  const myPlan = ownHere ? served.debts : (whole.view?.debts ?? [])
 
   const [expense, setExpense] = useState<ExpenseForm>()
   const [paying, setPaying] = useState<PaymentTarget>()
-  const [openKey, setOpenKey] = useState<string>()
   const [tab, setTab] = useState<'activity' | 'balances'>('activity')
-  const open = feed.find((item) => item.key === openKey)
   const canRecord = (access.manage || access.recordOwn) && subject.kind !== 'player'
 
   const subjectDay =
-    subject.kind === 'session' ? calendarDay(Date.parse(subject.session.startsAt), timeZone) : today
+    subject.kind === 'session' ? calendarDay(Date.parse(subject.session.startsAt), zone) : today
   function startExpense(patch: Partial<ExpenseDraft>, replacesId?: LedgerEntryId) {
     setExpense({
       key: Date.now(),
@@ -360,39 +499,6 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     return undefined
   }
 
-  const groupCaixa = (
-    <Link
-      to="/app/grupo/$groupId/caixa"
-      params={{ groupId }}
-      search={
-        sessionId !== undefined
-          ? { pelada: sessionId }
-          : competitionId !== undefined
-            ? { campeonato: competitionId }
-            : personId !== undefined && seesBalances
-              ? { pessoa: personId }
-              : {}
-      }
-      className={buttonClass({ variant: 'ghost', size: 'sm' })}
-      data-testid="ledger-in-group"
-    >
-      <ArrowUpRight aria-hidden="true" className="size-4" />
-      <FormattedMessage id="embedded.ledger.inGroup" />
-    </Link>
-  )
-
-  if (access.sees === 'none') {
-    return <EmptyState title={intl.formatMessage({ id: 'embedded.ledger.none' })} />
-  }
-  if (!seesPerson) {
-    return (
-      <EmptyState
-        title={intl.formatMessage({ id: 'embedded.ledger.player.hidden' })}
-        action={groupCaixa}
-      />
-    )
-  }
-
   const shortcuts = canRecord && access.manage ? shortcutsOf[subject.kind] : []
   /*
    * One row at every width: the shortcuts shrink to their icon where the caixa
@@ -461,6 +567,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     </div>
   ) : null
 
+  const { spent, fees, shared } = served
   const personBalance = personId === undefined ? undefined : (viewBalances.get(personId) ?? 0)
   const tiles =
     personId === undefined ? (
@@ -472,16 +579,16 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
             label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
             value={format.money(spent)}
           />,
-          ...(sharers === 0
+          ...(shared.people === 0
             ? []
             : [
                 <Tile
                   key="perHead"
                   label={intl.formatMessage({ id: 'embedded.ledger.perHead' })}
-                  value={format.money(Math.round(shared / sharers))}
+                  value={format.money(Math.round(shared.amount / shared.people))}
                   hint={intl.formatMessage(
                     { id: 'embedded.ledger.perHead.detail' },
-                    { count: sharers },
+                    { count: shared.people },
                   )}
                 />,
               ]),
@@ -490,13 +597,13 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
                 <Tile
                   key="charged"
                   label={intl.formatMessage({ id: 'embedded.ledger.charged' })}
-                  value={format.money(charged)}
-                  {...(charges.length === 0
+                  value={format.money(fees.amount)}
+                  {...(fees.count === 0
                     ? {}
                     : {
                         hint: intl.formatMessage(
                           { id: 'embedded.ledger.fees.detail' },
-                          { paid: feesPaid, total: charges.length },
+                          { paid: fees.paid, total: fees.count },
                         ),
                       })}
                 />,
@@ -543,9 +650,9 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
             label={intl.formatMessage({ id: 'embedded.ledger.fees' })}
             value={intl.formatMessage(
               { id: 'embedded.ledger.fees.detail' },
-              { paid: feesPaid, total: charges.length },
+              { paid: fees.paid, total: fees.count },
             )}
-            tone={feesPaid < charges.length ? 'warning' : 'neutral'}
+            tone={fees.paid < fees.count ? 'warning' : 'neutral'}
           />,
           <Tile
             key="spent"
@@ -562,7 +669,34 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       : subject.kind === 'competition'
         ? 'embedded.ledger.empty.competition'
         : 'embedded.ledger.empty.player'
-  const showsPlanned = plannedCourt !== undefined && access.sees !== 'own'
+  /* The entries; under a pelada's planned court, an empty list says nothing more. */
+  function entries(planned: boolean) {
+    return (
+      <Entries
+        groupId={groupId}
+        filters={filters}
+        zone={zone}
+        dayOf={dayOf}
+        viewer={viewer}
+        access={access}
+        nameOf={nameOf}
+        describe={describe}
+        contextOf={contextOf}
+        sessionDay={sessionDay}
+        fees={whole.fees}
+        onEdit={edit}
+        shown={{ kind: 'all' }}
+        empty={
+          planned
+            ? 'none'
+            : {
+                title: intl.formatMessage({ id: 'embedded.ledger.empty' }),
+                description: intl.formatMessage({ id: emptyHint }),
+              }
+        }
+      />
+    )
+  }
   const activity = (
     <Section title={intl.formatMessage({ id: 'embedded.ledger.activity' })}>
       {access.manage || seesBalances ? null : (
@@ -570,42 +704,25 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
           <FormattedMessage id="ledger.hiddenNote" values={{ visibility: access.sees }} />
         </p>
       )}
-      {showsPlanned ? (
-        <PlannedCourt
-          amount={plannedCourt}
-          among={present}
-          viewer={viewer}
-          onRecord={
-            shortcuts.includes('courtDay')
-              ? () => {
-                  shortcut('courtDay')
-                }
-              : undefined
-          }
-        />
-      ) : null}
-      {feed.length === 0 ? (
-        showsPlanned ? null : (
-          <EmptyState
-            title={intl.formatMessage({ id: 'embedded.ledger.empty' })}
-            description={intl.formatMessage({ id: emptyHint })}
+      {subject.kind === 'session' && access.sees !== 'own' ? (
+        <Suspense fallback={entries(false)}>
+          <DayActivity
+            groupId={groupId}
+            session={subject.session}
+            viewer={viewer}
+            present={present}
+            onRecord={
+              shortcuts.includes('courtDay')
+                ? () => {
+                    shortcut('courtDay')
+                  }
+                : undefined
+            }
+            entries={entries}
           />
-        )
+        </Suspense>
       ) : (
-        <Feed
-          items={feed}
-          viewer={viewer}
-          nameOf={nameOf}
-          describe={describe}
-          contextOf={contextOf}
-          paid={paidIds}
-          onOpen={(item) => {
-            setOpenKey(item.key)
-          }}
-          menu={(item, title) => (
-            <EntryMenu item={item} title={title} access={access} viewer={viewer} onEdit={edit} />
-          )}
-        />
+        entries(false)
       )}
     </Section>
   )
@@ -647,13 +764,19 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     <Mine
       groupId={groupId}
       viewer={viewer}
-      position={mine}
+      position={ownHere ? served.positions.get(viewer) : whole.myBalance}
       plan={myPlan}
       access={access}
       nameOf={nameOf}
       claims={visibleClaims}
-      fees={myFees}
-      place={{}}
+      fees={ownHere ? feesOf(viewer) : myFees}
+      place={
+        sessionId !== undefined
+          ? { sessionId }
+          : competitionId !== undefined
+            ? { competitionId }
+            : {}
+      }
       onPaid={setPaying}
     />
   ) : null
@@ -680,7 +803,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
             <FormattedMessage id="ledger.noCustody" />
           </p>
         </div>
-        {groupCaixa}
+        <GroupCaixaLink groupId={groupId} subject={subject} seesBalances={seesBalances} />
       </div>
     )
 
@@ -769,24 +892,46 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
           competitionId={competitionId}
         />
       ) : null}
-      {open ? (
-        <EntrySheet
-          item={open}
-          title={describe(open)}
-          onClose={() => {
-            setOpenKey(undefined)
-          }}
-          onEdit={(entry) => {
-            setOpenKey(undefined)
-            edit(entry)
-          }}
-          access={access}
-          viewer={viewer}
-          nameOf={nameOf}
-          sessionDay={sessionDay}
-          paid={paid}
-        />
-      ) : null}
     </div>
+  )
+}
+
+/**
+ * A pelada's entries, and above them the price set when it was marked, until
+ * its court expense stands. Whether it stands is read from the day's own
+ * slice of the caixa (`useDayLedger`, which the pelada's other screens read
+ * too), not from the page on screen, so it never shows twice.
+ */
+function DayActivity({
+  groupId,
+  session,
+  viewer,
+  present,
+  onRecord,
+  entries,
+}: {
+  groupId: GroupId
+  session: Session
+  viewer: PlayerId
+  present: readonly PlayerId[]
+  onRecord: (() => void) | undefined
+  entries: (planned: boolean) => ReactNode
+}) {
+  const day = useDayLedger(groupId, session.id, viewer)
+  const planned = useMemo(() => {
+    if (session.status === 'cancelled' || session.courtCost <= 0) return undefined
+    const recorded = effectiveEntries(day).some(
+      (entry) =>
+        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+    )
+    return recorded ? undefined : session.courtCost
+  }, [day, session])
+  return (
+    <>
+      {planned === undefined ? null : (
+        <PlannedCourt amount={planned} among={present} viewer={viewer} onRecord={onRecord} />
+      )}
+      {entries(planned !== undefined)}
+    </>
   )
 }

@@ -1,8 +1,21 @@
 import {
+  aboutNamesOf,
+  aboutKey,
+  type AboutNames,
+  type Review,
+  type ReviewAbout,
   chargedPeriods,
   calendarDay,
   ledgerEntriesIn,
   ledgerSeenBy,
+  debtsAsRead,
+  monthlyStates,
+  monthSpending,
+  moneyPlaces,
+  viewTotals,
+  claimsToConfirm,
+  mayDecideClaim,
+  openClaims,
   pairwiseDebts,
   positions,
   type LedgerAccess,
@@ -40,7 +53,9 @@ import {
   competitionTeamOrdinal,
   currentTallies,
   displayName,
+  groupTimeZone,
   inviteState,
+  AvailabilityId,
   Instant,
   OpenCallId,
   invitesAsker,
@@ -49,7 +64,10 @@ import {
   spotsLeft,
   effectiveEntries,
   findPeople,
+  startFromCandidates,
   groupStats,
+  availabilityOpen,
+  fitsRole,
   isMinorOn,
   isPublicResource,
   isPublished,
@@ -301,14 +319,19 @@ function moneyInView(
   function shown(party: string): boolean {
     return everything || party === me
   }
-  const debts = pairwiseDebts(whole).filter(
-    (debt) =>
-      (person === undefined || debt.from === person || debt.to === person) &&
-      (everything || debt.from === me || debt.to === me),
+  const debts = debtsAsRead(
+    me,
+    everything,
+    pairwiseDebts(whole).filter(
+      (debt) => person === undefined || debt.from === person || debt.to === person,
+    ),
   )
+  const totals = viewTotals(seen, new Map(), paidCharges(ledger))
   return {
     entries: seen.length,
-    spent: seen.reduce((sum, entry) => (entry.kind === 'expense' ? sum + entry.amount : sum), 0),
+    spent: totals.spent,
+    fees: { count: totals.charges.length, paid: totals.feesPaid, amount: totals.charged },
+    shared: { amount: totals.shared, people: totals.sharers },
     positions: [...positions(inView)]
       .filter(([party]) => shown(party))
       .map(([party, amount]) => ({ party, amount }))
@@ -343,6 +366,33 @@ function reviewedIn(ctx: Context, groupId: GroupId, playerId: string): Player {
     return refuse('notFound', 'No such player in this group')
   }
   return player
+}
+
+/** What names each day or game these reviews are about, once each. */
+function reviewAboutNames(
+  ctx: Context,
+  groupId: GroupId,
+  reviews: readonly Pick<Review, 'about'>[],
+): { about: ReviewAbout; names: AboutNames }[] {
+  const sessions = ctx.rows('sessions').filter((row) => row.groupId === groupId)
+  const sessionIds = new Set<string>(sessions.map((row) => row.id))
+  const competitionIds = new Set<string>(
+    ctx.rows('competitions').flatMap((row) => (row.groupId === groupId ? [row.id] : [])),
+  )
+  const matches = ctx
+    .rows('matches')
+    .filter((row) =>
+      row.context.kind === 'session'
+        ? sessionIds.has(row.context.sessionId)
+        : competitionIds.has(row.context.competitionId),
+    )
+  const seen = new Set<string>()
+  return reviews.flatMap(({ about }) => {
+    if (about === undefined || seen.has(aboutKey(about))) return []
+    seen.add(aboutKey(about))
+    const names = aboutNamesOf(about, { sessions, matches })
+    return names === undefined ? [] : [{ about, names }]
+  })
 }
 
 function myGroupIds(ctx: Context): Set<GroupId> {
@@ -531,6 +581,17 @@ function cursorOf(cursor: string): { openedAt: string; id: string } {
     return refuse('invalid', 'cursor: not one this query gave')
   }
   return { openedAt: openedAt.data, id: id.data }
+}
+
+/** A page of free players' cursor: the last post's `postedAt` and id. Anything else is refused as invalid. */
+function postCursorOf(cursor: string): { postedAt: string; id: string } {
+  const cut = cursor.indexOf('~')
+  const postedAt = Instant.safeParse(cursor.slice(0, cut))
+  const id = AvailabilityId.safeParse(cursor.slice(cut + 1))
+  if (cut <= 0 || !postedAt.success || !id.success) {
+    return refuse('invalid', 'cursor: not one this query gave')
+  }
+  return { postedAt: postedAt.data, id: id.data }
 }
 
 /**
@@ -969,7 +1030,14 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   groupStats(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const { detail, from, to, zone, weekdays, sessionIds, competitionIds } = input
-    const period = { from, to, zone, weekdays, sessionIds, competitionIds }
+    const period = {
+      from,
+      to,
+      zone: zone ?? groupTimeZone(group),
+      weekdays,
+      sessionIds,
+      competitionIds,
+    }
     const view = groupStatsView(
       group.id,
       {
@@ -1024,6 +1092,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           : { record: { ...entry.record, sessionIds: [...entry.record.sessionIds].sort() } }),
         ...(entry.peer === null ? {} : { peer: entry.peer }),
         ...(entry.reliability === null ? {} : { reliability: entry.reliability }),
+        ...(entry.present.length === 0 ? {} : { present: entry.present }),
         ...(entry.overallChange === null ? {} : { overallChange: entry.overallChange }),
         ...(entry.attributeDiff === null
           ? {}
@@ -1039,16 +1108,20 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   groupFacts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const before = daysCursorOf(input.before)
-    const facts = groupFactsOf(group.id, { limit: input.limit, before }, {
-      sessions: ctx.rows('sessions'),
-      attendances: ctx.rows('attendances'),
-      matches: ctx.rows('matches'),
-      matchEvents: ctx.rows('matchEvents'),
-      tallies: ctx.rows('tallies'),
-      polls: ctx.rows('polls'),
-      competitions: ctx.rows('competitions'),
-      rulings: ctx.rows('rulings'),
-    })
+    const facts = groupFactsOf(
+      group.id,
+      { limit: input.limit, before },
+      {
+        sessions: ctx.rows('sessions'),
+        attendances: ctx.rows('attendances'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        polls: ctx.rows('polls'),
+        competitions: ctx.rows('competitions'),
+        rulings: ctx.rows('rulings'),
+      },
+    )
     const last = facts.days.at(-1)
     return {
       groupId: group.id,
@@ -1086,6 +1159,45 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  comingGames(ctx) {
+    const groups = myGroupIds(ctx)
+    const mine = ctx.mine()
+    /* The side each of the asker's Players is on, in each running championship of their groups. */
+    const sides = new Map<string, { groupId: GroupId; teamIds: Set<string> }>()
+    for (const competition of ctx.rows('competitions')) {
+      if (competition.status !== 'running') continue
+      if (competition.groupId === undefined || !groups.has(competition.groupId)) continue
+      const teamIds = new Set(
+        competition.teams
+          .filter((team) => teamRoster(team).some((playerId) => mine.has(playerId)))
+          .map((team) => team.id),
+      )
+      if (teamIds.size > 0) sides.set(competition.id, { groupId: competition.groupId, teamIds })
+    }
+    const games = ctx.rows('matches').flatMap((match) => {
+      if (match.context.kind !== 'competition') return []
+      const side = sides.get(match.context.competitionId)
+      if (side === undefined) return []
+      if (match.status !== 'scheduled' || match.scheduledAt === undefined) return []
+      if (!side.teamIds.has(match.homeTeamId) && !side.teamIds.has(match.awayTeamId)) return []
+      return [
+        {
+          matchId: match.id,
+          competitionId: match.context.competitionId,
+          groupId: side.groupId,
+          scheduledAt: match.scheduledAt,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        },
+      ]
+    })
+    return {
+      games: games.sort(
+        (a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.matchId.localeCompare(b.matchId),
+      ),
+    }
+  },
+
   myGroups(ctx) {
     signedIn(ctx)
     const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
@@ -1112,6 +1224,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               a.startsAt.localeCompare(b.startsAt) || a.sessionId.localeCompare(b.sessionId),
           )
         const ledger = ctx.rows('ledger').filter((entry) => entry.groupId === group.id)
+        const access = ledgerAccess(standingIn(ctx.db, group.id, membership.playerId), group.ledger)
+        const toConfirm = claimsToConfirm(
+          ctx.rows('paymentClaims').filter((claim) => claim.groupId === group.id),
+          access,
+        )
         return [
           {
             groupId: group.id,
@@ -1120,9 +1237,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...(group.icon === undefined ? {} : { icon: group.icon }),
             ...(group.avatar === undefined ? {} : { avatar: group.avatar }),
             ...(group.colour === undefined ? {} : { colour: group.colour }),
+            timeZone: groupTimeZone(group),
             role: membership.role,
             open,
             myBalance: balances(ledger).get(membership.playerId) ?? 0,
+            ...(mayDecideClaim(access) ? { toConfirm } : {}),
           },
         ]
       }),
@@ -1151,11 +1270,18 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               reason: entry.reason,
               ...(entry.period === undefined ? {} : { period: entry.period }),
               ...(entry.sessionId === undefined ? {} : { sessionId: entry.sessionId }),
+              ...(entry.competitionId === undefined ? {} : { competitionId: entry.competitionId }),
             },
           ]
         : [],
     )
     const me = playerIn(ctx.db, group.id, actor)
+    const seen = ledgerSeenBy(me, access)
+    /* The asker's zone, else the group's own (C25.14). */
+    const zone = input.zone ?? groupTimeZone(group)
+    function dayOf(instant: string): string {
+      return calendarDay(Date.parse(instant), zone)
+    }
     return {
       groupId: group.id,
       sees: access.sees,
@@ -1169,9 +1295,18 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
                 .some((row) => row.groupId === group.id && billingOf(row) === 'monthly') &&
               !chargedPeriods(entries).has(input.month),
           }),
+      ...(input.month === undefined || !access.manage || group.monthlyFee <= 0
+        ? {}
+        : { monthly: monthlyStates(entries, input.month) }),
+      ...(input.month === undefined
+        ? {}
+        : { monthSpent: monthSpending(entries, seen, input.month, dayOf) }),
+      places: moneyPlaces(entries, seen, everything),
       ...(input.view === undefined
         ? {}
-        : { inView: moneyInView(entries, input.view, input.zone, me, access) }),
+        : {
+            inView: moneyInView(entries, input.view, zone, me, access),
+          }),
       myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
         ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }
@@ -1185,6 +1320,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)),
           }
         : {}),
+      claims: openClaims(
+        ctx.rows('paymentClaims').filter((claim) => claim.groupId === group.id),
+        access,
+        me,
+      ),
       unpaidCharges: unpaid,
     }
   },
@@ -1192,10 +1332,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   playerReviews(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     const player = reviewedIn(ctx, group.id, input.playerId)
+    const reviews = ctx
+      .rows('reviews')
+      .filter((row) => row.groupId === group.id && row.playerId === player.id)
     const view = playerReviewsOf({
-      reviews: ctx
-        .rows('reviews')
-        .filter((row) => row.groupId === group.id && row.playerId === player.id),
+      reviews,
       viewer: { standing, isSelf: (id) => names(ctx, id) },
       player,
       at: ctx.now,
@@ -1220,6 +1361,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       attributesHeld: view.attributesHeld,
       trend: view.trend,
       mine: view.mine,
+      abouts: reviewAboutNames(ctx, group.id, view.access === 'everything' ? reviews : view.mine),
     }
   },
 
@@ -1271,7 +1413,11 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       groupId: group.id,
       playerId: player.id,
       ...(options.refusal === null ? {} : { refusal: options.refusal }),
-      options: options.options.map((about) => (about === undefined ? {} : { about })),
+      options: options.options.map((about) => {
+        if (about === undefined) return {}
+        const names = aboutNamesOf(about, { sessions, matches })
+        return names === undefined ? { about } : { about, names }
+      }),
     }
   },
 
@@ -1445,6 +1591,33 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     return { people }
   },
 
+  startFromCandidates(ctx, input) {
+    const actor = signedIn(ctx)
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'roster.edit')) refuse('forbidden', 'Only organizers add players')
+    /* Where they run the roster: the same check `addPlayers` makes of the group copied from. */
+    const organizes = new Set(
+      ctx
+        .rows('groups')
+        .filter((row) => can(standingIn(ctx.db, row.id, actor), 'roster.edit'))
+        .map((row) => row.id),
+    )
+    const groupOf = new Map<PlayerId, GroupId>()
+    for (const row of ctx.rows('memberships')) {
+      if (!groupOf.has(row.playerId)) groupOf.set(row.playerId, row.groupId)
+    }
+    return {
+      players: startFromCandidates({
+        query: input.text,
+        groupId: group.id,
+        organizes,
+        players: ctx.rows('players'),
+        groupOf,
+        at: ctx.now,
+      }),
+    }
+  },
+
   networkCards(ctx, input) {
     signedIn(ctx)
     const reader = ctx.reader()
@@ -1506,6 +1679,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const sessions = new Map(allSessions.map((session) => [session.id, session]))
     const calls = ctx.rows('openCalls')
     const attendances = ctx.rows('attendances')
+    const zones = groupZones(ctx)
     /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
     const records = new Map<GroupId, { groupDays: number; groupHired: number }>()
     /* Once per group in the request, however many of its calls are asked for. */
@@ -1542,6 +1716,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           callId: call.id,
           sessionId: session.id,
           groupId: session.groupId,
+          timeZone: zones(session.groupId),
           startsAt: session.startsAt,
           status: session.status,
           venueId: session.venueId,
@@ -1672,6 +1847,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const wanted = new Set<string>(input.callIds)
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
+    const zones = groupZones(ctx)
     /* Field by field: team names and counts, never who plays for them. */
     const answered = ctx.rows('openCalls').flatMap((call) => {
       /* A call nobody lets the asker read is left out as a gone one is. */
@@ -1706,7 +1882,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         {
           callId: call.id,
           competitionId: competition.id,
-          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          ...(competition.groupId === undefined
+            ? {}
+            : { groupId: competition.groupId, timeZone: zones(competition.groupId) }),
           name: competition.name,
           status: competition.status,
           format: competition.format,
@@ -1731,6 +1909,89 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { competitions: answered }
+  },
+
+  freePlayers(ctx, input) {
+    const actor = signedIn(ctx)
+    if (input.playerIds !== undefined && input.cursor !== undefined) {
+      refuse('invalid', 'playerIds: asked alone, without a cursor')
+    }
+    const after = input.cursor === undefined ? undefined : postCursorOf(input.cursor)
+    const reader = ctx.reader()
+    /* Only whoever runs a group's calls has someone to invite: the rest get an empty page. */
+    if (!reader.calls) return { posts: [], total: 0, nextCursor: null }
+    /* Leaving a group's own players out says who they are: only for whoever runs its calls. */
+    if (
+      input.outside !== undefined &&
+      !can(standingIn(ctx.db, input.outside, actor), 'call.manage')
+    ) {
+      refuse('forbidden', "outside: only whoever runs that group's calls")
+    }
+    const outside = input.outside
+    const inGroup = new Set<string>(
+      outside === undefined
+        ? []
+        : ctx
+            .rows('memberships')
+            .filter((row) => row.groupId === outside)
+            .map((row) => row.playerId),
+    )
+    const role = input.role
+    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
+    const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
+    const all = ctx.rows('availabilities')
+    /* Posts are withdrawn, never deleted, and keep their `postedAt`: a cursor naming none was not given here. */
+    if (
+      after !== undefined &&
+      !all.some((row) => row.id === after.id && row.postedAt === after.postedAt)
+    ) {
+      refuse('invalid', 'cursor: not one this query gave')
+    }
+    const open = all
+      .flatMap((post) => {
+        if (!availabilityOpen(post, ctx.now)) return []
+        /* The asker's own post is theirs in `me`, not someone to invite. */
+        if (names(ctx, post.playerId)) return []
+        if (wanted !== undefined && !wanted.has(post.playerId)) return []
+        if (role !== undefined && !fitsRole(post.role, role)) return []
+        if (inGroup.has(post.playerId)) return []
+        const player = players.get(post.playerId)
+        /* Never a minor, who never plays across groups. */
+        if (player === undefined || isMinorOn(player, ctx.now)) return []
+        return [{ post, player }]
+      })
+      /* Newest first; the id settles posts made at the same instant, so the cursor is stable. */
+      .sort((a, b) =>
+        a.post.postedAt === b.post.postedAt
+          ? b.post.id.localeCompare(a.post.id)
+          : b.post.postedAt.localeCompare(a.post.postedAt),
+      )
+    const from =
+      after === undefined
+        ? open
+        : open.filter(
+            ({ post }) =>
+              post.postedAt < after.postedAt ||
+              (post.postedAt === after.postedAt && post.id.localeCompare(after.id) < 0),
+          )
+    const page = wanted === undefined ? from.slice(0, input.limit) : from
+    const last = page.at(-1)
+    const more = wanted === undefined && from.length > page.length
+    return {
+      /* Field by field: names and photo recognise them; contact, birth date and the rest stay home. */
+      posts: page.map(({ post, player }) => ({
+        post,
+        player: {
+          playerId: player.id,
+          firstName: player.firstName,
+          ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+          ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+          ...(player.photo === undefined ? {} : { photo: player.photo }),
+        },
+      })),
+      total: open.length,
+      nextCursor: more && last !== undefined ? `${last.post.postedAt}~${last.post.id}` : null,
+    }
   },
 
   discoverFeed(ctx, input) {
@@ -1826,6 +2087,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...ownAnswer(call),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(session.venueId),
           session: {
             sessionId: session.id,
@@ -1855,6 +2117,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               : { mine: { status: own.status, at: own.at, teamName: own.teamName } }),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(competition.venueId),
           competition: {
             ...about,
@@ -1875,6 +2138,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...ownAnswer(call),
         },
         groupName: group.name,
+        timeZone: groupTimeZone(group),
         ...venueOf(competition.venueId),
         competition: {
           ...about,
@@ -2285,6 +2549,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           : competitionGroup.get(day.occasion.competitionId)
       if (groupId !== undefined) daysIn.set(groupId, (daysIn.get(groupId) ?? 0) + 1)
     }
+    const zones = groupZones(ctx)
     const groups = served.groups
       .filter((label) => daysIn.has(label.groupId))
       .map((label) => ({
@@ -2292,6 +2557,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: label.name,
         ...(label.icon === undefined ? {} : { icon: label.icon }),
         ...(label.colour === undefined ? {} : { colour: label.colour }),
+        timeZone: zones(label.groupId),
         days: daysIn.get(label.groupId) ?? 0,
         outside: !mine.has(label.groupId),
         ...(label.joinedAt === undefined ? {} : { joinedAt: label.joinedAt }),
@@ -2783,4 +3049,14 @@ export function answerQuery(
     if (error instanceof Refused) return refusal(error.code, error.message)
     throw error
   }
+}
+
+/**
+ * Each group's clock (`groupTimeZone`), for answers read across groups: a
+ * page that shows another group's pelada or game shows it on that group's
+ * clock (C25.16). The zone is no secret of the group's.
+ */
+function groupZones(ctx: Context): (groupId: GroupId) => string {
+  const byId = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+  return (groupId) => groupTimeZone(byId.get(groupId))
 }

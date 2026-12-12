@@ -2,7 +2,7 @@ import { PlayerId, SessionId, type GroupId } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
-import { useGroup, useGroupInsights, useSession, useStanding, useViewer } from '@/lib/data'
+import { useGroup, useGroupForm, useSession, useStanding, useViewer } from '@/lib/data'
 import { CompareFocus, defaultFocus, focusParam } from '../../../-shared/compare/focus'
 import { ManoAMano } from '../../../-shared/compare/mano-a-mano'
 import { NotFound } from '../../../-shared/not-found'
@@ -45,7 +45,8 @@ function Compare({ groupId }: { groupId: GroupId }) {
   const { a, b, sessao, foco } = Route.useSearch()
   const navigate = Route.useNavigate()
   const group = useGroup(groupId)
-  const insights = useGroupInsights(groupId)
+  /* Served: levels and records of the whole history, never worked out on the device. */
+  const form = useGroupForm(groupId)
   const found = useSession(sessao ?? noSession)
   const session = found?.groupId === groupId ? found : undefined
 
@@ -68,7 +69,7 @@ function Compare({ groupId }: { groupId: GroupId }) {
     >
       <ManoAMano
         groupId={groupId}
-        insights={insights}
+        insights={form}
         a={a}
         b={b}
         onChange={choose}

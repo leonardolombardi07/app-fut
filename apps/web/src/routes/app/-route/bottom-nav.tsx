@@ -192,9 +192,7 @@ export function BottomNav({
           path: `${home}/caixa`,
           content: () => <LedgerMenu groupId={shown.id} viewerId={viewerId} />,
         },
-        badge: (place) => (
-          <NavDebt groupId={shown.id} viewerId={viewerId} place={place} railOpen={rail.open} />
-        ),
+        badge: (place) => <NavDebt groupId={shown.id} place={place} railOpen={rail.open} />,
       },
       roster: {
         place: 'both',

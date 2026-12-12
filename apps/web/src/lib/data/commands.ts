@@ -1248,6 +1248,42 @@ export function withdrawGroupInvitation(input: { invitationId: string }): Promis
   })
 }
 
+/*
+ * Who a Player is (docs/design/person-player.md). None is optimistic: a link
+ * opens a Player's balance to a person, and a join re-points money rows
+ * (architecture.md section 9).
+ */
+
+/** By the person, taking a Player a group offered them: they become it there. */
+export function linkPlayer(input: { playerId: string }): Promise<boolean> {
+  return send('linkPlayer', { playerId: PlayerId.parse(input.playerId) })
+}
+
+/**
+ * Ends a Player's link to its Person: by the person at any time, by an
+ * organizer within `organizerUnlinkDays` of the link.
+ */
+export function unlinkPlayer(input: { playerId: string }): Promise<boolean> {
+  return send('unlinkPlayer', { playerId: PlayerId.parse(input.playerId) })
+}
+
+/**
+ * By an organizer: two unlinked Players of the group are one person. Every
+ * row naming `merge`, money included, names `keep`, and `merge` goes. It
+ * cannot be undone.
+ */
+export function mergePlayers(input: {
+  groupId: string
+  keep: string
+  merge: string
+}): Promise<boolean> {
+  return send('mergePlayers', {
+    groupId: GroupId.parse(input.groupId),
+    keep: PlayerId.parse(input.keep),
+    merge: PlayerId.parse(input.merge),
+  })
+}
+
 /**
  * A new code for the viewer to hand out, which ends the one before; or none
  * at all. The mock takes the code from here; the real API mints it.

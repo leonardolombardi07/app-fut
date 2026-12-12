@@ -14,7 +14,7 @@ import { CardColour, Match, MatchMinute, MatchSide, type MatchEvent } from './ma
 import { playerHistory, type PlayerHistoryDay } from './player-history'
 import { calendarDay } from './schedule'
 import { currentTallies, Session, type Attendance, type SessionTally } from './session'
-import { type StatsPeriod } from './stats-period'
+import { type ZonedStatsPeriod } from './stats-period'
 
 /*
  * The statistics of a group over a period, as the statistics screen, the home
@@ -83,7 +83,7 @@ function weekdayOf(day: string): number {
 export function groupStatsView(
   groupId: string,
   history: StatsHistory,
-  period: StatsPeriod,
+  period: ZonedStatsPeriod,
   detail: 'full' | 'players',
   playerId?: PlayerId,
 ): GroupStatsView {

@@ -1,4 +1,5 @@
 import {
+  defaultTimeZone,
   initials,
   spotsLeft,
   takesPrice,
@@ -13,7 +14,9 @@ import { Avatar } from '@/components/ui/avatar'
 import { Button, buttonClass } from '@/components/ui/button'
 import { closeCall, type CallCompetition, type CallSession } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { ClockProvider } from '@/lib/intl'
 import { dot, versus } from '@/lib/punctuation'
+import { useZoneNote } from '../../-shared/item-clock'
 import { sessionWhen } from '../../-shared/session-panel'
 import {
   OfferFacts,
@@ -22,7 +25,8 @@ import {
 } from '../../-shared/hiring/offer-facts'
 import { CallAction, Requirements } from './call-parts'
 import { Facts } from './post-card'
-import { ago, callWhere } from './words'
+import { CallWhere } from './call-where'
+import { ago } from './words'
 import { decisionFor, type CallLabels, type Viewer } from './world'
 import { competitionTeamName } from '@/lib/team-label'
 
@@ -51,7 +55,6 @@ export function CallDetails({
   manage: boolean
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const decision = decisionFor(call, viewer)
   /* Once booked, the player needs to reach who runs the day. */
   const booked = call.applications.some(
@@ -73,14 +76,18 @@ export function CallDetails({
       </div>
 
       <p className="text-sm text-text-muted first-letter:uppercase">
-        {callWhere(intl, format, labels)}
+        <CallWhere labels={labels} />
       </p>
       {call.note === undefined ? null : (
         <blockquote className="border-l-2 border-border pl-3">{call.note}</blockquote>
       )}
       <Facts call={call} labels={labels} />
 
-      {session === undefined ? null : <SessionFacts session={session} />}
+      {session === undefined ? null : (
+        <ClockProvider timeZone={labels.timeZone ?? defaultTimeZone}>
+          <SessionFacts session={session} />
+        </ClockProvider>
+      )}
       {call.kind === 'session' && session !== undefined && takesPrice(call) ? (
         <Block title={intl.formatMessage({ id: 'hire.facts.title' })}>
           <OfferFacts call={call} playersPerTeam={session.playersPerTeam} record={session} />
@@ -93,12 +100,15 @@ export function CallDetails({
           <TeamOrganizerContact groupId={call.groupId} />
         )
       ) : null}
-      {call.kind === 'competitionTeam' && competition !== undefined ? (
-        <TeamFacts competition={competition} teamId={call.teamId} />
-      ) : null}
-      {call.kind === 'competitionEntry' && competition !== undefined ? (
-        <EntryFacts competition={competition} />
-      ) : null}
+      {/* Its games on its group's clock, as the call's own line above (C25.16). */}
+      <ClockProvider timeZone={labels.timeZone ?? defaultTimeZone}>
+        {call.kind === 'competitionTeam' && competition !== undefined ? (
+          <TeamFacts competition={competition} teamId={call.teamId} />
+        ) : null}
+        {call.kind === 'competitionEntry' && competition !== undefined ? (
+          <EntryFacts competition={competition} />
+        ) : null}
+      </ClockProvider>
 
       {labels.venue === undefined ? null : (
         <Link
@@ -151,11 +161,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function SessionFacts({ session }: { session: CallSession }) {
   const intl = useIntl()
   const format = useFormat()
+  const note = useZoneNote()
   return (
     <Block title={intl.formatMessage({ id: 'discover.details.session' })}>
       <dl>
         <Fact label={intl.formatMessage({ id: 'discover.details.when' })}>
-          <span className="first-letter:uppercase">{sessionWhen(intl, format, session)}</span>
+          <span className="first-letter:uppercase">
+            {[sessionWhen(intl, format, session), note(session.startsAt)]
+              .filter((part) => part !== undefined)
+              .join(dot)}
+          </span>
         </Fact>
         <Fact label={intl.formatMessage({ id: 'discover.details.confirmed' })}>
           {session.capacity === undefined ? (
@@ -182,6 +197,7 @@ function SessionFacts({ session }: { session: CallSession }) {
 function TeamFacts({ competition, teamId }: { competition: CallCompetition; teamId: TeamId }) {
   const intl = useIntl()
   const format = useFormat()
+  const note = useZoneNote()
   /* The call's team's next games, up to three: the answer holds no more. */
   const upcoming = competition.next
   const team = competition.teams.find((row) => row.id === teamId)
@@ -218,7 +234,9 @@ function TeamFacts({ competition, teamId }: { competition: CallCompetition; team
               return (
                 <li key={match.matchId} className="flex justify-between gap-3">
                   <span className="first-letter:uppercase">
-                    {format.shortDay(match.scheduledAt)}
+                    {[format.shortDay(match.scheduledAt), note(match.scheduledAt)]
+                      .filter((part) => part !== undefined)
+                      .join(dot)}
                   </span>
                   <span className="truncate font-semibold">
                     {versus} {names.get(other) ?? ''}
@@ -237,6 +255,7 @@ function TeamFacts({ competition, teamId }: { competition: CallCompetition; team
 function EntryFacts({ competition }: { competition: CallCompetition }) {
   const intl = useIntl()
   const format = useFormat()
+  const note = useZoneNote()
   const first = competition.next[0]
   return (
     <>
@@ -246,7 +265,11 @@ function EntryFacts({ competition }: { competition: CallCompetition }) {
             {first === undefined ? (
               <FormattedMessage id="discover.details.starts.unknown" />
             ) : (
-              <span className="first-letter:uppercase">{format.day(first.scheduledAt)}</span>
+              <span className="first-letter:uppercase">
+                {[format.day(first.scheduledAt), note(first.scheduledAt)]
+                  .filter((part) => part !== undefined)
+                  .join(dot)}
+              </span>
             )}
           </Fact>
           <Fact label={intl.formatMessage({ id: 'discover.details.length' })}>

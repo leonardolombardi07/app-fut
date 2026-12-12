@@ -1,3 +1,4 @@
+import { defaultTimeZone } from '@repo/domain'
 import { defaultLocale } from '@repo/i18n'
 import { type ReactNode } from 'react'
 import { RawIntlProvider, createIntl, createIntlCache, type IntlShape } from 'react-intl'
@@ -108,14 +109,31 @@ function withShortCuts(intl: IntlShape): IntlShape {
   return { ...intl, formatMessage: fast, $t: fast }
 }
 
-const intl = withShortCuts(
-  createIntl(
-    { locale: defaultLocale, messages: loadedMessages, timeZone: 'America/Sao_Paulo' },
-    createIntlCache(),
-  ),
-)
+const cache = createIntlCache()
+
+/**
+ * One `intl` per time zone, kept for good: a group's pages show its times on
+ * its own clock (`Group.timeZone`), and the same zone must be the same object
+ * so nothing that reads it renders again for nothing.
+ */
+const byZone = new Map<string, IntlShape>()
+
+function intlIn(timeZone: string): IntlShape {
+  const known = byZone.get(timeZone)
+  if (known) return known
+  const made = withShortCuts(
+    createIntl({ locale: defaultLocale, messages: loadedMessages, timeZone }, cache),
+  )
+  byZone.set(timeZone, made)
+  return made
+}
 
 /** Wrap the app once: every `useIntl` and `FormattedMessage` reads this. */
 export function IntlProvider({ children }: { children: ReactNode }) {
-  return <RawIntlProvider value={intl}>{children}</RawIntlProvider>
+  return <RawIntlProvider value={intlIn(defaultTimeZone)}>{children}</RawIntlProvider>
+}
+
+/** What is inside shows its dates and times on a group's clock (`groupTimeZone`). */
+export function ClockProvider({ timeZone, children }: { timeZone: string; children: ReactNode }) {
+  return <RawIntlProvider value={intlIn(timeZone)}>{children}</RawIntlProvider>
 }

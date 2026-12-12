@@ -6,10 +6,14 @@ type Answer = QueryResult<'myGroups'>['groups'][number]
 
 /** A group as the shell shows it: its face and the reader's role, balance and open days. */
 export type MyGroup = {
-  group: Pick<Answer, 'name' | 'shortName' | 'icon' | 'avatar' | 'colour'> & { id: GroupId }
+  group: Pick<Answer, 'name' | 'shortName' | 'icon' | 'avatar' | 'colour' | 'timeZone'> & {
+    id: GroupId
+  }
   role: Answer['role']
   /** Positive: what the reader owes there. */
   myBalance: Answer['myBalance']
+  /** Payment claims waiting for the reader to decide: 0 for who does not decide them. */
+  toConfirm: number
   open: Answer['open']
 }
 
@@ -29,10 +33,11 @@ export function useMyGroups(): MyGroup[] {
   const answer = useNamedQueryKept('myGroups', {})
   return useMemo(
     () =>
-      answer?.groups.map(({ groupId, role, myBalance, open, ...face }) => ({
+      answer?.groups.map(({ groupId, role, myBalance, toConfirm, open, ...face }) => ({
         group: { ...face, id: groupId },
         role,
         myBalance,
+        toConfirm: toConfirm ?? 0,
         open,
       })) ?? none,
     [answer],

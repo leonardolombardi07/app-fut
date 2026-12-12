@@ -26,12 +26,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
 import { useSplitView } from '@/components/ui/side-panel'
-import {
-  removeMember,
-  saveAttributes,
-  setPlaystyles,
-  useViewer,
-} from '@/lib/data'
+import { removeMember, saveAttributes, setPlaystyles, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { sameValue } from '@/lib/data/same-value'
 import { normalize } from '@/lib/search'
@@ -161,7 +156,7 @@ export function AttributeTable({
    */
   affinity?: { first?: readonly Player['id'][] } | undefined
   /**
-   * For whoever the viewer may review (`useReviewRefusal`), about what the
+   * For whoever the viewer may review (`useOverallReview`, `useLinkedReview`), about what the
    * table is of: a pelada, a championship, or nothing for the group's own table.
    */
   review?:

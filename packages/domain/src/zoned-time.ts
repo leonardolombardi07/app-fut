@@ -15,6 +15,19 @@ export type Zoned = {
   minutes: number
 }
 
+/** The zone a place or group keeps its clock in when it has not said: Brazil's. */
+export const defaultTimeZone = 'America/Sao_Paulo'
+
+/** Whether a name is a time zone this runtime knows (an IANA name such as "America/Manaus"). */
+export function isKnownTimeZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: name })
+    return true
+  } catch {
+    return false
+  }
+}
+
 const formats = new Map<string, Intl.DateTimeFormat>()
 
 function formatOf(timeZone: string): Intl.DateTimeFormat {

@@ -1,8 +1,8 @@
 import { standingEntriesFor, type Session } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { deleteSession, useAttendances, useLedger, useViewer } from '@/lib/data'
+import { deleteSession, useAttendances, useDayLedger, useViewer } from '@/lib/data'
 import { bookingsShown } from '@/lib/unfinished'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
@@ -45,22 +45,31 @@ export function SessionMenu({
   )
 }
 
-export function DeleteSession({
-  session,
-  open,
-  onOpenChange,
-  leave,
-}: {
+type DeleteSessionProps = {
   session: Session
   open: boolean
   onOpenChange: (open: boolean) => void
   leave: boolean
-}) {
+}
+
+/**
+ * Asks before deleting a pelada. The day's money is read as the question
+ * opens, under its own boundary: while it arrives the screen stays as it is.
+ */
+export function DeleteSession(props: DeleteSessionProps) {
+  return (
+    <Suspense fallback={null}>
+      <DeleteSessionQuestion {...props} />
+    </Suspense>
+  )
+}
+
+function DeleteSessionQuestion({ session, open, onOpenChange, leave }: DeleteSessionProps) {
   const intl = useIntl()
   const navigate = useNavigate()
   const viewer = useViewer()
   const attendances = useAttendances(session.id)
-  const ledger = useLedger(session.groupId)
+  const ledger = useDayLedger(session.groupId, session.id, viewer.playerId)
   const money = standingEntriesFor(ledger, { sessionId: session.id }).length > 0
   /* Those who answered a pelada still to come are told. */
   const told =

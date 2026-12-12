@@ -8,7 +8,7 @@ import {
   usePlayers,
   useStanding,
   useViewer,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { absoluteUrl } from '@/lib/share'
 import { PlayerAvatar } from '../player-avatar'
@@ -104,7 +104,7 @@ export function ManoAMano({
   onFocusChange,
 }: {
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
   a: PlayerId | undefined
   b: PlayerId | undefined
   onChange: (side: 'a' | 'b', playerId: PlayerId | undefined) => void
@@ -127,7 +127,7 @@ export function ManoAMano({
   const contenders = useContenders(groupId, insights, sessionId)
   const seesTies = can('ties.view')
   const bonds = useGroupBonds(groupId, seesTies)
-  const { stats } = useStats(groupId, insights, allTime, allSources)
+  const { stats } = useStats(groupId, allTime, allSources)
   const minGames = useMemo(() => gamesRange(automaticGames, stats).min, [stats])
   const periodLabel = intl.formatMessage({ id: 'stats.period.all' })
   /* Shared from here, it leads to the statistics' tab, which anyone who played can open. */

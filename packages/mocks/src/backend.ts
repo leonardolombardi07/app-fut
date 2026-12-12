@@ -1,4 +1,5 @@
 import {
+  groupTimeZone,
   Moved,
   heardBy,
   readerChannels,
@@ -196,6 +197,7 @@ import {
   type Action,
   actionsChecked,
   commandPermissions,
+  type CommandPermission,
   ApiError,
   type ApiErrorCode,
   type LedgerAccess,
@@ -474,6 +476,23 @@ function allow(ctx: Context, groupId: GroupId, action: Action): PlayerId {
   return actingIn(ctx, groupId)
 }
 
+/**
+ * Refuse unless the actor holds the command's `source` action in the group of
+ * a Player it copies from (`addPlayers` `from`). A group they do not run is
+ * answered as no such Player, so nothing is learnt by asking.
+ */
+function allowSource(ctx: Context, groupId: GroupId): void {
+  let action: Action = 'roster.edit'
+  if (ctx.command !== undefined) {
+    const permission: CommandPermission = commandPermissions[ctx.command]
+    if (permission.kind !== 'group' || permission.source === undefined) {
+      throw new Error(`${ctx.command} copies from another group, which its entry does not name`)
+    }
+    action = permission.source
+  }
+  if (!can(standingOf(ctx, groupId, signedIn(ctx)), action)) refuse('notFound', 'Player not found')
+}
+
 /** The group whose admins may operate a match: the session's, or the competition's. */
 function allowMatch(ctx: Context, match: Match): PlayerId {
   if (match.context.kind === 'session') {
@@ -626,9 +645,6 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
   })
 }
 
-/** Groups keep their books in Brazil's time until a group has a time zone of its own. */
-const ledgerTimeZone = 'America/Sao_Paulo'
-
 /**
  * Who came and had a place: the waiting list pays nothing, as the screens that
  * ask for the money count only the confirmed.
@@ -689,7 +705,13 @@ function recordCourt(
     category: 'court',
     amount: session.courtCost,
     paidBy: 'pot',
-    date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
+    /* The court is paid on the day the pelada was, on the group's own clock. */
+    date: LocalDate.parse(
+      calendarDay(
+        Date.parse(session.startsAt),
+        groupTimeZone(ctx.db.get('groups', session.groupId)),
+      ),
+    ),
     /* Equal parts as long as nobody's part went to the pot. */
     method: split.pot > 0 ? 'amounts' : 'equal',
     shares: split.shares,
@@ -1728,10 +1750,7 @@ function copiedFrom(
     membershipsOf(ctx.db).find((row) => row.playerId === source.id)?.groupId ??
     refuse('notFound', 'Player not found')
   if (sourceGroup === groupId) refuse('invalid', 'Started from another group')
-  /* The same answer for a group the actor does not run: nothing is learnt by asking. */
-  if (!can(standingOf(ctx, sourceGroup, signedIn(ctx)), 'roster.edit')) {
-    refuse('notFound', 'Player not found')
-  }
+  allowSource(ctx, sourceGroup)
   const take = new Set(from.take)
   const record = Object.fromEntries(
     PersonTrait.options.flatMap((trait) =>
@@ -5030,7 +5049,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...defaultSettings,
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
-      timeZone: input.timeZone ?? defaultSettings.timeZone,
+      /* A group's championship keeps the group's clock unless it says otherwise. */
+      timeZone:
+        input.timeZone ??
+        (input.groupId === undefined
+          ? defaultSettings.timeZone
+          : groupTimeZone(ctx.db.get('groups', input.groupId))),
       discipline: input.discipline ?? defaultSettings.discipline,
       players: [...new Set(input.players ?? [])],
     })

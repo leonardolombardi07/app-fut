@@ -29,11 +29,11 @@ import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import {
   useGroup,
-  useGroupInsights,
+  useGroupForm,
   useStanding,
   useToday,
   useViewer,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { prototypeEnabled } from '@/lib/data/prototype'
@@ -89,7 +89,7 @@ function Heading({
 }: {
   player: Player
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
   record: PlayerStats | undefined
   onOpenGames: ((filter: MatchFilter) => void) | undefined
 }) {
@@ -219,10 +219,10 @@ export function PlayerView({
 }) {
   const intl = useIntl()
   const viewer = useViewer()
-  /* Computed once here and passed down: every tab reads the same history. */
-  const insights = useGroupInsights(groupId)
-  /* The whole history, read once: the heading's counts and the statistics tab unfiltered. */
-  const whole = useStats(groupId, insights, wholeHistory, allSources, 'players')
+  /* The served form (`groupForm`), read once here and passed down: every tab reads the same. */
+  const insights = useGroupForm(groupId)
+  /* The whole history, read once: the heading's counts, their games and the statistics tab unfiltered. */
+  const whole = useStats(groupId, wholeHistory, allSources, 'players', player.id)
   const record = whole.stats.players.get(player.id)
   const openSide = useOpenSide()
   const openGames =
@@ -371,7 +371,7 @@ export function PlayerView({
             />
           </TabPanel>
           <TabPanel value="estatisticas">
-            <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
+            <StatsTab playerId={player.id} groupId={groupId} />
           </TabPanel>
           <TabPanel value="avaliacoes">
             <ReviewsTab player={player} groupId={groupId} />

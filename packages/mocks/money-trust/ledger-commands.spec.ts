@@ -477,3 +477,67 @@ describe('reading the caixa', () => {
     expect(read('outsider')).toMatchObject({ body: { error: { code: 'notFound' } } })
   })
 })
+
+/*
+ * C25.14: a group keeps its days in its own time zone. The pelada was at
+ * 22:00 UTC on 2026-12-10 and the clock reads 23:30 UTC: still the 10th in
+ * Sao Paulo, already the 11th in Auckland.
+ */
+describe("a group's time zone", () => {
+  const auckland = 'Pacific/Auckland'
+  /* Kept on the row as the release that writes it will keep it (shape 11). */
+  function setAuckland(world: Harness): void {
+    const row = world.db.get('groups', group)
+    if (row === undefined) throw new Error('No group')
+    world.db.put('groups', { ...row, timeZone: auckland })
+  }
+
+  it("dates the court on the pelada's day on the group's clock", () => {
+    const southern = harness()
+    southern.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    expect(southern.ledger().find((entry) => entry.id === 'court')).toMatchObject({
+      date: '2026-12-10',
+    })
+
+    const far = harness()
+    setAuckland(far)
+    far.ok('finishSession', { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' }, 'admin')
+    expect(far.ledger().find((entry) => entry.id === 'court')).toMatchObject({
+      date: '2026-12-11',
+    })
+  })
+
+  it("cuts the caixa's days on the group's clock unless the asker names one", () => {
+    const world = harness()
+    setAuckland(world)
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },
+      'admin',
+    )
+    world.ok(
+      'registerPayment',
+      {
+        entryId: 'paid',
+        groupId: group,
+        from: people.member,
+        to: 'pot',
+        amount: 2400,
+        method: 'cash',
+      },
+      'admin',
+    )
+    const view = { from: '2026-12-11', to: '2026-12-11' }
+    /* The court keeps its own date; the payment counts on the day the group's clock showed. */
+    expect(world.query('groupMoney', { groupId: group, view }, 'admin')).toMatchObject({
+      body: { result: { inView: { entries: 2 } } },
+    })
+    expect(
+      world.query('groupMoney', { groupId: group, view, zone: 'America/Sao_Paulo' }, 'admin'),
+    ).toMatchObject({ body: { result: { inView: { entries: 1 } } } })
+  })
+})

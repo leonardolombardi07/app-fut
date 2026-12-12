@@ -8,7 +8,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { useGroup, useSessions, useVenues } from '@/lib/data'
+import { useGroup, useGroupDays, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
 import { CourtsSelect } from './court-select'
@@ -19,26 +19,25 @@ import { FormatIcon } from './format-icon'
 
 /**
  * The venues a group plays at, the most recently used first: where its
- * peladas were or will be, then its usual days' places.
+ * peladas were or will be, then its usual days' places. Its latest days
+ * only: a venue last used long ago is found by searching.
  */
 function useGroupVenues(groupId: GroupId): VenueId[] {
   const group = useGroup(groupId)
-  const sessions = useSessions(groupId)
+  const days = useGroupDays(groupId)
   return useMemo(() => {
     const order: VenueId[] = []
     function add(id: VenueId): void {
       if (!order.includes(id)) order.push(id)
     }
-    const newest = [...sessions]
-      .filter((session) => session.status !== 'cancelled')
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-    for (const session of newest) {
+    // Until the latest days come, the usual days' places alone.
+    for (const session of days.status === 'ready' ? days.sessions : []) {
       add(session.venueId)
       for (const use of session.places ?? []) add(use.venueId)
     }
     for (const slot of group?.slots ?? []) add(slot.venueId)
     return order
-  }, [group?.slots, sessions])
+  }, [group?.slots, days])
 }
 
 function whereOf(venue: Venue): string {

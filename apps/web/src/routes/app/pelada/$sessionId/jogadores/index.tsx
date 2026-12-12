@@ -3,7 +3,14 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useGroup, useGroupInsights, useMemberships, useSession } from '@/lib/data'
+import {
+  useAskGroupFormAndBonds,
+  useAttendances,
+  useGroup,
+  useGroupForm,
+  useMemberships,
+  useSession,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -17,7 +24,7 @@ import {
   type PlayersRouting,
 } from '../../../-shared/players/scope'
 import { ScopedPlayersSearch, type PlayersAddress } from '../../../-shared/players/search'
-import { useTableReview } from '../../../-shared/reviews/eligibility'
+import { dayAbout, useLinkedReview } from '../../../-shared/reviews/eligibility'
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
 import { type Squad } from '../../../-shared/use-squad'
 import { NobodyYet } from '../-shared/presence/nobody-yet'
@@ -51,16 +58,20 @@ function Guarded({ session }: { session: Session }) {
 }
 
 function MemberPlayers({ session }: { session: Session }) {
-  const { standing, can, squad } = useSessionDay(session)
-  /* Who may review whom and the players' numbers read the group's whole history. */
-  const insights = useGroupInsights(session.groupId)
+  /* Both asked at once: the form, then the bonds the review gate reads, wait for one round trip. */
+  useAskGroupFormAndBonds(session.groupId)
+  const { standing, can, squad, play } = useSessionDay(session)
+  /* The players' numbers: the group's served form, read once here and passed down. */
+  const insights = useGroupForm(session.groupId)
   const memberships = useMemberships(session.groupId)
+  const attendances = useAttendances(session.id)
   /* Reviews from here are about this pelada, unless the reviewer says otherwise. */
   const about = useMemo<ReviewAbout>(
     () => ({ kind: 'session', sessionId: session.id }),
     [session.id],
   )
-  const review = useTableReview(session.groupId, insights, about)
+  const day = useMemo(() => dayAbout(session, attendances, play), [attendances, play, session])
+  const review = useLinkedReview(session.groupId, about, day)
   const member = useMemo(
     (): PlayersMember | undefined =>
       standing === 'outsider'
@@ -140,7 +151,7 @@ function SessionPlayers({
             routing={routing}
             tab={tab}
             items={items}
-            data={{ stats, input, range: undefined, oneDay: true }}
+            data={{ stats, days: { kind: 'input', input }, range: undefined, oneDay: true }}
             label={label}
             blank={
               played ? undefined : (

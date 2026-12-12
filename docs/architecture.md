@@ -203,6 +203,8 @@ Rejected: own Server-Sent Events endpoint (Vercel's WebSockets were ruled out as
 | Domain logic in `@repo/domain` (balancer, competition engine, policies, ledger arithmetic, projections) | Real; the backend imports it unchanged |
 | Mock storage, auth and sync internals | Deliberately crude, **not a reference** |
 
+- **A served answer is as fresh as the last time it was asked** (owner, 2026-12-11): a state that changes on the server (a game starting, a goal, a day finishing) reaches a screen that holds an answer at its next refresh, the same refresh that brings any other change; no screen works it out on the device to arrive sooner. Signals (stage C) shorten that wait for every screen at once.
+- **A count says the whole, not what is drawn** (owner, 2026-12-11): a list that loads in pages shows the true total of what it lists (every pelada of the group), never the number of cards loaded so far; the total comes from what the device already holds or from the served answer, and loading more never changes it.
 - **Reads wait for their data**: every read hook in `@/lib/data` calls `useReady(...)` with every resource it reads, so a screen suspends instead of reading "still loading" as "does not exist". The `/app` route's loader starts every read (`warm`) beside the screen's code; a 300 ms grace (`useLoadGrace`) shows close arrivals as one screen. A failed read shows a retry where it is read (`DataBoundary`, `RouteError`); public pages use one gate (`DataGate`). **Decided 2026-12-09, not built** (section 9, [design/data-loading.md](design/data-loading.md)): a read waits for its subject, the loader starts the reader's own subject and the core and then the subjects a person is likely to open, and public pages ask named queries only. The mock answers subjects, versions, the "since" read and every named query with the same domain code, so both builds keep one read path.
 - **Signed-in routes render client-side** in the prototype; public pages are server-rendered from seed data there, and in the real build from the API's named queries (`api-link/ask.ts`).
 - **Seed and personas**: named seed scenarios and an "act as" switcher (organizer, player, guest, goalkeeper), plus any member of a real group imported from an earlier app (`packages/mocks/src/macacos`, with real names and photos, so the prototype must not be public). The organizer persona is an admin of every seeded group.
@@ -866,6 +868,19 @@ Rejected: several payers per expense; editing rows in place; a stored balance; a
 - **The group's**: `/app/grupo/$groupId`. **The person's**: `/app/voce`, across groups. `/app` opens the group last opened, or Voce for someone in no group.
 - **The address says which group the app shows** (`useShownGroupId`). The group last opened is a browser preference (`ui:group`), written only by the group's own routes.
 - A group's colour (`Group.colour`) paints its mark only.
+
+### A group's clock
+
+**A group keeps its days in its own time zone** (`Group.timeZone`, IANA, read only through `groupTimeZone`, absent `America/Sao_Paulo`; C25.14), never the browser's or a fixed one. Every day boundary of the group follows it:
+
+- the day and month an entry counts on in the caixa (`dayOfEntry`, `groupMoney`'s view, whose `zone` defaults to the group's, as does a ledger history page asked by day range), and the date the court split is recorded on;
+- schedules and the dates and times typed in (`fromWallClock`, `wallClockIn`), calendars, statistics periods and the times shown (`PageClock` gives a group's, pelada's or championship's page and its side panel an `intl` on that clock);
+- a group's new championship starts on it unless it names its own.
+- a zone is shown by its city, accents and all (`useZoneName`).
+
+The group's Geral tab shows it; the release that writes it (row shape 11) lets an organizer set it there (`setGroupTimeZone`, `group.edit`, confirmed first) and fills every group with the default. Instants never change: a new zone moves what falls near midnight to another day or month, while an expense keeps its own date.
+
+**A page across groups shows each item on its own group's clock** (C25.16), never on one clock for the page: Voce, Descobrir, the group switcher and the keeper card. A Manaus pelada at 20h reads 20h there as on its group's page, and it belongs to the day it falls on in Manaus. Each row or card sits in an `ItemClock` (`routes/app/-shared/item-clock.tsx`), and a career's days in a `DayClock`. The zone comes from the group row when the reader has it, else from the answer that brought the item: `myGroups`, `career`, `discoverFeed`, `callSessions` and `callCompetitions` serve each group's `timeZone` (absent from an API before it: the default). The zone is named beside the time ("hora de Manaus", `timeZone.note`) only when the item's clock reads other than the device's at that instant, compared by what the two clocks show, not by name, so Bahia beside Sao Paulo is never named. Order stays by instant. Two things stay one clock: a career's period chips cut the reader's own calendar (`career`'s `zone`, the device's), and a championship's games follow its group's clock as its page does, not `Competition.timeZone`.
 
 ### Hub bars
 
