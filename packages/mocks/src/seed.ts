@@ -20,6 +20,7 @@ import {
   Invite,
   LedgerEntry,
   PaymentClaim,
+  PlayerLink,
   LogEntry,
   Match,
   MatchEvent,
@@ -144,6 +145,8 @@ export const Seed = z.object({
   overrides: z.array(PolicyOverride),
   /* Nobody is seeded as invited: one tap in the add-player form makes one. */
   groupInvitations: z.array(GroupInvitation).default([]),
+  /* Nobody is seeded as linked by hand: each line comes from a link, an unlink or a join. */
+  playerLinks: z.array(PlayerLink).default([]),
 })
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>

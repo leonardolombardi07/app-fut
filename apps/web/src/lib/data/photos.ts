@@ -45,6 +45,26 @@ export async function uploadPhoto(playerId: PlayerId, bytes: Blob): Promise<Phot
   return id
 }
 
+/**
+ * A copy of the picture another group shows for `from`, as a new photo of the
+ * Player `playerId` about to be started from it (owner's decision 6,
+ * 2026-12-12): new bytes, so removing either picture leaves the other. The
+ * server checks the actor runs `from`'s group and that it is no minor's
+ * face. Resolves to the new id, or `undefined` after reporting why not.
+ */
+export async function copyPhoto(playerId: PlayerId, from: PlayerId): Promise<PhotoId | undefined> {
+  const id = PhotoId.parse(newId())
+  await inOrder(() => Promise.resolve())
+  try {
+    await api.copyPhoto({ id, playerId, from })
+  } catch (error) {
+    reportFailure(error)
+    return undefined
+  }
+  await refresh(['photos']).catch(() => undefined)
+  return id
+}
+
 /** Whole, or the square `width` pixels a side. Immutable: a new picture is a new id. */
 export function photoUrl(id: PhotoId, width?: PhotoWidth): string {
   return api.photoUrl(id, width)

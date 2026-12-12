@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
+import { useFormat } from '@/lib/format'
 import { claimPath, returnCookieText } from '@repo/domain/wire'
 import {
   accountState,
@@ -57,6 +58,7 @@ function waitForSignIn(secret: string): void {
  * holds only this page's path.
  */
 export function Claim() {
+  const format = useFormat()
   const secret = useClaimSecret()
   const [step, setStep] = useState<Step>({ kind: 'loading' })
   const [busy, setBusy] = useState(false)
@@ -163,6 +165,37 @@ export function Claim() {
         </p>
         {claim.nickname === null ? null : <p className="text-text-muted">{claim.nickname}</p>}
       </div>
+      {claim.offer === undefined || claim.offer === null ? null : (
+        <div
+          className="flex flex-col gap-1 rounded-xl border border-border px-4 py-3"
+          data-testid="sign-in-claim-offer"
+        >
+          <p className="font-semibold">
+            <FormattedMessage
+              id="link.offer.summary.knows"
+              values={{ group: claim.offer.groupName, name: claim.offer.name }}
+            />
+          </p>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="link.offer.summary.days" values={{ days: claim.offer.days }} />
+          </p>
+          <p className="text-sm">
+            {claim.offer.balance > 0 ? (
+              <FormattedMessage
+                id="link.offer.summary.owes"
+                values={{ amount: format.money(claim.offer.balance) }}
+              />
+            ) : claim.offer.balance < 0 ? (
+              <FormattedMessage
+                id="link.offer.summary.credit"
+                values={{ amount: format.money(Math.abs(claim.offer.balance)) }}
+              />
+            ) : (
+              <FormattedMessage id="link.offer.summary.settled" />
+            )}
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-3 sm:flex-row">
         <Button
           fullWidth

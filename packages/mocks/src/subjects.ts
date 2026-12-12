@@ -253,6 +253,13 @@ function cut(
       ? [...rows]
       : (rows as Row<'groupInvitations'>[]).filter((row) => own(reader, row.playerId))
   }
+  if (resource === 'playerLinks') {
+    return kind === 'me' || allowed('roster.edit')
+      ? [...rows]
+      : (rows as Row<'playerLinks'>[]).filter(
+          (row) => row.personId !== undefined && own(reader, row.personId),
+        )
+  }
   if (resource === 'paymentClaims') {
     return allowed('ledger.edit')
       ? [...rows]

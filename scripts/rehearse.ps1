@@ -130,6 +130,7 @@ $releases = @(
   @{ Id = 'r19'; Commit = 'dedc8211'; Shape = 11; Probe = $true; Checks = @('accounts', 'accountsNew', 'p3cAfter', 'productionP3d') },
   @{ Id = 'r20'; Commit = '11d70aa5'; Shape = 12; Probe = $true; Checks = @('accountsNew', 'p3dAfter', 'productionP3d') },
   @{ Id = 'r20b'; Commit = 'e2300d90'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'scopeHeads', 'productionP3d') },
+  @{ Id = 'links'; Commit = 'ea3efb2a'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'playerLinks', 'productionP3d') },
   @{ Id = 'r21'; Commit = '0b203d60'; Shape = 12; Probe = $true; Checks = @('p3dAfter', 'p3eAfter', 'productionP3e') }
 )
 

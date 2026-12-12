@@ -211,6 +211,9 @@ export const overrides = pgTable('overrides', frame(tables.overrides), () => [
 export const groupInvitations = pgTable('group_invitations', frame(tables.groupInvitations), () => [
   scopeCheck('group_invitations', byGroup),
 ])
+export const playerLinks = pgTable('player_links', frame(tables.playerLinks), () => [
+  scopeCheck('player_links', byGroup),
+])
 
 /** Every command id applied, once: a second apply of the same id cannot be stored. */
 export const processedCommands = pgTable(processedTable, {
