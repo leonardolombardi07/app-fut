@@ -2222,6 +2222,29 @@ describe('a day poll closes by itself (C25.15)', () => {
     expect(world.snapshot()).toBe(closed)
   })
 
+  it("closes a poll with a stored deadline at it, not at the day's", () => {
+    const world = voted()
+    const poll = world.db.get('polls', 'poll-z')
+    if (poll === undefined) throw new Error('The day has no poll')
+    /* As a later release stores it: finished on the 13th, 48 hours on. */
+    world.db.put('polls', { ...poll, closesAt: Instant.parse('2026-12-15T10:00:00.000Z') })
+    world.at(deadline)
+    expect(world.backend.closeDuePolls(people.member)).toBe(0)
+    world.ok(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.monthly] },
+      'dropIn',
+    )
+    world.at('2026-12-15T10:00:00.000Z')
+    world.refused(
+      'submitBallot',
+      { sessionId: ids.live, pollId: 'poll-z', ranking: [people.member] },
+      'monthly',
+      'conflict',
+    )
+    expect(world.backend.closeDuePolls(people.member)).toBe(1)
+  })
+
   it('refuses a best-goal vote past the deadline too', () => {
     const world = voted()
     world.db.put(

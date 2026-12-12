@@ -15,13 +15,13 @@ function duePolls(db: Db, at: Instant, scope: PollScope): Poll[] {
     const session = db.get('sessions', poll.sessionId)
     if (session === undefined) return false
     if ('groups' in scope && !scope.groups.has(session.groupId)) return false
-    return pollOverdue(session, at)
+    return pollOverdue(poll, session, at)
   })
 }
 
 /**
- * Close the open polls whose day finished past its deadline (`pollOverdue`,
- * 48 hours after the day ends), within `scope`: the close is a written fact,
+ * Close the open polls whose day finished past its deadline (`pollOverdue`:
+ * the poll's `closesAt`, else 48 hours after the day ends), within `scope`: the close is a written fact,
  * so the day's history moves and the answers counted from it (the best of the
  * day, crowns, career) change, and a device holding an answer learns of it.
  * The mock and the API run this same code: the mock on each request

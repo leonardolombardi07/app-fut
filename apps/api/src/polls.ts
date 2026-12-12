@@ -24,8 +24,8 @@ import { operate, read } from './store'
  * cache: a request that reads by subject alone would otherwise wait for the
  * cache to load on a cold instance (about 90 ms on the seed, measured
  * 2026-12-11, and growing with the store). The rule stays one: the statement
- * fetches the times of the finished days with an open poll, `pollOverdue`
- * judges them. The rows engine has no such tables and is looked at through
+ * fetches the open polls' stored deadlines and their finished days' times,
+ * `pollOverdue` judges them. The rows engine has no such tables and is looked at through
  * its store.
  */
 
@@ -77,7 +77,8 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
      theirs AS (
        SELECT body #>> '{groupId}' AS g FROM mine
        UNION SELECT group_id FROM memberships WHERE NOT gone AND player_id IN (SELECT id FROM selves))
-     SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes
+     SELECT m.engine, s.body #>> '{startsAt}' AS starts_at, s.body #>> '{durationMinutes}' AS minutes,
+       p.body #>> '{closesAt}' AS closes_at
      FROM store_meta m
      LEFT JOIN (polls p JOIN sessions s ON s.key = p.session_id
        AND NOT s.gone AND (s.body #>> '{status}') = 'finished'
@@ -101,6 +102,7 @@ async function anyDue(actor: string, at: Instant): Promise<boolean> {
       startsAt: startsAt.data,
       ...(row.minutes === null || !minutes.success ? {} : { durationMinutes: minutes.data }),
     }
-    return pollOverdue(day, at)
+    const closesAt = Instant.safeParse(row.closes_at)
+    return pollOverdue(closesAt.success ? { closesAt: closesAt.data } : undefined, day, at)
   })
 }

@@ -2,41 +2,61 @@ import { type Poll } from './community'
 import { Instant } from './ids'
 import { sessionEndOf, type Session } from './session'
 
-/** How long a finished day's polls stay open after the day ends (the owner, 2026-12-11). */
+/** How long a finished day's polls stay open (the owner, 2026-12-11). */
 export const pollOpenHours = 48
 
-/**
- * When a day's polls close by themselves: 48 hours after the day ends, its
- * start and duration (a day with no duration said ends at its start). Derived,
- * not stored: the day says when it is (architecture.md section 18), so moving
- * an open day's times moves its polls' deadline, and a closed poll stays
- * closed. A day whose finish is tapped past this has its poll closed at once.
- */
-export function pollClosesAt(session: Pick<Session, 'startsAt' | 'durationMinutes'>): Instant {
-  const end = sessionEndOf(session) ?? session.startsAt
-  return Instant.parse(new Date(Date.parse(end) + pollOpenHours * 3_600_000).toISOString())
+type DayTimes = Pick<Session, 'startsAt' | 'durationMinutes'>
+type Day = Pick<Session, 'status' | 'startsAt' | 'durationMinutes'>
+
+function hoursAfter(instant: string, hours: number): Instant {
+  return Instant.parse(new Date(Date.parse(instant) + hours * 3_600_000).toISOString())
+}
+
+/** When a day ends: its start and duration, or its start when no duration is said. */
+function dayEndOf(session: DayTimes): Instant {
+  return sessionEndOf(session) ?? session.startsAt
 }
 
 /**
- * Whether a poll still takes votes at an instant: open, and its day not
- * finished past the deadline. A day not finished yet keeps its poll open.
+ * The deadline a poll gets when it opens, the day being finished at `openedAt`:
+ * 48 hours after the later of the day's end and that moment, so a day finished
+ * days late still gets its 48 hours of votes (the owner, 2026-12-11). Stored on
+ * the poll as `closesAt`.
  */
-export function pollTakesVotes(
-  poll: Pick<Poll, 'status'>,
-  session: Pick<Session, 'status' | 'startsAt' | 'durationMinutes'>,
-  at: Instant,
-): boolean {
-  return poll.status === 'open' && !pollOverdue(session, at)
+export function pollClosesAtOnOpen(session: DayTimes, openedAt: Instant): Instant {
+  const end = dayEndOf(session)
+  return hoursAfter(Date.parse(openedAt) > Date.parse(end) ? openedAt : end, pollOpenHours)
 }
 
 /**
- * Whether an open poll of this day is due to close: the day finished and its
- * deadline reached. The server writes the close (`closeDuePolls` in
+ * When a poll closes by itself: its stored `closesAt`, else 48 hours after
+ * its day ends (a poll opened before the deadline was stored). Derived from
+ * the day, it moves with the day's times while the poll is open; a closed
+ * poll stays closed.
+ */
+export function pollClosesAt(poll: Pick<Poll, 'closesAt'> | undefined, session: DayTimes): Instant {
+  return poll?.closesAt ?? hoursAfter(dayEndOf(session), pollOpenHours)
+}
+
+/**
+ * Whether a poll of this day is due to close: the day finished and the
+ * poll's deadline reached. The server writes the close (`closeDuePolls` in
  * `@repo/mocks`), so the history moves and the answers counted from it change.
+ * `poll` absent: the day's poll not created yet, judged by the day alone.
  */
 export function pollOverdue(
-  session: Pick<Session, 'status' | 'startsAt' | 'durationMinutes'>,
+  poll: Pick<Poll, 'closesAt'> | undefined,
+  session: Day,
   at: Instant,
 ): boolean {
-  return session.status === 'finished' && Date.parse(at) >= Date.parse(pollClosesAt(session))
+  return session.status === 'finished' && Date.parse(at) >= Date.parse(pollClosesAt(poll, session))
+}
+
+/** Whether a poll still takes votes at an instant: open, and not past its deadline. */
+export function pollTakesVotes(
+  poll: Pick<Poll, 'status' | 'closesAt'>,
+  session: Day,
+  at: Instant,
+): boolean {
+  return poll.status === 'open' && !pollOverdue(poll, session, at)
 }

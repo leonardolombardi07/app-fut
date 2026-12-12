@@ -18,6 +18,13 @@ const pollBase = {
   id: PollId,
   sessionId: SessionId,
   status: z.enum(['open', 'closed']),
+  /**
+   * When it closes by itself, set when it opens (`pollClosesAtOnOpen`): 48
+   * hours after the later of the day's end and its finish. Absent on a poll
+   * opened before it was stored: its deadline is derived from the day
+   * (`pollClosesAt`). Row shape 10.
+   */
+  closesAt: Instant.optional(),
 }
 
 /** A single choice: who scored the best goal. */

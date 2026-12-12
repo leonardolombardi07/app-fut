@@ -310,17 +310,18 @@ function Recap({ session }: { session: Session }) {
   const bestGoal = polls.find((row) => row.kind === 'bestGoal')
   const mayVote = standing === 'admin' || summary.candidates.includes(viewer.playerId)
   /* Past its deadline a poll takes no votes, even before the server writes the close. */
-  const overdue = pollOverdue(session, now)
-  const bestOpen = best?.status !== 'closed' && !overdue
-  const goalOpen = bestGoal?.status === 'open' && !overdue
-  const until = intl.formatDate(pollClosesAt(session), {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-  const stillOpen = overdue ? [] : polls.filter((row) => row.status === 'open')
+  const bestOpen = best?.status !== 'closed' && !pollOverdue(best, session, now)
+  const goalOpen = bestGoal?.status === 'open' && !pollOverdue(bestGoal, session, now)
+  function until(poll: Poll | undefined): string {
+    return intl.formatDate(pollClosesAt(poll, session), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+  const stillOpen = polls.filter((row) => row.status === 'open' && !pollOverdue(row, session, now))
   const closeAction =
     can('session.manage') && stillOpen.length > 0 ? (
       <div className="mt-3 flex items-center justify-center gap-1">
@@ -501,7 +502,7 @@ function Recap({ session }: { session: Session }) {
               title: <FormattedMessage id="recap.best.title" />,
               ballot: intl.formatMessage({ id: 'ballot.title' }),
               cannot: <FormattedMessage id="recap.best.cannot" />,
-              open: <FormattedMessage id="recap.best.openUntil" values={{ date: until }} />,
+              open: <FormattedMessage id="recap.best.openUntil" values={{ date: until(best) }} />,
             }}
             onSubmit={(ranking) => submitBallot({ sessionId, ranking })}
             poll={best?.kind === 'bestPlayer' ? best : undefined}
@@ -516,7 +517,7 @@ function Recap({ session }: { session: Session }) {
             <PollCard
               poll={bestGoal}
               open={goalOpen}
-              until={until}
+              until={until(bestGoal)}
               candidates={summary.candidates}
               viewerId={viewer.playerId}
             />
