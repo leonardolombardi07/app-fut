@@ -1,0 +1,125 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "62d5f515-67a9-40d8-9d83-cb3a59e15ce6",
+  "prevIds": [
+    "f3afa6a3-2759-47d8-bd86-3ea594df777c"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "memberships"
+      ],
+      "writes": [
+        "s|tbl|public.memberships",
+        "n|tbl|public.memberships",
+        "e|tbl|public.memberships",
+        "n|rel|public.memberships",
+        "n|type|public.memberships"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "removed_memberships"
+      ],
+      "writes": [
+        "s|tbl|public.removed_memberships",
+        "n|tbl|public.removed_memberships",
+        "e|tbl|public.removed_memberships",
+        "n|rel|public.removed_memberships",
+        "n|type|public.removed_memberships"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"memberships\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"removed_memberships\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"scope\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"gone\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"body\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"group_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"memberships\",\"player_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"removed_memberships\",\"key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"removed_memberships\",\"scope\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"removed_memberships\",\"group_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"removed_memberships\",\"version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"removed_memberships\",\"gone\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"removed_memberships\",\"body\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"memberships_person_once\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"memberships\",\"memberships_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"removed_memberships\",\"removed_memberships_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"memberships\",\"memberships_scope_check\"]"
+    }
+  ]
+}

@@ -152,20 +152,6 @@ export const tables = {
   },
 } as const satisfies Record<ResourceName, TableSpec>
 
-/*
- * The membership tables, read by nothing since P3d: a member's standing is
- * their Player's. Declared for Drizzle Kit alone, so that it knows the
- * database as it is, until the release after P3d drops them (P3e,
- * docs/design/person-player.md section 10d): P3c, P3d's rollback target,
- * still reads them.
- */
-export const retiredMemberships = {
-  table: 'memberships',
-  owner: 'group',
-  derived: [groupId, playerId],
-} as const satisfies TableSpec
-export const removedTable = 'removed_memberships'
-
 /** Each subject's version: the sequence number of the last write that moved it. */
 export const subjectHeadsTable = 'subject_heads'
 
