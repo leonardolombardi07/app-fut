@@ -34,12 +34,12 @@ function found(resource: ResourceName, row: Row<ResourceName>): Found {
 /** Every row of every resource whose key `keep` keeps. */
 function every(db: Db, keep: (resource: ResourceName, key: string) => boolean): Found[] {
   const rows: Found[] = []
-  function collect<Name extends ResourceName>(resource: Name): void {
-    for (const row of db.rows(resource)) {
+  for (const resource of resourceNames) {
+    const all: readonly Row<ResourceName>[] = db.rows(resource)
+    for (const row of all) {
       if (keep(resource, rowKey(resource, row))) rows.push(found(resource, row))
     }
   }
-  for (const resource of resourceNames) collect(resource)
   return rows
 }
 
@@ -100,7 +100,7 @@ function keys(db: Db, asked: readonly string[]): Answer {
   const deletions: Deletion[] = []
   for (const key of asked) {
     for (const resource of resourceNames) {
-      const row = db.get(resource, key) as Row<ResourceName> | undefined
+      const row: Row<ResourceName> | undefined = db.get(resource, key)
       if (row !== undefined) rows.push(found(resource, row))
     }
     for (const kind of deletionKinds) {

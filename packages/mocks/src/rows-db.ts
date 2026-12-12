@@ -13,7 +13,7 @@ export function rowsDb(found: readonly Found[], deletions: readonly Deletion[]):
   const tables = new Map<ResourceName, Map<string, Row<ResourceName>>>()
   for (const { resource, row } of found) {
     let table = tables.get(resource)
-    if (table === undefined) tables.set(resource, (table = new Map()))
+    if (table === undefined) tables.set(resource, (table = new Map<string, Row<ResourceName>>()))
     table.set(rowKey(resource, row), row)
   }
   const tombstones = new Map(deletions.map((row) => [`${row.kind}\u0000${row.id}`, row]))

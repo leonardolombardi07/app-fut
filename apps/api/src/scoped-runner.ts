@@ -180,17 +180,17 @@ async function checkHead(tx: Queryable): Promise<{ seq: number; epoch: string }>
  */
 async function guessScopes(tx: Queryable, input: unknown): Promise<string[]> {
   const keys = new Set<string>()
-  let address = false
+  const named = { address: false }
   function walk(value: unknown): void {
     if (typeof value === 'string') keys.add(value)
     else if (Array.isArray(value)) for (const inner of value) walk(inner)
     else if (typeof value === 'object' && value !== null) {
-      if ('slug' in value) address = true
+      if ('slug' in value) named.address = true
       for (const inner of Object.values(value)) walk(inner)
     }
   }
   walk(input)
-  const found = new Set<string>(address ? [addressScope] : [])
+  const found = new Set<string>(named.address ? [addressScope] : [])
   if (keys.size > 0) {
     const parts = resourceNames.map(
       (resource: ResourceName) =>
@@ -301,7 +301,7 @@ export async function scopedWrite(
           )
         }
         if (!exclusive) {
-          const scopes = held ?? []
+          const scopes = held
           const outside = planned.plan.scopes.filter((scope) => !scopes.includes(scope))
           if (outside.length > 0) throw new Again('scope', outside)
         }

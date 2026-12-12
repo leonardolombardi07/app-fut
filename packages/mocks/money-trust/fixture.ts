@@ -313,7 +313,10 @@ export function harness(
     const changed = new Map<string, string | undefined>()
     for (const [key, value] of after) if (before.get(key) !== value) changed.set(key, value)
     for (const key of before.keys()) if (!after.has(key)) changed.set(key, undefined)
-    const wrote = response.status === 204 ? afterPass(before, scoped.pass) : new Map()
+    const wrote =
+      response.status === 204
+        ? afterPass(before, scoped.pass)
+        : new Map<string, string | undefined>()
     for (const [key, value] of wrote) if (before.get(key) === value) wrote.delete(key)
     expect(
       [...wrote].sort(([a], [b]) => (a < b ? -1 : 1)),

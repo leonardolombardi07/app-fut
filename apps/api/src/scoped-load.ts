@@ -74,7 +74,7 @@ function take(loaded: Loaded, records: readonly Record_[]): Read {
     const body: unknown = JSON.parse(text(record, 'body'))
     const deletion = deletionOf(resource, key, record)
     let table = loaded.get(resource)
-    if (table === undefined) loaded.set(resource, (table = new Map()))
+    if (table === undefined) loaded.set(resource, (table = new Map<string, Entry>()))
     table.set(key, {
       row: gone ? undefined : body,
       canonical: gone ? null : canonical(body),

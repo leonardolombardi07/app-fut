@@ -235,7 +235,7 @@ export class ScopedCopy {
 
   private table(resource: ResourceName): Map<string, Held> {
     let table = this.rows.get(resource)
-    if (table === undefined) this.rows.set(resource, (table = new Map()))
+    if (table === undefined) this.rows.set(resource, (table = new Map<string, Held>()))
     return table
   }
 
@@ -259,7 +259,11 @@ export class ScopedCopy {
       case 'processed':
         if (answer.kind === 'processed') this.processed.set(question.commandId, answer.done)
         break
-      default:
+      case 'person':
+      case 'memberships':
+      case 'extent':
+      case 'probe':
+      case 'fact':
         this.answered.set(key, answer)
     }
     return this.answered.size + this.keysKnown.size + this.processed.size > before
@@ -341,7 +345,11 @@ export class ScopedCopy {
         return question.keys.every((key) => this.keysKnown.has(key))
       case 'processed':
         return this.processed.has(question.commandId)
-      default:
+      case 'person':
+      case 'memberships':
+      case 'extent':
+      case 'probe':
+      case 'fact':
         return this.answered.has(questionKey(question))
     }
   }
@@ -383,7 +391,7 @@ export class Pass {
 
   private own(resource: ResourceName): Map<string, Put> {
     let table = this.puts.get(resource)
-    if (table === undefined) this.puts.set(resource, (table = new Map()))
+    if (table === undefined) this.puts.set(resource, (table = new Map<string, Put>()))
     return table
   }
 
@@ -672,11 +680,11 @@ export function takeAnswers(
   answers: readonly Answer[],
 ): void {
   let any = false
-  questions.forEach((question, index) => {
+  for (const [index, question] of questions.entries()) {
     const answer = answers[index]
     if (answer === undefined) throw new NeedsLoop(`No answer to ${describe(question)}`)
     if (copy.take(question, answer)) any = true
-  })
+  }
   if (!any) {
     throw new NeedsLoop(`Asked again what was answered: ${questions.map(describe).join('; ')}`)
   }
