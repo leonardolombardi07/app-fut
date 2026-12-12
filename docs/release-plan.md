@@ -450,7 +450,9 @@ A rollback never touches the database.
   - `memberships` and the archive are no longer served;
   - `updateMember`, `updatePlayerDetails`, `setPlayerCode` and `addExistingPlayer` are gone;
   - handlers read member Players only, and the API reads `person_id` alone;
-  - an upgrade refuses the release if any Player lacks a group or a standing.
+  - an upgrade drops the groupless Player P2 left beside an account in no group (it shares its Person's id and nothing names it), and refuses the release if any other Player lacks a group or a standing.
+
+  **Not ready while the suite's `it.fails` "leaves an account with a Person only free to answer a call" stands:** the network still reads Player rows, so a dropped account (like every sign-up from P3b) could not answer a call. The rehearsal's finding 1 (`w25-release-rehearsal.md`) is why the drop exists.
 
   The branch's hand-over is `w25-person-p3b-C24.16.md`, and its PGlite proof ran in release order.
 - **Built from:** `claude/w25-person-p3b` (`642e8694` today), merged with `staging` again and the proof run again. If `staging` gained a migration, its backfill folder is renamed and re-parented after it.
@@ -460,7 +462,8 @@ A rollback never touches the database.
   ```sql
   SELECT count(*) FROM memberships WHERE NOT gone;
   SELECT count(*) FROM removed_memberships WHERE NOT gone;
-  SELECT count(*) FROM players WHERE NOT gone AND (body->>'groupId' IS NULL OR body->'standing' IS NULL);
+  -- A Player with a group but no standing: P2 should leave none.
+  SELECT count(*) FROM players WHERE NOT gone AND body->>'groupId' IS NOT NULL AND body->'standing' IS NULL;
   -- An account whose player_id another account holds as its Person: the backfill skips it.
   SELECT u.id FROM auth_user u
    WHERE u.person_id IS NULL AND u.player_id IS NOT NULL
@@ -471,8 +474,62 @@ A rollback never touches the database.
      AND NOT EXISTS (SELECT 1 FROM people p
                       WHERE p.key = COALESCE(u.person_id, u.player_id) AND NOT p.gone);
   ```
+  The Players without a group (`loose_players`): `droppable` the upgrade drops; `named` and `without_own_person` must be 0, or it refuses. `named` looks for the id anywhere in a group's row, so it also counts a call application or group invitation naming the Person, which the upgrade does not (it is never under: a positive is a row to look at, not yet a refusal). Its tables are `resourceNames` outside a group's (`outside` in `fold.ts`) and the archive, as of this release.
+  ```sql
+WITH loose AS (
+  SELECT p.key,
+         COALESCE(p.body->>'personId' = p.key, false)
+           AND EXISTS (SELECT 1 FROM people pe WHERE pe.key = p.key AND NOT pe.gone) AS own_person
+    FROM players p
+   WHERE NOT p.gone AND p.body->>'groupId' IS NULL
+), named AS (
+  SELECT l.key FROM loose l
+   WHERE EXISTS (SELECT 1 FROM players o WHERE NOT o.gone AND o.key <> l.key
+                   AND jsonb_path_exists(o.body::jsonb - 'personId', '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM groups r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM memberships r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attribute_changes r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM invites r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM sessions r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attendances r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM teams r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM next_matches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM team_drafts r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM tallies r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM ties r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM matches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM match_events r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM ledger r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM payment_claims r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM attachments r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media_files r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM media_notes r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM pools r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competitions r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM rulings r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competition_log r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM notices_seen r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM series r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM polls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM competition_polls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM vouches r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM open_calls r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM reviews r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM overrides r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM group_invitations r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+    OR EXISTS (SELECT 1 FROM removed_memberships r WHERE NOT r.gone AND jsonb_path_exists(r.body::jsonb, '$.** ? (@ == $id)', jsonb_build_object('id', l.key)))
+)
+SELECT count(*)::int AS loose_players,
+       count(*) FILTER (WHERE own_person AND key NOT IN (SELECT key FROM named))::int AS droppable,
+       count(*) FILTER (WHERE key IN (SELECT key FROM named))::int AS named,
+       count(*) FILTER (WHERE NOT own_person)::int AS without_own_person
+  FROM loose;
+  ```
 - **Verify after:**
   - `SELECT count(*) FROM auth_user WHERE player_id IS NOT NULL AND person_id IS NULL;` is 0;
+  - `SELECT count(*) FROM players WHERE NOT gone AND body->>'groupId' IS NULL;` is 0;
+  - someone whose groupless Player was dropped signs in and sees their profile;
   - the upgrade is listed;
   - the owner signs in and out, edits a member and removes and restores one;
   - Sentry shows no 404 on `/memberships`.

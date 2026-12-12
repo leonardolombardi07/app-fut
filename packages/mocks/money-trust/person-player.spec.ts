@@ -1,7 +1,7 @@
-import { LedgerEntry, Membership, Player } from '@repo/domain'
+import { Attendance, LedgerEntry, Membership, Player, storedPlayerProblem } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { createDb } from '../src/db'
-import { planFold } from '../src/fold'
+import { planFold, planSettle } from '../src/fold'
 import { createSeed } from '../src/seed'
 import { membershipsOf } from '../src/standing'
 import { appendsOnly, harness, ids, people, type Harness } from './fixture'
@@ -185,6 +185,132 @@ describe('the row upgrade', () => {
   it("folds the prototype's own seed", () => {
     const db = createDb({ seed: () => createSeed(new Date(Date.parse('2026-12-11T12:00:00Z'))) })
     expect(planFold(db).problems).toEqual([])
+    /* Nina, signed in and in no group, is the one P3b drops; nothing names her Player. */
+    expect(planSettle(db).problems).toEqual([])
+  })
+})
+
+describe('settling P3b: a Player without a group', () => {
+  /** Someone who signed in and joined no group, in today's shape, then folded (P2). */
+  function newcomer(world: Harness, id: string) {
+    world.db.put(
+      'players',
+      Player.parse({
+        id,
+        firstName: 'Nina',
+        ageBand: 'adult',
+        position: 'rightWinger',
+        account: { kind: 'claimed', identityVerified: false },
+      }),
+    )
+    planFold(world.db).apply()
+  }
+
+  it('drops the one P2 left beside an account in no group, keeping its Person and all it holds', () => {
+    const world = harness({ shared: true })
+    newcomer(world, 'p-nina')
+    expect(world.db.get('players', 'p-nina')).toMatchObject({ personId: 'p-nina' })
+    expect(world.db.get('players', 'p-nina')?.groupId).toBeUndefined()
+    const ledger = JSON.stringify(world.ledger())
+    const plan = planSettle(world.db)
+    /* The fixture's outsider is one too: signed in, in no group. */
+    expect(plan).toEqual({ drop: ['p-nina', people.outsider].sort(), problems: [] })
+    for (const id of plan.drop) world.db.remove('players', id)
+    expect(world.db.rows('players').flatMap((row) => storedPlayerProblem(row) ?? [])).toEqual([])
+    /* What the Player held, the Person holds: the names and how she plays. */
+    expect(world.db.get('people', 'p-nina')).toMatchObject({
+      firstName: 'Nina',
+      position: 'rightWinger',
+    })
+    expect(JSON.stringify(world.ledger())).toBe(ledger)
+    /* Settled, there is nothing left to do. */
+    expect(planSettle(world.db)).toEqual({ drop: [], problems: [] })
+  })
+
+  it('still drops it once she joined a group: her Player there names her Person, not it', () => {
+    const world = harness({ shared: true })
+    newcomer(world, 'p-nina')
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-nina-there',
+        groupId: group,
+        personId: 'p-nina',
+        firstName: 'Nina',
+        ageBand: 'adult',
+        account: { kind: 'claimed', identityVerified: false },
+        standing: {
+          kind: 'member',
+          role: 'member',
+          billing: 'unset',
+          joinedAt: '2026-12-11T12:00:00.000Z',
+        },
+      }),
+    )
+    expect(planSettle(world.db).drop).toContain('p-nina')
+  })
+
+  it.fails(
+    'leaves an account with a Person only free to answer a call, as every sign-up from P3b is',
+    () => {
+      /*
+       * Known bug of P3b, and what holds the drop back: the network reads Player
+       * rows (`callDecision`, `networkCards`), so whoever has a Person and no
+       * Player is refused. A sign-up from P3b writes a Person only (`createProfile`).
+       */
+      const world = harness()
+      for (const id of planSettle(world.db).drop) world.db.remove('players', id)
+      world.ok(
+        'openCall',
+        {
+          kind: 'session',
+          callId: 'call-1',
+          groupId: group,
+          sessionId: ids.ahead,
+          role: 'outfield',
+          spots: 1,
+          policy: { kind: 'open' },
+        },
+        'admin',
+      )
+      world.ok('applyToCall', { callId: 'call-1' }, 'outsider')
+    },
+  )
+
+  it('refuses when a row of a group names it', () => {
+    const world = harness({ shared: true })
+    newcomer(world, 'p-nina')
+    world.db.put(
+      'attendances',
+      Attendance.parse({
+        id: 'a-nina',
+        sessionId: ids.ahead,
+        playerId: 'p-nina',
+        answer: 'in',
+        answeredAt: '2026-12-11T12:00:00.000Z',
+        present: true,
+      }),
+    )
+    const plan = planSettle(world.db)
+    /* Any problem stops the upgrade whole, writing nothing (`20261212_person_player_settled`). */
+    expect(plan.drop).toEqual([people.outsider])
+    expect(plan.problems).toEqual(['player p-nina has no group and is named by attendances'])
+  })
+
+  it('refuses one with no Person: whose record it is, nobody can say', () => {
+    const world = harness({ shared: true })
+    world.db.put(
+      'players',
+      Player.parse({
+        id: 'p-loose',
+        firstName: 'Solto',
+        ageBand: 'adult',
+        account: { kind: 'guest' },
+      }),
+    )
+    const plan = planSettle(world.db)
+    expect(plan.drop).toEqual([people.outsider])
+    expect(plan.problems).toEqual(['player p-loose has no group and no Person'])
   })
 })
 
