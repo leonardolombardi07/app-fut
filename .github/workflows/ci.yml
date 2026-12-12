@@ -18,6 +18,13 @@ concurrency:
 permissions:
   contents: read
 
+# Every step's script runs with -e and pipefail: a command that fails inside a pipe (into tee,
+# head, wc) fails its step instead of passing on the last command's status. A pipe allowed to
+# fail says so with `|| true`.
+defaults:
+  run:
+    shell: bash --noprofile --norc -eo pipefail {0}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -98,7 +105,9 @@ jobs:
         run: |
           for file in ${{ steps.new.outputs.files }}; do
             # A file that runs outside a transaction is linted as one.
-            if head -n 1 "$file" | grep -q '^-- migrate:no-transaction'; then
+            # Read, not piped into grep -q: an early exit there would fail the pipe.
+            first=$(head -n 1 "$file")
+            if [[ "$first" == '-- migrate:no-transaction'* ]]; then
               npx --yes squawk-cli@2.75.0 --config .squawk.toml --no-assume-in-transaction "$file"
             else
               npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
@@ -198,7 +207,7 @@ jobs:
             echo '<details><summary>Schema diff (production -> with this pull request)</summary>'
             echo
             echo '```diff'
-            npx --yes neonctl@9.15.0 branches schema-diff production "$REHEARSAL" --project-id "$NEON_PROJECT_ID" 2> /dev/null | head -c 60000
+            npx --yes neonctl@9.15.0 branches schema-diff production "$REHEARSAL" --project-id "$NEON_PROJECT_ID" 2> /dev/null | head -c 60000 || true
             echo '```'
             echo
             echo '</details>'

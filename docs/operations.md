@@ -410,8 +410,9 @@ A production release is `.github/workflows/release.yml`, started by hand: "Run w
 `main` in GitHub's Actions tab (the owner, 2026-12-11; a run from another branch does nothing).
 A push to `main` releases nothing by itself, so unattended sessions, some in the cloud, cannot
 release by mistake; branch protection would be the other guard, and it is not on GitHub's free
-plan for a private repository. The release that first carries this trigger is still started by
-its push. Releases run one at a time,
+plan for a private repository. That holds for the very push that brings this trigger to `main`
+too: GitHub reads the workflow file of the commit pushed, so from that push on (release 16,
+`59f29c84`, in `docs/release-plan.md`) every release is "Run workflow". Releases run one at a time,
 never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
 first and the web app after it. Before anything is installed, every secret and variable it uses
 must be set (the list is in "Switch-over and what is set up where"): one that is not fails the
@@ -428,11 +429,22 @@ release at once, naming it.
    Then the pull request's migration checks again, against the commit production runs, since
    nothing on GitHub's free plan stops a push that skipped a pull request: a migration file
    production already has must not have changed (`scripts/new-migrations.mjs`), Squawk on the
-   new ones, and the rehearsal of the new ones on a one-day copy of `production`
-   (`rehearsal/main-<run>`, deleted at the end), summarised on the run's page. Any of them
-   failing stops the release before anything is migrated.
+   new ones, and, for a release with a new migration or a changed `upgrades.ts`, the release
+   itself rehearsed on a one-day copy of `production` (`rehearsal/main-<run>`, deleted at the
+   end), summarised on the run's page: the migrations, then this commit's API started on the
+   copy with throwaway secrets (`scripts/rehearse-hop.mjs`), its row upgrades and its health
+   (`current`, this commit, nothing pending), with what may never change read before and after
+   (`scripts/invariants.mjs`: the ledger's rows, amounts and total in centavos, the members of
+   every group, no row naming a Player that does not exist, no invalid index, no table
+   shrinking). Migrations alone would pass a release whose upgrades then refuse the store. Any
+   of them failing stops the release before anything is migrated.
 2. If the release carries a migration or changes `upgrades.ts`: a Neon branch
    `pre-release/<commit>` of `production`, kept 7 days. It is the state before the release.
+   There is one at a time (`scripts/pre-release.mjs`; Neon's free plan holds 10 branches): the
+   release deletes the earlier ones once its own exists. A rerun of the same commit keeps the
+   branch its first attempt made, which is still the state before that attempt migrated. Then
+   the run notes which deployment answers each public address (`scripts/serving.mjs`), so a
+   rollback promotes exactly that one again.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
    fails leaves nothing and stops the release here, with both running apps untouched and
    `current`.
@@ -460,13 +472,143 @@ release at once, naming it.
    here rolls the API back (step 10).
 9. Promote the web app; then both public addresses must report this release within a minute,
    and the web app's address must pass the same page check.
-10. On a failure after a promotion: the web app is rolled back first, then the API, each to the
-    deployment before. The database stays migrated (rule 1 makes that safe).
+10. On a failure after a promotion: the web app is rolled back first, then the API, each by
+    promoting the deployment noted before step 3; if none was noted, the step fails naming the
+    command to type, since `vercel rollback` without a deployment only reports. The database
+    stays migrated (rule 1 makes that safe). Never in two hops (below).
 
 **The version-skew rule** (`docs/backend.md`, "The backend as its own app"): between steps 7
 and 9, for any page loaded before step 9, and after a web rollback, the API of release N serves
 the web app of release N-1. So the API only adds, and a web app is never promoted before its
 API and is rolled back first.
+
+`node scripts/release-dry.mjs [--two-hops --via <commit>]`, from the repository root, prints
+every step of the workflow in order with whether it runs in that mode, the secrets it would be
+given (named, never read) and its commands; it fails if the file does not parse or a step uses
+a secret the first step does not check.
+
+### Two hops in one release
+
+For a release production cannot take in one step: one whose migrations drop what the row
+upgrades of an earlier commit still have to read (from `73e808bf`, the memberships P3d and P3e
+drop before the upgrades through P3c have run; `docs/release-plan.md`). "Run workflow" on `main`
+with **mode** set to two hops and **via** to the full commit to go through first (the last one
+whose row upgrades bring the store forward). Production's build keeps answering, with errors,
+until the new API is promoted; the owner accepted that on 2026-12-12 (errors for minutes or
+hours, never lost or wrong data). What keeps the data right is the closed store
+(`apps/api/scripts/release-window.mjs`), which the run handles itself:
+
+- `close`, before the first migration: a trigger on `auth_user` first, so no account changes
+  its player (a claim or a sign-up after hop 1's backfill would otherwise lose it at hop 2's
+  drop), then the store's shape raised, so production's build answers 503 `outdated` to every
+  store write. It refuses a store that is not production's expected state, and is idempotent.
+- `reopen`, only on a failure before hop 1 migrated: the shape it found and no trigger. It
+  refuses once a newer migration is recorded.
+- `finish`, after both promotions and the page check: the trigger goes. It refuses while
+  `auth_user.player_id` still exists.
+- `status` reads only.
+
+1. The run refuses via without two hops, two hops without via, a via that is not a full commit
+   of this history between production's commit and this one, and a commit without
+   `release-window.mjs`.
+2. The shape rule is checked per hop: production to via with "writes at most what production
+   reads" waived, every other rule kept; via to this commit in full. The rehearsal on the
+   copy runs the same sequence (close, both hops with their upgrades and health, finish) and
+   compares what may never change across it.
+3. The state before is kept (`pre-release/<commit>`), then `close`. Hop 1: via's migrations on
+   `production`, via's API deployed and never promoted, its row upgrades through it, its
+   health `current` (only the migrations this commit adds after via may be unknown to it).
+   Hop 2: this commit as in an ordinary release, from step 3 above, then `finish`.
+4. It never rolls back by itself: once `production` is migrated, the builds before fail on its
+   store. On a failure before hop 1 migrated, it runs `reopen`; after, the store stays closed
+   and it prints what it had done and the two ways on: forward (fix on `main` and run the two
+   hops again; `close` and the migrations are idempotent and the rerun keeps
+   `pre-release/<commit>`), or back (restore `production` from `pre-release/<commit>`, which
+   is open, then promote the deployments the run began with). Never put the builds before
+   back on a database migrated past them.
+5. On success: look at the app.
+
+### A copy of production to try
+
+The candidate on a copy of production's data, tried by hand before it is released:
+`.github/workflows/copy.yml`, run by GitHub with its own secrets, so no secret passes through
+anyone's hands but the owner's. Its own route, never `preview.yml`'s: that one cuts from Neon
+`preview`, lets the sample seed write and uses the preview admin token, which reads the whole
+store (C26.3 audit).
+
+- **Start**: the label `copy-of-production` on a pull request of this repository whose branch is
+  the candidate (a draft is enough, and gets no ordinary preview). A pull request event runs the
+  pull request's own workflow file, so this works from a branch before the file is on `main`; a
+  "Run workflow" button exists only for a file on the default branch. A fork's pull request gets
+  no secret and is refused. One copy at a time for the whole repository: a new one replaces it.
+- **Secrets it reaches**: a pull request of this repository reaches every repository secret,
+  as `ci.yml` and `preview.yml` already do, and its own workflow file decides which step gets
+  which; the label is the guard. `NEON_API_KEY` (every branch of the project, production
+  included) is held only by the steps that make or delete the copy, which run before anything
+  of the repository is installed or run, from an empty folder. The repository's code then runs
+  with the copy's addresses only. Production's database address and admin token are never
+  given to it.
+- **`.github/copy-env.json`**, required in the pull request: `{"via": "<full commit, or empty
+  for one hop>", "about": "<why>"}`. Nothing else is a setting: what a copy may send or touch is
+  fixed in the workflow, below.
+- **What the copy's API runs with**, nothing more: the copy's own database; its own
+  `ADMIN_TOKEN` and `AUTH_SECRET` (every copied session is dead there); `SIGN_UP=invite`, as in
+  production; `AUTH_URL`, its own address; `EMAIL_TO_ONLY`, the owner's own addresses (off
+  production the API mails only those, and nobody while it is unset; the build must carry that
+  code, `claude/w26-copy-safe`, or the run refuses it); and the API project's Preview variables.
+  Never `SIGNALS*` (it would publish on the channel names real phones listen to), `FILES_S3_*`
+  (it would reach production's bucket; files answer 404 on the copy, accepted) or
+  `SEED_ALLOWED`: the run reads back the NAMES of both projects' Preview variables (never the
+  values) and refuses if one is there.
+- **What it does**, in order: refuses if two more deployments would leave fewer than 10 of the
+  last 24 hours' 100 (`scripts/copy-deployments.mjs budget`); refuses a forbidden name; deletes
+  an earlier copy and cuts `copy-<commit>` from `production`, expiring in 3 days (refused if the
+  project would pass Neon's 10 branches); builds the API and refuses one without
+  `EMAIL_TO_ONLY`; runs the release's hops on the copy (via if set, then the candidate), each
+  with its row upgrades and health, and the invariants before and after (counts and hashes only:
+  the ledger, each group's balances with the payers unnamed, which catches the money of a player
+  shared across groups moving, the members, no row naming a missing Player); deploys the API as a
+  preview on it and checks that its own admin token opens it and the preview one does not
+  (Vercel does not document that a deployment's value wins over a project's); deploys the web
+  app at `<PREVIEW_ALIAS_PREFIX>copy.vercel.app`, never promoted; asks every address of the copy
+  as a stranger and refuses unless Vercel's sign-in wall answers (public championship pages show
+  real names); checks both answer; removes the earlier copy's deployments. The address is on the
+  run's page, never in the pull request's text.
+- **Teardown**: remove the label, or close the pull request: the Neon branches `copy-*`, the
+  deployments tagged `copyOf=copy` and the address go. By hand: `neonctl branches delete
+  copy-<commit>`, and `node apps/api/scripts/copy-deployments.mjs remove --tag copy` with the
+  Vercel token, or each deployment's page in Vercel. A copy that fails a check after it is
+  deployed (its protection, its own tokens, its answers) takes its deployments down itself.
+  Removing the label while a copy is still being made can leave that copy's later
+  deployments: remove the label again once that run ends.
+- **Read without running it**: `node scripts/release-dry.mjs --workflow copy --job copy` (and
+  `--job teardown`).
+
+**The owner's checklist, once, by his own hand** (no session holds these values):
+
+1. In GitHub, repository secrets (Settings, Secrets and variables, Actions), three new ones:
+   - `COPY_ADMIN_TOKEN`: a new random value, never production's or `PREVIEW_ADMIN_TOKEN`;
+   - `COPY_AUTH_SECRET`: a new random value;
+   - `COPY_EMAIL_TO_ONLY`: his own addresses, comma-separated (one more of his own, for instance
+     with `+copy`, to see the app as someone else, step 4).
+
+   Nothing new in Vercel. A custom environment would be the tidier home, but custom
+   environments are on the Pro and Enterprise plans only; so the values live in GitHub and reach
+   the one deployment through `vercel deploy --env`, kept in that deployment's settings
+   (readable by the Vercel team, which is him).
+2. In Vercel, the API and web projects' Preview variables hold no `SIGNALS*`, `FILES_S3_*` or
+   `SEED_ALLOWED` (the run refuses otherwise, naming them), and both projects keep Deployment
+   Protection on for previews.
+3. The label on the candidate's pull request. When it is done, the run's page gives the address:
+   sign in to Vercel, open it, and sign in to the app with an address of `COPY_EMAIL_TO_ONLY`
+   (the link comes by mail; nobody else can be mailed).
+4. To see the app as another person, without mailing them: sign in once with his second address,
+   then, from `apps/api`, `APP_URL=<the copy's API address> ADMIN_TOKEN=<COPY_ADMIN_TOKEN>
+   VERCEL_AUTOMATION_BYPASS_SECRET=<the API project's protection bypass, from Vercel> node
+   scripts/backend.mjs link <playerId> --rebind` prints a claim link (on his own machine, typed by
+   him); open it signed in as the
+   second address, and that player is his on the copy only (a minor's profile is refused).
+5. Done: remove the label.
 
 By hand, from `apps/api` (the same steps, when the job cannot run): set
 `DATABASE_URL_UNPOOLED` and run `node scripts/migrate.mjs status`, then `node scripts/migrate.mjs`;
@@ -498,17 +640,57 @@ production; to read it, run the migrator against a branch you may read. `pnpm db
 fails a pull request whose `rowShape.writes` is above the `reads` of the branch it merges
 into: ship the release that reads a new field first.
 
+### The release window (W26)
+
+W26's release migrates in two hops (dedc8211, then the candidate). Production's build keeps the
+public address until the candidate is promoted, and people keep tapping meanwhile. Errors are
+accepted during that time; wrong or lost data is not. `apps/api/scripts/release-window.mjs`
+keeps the old build from writing what the hops would strand.
+
+**`close`**, before hop 1's first migration, does two things:
+
+- **A trigger on `auth_user` refuses any change to an account's player.** The old build links
+  an account outside the store (a claim, a rebind, a sign-up) in `player_id`. Hop 1's backfill
+  copies that column once and hop 2 drops it, so a link made in between would answer 200 and
+  be lost.
+- **The store's shape goes up to 11.** The old build, which reads up to 4, then answers 503
+  `outdated` to every store write before writing anything.
+
+It changes nothing and refuses while someone without an account is tied to more than one live
+group (a membership, a removed membership or a day as a visitor). Hop 1's fold refuses that
+person only after hop 1 has migrated, which would leave the store closed with a restore as the
+only way back. The count runs under the same lock as the closing, so nothing lands in between.
+Clear it first: the organizer removes the extra tie, or the person makes an account.
+
+**`reopen`** is the way back, and only before hop 1's first migration. It refuses once a later
+migration is recorded. After that there is only forward: run the failed hop again. If that
+cannot work, restore the `pre-release/` Neon branch; the "Restoring" section below says how.
+
+**`finish`** removes the trigger, once hop 2 has dropped `player_id`.
+
+Every command is idempotent and prints counts only, with `status` to read where things stand.
+The connection is as in `migrate.mjs`. What the people using the app see while the window is
+closed:
+
+- Pages load.
+- Every change fails with "try again".
+- Sign-in works, but taking a profile or signing up fails.
+
+Rehearsed on PGlite, with production's build writing throughout. The notes are in
+`w26-window-closure.md`, in the orchestrator's notes folder.
+
 ## Rolling back
 
 | What | Do | Safe because |
 | --- | --- | --- |
-| The web app misbehaves | Its project: Instant Rollback (dashboard, or `vercel rollback`) | The version-skew rule: the API serves the web app before |
+| The web app misbehaves | Its project: promote the deployment before (dashboard, `vercel promote <deployment>`, or `vercel rollback <deployment>`; always name the deployment) | The version-skew rule: the API serves the web app before |
 | The API misbehaves | Roll the web app back first, then the API's project | Migrations only add, so the API before runs on the newer tables and says `ahead` |
 | The migration failed | Nothing: it left nothing. Fix it in a new commit | One transaction per file |
 | The migration applied and was wrong | A new migration forward | - |
 | After a rollback, writes answer 503 `outdated` | The release rolled back from had started writing a row shape the one before does not read. Roll forward (promote the newer deployment again), or fix forward | The guard refuses instead of stripping fields |
-| The typed store misbehaves (release N) | `backend.mjs move --back`: served from `store_rows` again at once; a rollback of the build works too | N keeps `store_rows` current on both engines ("Moving to the typed store") |
+| The typed store misbehaves (release N) | `backend.mjs move --back`: served from `store_rows` again at once; a rollback of the build works too. Nothing more for signals: on `rows` a write publishes nothing, so `/api/v1/signals` answers `vendor: none` there (`connectionFor`), and pages poll at today's pace from their next token | N keeps `store_rows` current on both engines ("Moving to the typed store") |
 | A row upgrade was wrong | A new upgrade forward; if rows were damaged, restore | Upgrades are commands in all but name: logged, in the feed |
+| A two-hop release failed | Gated, keep the window closed. Forward: fix and run it again. Back: restore from `pre-release/<commit>`, promote the deployments the run began with, then open | The builds before cannot read a store migrated past them ("Two hops in one release") |
 
 A rollback never touches the database. Vercel stops auto-assigning the production address
 after an Instant Rollback until a deployment is promoted again; the release job promotes
@@ -902,7 +1084,11 @@ already polls fast.
   branch-scoped Preview variable set by the workflow would keep it secret, at the price of one
   more Vercel API call per push.
 - Never run: the release's rollback steps, Squawk and the migration rehearsal (in a pull request
-  or in the release), the page check after a deploy, the export to a bucket, the scheduled
+  or in the release), the release's rehearsal with upgrades and invariants on a Neon copy, the
+  two hops (the gate, via's deployment, the way back), the one-at-a-time `pre-release`
+  branch and the lookup of the deployment serving an address (both proven only on local
+  stand-ins), the copy of production (`copy.yml`: its Neon branch, the deployments' budget,
+  tagging and removal, the `--env` settings that turn mail, files and signals off), the page check after a deploy, the export to a bucket, the scheduled
   uptime check, the prototype check on Vercel's build output (run only on a local build) (`docs/backend.md`, "Status", "Never run"). Watch the first pull request with a migration, and the first release
   after these checks were added.
 - The client rate limit trusts the client id a browser sends; the global and per-instance caps are
