@@ -205,10 +205,10 @@ export function appliedBase(applied: ReadonlyMap<string, boolean>): Base {
 
 /**
  * The forms an applied id may be stored under: the id, and for a caller's key
- * (`processedKey`, joined by U+001F) the form `pgArray` stored until
- * 2026-12-13, with `u001f` in its place. Until migration
- * `processed_ids_unmangled` has made every stored id whole, a lookup asks
- * both, so a command applied before then is still found.
+ * (`processedKey`, joined by U+001F) the form `pgArray` stored before it was
+ * fixed, with `u001f` in its place: stores written by a build before
+ * 2026-12-12 that had per-caller ids (previews and local ones; production
+ * never ran one, so no migration makes them whole). A lookup asks both.
  */
 export function storedForms(commandId: string): string[] {
   return commandId.includes('\u001f') ? [commandId, commandId.replaceAll('\u001f', 'u001f')] : [commandId]
@@ -1189,7 +1189,7 @@ export function effectOf(plan: Plan, overlay: Overlay, ids: number): Effect {
  * A Postgres array literal: each element quoted, with only `"` and `\` escaped,
  * as Postgres reads one. Not `JSON.stringify`, whose `\u001f` for a control
  * character reads back as `u001f`: that stored every caller's applied id
- * (`processedKey`) mangled until 2026-12-13 (migration `processed_ids_unmangled`).
+ * (`processedKey`) mangled before 2026-12-12 (`storedForms` still finds those).
  */
 export function pgArray(values: readonly string[]): string {
   return `{${values.map((value) => `"${value.replace(/["\\]/g, (mark) => `\\${mark}`)}"`).join(',')}}`
