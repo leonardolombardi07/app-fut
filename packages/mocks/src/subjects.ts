@@ -38,6 +38,8 @@ import {
   type SubjectsAnswer,
   type SubjectsRequest,
   type Wrote,
+  GroupTimeZone,
+  defaultTimeZone,
 } from '@repo/domain'
 import { type Db } from './db'
 import { hiddenOf, isHidden, visibleRows, type Hidden } from './deletions'
@@ -77,13 +79,13 @@ export type SubjectReader = {
 }
 
 /**
- * The reader from their Players (those linked to them, and a row of the old
- * shape whose id is theirs) and the memberships of the old shape naming them.
+ * The reader from their Players (those linked to them, and one whose id is
+ * theirs): each one's standing in its group. From P3b no membership row is
+ * read (docs/design/person-player.md, section 6.3).
  */
 export function subjectReader(
   person: string,
   players: readonly Row<'players'>[],
-  memberships: readonly Row<'memberships'>[],
   /** For the read rules: the standing members of the reader's groups, and their Players' links to a Person. */
   groups: {
     members: readonly MemberFact[]
@@ -102,11 +104,6 @@ export function subjectReader(
       player.groupId,
       player.standing.kind === 'member' ? player.standing.role : player.standing.kind,
     )
-  }
-  for (const membership of memberships) {
-    if (selves.has(membership.playerId) && !standing.has(membership.groupId)) {
-      standing.set(membership.groupId, membership.role)
-    }
   }
   const rules = readerFrom({
     actor: person,
@@ -881,10 +878,11 @@ export async function answerHistoryPage(
   const [open] = await openAll(source, reader, [subject])
   if (open === undefined) return { status: 404 }
   const { context, opening } = open
+  const zoned = await inGroupZone(source, asked.id, filter)
   const rows: unknown[] = []
   let from = cursor
   for (;;) {
-    const read = await source.history(resource, asked.id, from, historyScan, filter)
+    const read = await source.history(resource, asked.id, from, historyScan, zoned)
     const reversed = await reversedFor(source, resource === 'ledger' ? [read] : [])
     rows.push(...cutRows(reader, opening, 'history', context, resource, read, reversed))
     const last = read.at(-1)
@@ -898,6 +896,23 @@ export async function answerHistoryPage(
       ? JSON.stringify({ at: historyAt(resource, last), key: rowKey(resource, last as never) })
       : null
   return { status: 200, body: { rows: page, next } }
+}
+
+/** A day range with no zone is read on the group's clock (C25.14; absent, `defaultTimeZone`), as `groupMoney` is. */
+async function inGroupZone(
+  source: SubjectSource,
+  groupId: string,
+  filter: HistoryFilter,
+): Promise<HistoryFilter> {
+  if (filter.zone !== undefined || (filter.from === undefined && filter.to === undefined)) {
+    return filter
+  }
+  const [row] = (await source.byKeys(new Map([['groups', [groupId]]]))).get('groups') ?? []
+  const kept =
+    typeof row === 'object' && row !== null && 'timeZone' in row
+      ? GroupTimeZone.safeParse(row.timeZone)
+      : undefined
+  return { ...filter, zone: kept?.success === true ? kept.data : defaultTimeZone }
 }
 
 /* ---------------------------- The mock's change log ------------------------- */
@@ -1257,14 +1272,13 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
   }
 }
 
-/** The mock's reader: the actor's Players and the memberships of the old shape. */
+/** The mock's reader: the actor's Players. */
 export function mockSubjectReader(db: Db, person: string, at: Instant): SubjectReader {
   const players = db.rows('players').filter((row) => row.id === person || row.personId === person)
   const selves = new Set<string>([person, ...players.map((row) => row.id)])
   return subjectReader(
     person,
     players,
-    db.rows('memberships').filter((row) => selves.has(row.playerId)),
     {
       members: visibleMembershipsOf(db),
       links: db.rows('players'),

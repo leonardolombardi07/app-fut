@@ -6,7 +6,9 @@ type Answer = QueryResult<'myGroups'>['groups'][number]
 
 /** A group as the shell shows it: its face and the reader's role, balance and open days. */
 export type MyGroup = {
-  group: Pick<Answer, 'name' | 'shortName' | 'icon' | 'avatar' | 'colour'> & { id: GroupId }
+  group: Pick<Answer, 'name' | 'shortName' | 'icon' | 'avatar' | 'colour' | 'timeZone'> & {
+    id: GroupId
+  }
   role: Answer['role']
   /** Positive: what the reader owes there. */
   myBalance: Answer['myBalance']

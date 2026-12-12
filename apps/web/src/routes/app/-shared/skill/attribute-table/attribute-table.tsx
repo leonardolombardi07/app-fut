@@ -2,9 +2,9 @@ import {
   billingOf,
   fullName,
   displayName,
-  setDetail,
+  editDetail,
   setOverall,
-  setGroup,
+  editGroup,
   skillScore,
   type AttributeRef,
   type Attributes,
@@ -26,12 +26,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
 import { useSplitView } from '@/components/ui/side-panel'
-import {
-  removeMember,
-  saveAttributes,
-  setPlaystyles,
-  useViewer,
-} from '@/lib/data'
+import { removeMember, saveAttributes, setPlaystyles, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { sameValue } from '@/lib/data/same-value'
 import { normalize } from '@/lib/search'
@@ -161,7 +156,7 @@ export function AttributeTable({
    */
   affinity?: { first?: readonly Player['id'][] } | undefined
   /**
-   * For whoever the viewer may review (`useReviewRefusal`), about what the
+   * For whoever the viewer may review (`useOverallReview`, `useLinkedReview`), about what the
    * table is of: a pelada, a championship, or nothing for the group's own table.
    */
   review?:
@@ -399,12 +394,13 @@ export function AttributeTable({
       if (!row.membership) return
       const from = row.attributes
       const score = skillScore(value)
+      /* No "Geral acompanha" here: the stored overall stays unless its own column moves. */
       const attributes =
         info.kind === 'general'
-          ? setOverall(from, row.player.position, score)
+          ? setOverall(from, score)
           : info.kind === 'group'
-            ? setGroup(from, info.group, score)
-            : setDetail(from, info.group, info.name, score)
+            ? editGroup(from, info.group, score, 'keep', row.player.position)
+            : editDetail(from, info.group, info.name, score, 'keep', row.player.position)
       setFrozen((current) => current ?? shown.map((each) => each.id))
       edit(row.membership, attributes)
     },

@@ -1,6 +1,5 @@
-import { type ResourceName } from '@repo/domain'
 import { use, useEffect, useState, type FulfilledReactPromise } from 'react'
-import { collections, preloadAll } from './collections'
+import { collections, preloadAll, type CollectionName } from './collections'
 
 export type DataState = 'loading' | 'ready' | 'failed'
 
@@ -26,7 +25,7 @@ export function useDataState(): DataState {
 
 /** A resource could not be loaded: what an error boundary shows as a way to try again. */
 export class DataLoadFailed extends Error {
-  constructor(readonly resource: ResourceName) {
+  constructor(readonly resource: CollectionName) {
     super(`Could not load ${resource}`)
     this.name = 'DataLoadFailed'
   }
@@ -45,9 +44,9 @@ const arrived: FulfilledReactPromise<void> = Object.assign(Promise.resolve(), {
  * there would hide the failure behind a skeleton for good. Trying again
  * reloads the page (`DataBoundary`, `RouteError`).
  */
-const waits = new Map<ResourceName, Promise<void> | FulfilledReactPromise<void>>()
+const waits = new Map<CollectionName, Promise<void> | FulfilledReactPromise<void>>()
 
-function arrival(name: ResourceName): Promise<void> | FulfilledReactPromise<void> {
+function arrival(name: CollectionName): Promise<void> | FulfilledReactPromise<void> {
   const known = waits.get(name)
   if (known) return known
   const collection = collections()[name]
@@ -74,7 +73,7 @@ function arrival(name: ResourceName): Promise<void> | FulfilledReactPromise<void
  * of the data layer calls it with what it reads. Throws `DataLoadFailed` when
  * one cannot be loaded.
  */
-export function useReady(...names: readonly ResourceName[]): void {
+export function useReady(...names: readonly CollectionName[]): void {
   /*
    * `use` for every name, ready or not: React matches the waits of a render it
    * resumes by their order, so skipping one would hand the next its result.

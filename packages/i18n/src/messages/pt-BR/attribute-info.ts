@@ -15,7 +15,7 @@ export const attributeInfo = {
   'attribute.info.ranking.candidate': 'Quem você está adicionando',
   'attribute.info.kicker.overall': 'Atributos',
   'attribute.info.overall.about':
-    'É a média dos grupos de atributos com nota, cada um com o peso que tem na linha da posição do jogador. Um goleiro conta só o grupo de goleiro. Sem posição, todos os grupos de linha valem o mesmo.',
+    'Um número só, o mesmo em qualquer posição, que quem avalia define. Enquanto ninguém o define, vale a média dos grupos com nota, cada um com o peso que tem na linha da posição do jogador: um goleiro conta só o grupo de goleiro e, sem posição, todos os grupos de linha valem o mesmo.',
   'attribute.info.kicker.group': 'Grupo de atributos',
   'attribute.info.kicker.detail': 'Atributo de {group}',
   'attribute.info.resize': 'Largura do painel do atributo',
@@ -64,7 +64,7 @@ export const attributeInfo = {
     'Reúne impulsão, fôlego, força e agressividade. Mostra quem aguenta o jogo inteiro e ganha as divididas.',
   'attribute.summary.goalkeeping': 'Tudo o que um goleiro precisa para fechar o gol.',
   'attribute.about.goalkeeping':
-    'Reúne elasticidade, manejo, reposição, reflexos e colocação. É o único grupo que conta no geral de um goleiro.',
+    'Reúne elasticidade, manejo, reposição, reflexos e colocação. É o único grupo que conta na média de um goleiro.',
 
   'attribute.summary.acceleration': 'Rapidez para atingir a velocidade máxima.',
   'attribute.about.acceleration':

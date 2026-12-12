@@ -17,6 +17,7 @@ The branch `claude/w25-rehearsal` is staging e6678ee5 with three branches merged
 | Release | Result |
 | --- | --- |
 | prod through r17 | Ran in order. Every migration passed on a copy first, then on the folder. Every row upgrade applied. `health` said `current` and writable. The API of the release before still served the new data (`ahead` or `current`, writable). |
+| r17z (C25.14 zone write half) | Refused by `db:check` over r17 as first built (writes 11 over reads 10; rolled back, that r17 was not writable). With the learn half `182bbea8` inside r17 (`9c2c5808`, 11 / 10), r17 and r17z (`89872cf9`) ran clean from B: 4 of 4 groups got `America/Sao_Paulo`, health current, rollback writable (finding 12). |
 | r18 (P3b) | **Stops.** `person_id_backfill` migrates. Then `20261212_person_player_settled` refuses and writes nothing, with "player player-nina has no group". The release cannot finish (finding 1). |
 
 ## How to run it
@@ -136,8 +137,8 @@ the typed engine (`-Engine`, finding 9).
 1. **Release 18 cannot finish where someone has an account and no group.**
    - The seed has such a person on purpose: Nina, a "newcomer", "what the app is to someone on
      their first day".
-   - Production very likely has them too: anyone who signed in and has not joined or created a
-     group.
+   - Production has none today (2026-12-12: 2 accounts, both with a live membership). The owner
+     confirmed the drop anyway.
    - P2 (r09) makes her Person but leaves her old groupless Player row. `storedPlayerProblem` then
      refuses it in `20261212_person_player_settled`, which writes nothing.
    - Before the release, the plan's own read-only query shows it: `loose_players` 1 in
@@ -151,9 +152,11 @@ the typed engine (`-Engine`, finding 9).
 2. **Release 16 carries a migration the plan does not list:**
    `20261211230000_subject_heads_by_version`. It applied cleanly. Add it to release 16's list and
    to its checks.
-3. **Release 12: "every session with a duration" does not hold.** 0 of 24 sessions on this data
-   have one. The upgrade only rewrites sessions with the old start and end times. Either the
-   plan's line is wrong or the upgrade misses sessions. Settle which before release 12.
+3. **Release 12: "every session with a duration" does not hold, and should not.** 0 of 24 sessions
+   on this data have one. The upgrade only rewrites sessions with the old times; a session with a
+   start alone keeps no duration, which readers accept. Production's 7 sessions are all of that
+   kind, so the upgrade changes none there; 23 of the fixture's 24 are too, so the case is
+   covered. The plan's line now reads "no `old_times`".
 4. **Release 17: "with attributes = with overall" is off by three here.** The three are players
    whose attributes are an empty `{}`, which get no overall:
    - player-leo in two groups;
@@ -169,18 +172,147 @@ the typed engine (`-Engine`, finding 9).
 7. **Release 1's "same count" means the `dropIn` rows move to unset,** not that the count stays.
    Reword it.
 8. **B before 17: the shape reaches 10, not 9.** The plan says 9 for 17 alone.
-9. **The store engine is unknown** (the plan's question 3). A store seeded or imported locally
-   starts on `rows`, where every typed-table query reads empty. The rehearsal moved it to typed.
-   Answer question 3 before reading any plan query against production.
+9. **The store engine: production is `typed`** (answered 2026-12-12). A store seeded or imported
+   locally starts on `rows`, where every typed-table query reads empty; the rehearsal moved it to
+   typed, as production is.
 10. **Release 11's built commit must exist on `main`** before release 12. Release 12's `db:check`
     compares with it (`SHAPE_BASE`). Compared with 45d29759 instead, it fails.
 11. **Rollbacks held everywhere.** Each release's previous API ran healthy and writable on the
     data the release left.
+12. **The C25.14 learn half needs a release before its write half.** None of r16, B or r17 as first
+    built read shape 11, so the write half refused itself. Fixed in the rehearsal by building r17
+    with `182bbea8` (11 / 10). P3b must now be merged on top of r17z.
 
 ## How this differs from production
+
+Production's read-only counts (2026-12-12, on the owner's word) beside the fixture: engine typed,
+stored shape 1, 13 migrations, no row upgrade, no `people` table; 2 accounts (none without a
+group); 3 groups (none with a time zone); 85 players (none with `groupId`); 87 memberships, 0
+removed; 0 open polls; 7 sessions, none with old times or a duration.
+
 
 - PGlite instead of Neon, so no Squawk and no Neon branch.
 - `build:development` builds, run with Node, instead of Vercel.
 - The fixture instead of real data. Counts are the fixture's.
 - Screens were checked in the browser pane at 1024 wide only: prod, r01, r09 and r17.
 - Vite listens on IPv6 `localhost` only, so the script serves on `127.0.0.1`.
+
+## The dress rehearsal (`-Copy`)
+
+Decision 1 (2026-12-12): before release day, the same chain runs on a real copy of production. It
+uses `.\scripts\rehearse.ps1 -Copy`, with the owner's steps in `docs/owner-setup.md`, item 9.
+
+### The design
+
+- **The address comes from one place.** The script reads it from `REHEARSAL_DATABASE_URL` only,
+  set at a masked prompt.
+  - It is never a parameter, which would reach the shell's history, and never a file.
+  - Each step gets it as `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in its environment.
+  - The report opens it by the variable's name (`env:DATABASE_URL_UNPOOLED`), so the address is
+    never on a command line.
+  - Every printed line and every log under `<Data>\logs` is masked: the whole address, its user
+    and password part, and the password, raw and decoded. A `finally` masks the logs and stops
+    our processes on any exit.
+  - The address is kept out of what runs third-party code: `pnpm install` (about twenty
+    lockfiles' install scripts), the builds and the web dev server run with no database variable.
+  - The window is left as found. Run as `.\scripts\rehearse.ps1`, the script shares the owner's
+    PowerShell session. Every variable it clears or sets is put back on any exit, so a retry in
+    the same window finds `REHEARSAL_DATABASE_URL` and no copy's address in `DATABASE_URL`. This
+    holds in the PGlite mode too, which before left its own variables set.
+  - The owner resets the role's password on the branch before copying its address. Neon gives a
+    child of an unprotected branch (every branch on the Free plan) its parent's passwords, so the
+    copy's address would otherwise carry production's.
+- **It positively refuses production.** `docs/operations.md` records no production host, so a
+  check that asked for one on the same run would rest on one reading of Neon's console. If the
+  owner read the wrong row, the address, `-Endpoint` and that value would agree. Production's
+  count check cannot catch it either: production matches its own counts. So:
+  - Production's endpoint is recorded ahead of the run, in a reviewed commit, in
+    `scripts/rehearse/production.json` (`productionEndpoint`). The script refuses while it is
+    empty, and refuses a copy on it.
+  - The copy's endpoint is named on the run with `-Endpoint` and must be the address's.
+  - The host must be `*.neon.tech` and not pooled (`-pooler`).
+  - No `DATABASE_URL`, `DATABASE_URL_UNPOOLED` or `PGHOST` already set in the window may name
+    the same compute. A pooled address (`ep-x-pooler.`) counts as its direct host.
+  - The branch must be called `rehearsal/...`, and the owner types its name again.
+  - A target on this machine (`127.0.0.1`, `localhost`, `::1`) skips the endpoint and branch-name
+    checks and may pass `-Expect`. A local server cannot be production.
+- **It stops before the first write.** The copy must be production as the plan last read it:
+  - the engine, the shape, the 13 migrations, no row upgrade, no invalid index;
+  - the counts under "Where things stand" (`production.json`, the report's `production` query);
+  - no migration production's build would apply (`migrate.mjs status`: nothing pending, changed
+    or unknown).
+- **Each report query runs in a `READ ONLY` transaction.** A write through it was refused on the
+  proof server.
+- **What differs from the PGlite chain:**
+  - it always starts at `prod`: a branch is used once, and after a failure a new one is made;
+  - it does not seed, import or move;
+  - it keeps no snapshots (the branch is the copy);
+  - it skips the second "migrations on a copy" (`release.yml` has its own one-day branch for
+    that);
+  - `-Show`, `-Serve`, `-Seed` and `-Engine rows` are refused;
+  - Neon's `channel_binding` is dropped from the address and `sslmode=require` is kept.
+
+### Proven on this machine (2026-12-12)
+
+The stand-in for the Neon branch was a PGlite socket server, `@electric-sql/pglite-socket` 0.3.3,
+installed in a scratch folder outside the repository and never a dependency. It ran on a copy of
+this rehearsal's `after-prod` snapshot, at `postgres://...@127.0.0.1:5433` with
+`--max-connections 8`. So every step talked to it through the `postgres` package, as it will to
+Neon: the migrator, the API (pool of 5) and the report.
+
+| Run | Target counts | Result |
+| --- | --- | --- |
+| A | `production.json` (production's real counts) | Stopped after building prod, on 10 mismatches (groups 4 not 3, players 81 not 85, and so on). The copy's baseline and counts read identical before and after: nothing was written. |
+| B | `-Expect`, the fixture's own counts | prod through r16: 96 checks passed, none failed. |
+
+Run B in detail:
+
+- every SQL migration of r06, r07, r15 and r16 was applied on the server;
+- the six row upgrades through r16 were applied, ending at shape 8 with 20 migrations;
+- the r03 export was taken before the release;
+- every rollback API answered `current` or `ahead`, writable;
+- `polls_closed` closed the fixture's 2 open polls, as in the PGlite run.
+
+The password appeared in no line and no log of either run.
+
+A second hold, on the final script:
+
+- **Two copy attempts in one PowerShell session**, as the owner runs it (`.\scripts\rehearse.ps1`
+  in his window), with production's counts. Each stopped at the count check, on the same
+  mismatches, with nothing written.
+  - After each: `REHEARSAL_DATABASE_URL` was still set, so the retry needed no new prompt.
+  - `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `ADMIN_TOKEN` were unset again.
+  - A variable the window held before (`AWS_REGION`) was put back.
+- **The PGlite mode** (no `-Copy`), prod through r01 on a fresh folder, every check passed. That
+  covers the import, the move, the renamed migration copy and the `finally`.
+- A pooled address of the copy's own compute in the window's `DATABASE_URL` was refused as the
+  same host.
+
+The proof found three bugs. Fixes 1 and 2 came after run A and before run B; the second hold
+repeated run A's stop with all three in place:
+
+1. `migrate.mjs status` always prints the word `pending` (`"pending":[]`), so the copy's
+   migration check read it as a missing migration. The JSON line is now parsed.
+2. PowerShell names ignore case: the old local variable `$copy` was the new `-Copy` switch. That
+   broke the copy mode, and would also have broken `-Show` and the local migration copy. They
+   are renamed.
+3. The proof server ignores a read-only startup setting. That is why the report now uses
+   `READ ONLY` transactions.
+
+The PGlite chain still rehearses migrations on a copy at every step: its "pending" test always
+matches. That is harmless (a copy with nothing to apply) and left as it was.
+
+### Not proven until the owner runs it on Neon
+
+- The guards against real Neon addresses. They were exercised with made-up `*.neon.tech`
+  addresses and refused each case: no address, not Neon, pooled, the window's own host, a wrong
+  endpoint, production's endpoint, none recorded, a bad branch name, `-Expect` on Neon, a start
+  after prod, a wrong confirmation. Nothing was written and no folder was made.
+- Neon's TLS and its connection string as the `postgres` package reads them; a compute waking up
+  mid-run; Neon's Postgres version; real volumes and timings, concurrent index builds included.
+- B, r17, r17z and r18 on the copy: run B stopped at r16 to spare the shared machine. They ran
+  in the PGlite chain.
+- `-Look` in copy mode, and Ctrl+C at its prompt. The `finally` was checked on `exit`, not on
+  Ctrl+C.
+- The step table still names this rehearsal's commits. It must be refreshed to release day's
+  commits before the run.

@@ -21,6 +21,13 @@ const queryClient = new QueryClient({
   },
 })
 
+/**
+ * What the app reads: the API's resources, and the memberships, derived on
+ * this side from the Players (Person and Player, P3), which the API no
+ * longer has.
+ */
+export type CollectionName = ResourceName | 'memberships'
+
 async function load<Name extends ResourceName>(resource: Name) {
   await ensureBackend()
   return readSettled(resource, () => api.list(resource))
@@ -510,7 +517,7 @@ function createAll() {
         }),
       ),
     ),
-  } satisfies Record<ResourceName, unknown>
+  } satisfies Record<CollectionName, unknown>
 }
 
 export type Collections = ReturnType<typeof createAll>
@@ -545,9 +552,8 @@ export function collections(): Collections {
  */
 export async function refresh(names: readonly ResourceName[], bySubject = false): Promise<void> {
   const all = collections()
-  /* Memberships are read from the Players: what changed one changed them (P3). */
-  const read = new Set(names.map((name) => (name === 'memberships' ? 'players' : name)))
-  await Promise.all([...read].map((name) => all[name].utils.refetch()))
+  /* The derived memberships follow the Players by themselves (`collections`). */
+  await Promise.all(names.map((name) => all[name].utils.refetch()))
   /* What a named query answered from these lists is asked again too. */
   askAgain(names, bySubject)
 }

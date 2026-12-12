@@ -52,8 +52,7 @@ export function isExportPart(value: string): value is ExportPart {
 /** A page of accounts, each with the ids of its ways in. */
 async function accountsAfter(tx: Queryable, after: string): Promise<Row[]> {
   return await tx.query(
-    `SELECT u.id, u.name, u.email, u.email_verified, u.image, u.created_at, u.updated_at, u.player_id,
-            u.person_id,
+    `SELECT u.id, u.name, u.email, u.email_verified, u.image, u.created_at, u.updated_at, u.person_id,
             COALESCE((SELECT json_agg(json_build_object(
                         'id', a.id, 'accountId', a.account_id, 'providerId', a.provider_id,
                         'createdAt', a.created_at, 'updatedAt', a.updated_at) ORDER BY a.id)
@@ -190,7 +189,6 @@ export async function exportPart(
         image: textOrNull(record, 'image'),
         createdAt: iso(record.created_at),
         updatedAt: iso(record.updated_at),
-        playerId: textOrNull(record, 'player_id'),
         personId: textOrNull(record, 'person_id'),
         providers: z.array(ProviderAccount).parse(JSON.parse(text(record, 'providers'))),
         grants: z.array(Grant).parse(JSON.parse(text(record, 'grants'))),
@@ -287,7 +285,8 @@ const Account = z.object({
   image: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  playerId: z.string().nullable(),
+  /* The old shape's actor: read only to name the Person of an export made before C24.14. */
+  playerId: z.string().nullable().default(null),
   /* Absent from an export made before Person and Player (C24.14). */
   personId: z.string().nullable().default(null),
   providers: z.array(ProviderAccount).max(20),
@@ -467,12 +466,12 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
       await insertAll(
         tx,
         `INSERT INTO auth_user
-           (id, name, email, email_verified, image, created_at, updated_at, player_id, person_id)
-         SELECT x.id, x.name, x.email, x."emailVerified", x.image, x."createdAt", x."updatedAt", x."playerId",
+           (id, name, email, email_verified, image, created_at, updated_at, person_id)
+         SELECT x.id, x.name, x.email, x."emailVerified", x.image, x."createdAt", x."updatedAt",
            x."personId"
          FROM json_to_recordset(($1::text)::json) AS x(id text, name text, email text,
            "emailVerified" boolean, image text, "createdAt" timestamptz, "updatedAt" timestamptz,
-           "playerId" text, "personId" text)
+           "personId" text)
          ON CONFLICT (id) DO NOTHING`,
         body.records.map((account) => ({
           id: account.id,
@@ -482,8 +481,8 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
           image: account.image,
           createdAt: account.createdAt,
           updatedAt: account.updatedAt,
-          playerId: account.playerId,
-          personId: account.personId,
+          /* An export from before P2 names only the player, which its fold made the Person's id. */
+          personId: account.personId ?? account.playerId,
         })),
       )
       await insertAll(

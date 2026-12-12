@@ -72,9 +72,9 @@ function publicVenue(venue: Venue): Venue {
 
 /**
  * A player as a stranger may see them: a name, and nothing to reach them by.
- * No picture, contact, code, age or anything else; their account and age band
- * are `withheld`, claimed neither way, so nothing offers to claim the profile
- * or tells their age. Whoever wants to bring them into a group finds them by
+ * No picture, contact, code, age or anything else: no Person is named and
+ * their age band is `withheld`, so nothing tells whether they have an account
+ * or their age (a profile is offered to claim only inside its group). Whoever wants to bring them into a group finds them by
  * person search (`reachOf`), which reads the stored row, never this one.
  */
 function publicPlayer(player: Player): Player {
@@ -83,7 +83,6 @@ function publicPlayer(player: Player): Player {
     firstName: player.firstName,
     ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
     ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
-    account: { kind: 'withheld' },
     ageBand: 'withheld',
   }
 }

@@ -7,7 +7,8 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { CallAction, Requirements } from './call-parts'
-import { ago, callTitle, callWhere } from './words'
+import { CallWhere } from './call-where'
+import { ago, callTitle } from './words'
 import { decisionFor, type CallLabels, type Viewer } from './world'
 import { CourtFormat } from '../../-shared/places/format-icon'
 
@@ -31,7 +32,6 @@ export function PostCard({
   onOpen: () => void
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const decision = decisionFor(call, viewer)
   const title = callTitle(intl, call, labels)
 
@@ -79,7 +79,7 @@ export function PostCard({
           </button>
         </h2>
         <p className="text-sm text-text-muted first-letter:uppercase">
-          {callWhere(intl, format, labels)}
+          <CallWhere labels={labels} />
         </p>
       </div>
 

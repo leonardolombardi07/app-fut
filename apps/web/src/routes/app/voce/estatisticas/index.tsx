@@ -16,6 +16,7 @@ import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../-shared/player-avatar'
 import { Screen } from '../../-shared/screen'
+import { DayClocksProvider } from '../../-shared/stats/day-clocks'
 import { MatchHistory } from '../../-shared/stats/match-history'
 import {
   PeriodParam,
@@ -284,7 +285,8 @@ function CareerScreen() {
                 />
               </div>
             ) : (
-              <>
+              /* Each day on its own group's clock (C25.16). */
+              <DayClocksProvider value={career.clocks}>
                 <TabPanel value="resumo" className="@container">
                   <Summary
                     name={name}
@@ -311,7 +313,7 @@ function CareerScreen() {
                     closed={closed}
                   />
                 </TabPanel>
-              </>
+              </DayClocksProvider>
             )}
           </Tabs>
         </div>

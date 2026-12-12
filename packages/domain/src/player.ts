@@ -105,24 +105,6 @@ export const HeightCm = z.number().int().min(120).max(230)
 export const WeightKg = z.number().int().min(30).max(200)
 
 /**
- * A Player is the person in the game. It can exist with no account at all
- * (a guest added by an admin or created from an invite link) and be claimed later.
- * `withheld` is never stored: it is how a row served to a stranger (a public
- * championship's page, `publicRows`) says the account is not theirs to know,
- * so it claims nothing: no account, no profile to claim, no trust.
- */
-export const PlayerAccount = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('guest') }),
-  z.object({
-    kind: z.literal('claimed'),
-    /** Document plus liveness check passed. We store the result, never the document. */
-    identityVerified: z.boolean(),
-  }),
-  z.object({ kind: z.literal('withheld') }),
-])
-export type PlayerAccount = z.infer<typeof PlayerAccount>
-
-/**
  * A birth date to the precision someone knows it, in ISO 8601: a year
  * (`2000`), a month (`2000-05`) or a day (`2000-05-12`). Most organizers
  * know only the year.
@@ -173,7 +155,6 @@ export const Player = z.object({
    * count as an outfield player of no line in particular.
    */
   position: Position.optional(),
-  account: PlayerAccount,
   /**
    * The age band recorded for them: `teen` when they signed up under 18 or
    * were recorded as a minor, else `adult`. A record, not a rule: whether the
@@ -210,17 +191,18 @@ export const Player = z.object({
   /**
    * What they give an organizer to be found by. Absent: they made none, and
    * nobody outside their groups finds them. Theirs alone to set
-   * (`setPlayerCode`); never a minor's. Read it only through `reachOf`.
+   * (`setPersonCode`); never a minor's. Read it only through `reachOf`.
    */
   code: PlayerCode.optional(),
   /*
-   * Person and Player (docs/design/person-player.md): what a Player is from
-   * P2 on, how one group sees and records someone. Learned in P1, written
-   * from P2; a row without them is of today's shape, one global player whose
-   * groups are its memberships. Read only through `@repo/mocks` `standing.ts`
-   * and its readers, never field by field. Lazy: `attributes.ts`,
-   * `playstyle.ts` and `group.ts` reach this module, so their schemas are not
-   * built when it is.
+   * Person and Player (docs/design/person-player.md): how one group sees and
+   * records someone. Every stored Player has its group and standing from P3b
+   * (`storedPlayerProblem`); a row without them was of the shape before P2,
+   * one global player whose groups were its memberships, which P3c's row
+   * upgrade folded and P3d's refuses. Served, they may be absent: a reader outside the
+   * group does not get its standing (`playersAsRead`), and a stranger gets a
+   * name only (`publicRows`). Lazy: `attributes.ts`, `playstyle.ts` and
+   * `group.ts` reach this module, so their schemas are not built when it is.
    */
   /** The one group this Player belongs to, for good. */
   groupId: GroupId.optional(),
@@ -243,6 +225,17 @@ export const Player = z.object({
   playstyles: z.lazy(() => Playstyles).optional(),
 })
 export type Player = z.infer<typeof Player>
+
+/**
+ * Why a Player may not be stored, if it may not: from P3b every stored Player
+ * says its group and standing (docs/design/person-player.md, section 6.3).
+ * `undefined` when it may.
+ */
+export function storedPlayerProblem(player: Player): string | undefined {
+  if (player.groupId === undefined) return `player ${player.id} has no group`
+  if (player.standing === undefined) return `player ${player.id} has no standing`
+  return undefined
+}
 
 /** Other positions, without the main one and without repeats, in the usual order. */
 export function otherPositionsOf(
@@ -371,4 +364,14 @@ export function initials(name: string): string {
   const first = named[0]?.[0] ?? ''
   const last = named.length > 1 ? (named[named.length - 1]?.[0] ?? '') : ''
   return (first + last).toLocaleUpperCase('pt-BR')
+}
+
+/**
+ * Whether a Player as served is a guest's: nobody stands behind it (no
+ * Person, P3c). A card that withholds who they are (`ageBand` `withheld`:
+ * a stranger's card, a group's view of someone linked) names no Person
+ * either, and is never read as a guest's.
+ */
+export function isGuest(player: Pick<Player, 'personId' | 'ageBand'>): boolean {
+  return player.personId === undefined && player.ageBand !== 'withheld'
 }

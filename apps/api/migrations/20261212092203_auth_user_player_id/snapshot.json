@@ -1,0 +1,35 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f3afa6a3-2759-47d8-bd86-3ea594df777c",
+  "prevIds": [
+    "77c556e3-4ce0-498d-9f9d-c523f6d3f0b3"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "auth_user",
+        "player_id"
+      ],
+      "writes": [
+        "s|col|public.auth_user.player_id",
+        "n|col|public.auth_user.player_id",
+        "e|col|public.auth_user.player_id"
+      ],
+      "reads": [
+        "n|tbl|public.auth_user",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"auth_user\",\"player_id\"]"
+    }
+  ]
+}

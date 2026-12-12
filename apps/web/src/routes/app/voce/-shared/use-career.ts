@@ -2,6 +2,7 @@ import {
   careerHistory,
   careerOutsideInput,
   groupStats,
+  groupTimeZone,
   type Group,
   type GroupId,
   type GroupStats,
@@ -14,6 +15,7 @@ import {
 } from '@repo/domain'
 import { useMemo } from 'react'
 import { useCareerAnswer, useGroups, useMembershipsOf, useNow } from '@/lib/data'
+import { type DayClocks } from '../../-shared/stats/day-clocks'
 import { type ClosedDays } from '../../-shared/stats/occasion'
 import { daysOf, type Period } from '../../-shared/stats/period'
 
@@ -27,7 +29,7 @@ import { daysOf, type Period } from '../../-shared/stats/period'
  */
 
 /** A group of the career: its label, and for one they are not in now, how. */
-export type CareerGroup = Pick<Group, 'id' | 'name' | 'icon' | 'colour' | 'avatar'> & {
+export type CareerGroup = Pick<Group, 'id' | 'name' | 'icon' | 'colour' | 'avatar' | 'timeZone'> & {
   /** Absent: they are in it. `left` absent: they played there without being in it. */
   outside?: { left?: { joinedAt: Instant | undefined; leftAt: Instant | undefined } }
 }
@@ -54,6 +56,8 @@ export type Career = {
   everPlayed: boolean
   /** Another cut is being asked; what is drawn is the last one. */
   pending: boolean
+  /** Each day on its own group's clock (C25.16). */
+  clocks: DayClocks
 }
 
 /** The device's own zone: the days of a period are the ones its calendar shows. */
@@ -103,6 +107,7 @@ export function useCareer(
         name: label.name,
         ...(label.icon === undefined ? {} : { icon: label.icon }),
         ...(label.colour === undefined ? {} : { colour: label.colour }),
+        ...(label.timeZone === undefined ? {} : { timeZone: label.timeZone }),
         ...(label.outside
           ? { outside: left ? { left: { joinedAt: label.joinedAt, leftAt: label.leftAt } } : {} }
           : {}),
@@ -152,6 +157,18 @@ export function useCareer(
 
   const history = useMemo(() => careerHistory(answer, input, row), [answer, input, row])
 
+  const clocks = useMemo((): DayClocks => {
+    const groupOf = new Map(
+      input.competitions.flatMap((competition) =>
+        competition.groupId === undefined ? [] : [[competition.id, competition.groupId] as const],
+      ),
+    )
+    return {
+      zoneOf: (id) => groupTimeZone(groupById.get(id)),
+      groupOfCompetition: (id) => groupOf.get(id),
+    }
+  }, [input, groupById])
+
   return {
     input,
     stats,
@@ -164,5 +181,6 @@ export function useCareer(
     years: answer.years,
     everPlayed: answer.everPlayed,
     pending,
+    clocks,
   }
 }

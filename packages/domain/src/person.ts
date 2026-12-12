@@ -16,7 +16,6 @@ import { Player } from './player'
  */
 export const Person = Player.omit({
   id: true,
-  account: true,
   groupId: true,
   personId: true,
   linkedAt: true,
@@ -30,6 +29,17 @@ export const Person = Player.omit({
   identityVerified: z.boolean(),
 })
 export type Person = z.infer<typeof Person>
+
+/**
+ * Whether someone has an account and has verified who they are, as every rule
+ * reads it (P3c): their Person's, never a Player's own `account`. A Player with
+ * no Person behind it is a group's record of a guest.
+ */
+export type AccountFacts = { claimed: boolean; identityVerified: boolean }
+
+export function accountFactsOf(person: Pick<Person, 'identityVerified'> | undefined): AccountFacts {
+  return { claimed: person !== undefined, identityVerified: person?.identityVerified === true }
+}
 
 /**
  * A trait a Person holds that a group's record of someone may also hold: what

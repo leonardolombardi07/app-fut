@@ -54,6 +54,8 @@ const wanted = new Set<SubjectKey>()
 const onTheWay = new Set<SubjectKey>()
 /** Asked next without "since": the prototype's mock cannot say what another tab wrote. */
 const askWhole = new Set<SubjectKey>()
+/* The version held when each subject on its way was asked: tells a race from a store that is behind. */
+const askedFrom = new Map<SubjectKey, number | undefined>()
 let asking = false
 /* Set while subjects are read whole after another epoch: the outbox waits for it. */
 let rereading = false
@@ -261,6 +263,7 @@ async function pump(): Promise<void> {
 function asked(key: SubjectKey): SubjectAsked {
   const held = index.subject(key)
   const whole = askWhole.delete(key)
+  askedFrom.set(key, held?.version)
   if (held === undefined || whole) return { key }
   return { key, since: held.version, access: held.access }
 }
@@ -413,15 +416,31 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
       states.set(subject.key, { kind: 'missing' })
       continue
     }
-    /*
-     * Read before a write this device has already applied from its `wrote`:
-     * older than what is held, so it would put old rows back. Asked again.
-     */
     const held = index.subject(subject.key)
+    const from = askedFrom.get(subject.key)
+    askedFrom.delete(subject.key)
     if (sameEpoch && held !== undefined && held.version > subject.version) {
-      answered.delete(subject.key)
-      wanted.add(subject.key)
-      continue
+      /*
+       * Read before a write this device applied from its `wrote` while the
+       * answer was on its way: it would put old rows back. Asked again.
+       */
+      if (from !== undefined && subject.version >= from) {
+        answered.delete(subject.key)
+        wanted.add(subject.key)
+        continue
+      }
+      /*
+       * Below what was held when asked: the store is behind this device (a
+       * store restored to an earlier point keeps its epoch). A whole answer
+       * is the truth and replaces what is held; a "since" one cannot be
+       * applied over newer rows, so the subject is read whole, once.
+       */
+      if (subject.kind === 'since') {
+        askWhole.add(subject.key)
+        answered.delete(subject.key)
+        wanted.add(subject.key)
+        continue
+      }
     }
     const named = new Set<string>()
     if (subject.kind === 'whole') {
