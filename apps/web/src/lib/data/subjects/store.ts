@@ -240,10 +240,11 @@ function watchPage(): void {
     (event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null
       if (!(link instanceof HTMLAnchorElement)) return
-      if (new URL(link.href).pathname !== signOutPath) return
+      const href = link.href
+      if (new URL(href).pathname !== signOutPath) return
       event.preventDefault()
       function leave(): void {
-        window.location.assign(link.href)
+        window.location.assign(href)
       }
       /* Never kept from leaving: what is not removed now goes at the next start. */
       const timer = setTimeout(leave, signOutWaitMs)
