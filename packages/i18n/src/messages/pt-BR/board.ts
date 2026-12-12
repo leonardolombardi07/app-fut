@@ -177,6 +177,13 @@ export const board = {
   'recap.best.title': 'Melhores da pelada',
   'recap.best.open': 'Cada um monta seu ranking. Dá para mudar até fechar.',
   'recap.best.closed': 'Votação encerrada',
+  'recap.best.openUntil': 'Cada um monta seu ranking. Fecha em {date}; dá para mudar até lá.',
+  'recap.vote.close': 'Encerrar votação',
+  'recap.vote.close.help':
+    'A votação da pelada fecha sozinha 48 horas depois do fim do dia. Encerrar antes fecha agora o ranking dos melhores e o gol mais bonito: os votos dados valem e ninguém vota mais.',
+  'recap.vote.close.title': 'Encerrar a votação da pelada?',
+  'recap.vote.close.description':
+    'Os votos dados até agora valem e ninguém vota mais, nem muda o voto. Não dá para reabrir.',
   'recap.best.view': 'Ranking de quem',
   'recap.best.view.all': 'A verdade',
   'recap.best.view.organizer': 'Organizadores',
@@ -217,6 +224,7 @@ export const board = {
   'ballot.cleared': 'Ranking limpo',
   'ballot.cancel': 'Cancelar',
   'recap.poll.hint': 'Um voto por pessoa. Dá para mudar até fechar.',
+  'recap.poll.hintUntil': 'Um voto por pessoa. Fecha em {date}; dá para mudar até lá.',
   'recap.poll.votes': '{count, plural, one {# voto} other {# votos}}',
   'recap.poll.closed': 'Votação encerrada',
   'recap.claims.title': 'Fez gol e não apareceu?',

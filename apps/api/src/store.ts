@@ -128,8 +128,14 @@ const cache = {
  * membership's, an attribute change's snapshots. Learned one release; the
  * next raises `writes` to 9 and ships the row upgrade that stores each
  * player's computed overall at their position, so nothing visibly changes.
+ *
+ * Shape 10: a poll's `closesAt` (C25.15), when it closes by itself, so a day
+ * finished late still gets its 48 hours. Learned one release (a poll without
+ * it keeps the deadline derived from its day); the next raises `writes` to 10
+ * and `finishSession` sets it. No row upgrade: an open poll without it keeps
+ * the derived deadline.
  */
-export const rowShape = { reads: 9, writes: 8 } as const
+export const rowShape = { reads: 10, writes: 8 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
