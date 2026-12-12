@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import {
   useGroup,
   useGroupCompetitions,
+  useGroupFactsPages,
   useGroupSeries,
   usePlayers,
   useStanding,
@@ -75,7 +76,8 @@ function Competitions({ groupId }: { groupId: GroupId }) {
   const { can } = useStanding(groupId, viewer.playerId)
   const competitions = useGroupCompetitions(groupId)
   const seriesList = useGroupSeries(groupId)
-  const facts = useCompetitionFacts(competitions)
+  const factsPages = useGroupFactsPages(groupId)
+  const facts = useCompetitionFacts(competitions, factsPages)
   const players = usePlayers()
   const venues = useVenues()
   const search = Route.useSearch()

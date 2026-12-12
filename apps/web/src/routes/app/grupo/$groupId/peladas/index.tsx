@@ -3,26 +3,27 @@ import {
   type GroupId,
   type Player,
   type PlayerId,
+  type Rating,
   type Session,
   type SessionId,
   type VenueId,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   now,
   useGroup,
-  useGroupInsights,
+  useGroupFactsPages,
+  useGroupForm,
   usePlayers,
   useSessions,
   useStanding,
   useVenues,
   useViewer,
-  type GroupInsights,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { normalize } from '@/lib/search'
@@ -42,6 +43,7 @@ import { SessionCard } from '../-shared/session-card'
 import { SessionMenu } from '../../../-shared/session-menu'
 import { Toolbar } from './-index/toolbar'
 import { useSessionFacts, type SessionFacts } from '../-shared/use-session-facts'
+import { HistoryMore } from '../../../-shared/history-more'
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
 import { lazySheet } from '@/components/ui/sheet'
@@ -85,14 +87,33 @@ function Sessions({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const { can } = useStanding(groupId, viewer.playerId)
   const sessions = useSessions(groupId)
-  const insights = useGroupInsights(groupId)
-  const facts = useSessionFacts(sessions, insights)
+  const { ratings } = useGroupForm(groupId)
+  const factsPages = useGroupFactsPages(groupId)
+  const facts = useSessionFacts(sessions, factsPages, ratings)
   const players = usePlayers()
   const venues = useVenues()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const filters = filtersOf(search)
   const [scheduling, setScheduling] = useState(false)
+  /*
+   * Older days come a page at a time as the list scrolls; a search, a
+   * place, "mine" or another order reads them all first, so what it shows
+   * is every day that matches, not the ones read so far.
+   */
+  const everyDay =
+    filters.query.trim() !== '' ||
+    filters.venue !== undefined ||
+    filters.mine ||
+    filters.sort !== 'date'
+  const { hasMore, loading, failed, more } = factsPages
+  const ready = hasMore && !loading && !failed
+  useEffect(() => {
+    if (everyDay && ready) more()
+  }, [everyDay, ready, more])
+  function nearEnd(): void {
+    if (ready) more()
+  }
 
   const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
   /* Only the places this group has played at, most used first. */
@@ -179,7 +200,12 @@ function Sessions({ groupId }: { groupId: GroupId }) {
       }
     >
       {/* The same toolbar in every group, over whatever it holds. */}
-      <Toolbar filters={filters} onChange={change} venues={playedAt} count={rows.length} />
+      <Toolbar
+        filters={filters}
+        onChange={change}
+        venues={playedAt}
+        count={hasMore && !everyDay && filters.show === 'all' ? sessions.length : rows.length}
+      />
       {sessions.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'sessions.empty' })}
@@ -230,10 +256,12 @@ function Sessions({ groupId }: { groupId: GroupId }) {
               sectioned={filters.sort === 'date'}
               players={players}
               venueNames={venueNames}
-              insights={insights}
+              ratings={ratings}
               manages={can('session.manage')}
+              onNearEnd={nearEnd}
             />
           )}
+          <HistoryMore pages={factsPages} testId="sessions" />
         </>
       )}
       {group ? (
@@ -290,11 +318,18 @@ function Results({
 } & CardProps) {
   const intl = useIntl()
   if (!sectioned) return <Cards listKey={listKey} list={rows} {...cardProps} />
+  const { onNearEnd, ...rest } = cardProps
   return (['upcoming', 'open', 'past'] as const).map((phase) => {
     const list = rows.filter((row) => row.phase === phase)
     return list.length === 0 ? null : (
       <Section key={phase} title={intl.formatMessage({ id: sectionTitle[phase] })}>
-        <Cards listKey={`${listKey}:${phase}`} list={list} {...cardProps} />
+        {/* Older days are past ones: only the last section's end asks for them. */}
+        <Cards
+          listKey={`${listKey}:${phase}`}
+          list={list}
+          {...rest}
+          onNearEnd={phase === 'past' ? onNearEnd : undefined}
+        />
       </Section>
     )
   })
@@ -305,7 +340,10 @@ type CardProps = {
   /** Whoever manages the group's peladas: each card gets a menu to delete it. */
   manages: boolean
   venueNames: ReadonlyMap<VenueId, string>
-  insights: GroupInsights
+  /** Of the group's players, for the best player's score. */
+  ratings: ReadonlyMap<PlayerId, Rating>
+  /** The last card is drawn: older days may follow. */
+  onNearEnd: (() => void) | undefined
 }
 
 /** Draws only the rows near the screen: a group plays every week for years. */
@@ -314,8 +352,9 @@ function Cards({
   list,
   players,
   venueNames,
-  insights,
+  ratings,
   manages,
+  onNearEnd,
 }: { listKey: string; list: readonly Row[] } & CardProps) {
   const intl = useIntl()
   const format = useFormat()
@@ -324,6 +363,10 @@ function Cards({
     estimate: cardHeight,
     cacheKey: listKey,
   })
+  const atEnd = list.length > 0 && end >= list.length
+  useEffect(() => {
+    if (atEnd) onNearEnd?.()
+  }, [atEnd, onNearEnd])
   /* The cards are made again only for a new range: the passes that settle the padding reuse them. */
   const cards = useMemo(
     () =>
@@ -335,7 +378,7 @@ function Cards({
             session={session}
             facts={facts}
             venueName={venueNames.get(session.venueId)}
-            mvp={mvp ? { player: mvp, score: shownScore(insights.ratings.get(mvp.id)) } : undefined}
+            mvp={mvp ? { player: mvp, score: shownScore(ratings.get(mvp.id)) } : undefined}
             {...(manages
               ? {
                   menu: (
@@ -352,7 +395,7 @@ function Cards({
           />
         )
       }),
-    [list, start, end, players, venueNames, insights, manages, intl, format],
+    [list, start, end, players, venueNames, ratings, manages, intl, format],
   )
   return (
     <ul ref={ref} className={gridClass}>
