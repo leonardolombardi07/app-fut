@@ -669,10 +669,10 @@ export const queries = {
     forPages: true,
     /* The finished days and their logs are the history's; who is a member, the core's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    revision: 2,
     days: true,
     description:
-      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, and the organizers' last change to their numbers.",
+      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, the organizers' last change to their numbers, and which days they were at.",
     input: z.object({ groupId: GroupId }),
     output: z.object({
       groupId: GroupId,
@@ -709,6 +709,12 @@ export const queries = {
               }),
             )
             .optional(),
+          /**
+           * The finished days they were at, in id order: answered in and not
+           * marked absent, or on the pitch in a finished game of the day
+           * (`presentBySession`). Absent: none. Revision 2, additive.
+           */
+          present: z.array(SessionId).optional(),
         }),
       ),
     }),
