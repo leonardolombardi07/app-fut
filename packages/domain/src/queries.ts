@@ -1076,6 +1076,30 @@ export const queries = {
     }),
   }),
 
+  startFromCandidates: query({
+    forPages: true,
+    /* Each group's Players and who runs it are its core; only the reader's groups can be organized by them. */
+    reads: (_input, reader) => reader.groups.map((group) => subjectKey('core', group)),
+    revision: 1,
+    /* A minor's photo is not shown: the answer turns with a birthday. */
+    ages: true,
+    description:
+      "Players of the asker's other groups to start a new Player of this group from (then addPlayers with `from`): by a name, the Players of each group other than this one where the asker may edit the roster. Each is the name and photo that group shows and the group it is in; nothing of their history, money or ratings, which only addPlayers copies, and only what is ticked. Organizers of this group only; text of at least two letters.",
+    input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
+    output: z.object({
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          groupId: GroupId,
+          firstName: PersonName,
+          lastName: PersonName.optional(),
+          nickname: z.string().optional(),
+          photo: PhotoId.optional(),
+        }),
+      ),
+    }),
+  }),
+
   networkCards: query({
     description:
       'What may be learned of a player before playing with them, told only to the player, to members of a group in common, to whoever runs the calls of a group the player answered, and to whoever runs calls anywhere once the player posted that they are free (read rules, `readsNetworkCard`): position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor, an unknown id and a player the asker may not read are left out alike. No contact, ratings or money.',

@@ -49,6 +49,7 @@ import {
   spotsLeft,
   effectiveEntries,
   findPeople,
+  startFromCandidates,
   groupStats,
   isMinorOn,
   isPublicResource,
@@ -1039,16 +1040,20 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   groupFacts(ctx, input) {
     const { group } = groupFor(ctx, input.groupId)
     const before = daysCursorOf(input.before)
-    const facts = groupFactsOf(group.id, { limit: input.limit, before }, {
-      sessions: ctx.rows('sessions'),
-      attendances: ctx.rows('attendances'),
-      matches: ctx.rows('matches'),
-      matchEvents: ctx.rows('matchEvents'),
-      tallies: ctx.rows('tallies'),
-      polls: ctx.rows('polls'),
-      competitions: ctx.rows('competitions'),
-      rulings: ctx.rows('rulings'),
-    })
+    const facts = groupFactsOf(
+      group.id,
+      { limit: input.limit, before },
+      {
+        sessions: ctx.rows('sessions'),
+        attendances: ctx.rows('attendances'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        polls: ctx.rows('polls'),
+        competitions: ctx.rows('competitions'),
+        rulings: ctx.rows('rulings'),
+      },
+    )
     const last = facts.days.at(-1)
     return {
       groupId: group.id,
@@ -1443,6 +1448,33 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       at: ctx.now,
     })
     return { people }
+  },
+
+  startFromCandidates(ctx, input) {
+    const actor = signedIn(ctx)
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'roster.edit')) refuse('forbidden', 'Only organizers add players')
+    /* Where they run the roster: the same check `addPlayers` makes of the group copied from. */
+    const organizes = new Set(
+      ctx
+        .rows('groups')
+        .filter((row) => can(standingIn(ctx.db, row.id, actor), 'roster.edit'))
+        .map((row) => row.id),
+    )
+    const groupOf = new Map<PlayerId, GroupId>()
+    for (const row of ctx.rows('memberships')) {
+      if (!groupOf.has(row.playerId)) groupOf.set(row.playerId, row.groupId)
+    }
+    return {
+      players: startFromCandidates({
+        query: input.text,
+        groupId: group.id,
+        organizes,
+        players: ctx.rows('players'),
+        groupOf,
+        at: ctx.now,
+      }),
+    }
   },
 
   networkCards(ctx, input) {
