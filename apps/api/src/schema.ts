@@ -67,6 +67,12 @@ export const storeMeta = pgTable(
      * floor; a read treats it the same way.
      */
     subjectsSeq: bigint('subjects_seq', { mode: 'number' }).notNull().default(0),
+    /*
+     * The same pair for `scope_heads` (C22.8 part 2, step 4): a scope's copy
+     * read at or after the floor, whose head is not past it, is unchanged.
+     */
+    scopesFloor: bigint('scopes_floor', { mode: 'number' }).notNull().default(0),
+    scopesSeq: bigint('scopes_seq', { mode: 'number' }).notNull().default(0),
   },
   (table) => [
     check('store_meta_id_check', sql`${table.id} = 1`),

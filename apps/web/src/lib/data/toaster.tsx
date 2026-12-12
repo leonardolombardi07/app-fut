@@ -45,6 +45,17 @@ export function Toaster() {
             </span>
           )}
         </Toast>
+      ) : toast.kind === 'notSaved' ? (
+        <Toast
+          key={toast.sequence}
+          tone="danger"
+          duration={shownFor.failure}
+          labels={labels}
+          onDismiss={dismissToast}
+          testId="not-saved-notice"
+        >
+          {intl.formatMessage({ id: 'failure.notSaved' }, { count: toast.count })}
+        </Toast>
       ) : (
         <Toast
           key={toast.sequence}

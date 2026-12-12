@@ -695,6 +695,27 @@ SELECT count(*)::int AS loose_players,
 
 ## Not yet placed: for the owner to place
 
+### C22.8 part 2, step 4: the scopes' heads and the probes' indexes (held)
+
+- **What it carries:** each typed write also keeps `scope_heads` (each stored scope's last write) and `store_meta.scopes_seq` / `scopes_floor`, in the statement that already writes the subjects' heads. Nothing reads them yet. Beside it, the indexes the scoped runner's probes ask for (decision 17, measured at ten and a hundred times today's data: `docs/design/notes/w25-handlers-move.md` section 8).
+- **Built from:** `claude/w25-c22-8-scope-heads`, merged with `staging` at the time and re-checked. It also carries steps 1 to 3 of C22.8 part 2 (the scope declarations, the guard observing, the probes from memory), which change no answer.
+- **Shape:** unchanged.
+- **Migrations:**
+  - `20261212110847_scope_heads`: one table and two `store_meta` columns with constant defaults, in a transaction. The build writes them, so it ships with them, the migration first, as release 15 did.
+  - `20261212110853_probe_indexes`: seven indexes built `CONCURRENTLY`, no transaction, written to run again.
+- **Row upgrade:** none.
+- **Read-only checks before:**
+  ```sql
+  SELECT to_regclass('public.scope_heads');   -- NULL
+  ```
+  Also the sizes of `sessions`, `competitions`, `players`, `attendances` and `bookings` from the baseline, since the concurrent builds follow them.
+- **Verify after:**
+  - both migrations are listed and no index is invalid;
+  - after the first write, `SELECT scopes_seq = seq FROM store_meta WHERE id = 1` is true, and `scope_heads` has a row for the group written;
+  - no `scope.outside` line in the logs other than those already listed in the note.
+- **Roll back:** the web app, then the API, to the release before. The table, the columns and the indexes stay, unread.
+- **Wait:** 24 hours.
+
 ### C25.15 A: day polls close by themselves, and learn a stored deadline
 
 - **What it carries:**
@@ -767,6 +788,7 @@ SELECT count(*)::int AS loose_players,
 - **Row upgrade:** none. Links made before this release have no line: the log starts at the release.
 - **Order:**
   - after release 20 (P3d): its code reads the Player as P3d leaves it (no `account`, no membership rows);
+  - after C22.8 step 4 ("Not yet placed" below), wherever the owner places it: the branch carries that code (the scope guard, the probes, the writes that keep `scope_heads`), and its folders come after `20261212110847_scope_heads` and `20261212110853_probe_indexes`, its Drizzle snapshot chained on theirs;
   - independent of P3e (release 21), which only drops the membership tables; either may go first, and the branch merged second re-runs `pnpm db:check` against the other's Drizzle snapshot;
   - the migration goes before the code, as every migration does. The release before it ignores the table, so it stays a rollback target.
 - **Read-only checks before:** none beyond the baseline.

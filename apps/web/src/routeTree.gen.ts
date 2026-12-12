@@ -34,6 +34,8 @@ import { Route as AppPeladaSessionIdRouteRouteImport } from './routes/app/pelada
 import { Route as AppPerfilIndexRouteImport } from './routes/app/perfil/index'
 import { Route as AppVoceIndexRouteImport } from './routes/app/voce/index'
 import { Route as CAddressIndexRouteImport } from './routes/c/$address/index'
+import { Route as DevOutboxIndexRouteImport } from './routes/dev/outbox/index'
+import { Route as DevSubjectsIndexRouteImport } from './routes/dev/subjects/index'
 import { Route as IInviteIdIndexRouteImport } from './routes/i/$inviteId/index'
 import { Route as PAddressIndexRouteImport } from './routes/p/$address/index'
 import { Route as AppCampeonatosCompetitionIdIndexRouteImport } from './routes/app/campeonatos/$competitionId/index'
@@ -215,6 +217,16 @@ const AppVoceIndexRoute = AppVoceIndexRouteImport.update({
 const CAddressIndexRoute = CAddressIndexRouteImport.update({
   id: '/c/$address/',
   path: '/c/$address/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevOutboxIndexRoute = DevOutboxIndexRouteImport.update({
+  id: '/dev/outbox/',
+  path: '/dev/outbox/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevSubjectsIndexRoute = DevSubjectsIndexRouteImport.update({
+  id: '/dev/subjects/',
+  path: '/dev/subjects/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IInviteIdIndexRoute = IInviteIdIndexRouteImport.update({
@@ -570,6 +582,8 @@ export interface FileRoutesByFullPath {
   '/app/perfil/': typeof AppPerfilIndexRoute
   '/app/voce/': typeof AppVoceIndexRoute
   '/c/$address/': typeof CAddressIndexRoute
+  '/dev/outbox/': typeof DevOutboxIndexRoute
+  '/dev/subjects/': typeof DevSubjectsIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
   '/p/$address/': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
@@ -648,6 +662,8 @@ export interface FileRoutesByTo {
   '/app/perfil': typeof AppPerfilIndexRoute
   '/app/voce': typeof AppVoceIndexRoute
   '/c/$address': typeof CAddressIndexRoute
+  '/dev/outbox': typeof DevOutboxIndexRoute
+  '/dev/subjects': typeof DevSubjectsIndexRoute
   '/i/$inviteId': typeof IInviteIdIndexRoute
   '/p/$address': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
@@ -732,6 +748,8 @@ export interface FileRoutesById {
   '/app/perfil/': typeof AppPerfilIndexRoute
   '/app/voce/': typeof AppVoceIndexRoute
   '/c/$address/': typeof CAddressIndexRoute
+  '/dev/outbox/': typeof DevOutboxIndexRoute
+  '/dev/subjects/': typeof DevSubjectsIndexRoute
   '/i/$inviteId/': typeof IInviteIdIndexRoute
   '/p/$address/': typeof PAddressIndexRoute
   '/og/c/$id/$file': typeof OgCIdFileRoute
@@ -817,6 +835,8 @@ export interface FileRouteTypes {
     | '/app/perfil/'
     | '/app/voce/'
     | '/c/$address/'
+    | '/dev/outbox/'
+    | '/dev/subjects/'
     | '/i/$inviteId/'
     | '/p/$address/'
     | '/og/c/$id/$file'
@@ -895,6 +915,8 @@ export interface FileRouteTypes {
     | '/app/perfil'
     | '/app/voce'
     | '/c/$address'
+    | '/dev/outbox'
+    | '/dev/subjects'
     | '/i/$inviteId'
     | '/p/$address'
     | '/og/c/$id/$file'
@@ -978,6 +1000,8 @@ export interface FileRouteTypes {
     | '/app/perfil/'
     | '/app/voce/'
     | '/c/$address/'
+    | '/dev/outbox/'
+    | '/dev/subjects/'
     | '/i/$inviteId/'
     | '/p/$address/'
     | '/og/c/$id/$file'
@@ -1053,6 +1077,8 @@ export interface RootRouteChildren {
   PrivacidadeIndexRoute: typeof PrivacidadeIndexRoute
   TermosIndexRoute: typeof TermosIndexRoute
   CAddressIndexRoute: typeof CAddressIndexRoute
+  DevOutboxIndexRoute: typeof DevOutboxIndexRoute
+  DevSubjectsIndexRoute: typeof DevSubjectsIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
   PAddressIndexRoute: typeof PAddressIndexRoute
   OgCIdFileRoute: typeof OgCIdFileRoute
@@ -1233,6 +1259,20 @@ declare module '@tanstack/react-router' {
       path: '/c/$address'
       fullPath: '/c/$address/'
       preLoaderRoute: typeof CAddressIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/outbox/': {
+      id: '/dev/outbox/'
+      path: '/dev/outbox'
+      fullPath: '/dev/outbox/'
+      preLoaderRoute: typeof DevOutboxIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/subjects/': {
+      id: '/dev/subjects/'
+      path: '/dev/subjects'
+      fullPath: '/dev/subjects/'
+      preLoaderRoute: typeof DevSubjectsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/i/$inviteId/': {
@@ -1846,6 +1886,8 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeIndexRoute: PrivacidadeIndexRoute,
   TermosIndexRoute: TermosIndexRoute,
   CAddressIndexRoute: CAddressIndexRoute,
+  DevOutboxIndexRoute: DevOutboxIndexRoute,
+  DevSubjectsIndexRoute: DevSubjectsIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
   PAddressIndexRoute: PAddressIndexRoute,
   OgCIdFileRoute: OgCIdFileRoute,

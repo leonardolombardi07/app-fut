@@ -1,6 +1,8 @@
 import {
   ApiError,
+  BatchOutcome,
   CommandPreview,
+  SubjectsAnswer,
   UploadTicket,
   actorHeader,
   apiPaths,
@@ -28,6 +30,8 @@ import {
   type QueryName,
   type ResourceName,
   type Row,
+  type CommandBatch,
+  type SubjectsRequest,
 } from '@repo/domain'
 import { readsHeader, readsOf } from '@repo/domain/wire'
 import { z } from 'zod'
@@ -104,8 +108,24 @@ export type CommandOptions = {
 /** A page of a group's history: newest first, and where the next one starts (`null`: none). */
 export type HistoryPage<Name extends HistoryResource> = { rows: Row<Name>[]; next: string | null }
 
+const BatchAnswer = z.object({ outcomes: z.array(BatchOutcome) })
+
 export type ApiClient = {
   list: <Name extends ResourceName>(resource: Name) => Promise<Row<Name>[]>
+  /**
+   * Subjects whole or "since" what the device holds, each at one version, in
+   * one request (`POST /api/v1/subjects`, docs/design/data-loading.md section
+   * 4). Rows come as the wire carries them: the device checks each against its
+   * resource's schema, dropping one that fails rather than the subject.
+   */
+  subjects: (request: SubjectsRequest, signal?: AbortSignal) => Promise<SubjectsAnswer>
+  /**
+   * The waiting commands of a device in one request (`POST /api/v1/commands`),
+   * in order, each applied or refused on its own and answered with what it
+   * wrote (docs/design/data-loading.md section 6). Throws `ApiRequestError`
+   * only when the batch as a whole got no answer or was refused.
+   */
+  commands: (batch: CommandBatch, signal?: AbortSignal) => Promise<BatchOutcome[]>
   /**
    * A page of a group's history (`GET /{resource}?subject=history:<group>`),
    * cut as the history subject is for the caller; `before` is the `next` of
@@ -270,6 +290,26 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         throw new ApiRequestError('contract', `Rows of ${resource} do not match the contract`)
       }
       return body.data.rows
+    },
+
+    async subjects(request, signal) {
+      const response = await postJson(apiPaths.subjects, request, signal)
+      if (!response.ok) throw await failure(response)
+      const body = SubjectsAnswer.safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', 'The subjects answer does not match the contract')
+      }
+      return body.data
+    },
+
+    async commands(batch, signal) {
+      const response = await postJson(apiPaths.commands, batch, signal)
+      if (!response.ok) throw await failure(response)
+      const body = BatchAnswer.safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', 'The command batch answer does not match the contract')
+      }
+      return body.data.outcomes
     },
 
     async historyPage(resource, groupId, before, filter = {}) {

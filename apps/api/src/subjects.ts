@@ -660,11 +660,14 @@ async function snapshot<Result>(
   }, 'snapshot')
 }
 
-/** `POST /api/v1/subjects`, for a signed-in person. */
+/**
+ * `POST /api/v1/subjects`, for a signed-in person, with the sequence number it
+ * was read at: the change feed's cursor starts there, as from a list.
+ */
 export async function readSubjects(
   request: SubjectsRequest,
   actor: string,
-): Promise<SubjectsAnswer> {
+): Promise<{ answer: SubjectsAnswer; seq: number }> {
   return await snapshot(async (tx, meta, hidden) => {
     const reader = await readerFrom(tx, actor, hidden, nowInstant())
     const answer = await answerSubjects(sqlSource(tx, meta, hidden), reader, request)
@@ -672,7 +675,7 @@ export async function readSubjects(
       subjects: answer.subjects.map((subject) => `${subject.key}:${subject.kind}`).join(','),
       changeSeq: meta.seq,
     })
-    return answer
+    return { answer, seq: meta.seq }
   })
 }
 

@@ -22,6 +22,8 @@ export const common = {
   'failure.dismiss': 'Fechar aviso',
   /** Under a failure: the start of the request's id, for the person to read out to whoever helps. */
   'failure.reference': 'Código {code}',
+  'failure.notSaved':
+    '{count, plural, one {Uma ação não pôde ser salva e foi desfeita.} other {# ações não puderam ser salvas e foram desfeitas.}}',
   'toast.undo': 'Desfazer',
   'route.error.title': 'Algo quebrou aqui',
   'route.error.description': 'Não foi você. Tente de novo; se continuar, volte para o início.',
