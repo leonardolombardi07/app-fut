@@ -29,7 +29,7 @@ import {
 import { countPrefetch, countReread, countWrote, signedOutWhy, startCounting } from './counters'
 import { forgetFiles, openDevice, type Device } from './device'
 import { SubjectIndex } from './held'
-import { onLeading, openTabs, roleKnown, startLeading, tabId, tabProtocol } from './leader'
+import { onLeading, openTabs, roleKnown, startLeading, tabGeneration, tabId } from './leader'
 
 /*
  * The subject store (docs/design/data-loading.md sections 4 and 17, D2 piece
@@ -427,7 +427,7 @@ function tell(told: Told): void {
 
 function listen(): void {
   if (channel !== undefined || typeof BroadcastChannel === 'undefined') return
-  channel = new BroadcastChannel(`subjects:v${String(tabProtocol)}:${currentPlayerId()}`)
+  channel = new BroadcastChannel(`subjects:${tabGeneration}:${currentPlayerId()}`)
   channel.addEventListener('message', (event: MessageEvent<Told>) => {
     heard(event.data)
   })

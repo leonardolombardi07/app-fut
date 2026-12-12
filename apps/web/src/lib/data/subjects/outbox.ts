@@ -513,6 +513,28 @@ let pausedForEpoch = false
 let failures = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 
+/*
+ * One sender at a time on this browser, of any build: the leaders of two
+ * builds (each leads its own generation of tabs, `leader.ts`) share the
+ * outbox. Each reads the batch under the lock, so one never sends what the
+ * other just sent and forgot; a command sent twice anyway is applied once.
+ */
+const sendLock = 'outbox-send'
+
+/** Read and send one batch; false when there was nothing to send or it did not go. */
+async function sendOneBatch(account: string): Promise<boolean> {
+  async function send(): Promise<boolean> {
+    const now = Date.now()
+    const batch = (await waitingFor(account))
+      .filter((waiting) => !isNotSent(waiting, now))
+      .slice(0, batchAtMost)
+    if (batch.length === 0) return false
+    return await sendBatch(account, batch)
+  }
+  if (!('locks' in navigator)) return await send()
+  return await navigator.locks.request(sendLock, send)
+}
+
 /** The leader sends what the signed-in account has waiting, in requests of up to 100. */
 async function drain(): Promise<void> {
   if (draining) {
@@ -540,9 +562,7 @@ async function drain(): Promise<void> {
       /* A device that holds another epoch reads it first; the commands carry their ids, so they wait safely. */
       pausedForEpoch = isRereading()
       if (pausedForEpoch) return
-      const batch = kept.filter((waiting) => !isNotSent(waiting, now)).slice(0, batchAtMost)
-      if (batch.length === 0) return
-      if (!(await sendBatch(account, batch))) return
+      if (!(await sendOneBatch(account))) return
     }
   } finally {
     draining = false

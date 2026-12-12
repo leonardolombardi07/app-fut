@@ -2,9 +2,8 @@ import {
   type PersistedCollectionPersistence,
   type persistedCollectionOptions,
 } from '@tanstack/browser-db-sqlite-persistence'
-import { keptFormat } from '@repo/domain'
 import { reportCaught } from '@/lib/telemetry'
-import { tabProtocol } from './leader'
+import { tabGeneration } from './leader'
 
 /*
  * Where the subject rows are kept on the device (docs/design/data-loading.md
@@ -37,7 +36,7 @@ const poolPrefix = '.ahp-'
 
 function fileOf(account: string): string {
   /* An id is plain text today; whatever it holds, the name stays a safe file name. */
-  return `${filePrefix}v${String(tabProtocol)}-k${keptFormat}-${account.replace(/[^A-Za-z0-9-]/g, '_')}`
+  return `${filePrefix}${tabGeneration}-${account.replace(/[^A-Za-z0-9-]/g, '_')}`
 }
 
 let reportedMemory = false
