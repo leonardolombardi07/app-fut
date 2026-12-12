@@ -30,6 +30,7 @@ import {
 } from '../../../-shared/players/scope'
 import {
   PlayersSearch,
+  StatsTab,
   type PlayersAddress,
   type PlayersTab,
 } from '../../../-shared/players/search'
@@ -48,7 +49,7 @@ import {
 import { allSources, sourcesOf, sourcesParams, type Sources } from '../../../-shared/stats/scope'
 import { SourcesSplit } from '../../../-shared/stats/sources-split'
 import { useSourcesLabel } from '../../../-shared/stats/stats-filters'
-import { useStats } from '../../../-shared/stats/use-stats'
+import { useAskStats, useStats } from '../../../-shared/stats/use-stats'
 
 export const Route = createFileRoute('/app/grupo/$groupId/jogadores/')({
   head: () => pageHead({ title: 'meta.group.roster.title' }),
@@ -76,11 +77,32 @@ function PlayersScreen() {
 function GroupPlayers({ groupId }: { groupId: GroupId }) {
   const viewer = useViewer()
   const { standing, can } = useStanding(groupId, viewer.playerId)
+  const { aba } = Route.useSearch()
   return standing === 'outsider' ? (
     <GroupPlayersOf groupId={groupId} member={undefined} />
   ) : (
-    <MemberPlayers groupId={groupId} standing={standing} can={can} />
+    <>
+      {/* First, so a numbers tab's statistics travel with the form and bonds below. */}
+      {aba !== undefined && isStatsTab(aba) ? <StatsAhead groupId={groupId} /> : null}
+      <MemberPlayers groupId={groupId} standing={standing} can={can} />
+    </>
   )
+}
+
+function isStatsTab(tab: PlayersTab): tab is StatsTab {
+  return StatsTab.options.some((option) => option === tab)
+}
+
+/** Asks for the statistics `GroupNumbers` reads, as it will ask them. */
+function StatsAhead({ groupId }: { groupId: GroupId }): ReactNode {
+  const { periodo, peladas, campeonatos, dias } = Route.useSearch()
+  const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
+  const sources = useMemo(
+    () => sourcesOf({ peladas, campeonatos, dias }),
+    [peladas, campeonatos, dias],
+  )
+  useAskStats(groupId, period, sources)
+  return null
 }
 
 function MemberPlayers({

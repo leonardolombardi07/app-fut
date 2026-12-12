@@ -10,7 +10,7 @@ import {
   type StatsOptions,
 } from '@repo/domain'
 import { useDeferredValue, useMemo } from 'react'
-import { useNamedQueries } from './named-queries'
+import { useAskAhead, useNamedQueries } from './named-queries'
 import { useReady } from './ready'
 
 /**
@@ -75,12 +75,19 @@ function readAnswer(answer: Answer): ServedStats {
  * numbers drawn until its answer comes, rather than dropping the screen back
  * to its skeleton; another player or group waits for its own.
  */
+/** Asks for the statistics without waiting, so they travel with a screen's other answers. */
+export function useAskGroupStats(input: QueryInput<'groupStats'>): void {
+  useAskAhead('groupStats', input)
+}
+
 export function useGroupStats(input: QueryInput<'groupStats'>): ServedStats {
   useReady('memberships')
   const deferred = useDeferredValue(input)
   /* Another group, player or cut is another question: its screen waits rather than drawing the last one's numbers. */
   const asked =
-    deferred.groupId === input.groupId && deferred.playerId === input.playerId && deferred.detail === input.detail
+    deferred.groupId === input.groupId &&
+    deferred.playerId === input.playerId &&
+    deferred.detail === input.detail
       ? deferred
       : input
   const inputs = useMemo(() => [asked], [asked])

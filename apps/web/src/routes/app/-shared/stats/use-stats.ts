@@ -8,7 +8,7 @@ import {
   type Session,
 } from '@repo/domain'
 import { useMemo } from 'react'
-import { useGroupStats, useNow, useSessions } from '@/lib/data'
+import { useAskGroupStats, useGroupStats, useNow, useSessions } from '@/lib/data'
 import { localDay } from '@/lib/local-time'
 import { daysOf, type Period } from './period'
 import { weekdays, type Choice, type Sources, type Weekday } from './scope'
@@ -87,6 +87,19 @@ function askOf(
 
 function isWeekday(day: number): day is Weekday {
   return weekdays.some((weekday) => weekday === day)
+}
+
+/**
+ * Asks for what `useStats(groupId, period, sources)` will read, without
+ * waiting: for a screen whose statistics mount below reads that suspend.
+ */
+export function useAskStats(groupId: GroupId, period: Period, sources: Sources): void {
+  const today = localDay(new Date(useNow()))
+  const ask = useMemo(
+    () => askOf(groupId, period, sources, 'full', undefined, new Date(`${today}T12:00:00`)),
+    [groupId, period, sources, today],
+  )
+  useAskGroupStats(ask)
 }
 
 /** The group's statistics over a period and a pick of peladas, championships and days of the week. */
