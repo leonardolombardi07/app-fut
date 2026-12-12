@@ -16,12 +16,15 @@ export const timeZones = [
   'America/Rio_Branco',
 ] as const
 
+function isOffered(zone: string): zone is (typeof timeZones)[number] {
+  return timeZones.some((offered) => offered === zone)
+}
+
 /** A zone named by its city, accents and all ("São Paulo"); one never offered, by the last part of its name. */
 export function useZoneName(): (zone: string) => string {
   const intl = useIntl()
   return (zone) => {
-    const zones: readonly string[] = timeZones
-    if (zones.includes(zone)) return intl.formatMessage({ id: `timeZone.${zone}` })
+    if (isOffered(zone)) return intl.formatMessage({ id: `timeZone.${zone}` })
     return (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ')
   }
 }
