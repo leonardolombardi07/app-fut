@@ -4,7 +4,14 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { chargeDropIns, finishSession, splitCourt, useLedger, useMemberships } from '@/lib/data'
+import {
+  chargeDropIns,
+  finishSession,
+  splitCourt,
+  useDayLedger,
+  useMemberships,
+  useViewer,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { DayTableCard } from '../../-shared/day-table'
 import { useSessionMediaScope } from '../../-shared/media-scope'
@@ -44,7 +51,8 @@ export function WrapStep({
   const [charged, setCharged] = useState(false)
   const [split, setSplit] = useState(false)
   const [pricing, setPricing] = useState(false)
-  const ledger = useLedger(group.id)
+  const viewer = useViewer().playerId
+  const ledger = useDayLedger(group.id, sessionId, viewer)
   /* Once the court expense stands in the caixa it is the record: the value is not edited here. */
   const recorded = useMemo(
     () =>

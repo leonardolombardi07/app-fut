@@ -21,7 +21,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { requestBooking, useCompetitions, useGroups, useNow } from '@/lib/data'
+import { requestBooking, useGroupCompetitions, useGroups, useNow } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { type VenueAccess } from '../../-shared/access'
@@ -107,13 +107,14 @@ export function BookingSheet({
   const spans = first ? weeklySpans(first, draft.weeks, venue.timeZone) : []
   const problem = first ? spanProblem(first.start, first.end) : undefined
   const at = useNow()
-  const ownCompetitions = useCompetitions()
   const ownGroups = useGroups()
   const past = first !== undefined && first.start < Date.parse(at)
   const clash = spans.find((span) => bookingClash(bookings, { courtId: draft.courtId, ...span }))
   const price = first ? priceOf(venue, draft.courtId, first.start, first.end) : null
 
   const groupId = draft.for === 'venue' ? undefined : draft.for
+  /* The group's own championships, wherever they are played yet: the live list holds them all. */
+  const groupCompetitions = useGroupCompetitions(groupId)
   const from0 = at
   const sessions = [...agenda.sessions.values()]
     .filter(
@@ -124,10 +125,7 @@ export function BookingSheet({
         session.startsAt >= from0,
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-  /* The group's own championships, wherever they are played yet: the live list holds them all. */
-  const competitions = ownCompetitions.filter(
-    (competition) => competition.groupId === groupId && competition.status !== 'finished',
-  )
+  const competitions = groupCompetitions.filter((competition) => competition.status !== 'finished')
 
   function purposeOf(): BookingPurpose {
     const [kind, id] = draft.purpose.split(':')
