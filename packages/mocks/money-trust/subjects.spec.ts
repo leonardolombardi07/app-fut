@@ -558,6 +558,26 @@ describe('named queries by subject', () => {
     expect(
       presentOf(await bySubject(world, 'admin', 'groupForm')).get(people.member),
     ).toBeUndefined()
+    /* The admin answered in and was marked absent, then played a logged game after all. */
+    world.ok(
+      'recordMatch',
+      {
+        matchId: 'm-present',
+        sessionId: ids.live,
+        home: {
+          id: 't-home-p',
+          lineup: { formation: [1], slots: [people.admin, people.monthly], bench: [] },
+        },
+        away: {
+          id: 't-away-p',
+          lineup: { formation: [1], slots: [people.hired, people.dropIn], bench: [] },
+        },
+        at: world.now().toISOString(),
+        keepAsTeams: false,
+        goals: [],
+      },
+      'admin',
+    )
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll-p', courtEntryId: 'court-p' },
@@ -568,8 +588,8 @@ describe('named queries by subject', () => {
       /* Answered in and came, with no game logged: there, though no record counts them. */
       expect(present.get(people.member), as).toEqual([ids.live])
       expect(present.get(people.guest), as).toEqual([ids.live])
-      /* Answered in, marked absent: not there. */
-      expect(present.get(people.admin), as).toBeUndefined()
+      /* Marked absent, but on the pitch in a finished game of the day: there. */
+      expect(present.get(people.admin), as).toEqual([ids.live])
       expect(present, as).toEqual(presentOf(await bySubject(world, 'admin', 'groupForm')))
     }
     expect((await bySubject(world, 'outsider', 'groupForm')).status).toBe(404)
