@@ -743,6 +743,30 @@ export const queries = {
     }),
   }),
 
+  comingGames: query({
+    /* Who is on which side, and the championships themselves, are each group's core; their games, its cups head. */
+    reads: (_input, reader) =>
+      reader.groups.flatMap((group) => [subjectKey('core', group), cupsHead(group)]),
+    /* A group left, or played in from outside, has no coming game of theirs to show. */
+    unopened: () => 'skip',
+    revision: 1,
+    description:
+      "The asker's championship games still to play, in every group they are in: each dated game on the schedule of a running championship where a side they are on plays, with the championship, the group, when it is planned and its two sides (team ids; their names are the championship's). No clock: which are coming up is the device's to say. A championship of no group is not here.",
+    input: z.object({}),
+    output: z.object({
+      games: z.array(
+        z.object({
+          matchId: MatchId,
+          competitionId: CompetitionId,
+          groupId: GroupId,
+          scheduledAt: Instant,
+          homeTeamId: TeamId,
+          awayTeamId: TeamId,
+        }),
+      ),
+    }),
+  }),
+
   myGroups: query({
     forPages: true,
     /* Who they are and where they play is their own; each group's face and open days, its core; their balance, its history. */

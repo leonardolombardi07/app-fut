@@ -1097,6 +1097,45 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  comingGames(ctx) {
+    const groups = myGroupIds(ctx)
+    const mine = ctx.mine()
+    /* The side each of the asker's Players is on, in each running championship of their groups. */
+    const sides = new Map<string, { groupId: GroupId; teamIds: Set<string> }>()
+    for (const competition of ctx.rows('competitions')) {
+      if (competition.status !== 'running') continue
+      if (competition.groupId === undefined || !groups.has(competition.groupId)) continue
+      const teamIds = new Set(
+        competition.teams
+          .filter((team) => teamRoster(team).some((playerId) => mine.has(playerId)))
+          .map((team) => team.id),
+      )
+      if (teamIds.size > 0) sides.set(competition.id, { groupId: competition.groupId, teamIds })
+    }
+    const games = ctx.rows('matches').flatMap((match) => {
+      if (match.context.kind !== 'competition') return []
+      const side = sides.get(match.context.competitionId)
+      if (side === undefined) return []
+      if (match.status !== 'scheduled' || match.scheduledAt === undefined) return []
+      if (!side.teamIds.has(match.homeTeamId) && !side.teamIds.has(match.awayTeamId)) return []
+      return [
+        {
+          matchId: match.id,
+          competitionId: match.context.competitionId,
+          groupId: side.groupId,
+          scheduledAt: match.scheduledAt,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        },
+      ]
+    })
+    return {
+      games: games.sort(
+        (a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.matchId.localeCompare(b.matchId),
+      ),
+    }
+  },
+
   myGroups(ctx) {
     signedIn(ctx)
     const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))

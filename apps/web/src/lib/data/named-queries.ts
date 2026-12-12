@@ -95,6 +95,8 @@ const answeredFrom = {
   groupBonds: ['sessions', 'memberships', 'vouches'],
   /* Each group's face, the reader's role and open days, and their balance there. */
   myGroups: ['groups', 'memberships', 'players', 'sessions', 'ledger'],
+  /* Who is on which side, the schedule, and which groups the reader is in. */
+  comingGames: ['competitions', 'matches', 'memberships', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
   groupMoney: ['ledger', 'paymentClaims', 'pools', 'memberships', 'groups', 'players', 'people'],
   venueAgenda: [
