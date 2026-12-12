@@ -1,12 +1,11 @@
 import { displayName, type Bonds, type GroupId, type PlayerId } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
-import { useBonds, usePlayers, type GroupInsights } from '@/lib/data'
+import { useGroupBonds, usePlayers } from '@/lib/data'
 import { TieEditor } from './tie-editor'
 
-/** `insights` are read into ties only while the sheet is open. */
-export type TiesSource =
-  { kind: 'bonds'; bonds: Bonds } | { kind: 'insights'; insights: GroupInsights }
+/** `group`: the group's bonds are asked for only while the sheet is open. */
+export type TiesSource = { kind: 'bonds'; bonds: Bonds } | { kind: 'group' }
 
 export function TiesSheet({
   groupId,
@@ -50,30 +49,22 @@ export function TiesSheet({
           />
         </div>
       ) : (
-        <FromInsights
-          key={playerId}
-          groupId={groupId}
-          playerId={playerId}
-          insights={source.insights}
-          first={first}
-        />
+        <FromGroup key={playerId} groupId={groupId} playerId={playerId} first={first} />
       )}
     </Sheet>
   )
 }
 
-function FromInsights({
+function FromGroup({
   groupId,
   playerId,
-  insights,
   first,
 }: {
   groupId: GroupId
   playerId: PlayerId
-  insights: GroupInsights
   first: readonly PlayerId[] | undefined
 }) {
-  const bonds = useBonds(groupId, insights, true)
+  const bonds = useGroupBonds(groupId, true)
   return (
     <div className="pb-4">
       <TieEditor
