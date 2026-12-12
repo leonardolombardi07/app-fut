@@ -542,6 +542,13 @@ function sqlSource(
 }
 
 /**
+ * An open call's accepted applicants' ids, as a JSON array: the expression
+ * `open_calls_by_accepted` indexes (migration `20261212183300_reader_calls_index`),
+ * so a reader's hired calls are found by key, not by reading every call.
+ */
+const acceptedApplicants = `jsonb_path_query_array(body, '$.applications[*] ? (@.status == "accepted").playerId')`
+
+/**
  * What a reader is made of, for one statement: their Players (linked to them
  * or with their id), their groups' Players, and the open calls that accepted
  * one of their selves, with those calls' groups (`hiredDays`).
@@ -551,9 +558,8 @@ const readerRows = `mine AS (
   theirs AS (SELECT body #>> '{groupId}' AS g FROM mine),
   selves AS (SELECT $1::text AS id UNION SELECT body #>> '{id}' FROM mine),
   hired AS (
-    SELECT body FROM open_calls WHERE NOT gone AND EXISTS (
-      SELECT 1 FROM jsonb_array_elements(body -> 'applications') AS answer
-      WHERE answer ->> 'status' = 'accepted' AND answer ->> 'playerId' IN (SELECT id FROM selves)))`
+    SELECT body FROM open_calls WHERE NOT gone
+      AND ${acceptedApplicants} ?| ARRAY(SELECT id FROM selves))`
 
 const readerParts = `SELECT 'mine' AS r, body FROM mine
   UNION ALL SELECT 'players', body FROM players
