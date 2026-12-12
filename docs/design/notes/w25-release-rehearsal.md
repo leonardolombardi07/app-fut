@@ -17,6 +17,7 @@ The branch `claude/w25-rehearsal` is staging e6678ee5 with three branches merged
 | Release | Result |
 | --- | --- |
 | prod through r17 | Ran in order. Every migration passed on a copy first, then on the folder. Every row upgrade applied. `health` said `current` and writable. The API of the release before still served the new data (`ahead` or `current`, writable). |
+| r17z (C25.14 zone write half) | Refused by `db:check` over r17 as first built (writes 11 over reads 10; rolled back, that r17 was not writable). With the learn half `182bbea8` inside r17 (`9c2c5808`, 11 / 10), r17 and r17z (`89872cf9`) ran clean from B: 4 of 4 groups got `America/Sao_Paulo`, health current, rollback writable (finding 12). |
 | r18 (P3b) | **Stops.** `person_id_backfill` migrates. Then `20261212_person_player_settled` refuses and writes nothing, with "player player-nina has no group". The release cannot finish (finding 1). |
 
 ## How to run it
@@ -176,6 +177,9 @@ the typed engine (`-Engine`, finding 9).
     compares with it (`SHAPE_BASE`). Compared with 45d29759 instead, it fails.
 11. **Rollbacks held everywhere.** Each release's previous API ran healthy and writable on the
     data the release left.
+12. **The C25.14 learn half needs a release before its write half.** None of r16, B or r17 as first
+    built read shape 11, so the write half refused itself. Fixed in the rehearsal by building r17
+    with `182bbea8` (11 / 10). P3b must now be merged on top of r17z.
 
 ## How this differs from production
 
