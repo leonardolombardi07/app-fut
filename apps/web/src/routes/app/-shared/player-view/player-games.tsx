@@ -1,7 +1,6 @@
-import { displayName, playerHistory, type GroupId, type PlayerId } from '@repo/domain'
-import { useMemo } from 'react'
+import { displayName, type GroupId, type PlayerHistoryDay, type PlayerId } from '@repo/domain'
 import { useIntl } from 'react-intl'
-import { useGroupInsights, usePlayer, type GroupInsights } from '@/lib/data'
+import { usePlayer } from '@/lib/data'
 import { SideView } from '../side-view'
 import { MatchHistory, type MatchFilter } from '../stats/match-history'
 import { type Period } from '../stats/period'
@@ -11,27 +10,25 @@ import { useStats } from '../stats/use-stats'
 /** A player's numbers on their profile cover their whole history in the group. */
 export const wholeHistory: Period = { kind: 'all' }
 
-/** The same projection the profile's counts read, so "10 jogos" lists ten games. */
+const noDays: readonly PlayerHistoryDay[] = []
+
+/** The same answer the profile's counts read, so "10 jogos" lists ten games. */
 export function PlayerGames({
   groupId,
-  insights,
   playerId,
   filter,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   playerId: PlayerId
   /** As the count pressed: the wins from the wins. */
   filter: MatchFilter
 }) {
-  const { stats, input } = useStats(groupId, insights, wholeHistory, allSources, 'players')
-  const row = stats.players.get(playerId)
-  const days = useMemo(() => playerHistory(input, row), [input, row])
-  return <MatchHistory key={filter} days={days} initialFilter={filter} />
+  const { history } = useStats(groupId, wholeHistory, allSources, 'players', playerId)
+  return <MatchHistory key={filter} days={history ?? noDays} initialFilter={filter} />
 }
 
 /**
- * Reads the group's history itself, so it follows new results while open
+ * Asks the group's statistics itself, so it follows new results while open
  * instead of keeping what was there when it was opened.
  */
 export function PlayerGamesSide({
@@ -46,7 +43,6 @@ export function PlayerGamesSide({
   onClose: () => void
 }) {
   const intl = useIntl()
-  const insights = useGroupInsights(groupId)
   const player = usePlayer(playerId)
   return (
     <SideView
@@ -55,7 +51,7 @@ export function PlayerGamesSide({
       onClose={onClose}
       testId="player-games-panel"
     >
-      <PlayerGames groupId={groupId} insights={insights} playerId={playerId} filter={filter} />
+      <PlayerGames groupId={groupId} playerId={playerId} filter={filter} />
     </SideView>
   )
 }

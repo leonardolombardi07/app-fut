@@ -221,8 +221,8 @@ export function PlayerView({
   const viewer = useViewer()
   /* Computed once here and passed down: every tab reads the same history. */
   const insights = useGroupInsights(groupId)
-  /* The whole history, read once: the heading's counts and the statistics tab unfiltered. */
-  const whole = useStats(groupId, insights, wholeHistory, allSources, 'players')
+  /* The whole history, read once: the heading's counts, their games and the statistics tab unfiltered. */
+  const whole = useStats(groupId, wholeHistory, allSources, 'players', player.id)
   const record = whole.stats.players.get(player.id)
   const openSide = useOpenSide()
   const openGames =
@@ -371,7 +371,7 @@ export function PlayerView({
             />
           </TabPanel>
           <TabPanel value="estatisticas">
-            <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
+            <StatsTab playerId={player.id} groupId={groupId} />
           </TabPanel>
           <TabPanel value="avaliacoes">
             <ReviewsTab player={player} groupId={groupId} />
