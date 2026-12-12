@@ -104824,7 +104824,7 @@
                       },
                       "cursor": {
                         "type": "string",
-                        "maxLength": 200
+                        "maxLength": 400
                       }
                     }
                   }

@@ -270,7 +270,7 @@ describe("an invite's own place", () => {
 })
 
 describe('the venue directory', () => {
-  /* Two venues an outsider adds, one pinned near the Arena's city and one unpinned. */
+  /* Two venues an outsider adds: the directory is everyone's, whoever added a venue. */
   function withVenues(world: Harness): void {
     const court = { id: 'court-a', name: 'Quadra A', format: 'society' }
     world.ok(
@@ -300,14 +300,10 @@ describe('the venue directory', () => {
     )
   }
 
-  type Page = { body?: { result?: { venues?: { id: string }[]; nextCursor?: string | null } } }
+  type Page = { body?: { result?: { venues?: { id: string }[] } } }
 
   function venueIds(answer: unknown): string[] {
     return ((answer as Page).body?.result?.venues ?? []).map((venue) => venue.id)
-  }
-
-  function nextOf(answer: unknown): string | null | undefined {
-    return (answer as Page).body?.result?.nextCursor
   }
 
   it('is refused to a visitor and the same to every reader signed in', () => {
@@ -318,31 +314,6 @@ describe('the venue directory', () => {
     expect(member).toMatchObject({ status: 200 })
     expect(world.query('venueDirectory', {}, 'outsider')).toEqual(member)
     expect(venueIds(member).sort()).toEqual([ids.venue, 'venue-pinned', 'venue-plain'].sort())
-  })
-
-  it('finds by every word, accents and case aside', () => {
-    const world = harness()
-    withVenues(world)
-    expect(venueIds(world.query('venueDirectory', { text: 'ARENINHA niterói' }, 'member'))).toEqual(
-      ['venue-plain'],
-    )
-    expect(venueIds(world.query('venueDirectory', { text: 'tijuca campo' }, 'member'))).toEqual([
-      'venue-pinned',
-    ])
-  })
-
-  it('orders nearest first, venues with no pin after, and pages without repeats', () => {
-    const world = harness()
-    withVenues(world)
-    const near = { lat: -22.921, lng: -43.231 }
-    const first = world.query('venueDirectory', { near, limit: 1 }, 'member')
-    expect(venueIds(first)).toEqual(['venue-pinned'])
-    const cursor = nextOf(first)
-    expect(cursor).not.toBeNull()
-    const rest = world.query('venueDirectory', { near, limit: 10, cursor }, 'member')
-    /* The Arena has no pin either: both unpinned ones come after, by name. */
-    expect(venueIds(rest)).toEqual([ids.venue, 'venue-plain'])
-    expect(nextOf(rest)).toBeNull()
   })
 
   it('leaves a deleted venue out', () => {

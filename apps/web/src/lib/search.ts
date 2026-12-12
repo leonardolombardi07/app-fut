@@ -1,2 +1,2 @@
-/* One rule for the device and the API: the venue directory finds by the same words (`@repo/domain`). */
+/* One rule for the device and the API: a leaf of `@repo/domain` (`text-search.ts`). */
 export { needlesOf, normalize } from '@repo/domain'

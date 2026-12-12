@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { needlesOf, normalize } from './text-search'
 import { GeoPoint, Venue } from './venue'
 
 /*
@@ -8,19 +9,6 @@ import { GeoPoint, Venue } from './venue'
  * so a screen that chooses a place asks this; a venue a held subject names
  * travels beside that subject instead.
  */
-
-/** Case and accents do not matter: "joao" finds the name with its accent. */
-export function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-}
-
-/** The words of a search, each to be found somewhere: "ra mei" is two needles. */
-export function needlesOf(query: string): string[] {
-  return normalize(query).split(/\s+/).filter(Boolean)
-}
 
 /** Whether every word is in the venue's name, neighbourhood, city or address. */
 export function venueMatches(venue: Venue, needles: readonly string[]): boolean {
@@ -49,7 +37,7 @@ export const VenueDirectoryInput = z.object({
   near: GeoPoint.optional(),
   limit: z.number().int().min(1).max(venueDirectoryMax).default(20),
   /** A page's `nextCursor`: where the following page starts. */
-  cursor: z.string().max(200).optional(),
+  cursor: z.string().max(400).optional(),
 })
 export type VenueDirectoryInput = z.infer<typeof VenueDirectoryInput>
 
@@ -61,35 +49,60 @@ export const VenueDirectoryAnswer = z.object({
 export type VenueDirectoryAnswer = z.infer<typeof VenueDirectoryAnswer>
 
 /*
- * The order is a key per venue: unpinned venues after pinned ones when
- * ordering by distance, then the distance in metres (fixed width), then the
- * name and the id, so the order is total and a page's last key says exactly
- * where the next one starts, whatever was added meanwhile.
+ * The order is a key per venue: when ordering by distance, pinned venues
+ * before unpinned ones, then the distance in metres; then the name and the
+ * id, so the order is total and a page's last key says exactly where the
+ * next one starts, whatever was added meanwhile. The cursor is that key as
+ * JSON: printable, so it travels in a query's address too.
  */
-function keyOf(venue: Venue, near: GeoPoint | undefined): string {
-  const name = `${normalize(venue.name)}\u0000${venue.id}`
-  if (near === undefined) return name
-  if (venue.location === undefined) return `1\u0000${name}`
-  const metres = Math.min(Math.round(distanceKm(near, venue.location) * 1000), 99_999_999)
-  return `0\u0000${String(metres).padStart(8, '0')}\u0000${name}`
+const VenueKey = z.tuple([z.number().int(), z.number().int(), z.string(), z.string()])
+type VenueKey = z.infer<typeof VenueKey>
+
+function keyOf(venue: Venue, near: GeoPoint | undefined): VenueKey {
+  const name = normalize(venue.name)
+  if (near === undefined) return [0, 0, name, venue.id]
+  if (venue.location === undefined) return [1, 0, name, venue.id]
+  return [0, Math.round(distanceKm(near, venue.location) * 1000), name, venue.id]
 }
 
-/** A page of the directory: the venues `rows` holds that match, in order, after `cursor`. */
+function compare(a: VenueKey, b: VenueKey): number {
+  if (a[0] !== b[0]) return a[0] - b[0]
+  if (a[1] !== b[1]) return a[1] - b[1]
+  if (a[2] !== b[2]) return a[2] < b[2] ? -1 : 1
+  if (a[3] !== b[3]) return a[3] < b[3] ? -1 : 1
+  return 0
+}
+
+/** A page's cursor read back, or undefined: not one this query gave. */
+export function venueCursorOf(cursor: string): VenueKey | undefined {
+  try {
+    const parsed = VenueKey.safeParse(JSON.parse(cursor))
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A page of the directory: the venues `rows` holds that match, in order,
+ * after `after` (a cursor read with `venueCursorOf`).
+ */
 export function venueDirectoryPage(
   rows: readonly Venue[],
-  input: VenueDirectoryInput,
+  input: Omit<VenueDirectoryInput, 'cursor'>,
+  after: VenueKey | undefined,
 ): VenueDirectoryAnswer {
   const needles = needlesOf(input.text ?? '')
   const ordered = rows
     .filter((venue) => venueMatches(venue, needles))
     .map((venue) => ({ venue, key: keyOf(venue, input.near) }))
-    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-  const after = input.cursor
-  const rest = after === undefined ? ordered : ordered.filter((each) => each.key > after)
+    .sort((a, b) => compare(a.key, b.key))
+  const rest =
+    after === undefined ? ordered : ordered.filter((each) => compare(each.key, after) > 0)
   const page = rest.slice(0, input.limit)
   const last = page.at(-1)
   return {
     venues: page.map((each) => each.venue),
-    nextCursor: rest.length > page.length && last !== undefined ? last.key : null,
+    nextCursor: rest.length > page.length && last !== undefined ? JSON.stringify(last.key) : null,
   }
 }

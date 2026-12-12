@@ -143,6 +143,7 @@ import {
   CompetitionId,
   SessionId,
   type LinkOfferSummary,
+  venueCursorOf,
   venueDirectoryPage,
 } from '@repo/domain'
 import { type Db } from './db'
@@ -1826,8 +1827,12 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
 
   venueDirectory(ctx, input) {
     signedIn(ctx)
+    const { cursor, ...asked } = input
+    const after = cursor === undefined ? undefined : venueCursorOf(cursor)
+    if (cursor !== undefined && after === undefined)
+      refuse('invalid', 'cursor: not one this query gave')
     /* The directory is everyone's (read rule `directory`): deleted venues are left out with the rest. */
-    return venueDirectoryPage(ctx.rows('venues'), input)
+    return venueDirectoryPage(ctx.rows('venues'), asked, after)
   },
 
   venueAgenda(ctx, input) {
