@@ -62,6 +62,11 @@ function minutesOf(time: string): number | undefined {
   return hours < 24 && minutes < 60 ? hours * 60 + minutes : undefined
 }
 
+/** The zone the device's own clock is on: the time its reader takes for their own. */
+export function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone
+}
+
 /** The clock of the page it is called in: its group's (`PageClock`), else the app's default. */
 export function useClockZone(): string {
   return useIntl().timeZone ?? defaultTimeZone

@@ -1,6 +1,7 @@
 import {
   can,
   competitionTeamLabel,
+  groupTimeZone,
   evaluateEntry,
   outsiderProfile,
   ruleForStanding,
@@ -122,6 +123,8 @@ export function subjectOf(call: OpenCall, world: World): Subject | undefined {
  */
 export type CallLabels = {
   groupName: string
+  /** Its group's clock (C25.16); absent from an API before it was served. */
+  timeZone: string | undefined
   venue: { id: VenueId; name: string; neighborhood: string } | undefined
   about:
     | { kind: 'session'; startsAt: Instant; playersPerTeam: number }
@@ -141,6 +144,7 @@ export function labelsOf(subject: Subject): CallLabels {
   const venue = subject.venue
   const base = {
     groupName: subject.group.name,
+    timeZone: groupTimeZone(subject.group),
     venue:
       venue === undefined
         ? undefined
@@ -177,6 +181,7 @@ export function labelsOf(subject: Subject): CallLabels {
 export function labelsOfItem(item: DiscoverFeedItem): CallLabels | undefined {
   const base = {
     groupName: item.groupName,
+    timeZone: item.timeZone,
     venue:
       item.venue === undefined
         ? undefined

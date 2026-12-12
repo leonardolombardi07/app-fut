@@ -1,12 +1,20 @@
-import { type DayStats } from '@repo/domain'
+import { type CompetitionId, type DayStats, type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { DayClock } from './day-clocks'
 import { DayBody, DayFacts, DayFooter, DayHeading, DayIcon } from './day-panel'
 import { SideView } from '../side-view'
 import { dayKey, occasionLink, opensOccasion, type ClosedDays } from './occasion'
+
+/** Which group's clock a day is on, on a list across groups (`DayClock`). */
+function clockKeys(day: DayStats): { groupId: GroupId | undefined; competitionId?: CompetitionId } {
+  return day.occasion.kind === 'session'
+    ? { groupId: day.session?.groupId }
+    : { groupId: undefined, competitionId: day.occasion.competitionId }
+}
 
 const cardClass = 'flex items-start gap-3 rounded-2xl border border-border bg-surface p-4'
 
@@ -120,19 +128,22 @@ export function DaysPanel({
           </p>
           <ul className="flex flex-col gap-2">
             {newest.map((day) => (
-              <DayCard
-                key={dayKey(day)}
-                day={day}
-                opens={opensOccasion(day.occasion, closedDays)}
-                onOpen={() => {
-                  setOpen(day)
-                }}
-              />
+              <DayClock key={dayKey(day)} {...clockKeys(day)}>
+                <DayCard
+                  day={day}
+                  opens={opensOccasion(day.occasion, closedDays)}
+                  onOpen={() => {
+                    setOpen(day)
+                  }}
+                />
+              </DayClock>
             ))}
           </ul>
         </div>
       ) : (
-        <DayBody key={dayKey(open)} day={open} />
+        <DayClock {...clockKeys(open)}>
+          <DayBody key={dayKey(open)} day={open} />
+        </DayClock>
       )}
     </SideView>
   )

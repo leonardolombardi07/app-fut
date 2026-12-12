@@ -36,7 +36,8 @@ import { OpenCallSheet } from '../../-shared/hiring/open-call-sheet'
 import { shownPolicy } from '../../-shared/shown-policy'
 import { type ManagedCall } from './player-details'
 import { PostWhen } from './player-details'
-import { ago, callWhere } from './words'
+import { CallWhere } from './call-where'
+import { ago } from './words'
 import { labelsOf, type Subject } from './world'
 
 export type InboxCall = ManagedCall & { subject: Subject }
@@ -187,7 +188,6 @@ function byWaiting(a: { status: string; at: string }, b: { status: string; at: s
 
 function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
   const intl = useIntl()
-  const format = useFormat()
   const { call, subject, title } = item
   const left = spotsLeft(call)
   const rows = [...call.applications].sort(byWaiting)
@@ -206,7 +206,7 @@ function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
             {title}
           </button>
           <p className="text-sm text-text-muted first-letter:uppercase">
-            {callWhere(intl, format, labelsOf(subject))}
+            <CallWhere labels={labelsOf(subject)} />
           </p>
         </div>
         <Badge tone={left > 0 ? 'positive' : 'neutral'}>

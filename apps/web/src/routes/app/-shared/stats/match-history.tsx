@@ -26,6 +26,7 @@ import { occasionLink } from './occasion'
 import { useVirtualList } from '../virtual-list'
 import { sideName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
+import { DayClock } from './day-clocks'
 
 /* One player's games, from `playerHistory`, so they agree with the statistics above. */
 
@@ -186,12 +187,14 @@ function Days({
         const groupId = groupIdOf(day)
         return (
           <li key={day.key} className="min-w-0">
-            <DayCard
-              day={day}
-              matches={matches}
-              group={groupId === undefined ? undefined : groups?.get(groupId)}
-              opens={opensDay(day, closed)}
-            />
+            <DayClock groupId={groupId}>
+              <DayCard
+                day={day}
+                matches={matches}
+                group={groupId === undefined ? undefined : groups?.get(groupId)}
+                opens={opensDay(day, closed)}
+              />
+            </DayClock>
           </li>
         )
       }),
@@ -504,6 +507,20 @@ const fewestRecent = 3
  * numbers, it takes the height of its row and lists as many as fit whole;
  * stacked, it lists `count`.
  */
+/** Its day named on its own group's clock (`DayClock`). */
+function RecentLine({
+  day,
+  item,
+  opens,
+}: {
+  day: PlayerHistoryDay
+  item: PlayerMatch
+  opens: boolean
+}) {
+  const dayLabel = useDayLabel()
+  return <MatchLine item={item} kicker={dayLabel(day)} opens={opens} />
+}
+
 export function RecentMatches({
   days,
   closed,
@@ -519,7 +536,6 @@ export function RecentMatches({
   fill?: boolean
 }) {
   const intl = useIntl()
-  const dayLabel = useDayLabel()
   const most = fill ? mostRecent : count
   const recent = useMemo(
     () =>
@@ -564,7 +580,9 @@ export function RecentMatches({
     >
       {shown.map(({ day, item }) => (
         <li key={lineKey(item)}>
-          <MatchLine item={item} kicker={dayLabel(day)} opens={opensDay(day, closed)} />
+          <DayClock groupId={groupIdOf(day)}>
+            <RecentLine day={day} item={item} opens={opensDay(day, closed)} />
+          </DayClock>
         </li>
       ))}
     </ul>
