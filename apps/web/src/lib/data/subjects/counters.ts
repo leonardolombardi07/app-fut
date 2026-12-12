@@ -30,6 +30,8 @@ type Tally = {
   refused: Map<string, number>
   signals: { count: number; totalMs: number; maxMs: number }
   prefetch: { asked: number; kept: number; skipped: number; used: number }
+  /** Times the vendor's socket was found deaf (`live.ts`, section 17). */
+  deaf: number
 }
 
 function fresh(): Tally {
@@ -38,6 +40,7 @@ function fresh(): Tally {
     refused: new Map(),
     signals: { count: 0, totalMs: 0, maxMs: 0 },
     prefetch: { asked: 0, kept: 0, skipped: 0, used: 0 },
+    deaf: 0,
   }
 }
 
@@ -81,6 +84,11 @@ export function countRefused(code: string): void {
     refusalCode.test(code) && (tally.refused.has(code) || tally.refused.size < codesAtMost)
   const as = known ? code : 'other'
   tally.refused.set(as, more(tally.refused.get(as) ?? 0))
+}
+
+/** The vendor's socket subscribed but did not tell what the poll found. */
+export function countDeaf(): void {
+  if (counting) tally.deaf = more(tally.deaf)
 }
 
 export function countPrefetch(what: 'asked' | 'kept' | 'skipped' | 'used'): void {
@@ -134,6 +142,7 @@ export type DataReport = {
   refused: Record<string, number>
   signals: { count: number; totalMs: number; maxMs: number }
   prefetch: { asked: number; kept: number; skipped: number; used: number }
+  deaf: number
 }
 
 /**
@@ -160,6 +169,7 @@ export function takeReport(): DataReport | undefined {
     refused: Object.fromEntries(tally.refused),
     signals: { ...tally.signals },
     prefetch: { ...tally.prefetch },
+    deaf: tally.deaf,
   }
   tally = fresh()
   return report

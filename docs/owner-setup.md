@@ -412,6 +412,20 @@ C21.15 (an invite link that needs an account) waits for this (decision 22).
   trial day is the first real figure.
 - **How you know it worked:** once built, a change on one phone shows on another within a second.
   Request lines show `signals.publish` with no failures.
+- **Reminder, dated 2026-12-12: the publishing key expires on 2027-12-01.** Rotate it before
+  then. Put it in your calendar, since nothing in the app warns.
+  - On that day every publish answers 401 or 403. Writes still work, and pages find the socket
+    deaf and poll as before (`docs/design/data-loading.md` section 17). But changes no longer
+    arrive within a second, and every write logs a `signals.publish` warning.
+  - Only the API uses the key, so rotating it touches no open page. Two paths, both **to verify**
+    against AWS before relying on them:
+    1. Deploy the stack again with a later `ApiKeyExpires` (at most 365 days from that day).
+       **To verify:** that CloudFormation updates the key's expiry in place and keeps the same
+       key. If it does, no variable changes.
+    2. A second key beside the first: add a second `AWS::AppSync::ApiKey` to the template and
+       deploy the stack, put the new key in `SIGNALS_APPSYNC_API_KEY` and redeploy the API, then
+       remove the old key and deploy the stack again. **To verify:** that an Event API accepts two
+       keys at once.
 
 ## Not in this list
 

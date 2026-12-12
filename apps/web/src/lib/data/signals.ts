@@ -1,7 +1,7 @@
 import { ChangeFeed, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { refresh } from './collections'
-import { heard as heardMoved, heardEverything, liveSocketOpen } from './live'
+import { heard as heardMoved, heardEverything, liveSocketTells, pollAnswered } from './live'
 import { startLiveSocket } from './live-socket'
 import { prototypeEnabled } from './prototype'
 import { apiFetch, changeCursor, moveCursor, publicChannelQuery, signedIn } from './real-api'
@@ -38,7 +38,7 @@ const gatherFor = 60
 /** How often the feed is asked: someone signed in may be at a game; a visitor reads a table. */
 const signedInEvery = 1_500
 const visitorEvery = 5_000
-/** While a vendor's socket is open, the poll is only its fallback (data-loading.md section 17). */
+/** While a vendor's socket is open and telling, the poll is only its fallback (data-loading.md section 17). */
 const fallbackEvery = 60_000
 
 /**
@@ -92,8 +92,9 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
     if (asking && forced) askAfter = true
     if (asking || stopped || document.hidden || since === undefined) return
     if (Date.now() < quietUntil) return
-    if (!forced && liveSocketOpen() && Date.now() - askedAt < fallbackEvery) return
+    if (!forced && liveSocketTells() && Date.now() - askedAt < fallbackEvery) return
     askedAt = Date.now()
+    const asked = askedAt
     asking = true
     let again = false
     try {
@@ -114,11 +115,18 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
           if (restored) {
             onChange(resourceNames)
             heardEverything()
+            pollAnswered(asked, feed.data.seq, undefined)
           } else {
             if (feed.data.changed.length > 0) onChange(feed.data.changed)
             /* The store cannot say what moved since this cursor; an API from before subjects says neither. */
             if (feed.data.everything === true) heardEverything()
             else if (feed.data.moved !== undefined) heardMoved(feed.data.moved)
+            /* Whether the socket told what this answer found (a deaf socket, section 17). */
+            pollAnswered(
+              asked,
+              feed.data.seq,
+              feed.data.everything === true ? undefined : feed.data.moved,
+            )
           }
         } else again = true
       }

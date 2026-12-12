@@ -15,7 +15,8 @@ import { api, ensureBackend } from '../backend'
 import { onHeard } from '../live'
 import { currentPlayerId } from '../persona'
 import { prototypeEnabled } from '../prototype'
-import { signedIn } from '../real-api'
+import { currentClientId, signedIn } from '../real-api'
+import { fakePublish } from '../fake-vendor'
 import { startRealtime } from '../signals'
 import {
   feedOf,
@@ -1042,6 +1043,9 @@ function apply(answer: SubjectsAnswer): { rows: number; dropped: number } {
  */
 export function applyWrote(wrote: readonly Wrote[]): void {
   if (forgotten) return
+  /* Local runs only: what the API published for this write, carried by the fake vendor (`fake-vendor.ts`). */
+  const origin = currentClientId()
+  fakePublish(wrote.map((entry) => ({ subject: entry.subject, version: entry.version, origin })))
   const inPlace: SubjectsAnswer['subjects'] = []
   for (const entry of wrote) {
     const key = SubjectKey.safeParse(entry.subject)
