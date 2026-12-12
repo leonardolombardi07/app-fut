@@ -8,7 +8,6 @@ import {
   SignalsConnection,
   SubjectsRequest,
   historyPageLimit,
-  historyDayZone,
   historyFilterPaths,
   historyRanged,
   historyResources,
@@ -528,7 +527,7 @@ export function buildOpenApi(): JsonSchema {
               name: 'zone',
               in: 'query',
               required: false,
-              description: `With from or to: the IANA time zone a recorded instant is read in (${historyDayZone} when absent).`,
+              description: `With from or to: the IANA time zone a recorded instant is read in (the group's own when absent).`,
               schema: { type: 'string' },
             },
           ]
