@@ -20,6 +20,14 @@
  *   in the old shape.
  * The shape it found is kept in the trigger function's comment, for `reopen`.
  *
+ * `close` refuses, changing nothing, while someone without an account has ties to
+ * more than one live group: hop 1's fold (dedc8211, `20261211_person_player`)
+ * refuses that person, writing nothing, after hop 1 has migrated, which would
+ * leave the store closed with no way back but a restore. Counted as the fold
+ * counts it (a membership, a removed membership or a day as a visitor, in a group
+ * not deleted; "no account" from the player's own row), under the same lock as
+ * the closing, so no tie can land between the count and the close.
+ *
  * The trigger reads `player_id` through `to_jsonb`, so it holds no dependency on
  * the column: hop 2's DROP COLUMN goes through, and from then on it lets every
  * write pass. `finish` removes it. It is not a row upgrade's job: upgrades
@@ -172,6 +180,30 @@ async function locked(db, work) {
   }
 }
 
+/**
+ * Players hop 1's fold cannot fold: no account and ties to more than one live
+ * group (`packages/mocks/src/fold.ts` at dedc8211). Read on production's tables.
+ */
+async function guestsInTwoGroups(db) {
+  const [row] = await db.query(`
+    WITH ties AS (
+      SELECT player_id, group_id FROM memberships WHERE NOT gone
+      UNION SELECT body->>'playerId', group_id FROM removed_memberships WHERE NOT gone
+      UNION SELECT player_id, group_id FROM attendances WHERE NOT gone
+    )
+    SELECT count(*)::int AS guests FROM (
+      SELECT t.player_id
+        FROM ties t
+        JOIN players p ON p.key = t.player_id AND NOT p.gone
+       WHERE p.body->>'groupId' IS NULL
+         AND COALESCE(p.body #>> '{account,kind}', '') <> 'claimed'
+         AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.key = t.group_id AND g.deleted_at IS NOT NULL)
+       GROUP BY t.player_id
+      HAVING count(DISTINCT t.group_id) > 1
+    ) shared`)
+  return row?.guests ?? 0
+}
+
 async function close(db) {
   await locked(db, async (state) => {
     if (state.guard && state.trigger && state.shape !== null && state.shape >= closedShape) {
@@ -190,6 +222,11 @@ async function close(db) {
     if (!state.playerId || state.personId)
       throw new Refused("auth_user is not production's (player_id kept, no person_id)")
     if (state.guard || state.trigger) throw new Refused('half a closure is there: run reopen first')
+    const guests = await guestsInTwoGroups(db)
+    if (guests > 0)
+      throw new Refused(
+        `${guests} player(s) without an account are tied to more than one live group: hop 1's fold would refuse them after migrating`,
+      )
     /* The trigger first: once it is in, no account changes its player, whatever comes next. */
     await db.query(`
       CREATE FUNCTION ${guard}() RETURNS trigger LANGUAGE plpgsql AS $$
