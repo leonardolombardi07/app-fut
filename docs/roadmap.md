@@ -185,6 +185,7 @@ Recorded in full in `backlog.csv` (wave 24 and the notes of the rows named).
 
 ### Tooling
 
+- [x] **A light check per branch and the route-tree guard in CI** (decision 18 of 2026-12-12, on its branch): `pnpm check:branch` runs the full check's steps for the changed packages and their dependents only, and the full one when a root file changed; the full `pnpm check` on `staging` stays the gate. CI fails a pull request or a `staging` push whose `routeTree.gen.ts` is stale (`ci.yml`, `route-tree.yml`). Neither workflow has run yet.
 - The shadcn CLI has not been run; primitives follow its structure by hand.
 - The seed is created relative to the first load: once its Thursday kick-off passes, the home has no next game (schedule one, or reset the data in `/dev`).
 
