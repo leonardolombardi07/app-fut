@@ -80,3 +80,16 @@ The full list as asked is in the session transcript; each item below gives the o
 **Answer.** "57-59 - Crie uma subsessão pra me orientar nisso."
 
 **What it changes.** A guidance session walks the owner through the AWS bill and alert and the AppSync cleanup, publishing the Google client and filling the privacy policy, reading back the Vercel variables (`SIGN_UP`, a long `ADMIN_TOKEN`), real phones for the offline proof, and (from 26) the AppSync resources for today's release.
+
+## 33, 34, 40, 41, 46, 55 after explanation
+
+**Answer.** "Aceito as seis"
+
+- 33: `recordDecider` is refused before the match kicks off, like the other match events. Row: a refusal in the match-state rules, a case in the suite (results).
+- 34: the three-reviewer rule stays: a peer-review rating counts only once three different people reviewed the player (C22.3 as built).
+- 40: a finished day can be reopened and a cancelled day reinstated (`reopenSession`, `reinstateSession`); the restore commands no screen calls leave the public contract.
+- 41: one command per pelada setting, each with the compare-and-set check; `updateSession` and the duplicate capacity, place and start commands go; the verb table is the rule for new commands.
+- 46: one `Occasion` (`about`: a pelada or a championship, never both) everywhere, the caixa first; an entry naming both is refused.
+- 55: the first payee, if money ever moves through the app, is the venue. Recorded only, not worked on (with 53 and 56).
+
+All of 1 to 59 are now answered.
