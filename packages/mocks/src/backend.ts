@@ -313,6 +313,7 @@ import {
   shownPlayer,
   without,
 } from './person-player'
+import { shownPosition, withStoredOverall, writtenAttributes } from './stored-overall'
 import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
 import {
   answerHistoryPage,
@@ -2387,7 +2388,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         playerId,
         role: role ?? 'member',
         billing: storedBilling(billing ?? 'unset'),
-        attributes: copied?.attributes ?? attributes ?? {},
+        attributes: withStoredOverall(copied?.attributes ?? attributes ?? {}, position),
         ...((copied?.playstyles ?? playstyles) === undefined
           ? {}
           : { playstyles: copied?.playstyles ?? playstyles }),
@@ -2569,7 +2570,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
     const actor = allow(ctx, membership.groupId, 'ratings.edit')
     refuseTakenId(ctx, 'attributeChanges', input.changeId)
-    putMembership(ctx.db, { ...membership, attributes: input.attributes })
+    const attributes = writtenAttributes(
+      membership.attributes,
+      input.attributes,
+      shownPosition(ctx.db, membership.playerId),
+    )
+    putMembership(ctx.db, { ...membership, attributes })
     /* Append-only: what it was and what it is now, so the overall's rise or fall can be read. */
     ctx.db.put('attributeChanges', {
       id: input.changeId,
@@ -2577,7 +2583,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       membershipId: membership.id,
       playerId: membership.playerId,
       before: membership.attributes,
-      after: input.attributes,
+      after: attributes,
       by: actor,
       at: ctx.now,
     })
@@ -2600,7 +2606,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     input.entries.forEach((entry, index) => {
       const membership = memberships[index]
       if (!membership) return
-      putMembership(ctx.db, { ...membership, attributes: entry.attributes })
+      const attributes = writtenAttributes(
+        membership.attributes,
+        entry.attributes,
+        shownPosition(ctx.db, membership.playerId),
+      )
+      putMembership(ctx.db, { ...membership, attributes })
       /* One line per player, all with the save's batch and time: one snapshot each. */
       ctx.db.put('attributeChanges', {
         id: entry.changeId,
@@ -2608,7 +2619,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         membershipId: membership.id,
         playerId: membership.playerId,
         before: membership.attributes,
-        after: entry.attributes,
+        after: attributes,
         batchId: input.batchId,
         by: actor,
         at: ctx.now,
@@ -4653,7 +4664,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.about === undefined ? {} : { about: input.about }),
       voice: standing === 'admin' ? 'organizer' : 'player',
       overall: input.overall,
-      attributes: input.attributes,
+      /* A review's overall is its own field: one sent inside its attributes is not kept. */
+      attributes: without(input.attributes, ['overall']),
     })
   },
 

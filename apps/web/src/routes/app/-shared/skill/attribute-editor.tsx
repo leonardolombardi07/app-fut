@@ -1,13 +1,14 @@
 import {
   AttributeLink,
   attributesIn,
+  computedOverall,
   detailValue,
   editDetail,
+  editGroup,
   groupValue,
   groupsFor,
   neutralScore,
   overallOf,
-  setGroup,
   setOverall,
   simplifyGroup,
   skillScore,
@@ -16,6 +17,7 @@ import {
   type Membership,
   type Player,
   type Position,
+  type SkillScore,
 } from '@repo/domain'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
@@ -29,10 +31,14 @@ import { useSettled } from '../use-settled'
 import { AttributeHelp, type Explained } from './attribute-info'
 import { PlaceInGroup, peerValues, type RatedPeer } from './place-in-group'
 
-/** A group's slider moves that group alone: never another one (architecture.md, attributes). */
+/**
+ * A group's slider moves that group alone: never another one, and the overall
+ * only in "Geral acompanha" ("One scale", architecture.md).
+ */
 function GroupEditor({
   group,
   attributes,
+  position,
   link,
   peers,
   held,
@@ -41,7 +47,8 @@ function GroupEditor({
 }: {
   group: AttributeGroup
   attributes: Attributes
-  /** For the details only: what a detail does to its group. */
+  position: Position | undefined
+  /** Whether the stored overall stays or follows what the groups add up to. */
   link: AttributeLink
   peers: readonly RatedPeer[] | undefined
   /** The control last moved: only it shows its place in the group, so the list stays quiet. */
@@ -71,7 +78,7 @@ function GroupEditor({
             restAt={neutralScore}
             testId={`attribute-${group}`}
             onValueChange={(value) => {
-              onChange(group, (from) => setGroup(from, group, skillScore(value)))
+              onChange(group, (from) => editGroup(from, group, skillScore(value), link, position))
             }}
           />
           {peers !== undefined && held === group ? (
@@ -122,7 +129,7 @@ function GroupEditor({
                 testId={`attribute-${detail.name}`}
                 onValueChange={(value) => {
                   onChange(`${group}/${detail.name}`, (from) =>
-                    editDetail(from, group, detail.name, skillScore(value), link),
+                    editDetail(from, group, detail.name, skillScore(value), link, position),
                   )
                 }}
               />
@@ -158,6 +165,42 @@ function GroupEditor({
         </div>
       ) : null}
     </li>
+  )
+}
+
+/**
+ * What the groups add up to at the position, beside the stored overall while
+ * the two differ, with the way to take it: the number "Geral acompanha" would
+ * have set.
+ */
+function ComputedOverall({
+  attributes,
+  position,
+  onUse,
+}: {
+  attributes: Attributes
+  position: Position | undefined
+  onUse: (value: SkillScore) => void
+}) {
+  const computed = computedOverall(attributes, position)
+  if (computed === null || computed === overallOf(attributes, position)) return null
+  return (
+    <div
+      className="flex items-center justify-between gap-2 pb-1 text-sm text-text-muted"
+      data-testid="attribute-overall-computed"
+    >
+      <FormattedMessage id="attribute.computed" values={{ value: computed }} />
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="attribute-overall-computed-use"
+        onClick={() => {
+          onUse(computed)
+        }}
+      >
+        <FormattedMessage id="attribute.computed.use" />
+      </Button>
+    </div>
   )
 }
 
@@ -230,7 +273,14 @@ export function AttributeFields({
           restAt={neutralScore}
           testId="attribute-overall"
           onValueChange={(value) => {
-            change('overall', (from) => setOverall(from, position, skillScore(value)))
+            change('overall', (from) => setOverall(from, skillScore(value)))
+          }}
+        />
+        <ComputedOverall
+          attributes={attributes}
+          position={position}
+          onUse={(value) => {
+            change('overall', (from) => setOverall(from, value))
           }}
         />
         {peers === undefined ? null : (
@@ -254,6 +304,7 @@ export function AttributeFields({
             key={group}
             group={group}
             attributes={attributes}
+            position={position}
             link={link}
             peers={peers}
             held={held?.control}

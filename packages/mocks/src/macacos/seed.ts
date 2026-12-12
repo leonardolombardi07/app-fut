@@ -9,7 +9,6 @@ import {
   emptyLineup,
   groupValue,
   minutesBetween,
-  setOverall,
   skillScore,
   storedBilling,
   maxMarkdownLength,
@@ -24,6 +23,7 @@ import {
 } from '@repo/domain'
 import { z } from 'zod'
 import { macacosIds } from '../ids'
+import { spreadOverall } from '../stored-overall'
 import { type SeedInput } from '../seed'
 import exported from './firestore-export.json' with { type: 'json' }
 
@@ -327,15 +327,16 @@ function attributesOf(stats: Stats): z.input<typeof Attributes> {
 
 /**
  * How the organizers rate someone now. A few were only ever given an overall:
- * it is spread over their position's groups, as the editor does for a player
- * rated by one number. Elsewhere the old overall is not kept: it weighed the
- * groups its own way, and here it follows from them.
+ * it is spread over their position's groups, so their groups show too.
+ * Elsewhere the old overall is not kept: it weighed the groups its own way.
+ * Either way the overall stored is what the groups add up to
+ * (`storeOveralls`, when the seed is folded).
  */
 function ratingOf(old: OldPlayer): z.input<typeof Attributes> {
   const rated = attributesOf(old.stats)
   const overall = within(Math.round(old.overallRating), 1, 100)
   if (Object.keys(rated).length > 0 || overall === undefined) return rated
-  return setOverall({}, positionOf(old), skillScore(overall))
+  return spreadOverall({}, positionOf(old), skillScore(overall))
 }
 
 function positionOf(old: OldPlayer): Position {
