@@ -416,7 +416,7 @@ export const commandDocs = {
   },
   startMatch: {
     description:
-      'Starts an existing scheduled match (status live, real start at). For a championship game it also fixes the sides from the teams, refused unless both teams have people. Organizers of its session or championship. A no-op unless scheduled; to create and start a session match use startSessionMatch.',
+      'Starts an existing scheduled match (status live, real start at). For a championship game it also fixes the sides from the teams, refused unless both teams have people. Organizers of its session or championship. A no-op if it is live already (two organizers starting it at once); refused (conflict) once finished or discarded. To create and start a session match use startSessionMatch.',
   },
   finishMatch: {
     description:
@@ -425,17 +425,17 @@ export const commandDocs = {
   },
   recordGoal: {
     description:
-      "Appends a goal for one side of a match, with optional scorer, assist, penalty, extra time, minute and description. Organizers of its session or championship. Refused for a discarded match; in a championship only its two teams' people may be named. Own goals: recordOwnGoal. New ids: eventId.",
+      "Appends a goal for one side of a match, with optional scorer, assist, penalty, extra time, minute and description. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only its two teams' people may be named. Own goals: recordOwnGoal. New ids: eventId.",
     undoneBy: 'voidEvent',
   },
   recordOwnGoal: {
     description:
-      'Appends an own goal: teamId is the team of whoever put it in, and it counts for the other side. Organizers of its session or championship. Refused for a discarded match; in a championship only people of the two teams may be named. New ids: eventId.',
+      'Appends an own goal: teamId is the team of whoever put it in, and it counts for the other side. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only people of the two teams may be named. New ids: eventId.',
     undoneBy: 'voidEvent',
   },
   recordMoment: {
     description:
-      'Appends a commentary line to a match (a save, a miss, a foul, a comment) that counts in no score or rating. Organizers of its session or championship. Refused for a discarded match or if it names nobody and says nothing. New ids: eventId.',
+      'Appends a commentary line to a match (a save, a miss, a foul, a comment) that counts in no score or rating. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first) or if it names nobody and says nothing. New ids: eventId.',
     undoneBy: 'voidEvent',
   },
   recordSubstitution: {
@@ -445,7 +445,7 @@ export const commandDocs = {
   },
   recordCard: {
     description:
-      'Appends a card shown to a player of one side of a match, with optional minute and description. Organizers of its session or championship. Refused for a discarded match; in a championship only people of the two teams may be named. New ids: eventId.',
+      'Appends a card shown to a player of one side of a match, with optional minute and description. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only people of the two teams may be named. New ids: eventId.',
     undoneBy: 'voidEvent',
   },
   voidEvent: {
