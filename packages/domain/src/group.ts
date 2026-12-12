@@ -21,6 +21,7 @@ import { Playstyles } from './playstyle'
 import { maxSessionHours } from './session'
 import { TeamSize } from './team-size'
 import { EntryRule } from './trust'
+import { defaultTimeZone, isKnownTimeZone } from './zoned-time'
 
 /**
  * The mark a group picks for itself, from a fixed set so it looks the same on
@@ -162,9 +163,27 @@ export const Group = z.object({
   ledger: LedgerSettings.default(defaultLedgerSettings),
   /** Absent: `job`. Read only through `keeperViewOf`. */
   keeperView: KeeperView.optional(),
+  /**
+   * The IANA time zone the group's days are kept in: its caixa's days and
+   * months, its schedules, calendars and statistics, and the clock its times
+   * are shown on. Absent: `defaultTimeZone`. Read only through `groupTimeZone`.
+   */
+  timeZone: z.string().min(3).max(60).optional(),
   createdAt: Instant,
 })
 export type Group = z.infer<typeof Group>
+
+/** The zone the group's days are kept in (`Group.timeZone`). */
+export function groupTimeZone(group: Pick<Group, 'timeZone'> | undefined): string {
+  return group?.timeZone ?? defaultTimeZone
+}
+
+/** A time zone a group may be set to: one the runtime knows, so every clock can read it. */
+export const GroupTimeZone = z
+  .string()
+  .min(3)
+  .max(60)
+  .refine(isKnownTimeZone, { message: 'Not a known time zone' })
 
 /** What a goalkeeper hired from outside reads of their pelada (`KeeperView`). */
 export function keeperViewOf(group: Pick<Group, 'keeperView'>): KeeperView {

@@ -1,4 +1,10 @@
-import { type GroupId, type LedgerEntry, type PlayerId, type SessionId } from '@repo/domain'
+import {
+  type CompetitionId,
+  type GroupId,
+  type LedgerEntry,
+  type PlayerId,
+  type SessionId,
+} from '@repo/domain'
 import { useEffect } from 'react'
 import { askHistorySliceAhead, useHistorySlice } from './named-queries'
 import { useStanding } from './insights'
@@ -27,4 +33,20 @@ export function useAskDayLedger(groupId: GroupId, sessionId: SessionId, viewer: 
   useEffect(() => {
     askHistorySliceAhead('ledger', viewer, groupId, { session: sessionId }, asked)
   }, [groupId, sessionId, viewer, asked])
+}
+
+/**
+ * A championship's money: every caixa entry it holds, its reversals and the
+ * payments that settle its charges (`competition=` on the ledger's history
+ * pages), never the whole ledger. What deleting it decides from. Waits for
+ * every page; someone from outside the group reads no caixa and is asked
+ * nothing.
+ */
+export function useCompetitionLedger(
+  groupId: GroupId,
+  competitionId: CompetitionId,
+  viewer: PlayerId,
+): readonly LedgerEntry[] {
+  const { standing } = useStanding(groupId, viewer)
+  return useHistorySlice('ledger', groupId, { competition: competitionId }, standing !== 'outsider')
 }

@@ -1,5 +1,18 @@
 /* Where a pelada, a championship and each match are played: its venues and courts. */
 export const places = {
+  /* The time zones a group or a championship is offered, by the city that names each. */
+  'timeZone.America/Sao_Paulo': 'São Paulo',
+  'timeZone.America/Bahia': 'Bahia',
+  'timeZone.America/Fortaleza': 'Fortaleza',
+  'timeZone.America/Recife': 'Recife',
+  'timeZone.America/Belem': 'Belém',
+  'timeZone.America/Noronha': 'Fernando de Noronha',
+  'timeZone.America/Cuiaba': 'Cuiabá',
+  'timeZone.America/Campo_Grande': 'Campo Grande',
+  'timeZone.America/Manaus': 'Manaus',
+  'timeZone.America/Porto_Velho': 'Porto Velho',
+  'timeZone.America/Boa_Vista': 'Boa Vista',
+  'timeZone.America/Rio_Branco': 'Rio Branco',
   'places.title': 'Locais e campos',
   'places.open': 'Locais e campos',
   'places.open.count':

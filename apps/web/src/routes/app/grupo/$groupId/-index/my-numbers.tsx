@@ -6,6 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { useNow } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { unknownValue } from '@/lib/punctuation'
 import { useOpenSide } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
@@ -48,7 +49,7 @@ export function MyNumbers({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const year = new Date(useNow()).getFullYear()
+  const year = calendarDateIn(useNow(), useClockZone()).getFullYear()
   const period: Period = useMemo(() => ({ kind: 'year', year }), [year])
   /* Their own games come with the rows: each number opens them. */
   const { stats, history } = useStats(groupId, period, allSources, 'players', viewerId)

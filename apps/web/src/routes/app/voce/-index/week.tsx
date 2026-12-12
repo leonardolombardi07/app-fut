@@ -1,7 +1,6 @@
 import {
   placeOf,
   rosterOf,
-  teamRoster,
   type CompetitionId,
   type Group,
   type PlayerId,
@@ -20,11 +19,11 @@ import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
 import {
   now,
-  useAllSessions,
+  useOpenSessions,
   useAttendancesOfSessions,
+  useComingGames,
   useCompetitions,
   useGroups,
-  useMatches,
   useMembershipsOf,
   useRoster,
   useVenues,
@@ -80,9 +79,10 @@ export function Week({
   const { playerInGroup } = useViewer()
   const groups = useGroups()
   const memberships = useMembershipsOf(viewerId)
-  const sessions = useAllSessions()
+  const sessions = useOpenSessions()
   const competitions = useCompetitions()
-  const matches = useMatches()
+  /* Served: the games of their teams alone, never every game on the device. */
+  const games = useComingGames()
   const [answering, setAnswering] = useState<SessionId>()
   const from = useMemo(() => new Date(Date.parse(now()) - grace).toISOString(), [])
   const upcoming = useMemo(
@@ -115,34 +115,27 @@ export function Week({
         place,
       })
     }
-    for (const competition of competitions) {
-      if (competition.status !== 'running') continue
-      const me = playerInGroup(competition.groupId)
-      const team = competition.teams.find((each) => teamRoster(each).includes(me))
-      if (!team) continue
-      const names = new Map(
-        competition.teams.map((each) => [each.id, competitionTeamName(intl, competition, each)]),
+    const competitionOf = new Map(competitions.map((competition) => [competition.id, competition]))
+    for (const game of games ?? []) {
+      if (game.scheduledAt < from) continue
+      const competition = competitionOf.get(game.competitionId)
+      if (competition === undefined) continue
+      const named = new Map(
+        competition.teams.map((team) => [team.id, competitionTeamName(intl, competition, team)]),
       )
-      for (const match of matches) {
-        if (match.context.kind !== 'competition') continue
-        if (match.context.competitionId !== competition.id) continue
-        if (match.status !== 'scheduled' || match.scheduledAt === undefined) continue
-        if (match.scheduledAt < from) continue
-        if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) continue
-        list.push({
-          kind: 'game',
-          key: match.id,
-          at: match.scheduledAt,
-          group: competition.groupId === undefined ? undefined : groupOf.get(competition.groupId),
-          competitionId: competition.id,
-          competition: competition.name,
-          home: names.get(match.homeTeamId) ?? '',
-          away: names.get(match.awayTeamId) ?? '',
-        })
-      }
+      list.push({
+        kind: 'game',
+        key: game.matchId,
+        at: game.scheduledAt,
+        group: groupOf.get(game.groupId),
+        competitionId: competition.id,
+        competition: competition.name,
+        home: named.get(game.homeTeamId) ?? '',
+        away: named.get(game.awayTeamId) ?? '',
+      })
     }
     return list.sort((a, b) => a.at.localeCompare(b.at)).slice(0, shown)
-  }, [groups, memberships, attendances, upcoming, competitions, matches, playerInGroup, from])
+  }, [groups, memberships, attendances, upcoming, competitions, games, playerInGroup, from, intl])
 
   /*
    * Looked up among the coming peladas, not the rows: saying no takes the row

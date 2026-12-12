@@ -17,7 +17,7 @@ import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { useFormat } from '@/lib/format'
-import { localDay } from '@/lib/local-time'
+import { useClockZone, wallClockIn } from '@/lib/local-time'
 import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { useOpenSide } from '../player-peek'
 import { Section } from '../screen'
@@ -285,6 +285,7 @@ const measureLabel: Record<DayMeasure, MessageKey> = {
 }
 
 function useDays(days: readonly DatedDay[], measure: DayMeasure) {
+  const timeZone = useClockZone()
   const intl = useIntl()
   const format = useFormat()
   const formatMeasure = useMeasureFormat()
@@ -303,7 +304,7 @@ function useDays(days: readonly DatedDay[], measure: DayMeasure) {
     /* A pelada and a championship's games on one date share the cell. */
     const byDate = new Map<string, DatedDay[]>()
     for (const day of days) {
-      const key = localDay(new Date(day.startsAt))
+      const key = wallClockIn(day.startsAt, timeZone).day
       const list = byDate.get(key)
       if (list) list.push(day)
       else byDate.set(key, [day])
@@ -331,7 +332,7 @@ function useDays(days: readonly DatedDay[], measure: DayMeasure) {
       }
     })
     return { cells, bars }
-  }, [days, measure, intl, format, formatMeasure])
+  }, [days, measure, intl, format, formatMeasure, timeZone])
 }
 
 function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayRange }) {

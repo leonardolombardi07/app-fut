@@ -6,7 +6,7 @@ import { chipClass } from '@/components/ui/chip'
 import { TextField } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { useNow } from '@/lib/data'
-import { localDay } from '@/lib/local-time'
+import { calendarDateIn, localDay, useClockZone } from '@/lib/local-time'
 import { quickRange, quickRanges, type Period, type QuickRange } from './period'
 
 const quickLabel: Record<QuickRange, MessageKey> = {
@@ -63,7 +63,7 @@ function Form({
 }) {
   const intl = useIntl()
   const formId = useId()
-  const today = new Date(useNow())
+  const today = calendarDateIn(useNow(), useClockZone())
   const todayKey = localDay(today)
   const start = current.kind === 'range' ? current : quickRange('last30', today)
   const [from, setFrom] = useState(start.kind === 'range' ? start.from : todayKey)

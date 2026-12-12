@@ -1,7 +1,6 @@
 import {
   claimedByPlayer,
   type Centavos,
-  type ChargeEntry,
   type GroupId,
   type LedgerAccess,
   type PaymentClaim,
@@ -15,6 +14,7 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { ClaimSheet, unclaimedFees, type ClaimPlace } from './claims'
+import { type Fee } from './model'
 import { type NameOf } from './parties'
 import { type PaymentTarget } from './payment-sheet'
 
@@ -44,7 +44,7 @@ export function Mine({
   /** The claims the viewer reads in this view. */
   claims: readonly PaymentClaim[]
   /** The viewer's unpaid fees in this view. */
-  fees: readonly ChargeEntry[]
+  fees: readonly Fee[]
   place: ClaimPlace
   onPaid: (target: PaymentTarget) => void
 }) {

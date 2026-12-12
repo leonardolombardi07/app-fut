@@ -8,6 +8,7 @@ import {
   paidCharges,
   sideStart,
   squadOf,
+  viewTotals,
   type PreviewSide,
   type Session,
   type SessionId,
@@ -25,7 +26,6 @@ import { Tile } from '../../../-shared/ledger/balances'
 import { entriesIn } from '../../../-shared/ledger/entries-in'
 import { noFilters, type Filters } from '../../../-shared/ledger/filters'
 import { visibleTo } from '../../../-shared/ledger/model'
-import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
 import { StripClock } from '../../../-shared/match/strip-clock'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'

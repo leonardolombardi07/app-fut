@@ -482,7 +482,9 @@ and `setPlayerCode` (a person; `setPersonCode` from P3b) and `createVenue` and `
   - **Rule 3, what is published**: an open championship or league (scope `k:` or `s:`); the venue
     directory (`venues`, `venueChanges`, `clubs`, `venueMedia`, a venue's pictures) and `bookings`,
     which the agenda reads; a person's post that they are free to play, to whoever manages calls
-    somewhere. A visitor reads what `publicRows` gives one public championship; someone signed in
+    somewhere, also by query (`freePlayers`: the open posts, never the reader's own, a minor's or
+    a contact; an empty page to anyone who runs no calls; `outside` a group only for whoever runs its
+    calls). A visitor reads what `publicRows` gives one public championship; someone signed in
     on that page reads it on top of their own rows.
   - **Rule 4, cards and profiles**: a Player or Person is listed when it is the reader, a member of
     a group they are in, or named by a row they read. In full (`othersView`: no code, no
@@ -657,8 +659,16 @@ nothing and its pages keep polling.
   new token and a removed member hears a group's versions until then; and a phone's browser
   drops the socket in the background (1006), so the page reconnects when it returns and asks
   "since". The bill (whether keep-alives and handler runs count) is read a day later.
-- **Not yet**: the web client (D2: `lib/data/signals.ts` keeps polling every 1.5 s until then),
-  publishing from an outbox worker (none exists), the public championship channel, and Expo.
+- **The web's socket** (`lib/data/live-socket.ts`, 2026-12-11): signed in, the page asks
+  `GET /api/v1/signals`; with `appsync` it connects with the token, subscribes to exactly the
+  channels it names, and on each signal not its own (`origin`) calls `heard` and asks the change
+  feed at once (signals within 60 ms are one ask), so today's lists catch up too. Every new token
+  is a new connection, a minute before the old one ends and when the person's own `me:` subject
+  moves; a refused subscribe or a missed keep-alive reconnects with backoff (doubling, at most a
+  minute); a socket closed while the page is hidden waits for it to come back, then reconnects and
+  asks the feed. While it is open the poll is the 60 s fallback. `none` and `fake` open nothing.
+  Not tried against a real Event API (no AWS resources since the trial).
+- **Not yet**: publishing from an outbox worker (none exists), the public championship channel, and Expo.
 
 ### Moving the data, and going back
 
@@ -1545,8 +1555,10 @@ for minors was confirmed, and holds for whoever `isMinorOn` names: nobody while 
 ## Running it locally
 
 `pnpm local` (`scripts/local.ps1`) does all of it: it builds the development API, migrates a
-PGlite folder (`apps/api/.data`), starts the API on 3301, seeds the sample data the first time
-and prints the organizer's claim link, opens a small window that shows the sign-in links the
+PGlite folder (`apps/api/.data`), starts the API on 3301, sets the store up as production's was
+(an empty store starts on the typed tables, which subject and history reads need; a folder
+seeded on `rows` before 2026-12-12 gets there with `-Reset` or `backend.mjs move`), seeds the
+sample data the first time and prints the organizer's claim link, opens a small window that shows the sign-in links the
 API "emails", and starts the web app on http://localhost:3300 with `API_URL` and
 `VITE_PROTOTYPE=0` (so the unfinished areas are hidden; set `VITE_SHOW_*` in the shell first to see one). `-Reset` throws the local data away
 first, `-As <playerId>` prints a link that makes you that player. Ctrl+C stops everything.

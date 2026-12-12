@@ -1,57 +1,65 @@
-import { type GroupId, type ReviewAbout, type TeamId } from '@repo/domain'
+import {
+  aboutKey,
+  type AboutNames,
+  type GroupId,
+  type ReviewAbout,
+  type TeamId,
+} from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
-import { useGroupCompetitions, useMatches, useSessions } from '@/lib/data'
+import { useGroupCompetitions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { competitionTeamNameById } from '@/lib/team-label'
 
-/** "Pelada de 12/11", "Jogo de 12/11", a championship's name, or an overall impression. */
-export function useAboutLabel(groupId: GroupId): (about: ReviewAbout | undefined) => string {
+/** What an answer says names each link: `reviewOptions`' options, `playerReviews`' `abouts`. */
+export type KnownAbouts = readonly {
+  about?: ReviewAbout | undefined
+  names?: AboutNames | undefined
+}[]
+
+/**
+ * "Pelada de 12/11", "Jogo de 12/11", a championship's name, or an overall
+ * impression. A day or game is named by what the API served of it (`known`),
+ * never by the history on the device; a championship by its own row.
+ */
+export function useAboutLabel(
+  groupId: GroupId,
+  known: KnownAbouts | undefined,
+): (about: ReviewAbout | undefined) => string {
   const intl = useIntl()
   const format = useFormat()
-  const sessions = useSessions(groupId)
   const competitions = useGroupCompetitions(groupId)
-  const matches = useMatches()
   return useMemo(() => {
-    const sessionById = new Map(sessions.map((session) => [session.id, session]))
     const competitionById = new Map(competitions.map((row) => [row.id, row]))
-    const matchById = new Map(matches.map((match) => [match.id, match]))
+    const namesByKey = new Map(
+      (known ?? []).flatMap((entry) =>
+        entry.about === undefined || entry.names === undefined
+          ? []
+          : [[aboutKey(entry.about), entry.names] as const],
+      ),
+    )
     return function label(about: ReviewAbout | undefined): string {
       if (about === undefined) return intl.formatMessage({ id: 'review.about.overall' })
+      const names = namesByKey.get(aboutKey(about))
       switch (about.kind) {
-        case 'session': {
-          const session = sessionById.get(about.sessionId)
-          return session === undefined
+        case 'session':
+          return names?.at === undefined
             ? intl.formatMessage({ id: 'review.about.someSession' })
-            : intl.formatMessage(
-                { id: 'review.about.session' },
-                { date: format.date(session.startsAt) },
-              )
-        }
+            : intl.formatMessage({ id: 'review.about.session' }, { date: format.date(names.at) })
         case 'match': {
-          const match = matchById.get(about.matchId)
-          const at = match?.startedAt ?? match?.scheduledAt
-          if (match === undefined || at === undefined)
-            return intl.formatMessage({ id: 'review.about.someMatch' })
-          const context = match.context
-          if (context.kind === 'session') {
-            /* Several games a day: named by their place in it, as the day's list does. */
-            const number =
-              matches
-                .filter(
-                  (row) =>
-                    row.context.kind === 'session' &&
-                    row.context.sessionId === context.sessionId &&
-                    row.status !== 'discarded',
-                )
-                .sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''))
-                .findIndex((row) => row.id === match.id) + 1
+          if (names?.at === undefined) return intl.formatMessage({ id: 'review.about.someMatch' })
+          const date = format.date(names.at)
+          if (
+            names.competitionId === undefined ||
+            names.homeTeamId === undefined ||
+            names.awayTeamId === undefined
+          ) {
             return intl.formatMessage(
               { id: 'review.about.match' },
-              { number, date: format.date(at) },
+              { number: names.number ?? 0, date },
             )
           }
-          const competition = competitionById.get(context.competitionId)
+          const competition = competitionById.get(names.competitionId)
           function teamName(teamId: TeamId) {
             return competition === undefined
               ? ''
@@ -59,11 +67,7 @@ export function useAboutLabel(groupId: GroupId): (about: ReviewAbout | undefined
           }
           return intl.formatMessage(
             { id: 'review.about.championshipMatch' },
-            {
-              home: teamName(match.homeTeamId),
-              away: teamName(match.awayTeamId),
-              date: format.date(at),
-            },
+            { home: teamName(names.homeTeamId), away: teamName(names.awayTeamId), date },
           )
         }
         case 'competition':
@@ -82,5 +86,5 @@ export function useAboutLabel(groupId: GroupId): (about: ReviewAbout | undefined
           )
       }
     }
-  }, [competitions, format, intl, matches, sessions])
+  }, [competitions, format, intl, known])
 }

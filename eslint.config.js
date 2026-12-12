@@ -1,4 +1,6 @@
+import { join } from 'node:path'
 import js from '@eslint/js'
+import { includeIgnoreFile } from 'eslint/config'
 import formatjs from 'eslint-plugin-formatjs'
 import tseslint from 'typescript-eslint'
 
@@ -108,6 +110,8 @@ const tokenBans = [
 const configFiles = ['**/*.config.{ts,js}', '**/scripts/**']
 
 export default tseslint.config(
+  // What git ignores (scratch data in `.data/`, build output, env files) is never linted.
+  includeIgnoreFile(join(import.meta.dirname, '.gitignore'), 'gitignored'),
   {
     ignores: [
       '**/node_modules/**',

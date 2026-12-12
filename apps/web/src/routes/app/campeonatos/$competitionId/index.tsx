@@ -203,7 +203,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
   /* The reviews and the caixa are the group's: anyone else reads whose they are, in the same place. */
   const reviews = (
     <Suspense key="reviews" fallback={null}>
-      <ReviewsBlock competitionId={competition.id} groupId={competition.groupId} />
+      <ReviewsBlock championship={championship} />
     </Suspense>
   )
   const ledger = (

@@ -15,7 +15,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
-import { usePlayer, type GroupInsights } from '@/lib/data'
+import { useGroupForm, usePlayer } from '@/lib/data'
 import { defaultFocus, focusParam, type CompareFocus } from '../compare/focus'
 import { ManoAMano } from '../compare/mano-a-mano'
 import { CompareIcon } from '../compare-icon'
@@ -76,7 +76,6 @@ function PageLink({
 
 function PanelCompare({
   groupId,
-  insights,
   playerId,
   other,
   sessionId,
@@ -86,7 +85,6 @@ function PanelCompare({
   onFocusChange,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   playerId: PlayerId
   other: PlayerId | undefined
   sessionId: SessionId | undefined
@@ -96,6 +94,8 @@ function PanelCompare({
   focus: CompareFocus
   onFocusChange: (focus: CompareFocus) => void
 }) {
+  /* Read here, so a screen that opens the panel need not read the group's form for it. */
+  const insights = useGroupForm(groupId)
   return (
     <ManoAMano
       groupId={groupId}
@@ -117,7 +117,6 @@ function PanelCompare({
 /** The body of `PlayerPanel` (`../player-panel.tsx`), loaded on demand. */
 export function Panel({
   groupId,
-  insights,
   playerId,
   view,
   onViewChange,
@@ -126,7 +125,6 @@ export function Panel({
   forceFull = false,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   playerId: Player['id']
   view: PanelView
   onViewChange: (view: PanelView) => void
@@ -205,7 +203,6 @@ export function Panel({
     view.kind === 'compare' ? (
       <PanelCompare
         groupId={groupId}
-        insights={insights}
         playerId={player.id}
         other={view.other}
         sessionId={view.sessionId}

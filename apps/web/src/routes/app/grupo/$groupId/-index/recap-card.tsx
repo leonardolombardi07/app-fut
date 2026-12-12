@@ -1,56 +1,40 @@
 import {
-  currentTallies,
   displayName,
-  summarizeDay,
   type Player,
   type PlayerId,
+  type QueryResult,
   type Session,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
-import { groupEventsByMatch, useMatchEvents, useMatches, usePolls, useTallies } from '@/lib/data'
+import { usePolls } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { PlayerLink } from '../../../-shared/player-peek'
 
+type ServedDay = QueryResult<'groupFacts'>['days'][number]
+
 /** Celebration register: the last session turned into bragging rights. */
 export function RecapCard({
   session,
+  day,
   players,
 }: {
   session: Session
+  /**
+   * The day as the server counted it (`groupFacts`); none until it is asked
+   * again after the day finished, or when the question failed: the card then
+   * says no numbers rather than count them here.
+   */
+  day: ServedDay | undefined
   players: Map<PlayerId, Player>
 }) {
   const format = useFormat()
-  const allMatches = useMatches()
-  const matches = useMemo(
-    () =>
-      allMatches.filter(
-        (match) =>
-          match.context.kind === 'session' &&
-          match.context.sessionId === session.id &&
-          match.status === 'finished',
-      ),
-    [allMatches, session.id],
-  )
-  const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
-  const events = useMatchEvents(matchIds)
+  /* One day's polls, its own rows: whether there is still a vote to cast. */
   const polls = usePolls(session.id)
-
-  const sessionIds = useMemo(() => [session.id], [session.id])
-  const tallies = useTallies(sessionIds)
-  const { goals, scorer } = useMemo(() => {
-    const day = summarizeDay(
-      matches,
-      groupEventsByMatch(events),
-      currentTallies(tallies).get(session.id),
-    )
-    return { goals: day.goals, scorer: day.scorers[0] }
-  }, [matches, events, tallies, session.id])
-
+  const scorer = day?.scorers[0]
   const scorerPlayer = scorer ? players.get(scorer.playerId) : undefined
   const pollOpen = polls.some((poll) => poll.status === 'open')
 
@@ -62,13 +46,18 @@ export function RecapCard({
       <h2 className="mt-1 font-stencil text-5xl leading-none uppercase">
         <FormattedMessage id="home.recap.title" />
       </h2>
-      <p className="mt-2 text-on-stage-muted">
-        {matches.length === 0 ? (
-          <FormattedMessage id="common.goals" values={{ count: goals }} />
-        ) : (
-          <FormattedMessage id="home.recap.summary" values={{ matches: matches.length, goals }} />
-        )}
-      </p>
+      {day === undefined ? null : (
+        <p className="mt-2 text-on-stage-muted">
+          {day.matches === 0 ? (
+            <FormattedMessage id="common.goals" values={{ count: day.goals }} />
+          ) : (
+            <FormattedMessage
+              id="home.recap.summary"
+              values={{ matches: day.matches, goals: day.goals }}
+            />
+          )}
+        </p>
+      )}
       {scorer && scorerPlayer ? (
         <p className="mt-3 flex items-baseline justify-between gap-4 border-t border-stage-line pt-3">
           <span className="text-sm text-on-stage-muted">

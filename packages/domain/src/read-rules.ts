@@ -497,7 +497,7 @@ export function sessionAsRead(reader: Reader, row: Session): Session {
 
 /**
  * A group as the reader gets it: whole to its members; to anyone else its
- * face (name, short name, icon, picture, colour, usual days), what an
+ * face (name, short name, icon, picture, colour, usual days, time zone), what an
  * invitation or a championship shows of it. Fees, the entry policy and the
  * caixa's settings are the group's (rule 1) and read as empty.
  */
@@ -511,10 +511,29 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     ...(row.colour === undefined ? {} : { colour: row.colour }),
     /* Usual days are the group's (rule 1; the owner, 2026-12-11): a face goes without. */
+    /* The clock its times are shown on, to whoever reads one of them (an invitation, a call). */
+    ...(row.timeZone === undefined ? {} : { timeZone: row.timeZone }),
     monthlyFee: centavos(0),
     dropInFee: centavos(0),
     entryPolicy: { kind: 'open' },
     ledger: defaultLedgerSettings,
     createdAt: row.createdAt,
   }
+}
+
+/**
+ * Who owes whom in the caixa, as the reader gets it: every line to who sees
+ * everyone's money (`sees: everything`), and to anyone else only the lines
+ * they are in. Someone else's debt to a third player is not theirs to read
+ * (rule 1 gives the group, not each other's accounts); the device works the
+ * simplified plan out only from a whole list.
+ */
+export function debtsAsRead<Debt extends { from: string; to: string }>(
+  viewer: string,
+  seesEverything: boolean,
+  debts: readonly Debt[],
+): Debt[] {
+  return seesEverything
+    ? [...debts]
+    : debts.filter((debt) => debt.from === viewer || debt.to === viewer)
 }

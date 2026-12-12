@@ -1,4 +1,5 @@
 import {
+  Centavos,
   displayName,
   ledgerAccess,
   lineOf,
@@ -19,8 +20,7 @@ import { Card } from '@/components/ui/card'
 import {
   useGroup,
   useGroupForm,
-  useGroupInsights,
-  useLedger,
+  useGroupMoneyUnwaited,
   useMemberships,
   usePlayers,
   usePollsOfSessions,
@@ -42,6 +42,7 @@ import {
   type RecentSession,
 } from '../../../-shared/recent/recent'
 import { homeSections } from '../../../-shared/home-sections'
+import { useMyGroups } from '../../../-shared/my-groups'
 import { topRated } from '../../../-shared/top-rated/top-rated'
 import { FactLinks, phaseValues } from '../../../-shared/recent/recent-row'
 import { QuickActionsStrip, useQuickActions } from '../../../-shared/quick-actions/quick-actions'
@@ -54,6 +55,7 @@ import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
+import { useWholeMoneyInput } from '../../../-shared/whole-money'
 import { Block } from '../../../-shared/screen-skeleton'
 import { deckOf } from '../-shared/abilities/deck'
 import { AffinitySection } from './affinity-section'
@@ -192,10 +194,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const groupId = group.id
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  /* Computed once here and passed down: the balance and the statistics, until they are served too. */
-  const insights = useGroupInsights(groupId)
   const form = useGroupForm(groupId)
-  const ledger = useLedger(groupId)
+  /* The to-dos' money comes when it comes: the home never waits for it. */
+  const money = useGroupMoneyUnwaited(useWholeMoneyInput(groupId))
   const source = useRecent(groupId)
   const { can, standing } = useStanding(groupId, viewerId)
   const access = ledgerAccess(standing, group.ledger)
@@ -289,23 +290,25 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   )
 
   const viewer = players.get(viewerId)
-  /* Positive: the person owes the group. */
-  const owed = insights.balances.get(viewerId)
+  /* Positive: the person owes the group. The shell's own answer, so the banner and the badge agree. */
+  const balance = useMyGroups().find((mine) => mine.group.id === groupId)?.myBalance
+  /* Only a debt shows: what the group owes back is the caixa's to say. */
+  const owed = balance !== undefined && balance > 0 ? Centavos.parse(balance) : undefined
   const manages = can('session.manage')
   const isKeeper = viewer !== undefined && lineOf(viewer.position) === 'goalkeeper'
   const todos = useTodos({
     group,
     viewerId,
     can,
-    access,
     next,
     roster: nextRoster,
     unrecorded,
     memberships,
-    ledger,
+    money,
     lastPoll: ranksLast ? lastPoll : undefined,
     lastSession: last,
     keeper: isKeeper,
+    served: source.status === 'ready' ? source.served : undefined,
   })
 
   const sessionsBlock = (
@@ -381,9 +384,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-5 @3xl/screen:order-none">
               <PlayersSection groupId={groupId} seesTies={can('ties.view')} />
             </div>
-            {/* A group with no finished day has no stories yet: the section says so. */}
+            {/* A group with no finished day, as the server counted them, has no stories yet: the section says so. */}
             <div className="order-7 @3xl/screen:order-none">
-              {insights.history.finished.size === 0 ? (
+              {source.status === 'ready' && source.served?.days.size === 0 ? (
                 <Section
                   title={intl.formatMessage({ id: 'home.pulse.title' })}
                   help={intl.formatMessage({ id: 'home.pulse.help' })}
@@ -394,11 +397,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 </Section>
               ) : idle ? (
                 <Suspense fallback={pulseSkeleton}>
-                  <PulseSection
-                    groupId={groupId}
-                    viewerId={viewerId}
-                    players={players}
-                  />
+                  <PulseSection groupId={groupId} viewerId={viewerId} players={players} />
                 </Suspense>
               ) : (
                 pulseSkeleton
@@ -422,7 +421,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             </div>
             <div className="order-8 @3xl/screen:order-none">
               {last ? (
-                <RecapCard session={last} players={players} />
+                <RecapCard
+                  session={last}
+                  day={source.status === 'ready' ? source.served?.days.get(last.id) : undefined}
+                  players={players}
+                />
               ) : (
                 <Section title={intl.formatMessage({ id: 'home.recap.title' })}>
                   <EmptyBlock testId="recap-empty">

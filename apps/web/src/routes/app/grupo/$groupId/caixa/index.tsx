@@ -1,22 +1,16 @@
 import {
   billingOf,
   fullName,
-  balances as balancesOf,
   calendarDay,
-  chargedPeriods,
   defaultLedgerSettings,
   ledgerAccess,
   mayEditPool,
-  paidCharges,
   seesPool,
-  pairwiseDebts,
-  positions,
-  postings,
   settlePlan,
-  summarize,
-  type ChargeEntry,
+  type Centavos,
   type CompetitionId,
-  type ExpenseCategory,
+  type GroupId,
+  type PlayerId,
   type LedgerEntryId,
   type Pool,
   type PoolId,
@@ -27,7 +21,6 @@ import { ChevronDown, Layers, ListPlus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
@@ -37,7 +30,7 @@ import {
   useAttendancesOfSessions,
   useCompetitions,
   useGroup,
-  useLedger,
+  useGroupMoney,
   useMemberships,
   useNow,
   usePlayers,
@@ -46,13 +39,13 @@ import {
   useStanding,
   useViewer,
 } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { Screen, Section } from '../../../-shared/screen'
 import { Balances, type MonthlyAction, type Preset } from '../../../-shared/ledger/balances'
 import { Dashboard, recentShown, type ScopeRow } from './-index/dashboard'
 import { useDescribe, useMonthName } from '../../../-shared/ledger/describe'
-import { EntrySheet } from '../../../-shared/ledger/entry-sheet'
 import {
   ExpenseSheet,
   draftOf,
@@ -62,10 +55,9 @@ import {
   type SessionChoice,
 } from '../../../-shared/ledger/expense-sheet'
 import { ViewControls, ViewToggle } from '../../../-shared/ledger/controls'
-import { Feed } from '../../../-shared/ledger/feed'
-import { EntryMenu } from '../../../-shared/ledger/entry-menu'
 import { FilterBar } from './-index/filter-bar'
-import { entriesIn } from '../../../-shared/ledger/entries-in'
+import { Entries } from '../../../-shared/ledger/entries'
+import { servedMoney, viewOfFilters, type ServedMoney } from '../../../-shared/ledger/served'
 import {
   LedgerSearch,
   filtersOf,
@@ -75,10 +67,16 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
-import { ClaimsBlock, unpaidFeesOf, useVisibleClaims } from '../../../-shared/ledger/claims'
-import { feedOf, moneyText, type EditableEntry, type FeedItem } from '../../../-shared/ledger/model'
+import { ClaimsBlock, type ClaimPlace } from '../../../-shared/ledger/claims'
+import {
+  moneyText,
+  type EditableEntry,
+  type Fee,
+  type FeedItem,
+} from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
+import { useMoneyZone, useWholeMoneyInput, viewMoneyInput } from '../../../-shared/whole-money'
 import { usePartyNames } from '../../../-shared/ledger/parties'
 import { PaymentSheet, editTarget, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
 import { PoolSheet } from './-index/pool-sheet'
@@ -99,15 +97,11 @@ export const Route = createFileRoute('/app/grupo/$groupId/caixa/')({
 /** Recent past sessions offered even before anything was spent on them. */
 const recentSessions = 8
 
+const recentLines = { kind: 'recent', lines: recentShown } as const
+const allLines = { kind: 'all' } as const
+
 /** How many peladas and championships with spending the summary lists. */
 const scopesShown = 5
-
-function nextPeriod(period: string): string {
-  const [year = 0, month = 1] = period.split('-').map(Number)
-  return month === 12
-    ? `${String(year + 1)}-01`
-    : `${String(year)}-${String(month + 1).padStart(2, '0')}`
-}
 
 type ExpenseForm = { draft: ExpenseDraft; replacesId: LedgerEntryId | undefined; key: number }
 
@@ -123,19 +117,93 @@ const presets: readonly Preset[] = [
 /** The shortcuts about one pelada: off while the group has none to name. */
 const aboutSession: ReadonlySet<Preset> = new Set(['courtDay', 'goalkeeper', 'referee', 'food'])
 
+const noBalances: ReadonlyMap<PlayerId, Centavos> = new Map()
+const noFees: readonly Fee[] = []
+
+/**
+ * The caixa's numbers come counted from the server (`groupMoney`): the whole
+ * caixa for the summary and the reader's own place, and the view on screen.
+ * Changing view keeps the last numbers, marked as updating, until the new
+ * ones come; a first answer that fails says so and offers to ask again.
+ */
 function LedgerScreen() {
+  const intl = useIntl()
+  const { groupId } = Route.useParams()
+  const search = Route.useSearch()
+  const group = useGroup(groupId)
+  const timeZone = useMoneyZone()
+  const view = viewOfFilters(filtersOf(search))
+  const wholeInput = useWholeMoneyInput(groupId)
+  const whole = useGroupMoney(wholeInput)
+  /*
+   * No view chosen: the very question the whole caixa asked, so it is asked
+   * once. A view leaves the month out: its totals are the whole caixa's.
+   */
+  const current = useGroupMoney(
+    Object.keys(view).length === 0 ? wholeInput : viewMoneyInput(groupId, view, timeZone),
+  )
+  const served = useMemo(
+    () =>
+      whole.data === undefined || current.data === undefined
+        ? undefined
+        : { whole: servedMoney(groupId, whole.data), current: servedMoney(groupId, current.data) },
+    [groupId, whole.data, current.data],
+  )
+  if (served === undefined) {
+    return (
+      <Screen group={group} title={intl.formatMessage({ id: 'ledger.title' })}>
+        <div role="alert" className="flex flex-col items-start gap-3" data-testid="ledger-failed">
+          <p>
+            <FormattedMessage id="ledger.money.failed" />
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              whole.retry()
+              current.retry()
+            }}
+            data-testid="ledger-retry"
+          >
+            <FormattedMessage id="historyPages.retry" />
+          </Button>
+        </div>
+      </Screen>
+    )
+  }
+  return (
+    <LedgerBody
+      groupId={groupId}
+      whole={served.whole}
+      current={served.current}
+      updating={whole.updating || current.updating}
+    />
+  )
+}
+
+function LedgerBody({
+  groupId,
+  whole,
+  current,
+  updating,
+}: {
+  groupId: GroupId
+  /** The whole caixa: the summary, the places, the reader's own position and fees. */
+  whole: ServedMoney
+  /** The view on screen (the whole caixa's answer when no view is chosen). */
+  current: ServedMoney
+  /** A newer view is on its way: these numbers are the last view's. */
+  updating: boolean
+}) {
   const intl = useIntl()
   const format = useFormat()
   const monthName = useMonthName()
   const wide = useSplitView()
-  const { groupId } = Route.useParams()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const filters = filtersOf(search)
   const { scope } = filters
   const viewer = useViewer().playerId
   const group = useGroup(groupId)
-  const ledger = useLedger(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const sessions = useSessions(groupId)
@@ -144,8 +212,12 @@ function LedgerScreen() {
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
 
-  const claims = useVisibleClaims(groupId, viewer, access)
-  const myFees = useMemo(() => unpaidFeesOf(ledger, viewer), [ledger, viewer])
+  /* Their own, or everyone's for who manages the caixa, as the server sent them. */
+  const claims = whole.claims
+  const myFees = useMemo(
+    () => whole.fees.filter((fee) => fee.playerId === viewer),
+    [whole.fees, viewer],
+  )
 
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
   const now = useNow()
@@ -168,68 +240,8 @@ function LedgerScreen() {
     setFilters({ ...noFilters, scope: next })
   }
 
-  /* Everything that still counts, once; each view narrows it. */
-  const everything = useMemo(() => entriesIn(ledger, noFilters, dayOf), [ledger, dayOf])
-
-  const spentOn = useMemo(() => {
-    const totals = new Map<string, number>()
-    for (const entry of everything) {
-      if (entry.kind !== 'expense') continue
-      for (const key of [entry.sessionId, entry.competitionId, entry.poolId]) {
-        if (key !== undefined) totals.set(key, (totals.get(key) ?? 0) + entry.amount)
-      }
-    }
-    return totals
-  }, [everything])
-
-  const charged = useMemo(() => chargedPeriods(ledger), [ledger])
-  const paid = useMemo(() => paidCharges(ledger), [ledger])
-  const paidIds = useMemo(() => new Set(paid.keys()), [paid])
+  const { spentOn, pendingOn } = whole
   const seesBalances = access.sees === 'everything'
-
-  /*
-   * What is still missing in each pelada, championship and rateio, as that
-   * view's balances count it. Present with 0 once it is all paid; absent when
-   * nobody ever owed anything there. Only someone who sees everyone's money
-   * gets it, since it tells who has not paid.
-   */
-  const pendingOn = useMemo(() => {
-    const totals = new Map<string, number>()
-    if (!seesBalances) return totals
-    const charges = new Map<string, ChargeEntry>()
-    for (const entry of everything) if (entry.kind === 'charge') charges.set(entry.id, entry)
-    const owing = new Map<string, Map<string, number>>()
-    for (const entry of everything) {
-      /* The same places the views put an entry in (see `entriesIn`). */
-      const fee =
-        entry.kind === 'payment' && entry.settles !== undefined
-          ? charges.get(entry.settles)
-          : undefined
-      const own = fee ?? entry
-      const places = [
-        own.sessionId,
-        own.competitionId,
-        entry.kind === 'charge' ? undefined : entry.poolId,
-      ]
-      for (const place of places) {
-        if (place === undefined) continue
-        const people = owing.get(place) ?? new Map<string, number>()
-        for (const posting of postings(entry)) {
-          if (posting.party !== 'pot') {
-            people.set(posting.party, (people.get(posting.party) ?? 0) + posting.amount)
-          }
-        }
-        owing.set(place, people)
-      }
-    }
-    for (const [place, people] of owing) {
-      if (people.size === 0) continue
-      let owed = 0
-      for (const amount of people.values()) if (amount > 0) owed += amount
-      totals.set(place, owed)
-    }
-    return totals
-  }, [everything, seesBalances])
 
   /* Peladas worth listing: recent ones, and any that money was recorded against. */
   const listedSessions = useMemo(() => {
@@ -335,68 +347,51 @@ function LedgerScreen() {
     [people, memberships],
   )
 
-  const inView = useMemo(() => entriesIn(ledger, filters, dayOf), [ledger, filters, dayOf])
   const home = scope.kind === 'home'
-  const summary = useMemo(() => summarize(ledger), [ledger])
-  const current = useMemo(() => positions(inView), [inView])
-  const balances = useMemo(() => balancesOf(inView), [inView])
+  const inView = current.view
+  const balances = inView?.balances ?? noBalances
   const [simplify, setSimplify] = useState(false)
   /* Who owes whom pair by pair; simplifying only pays off where there are several. */
-  const pairs = useMemo(() => pairwiseDebts(inView), [inView])
-  const plan = useMemo(() => (simplify ? settlePlan(current) : pairs), [simplify, current, pairs])
-  /* The viewer's own position is always the whole caixa: it is what they owe. */
-  const mine = useMemo(() => positions(ledger).get(viewer), [ledger, viewer])
-  const myPlan = useMemo(() => pairwiseDebts(ledger), [ledger])
-  const feed = useMemo(() => feedOf(inView, viewer, access, dayOf), [inView, viewer, access, dayOf])
-  const spent = inView.reduce(
-    (sum, entry) => (entry.kind === 'expense' ? sum + entry.amount : sum),
-    0,
+  const pairs = useMemo(() => inView?.debts ?? [], [inView])
+  const plan = useMemo(
+    () => (simplify && inView ? settlePlan(inView.positions) : pairs),
+    [simplify, inView, pairs],
   )
-  const thisMonthExpenses = useMemo(
-    () =>
-      everything.flatMap((entry) =>
-        entry.kind === 'expense' && entry.date.startsWith(thisMonth) ? [entry] : [],
-      ),
-    [everything, thisMonth],
-  )
-  const spentThisMonth = thisMonthExpenses.reduce(
-    (sum, entry) => (entry.paidBy === 'pot' ? sum + entry.amount : sum),
-    0,
-  )
-  const byCategory = useMemo(() => {
-    const totals = new Map<ExpenseCategory, number>()
-    for (const entry of thisMonthExpenses) {
-      totals.set(entry.category, (totals.get(entry.category) ?? 0) + entry.amount)
-    }
-    return [...totals]
-      .map(([category, amount]) => ({ category, amount }))
-      .sort((a, b) => b.amount - a.amount)
-  }, [thisMonthExpenses])
+  /*
+   * The viewer's own place is counted as the organizers' balances are: in the
+   * view, beside the view's entries and totals. A person's view is that
+   * person's place in the whole caixa, so the viewer's stays the whole one.
+   */
+  const ownView = filters.person === undefined ? inView : whole.view
+  const mine = filters.person === undefined ? inView?.positions.get(viewer) : whole.myBalance
+  const myPlan = ownView?.debts ?? []
+  const spent = inView?.spent ?? 0
+  const { spentThisMonth, byCategory } = whole
   /* The fees unpaid in a pelada's or championship's view: paying someone there marks them paid. */
-  const unpaidFees = useMemo(
-    () =>
-      scope.kind === 'session' || scope.kind === 'competition'
-        ? inView.filter(
-            (entry): entry is ChargeEntry => entry.kind === 'charge' && !paid.has(entry.id),
-          )
-        : [],
-    [scope.kind, inView, paid],
-  )
   const feesOf = useMemo(() => {
-    const byPlayer = new Map<string, ChargeEntry[]>()
-    for (const fee of unpaidFees) {
-      byPlayer.set(fee.playerId, [...(byPlayer.get(fee.playerId) ?? []), fee])
+    const byPlayer = new Map<string, Fee[]>()
+    for (const fee of whole.fees) {
+      const here =
+        (scope.kind === 'session' && fee.sessionId === scope.id) ||
+        (scope.kind === 'competition' && fee.competitionId === scope.id)
+      if (here) byPlayer.set(fee.playerId, [...(byPlayer.get(fee.playerId) ?? []), fee])
     }
-    return (party: string): readonly ChargeEntry[] => byPlayer.get(party) ?? []
-  }, [unpaidFees])
+    return (party: string): readonly Fee[] => byPlayer.get(party) ?? []
+  }, [whole.fees, scope])
+
+  /* The viewer's unpaid fees where their place is counted: a rateio holds none. */
+  const myViewFees =
+    scope.kind === 'session' || scope.kind === 'competition'
+      ? feesOf(viewer)
+      : scope.kind === 'pool'
+        ? noFees
+        : myFees
 
   const [expense, setExpense] = useState<ExpenseForm>()
   const [paying, setPaying] = useState<PaymentTarget>()
   /* The rateio being made (`new`) or changed. */
   const [poolForm, setPoolForm] = useState<Pool | 'new'>()
-  const [openKey, setOpenKey] = useState<string>()
   const [tab, setTab] = useState<'main' | 'balances'>('main')
-  const open = feed.find((item) => item.key === openKey)
 
   function startExpense(patch: Partial<ExpenseDraft>, replacesId?: LedgerEntryId) {
     /* A new expense belongs to the view it was started from. */
@@ -485,15 +480,15 @@ function LedgerScreen() {
     }
   }
 
-  /* The month to charge: this one, or the next once this one is done. */
+  /* The month to charge: this one, or the next once this one is done (`groupMoney`'s `monthly`). */
   const monthlyAction: MonthlyAction | undefined = (() => {
-    if (!access.manage || !group || group.monthlyFee <= 0) return undefined
-    const month = charged.has(thisMonth) ? nextPeriod(thisMonth) : thisMonth
-    if (charged.has(month)) return { state: 'done', monthName: monthName(month) }
+    const fee = whole.monthly
+    if (fee === undefined) return undefined
+    if (fee.state === 'done') return { state: 'done', monthName: monthName(fee.period) }
     return {
       state: 'due',
-      monthName: monthName(month),
-      onCharge: () => chargeMonthly({ groupId, period: month }),
+      monthName: monthName(fee.period),
+      onCharge: () => chargeMonthly({ groupId, period: fee.period }),
     }
   })()
 
@@ -563,19 +558,37 @@ function LedgerScreen() {
     .filter((each) => each.spent > 0)
     .slice(0, scopesShown)
 
+  /* What the viewer says they paid from a view belongs to it, as a payment recorded there does. */
+  const claimPlace: ClaimPlace =
+    scope.kind === 'session'
+      ? { sessionId: scope.id }
+      : scope.kind === 'competition'
+        ? { competitionId: scope.id }
+        : scope.kind === 'pool'
+          ? { poolId: scope.id }
+          : {}
+
+  /* Counted in the view, it says so, as the organizers' balances do. */
   const mineCard = access.manage ? null : (
-    <Mine
-      groupId={groupId}
-      viewer={viewer}
-      position={mine}
-      plan={myPlan}
-      access={access}
-      nameOf={nameOf}
-      claims={claims}
-      fees={myFees}
-      place={{}}
-      onPaid={setPaying}
-    />
+    <div className="flex flex-col gap-3">
+      {home || filters.person !== undefined ? null : (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="ledger.scope.balancesHint" />
+        </p>
+      )}
+      <Mine
+        groupId={groupId}
+        viewer={viewer}
+        position={mine}
+        plan={myPlan}
+        access={access}
+        nameOf={nameOf}
+        claims={claims}
+        fees={myViewFees}
+        place={claimPlace}
+        onPaid={setPaying}
+      />
+    </div>
   )
 
   /* Every view of the caixa shows it: what was said and waits is about the whole caixa. */
@@ -648,18 +661,18 @@ function LedgerScreen() {
     </div>
   ) : null
 
-  /* As the balances pane counts it; only where someone owed something. */
+  /*
+   * As the balances pane counts it; only where someone owed something: a
+   * place's own count, else what is owed in the view.
+   */
   const viewPending = (() => {
     if (!seesBalances) return undefined
-    const due = inView.some(
-      (entry) =>
-        entry.kind === 'charge' ||
-        (entry.kind === 'expense' && entry.shares.some((share) => share.party !== 'pot')),
-    )
-    if (!due) return undefined
+    if (scope.kind === 'session' || scope.kind === 'competition' || scope.kind === 'pool') {
+      return pendingOn.get(scope.id)
+    }
     let owed = 0
     for (const amount of balances.values()) if (amount > 0) owed += amount
-    return owed
+    return owed > 0 ? owed : undefined
   })()
 
   const hasSidePane = seesBalances || Boolean(mineCard)
@@ -692,7 +705,7 @@ function LedgerScreen() {
         <p className="text-sm text-text-muted">
           <FormattedMessage
             id="ledger.scope.summary"
-            values={{ count: inView.length, spent: format.money(spent) }}
+            values={{ count: inView?.entries ?? 0, spent: format.money(spent) }}
           />
           {viewPending === undefined ? null : (
             <>
@@ -778,7 +791,22 @@ function LedgerScreen() {
     </div>
   )
 
-  const main = home ? (
+  /* What every list of entries needs; each comes a page at a time, apart from the numbers. */
+  const entriesProps = {
+    groupId,
+    zone: timeZone,
+    dayOf,
+    viewer,
+    access,
+    nameOf,
+    describe,
+    contextOf,
+    sessionDay,
+    fees: whole.fees,
+    onEdit: edit,
+  }
+
+  const content = home ? (
     <Dashboard
       mine={
         <>
@@ -786,22 +814,14 @@ function LedgerScreen() {
           {claimsBlock}
         </>
       }
-      summary={summary}
-      seesPot={access.sees !== 'own'}
+      cash={whole.cash}
+      outstanding={whole.outstanding}
       spentThisMonth={spentThisMonth}
       monthName={monthName(thisMonth)}
       monthly={monthlyAction}
       byCategory={byCategory}
       scopes={costliest}
-      recent={feed.slice(0, recentShown)}
-      viewer={viewer}
-      nameOf={nameOf}
-      describe={describe}
-      contextOf={contextOf}
-      paid={paidIds}
-      onOpen={(item) => {
-        setOpenKey(item.key)
-      }}
+      recent={<Entries {...entriesProps} filters={noFilters} shown={recentLines} />}
       onScope={setScope}
     />
   ) : (
@@ -821,27 +841,15 @@ function LedgerScreen() {
           <FormattedMessage id="ledger.hiddenNote" values={{ visibility: access.sees }} />
         </p>
       )}
-      {feed.length === 0 ? (
-        <EmptyState
-          title={intl.formatMessage({ id: 'ledger.filter.empty' })}
-          description={intl.formatMessage({ id: 'ledger.empty.description' })}
-        />
-      ) : (
-        <Feed
-          items={feed}
-          viewer={viewer}
-          nameOf={nameOf}
-          describe={describe}
-          contextOf={contextOf}
-          paid={paidIds}
-          onOpen={(item) => {
-            setOpenKey(item.key)
-          }}
-          menu={(item, title) => (
-            <EntryMenu item={item} title={title} access={access} viewer={viewer} onEdit={edit} />
-          )}
-        />
-      )}
+      <Entries {...entriesProps} filters={filters} shown={allLines} />
+    </div>
+  )
+
+  /* While another view's numbers come, these are the last view's: dimmed, never blank. */
+  const busy = cn('transition-opacity', updating && 'opacity-60')
+  const main = (
+    <div aria-busy={updating} className={busy}>
+      {content}
     </div>
   )
 
@@ -859,11 +867,16 @@ function LedgerScreen() {
   ) : null
 
   const balancesPanel = seesBalances ? (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div aria-busy={updating} className={cn('flex min-w-0 flex-col gap-6', busy)}>
       {controls}
       {home ? null : (
         <p className="text-sm text-text-muted">
-          <FormattedMessage id="ledger.scope.balancesHint" />
+          {/* A person's balance is their position in the whole caixa, not this filter's. */}
+          <FormattedMessage
+            id={
+              filters.person === undefined ? 'ledger.scope.balancesHint' : 'ledger.scope.personHint'
+            }
+          />
         </p>
       )}
       <Balances
@@ -1056,24 +1069,6 @@ function LedgerScreen() {
           }}
         />
       )}
-      {open ? (
-        <EntrySheet
-          item={open}
-          title={describe(open)}
-          onClose={() => {
-            setOpenKey(undefined)
-          }}
-          onEdit={(entry) => {
-            setOpenKey(undefined)
-            edit(entry)
-          }}
-          access={access}
-          viewer={viewer}
-          nameOf={nameOf}
-          sessionDay={sessionDay}
-          paid={paid}
-        />
-      ) : null}
     </Screen>
   )
 }

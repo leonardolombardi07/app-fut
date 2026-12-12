@@ -3,19 +3,13 @@ import {
   displayName,
   type GroupId,
   type OpenCall,
+  type SessionId,
   type OpenCallId,
   type PlayerId,
 } from '@repo/domain'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import {
-  useAllSessions,
-  useContacts,
-  useKeeperJob,
-  useMemberships,
-  useOpenCalls,
-  usePlayers,
-} from '@/lib/data'
+import { useCallSessions, useContacts, useKeeperJob, useMemberships, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { ContactLinks } from './contact-links'
 
@@ -33,25 +27,21 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 /** The group's record on the app: peladas it finished, and the people it hired for them. */
 export type HiringRecord = { groupDays: number; groupHired: number }
 
-/** The record from the lists, for a member of the group (an outsider has it from `callSessions`). */
-export function useHiringRecord(groupId: GroupId): HiringRecord {
-  const sessions = useAllSessions()
-  const calls = useOpenCalls()
-  return useMemo(() => {
-    const finished = new Set(
-      sessions
-        .filter((row) => row.groupId === groupId && row.status === 'finished')
-        .map((row) => row.id),
-    )
-    const groupHired = calls.reduce(
-      (sum, row) =>
-        row.kind === 'session' && row.groupId === groupId && finished.has(row.sessionId)
-          ? sum + row.applications.filter((application) => application.status === 'accepted').length
-          : sum,
-      0,
-    )
-    return { groupDays: finished.size, groupHired }
-  }, [sessions, calls, groupId])
+const noRecord: HiringRecord = { groupDays: 0, groupHired: 0 }
+
+/**
+ * The group's record as its calls carry it (`callSessions`), the same answer
+ * an outsider deciding reads. Without a call there is no offer to show it on.
+ */
+export function useHiringRecord(sessionId: SessionId, calls: readonly SessionCall[]): HiringRecord {
+  const served = useCallSessions(calls).get(sessionId)
+  return useMemo(
+    () =>
+      served === undefined
+        ? noRecord
+        : { groupDays: served.groupDays, groupHired: served.groupHired },
+    [served],
+  )
 }
 
 /** Never who plays, their ratings or the group's money. */

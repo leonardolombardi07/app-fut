@@ -9,6 +9,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { MapPin, RefreshCw } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { useClockZone } from '@/lib/local-time'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
@@ -159,6 +160,7 @@ export function SettingsSheet({
   onSectionChange: (section: SettingsSection) => void
 }) {
   const intl = useIntl()
+  const timeZone = useClockZone()
   const [drafts, setDrafts] = useState<Drafts>({})
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -305,7 +307,7 @@ export function SettingsSheet({
           </TabPanel>
           <TabPanel value="times">
             <TimesForm
-              value={drafts.times ?? timesDraftOf(session)}
+              value={drafts.times ?? timesDraftOf(session, timeZone)}
               onChange={(times) => {
                 setDrafts({ ...drafts, times })
               }}

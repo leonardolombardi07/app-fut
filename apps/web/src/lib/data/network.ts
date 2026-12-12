@@ -7,15 +7,18 @@ import {
   type OpenCall,
   type OpenCallId,
   type PlayerCall,
+  type Player,
   type PlayerId,
+  type QueryInput,
   type QueryResult,
   type SessionId,
   type TeamId,
+  type VenueId,
 } from '@repo/domain'
-import { inArray, useLiveQuery } from '@tanstack/react-db'
+import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
-import { useNamedQueries, useNamedQueryPages } from './named-queries'
+import { useFreePlayerPages, useNamedQueries, useNamedQueryPages } from './named-queries'
 import { useViewer } from './persona'
 import { useReady } from './ready'
 
@@ -33,9 +36,81 @@ export function useMembershipsIn(groupIds: readonly GroupId[]) {
   ).data
 }
 
-export function useAvailabilities() {
+/** The viewer's own posts that they are free (their `me`): what Descobrir offers to edit. */
+export function useOwnAvailabilities(playerId: PlayerId) {
   useReady('availabilities')
-  return useLiveQuery((q) => q.from({ row: collections().availabilities })).data
+  return useLiveQuery((q) =>
+    q.from({ row: collections().availabilities }).where(({ row }) => eq(row.playerId, playerId)),
+  ).data
+}
+
+/** One open post as `freePlayers` sends it: the post, and what recognises its player. */
+export type FreePlayer = QueryResult<'freePlayers'>['posts'][number]
+
+/**
+ * Who posted that they are free, newest first, a page at a time
+ * (`freePlayers`): for whoever runs a group's calls, who invites them. Not
+ * the list of every post, which grows with the country.
+ */
+export function useFreePlayers(input: FreePlayersInput = {}) {
+  return useFreePlayerPages(input)
+}
+
+/** What narrows who is free: a role, a group's own players left out, a page size. */
+export type FreePlayersInput = Omit<QueryInput<'freePlayers'>, 'cursor' | 'playerIds'>
+
+/**
+ * These players' open posts alone (`freePlayers` by id): someone opened by
+ * the address or picked to compare, whose post may lie on a page not loaded.
+ */
+export function useFreePlayersById(playerIds: readonly PlayerId[]): FreePlayer[] {
+  const inputs = useMemo(() => {
+    const ids = [...new Set(playerIds)].sort()
+    const chunks: { playerIds: PlayerId[] }[] = []
+    for (let start = 0; start < ids.length; start += cardsPerQuestion) {
+      chunks.push({ playerIds: ids.slice(start, start + cardsPerQuestion) })
+    }
+    return chunks
+  }, [playerIds])
+  const answers = useNamedQueries('freePlayers', inputs)
+  return useMemo(() => answers.flatMap((answer) => answer.posts), [answers])
+}
+
+/** The open calls of these groups: those the viewer answers for, in their groups' core. */
+export function useOpenCallsIn(groupIds: readonly GroupId[]) {
+  useReady('openCalls')
+  const ids = useMemo(() => [...groupIds], [groupIds])
+  return useLiveQuery((q) =>
+    q.from({ row: collections().openCalls }).where(({ row }) => inArray(row.groupId, ids)),
+  ).data
+}
+
+/** These groups' rows: the viewer's own, or named where they look. */
+export function useGroupsIn(groupIds: readonly GroupId[]) {
+  useReady('groups')
+  const ids = useMemo(() => [...groupIds], [groupIds])
+  return useLiveQuery((q) =>
+    q.from({ row: collections().groups }).where(({ row }) => inArray(row.id, ids)),
+  ).data
+}
+
+/** These venues: those a subject on screen names, never the country's directory. */
+export function useVenuesIn(venueIds: readonly VenueId[]) {
+  useReady('venues')
+  const ids = useMemo(() => [...venueIds], [venueIds])
+  return useLiveQuery((q) =>
+    q.from({ row: collections().venues }).where(({ row }) => inArray(row.id, ids)),
+  ).data
+}
+
+/** These players' rows, by id: those the rows on screen name. */
+export function usePlayersIn(playerIds: readonly PlayerId[]): Map<PlayerId, Player> {
+  useReady('players')
+  const ids = useMemo(() => [...playerIds], [playerIds])
+  const { data } = useLiveQuery((q) =>
+    q.from({ row: collections().players }).where(({ row }) => inArray(row.id, ids)),
+  )
+  return useMemo(() => new Map(data.map((player) => [player.id, player])), [data])
 }
 
 /** At most this many ids per question: the queries' own limit. */

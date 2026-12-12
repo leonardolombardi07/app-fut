@@ -44,8 +44,10 @@ export type CommandPermission =
   /**
    * The actor holds `action` in the group the command reaches. `also` is
    * checked too when the input asks for it (ratings when adding players).
+   * `source` is held in the group of another Player the input names to copy
+   * from (`addPlayers` `from`): someone who runs both groups.
    */
-  | { kind: 'group'; action: Action; also?: Action }
+  | { kind: 'group'; action: Action; also?: Action; source?: Action }
   /** `board.operate` for a pelada's match or draft, `competition.manage` for a championship's. */
   | { kind: 'match' }
   /** `competition.manage` in the group that hosts it; with no host, any person creates it and nobody manages it. */
@@ -80,9 +82,13 @@ const ruleActions: Record<CommandRule, readonly Action[]> = {
 export function actionsChecked(permission: CommandPermission): readonly Action[] {
   switch (permission.kind) {
     case 'group':
-      return permission.also === undefined
-        ? [permission.action]
-        : [permission.action, permission.also]
+      return [
+        ...new Set([
+          permission.action,
+          ...(permission.also === undefined ? [] : [permission.also]),
+          ...(permission.source === undefined ? [] : [permission.source]),
+        ]),
+      ]
     case 'match':
       return ['board.operate', 'competition.manage']
     case 'competition':
@@ -100,7 +106,7 @@ export function actionsChecked(permission: CommandPermission): readonly Action[]
 
 export const commandPermissions = {
   createGroup: { kind: 'person' },
-  addPlayers: { kind: 'group', action: 'roster.edit', also: 'ratings.edit' },
+  addPlayers: { kind: 'group', action: 'roster.edit', also: 'ratings.edit', source: 'roster.edit' },
   removeMember: { kind: 'group', action: 'roster.edit' },
   restoreMember: { kind: 'group', action: 'roster.edit' },
   updatePerson: { kind: 'person' },

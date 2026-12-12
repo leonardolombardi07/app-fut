@@ -1843,7 +1843,7 @@ export const commands = {
       restMinutes: z.number().int().min(0).max(600).optional(),
       /** The preset it was made from, for the screens. */
       preset: z.string().min(1).max(40).optional(),
-      /** IANA name. Defaults to America/Sao_Paulo. */
+      /** IANA name. Defaults to its group's (`groupTimeZone`), else America/Sao_Paulo. */
       timeZone: z.string().min(3).max(60).optional(),
       /** Defaults to three yellows or a red for one game. */
       discipline: Discipline.optional(),

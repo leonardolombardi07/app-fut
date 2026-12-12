@@ -14,7 +14,6 @@ import {
   type NetworkFacts,
   type OpenCall,
   type OpenCallId,
-  type Player,
   type PlayerId,
   type SessionId,
   type Standing,
@@ -27,10 +26,9 @@ import { useMemo } from 'react'
 import {
   useCallCompetitions,
   useCallSessions,
-  useGroups,
+  useGroupsIn,
   useMembershipsOf,
-  usePlayers,
-  useVenues,
+  useVenuesIn,
   type CallCompetition,
   type CallCompetitionTeam,
   type CallSession,
@@ -39,30 +37,41 @@ import { shownPolicy } from '../../-shared/shown-policy'
 
 /* Read once for the whole screen instead of once per card. */
 export type World = {
+  /** The calls' own groups: the viewer's, in their groups' core. */
   groups: ReadonlyMap<GroupId, Group>
   /** The peladas behind the calls, from every group (`callSessions`). */
   sessions: ReadonlyMap<SessionId, CallSession>
+  /** The venues those peladas and championships name, never the whole directory. */
   venues: ReadonlyMap<string, Venue>
   /** The championships behind the calls, by call id, from every group (`callCompetitions`). */
   competitions: ReadonlyMap<OpenCallId, CallCompetition>
-  players: ReadonlyMap<PlayerId, Player>
 }
 
 export function useWorld(calls: readonly OpenCall[]): World {
-  const groups = useGroups()
+  const groupIds = useMemo(() => [...new Set(calls.map((call) => call.groupId))], [calls])
+  const groups = useGroupsIn(groupIds)
   const sessions = useCallSessions(calls)
-  const venues = useVenues()
   const competitions = useCallCompetitions(calls)
-  const players = usePlayers()
+  const venueIds = useMemo(
+    () => [
+      ...new Set<VenueId>([
+        ...[...sessions.values()].map((session) => session.venueId),
+        ...[...competitions.values()].flatMap((competition) =>
+          competition.venueId === undefined ? [] : [competition.venueId],
+        ),
+      ]),
+    ],
+    [sessions, competitions],
+  )
+  const venues = useVenuesIn(venueIds)
   return useMemo(
     () => ({
       groups: new Map(groups.map((row) => [row.id, row])),
       sessions,
       venues: new Map(venues.map((row) => [row.id, row])),
       competitions,
-      players,
     }),
-    [groups, sessions, venues, competitions, players],
+    [groups, sessions, venues, competitions],
   )
 }
 

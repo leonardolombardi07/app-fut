@@ -1,0 +1,190 @@
+# W25: the release plan, rehearsed on this machine
+
+`docs/release-plan.md` was run on this machine from what production runs today (73e808bf) through
+release 18 (P3b). Each release got its own migrations and row upgrades, in the plan's order, on one
+local PGlite folder. No real database was named or read: no Neon, no production, nothing pushed.
+The branch `claude/w25-rehearsal` is staging e6678ee5 with three branches merged in:
+
+1. B (`claude/w25-poll-close-write`, 7cc7d10b);
+2. the stored overall's write half (`claude/w25-stored-overall-write`, e4c67f11);
+3. the P3b refresh (`claude/w25-person-p3b-2` at 8f2338ea, giving 1b99b29d).
+
+`pnpm check` passed on 1b99b29d. That was P3b's first full check: 84 + 153 money and trust tests,
+546 s. Never merge this branch into staging.
+
+## Result
+
+| Release | Result |
+| --- | --- |
+| prod through r17 | Ran in order. Every migration passed on a copy first, then on the folder. Every row upgrade applied. `health` said `current` and writable. The API of the release before still served the new data (`ahead` or `current`, writable). |
+| r17z (C25.14 zone write half) | Refused by `db:check` over r17 as first built (writes 11 over reads 10; rolled back, that r17 was not writable). With the learn half `182bbea8` inside r17 (`9c2c5808`, 11 / 10), r17 and r17z (`89872cf9`) ran clean from B: 4 of 4 groups got `America/Sao_Paulo`, health current, rollback writable (finding 12). |
+| r18 (P3b) | **Stops.** `person_id_backfill` migrates. Then `20261212_person_player_settled` refuses and writes nothing, with "player player-nina has no group". The release cannot finish (finding 1). |
+
+## How to run it
+
+```powershell
+.\scripts\rehearse.ps1 -Data "$env:TEMP\app-fut-rehearsal"
+```
+
+`.\scripts\rehearse.ps1` runs the whole chain. It checks out each release's commit in a worktree
+of its own (`-Steps`, never this one), installs when the lockfile changed, and builds the API
+(`build:development`). For each release it then does what `release.yml` does, in that order:
+
+1. `db:check` with `SHAPE_BASE` set to the release before.
+2. The migrations on a copy, then on the folder.
+3. Start the API, run `migrate.mjs upgrade`, then `health --expect current`.
+
+Around those steps it adds:
+
+- the plan's read-only SQL, before and after (`scripts/rehearse/report.mjs`, one JSON line per
+  query);
+- assertions on the upgrades, the shape and invalid indexes;
+- a rollback check: the previous build on the new data must be healthy and writable;
+- a snapshot of the folder in `<Data>\after-<id>`.
+
+Other modes:
+
+- `-From r09 -To r09` runs one release on what the earlier ones left.
+- `-Look` pauses after each release with the app up at http://127.0.0.1:3400.
+- `-Show r17` serves one release again on a copy of its snapshot. `-Stop` ends it.
+
+On a machine shared with other sessions, run the whole script under the heavy lock, since it
+installs and builds:
+
+```bash
+bash "<notes>/heavy-lock.sh" run "<session>: release rehearsal" -- env NODE_OPTIONS=--max-old-space-size=6144 powershell -NoProfile -File scripts/rehearse.ps1 -Data "$TEMP/app-fut-rehearsal" > rehearse.log 2>&1
+```
+
+Two limits:
+
+- Ports 3400 and 3401 are fixed for the web app and the API.
+- Each `-Show` needs a new sign-in. Use `/entrar` with `organizer@rehearsal.test`. The link is in
+  `<Data>\logs\show-<id>.api.log`.
+
+The script clears every database, Neon, Vercel, Sentry, storage, email and auth variable. It
+refuses any store that is not `pglite://` and writes its own secrets into `<Data>\secrets.json`.
+
+The starting data is `scripts/rehearse/production-shape.ndjson`. It was exported by production's
+own build (73e808bf, `backend.mjs export`) after these test writes through production's app:
+
+- the seed;
+- `organizer@rehearsal.test` signed in and claimed player-leo;
+- a member removed;
+- a pelada started and finished, which wrote an open poll and a court entry.
+
+Each early upgrade therefore has rows to change. The import is followed by `move` and `verify` to
+the typed engine (`-Engine`, finding 9).
+
+## What each release showed
+
+- **prod.** The fixture imports at shape 1 with:
+  - 65 `dropIn` billing rows;
+  - 6 verified identities;
+  - 1 removed membership;
+  - 1 session with the old times;
+  - 2 open polls;
+  - 1 account with its player;
+  - player-leo shared across 4 groups.
+
+  On screen, signed in as the organizer, these all drew:
+  - the group home;
+  - the game day;
+  - the players table;
+  - Descobrir;
+  - the caixa.
+- **r01.**
+  - `billing_unset` changed 65 rows (`dropIn` to unset). Shape 4.
+  - The prod API rolled back onto this data and was current and writable.
+  - The players table, Descobrir and the caixa drew.
+- **r02.** Passed.
+- **r03.** `identity_unverified` changed 6 rows (6 verified to 0).
+  - `simulated --file` was run on an export taken *before* the release (finding 6). It listed
+    "Identity marked verified: 6".
+  - Live it showed 0 and 1 own-payer Pix still counting.
+- **r04.** Passed.
+- **r05.** One removed membership. Shape stayed 4 until a write, then reached 6 (finding 5).
+  `restoreMember` and `removeMember` through r05's app answered 204.
+- **r06.** `payment_claims` was created on the copy and on the folder.
+- **r07.** Three migrations: `people`, `person_id`, and `scope_mismatch` 0.
+- **r08.** Passed.
+- **r09.** `person_player` changed 241 rows.
+  - `people` went from 0 to 53.
+  - The shared rows emptied.
+  - `players_without_group` went from 81 to **1**, where the plan expects 0. The one left is
+    player-nina (finding 1).
+  - On screen, the shared organizer opened his second group (Fut Macacos) as himself.
+- **r10.** The second fold changed 0 rows. Memberships: 0.
+- **r11.** Built as 45d29759 plus a cherry-pick of e730bfdc, giving 3770fc93. The diff was only
+  `apps/api/src/store.ts` and `packages/domain/src/session.ts`, as the plan says.
+- **r12.** `session_duration` changed 1 row; the sessions with old times went from 1 to 0. Only
+  0 of 24 sessions have a duration (finding 3).
+- **r13.** Passed.
+- **r14.** Passed.
+- **r15.** The `subjects` and `subject_indexes` migrations ran. `subjects_floor` 0.
+- **r16.** One migration the plan does not list ran (finding 2). `polls_closed` closed 2 polls.
+  Reads 10.
+- **B.** Writes 10. `closesAt` was set on 0 of 13 polls, because none finished since.
+- **r17.** `stored_overall` changed 80 rows. 83 players have attributes and 80 have an overall
+  (finding 4). On screen:
+  - The 10 Dec resenha says "Votação encerrada", with the day's best.
+  - The players table shows each overall.
+  - The caixa draws.
+- **r18.** The migration ran; the upgrade refused (finding 1). `health` lists the upgrade as
+  pending. Rolled back, r17's API says `ahead` and writable on that data.
+
+## Findings
+
+1. **Release 18 cannot finish where someone has an account and no group.**
+   - The seed has such a person on purpose: Nina, a "newcomer", "what the app is to someone on
+     their first day".
+   - Production very likely has them too: anyone who signed in and has not joined or created a
+     group.
+   - P2 (r09) makes her Person but leaves her old groupless Player row. `storedPlayerProblem` then
+     refuses it in `20261212_person_player_settled`, which writes nothing.
+   - Before the release, the plan's own read-only query shows it: `loose_players` 1 in
+     `p3bBefore`.
+   - **P3b needs a decision before release 18:**
+     - the settled upgrade (or P2's) drops a groupless Player whose Person exists;
+     - or the check allows it.
+
+   Until then release 18 stops safely: nothing written, the previous API still serving. It does
+   not finish.
+2. **Release 16 carries a migration the plan does not list:**
+   `20261211230000_subject_heads_by_version`. It applied cleanly. Add it to release 16's list and
+   to its checks.
+3. **Release 12: "every session with a duration" does not hold.** 0 of 24 sessions on this data
+   have one. The upgrade only rewrites sessions with the old start and end times. Either the
+   plan's line is wrong or the upgrade misses sessions. Settle which before release 12.
+4. **Release 17: "with attributes = with overall" is off by three here.** The three are players
+   whose attributes are an empty `{}`, which get no overall:
+   - player-leo in two groups;
+   - player-vini.
+
+   This is probably right. The plan's query should count non-empty attributes.
+5. **The stored shape reaches a release's number only after its first write.** `store_meta.shape`
+   moves on a write, not on deploy. Read the plan's "shape is N" as "at most N, N after the first
+   write". The script asserts that.
+6. **The C23.6 export must be taken before release 3,** on the release before. Taken after
+   `identity_unverified`, `simulated --file` has nothing left to show. Say so in release 3's
+   steps.
+7. **Release 1's "same count" means the `dropIn` rows move to unset,** not that the count stays.
+   Reword it.
+8. **B before 17: the shape reaches 10, not 9.** The plan says 9 for 17 alone.
+9. **The store engine is unknown** (the plan's question 3). A store seeded or imported locally
+   starts on `rows`, where every typed-table query reads empty. The rehearsal moved it to typed.
+   Answer question 3 before reading any plan query against production.
+10. **Release 11's built commit must exist on `main`** before release 12. Release 12's `db:check`
+    compares with it (`SHAPE_BASE`). Compared with 45d29759 instead, it fails.
+11. **Rollbacks held everywhere.** Each release's previous API ran healthy and writable on the
+    data the release left.
+12. **The C25.14 learn half needs a release before its write half.** None of r16, B or r17 as first
+    built read shape 11, so the write half refused itself. Fixed in the rehearsal by building r17
+    with `182bbea8` (11 / 10). P3b must now be merged on top of r17z.
+
+## How this differs from production
+
+- PGlite instead of Neon, so no Squawk and no Neon branch.
+- `build:development` builds, run with Node, instead of Vercel.
+- The fixture instead of real data. Counts are the fixture's.
+- Screens were checked in the browser pane at 1024 wide only: prod, r01, r09 and r17.
+- Vite listens on IPv6 `localhost` only, so the script serves on `127.0.0.1`.
