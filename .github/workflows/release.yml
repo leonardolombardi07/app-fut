@@ -423,6 +423,15 @@ jobs:
           AHEAD: ${{ steps.new.outputs.ahead }}
         run: node apps/api/scripts/backend.mjs health --expect current --commit "$VIA" --allow-ahead "$AHEAD"
 
+      # Hop 2 drops what production's build reads: only onto a store still closed.
+      - name: The store is still closed (before this commit)
+        if: env.TWO_HOPS == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          node apps/api/scripts/release-window.mjs status | tee window-status.ndjson
+          node -e 'const l=require("node:fs").readFileSync("window-status.ndjson","utf8").trim().split("\n").map(x=>JSON.parse(x)).find(x=>x.event==="window.status");if(!l||l.closed!==true){console.log("::error::The store is not closed: hop 2 would drop what production reads.");process.exit(1)}'
+
       - name: Migrate production
         id: migrated
         env:
@@ -666,7 +675,7 @@ jobs:
           echo "Production's database: via migrated ${VIA_MIGRATED:-no}, this commit ${MIGRATED:-not reached}; the API promoted: ${API_PROMOTED:-no}; the web app promoted: ${WEB_PROMOTED:-no}."
           echo "1. Forward (first choice): fix on main and run these two hops again (close and the migrations are idempotent; pre-release/${GITHUB_SHA::12} is kept)."
           echo "2. Back: restore Neon's production from pre-release/${GITHUB_SHA::12} (the state before this run, store open), then promote the deployments the run began with."
-          echo "Stopped before any migration and reopen refused: release-window.mjs status, then reopen by hand (docs/operations.md)."
+          echo "After hop 1 migrated there is no reopen: forward only, or the owner restores pre-release/${GITHUB_SHA::12}."
           echo "Never promote the builds before onto a migrated database."
 
       # After both promotions and the page check: accounts may change their player again.
