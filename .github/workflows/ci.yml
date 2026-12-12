@@ -38,6 +38,16 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
       - run: pnpm exec turbo run build typecheck
+      # The build regenerates the route tree: a committed one that differs is
+      # stale (as in `pnpm check`). `staging` pushes run the same guard (route-tree.yml).
+      - name: The route tree in git is the one the build generates
+        run: |
+          # `status`, not `diff`: a tree missing from git shows as untracked.
+          if [ -n "$(git status --porcelain -- apps/web/src/routeTree.gen.ts)" ]; then
+            git diff --stat -- apps/web/src/routeTree.gen.ts
+            echo "::error file=apps/web/src/routeTree.gen.ts::Stale route tree: run pnpm --filter @repo/web build (or pnpm dev) and commit apps/web/src/routeTree.gen.ts."
+            exit 1
+          fi
       # Only the money and trust tests run (AGENTS.md, "Tests: money and trust
       # only"): seconds, no browser, no database. The other tests stay parked.
       - run: pnpm test:money-trust
