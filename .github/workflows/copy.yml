@@ -52,6 +52,13 @@ env:
   # rows into real data.
   FORBIDDEN: '^(SIGNALS|FILES_S3_|SEED_ALLOWED$)'
 
+# Every step's script runs with -e and pipefail: a command that fails inside a pipe (into tee,
+# head, wc) fails its step instead of passing on the last command's status. A pipe allowed to
+# fail says so with `|| true`.
+defaults:
+  run:
+    shell: bash --noprofile --norc -eo pipefail {0}
+
 jobs:
   copy:
     if: >-
@@ -176,7 +183,9 @@ jobs:
           branch="$TAG-${HEAD_SHA::12}"
           pick='let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const all=Array.isArray(j)?j:(j.branches??[]);const t=process.argv[1];const mine=all.filter(b=>typeof b.name==="string"&&b.name.startsWith(t));console.log(process.argv[2]==="others"?String(all.length-mine.length):mine.map(b=>b.id).join("\n"))})'
           listed=$(npx --yes neonctl@9.15.0 branches list --project-id "$NEON_PROJECT_ID" --output json)
-          for id in $(echo "$listed" | node -e "$pick" "$TAG-" ids); do
+          # Read first: a failure inside a `for` list would pass unnoticed.
+          ids=$(echo "$listed" | node -e "$pick" "$TAG-" ids)
+          for id in $ids; do
             npx --yes neonctl@9.15.0 branches delete "$id" --project-id "$NEON_PROJECT_ID" > /dev/null
             echo "An earlier copy is deleted."
           done
@@ -480,7 +489,9 @@ jobs:
         run: |
           pick='let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const all=Array.isArray(j)?j:(j.branches??[]);const t=process.argv[1];console.log(all.filter(b=>typeof b.name==="string"&&b.name.startsWith(t)).map(b=>b.id).join("\n"))})'
           listed=$(npx --yes neonctl@9.15.0 branches list --project-id "$NEON_PROJECT_ID" --output json)
-          for id in $(echo "$listed" | node -e "$pick" "$TAG-"); do
+          # Read first: a failure inside a `for` list would pass unnoticed.
+          ids=$(echo "$listed" | node -e "$pick" "$TAG-")
+          for id in $ids; do
             npx --yes neonctl@9.15.0 branches delete "$id" --project-id "$NEON_PROJECT_ID" > /dev/null
             echo "A copy's branch is deleted."
           done

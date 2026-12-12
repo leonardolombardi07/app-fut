@@ -72,6 +72,13 @@ env:
   TWO_HOPS: ${{ inputs.mode == 'two-hops' && 'true' || 'false' }}
   VIA: ${{ inputs.via }}
 
+# Every step's script runs with -e and pipefail: a command that fails inside a pipe (into tee,
+# head, wc) fails its step instead of passing on the last command's status. A pipe allowed to
+# fail says so with `|| true`.
+defaults:
+  run:
+    shell: bash --noprofile --norc -eo pipefail {0}
+
 jobs:
   release:
     # The run is from main or it does nothing: production only ever runs main.
@@ -244,7 +251,9 @@ jobs:
         run: |
           for file in ${{ steps.new.outputs.files }}; do
             # A file that runs outside a transaction is linted as one.
-            if head -n 1 "$file" | grep -q '^-- migrate:no-transaction'; then
+            # Read, not piped into grep -q: an early exit there would fail the pipe.
+            first=$(head -n 1 "$file")
+            if [[ "$first" == '-- migrate:no-transaction'* ]]; then
               npx --yes squawk-cli@2.75.0 --config .squawk.toml --no-assume-in-transaction "$file"
             else
               npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
@@ -412,8 +421,7 @@ jobs:
         run: |
           # An empty address skips the upgrades and passes: refuse it.
           if [ -z "$APP_URL" ]; then echo "::error::via's deployment has no address."; exit 1; fi
-          # tee alone would hide the upgrade's exit code: a refusal fails here, by name.
-          set -o pipefail
+          # A refusal fails here, by name (pipefail keeps the exit code through tee).
           node apps/api/scripts/migrate.mjs upgrade | tee upgrade-via.ndjson
           if grep -q 'upgrade.failed' upgrade-via.ndjson; then echo "::error::An upgrade was refused (above)."; exit 1; fi
           if grep -q 'upgrade.skipped' upgrade-via.ndjson; then echo "::error::The upgrades did not run."; exit 1; fi
@@ -432,7 +440,6 @@ jobs:
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
-          set -o pipefail
           node apps/api/scripts/release-window.mjs status | tee window-status.ndjson
           node -e 'const l=require("node:fs").readFileSync("window-status.ndjson","utf8").trim().split("\n").map(x=>JSON.parse(x)).find(x=>x.event==="window.status");if(!l||l.closed!==true){console.log("::error::The store is not closed: hop 2 would drop what production reads.");process.exit(1)}'
 
@@ -465,8 +472,7 @@ jobs:
         run: |
           # An empty address skips the upgrades and passes: refuse it.
           if [ -z "$APP_URL" ]; then echo "::error::The API's deployment has no address."; exit 1; fi
-          # tee alone would hide the upgrade's exit code: a refusal fails here, by name.
-          set -o pipefail
+          # A refusal fails here, by name (pipefail keeps the exit code through tee).
           node apps/api/scripts/migrate.mjs upgrade | tee upgrade.ndjson
           if grep -q 'upgrade.failed' upgrade.ndjson; then echo "::error::An upgrade was refused (above)."; exit 1; fi
           if grep -q 'upgrade.skipped' upgrade.ndjson; then echo "::error::The upgrades did not run."; exit 1; fi
