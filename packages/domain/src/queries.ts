@@ -793,7 +793,7 @@ export const queries = {
       subjectKey('history', input.groupId),
       ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
     ],
-    revision: 2,
+    revision: 3,
     days: true,
     description:
       "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
@@ -834,6 +834,12 @@ export const queries = {
           last: z.string().optional(),
           /** Every dated game on the schedule, earliest first: the device picks the next. */
           scheduled: z.array(z.string()),
+          /**
+           * When each game still owed a result was planned (on the schedule or
+           * under way, not postponed), earliest first: the device tells which
+           * are late. Absent from an API before revision 3.
+           */
+          awaiting: z.array(z.string()).optional(),
           goals: z.number().int().optional(),
           champion: TeamId.optional(),
         }),
