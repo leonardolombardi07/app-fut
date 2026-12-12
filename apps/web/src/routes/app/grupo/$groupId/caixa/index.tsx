@@ -363,7 +363,7 @@ function LedgerBody({
    * person's place in the whole caixa, so the viewer's stays the whole one.
    */
   const ownView = filters.person === undefined ? inView : whole.view
-  const mine = filters.person === undefined ? (inView?.positions.get(viewer) ?? 0) : whole.myBalance
+  const mine = filters.person === undefined ? inView?.positions.get(viewer) : whole.myBalance
   const myPlan = ownView?.debts ?? []
   const spent = inView?.spent ?? 0
   const { spentThisMonth, byCategory } = whole

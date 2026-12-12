@@ -764,7 +764,7 @@ function ScopedBody({
     <Mine
       groupId={groupId}
       viewer={viewer}
-      position={ownHere ? (served.positions.get(viewer) ?? 0) : whole.myBalance}
+      position={ownHere ? served.positions.get(viewer) : whole.myBalance}
       plan={myPlan}
       access={access}
       nameOf={nameOf}
