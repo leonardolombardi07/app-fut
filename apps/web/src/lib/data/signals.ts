@@ -199,8 +199,12 @@ export function startRealtime(): void {
       timer = undefined
       const names = [...changed]
       changed.clear()
-      /* A failed read keeps what is shown; the next signal or command reads again. */
-      refresh(names).catch(() => undefined)
+      /*
+       * A failed read keeps what is shown; the next signal or command reads
+       * again. Every source here tells the subjects too (`heard`, or
+       * `heardEverything` for another tab's mock): a tagged answer waits for those.
+       */
+      refresh(names, true).catch(() => undefined)
     }, gatherFor)
   })
 }
