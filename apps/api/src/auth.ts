@@ -21,7 +21,7 @@ import {
 } from './auth-schema'
 import { callerHeader } from './caller'
 import { describeError, note, writeLine } from './context'
-import { emailWay, sendEmail } from './email'
+import { emailWay, mayMail, sendEmail } from './email'
 import { messageText as text } from './messages'
 import { agentPlugins, providerOptions, resourceOf, unusedOauthPaths } from './oauth'
 import { database, whole } from './sql'
@@ -476,6 +476,11 @@ function build(config: Configured) {
           try {
             if (emailWay() === null) {
               note({ signIn: 'failed', refusal: 'No email provider is configured' })
+              return
+            }
+            /* Off production only listed addresses are mailed (`EMAIL_TO_ONLY`): the asker is told the same. */
+            if (!mayMail(email)) {
+              note({ refusal: 'notMailedHere' })
               return
             }
             const allowed = await emailAllowed(config, email)
