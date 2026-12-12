@@ -18,7 +18,7 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 
 - `pnpm dev` - the web app on mock data, http://localhost:3000 (screen index at `/dev`, component catalog at `/catalog`)
 - `pnpm local` - the web app on the real API on this machine (ports 3300 and 3301; `scripts/local.ps1`, `docs/backend.md` "Running it locally")
-- `pnpm check` - lint, build, type-check and the money and trust tests; must pass before a change is done
+- `pnpm check` - lint (per package, cached by turbo), build, type-check, the money and trust tests, and that `routeTree.gen.ts` in git matches what the build generates; must pass before a change is done
 - `pnpm test:money-trust` - the money and trust tests alone
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - the typed client and `openapi.json`, after changing the contract

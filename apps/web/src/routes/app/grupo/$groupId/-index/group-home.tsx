@@ -20,7 +20,7 @@ import { Card } from '@/components/ui/card'
 import {
   useGroup,
   useGroupForm,
-  useLedger,
+  useGroupMoneyUnwaited,
   useMemberships,
   usePlayers,
   usePollsOfSessions,
@@ -55,6 +55,7 @@ import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
+import { useWholeMoneyInput } from '../../../-shared/whole-money'
 import { Block } from '../../../-shared/screen-skeleton'
 import { deckOf } from '../-shared/abilities/deck'
 import { AffinitySection } from './affinity-section'
@@ -194,7 +195,8 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const form = useGroupForm(groupId)
-  const ledger = useLedger(groupId)
+  /* The to-dos' money comes when it comes: the home never waits for it. */
+  const money = useGroupMoneyUnwaited(useWholeMoneyInput(groupId))
   const source = useRecent(groupId)
   const { can, standing } = useStanding(groupId, viewerId)
   const access = ledgerAccess(standing, group.ledger)
@@ -298,12 +300,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     group,
     viewerId,
     can,
-    access,
     next,
     roster: nextRoster,
     unrecorded,
     memberships,
-    ledger,
+    money,
     lastPoll: ranksLast ? lastPoll : undefined,
     lastSession: last,
     keeper: isKeeper,

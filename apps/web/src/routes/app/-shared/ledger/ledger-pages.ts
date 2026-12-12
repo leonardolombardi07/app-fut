@@ -1,9 +1,9 @@
 import { type GroupId, type HistoryFilter, type MoneyEntry } from '@repo/domain'
 import { useMemo } from 'react'
 import { useHistoryPages } from '@/lib/data'
-import { entriesIn } from '../../../../-shared/ledger/entries-in'
-import { type Filters } from '../../../../-shared/ledger/filters'
-import { type DayOf } from '../../../../-shared/ledger/model'
+import { entriesIn } from './entries-in'
+import { type Filters } from './filters'
+import { type DayOf } from './model'
 
 /** The caixa's filters as a ledger history page takes them, cut by days in `zone`. */
 function historyFilterOf(filters: Filters, zone: string): HistoryFilter {
