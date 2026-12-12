@@ -3,15 +3,13 @@ import {
   pollWinner,
   rosterOf,
   summarizeDay,
-  type Attendance,
-  type DaySummary,
-  type Match,
-  type MatchEvent,
-  type MatchId,
+  type DayDetail,
+  type QueryResult,
   type PlayerId,
+  type Rating,
+  type ScorerRow,
   type Session,
   type SessionId,
-  type SessionTally,
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
@@ -21,9 +19,17 @@ import {
   useMatches,
   usePollsOfSessions,
   useTallies,
-  type GroupInsights,
+  type GroupFactsPages,
 } from '@/lib/data'
 import { shownScore } from '../../../-shared/skill/score-chip'
+
+/** What a card and a list say of a day's games: the same for a served day and one counted here. */
+export type DayFacts = {
+  matches: number
+  goals: number
+  scorers: readonly ScorerRow[]
+  detail: DayDetail
+}
 
 export type SessionFacts = {
   /** Confirmed and not marked absent: who plays, or played. */
@@ -35,124 +41,143 @@ export type SessionFacts = {
    * when nobody's is: a guess is never shown as a level.
    */
   level: number | null
-  day: DaySummary
+  day: DayFacts
   /** The clear winner of the day's closed best-player poll. */
   mvp: PlayerId | null
 }
 
-function bySession<Row extends { sessionId: SessionId }>(
-  rows: readonly Row[],
-): Map<SessionId, Row[]> {
-  const grouped = new Map<SessionId, Row[]>()
-  for (const row of rows) {
-    const list = grouped.get(row.sessionId)
-    if (list) list.push(row)
-    else grouped.set(row.sessionId, [row])
+type Served = QueryResult<'groupFacts'>['days'][number]
+
+/**
+ * The finished days the pages read should hold and do not: newer than the
+ * oldest day read, or any once every page is read. Those finished since the
+ * pages were asked, counted here until they are asked again.
+ */
+function unserved(
+  sessions: readonly Session[],
+  days: readonly Served[],
+  hasMore: boolean,
+): Set<SessionId> {
+  const held = new Set(days.map((day) => day.session.id))
+  const oldest = days.at(-1)?.session.startsAt
+  const ids = new Set<SessionId>()
+  for (const session of sessions) {
+    if (session.status !== 'finished' || held.has(session.id)) continue
+    if (!hasMore || oldest === undefined || session.startsAt > oldest) ids.add(session.id)
   }
-  return grouped
+  return ids
 }
 
-function matchesBySession(matches: readonly Match[]): Map<SessionId, Match[]> {
-  const grouped = new Map<SessionId, Match[]>()
-  for (const match of matches) {
-    if (match.context.kind !== 'session') continue
-    const list = grouped.get(match.context.sessionId)
-    if (list) list.push(match)
-    else grouped.set(match.context.sessionId, [match])
+function levelOf(players: readonly PlayerId[], ratings: ReadonlyMap<PlayerId, Rating>) {
+  let total = 0
+  let known = 0
+  for (const playerId of players) {
+    const score = shownScore(ratings.get(playerId))
+    if (score === null) continue
+    total += score
+    known += 1
   }
-  return grouped
-}
-
-type Logs = {
-  attendances: ReadonlyMap<SessionId, readonly Attendance[]>
-  matches: ReadonlyMap<SessionId, readonly Match[]>
-  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
-  tallies: ReadonlyMap<SessionId, SessionTally>
+  return known === 0 ? null : total / known
 }
 
 /**
- * Finished days come from the history the screen already holds; only the few
- * days not finished yet are queried here, narrowly.
+ * Finished days come from the served facts (`groupFacts`, the pages read so
+ * far); only the days not finished yet, and any finished since the pages
+ * were asked, are counted here, narrowly. A finished day older than the
+ * pages read has none until its page is.
  */
 export function useSessionFacts(
   sessions: readonly Session[],
-  insights: GroupInsights,
+  pages: GroupFactsPages,
+  /** The group's ratings, for each day's level: read once by the screen (`useGroupForm`). */
+  ratings: ReadonlyMap<PlayerId, Rating>,
 ): ReadonlyMap<SessionId, SessionFacts> {
-  const running = useMemo(
-    () =>
-      sessions.flatMap((session) =>
-        session.status === 'scheduled' || session.status === 'live' ? [session.id] : [],
-      ),
-    [sessions],
-  )
-  const finished = useMemo(
-    () => sessions.flatMap((session) => (session.status === 'finished' ? [session.id] : [])),
-    [sessions],
-  )
-  const runningAttendances = useAttendancesOfSessions(running)
-  const runningTallies = useTallies(running)
+  const { days, hasMore } = pages
+  const here = useMemo(() => {
+    const late = unserved(sessions, days, hasMore)
+    return sessions.flatMap((session) =>
+      session.status === 'scheduled' || session.status === 'live' || late.has(session.id)
+        ? [session.id]
+        : [],
+    )
+  }, [sessions, days, hasMore])
+  const lateFinished = useMemo(() => {
+    const ids = new Set(here)
+    return sessions.flatMap((session) =>
+      session.status === 'finished' && ids.has(session.id) ? [session.id] : [],
+    )
+  }, [sessions, here])
+  const attendances = useAttendancesOfSessions(here)
+  const tallies = useTallies(here)
   const allMatches = useMatches()
-  const runningMatches = useMemo(() => {
-    const wanted = new Set(running)
+  const matches = useMemo(() => {
+    const wanted = new Set(here)
     return allMatches.filter(
       (match) =>
         (match.status === 'live' || match.status === 'finished') &&
         match.context.kind === 'session' &&
         wanted.has(match.context.sessionId),
     )
-  }, [allMatches, running])
-  const runningMatchIds = useMemo(() => runningMatches.map((match) => match.id), [runningMatches])
-  const runningEvents = useMatchEvents(runningMatchIds)
-  const polls = usePollsOfSessions(finished)
+  }, [allMatches, here])
+  const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
+  const events = useMatchEvents(matchIds)
+  const polls = usePollsOfSessions(lateFinished)
 
   return useMemo(() => {
-    const { history, ratings } = insights
-    const past: Logs = {
-      attendances: bySession(history.attendances),
-      matches: matchesBySession(history.matches),
-      eventsByMatch: history.eventsByMatch,
-      tallies: history.tallies,
-    }
-    const now: Logs = {
-      attendances: bySession(runningAttendances),
-      matches: matchesBySession(runningMatches),
-      eventsByMatch: groupEventsByMatch(runningEvents),
-      tallies: currentTallies(runningTallies),
-    }
+    const served = new Map<SessionId, Served>(
+      days.map((day) => [day.session.id, day]),
+    )
+    const eventsByMatch = groupEventsByMatch(events)
+    const standing = currentTallies(tallies)
     const winners = new Map<SessionId, PlayerId>()
     for (const poll of polls) {
       if (poll.kind !== 'bestPlayer') continue
       const winner = pollWinner(poll)
       if (winner !== null) winners.set(poll.sessionId, winner)
     }
+    const counted = new Set(here)
 
     const facts = new Map<SessionId, SessionFacts>()
     for (const session of sessions) {
-      const logs = session.status === 'finished' ? past : now
-      const roster = rosterOf(session.capacity, logs.attendances.get(session.id) ?? [])
+      const day = served.get(session.id)
+      if (day !== undefined) {
+        facts.set(session.id, {
+          players: day.players,
+          confirmed: day.confirmed,
+          level: levelOf(day.players, ratings),
+          day: { matches: day.matches, goals: day.goals, scorers: day.scorers, detail: day.detail },
+          mvp: day.mvp ?? null,
+        })
+        continue
+      }
+      if (!counted.has(session.id)) continue
+      const roster = rosterOf(
+        session.capacity,
+        attendances.filter((attendance) => attendance.sessionId === session.id),
+      )
       const players = roster.confirmed
         .filter((attendance) => attendance.present !== false)
         .map((attendance) => attendance.playerId)
-      let total = 0
-      let known = 0
-      for (const playerId of players) {
-        const score = shownScore(ratings.get(playerId))
-        if (score === null) continue
-        total += score
-        known += 1
-      }
+      const summary = summarizeDay(
+        matches.filter(
+          (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
+        ),
+        eventsByMatch,
+        standing.get(session.id),
+      )
       facts.set(session.id, {
         players,
         confirmed: roster.confirmed.length,
-        level: known === 0 ? null : total / known,
-        day: summarizeDay(
-          logs.matches.get(session.id) ?? [],
-          logs.eventsByMatch,
-          logs.tallies.get(session.id),
-        ),
+        level: levelOf(players, ratings),
+        day: {
+          matches: summary.matches,
+          goals: summary.goals,
+          scorers: summary.scorers,
+          detail: summary.detail,
+        },
         mvp: winners.get(session.id) ?? null,
       })
     }
     return facts
-  }, [sessions, insights, runningAttendances, runningMatches, runningEvents, runningTallies, polls])
+  }, [sessions, days, ratings, here, attendances, tallies, matches, events, polls])
 }

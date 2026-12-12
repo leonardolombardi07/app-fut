@@ -1,17 +1,13 @@
 import {
-  billingOf,
   awaiting,
   calendarDay,
-  chargedPeriods,
   isPlayerCall,
   takesPrice,
-  summarize,
   type Group,
   type GroupId,
-  type LedgerAccess,
-  type LedgerEntry,
   type Membership,
   type PlayerId,
+  type QueryResult,
   hasVoted,
   type Poll,
   type Roster,
@@ -32,12 +28,13 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useCompetitions, useMatches, useMyCalls, useOpenCalls } from '@/lib/data'
+import { now, useGroupCompetitions, useMyCalls, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { headerLinkClass } from './header-links'
 import { Section } from '../../../-shared/screen'
 import { homeSections } from '../../../-shared/home-sections'
+import { type ServedFacts } from '../../../-shared/recent/recent'
 import { useMonthName } from '../../../-shared/ledger/describe'
 
 type Todo = {
@@ -60,31 +57,33 @@ export function useTodos({
   group,
   viewerId,
   can,
-  access,
   next,
   roster,
   unrecorded,
   memberships,
-  ledger,
+  money,
   lastPoll,
   lastSession,
   keeper,
+  served,
 }: {
   group: Group
   viewerId: PlayerId
   can: (action: 'session.manage' | 'call.manage' | 'competition.manage') => boolean
-  access: LedgerAccess
   next: Session | undefined
   roster: Roster | undefined
   /** A pelada that started and was never closed. */
   unrecorded: Session | undefined
   memberships: readonly Membership[]
-  ledger: readonly LedgerEntry[]
+  /** The whole caixa as the server counted it for this reader; none while asked or when it failed. */
+  money: QueryResult<'groupMoney'> | undefined
   /** The best-player poll of the last finished pelada, if still open. */
   lastPoll: Poll | undefined
   lastSession: Session | undefined
   /** A goalkeeper's own card lists offers for the goal: they are not repeated here. */
   keeper: boolean
+  /** The championships as the server counted them; none while asked or when it failed. */
+  served: ServedFacts | undefined
 }): Todo[] {
   const intl = useIntl()
   const format = useFormat()
@@ -92,44 +91,43 @@ export function useTodos({
   /* This group's calls, for who answers them; the viewer's own invitations come from every group, by query. */
   const calls = useOpenCalls()
   const mine = useMyCalls().calls
-  const competitions = useCompetitions()
-  const matches = useMatches()
+  const competitions = useGroupCompetitions(group.id)
 
   return useMemo(() => {
     const todos: Todo[] = []
     const at = Date.parse(now())
     const groupId = group.id
 
-    /* What the person owes has its own banner at the top of the home; here, what the group is owed. */
-    if (access.sees === 'everything') {
-      const summary = summarize(ledger)
-      if (summary.outstanding > 0) {
-        todos.push({
-          id: 'owed',
-          icon: LedgerIcon,
-          text: intl.formatMessage(
-            { id: 'home.todo.owed' },
-            { amount: format.money(summary.outstanding), count: summary.debtors },
-          ),
-          action: 'home.owed.action',
-          link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
-          tone: 'money',
-        })
-      }
+    /*
+     * What the person owes has its own banner at the top of the home; here,
+     * what the group is owed, sent only to who sees everyone's balances.
+     */
+    if (money?.outstanding !== undefined && money.outstanding > 0) {
+      todos.push({
+        id: 'owed',
+        icon: LedgerIcon,
+        text: intl.formatMessage(
+          { id: 'home.todo.owed' },
+          { amount: format.money(money.outstanding), count: money.debtors ?? 0 },
+        ),
+        action: 'home.owed.action',
+        link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
+        tone: 'money',
+      })
     }
-    if (access.manage && group.monthlyFee > 0) {
-      const month = calendarDay(at, intl.timeZone ?? 'America/Sao_Paulo').slice(0, 7)
-      const someoneMonthly = memberships.some((row) => billingOf(row) === 'monthly')
-      if (someoneMonthly && !chargedPeriods(ledger).has(month)) {
-        todos.push({
-          id: 'monthly',
-          icon: LedgerIcon,
-          text: intl.formatMessage({ id: 'home.todo.monthly' }, { month: monthName(month) }),
-          action: 'home.todo.monthly.action',
-          link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
-          tone: 'money',
-        })
-      }
+    /* Sent only to who manages the caixa: a monthly fee someone pays, not charged yet this month. */
+    if (money?.monthlyDue === true) {
+      const month =
+        money.monthly?.[0]?.period ??
+        calendarDay(at, intl.timeZone ?? 'America/Sao_Paulo').slice(0, 7)
+      todos.push({
+        id: 'monthly',
+        icon: LedgerIcon,
+        text: intl.formatMessage({ id: 'home.todo.monthly' }, { month: monthName(month) }),
+        action: 'home.todo.monthly.action',
+        link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
+        tone: 'money',
+      })
     }
 
     if (can('session.manage') && unrecorded) {
@@ -229,22 +227,17 @@ export function useTodos({
 
     /* Championship games whose time has passed with no result: the table waits on them. */
     if (can('competition.manage')) {
-      const running = new Map(
-        competitions
-          .filter(
-            (competition) => competition.groupId === groupId && competition.status === 'running',
-          )
-          .map((competition) => [competition.id, competition]),
-      )
-      const late = matches.filter((match) => {
-        if (match.context.kind !== 'competition') return false
-        if (!running.has(match.context.competitionId)) return false
-        if (match.context.shelved === true || match.context.postponed !== undefined) return false
-        if (match.status !== 'scheduled' && match.status !== 'live') return false
-        return match.scheduledAt !== undefined && Date.parse(match.scheduledAt) < at - day / 12
-      })
-      const first = late[0]
-      if (first?.context.kind === 'competition') {
+      /* By planned time, so the link opens the championship with the oldest wait. */
+      const late = competitions
+        .filter((competition) => competition.status === 'running')
+        .flatMap((competition) =>
+          (served?.championships.get(competition.id)?.awaiting ?? [])
+            .filter((planned) => Date.parse(planned) < at - day / 12)
+            .map((planned) => ({ competitionId: competition.id, planned })),
+        )
+        .sort((a, b) => a.planned.localeCompare(b.planned))
+      const [first] = late
+      if (first !== undefined) {
         todos.push({
           id: 'results',
           icon: CompetitionsIcon,
@@ -252,7 +245,7 @@ export function useTodos({
           action: 'home.todo.results.action',
           link: {
             to: '/app/campeonatos/$competitionId/jogos',
-            params: { competitionId: first.context.competitionId },
+            params: { competitionId: first.competitionId },
           },
           tone: 'plain',
         })
@@ -277,19 +270,18 @@ export function useTodos({
     group,
     viewerId,
     can,
-    access,
     next,
     roster,
     unrecorded,
     memberships,
-    ledger,
+    money,
     lastPoll,
     lastSession,
     keeper,
     calls,
     mine,
     competitions,
-    matches,
+    served,
     intl,
     format,
     monthName,

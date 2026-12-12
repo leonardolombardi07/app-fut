@@ -1,6 +1,16 @@
 import {
   ApiError,
   AttachmentType,
+  BatchOutcome,
+  CommandBatch,
+  HistoryCursor,
+  SubjectsAnswer,
+  SignalsConnection,
+  SubjectsRequest,
+  historyPageLimit,
+  historyFilterPaths,
+  historyRanged,
+  historyResources,
   CommandEnvelope,
   CommandPreview,
   PhotoType,
@@ -125,6 +135,13 @@ export function buildOpenApi(): JsonSchema {
   for (const name of queryNames) {
     const spec = queries[name]
     const open = (publicQueryNames as readonly string[]).includes(name)
+    /* A query that names the subjects it reads is tagged (data-loading.md section 15). */
+    const tagged = 'reads' in spec
+    const etag = {
+      description:
+        'The versions the answer is made of, for this caller. Sent back in If-None-Match, a `304` says the answer is the same.',
+      schema: { type: 'string' },
+    }
     paths[apiPaths.query(name)] = {
       post: {
         operationId: `query_${name}`,
@@ -132,6 +149,19 @@ export function buildOpenApi(): JsonSchema {
         description: open
           ? `${spec.description} Public: answered without a session.`
           : spec.description,
+        ...(tagged
+          ? {
+              parameters: [
+                {
+                  name: 'If-None-Match',
+                  in: 'header',
+                  required: false,
+                  description: 'The ETag of the answer the caller holds.',
+                  schema: { type: 'string' },
+                },
+              ],
+            }
+          : {}),
         requestBody: {
           required: true,
           content: {
@@ -141,6 +171,7 @@ export function buildOpenApi(): JsonSchema {
         responses: {
           200: {
             description: 'The answer, as the caller may see it',
+            ...(tagged ? { headers: { ETag: etag } } : {}),
             content: {
               'application/json': {
                 schema: z.toJSONSchema(z.object({ result: spec.output }), {
@@ -150,6 +181,14 @@ export function buildOpenApi(): JsonSchema {
               },
             },
           },
+          ...(tagged
+            ? {
+                304: {
+                  description: 'The answer the caller holds is current',
+                  headers: { ETag: etag },
+                },
+              }
+            : {}),
           400: errorResponse,
           401: errorResponse,
           403: errorResponse,
@@ -368,6 +407,132 @@ export function buildOpenApi(): JsonSchema {
         503: { description: 'The file store did not answer; nothing was stored' },
       },
     },
+  }
+
+  paths[apiPaths.subjects] = {
+    post: {
+      operationId: 'readSubjects',
+      tags: ['subjects'],
+      description:
+        "Reads subjects (a group's core, a day, a championship, a group's history, someone's own) at one moment: each whole, or only what changed since the version the device holds when its epoch and access are the ones given. A subject the caller may not open is answered missing, as one that is not there. The rows the answers name (people, Players, photos, venues) come once, in named. A read: never retried as a write.",
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaOf(SubjectsRequest) } },
+      },
+      responses: {
+        200: {
+          description: 'Each subject whole, since, or missing',
+          content: { 'application/json': { schema: schemaOf(SubjectsAnswer) } },
+        },
+        400: errorResponse,
+        401: errorResponse,
+        429: errorResponse,
+        503: { description: 'This store does not read by subject yet' },
+      },
+    },
+  }
+
+  paths[apiPaths.signals] = {
+    get: {
+      operationId: 'listenForSignals',
+      tags: ['subjects'],
+      description:
+        "How this page listens for signals: the vendor, a token the API signed that lets it subscribe to exactly the channels of the caller's groups, their own and the days they were hired for, and each channel's name at the vendor. A signal is { subject, version, origin }: a device holding that subject at a lower version asks subjects since. Ask again before expiresAt and after the caller's own subject moves. none: no vendor here, the poll is all there is.",
+      responses: {
+        200: {
+          description: 'The vendor and a token, or none',
+          content: { 'application/json': { schema: schemaOf(SignalsConnection) } },
+        },
+        401: errorResponse,
+        429: errorResponse,
+      },
+    },
+  }
+
+  paths[apiPaths.commands] = {
+    post: {
+      operationId: 'sendCommands',
+      tags: ['commands'],
+      description:
+        'The waiting commands of a device, in order, each applied or refused on its own as its own path would, each with its commandId for idempotency. An applied command answers what it wrote into each subject, cut for the caller: a device holding the subject at from applies it and is at version; an empty wrote (a repeat) means ask since. A failure of the store stops the batch: send it again.',
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaOf(CommandBatch) } },
+      },
+      responses: {
+        200: {
+          description: 'One outcome per command, in order',
+          content: {
+            'application/json': { schema: schemaOf(z.object({ outcomes: z.array(BatchOutcome) })) },
+          },
+        },
+        400: errorResponse,
+        401: errorResponse,
+        429: errorResponse,
+        503: { description: 'The store failed during the batch; send it again' },
+      },
+    },
+  }
+
+  for (const resource of historyResources) {
+    const listed = paths[apiPaths.resource(resource)] as { get: Record<string, unknown> }
+    listed.get.parameters = [
+      {
+        name: 'subject',
+        in: 'query',
+        required: false,
+        description: `With history:<group>: a page of that group's ${resource}, newest first, cut as the history subject is. Answers { rows, next }.`,
+        schema: { type: 'string' },
+      },
+      {
+        name: 'before',
+        in: 'query',
+        required: false,
+        description: `The previous page's next, as given: where this page starts (JSON of ${JSON.stringify(Object.keys(HistoryCursor.shape))}).`,
+        schema: { type: 'string' },
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        schema: { type: 'integer', minimum: 1, maximum: historyPageLimit },
+      },
+      /* Only the filters this resource takes; any other is refused as invalid. */
+      ...Object.keys(historyFilterPaths[resource] ?? {}).map((name) => ({
+        name,
+        in: 'query',
+        required: false,
+        description: `With a history subject: only the ${resource} about this ${name} (an id). Several filters must all match.`,
+        schema: { type: 'string' },
+      })),
+      ...(historyRanged.has(resource)
+        ? [
+            {
+              name: 'from',
+              in: 'query',
+              required: false,
+              description:
+                'With a history subject: only entries on or after this calendar day (YYYY-MM-DD). An expense counts on its own date, anything else on the day it was recorded, in `zone`.',
+              schema: { type: 'string', format: 'date' },
+            },
+            {
+              name: 'to',
+              in: 'query',
+              required: false,
+              description:
+                'With a history subject: only entries on or before this calendar day (YYYY-MM-DD), inclusive.',
+              schema: { type: 'string', format: 'date' },
+            },
+            {
+              name: 'zone',
+              in: 'query',
+              required: false,
+              description: `With from or to: the IANA time zone a recorded instant is read in (the group's own when absent).`,
+              schema: { type: 'string' },
+            },
+          ]
+        : []),
+    ]
   }
 
   return {

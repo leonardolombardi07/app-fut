@@ -1,9 +1,7 @@
 import {
   agreedPrice,
-  availabilityOpen,
   calendarDay,
   displayName,
-  fitsRole,
   parseCentavos,
   spotsLeft,
   type Centavos,
@@ -13,7 +11,7 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -24,16 +22,15 @@ import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import {
   closeCall,
-  now,
   openCall,
   recordKeeperPayment,
-  useAvailabilities,
   useContacts,
-  useLedger,
-  useMemberships,
+  useDayLedger,
   useNetworkCards,
   useNow,
-  usePlayers,
+  useFreePlayers,
+  useFreePlayersById,
+  usePlayersIn,
   useStanding,
   prototypeEnabled,
   useViewer,
@@ -45,6 +42,7 @@ import { Section } from '../../../../-shared/screen'
 import { InviteButton } from '../../../../-shared/hiring/applicant-actions'
 import {
   CandidateTable,
+  faceOfFree,
   PostWhen,
   type Candidate,
 } from '../../../../-shared/hiring/candidate-table'
@@ -329,18 +327,31 @@ function OfferSummary({ call }: { call: KeeperCall }) {
   )
 }
 
-function Booked({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
+/**
+ * The goalkeepers booked for the day, with pay and cancel. Waits for the
+ * day's money under its own boundary: until it is read, no pay button shows,
+ * so nobody is offered a payment the caixa already holds.
+ */
+function Booked(props: { session: Session; calls: readonly KeeperCall[] }) {
+  return (
+    <Suspense fallback={null}>
+      <BookedKeepers {...props} />
+    </Suspense>
+  )
+}
+
+function BookedKeepers({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
-  const players = usePlayers()
-  const ledger = useLedger(session.groupId)
+  const ledger = useDayLedger(session.groupId, session.id, viewer.playerId)
   const booked = calls.flatMap((call) =>
     call.applications
       .filter((row) => row.status === 'accepted')
       .map((row) => ({ call, application: row })),
   )
+  const players = usePlayersIn(booked.map(({ application }) => application.playerId))
   const contacts = useContacts(booked.map(({ application }) => application.playerId))
   /* What the caixa already holds for goalkeepers on this day, so nobody records it twice. */
   const recorded = useMemo(() => {
@@ -513,20 +524,20 @@ function CancelBooking({ callId, playerId }: { callId: string; playerId: PlayerI
 
 function Candidates({ call }: { call: KeeperCall }) {
   const intl = useIntl()
-  const at = useNow()
-  const players = usePlayers()
-  const posts = useAvailabilities()
   const waiting = useMemo(
     () => call.applications.filter((row) => row.status === 'pending' || row.status === 'invited'),
     [call.applications],
   )
   const ids = useMemo(() => waiting.map((row) => row.playerId), [waiting])
+  const players = usePlayersIn(ids)
+  /* Each one's open post, if they posted that they are free: asked by id, never the whole list. */
+  const posts = useFreePlayersById(ids)
   const cards = useNetworkCards(ids)
   const people: Candidate[] = ids.flatMap((id) => {
     const player = players.get(id)
     const card = cards.get(id)
     if (!player || !card) return []
-    const post = posts.find((row) => row.playerId === id && availabilityOpen(row, at))
+    const post = posts.find((row) => row.post.playerId === id)?.post
     return [{ player, card, post }]
   })
   const title = intl.formatMessage({ id: 'hire.candidates.call' })
@@ -551,34 +562,50 @@ function Candidates({ call }: { call: KeeperCall }) {
   )
 }
 
-/** Only people who posted that they are free can be asked. */
-function FreeKeepers({ session, call }: { session: Session; call: KeeperCall | undefined }) {
+/** The most one page of `freePlayers` holds (the queries' own limit). */
+const freePageLimit = 100
+
+/** How many free goalkeepers the page suggests; the rest are in Descobrir. */
+const freeShown = 8
+
+/** Only people who posted that they are free can be asked. Shows nothing until they are read. */
+function FreeKeepers(props: { session: Session; call: KeeperCall | undefined }) {
+  return (
+    <Suspense fallback={null}>
+      <FreeKeeperList {...props} />
+    </Suspense>
+  )
+}
+
+function FreeKeeperList({ session, call }: { session: Session; call: KeeperCall | undefined }) {
   const intl = useIntl()
-  const players = usePlayers()
-  const posts = useAvailabilities()
-  const members = useMemberships(session.groupId)
-  const free = useMemo(() => {
-    const inGroup = new Set(members.map((row) => row.playerId))
-    const asked = new Set(call?.applications.map((row) => row.playerId) ?? [])
-    return posts
-      .filter(
-        (post) =>
-          availabilityOpen(post, now()) &&
-          fitsRole(post.role, 'goalkeeper') &&
-          !inGroup.has(post.playerId) &&
-          !asked.has(post.playerId),
-      )
-      .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
-      .slice(0, 8)
-  }, [posts, members, call])
+  const asked = useMemo(
+    () => new Set<PlayerId>(call?.applications.map((row) => row.playerId) ?? []),
+    [call],
+  )
+  /*
+   * Goalkeepers outside the group, newest first, as the server sends them; the
+   * ones already asked are dropped here, so the page asks for as many more.
+   */
+  const { pages } = useFreePlayers({
+    role: 'goalkeeper',
+    outside: session.groupId,
+    limit: Math.min(freePageLimit, freeShown + asked.size),
+  })
+  const free = useMemo(
+    () =>
+      (pages[0]?.posts ?? [])
+        .filter((row) => !asked.has(row.post.playerId))
+        .slice(0, freeShown)
+        .map((row) => ({ post: row.post, player: faceOfFree(row) })),
+    [pages, asked],
+  )
 
   if (free.length === 0) return null
   return (
     <Section title={intl.formatMessage({ id: 'hire.free.title' })}>
       <Card className="flex flex-col divide-y divide-border py-1">
-        {free.map((post) => {
-          const player = players.get(post.playerId)
-          if (!player) return null
+        {free.map(({ post, player }) => {
           return (
             <div key={post.id} className="flex flex-wrap items-center gap-3 py-3">
               <PlayerAvatar player={player} />

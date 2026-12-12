@@ -1,6 +1,12 @@
 import { z } from 'zod'
-import { type ChampionshipView, type StageState } from './championship'
-import { isTableStage, type Competition } from './competition'
+import {
+  championshipOf,
+  type ChampionshipView,
+  type EventsByMatch,
+  type StageState,
+} from './championship'
+import { isTableStage, type Competition, type Ruling } from './competition'
+import { type Match } from './match'
 import { GroupId, SeriesId, type CompetitionId, type StageId, type TeamId } from './ids'
 
 /*
@@ -202,4 +208,41 @@ export function zonesOf(
     }
   }
   return zones
+}
+
+/** One season of a league: each division's championship and where it stands. */
+export type LeagueSeason = {
+  season: number
+  /** Top division first. */
+  divisions: { competition: Competition; view: ChampionshipView }[]
+}
+
+/**
+ * A league's seasons, newest first, each division's championship with its
+ * view (`championshipOf`): what the league's page and `seriesTable` read.
+ */
+export function leagueSeasons(
+  seriesId: SeriesId,
+  competitions: readonly Competition[],
+  matches: readonly Match[],
+  events: EventsByMatch,
+  rulings: readonly Ruling[],
+): LeagueSeason[] {
+  const seasons = new Map<number, LeagueSeason['divisions']>()
+  for (const competition of competitions) {
+    if (competition.series?.seriesId !== seriesId) continue
+    const season = competition.series.season
+    const view = championshipOf(competition, matches, events, rulings)
+    seasons.set(season, [...(seasons.get(season) ?? []), { competition, view }])
+  }
+  return [...seasons]
+    .map(([season, divisions]) => ({
+      season,
+      divisions: divisions.sort(
+        (a, b) =>
+          (a.competition.series?.division ?? 0) - (b.competition.series?.division ?? 0) ||
+          (a.competition.id < b.competition.id ? -1 : a.competition.id > b.competition.id ? 1 : 0),
+      ),
+    }))
+    .sort((a, b) => b.season - a.season)
 }

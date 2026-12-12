@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card'
 import { now, useCallSessions, useMembershipsOf, useMyCalls, useNetworkCards } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { ItemClock } from './item-clock'
 import { Section } from './screen'
 
 /** Read across groups, as the agenda is, since a hired keeper often has no group of their own. */
@@ -29,7 +30,8 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
     let offers = 0
     let invited = 0
     let waiting = 0
-    let next: { startsAt: string; pay: number | undefined } | undefined
+    let next:
+      { startsAt: string; timeZone: string | undefined; pay: number | undefined } | undefined
     for (const call of calls) {
       if (call.kind !== 'session' || !takesPrice(call)) continue
       const session = byId.get(call.sessionId)
@@ -46,7 +48,11 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
       else if (status === 'pending') waiting += 1
       else if (application && status === 'accepted') {
         if (next === undefined || session.startsAt < next.startsAt) {
-          next = { startsAt: session.startsAt, pay: agreedPrice(call, application) }
+          next = {
+            startsAt: session.startsAt,
+            timeZone: session.timeZone,
+            pay: agreedPrice(call, application),
+          }
         }
       }
     }
@@ -59,6 +65,7 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
     summary.invited === 0 &&
     summary.waiting === 0 &&
     summary.next === undefined
+  const { next } = summary
 
   return (
     <Section title={intl.formatMessage({ id: 'home.keeper.title' })}>
@@ -84,18 +91,34 @@ export function KeeperCard({ playerId }: { playerId: PlayerId }) {
                 <FormattedMessage id="home.keeper.waiting" values={{ count: summary.waiting }} />
               </li>
             ) : null}
-            {summary.next ? (
+            {next ? (
               <li>
-                <FormattedMessage
-                  id="home.keeper.next"
-                  values={{
-                    when: [
-                      format.shortDay(summary.next.startsAt),
-                      format.time(summary.next.startsAt),
-                    ].join(dot),
-                    pay: summary.next.pay === undefined ? 'none' : format.money(summary.next.pay),
+                {/* The pelada's group's clock, often not the keeper's own. */}
+                <ItemClock timeZone={next.timeZone}>
+                  {({ format: onClock, note }) => {
+                    const zone = note(next.startsAt)
+                    return (
+                      <>
+                        <FormattedMessage
+                          id="home.keeper.next"
+                          values={{
+                            when: [
+                              onClock.shortDay(next.startsAt),
+                              onClock.time(next.startsAt),
+                            ].join(dot),
+                            pay: next.pay === undefined ? 'none' : format.money(next.pay),
+                          }}
+                        />
+                        {zone === undefined ? null : (
+                          <>
+                            {dot}
+                            {zone}
+                          </>
+                        )}
+                      </>
+                    )
                   }}
-                />
+                </ItemClock>
               </li>
             ) : null}
           </ul>

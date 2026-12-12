@@ -38,6 +38,11 @@ export const group = {
     'Toda vez que quem organiza coloca alguém na pelada apesar das exigências.',
   'settings.overrides.empty': 'Nenhuma liberação até agora.',
   'settings.overrides.row': '{by} liberou {player}',
+  /** The foot of a list of the group's history, served a page at a time. */
+  'historyPages.more': 'Ver mais antigos',
+  'historyPages.loading': 'Carregando mais...',
+  'historyPages.failed': 'Não deu para carregar mais.',
+  'historyPages.retry': 'Tentar de novo',
   'roster.count': '{count, plural, one {# pessoa} other {# pessoas}}',
   'roster.search': 'Buscar no elenco',
   'roster.searchPlaceholder': 'Nome ou apelido',
@@ -174,6 +179,10 @@ export const group = {
   'ledger.pending.settled': 'tudo pago',
   'ledger.tab.owed': 'falta pagar',
   'ledger.scope.balancesHint': 'Só o que foi lançado nesta pelada ou campeonato.',
+  'ledger.scope.personHint':
+    'O saldo é o do caixa todo: o que a pessoa deve ou tem a receber, não só o que está neste filtro.',
+  'ledger.money.failed': 'Não deu para carregar o caixa.',
+  'ledger.entries.failed': 'Não deu para carregar os lançamentos.',
   'ledger.shortcuts': 'Atalhos',
   'ledger.expense.context': 'Pelada, campeonato ou rateio',
   'ledger.expense.context.none': 'Nenhum',
@@ -359,6 +368,11 @@ export const group = {
   'group.icon.anchor': 'Âncora',
   'group.icon.bird': 'Pássaro',
   'group.icon.beer': 'Cerveja',
+  'settings.keeperView.title': 'Goleiro de fora',
+  'settings.keeperView.description':
+    'Um goleiro contratado de fora do grupo sempre vê o trabalho dele: quando e onde, o valor e como falar com quem organiza. Ligado, também vê as abas da pelada para a qual foi contratado: visão geral, partidas, times e os números do dia. Nunca o caixa, as outras peladas ou as avaliações do grupo.',
+  'settings.keeperView.day': 'Mostrar as abas da pelada',
+  'settings.keeperView.day.hint': 'Só da pelada para a qual ele foi contratado',
   'settings.entry.title': 'Quem pode entrar',
   'settings.entry.description':
     'Vale para quem não é do grupo. Você sempre pode liberar alguém na mão, e convites são exceções.',
@@ -485,6 +499,11 @@ export const group = {
   'group.overview.members': 'Jogadores',
   'group.overview.since': 'Desde',
   'about.days.none': 'Nenhum dia de pelada ainda.',
+  'about.timeZone': 'Fuso horário',
+  'about.timeZone.help':
+    'Os dias do grupo seguem este fuso: os horários mostrados, as peladas, os calendários, as estatísticas e o dia e o mês de cada lançamento do caixa. Ao mudar, um pagamento ou uma cobrança feitos perto da meia-noite podem passar para outro dia ou mês; as despesas mantêm a própria data.',
+  'about.days.members': 'Os dias de pelada são só de quem está no grupo.',
+  'about.places.members': 'Os locais de costume são só de quem está no grupo.',
   'about.days.add': 'Adicionar o primeiro dia',
   'about.fees.none': 'Sem mensalidade nem avulso: por enquanto, de graça.',
   'about.fees.set': 'Definir valores',

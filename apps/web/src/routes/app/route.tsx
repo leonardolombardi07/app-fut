@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { ToastAnchor } from '@/components/ui/toast'
 import {
   DataBoundary,
+  PageGroup,
   useLoadGrace,
   useGroupIdBehind,
   useHomeGroupId,
@@ -16,6 +17,7 @@ import { watchPageKeys } from './-shared/page-scroll'
 import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
+import { PageClock } from './-route/page-clock'
 import { UploadsIndicator } from './-route/uploads-indicator'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
@@ -86,6 +88,11 @@ function Shell() {
   const params = useParams({ strict: false })
   const behind = useGroupIdBehind(params.sessionId, params.competitionId)
   const groupId = useShownGroupId(viewer.playerId, params.groupId ?? behind)
+  /* A pelada's or championship's page: its group, or none for an open championship. */
+  const pageGroup =
+    params.sessionId === undefined && params.competitionId === undefined
+      ? undefined
+      : (behind ?? null)
   const pathname = useLocation({ select: (location) => location.pathname })
   /* A pelada that is not there, or not the viewer's to see, says so inside the shell, with its way home. */
   const immersive = isImmersive(pathname) && behind !== undefined
@@ -105,22 +112,28 @@ function Shell() {
           </Suspense>
         )}
         <SideDock value={dock}>
-          <PeekHost groupId={groupId} full={immersive}>
-            {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
-            <div
-              className="scroll-page min-w-0 flex-1"
-              data-shell-scroller=""
-              data-scroll-restoration-id="shell"
-            >
-              {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
-              <ToastAnchor at="sticky" />
-              <Suspense fallback={<SkeletonFor pathname={pathname} />}>
-                <Outlet />
-              </Suspense>
-            </div>
-            {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
-            <div ref={setDock} className="contents" />
-          </PeekHost>
+          {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
+          <PageGroup value={pageGroup}>
+            {/* So do the clock its times are shown on and the days they fall on. */}
+            <PageClock groupId={params.groupId ?? behind}>
+              <PeekHost groupId={groupId} full={immersive}>
+                {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
+                <div
+                  className="scroll-page min-w-0 flex-1"
+                  data-shell-scroller=""
+                  data-scroll-restoration-id="shell"
+                >
+                  {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+                  <ToastAnchor at="sticky" />
+                  <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+                    <Outlet />
+                  </Suspense>
+                </div>
+                {/* A screen's own side panel docks here, beside the column, at the window's edge. */}
+                <div ref={setDock} className="contents" />
+              </PeekHost>
+            </PageClock>
+          </PageGroup>
         </SideDock>
         {/* Files still on their way, on whichever screen the person went to meanwhile. */}
         <UploadsIndicator />

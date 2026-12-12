@@ -44,13 +44,14 @@ import {
   editCompetitionTeams,
   planGames,
   restoreGame,
-  useBonds,
-  useGroupInsights,
+  useAskGroupFormAndBonds,
+  useGroupBonds,
+  useGroupForm,
   useMediaOfMatch,
   useMemberships,
   useStanding,
   useViewer,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { tieSettledBy } from '@/lib/competition/tie-of'
@@ -73,7 +74,7 @@ import { Timeline } from '../../../../-shared/match/timeline'
 import { useLineMedia, type AttachMedia } from '../../../../-shared/media/line-media'
 import { MediaHighlights } from '../../../../-shared/media/media-highlights'
 import { type MediaScope } from '../../../../-shared/media/scope'
-import { useAboutHistory } from '../../../../-shared/reviews/eligibility'
+import { championshipAbout } from '../../../../-shared/reviews/eligibility'
 import { ReviewsCard } from '../../../../-shared/reviews/session-reviews-card'
 import { useGroupSquad, type Squad } from '../../../../-shared/use-squad'
 import { useCourts } from '../../-shared/championship-hub'
@@ -114,7 +115,7 @@ type GameProps = {
   match: Match
   manages: boolean
   squad: Squad
-  group: { id: GroupId; insights: GroupInsights; bonds: Bonds } | undefined
+  group: { id: GroupId; form: GroupForm; bonds: Bonds } | undefined
   candidates: readonly PlayerId[]
   /** The group's people: team pages and the group's numbers are theirs. */
   member: boolean
@@ -156,14 +157,15 @@ function WithGroup({
   manages: boolean
   groupId: GroupId
 }) {
-  const insights = useGroupInsights(groupId)
-  const squad = useGroupSquad(groupId, insights)
-  const bonds = useBonds(groupId, insights, false)
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(groupId)
+  const form = useGroupForm(groupId)
+  const squad = useGroupSquad(groupId, form)
+  const bonds = useGroupBonds(groupId, false)
   const members = useMemberships(groupId)
   const viewer = useViewer()
   const { standing } = useStanding(groupId, viewer.playerId)
   const scope = useChampionshipMediaScope(championship)
-  const items = useMediaOfMatch(groupId, match.id)
   const candidates = useMemo(
     () => [...competitionPlayers(championship.competition), ...members.map((row) => row.playerId)],
     [championship.competition, members],
@@ -173,23 +175,17 @@ function WithGroup({
     match,
     manages,
     squad,
-    group: { id: groupId, insights, bonds },
+    group: { id: groupId, form, bonds },
     candidates,
     member: standing !== 'outsider',
     media: undefined,
   }
-  return scope === undefined ? (
-    <Game {...props} />
-  ) : (
-    <WithMedia {...props} scope={scope} items={items} />
-  )
+  return scope === undefined ? <Game {...props} /> : <WithMedia {...props} scope={scope} />
 }
 
-function WithMedia({
-  scope,
-  items,
-  ...props
-}: GameProps & { scope: MediaScope; items: readonly Media[] }) {
+/** Only where the media is shown is it read: it is the group's history, which the server opens to members alone. */
+function WithMedia({ scope, ...props }: GameProps & { scope: MediaScope }) {
+  const items = useMediaOfMatch(scope.groupId, props.match.id)
   const lineMedia = useLineMedia(scope)
   return <Game {...props} media={{ scope, items, ...lineMedia }} />
 }
@@ -563,7 +559,7 @@ function Game({
           ) : null}
 
           {group && member && match.status === 'finished' && walkover === undefined ? (
-            <GameReviews groupId={group.id} matchId={match.id} insights={group.insights} />
+            <GameReviews groupId={group.id} matchId={match.id} championship={championship} />
           ) : null}
 
           {media ? (
@@ -607,7 +603,7 @@ function Game({
                 events={events}
                 squad={squad}
                 bonds={group.bonds}
-                insights={group.insights}
+                form={group.form}
                 teams={competition.teams}
                 onTeamEdit={(team, next) => {
                   void editCompetitionTeams({
@@ -774,26 +770,20 @@ function Game({
   )
 }
 
-/** Its own component, so the championships' history it reads is read only here. */
+/** Its own component: who played the game is read from the championship's own games. */
 function GameReviews({
   groupId,
   matchId,
-  insights,
+  championship,
 }: {
   groupId: GroupId
   matchId: Match['id']
-  insights: GroupInsights
+  championship: Championship
 }) {
-  const history = useAboutHistory(groupId, insights)
+  const history = useMemo(() => championshipAbout(championship), [championship])
   const about = useMemo<ReviewAbout>(() => ({ kind: 'match', matchId }), [matchId])
   return (
-    <ReviewsCard
-      groupId={groupId}
-      about={about}
-      insights={insights}
-      history={history}
-      allDone="review.game.allDone"
-    />
+    <ReviewsCard groupId={groupId} about={about} history={history} allDone="review.game.allDone" />
   )
 }
 

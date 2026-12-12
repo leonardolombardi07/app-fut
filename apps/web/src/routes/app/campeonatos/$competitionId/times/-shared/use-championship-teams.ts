@@ -3,8 +3,9 @@ import { useMemo } from 'react'
 import {
   competitionTeams,
   editCompetitionTeams,
-  useBonds,
-  useGroupInsights,
+  useAskGroupFormAndBonds,
+  useGroupBonds,
+  useGroupForm,
   useStanding,
   useViewer,
 } from '@/lib/data'
@@ -13,17 +14,19 @@ import { type BoardPlace } from '../../../../-shared/team-board/board-place'
 import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { useGroupSquad, type Squad } from '../../../../-shared/use-squad'
 
-/** A screen calls it once and passes the result down, so the group's insights are computed once. */
+/** A screen calls it once and passes the result down: the group's served form and bonds. */
 export function useChampionshipTeams(
   championship: Championship,
   groupId: GroupId,
   manages: boolean,
 ) {
+  /* Form and bonds travel together, not one after the other. */
+  useAskGroupFormAndBonds(groupId)
   const { competition } = championship
   const viewer = useViewer()
   const { can } = useStanding(groupId, viewer.playerId)
-  const insights = useGroupInsights(groupId)
-  const groupSquad = useGroupSquad(groupId, insights)
+  const form = useGroupForm(groupId)
+  const groupSquad = useGroupSquad(groupId, form)
   /* Only who was signed up waits for a team, in the order they signed up: never the whole group. */
   const squad = useMemo((): Squad => {
     const pool = competitionPlayers(competition).flatMap((id) => {
@@ -32,7 +35,7 @@ export function useChampionshipTeams(
     })
     return { byId: groupSquad.byId, pool, poolIds: pool.map((person) => person.id) }
   }, [groupSquad, competition])
-  const bonds = useBonds(groupId, insights, can('ties.view'))
+  const bonds = useGroupBonds(groupId, can('ties.view'))
   const teams = useMemo(
     (): BoardTeam[] =>
       [...competition.teams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
@@ -51,7 +54,7 @@ export function useChampionshipTeams(
     })
   }
 
-  return { competition, groupId, place, can, insights, squad, bonds, teams, editable, commit }
+  return { competition, groupId, place, can, form, squad, bonds, teams, editable, commit }
 }
 
 export type ChampionshipTeams = ReturnType<typeof useChampionshipTeams>

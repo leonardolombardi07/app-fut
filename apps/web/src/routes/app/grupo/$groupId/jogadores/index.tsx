@@ -8,16 +8,17 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { type TabItem } from '@/components/ui/tabs'
 import {
   now,
+  useAskGroupFormAndBonds,
   useGroup,
-  useGroupInsights,
+  useGroupForm,
   useGroupPlay,
   useMemberships,
   useNow,
   usePlayers,
   useStanding,
   useViewer,
-  type GroupInsights,
 } from '@/lib/data'
+import { calendarDateIn, useClockZone } from '@/lib/local-time'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -30,11 +31,12 @@ import {
 } from '../../../-shared/players/scope'
 import {
   PlayersSearch,
+  StatsTab,
   type PlayersAddress,
   type PlayersTab,
 } from '../../../-shared/players/search'
 import { StatsSkeleton } from '../../../-shared/players/stats-skeleton'
-import { useTableReview } from '../../../-shared/reviews/eligibility'
+import { useOverallReview } from '../../../-shared/reviews/eligibility'
 import { gamesParamOf } from '../../../-shared/stats/games-filter'
 import { periodOptions } from '../../../-shared/stats/period-options'
 import {
@@ -48,7 +50,7 @@ import {
 import { allSources, sourcesOf, sourcesParams, type Sources } from '../../../-shared/stats/scope'
 import { SourcesSplit } from '../../../-shared/stats/sources-split'
 import { useSourcesLabel } from '../../../-shared/stats/stats-filters'
-import { useStats } from '../../../-shared/stats/use-stats'
+import { useAskStats, useStats } from '../../../-shared/stats/use-stats'
 
 export const Route = createFileRoute('/app/grupo/$groupId/jogadores/')({
   head: () => pageHead({ title: 'meta.group.roster.title' }),
@@ -69,26 +71,76 @@ function PlayersScreen() {
   )
 }
 
-/** The shared screen (`-shared/players`) in the group's scope (architecture.md 21 "Jogadores"). */
+/**
+ * The shared screen (`-shared/players`) in the group's scope (architecture.md
+ * 21 "Jogadores"). Someone from outside is told none of the group's form.
+ */
 function GroupPlayers({ groupId }: { groupId: GroupId }) {
+  const viewer = useViewer()
+  const { standing, can } = useStanding(groupId, viewer.playerId)
+  const { aba } = Route.useSearch()
+  return standing === 'outsider' ? (
+    <GroupPlayersOf groupId={groupId} member={undefined} />
+  ) : (
+    <>
+      {/* First, so a numbers tab's statistics travel with the form and bonds below. */}
+      {aba !== undefined && isStatsTab(aba) ? <StatsAhead groupId={groupId} /> : null}
+      <MemberPlayers groupId={groupId} standing={standing} can={can} />
+    </>
+  )
+}
+
+function isStatsTab(tab: PlayersTab): tab is StatsTab {
+  return StatsTab.options.some((option) => option === tab)
+}
+
+/** Asks for the statistics `GroupNumbers` reads, as it will ask them. */
+function StatsAhead({ groupId }: { groupId: GroupId }): ReactNode {
+  const { periodo, peladas, campeonatos, dias } = Route.useSearch()
+  const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
+  const sources = useMemo(
+    () => sourcesOf({ peladas, campeonatos, dias }),
+    [peladas, campeonatos, dias],
+  )
+  useAskStats(groupId, period, sources)
+  return null
+}
+
+function MemberPlayers({
+  groupId,
+  standing,
+  can,
+}: {
+  groupId: GroupId
+  standing: PlayersMember['standing']
+  can: PlayersMember['can']
+}) {
+  /* Both asked at once: the form, then the bonds the review gate reads, wait for one round trip. */
+  useAskGroupFormAndBonds(groupId)
+  const memberships = useMemberships(groupId)
+  /* Read once here and passed down. */
+  const form = useGroupForm(groupId)
+  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
+  const review = useOverallReview(groupId)
+  const member = useMemo(
+    (): PlayersMember => ({ groupId, insights: form, standing, can, memberships, review }),
+    [groupId, form, standing, can, memberships, review],
+  )
+  return <GroupPlayersOf groupId={groupId} member={member} />
+}
+
+function GroupPlayersOf({
+  groupId,
+  member,
+}: {
+  groupId: GroupId
+  member: PlayersMember | undefined
+}) {
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
-  const viewer = useViewer()
   const group = useGroup(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const { standing, can } = useStanding(groupId, viewer.playerId)
-  /* Computed once here and passed down. */
-  const insights = useGroupInsights(groupId)
-  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
-  const review = useTableReview(groupId, insights)
-  const member = useMemo(
-    (): PlayersMember | undefined =>
-      standing === 'outsider'
-        ? undefined
-        : { groupId, insights, standing, can, memberships, review },
-    [groupId, insights, standing, can, memberships, review],
-  )
   const people = useMemo(
     () =>
       memberships.flatMap((membership) => {
@@ -119,14 +171,7 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
       place={place}
       routing={routing}
       numbers={({ tab, items }) => (
-        <GroupNumbers
-          groupId={groupId}
-          insights={insights}
-          place={place}
-          routing={routing}
-          tab={tab}
-          items={items}
-        />
+        <GroupNumbers groupId={groupId} place={place} routing={routing} tab={tab} items={items} />
       )}
     />
   )
@@ -138,14 +183,12 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
  */
 function GroupNumbers({
   groupId,
-  insights,
   place,
   routing,
   tab,
   items,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   place: PlayersPlace
   routing: PlayersRouting
   tab: PlayersTab
@@ -153,6 +196,7 @@ function GroupNumbers({
 }): ReactNode {
   const intl = useIntl()
   const at = useNow()
+  const timeZone = useClockZone()
   const format = useFormat()
   const navigate = Route.useNavigate()
   const search = Route.useSearch()
@@ -163,8 +207,14 @@ function GroupNumbers({
     () => sourcesOf({ peladas, campeonatos, dias }),
     [peladas, campeonatos, dias],
   )
-  const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
-  const drawnPeriod = useMemo(() => periodOf(drawn.periodo, new Date(now())), [drawn.periodo])
+  const period = useMemo(
+    () => periodOf(periodo, calendarDateIn(now(), timeZone)),
+    [periodo, timeZone],
+  )
+  const drawnPeriod = useMemo(
+    () => periodOf(drawn.periodo, calendarDateIn(now(), timeZone)),
+    [drawn.periodo, timeZone],
+  )
   const drawnSources = useMemo(
     () => sourcesOf({ peladas: drawn.peladas, campeonatos: drawn.campeonatos, dias: drawn.dias }),
     [drawn.peladas, drawn.campeonatos, drawn.dias],
@@ -174,9 +224,8 @@ function GroupNumbers({
     drawn.peladas !== peladas ||
     drawn.campeonatos !== campeonatos ||
     drawn.dias !== dias
-  const { stats, input, allTime, years, everPlayed, options } = useStats(
+  const { stats, allTime, years, everPlayed, options } = useStats(
     groupId,
-    insights,
     drawnPeriod,
     drawnSources,
   )
@@ -185,8 +234,13 @@ function GroupNumbers({
   const usualPlay = useGroupPlay(groupId)
   const teamSize = place.group === undefined ? undefined : usualPlay.playersPerTeam
   const range = useMemo(
-    () => rangeOf(drawnPeriod, new Date(now()), firstDayOf(stats.days[0]?.startsAt ?? undefined)),
-    [drawnPeriod, stats.days],
+    () =>
+      rangeOf(
+        drawnPeriod,
+        calendarDateIn(now(), timeZone),
+        firstDayOf(stats.days[0]?.startsAt ?? undefined, timeZone),
+      ),
+    [drawnPeriod, stats.days, timeZone],
   )
 
   function setFilters(next: {
@@ -197,7 +251,9 @@ function GroupNumbers({
     void navigate({
       search: (previous) => ({
         ...previous,
-        ...(next.periodo === undefined ? {} : { periodo: searchOf(next.periodo, new Date(now())) }),
+        ...(next.periodo === undefined
+          ? {}
+          : { periodo: searchOf(next.periodo, calendarDateIn(now(), timeZone)) }),
         ...(next.sources === undefined ? {} : sourcesParams(next.sources)),
         ...('jogos' in next ? { jogos: next.jogos } : {}),
       }),
@@ -206,7 +262,7 @@ function GroupNumbers({
     })
   }
 
-  const today = new Date(at)
+  const today = calendarDateIn(at, timeZone)
   const periods = periodOptions(intl, today, years)
   const rangeLabel =
     period.kind === 'range'
@@ -236,7 +292,13 @@ function GroupNumbers({
       routing={routing}
       tab={tab}
       items={items}
-      data={{ stats, input, allTime, range, oneDay: false }}
+      data={{
+        stats,
+        days: { kind: 'served', groupId, period: drawnPeriod, sources: drawnSources },
+        allTime,
+        range,
+        oneDay: false,
+      }}
       label={periodLabel}
       filters={{
         period: {
@@ -307,6 +369,6 @@ function dayInstant(day: string): string {
   return new Date(`${day}T12:00:00`).toISOString()
 }
 
-function firstDayOf(instant: string | undefined): Date | undefined {
-  return instant === undefined ? undefined : new Date(instant)
+function firstDayOf(instant: string | undefined, timeZone: string): Date | undefined {
+  return instant === undefined ? undefined : calendarDateIn(instant, timeZone)
 }

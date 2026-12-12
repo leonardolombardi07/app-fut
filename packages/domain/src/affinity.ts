@@ -45,7 +45,10 @@ export type Bond = {
   vouched: boolean
   /** Matches on the same side. */
   teammateMatches: number
-  /** Sessions both turned up to: the only evidence in groups that record nothing. */
+  /**
+   * Finished sessions both were at (answered and not absent, or played): the
+   * only evidence in groups that record nothing.
+   */
   sessionsTogether: number
 }
 
@@ -87,7 +90,7 @@ export function closenessOf(bond: Bond): number {
   return bond.teammateMatches >= teammatesToKnow ? 0.05 : 0
 }
 
-export function computeBonds(input: {
+export type BondsInput = {
   ties: readonly Tie[]
   memberships: readonly Pick<Membership, 'playerId' | 'invitedBy'>[]
   vouches: readonly Pick<Vouch, 'playerId' | 'voucherId'>[]
@@ -95,14 +98,24 @@ export function computeBonds(input: {
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
   attendances: readonly Attendance[]
   finishedSessionIds: ReadonlySet<SessionId>
-}): Bonds {
-  const bonds = new Map<string, Bond>()
+}
+
+/** A pair's bond with its two people, `a` before `b` in id order. */
+export type PairBond = Bond & { a: PlayerId; b: PlayerId }
+
+export function computeBonds(input: BondsInput): Bonds {
+  return pairBondsOf(input)
+}
+
+/** The bonds with the pair each is about, by `pairKey`. */
+export function pairBondsOf(input: BondsInput): Map<string, PairBond> {
+  const bonds = new Map<string, PairBond>()
   function edit(a: PlayerId, b: PlayerId, change: (bond: Bond) => void): void {
     if (a === b) return
     const key = pairKey(a, b)
     let bond = bonds.get(key)
     if (!bond) {
-      bond = { ...noBond }
+      bond = a < b ? { ...noBond, a, b } : { ...noBond, a: b, b: a }
       bonds.set(key, bond)
     }
     change(bond)
@@ -120,20 +133,33 @@ export function computeBonds(input: {
   for (const vouch of input.vouches) {
     edit(vouch.playerId, vouch.voucherId, (bond) => (bond.vouched = true))
   }
+  /*
+   * Who was at a finished day, once each: whoever said they were coming and
+   * was not marked absent, and whoever played one of its finished games,
+   * answered or not. The same rule a review's "played together" checks.
+   */
+  const turnedUp = new Map<SessionId, Set<PlayerId>>()
+  function there(sessionId: SessionId, playerId: PlayerId): void {
+    if (!input.finishedSessionIds.has(sessionId)) return
+    const ids = turnedUp.get(sessionId)
+    if (ids) ids.add(playerId)
+    else turnedUp.set(sessionId, new Set([playerId]))
+  }
   for (const match of input.matches) {
     if (match.status !== 'finished') continue
     const played = participantsOf(match, input.eventsByMatch.get(match.id) ?? [])
     everyPair(played.home, (bond) => (bond.teammateMatches += 1))
     everyPair(played.away, (bond) => (bond.teammateMatches += 1))
+    if (match.context.kind !== 'session') continue
+    for (const playerId of [...played.home, ...played.away])
+      there(match.context.sessionId, playerId)
   }
-  const turnedUp = new Map<SessionId, PlayerId[]>()
   for (const { sessionId, playerId, answer, present } of input.attendances) {
-    if (answer !== 'in' || present === false || !input.finishedSessionIds.has(sessionId)) continue
-    const list = turnedUp.get(sessionId)
-    if (list) list.push(playerId)
-    else turnedUp.set(sessionId, [playerId])
+    if (answer === 'in' && present !== false) there(sessionId, playerId)
   }
-  for (const ids of turnedUp.values()) everyPair(ids, (bond) => (bond.sessionsTogether += 1))
+  for (const ids of turnedUp.values()) {
+    everyPair([...ids], (bond) => (bond.sessionsTogether += 1))
+  }
   return bonds
 }
 

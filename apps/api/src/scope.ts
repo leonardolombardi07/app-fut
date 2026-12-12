@@ -2,8 +2,10 @@ import {
   groupAsRead,
   personAsRead,
   playerAsRead,
+  readsCardPhoto,
   resourceNames,
   seesRow,
+  sessionAsRead,
   shownPhoto,
   type Instant,
   type Reader,
@@ -12,7 +14,7 @@ import {
   type RowFacts,
 } from '@repo/domain'
 import { listedRows, readerOf, visibleRows, type Db } from '@repo/mocks'
-import { scopeOfRow } from './typed-store'
+import { scopeOfRow, sessionOfRow } from './typed-store'
 
 /*
  * Who reads what (architecture.md section 10, "Who reads what"): the four
@@ -28,7 +30,8 @@ export { readerOf }
 
 /**
  * The scopes a reader hears of in the change feed: their groups' and
- * `to:<themself>` (an invitation or a membership of theirs). Every other scope
+ * `to:<themself>` (an invitation or a membership of theirs), and `day:<session>`
+ * for each day they were hired to play. Every other scope
  * (a person's row, a venue, an open championship, `*` for groups and open
  * calls) is told to everyone, names of resources only.
  */
@@ -36,6 +39,7 @@ export function feedScopes(reader: Reader): string[] {
   return [
     ...[...reader.groups].map((group) => `g:${group}`),
     ...[...reader.selves].map((self) => `to:${self}`),
+    ...[...reader.days].map((day) => `day:${day}`),
   ].sort()
 }
 
@@ -71,6 +75,13 @@ function naming(resource: ResourceName): boolean {
   )
 }
 
+/** The photo a Player shows: a linked Player shows its Person's (`shownView`), as the list does. */
+function shownPhotoOfIn(db: Db, playerId: string, at: Instant): string | undefined {
+  const player = db.get('players', playerId)
+  const shown = db.get('people', player?.personId ?? playerId) ?? player
+  return shown === undefined ? undefined : shownPhoto(shown, at)
+}
+
 /**
  * The facts a request's rules ask of the store. `named` (rule 4's cards: the
  * ids the rows the reader sees elsewhere name, the reader's own groups among
@@ -99,13 +110,9 @@ function factsFor(reader: Reader, db: Db, at: Instant) {
   function factsOf(resource: ResourceName, row: unknown): RowFacts {
     return {
       scope: scopeOf(db, resource, row),
+      session: sessionOfRow(resource, row, lookupIn(db)),
       named: namedIds,
-      /* A linked Player shows its Person's photo (`shownView`), as the list does. */
-      shownPhotoOf: (playerId) => {
-        const player = db.get('players', playerId)
-        const shown = db.get('people', player?.personId ?? playerId) ?? player
-        return shown === undefined ? undefined : shownPhoto(shown, at)
-      },
+      shownPhotoOf: (playerId) => shownPhotoOfIn(db, playerId, at),
       avatarOf: (groupId) => db.get('groups', groupId)?.avatar,
     }
   }
@@ -127,7 +134,7 @@ export function visibleTo<Name extends ResourceName>(
 /**
  * A list as the reader gets it (`GET /api/v1/{resource}`): the rows they may
  * see, and of those each person and group cut to what they may read of it
- * (`playerAsRead`, `personAsRead`, `groupAsRead`).
+ * (`playerAsRead`, `personAsRead`, `groupAsRead`, `sessionAsRead`).
  */
 export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: Instant): unknown[] {
   if (resource === 'players') {
@@ -143,6 +150,11 @@ export function listAsRead(reader: Reader, db: Db, resource: ResourceName, at: I
   if (resource === 'groups') {
     return visibleTo(reader, db, 'groups', listedRows(db, 'groups'), at).map((row) =>
       groupAsRead(reader, row),
+    )
+  }
+  if (resource === 'sessions') {
+    return visibleTo(reader, db, 'sessions', listedRows(db, 'sessions'), at).map((row) =>
+      sessionAsRead(reader, row),
     )
   }
   return visibleTo(reader, db, resource, listedRows(db, resource), at)
@@ -166,5 +178,7 @@ export function mayReadFile(
   const resource = fileRows[kind]
   const row = db.get(resource, id)
   if (row === undefined) return false
-  return visibleTo(reader, db, resource, [row], at).length === 1
+  if (visibleTo(reader, db, resource, [row], at).length === 1) return true
+  /* A card's face is anyone's who is signed in (rule 4), one file at a time. */
+  return kind === 'photos' && readsCardPhoto(row, (playerId) => shownPhotoOfIn(db, playerId, at))
 }

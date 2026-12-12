@@ -1,6 +1,7 @@
 import { resourceNames, type CommandName, type QueryName } from '@repo/domain'
 import { expect } from 'vitest'
 import { createMockBackend, type ApiResponse } from '../src/backend'
+import { createSubjectLog } from '../src/subjects'
 import { createDb } from '../src/db'
 import { Seed, foldedSeed } from '../src/seed'
 
@@ -13,6 +14,9 @@ import { Seed, foldedSeed } from '../src/seed'
  */
 
 export const start = '2026-12-10T23:30:00.000Z'
+
+/** The epoch of the subject log, when the harness keeps one. */
+export const subjectEpoch = 'epoch-1'
 
 export const ids = {
   group: 'group-1',
@@ -183,18 +187,23 @@ type Refusal = { status: number; code: string }
  * `folded`: the world after P2's row upgrade (`foldedSeed`), with the member
  * in both groups: a Person, with a Player in each.
  */
-export function harness(options: { simulatedChecks?: boolean; folded?: boolean } = {}) {
+export function harness(
+  options: { simulatedChecks?: boolean; folded?: boolean; subjects?: boolean } = {},
+) {
   let clock = Date.parse(start)
   let minted = 0
   let sent = 0
   const db = createDb({
     seed: options.folded === true ? () => foldedSeed(world(true)) : () => world(),
   })
+  /* Subjects and versions, as the API keeps them: only for the suite that reads by subject. */
+  const subjectLog = options.subjects === true ? createSubjectLog(subjectEpoch) : undefined
   const backend = createMockBackend({
     db,
     now: () => new Date(clock),
     newId: () => `minted-${String(++minted)}`,
     simulatedChecks: options.simulatedChecks === true,
+    ...(subjectLog === undefined ? {} : { subjectLog }),
   })
 
   /** Every table, as text: what "wrote nothing" compares. */
@@ -244,6 +253,8 @@ export function harness(options: { simulatedChecks?: boolean; folded?: boolean }
 
   return {
     db,
+    /** The versions and change log, where the world keeps subjects. */
+    subjectLog,
     /** The handlers behind the paths that are not commands (uploads). */
     backend,
     send,
@@ -255,6 +266,7 @@ export function harness(options: { simulatedChecks?: boolean; folded?: boolean }
     at(instant: string) {
       clock = Date.parse(instant)
     },
+    now: () => new Date(clock),
     ledger: () => db.rows('ledger'),
     player: (who: Person) => db.get('players', people[who]),
   }

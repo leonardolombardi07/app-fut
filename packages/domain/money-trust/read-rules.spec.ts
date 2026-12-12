@@ -2,15 +2,20 @@ import { describe, expect, it } from 'vitest'
 import {
   Group,
   Instant,
+  OpenCall,
   Person,
   Player,
+  Session,
   groupAsRead,
+  hiredDays,
   personAsRead,
   playerAsRead,
   readerFrom,
   readsCall,
   readsNetworkCard,
+  readsCardPhoto,
   seesRow,
+  sessionAsRead,
   type MemberFact,
   type Reader,
   type RowFacts,
@@ -104,6 +109,7 @@ describe('rule 1: a group data is read only by its members', () => {
       monthlyFee: 12000,
       dropInFee: 2500,
       entryPolicy: { kind: 'noDebt' },
+      timeZone: 'America/Manaus',
       createdAt: today,
     })
     /* Edu reads it only where a row of his names it (an invitation, say). */
@@ -115,6 +121,11 @@ describe('rule 1: a group data is read only by its members', () => {
     expect(face.name).toBe('Quinta')
     expect(face.monthlyFee).toBe(0)
     expect(face.entryPolicy).toEqual({ kind: 'open' })
+    /* Its usual days are its members' (the owner, 2026-12-11): the face goes without. */
+    expect(face.slots).toBeUndefined()
+    expect('slots' in face).toBe(false)
+    /* Its times are on its own clock, so the face keeps the zone. */
+    expect(face.timeZone).toBe('America/Manaus')
     expect(groupAsRead(as.bruno, group)).toEqual(group)
   })
 })
@@ -243,6 +254,17 @@ describe('rule 4: a card for anyone signed in, the profile for a group in common
       seesRow(as.ana, 'photos', { id: 'photo-old', playerId: 'bruno' }, facts('p:bruno')),
     ).toBe(true)
   })
+
+  /* A named query hands out cards (the invite's who is going): their faces are fetched one at a time. */
+  it('lets one card face be fetched by its id, and no other photo of the same person', () => {
+    function shownPhotoOf(playerId: string) {
+      return playerId === 'bruno' ? 'photo-bruno' : undefined
+    }
+    expect(readsCardPhoto({ id: 'photo-bruno', playerId: 'bruno' }, shownPhotoOf)).toBe(true)
+    expect(readsCardPhoto({ id: 'photo-old', playerId: 'bruno' }, shownPhotoOf)).toBe(false)
+    expect(readsCardPhoto({ id: 'photo-carlos', playerId: 'carlos' }, shownPhotoOf)).toBe(false)
+    expect(readsCardPhoto({ id: 'photo-bruno' }, shownPhotoOf)).toBe(false)
+  })
 })
 
 describe('a group assessments and records never leave the group', () => {
@@ -280,6 +302,154 @@ describe('minors, through isMinorOn', () => {
     })
     expect(personAsRead(as.ana, teen, today).contact).toEqual(teen.contact)
     expect(personAsRead(as.ana, teen, today).adultFrom).toBeUndefined()
+  })
+})
+
+describe('someone hired from outside: the day they play is theirs (rule 2, KeeperView)', () => {
+  const day = 's-quinta-1'
+  const otherDay = 's-quinta-2'
+  function keeperCall(
+    status: 'accepted' | 'pending',
+    role: 'goalkeeper' | 'outfield' = 'goalkeeper',
+  ): OpenCall {
+    return OpenCall.parse({
+      id: `call-${role}-${status}`,
+      groupId: quinta,
+      policy: { kind: 'open' },
+      status: 'filled',
+      openedAt: today,
+      spots: 1,
+      kind: 'session',
+      sessionId: day,
+      role,
+      pays: 5000,
+      applications: [{ playerId: 'carlos', status, at: today }],
+    })
+  }
+  const carlosSelves = new Set(['carlos', 'carlos~quinta'])
+  const opened = [{ id: quinta, keeperView: 'day' as const }]
+  const carlosOpened = readerFrom({
+    actor: 'carlos',
+    selves: carlosSelves,
+    members,
+    links,
+    days: hiredDays({
+      selves: carlosSelves,
+      calls: [keeperCall('accepted')],
+      groups: opened,
+    }),
+  })
+  function dayRow(session: string): RowFacts {
+    return facts(`g:${quinta}`, { session })
+  }
+
+  it('opens a keeper nothing by default, nor anyone a hire not yet accepted', () => {
+    const accepted = [keeperCall('accepted')]
+    expect(hiredDays({ selves: carlosSelves, calls: accepted, groups: [{ id: quinta }] })).toEqual(
+      new Set(),
+    )
+    expect(
+      hiredDays({
+        selves: carlosSelves,
+        calls: accepted,
+        groups: [{ id: quinta, keeperView: 'job' }],
+      }),
+    ).toEqual(new Set())
+    expect(
+      hiredDays({ selves: carlosSelves, calls: [keeperCall('pending')], groups: opened }),
+    ).toEqual(new Set())
+    expect(
+      hiredDays({
+        selves: carlosSelves,
+        calls: [keeperCall('pending', 'outfield')],
+        groups: [{ id: quinta }],
+      }),
+    ).toEqual(new Set())
+    /* Someone else's hire opens nothing to Bruno. */
+    expect(hiredDays({ selves: new Set(['bruno']), calls: accepted, groups: opened })).toEqual(
+      new Set(),
+    )
+    expect(seesRow(as.carlos, 'sessions', { id: day, groupId: quinta }, dayRow(day))).toBe(false)
+  })
+
+  it('opens a player hired for an outfield spot their day always, with no switch', () => {
+    for (const groups of [[{ id: quinta }], [{ id: quinta, keeperView: 'job' as const }], opened]) {
+      expect(
+        hiredDays({ selves: carlosSelves, calls: [keeperCall('accepted', 'outfield')], groups }),
+      ).toEqual(new Set([day]))
+    }
+    /* Hired for one day, not the group's others. */
+    const player = readerFrom({
+      actor: 'carlos',
+      selves: carlosSelves,
+      members,
+      links,
+      days: hiredDays({
+        selves: carlosSelves,
+        calls: [keeperCall('accepted', 'outfield')],
+        groups: [{ id: quinta }],
+      }),
+    })
+    expect(seesRow(player, 'matches', { id: 'm' }, dayRow(day))).toBe(true)
+    expect(seesRow(player, 'matches', { id: 'm' }, dayRow(otherDay))).toBe(false)
+    expect(seesRow(player, 'ledger', { id: 'l' }, dayRow(day))).toBe(false)
+    /* The day's polls are theirs to read and vote in (the owner, 2026-12-11); another day's are not. */
+    expect(seesRow(player, 'polls', { id: 'p' }, dayRow(day))).toBe(true)
+    expect(seesRow(player, 'polls', { id: 'p' }, dayRow(otherDay))).toBe(false)
+  })
+
+  it('opens that day own rows when the group opens them: the day, its matches, teams, answers and polls', () => {
+    expect(
+      hiredDays({ selves: carlosSelves, calls: [keeperCall('accepted')], groups: opened }),
+    ).toEqual(new Set([day]))
+    for (const resource of [
+      'sessions',
+      'matches',
+      'matchEvents',
+      'teams',
+      'attendances',
+      'nextMatches',
+      'tallies',
+      'polls',
+    ]) {
+      expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(day))).toBe(true)
+      expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(otherDay))).toBe(false)
+    }
+  })
+
+  it('never opens the group money, assessments, drafts or media, even on that day', () => {
+    for (const resource of [
+      'ledger',
+      'attachments',
+      'ties',
+      'teamDrafts',
+      'attributeChanges',
+      'reviews',
+      'media',
+      'memberships',
+      'openCalls',
+    ]) {
+      expect(seesRow(carlosOpened, resource, { id: 'r' }, dayRow(day))).toBe(false)
+    }
+    /* The group's other days, and the group itself beyond its face. */
+    expect(seesRow(carlosOpened, 'sessions', { id: otherDay }, dayRow(otherDay))).toBe(false)
+    expect(carlosOpened.groups.has(quinta)).toBe(false)
+  })
+
+  it('shows the day without the court cost, the group money; whole to its members', () => {
+    const session = Session.parse({
+      id: day,
+      groupId: quinta,
+      venueId: 'v',
+      startsAt: today,
+      playersPerTeam: 5,
+      matchMinutes: 10,
+      courtCost: 30000,
+      status: 'scheduled',
+    })
+    expect(sessionAsRead(carlosOpened, session).courtCost).toBe(0)
+    expect(sessionAsRead(carlosOpened, session).startsAt).toBe(session.startsAt)
+    expect(sessionAsRead(as.bruno, session)).toEqual(session)
   })
 })
 

@@ -44,6 +44,8 @@ export type Facts = {
   client?: string
   /** A named query, by name. */
   query?: string
+  /** A named query read by subject (data-loading.md section 15): answered, or `304` to a device that held it. */
+  queryRead?: 'answered' | 'notModified'
   /** An MCP tool, by name. */
   tool?: string
   /** The command was asked for as a dry run: nothing was stored. */
@@ -84,6 +86,8 @@ export type Facts = {
   reader?: string
   /** The budget a request was counted against when it was over it (`limit.ts`). */
   limit?: string
+  /** The subjects a read asked for and how each was answered (`key:whole`, `key:since`). */
+  subjects?: string
 }
 
 export type RequestContext = {

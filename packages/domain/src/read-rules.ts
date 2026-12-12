@@ -1,6 +1,7 @@
+import { takesPrice, type OpenCall } from './community'
 import { contactAsSeen } from './contact'
 import { type ResourceName } from './contract'
-import { type Group } from './group'
+import { keeperViewOf, type Group } from './group'
 import { type Instant } from './ids'
 import { defaultLedgerSettings } from './ledger'
 import { centavos } from './money'
@@ -8,6 +9,7 @@ import { can } from './permissions'
 import { type Person } from './person'
 import { shownPhoto } from './photo'
 import { type Player } from './player'
+import { type Session } from './session'
 import { type MemberRole } from './player-standing'
 
 /*
@@ -21,8 +23,13 @@ import { type MemberRole } from './player-standing'
  *    only by members of a group in common.
  *
  * A group's assessments and records never leave the group, whatever else
- * applies. Pure: the API gathers the facts (`apps/api/src/scope.ts`) and asks
- * here, on every request; the named queries answer the same rules for what
+ * applies. A day someone from outside was hired to play is theirs (rule 2),
+ * its own rows alone, its polls included but never its media or money: a
+ * player's always, a goalkeeper's when the group opens it to its hired
+ * keepers (`KeeperView`, the owner, 2026-12-10); with the switch off, the
+ * keeper reads his job alone on every path (the owner, 2026-12-11). Pure: the
+ * API gathers the facts (`apps/api/src/scope.ts`) and asks here, on every
+ * request; the named queries answer the same rules for what
  * they serve (`@repo/mocks` `queries.ts`).
  */
 
@@ -52,6 +59,11 @@ export type Reader = {
   /** Groups whose caixa they manage: they read everyone's payment claims there. */
   caixa: ReadonlySet<string>
   /**
+   * The pelada days they were hired to play from outside the group
+   * (`hiredDays`): each day's own rows, nothing else of its group.
+   */
+  days: ReadonlySet<string>
+  /**
    * Rule 4's group in common: every member Player of their groups, and the
    * Person each is linked to, themselves included. A visitor Player (a hired
    * keeper, a guest of one day) or one who left is not here, either way.
@@ -72,6 +84,8 @@ export function readerFrom(input: {
   selves: ReadonlySet<string>
   members: readonly MemberFact[]
   links: readonly { id: string; personId?: string | undefined }[]
+  /** The days they were hired to play from outside (`hiredDays`). Absent: none. */
+  days?: Iterable<string>
 }): Reader {
   const { actor, selves } = input
   const groups = new Set<string>()
@@ -110,7 +124,37 @@ export function readerFrom(input: {
     championships,
     caixa,
     teammates,
+    days: new Set(input.days ?? []),
   }
+}
+
+/** Whether a call for a pelada took one of `selves`: their answer was accepted. */
+function hiredThrough(call: OpenCall, selves: ReadonlySet<string>): boolean {
+  return call.applications.some(
+    (application) => application.status === 'accepted' && selves.has(application.playerId),
+  )
+}
+
+/**
+ * The pelada days a reader was hired to play through a group's call (rule 2:
+ * a day they take part in): a player's always; a goalkeeper's only where the
+ * group opens the day to its hired keepers (`keeperViewOf` is `day`). A group
+ * they are a member of is read by rule 1 already.
+ */
+export function hiredDays(input: {
+  selves: ReadonlySet<string>
+  calls: readonly OpenCall[]
+  groups: readonly { id: string; keeperView?: Group['keeperView'] }[]
+}): Set<string> {
+  const opened = new Set<string>(
+    input.groups.filter((group) => keeperViewOf(group) === 'day').map((group) => group.id),
+  )
+  const days = new Set<string>()
+  for (const call of input.calls) {
+    if (call.kind !== 'session' || !hiredThrough(call, input.selves)) continue
+    if (!takesPrice(call) || opened.has(call.groupId)) days.add(call.sessionId)
+  }
+  return days
 }
 
 /**
@@ -161,6 +205,12 @@ export function readsNetworkCard(
 export type RowFacts = {
   /** The row's stored scope (`g:`, `k:`, `s:`, `p:`, `v:`, `c:`), or null when its parent is gone. */
   scope: string | null
+  /**
+   * The pelada day a day's own row belongs to: the session itself, its
+   * matches and their events, its teams, answers, next match, tally and
+   * polls. Absent for any other row.
+   */
+  session?: string | undefined
   /** The ids the rows the reader sees elsewhere name: who gets a card (rule 4). Asked at most once a request. */
   named: () => ReadonlySet<string>
   /** A player's shown photo, for a photo row: a card shows that one alone. */
@@ -191,6 +241,12 @@ function groupData(reader: Reader, _row: unknown, { scope }: RowFacts): boolean 
   if (published(scope)) return true
   const group = groupOf(scope)
   return group !== undefined && reader.groups.has(group)
+}
+
+/** Rule 1, and a day's own rows to whoever was hired from outside to play it (`Reader.days`). */
+function dayData(reader: Reader, row: unknown, facts: RowFacts): boolean {
+  if (groupData(reader, row, facts)) return true
+  return facts.session !== undefined && reader.days.has(facts.session)
 }
 
 /** Rule 1 behind a permission the reader holds in that group. */
@@ -282,13 +338,14 @@ const access: Record<ResourceName, Decide> = {
   memberships: groupData,
   attributeChanges: groupData,
   invites: groupData,
-  sessions: groupData,
-  attendances: groupData,
-  teams: groupData,
-  nextMatches: groupData,
-  tallies: groupData,
-  matches: groupData,
-  matchEvents: groupData,
+  /* A day's own rows, its polls included (the owner, 2026-12-11); its media and money stay the group's. */
+  sessions: dayData,
+  attendances: dayData,
+  teams: dayData,
+  nextMatches: dayData,
+  tallies: dayData,
+  matches: dayData,
+  matchEvents: dayData,
   ledger: groupData,
   attachments: groupData,
   media: groupData,
@@ -299,7 +356,7 @@ const access: Record<ResourceName, Decide> = {
   competitionLog: groupData,
   noticesSeen: groupData,
   series: groupData,
-  polls: groupData,
+  polls: dayData,
   competitionPolls: groupData,
   vouches: groupData,
   reviews: groupData,
@@ -314,6 +371,23 @@ function isResourceName(name: string): name is ResourceName {
 export function seesRow(reader: Reader, resource: string, row: unknown, facts: RowFacts): boolean {
   if (!isResourceName(resource)) return false
   return access[resource](reader, row, facts)
+}
+
+/**
+ * Whether one photo file, fetched by its id, is a card's face: the photo the
+ * Player it belongs to shows (`shownPhotoOf`, the linked Person's for a linked
+ * one). Rule 4 lets anyone signed in read a card, and a named query hands out
+ * cards whose faces no list of theirs names (the invite's who is going). The
+ * photo list stays bounded by what the reader sees (`photos` above); this
+ * answers a single file only.
+ */
+export function readsCardPhoto(
+  row: unknown,
+  shownPhotoOf: (playerId: string) => string | undefined,
+): boolean {
+  const id = fieldOf(row, 'id')
+  const playerId = fieldOf(row, 'playerId')
+  return id !== undefined && playerId !== undefined && shownPhotoOf(playerId) === id
 }
 
 /**
@@ -412,8 +486,18 @@ export function personAsRead(reader: Reader, row: Person, at: Instant): Person {
 }
 
 /**
+ * A pelada day as the reader gets it: whole to its group's members; to a
+ * goalkeeper hired from outside, without the court's cost, which is the
+ * group's money.
+ */
+export function sessionAsRead(reader: Reader, row: Session): Session {
+  if (reader.groups.has(row.groupId)) return row
+  return { ...row, courtCost: centavos(0) }
+}
+
+/**
  * A group as the reader gets it: whole to its members; to anyone else its
- * face (name, short name, icon, picture, colour, usual days), what an
+ * face (name, short name, icon, picture, colour, usual days, time zone), what an
  * invitation or a championship shows of it. Fees, the entry policy and the
  * caixa's settings are the group's (rule 1) and read as empty.
  */
@@ -426,16 +510,30 @@ export function groupAsRead(reader: Reader, row: Group): Group {
     ...(row.icon === undefined ? {} : { icon: row.icon }),
     ...(row.avatar === undefined ? {} : { avatar: row.avatar }),
     ...(row.colour === undefined ? {} : { colour: row.colour }),
-    /*
-     * Usual days are the group's (rule 1), but the schema needs one and an
-     * older reader expects them, so the face still carries them: open until
-     * the face may go without (C24.20, the owner's call).
-     */
-    slots: row.slots,
+    /* Usual days are the group's (rule 1; the owner, 2026-12-11): a face goes without. */
+    /* The clock its times are shown on, to whoever reads one of them (an invitation, a call). */
+    ...(row.timeZone === undefined ? {} : { timeZone: row.timeZone }),
     monthlyFee: centavos(0),
     dropInFee: centavos(0),
     entryPolicy: { kind: 'open' },
     ledger: defaultLedgerSettings,
     createdAt: row.createdAt,
   }
+}
+
+/**
+ * Who owes whom in the caixa, as the reader gets it: every line to who sees
+ * everyone's money (`sees: everything`), and to anyone else only the lines
+ * they are in. Someone else's debt to a third player is not theirs to read
+ * (rule 1 gives the group, not each other's accounts); the device works the
+ * simplified plan out only from a whole list.
+ */
+export function debtsAsRead<Debt extends { from: string; to: string }>(
+  viewer: string,
+  seesEverything: boolean,
+  debts: readonly Debt[],
+): Debt[] {
+  return seesEverything
+    ? [...debts]
+    : debts.filter((debt) => debt.from === viewer || debt.to === viewer)
 }

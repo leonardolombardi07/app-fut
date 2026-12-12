@@ -41,6 +41,7 @@ import {
   Invite,
   inviteCodeSpares,
   InviteRequirement,
+  KeeperView,
   MemberRole,
   Membership,
   UsualSlot,
@@ -592,6 +593,15 @@ export const commands = {
   }),
   setEntryPolicy: command({
     input: z.object({ groupId: GroupId, policy: EntryRule }),
+    touches: ['groups'],
+  }),
+  /**
+   * What a goalkeeper hired from outside reads of the pelada they were hired
+   * for: their job alone, or that pelada's tabs too (`KeeperView`). Takes
+   * effect at once for every hire, past and to come.
+   */
+  setKeeperView: command({
+    input: z.object({ groupId: GroupId, keeperView: KeeperView }),
     touches: ['groups'],
   }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
@@ -1617,6 +1627,15 @@ export const commands = {
     touches: ['polls'],
   }),
   /**
+   * Close a day's poll before its deadline (48 hours after the day ends, when
+   * it closes by itself): the votes it holds count from then on. Organizers
+   * only. Nothing reopens a poll.
+   */
+  closePoll: command({
+    input: z.object({ pollId: PollId }),
+    touches: ['polls'],
+  }),
+  /**
    * The actor's review of a player: the main score, and whatever attributes
    * they also rated. Reviewing again adds a review; only the latest counts.
    * The server stamps the time and the voice (organizer or player).
@@ -1827,7 +1846,7 @@ export const commands = {
       restMinutes: z.number().int().min(0).max(600).optional(),
       /** The preset it was made from, for the screens. */
       preset: z.string().min(1).max(40).optional(),
-      /** IANA name. Defaults to America/Sao_Paulo. */
+      /** IANA name. Defaults to its group's (`groupTimeZone`), else America/Sao_Paulo. */
       timeZone: z.string().min(3).max(60).optional(),
       /** Defaults to three yellows or a red for one game. */
       discipline: Discipline.optional(),
@@ -2012,9 +2031,11 @@ export const commands = {
   }),
   /**
    * The championship's own address, `/c/{slug}` (`address.ts`), or `null` to have none: setting
-   * one publishes the championship's page under a name people can say aloud. Refused as with
+   * one publishes the championship's page under a name people can say aloud. A group's
+   * championship is public only while it has one (`isPublished`): until then, and once it is
+   * taken away, its page opens to its group alone, by any link. Refused as with
    * `setSessionAddress` (one set of addresses for both). The one it had stays its own for good
-   * and leads to it; `/c/{id}` always works. Only who manages the championship.
+   * and leads to it. Only who manages the championship.
    */
   setCompetitionAddress: command({
     input: z.object({ competitionId: CompetitionId, slug: Slug.nullable() }),
@@ -2541,6 +2562,22 @@ export const apiPaths = {
   uploads: '/api/v1/uploads',
   /** `POST` the same declaration once the bytes are sent directly: 204 when its row is written. */
   uploadConfirm: '/api/v1/uploads/confirm',
+  /**
+   * `POST` a `SubjectsRequest`: each subject whole, or what changed since the
+   * version the device holds, at one moment (`SubjectsAnswer`).
+   */
+  subjects: '/api/v1/subjects',
+  /**
+   * `POST` a `CommandBatch`: the waiting commands in order, each applied or
+   * refused on its own, each answered with what it wrote (`BatchOutcome`).
+   */
+  commands: '/api/v1/commands',
+  /**
+   * `GET`: how this page listens for signals (`SignalsConnection`): the
+   * vendor, a short-lived token for exactly the reader's channels, and their
+   * names. Asked again before the token ends and after a membership change.
+   */
+  signals: '/api/v1/signals',
 } as const
 
 /**

@@ -16,7 +16,7 @@ import {
   MatchId,
   PlayerId,
   SessionId,
-  type TeamId,
+  TeamId,
 } from './ids'
 import { participantsOf, type Match, type MatchEvent } from './match'
 import { type Attendance, type Session } from './session'
@@ -83,6 +83,74 @@ export function aboutKey(about: ReviewAbout | undefined): string {
       return `competition:${about.competitionId}`
     case 'day':
       return `day:${about.competitionId}:${about.date}`
+  }
+}
+
+/**
+ * What a review's link is called by that the device may not hold: a finished
+ * day or game lives in the group's history. A championship's name and its
+ * teams' names are its own row's, which the device does hold.
+ */
+export const AboutNames = z.object({
+  /** When it was: a pelada's start; a game's start, else when it was planned. */
+  at: Instant.optional(),
+  /** A pelada's game: its place in the day, the first started being 1. */
+  number: z.number().int().min(1).optional(),
+  /** A championship game's championship and two sides. */
+  competitionId: CompetitionId.optional(),
+  homeTeamId: TeamId.optional(),
+  awayTeamId: TeamId.optional(),
+})
+export type AboutNames = z.infer<typeof AboutNames>
+
+/**
+ * The facts of a link, from the group's days and games; undefined for an
+ * overall impression, a championship or its day (named by its own row), or
+ * something no longer held.
+ */
+export function aboutNamesOf(
+  about: ReviewAbout | undefined,
+  held: {
+    sessions: readonly Pick<Session, 'id' | 'startsAt'>[]
+    matches: readonly Match[]
+  },
+): AboutNames | undefined {
+  if (about === undefined) return undefined
+  switch (about.kind) {
+    case 'session': {
+      const session = held.sessions.find((row) => row.id === about.sessionId)
+      return session === undefined ? undefined : { at: session.startsAt }
+    }
+    case 'match': {
+      const match = held.matches.find((row) => row.id === about.matchId)
+      if (match === undefined) return undefined
+      const at = match.startedAt ?? match.scheduledAt
+      const when = at === undefined ? {} : { at }
+      const context = match.context
+      if (context.kind === 'competition') {
+        return {
+          ...when,
+          competitionId: context.competitionId,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        }
+      }
+      /* Several games a day: named by their place in it, as the day's list does. */
+      const number =
+        held.matches
+          .filter(
+            (row) =>
+              row.context.kind === 'session' &&
+              row.context.sessionId === context.sessionId &&
+              row.status !== 'discarded',
+          )
+          .sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''))
+          .findIndex((row) => row.id === match.id) + 1
+      return { ...when, ...(number > 0 ? { number } : {}) }
+    }
+    case 'competition':
+    case 'day':
+      return undefined
   }
 }
 
@@ -223,6 +291,16 @@ export function peerScoresOf(reviews: readonly Review[]): SkillScore[] {
   return currentReviews(reviews).map((review) => review.overall)
 }
 
+/**
+ * The rating's peer part (`RatingInput.peer`): the trimmed mean of the
+ * reviewers' scores and their count, from `minReviewersShown` reviewers on,
+ * for everyone alike; below that, nothing.
+ */
+export function peerOf(scores: readonly number[]): { mean: number; count: number } | null {
+  const mean = trimmedMean(scores)
+  return scores.length < minReviewersShown || mean === null ? null : { mean, count: scores.length }
+}
+
 /** Why someone may not review a player; `null` when they may. */
 export type ReviewRefusal =
   | 'self'
@@ -349,7 +427,7 @@ export type AboutHistory = {
   /** Every match the links may name: the group's peladas' and championships'. */
   matches: readonly Match[]
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
-  competitions: readonly Pick<Competition, 'id' | 'groupId' | 'timeZone' | 'teams'>[]
+  competitions: readonly Pick<Competition, 'id' | 'groupId' | 'timeZone' | 'teams' | 'startsAt'>[]
 }
 
 /** The date a championship game was played on, on the championship's clock. */

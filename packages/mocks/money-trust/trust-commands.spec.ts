@@ -1,7 +1,7 @@
-import { InviteId, SessionId, UploadDeclaration } from '@repo/domain'
+import { Attendance, InviteId, OpenCall, Poll, SessionId, UploadDeclaration } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { membershipsOf } from '../src/standing'
-import { harness, ids, people, type Harness, type Person } from './fixture'
+import { harness, ids, people, start, type Harness, type Person } from './fixture'
 
 /*
  * Trust, run through the real handlers: what only a provider can check is
@@ -252,6 +252,53 @@ describe('invite links', () => {
     )
   })
 
+  /* C24.3: who is going is a minimal card to anyone signed in, and only while the link is open. */
+  it('show who is going as minimal cards while open; once closed, only who takes part learns the pelada', () => {
+    const world = harness()
+    world.ok(
+      'createInvite',
+      { inviteId: 'abcd0007', groupId: group, sessionId: ids.live, requires: 'nothing' },
+      'admin',
+    )
+    expect(world.query('invite', { inviteId: 'abcd0007' }, null)).toMatchObject({
+      body: { error: { code: 'unauthenticated' } },
+    })
+    /* Someone in no group of ours: names alone, in roster order, no ids, no account, no age. */
+    const open = world.query('invite', { inviteId: 'abcd0007' }, 'outsider')
+    expect(open).toMatchObject({ status: 200, body: { result: { state: 'open' } } })
+    const going = ['Bruno', 'Caio', 'Davi', 'Edu', 'Fabio', 'Ada']
+    expect(open).toMatchObject({
+      body: {
+        result: {
+          session: { going, goingCards: going.map((firstName) => ({ firstName })) },
+        },
+      },
+    })
+    /* Exactly the card: nothing else rides along. */
+    const result: unknown = 'result' in open.body ? open.body.result : undefined
+    expect(result).toHaveProperty(
+      ['session', 'goingCards'],
+      going.map((firstName) => ({ firstName })),
+    )
+
+    world.ok('revokeInvite', { inviteId: 'abcd0007' }, 'admin')
+    /* Closed: the state alone to a stranger; the pelada to a member and to who answered for it. */
+    const stranger = world.query('invite', { inviteId: 'abcd0007' }, 'outsider')
+    expect('result' in stranger.body ? stranger.body.result : undefined).toEqual({
+      state: 'expired',
+    })
+    for (const as of ['member', 'guest'] as const) {
+      const closed = world.query('invite', { inviteId: 'abcd0007' }, as)
+      expect('result' in closed.body ? closed.body.result : undefined).toEqual({
+        state: 'expired',
+        sessionId: ids.live,
+      })
+    }
+    /* The other group's organizer takes no part in it. */
+    const other = world.query('invite', { inviteId: 'abcd0007' }, 'otherAdmin')
+    expect('result' in other.body ? other.body.result : undefined).toEqual({ state: 'expired' })
+  })
+
   it('that ask for a phone take a signed-in account in production, never the word of the page', () => {
     const world = harness()
     world.ok('createInvite', { inviteId: 'abcd0003', groupId: group, requires: 'phone' }, 'admin')
@@ -397,6 +444,124 @@ describe('ties', () => {
     expect(world.query('groupTies', { groupId: group }, 'otherAdmin')).toMatchObject({
       body: { error: { code: 'notFound' } },
     })
+  })
+})
+
+describe('the pelada a keeper from outside was hired for', () => {
+  it('is opened to them by an organizer alone, and stays shut by default', () => {
+    const world = harness()
+    world.db.put(
+      'openCalls',
+      OpenCall.parse({
+        id: 'call-keeper',
+        groupId: group,
+        policy: { kind: 'open' },
+        status: 'filled',
+        openedAt: start,
+        spots: 1,
+        kind: 'session',
+        sessionId: ids.ahead,
+        role: 'goalkeeper',
+        pays: 5000,
+        applications: [{ playerId: people.outsider, status: 'accepted', at: start }],
+      }),
+    )
+    world.db.commit()
+    function day(): unknown {
+      return world.query('keeperJob', { callId: 'call-keeper' }, 'outsider')
+    }
+    expect(day()).toMatchObject({ body: { result: { state: 'booked', day: false } } })
+    const open = { groupId: group, keeperView: 'day' }
+    for (const as of ['member', 'guest', 'outsider', 'otherAdmin'] as const) {
+      world.refused('setKeeperView', open, as, 'forbidden')
+    }
+    world.ok('setKeeperView', open, 'admin')
+    expect(world.db.get('groups', group)?.keeperView).toBe('day')
+    expect(day()).toMatchObject({ body: { result: { state: 'booked', day: true } } })
+    /* Nobody else hired through it learns anything of the day. */
+    expect(world.query('keeperJob', { callId: 'call-keeper' }, 'member')).toMatchObject({
+      body: { result: { state: 'none' } },
+    })
+    world.ok('setKeeperView', { groupId: group, keeperView: 'job' }, 'admin')
+    expect(day()).toMatchObject({ body: { result: { state: 'booked', day: false } } })
+  })
+})
+
+describe("a day's polls, voted from outside the group", () => {
+  /** The outsider answered "in" for the day, hired through a call for it if `role` says so. */
+  function world(role?: 'outfield' | 'goalkeeper'): Harness {
+    const made = harness()
+    made.db.put(
+      'attendances',
+      Attendance.parse({
+        id: 'a-outsider-live',
+        sessionId: ids.live,
+        playerId: people.outsider,
+        answer: 'in',
+        answeredAt: start,
+        present: null,
+      }),
+    )
+    made.db.put(
+      'polls',
+      Poll.parse({
+        id: 'poll-goal',
+        sessionId: ids.live,
+        kind: 'bestGoal',
+        status: 'open',
+        votes: [],
+      }),
+    )
+    if (role !== undefined) {
+      made.db.put(
+        'openCalls',
+        OpenCall.parse({
+          id: `call-${role}`,
+          groupId: group,
+          policy: { kind: 'open' },
+          status: 'filled',
+          openedAt: start,
+          spots: 1,
+          kind: 'session',
+          sessionId: ids.live,
+          role,
+          ...(role === 'goalkeeper' ? { pays: 5000 } : {}),
+          applications: [{ playerId: people.outsider, status: 'accepted', at: start }],
+        }),
+      )
+    }
+    made.db.commit()
+    return made
+  }
+  const vote = { pollId: 'poll-goal', choiceId: people.member }
+  /* A ranking is taken only once the day is over: past the voter check, refused as unfinished. */
+  const ballot = { pollId: 'poll-best', sessionId: ids.live, ranking: [people.member] }
+
+  it('lets a player hired for the day vote in its polls, as its members do', () => {
+    const hired = world('outfield')
+    hired.ok('castVote', vote, 'outsider')
+    expect(hired.db.get('polls', 'poll-goal')).toMatchObject({
+      votes: [{ voterId: people.outsider, choiceId: people.member }],
+    })
+    hired.refused('submitBallot', ballot, 'outsider', 'conflict')
+    hired.ok('castVote', vote, 'member')
+  })
+
+  it('refuses whoever only answered for the day, and anyone of another group', () => {
+    const answered = world()
+    answered.refused('castVote', vote, 'outsider', 'forbidden')
+    answered.refused('submitBallot', ballot, 'outsider', 'forbidden')
+    answered.refused('castVote', vote, 'otherAdmin', 'forbidden')
+  })
+
+  it('lets a keeper hired from outside vote only where the group opens him the day', () => {
+    const keeper = world('goalkeeper')
+    keeper.refused('castVote', vote, 'outsider', 'forbidden')
+    keeper.refused('submitBallot', ballot, 'outsider', 'forbidden')
+    keeper.ok('setKeeperView', { groupId: group, keeperView: 'day' }, 'admin')
+    keeper.ok('castVote', vote, 'outsider')
+    keeper.ok('setKeeperView', { groupId: group, keeperView: 'job' }, 'admin')
+    keeper.refused('castVote', { ...vote, choiceId: null }, 'outsider', 'forbidden')
   })
 })
 

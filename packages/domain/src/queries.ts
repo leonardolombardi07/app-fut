@@ -6,9 +6,12 @@ import {
   Instant,
   InviteId,
   MatchId,
+  MediaFileId,
   OpenCallId,
   PhotoId,
   PlayerId,
+  LocalDate,
+  SeriesId,
   SessionId,
   StageId,
   TeamId,
@@ -19,11 +22,28 @@ import { Competition } from './competition'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
+import { SkillScore } from './score'
 import { ContactLink } from './contact'
-import { GroupColour, GroupIcon, InviteRequirement, UsualSlot } from './group'
+import { GroupColour, GroupIcon, GroupTimeZone, InviteRequirement, UsualSlot } from './group'
 import { Foot, PersonName, Position } from './player'
-import { CallRole, PlayerApplication, PostNote, TeamApplication } from './community'
+import {
+  CallRole,
+  PlayerApplication,
+  PlayerAvailability,
+  PostNote,
+  TeamApplication,
+} from './community'
 import { EntryRule } from './trust'
+import { MemberRole } from './player-standing'
+import { BillingPeriod } from './ledger'
+import { LedgerView, QueryZone } from './ledger-view'
+import { ExpenseCategory } from './expense-category'
+import { PaymentClaim } from './payment-claim'
+import { cupsHead, subjectKey, type SubjectKey } from './subjects'
+import { StatsPeriod } from './stats-period'
+import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
+import { AttributeGroup } from './attributes'
+import { AboutNames, Review, ReviewAbout } from './review'
 
 /*
  * Named queries: what can be asked for without downloading whole lists.
@@ -56,6 +76,41 @@ type QuerySpec<Input extends z.ZodType, Output extends z.ZodType> = {
   public?: true
   /** Asked by the web app's own pages: not offered to agents as a tool. */
   forPages?: true
+  /**
+   * The subjects whose rows the answer is made from (data-loading.md section
+   * 15). A query that names them is answered from those rows alone, inside
+   * one snapshot, and travels with an `ETag` of their versions: a device that
+   * already holds the answer is told so (`304`) before any row is read. Only
+   * for an answer the clock does not change.
+   */
+  reads?: (input: z.output<Input>, reader: QueryReader) => readonly SubjectKey[]
+  /** Raised whenever how the answer is made changes, so every `ETag` held before changes with it. */
+  revision?: number
+  /**
+   * Counts the finished days of the history it reads: their games, tallies
+   * and presence (`historyDayContent`), which stay in each day. A query that
+   * does not count them never reads them.
+   */
+  days?: true
+  /**
+   * What happens to a subject of `reads` the reader cannot open: `own`, read
+   * for their own rows alone where they stand in its group (left, or played
+   * there from outside: read rule 2), its version in the tag; `skip`, left
+   * out. Absent: the query is refused, as by any other read.
+   */
+  unopened?: (input: z.output<Input>, reader: QueryReader) => 'own' | 'skip'
+  /**
+   * Asks who is a minor (`isMinorOn`), which turns with the calendar: its tag
+   * holds the day an age rule reads (`ageDayOf`), so a birthday moves it.
+   */
+  ages?: true
+}
+
+/** Who asks, as far as which subjects a query reads: a query of the reader's own groups names them. */
+export type QueryReader = {
+  person: string
+  /** Every group where one of their Players is. */
+  groups: readonly string[]
 }
 
 function query<Input extends z.ZodType, Output extends z.ZodType>(
@@ -66,6 +121,21 @@ function query<Input extends z.ZodType, Output extends z.ZodType>(
 
 /** A person as a result names them: the id to use in a command, and what to call them. */
 const person = z.object({ playerId: z.string(), name: z.string() })
+
+/** One number as the reviewers see it, and how many of them said it. */
+const consensus = z.object({ value: SkillScore, reviewers: z.number().int() })
+
+/** Why a review would be refused (`reviewRefusal`). */
+const reviewRefusalCode = z.enum([
+  'self',
+  'outsider',
+  'notInGroup',
+  'minor',
+  'neverPlayedTogether',
+  'notThere',
+  'notFinished',
+  'otherGroup',
+])
 
 const role = z.enum(['admin', 'member', 'guest'])
 
@@ -214,6 +284,8 @@ const feedItem = z.object({
     }),
   ]),
   groupName: z.string(),
+  /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+  timeZone: GroupTimeZone.optional(),
   venue: z.object({ venueId: VenueId, name: z.string(), neighborhood: z.string() }).optional(),
   /** On a call for a pelada. */
   session: z
@@ -242,6 +314,80 @@ const feedItem = z.object({
     .optional(),
 })
 export type DiscoverFeedItem = z.infer<typeof feedItem>
+
+/** A pelada day of a career: the day and their own matches. */
+const careerPelada = z.object({
+  sessionId: SessionId,
+  groupId: GroupId,
+  startsAt: Instant,
+  name: Session.shape.name,
+  venueId: VenueId,
+  playersPerTeam: Session.shape.playersPerTeam,
+  matchMinutes: Session.shape.matchMinutes,
+  /** Marked there by the presence pass: a day played without a match. */
+  present: z.boolean(),
+  /** Their goals of the day as the statistics count them: the larger of its matches and its total. */
+  dayGoals: count,
+  /** The day's best-player and best-goal polls they won. */
+  crowns: count,
+  bestGoals: count,
+  matches: z.array(servedMatch),
+  /** The day's finished matches, theirs or not ("3 of 9"). Absent from an API before it. */
+  dayMatches: count.optional(),
+})
+
+/** A championship of a career: its own games they played. */
+const careerChampionship = z.object({
+  competitionId: CompetitionId,
+  groupId: GroupId,
+  name: z.string(),
+  /** What a game's date is read in, as the championship's own pages read it. */
+  timeZone: z.string(),
+  matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
+  /**
+   * Per day they played (in `timeZone`; `null`: undated games), its first
+   * game's start and its finished games, theirs or not ("3 of 9"). Absent
+   * from an API before it.
+   */
+  days: z
+    .array(
+      z.object({ day: z.string().nullable(), startsAt: Instant.nullable(), dayMatches: count }),
+    )
+    .optional(),
+})
+
+/** A career's numbers, as a player's row of the statistics counts them. */
+const careerNumbers = z.object({
+  days: count,
+  games: count,
+  won: count,
+  drawn: count,
+  lost: count,
+  points: count,
+  goals: count,
+  goalsInGames: count,
+  assists: count,
+  goalsFor: count,
+  goalsAgainst: count,
+  cleanGames: count,
+  keeperGames: count,
+  cleanSheets: count,
+  conceded: count,
+  yellow: count,
+  red: count,
+  crowns: count,
+  bestGoals: count,
+  bestRun: count,
+  currentRun: count,
+  hatTricks: count,
+  sessions: count,
+  competitions: count,
+  minutes: count,
+  timedGames: count,
+  goalsTimed: count,
+  assistsTimed: count,
+  goalsAgainstTimed: count,
+})
 
 export const queries = {
   whoAmI: query({
@@ -417,7 +563,7 @@ export const queries = {
 
   championship: query({
     description:
-      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, with what the championship's public page shows: adults' names only, no contact and no money.",
+      "A championship by its id or its public address: stages with their tables (points, games, goals), every game with its date and score, the top scorers and the champion once decided. Answered without a session too, and to anyone outside its group, with what the championship's public page shows, once it is public (an open championship, or a group's one with an address): adults' names only, no contact and no money.",
     input: z.object({ competition: z.union([CompetitionId, z.string().min(1).max(80)]) }),
     public: true,
     output: z.object({
@@ -488,13 +634,354 @@ export const queries = {
     }),
   }),
 
+  groupStats: query({
+    forPages: true,
+    /*
+     * The finished days are the history's, the championships' games the group's
+     * cups head's; the core decides who may ask.
+     */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    /* 2: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 2,
+    days: true,
+    description:
+      "A group's statistics over a period: totals, each day, each player's numbers, line-up pairs, trios and fours, head-to-heads, assist links and records, counted from its finished peladas and championship games. The period is the device's days in its zone (the group's when unsaid); peladas, championships and days of the week can be picked. `players` answers the players' rows alone.",
+    input: StatsPeriod.extend({
+      groupId: GroupId,
+      detail: z.enum(['full', 'players']).default('full'),
+      /** A player of the group: their days in what counts come with the answer (`history`). */
+      playerId: PlayerId.optional(),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      stats: GroupStatsAnswer,
+      /** The whole history's players, for a running total: only with a period and `full`. */
+      allTime: z.array(PlayerStatsAnswer).optional(),
+      /** Newest first. */
+      years: z.array(z.number().int()),
+      /** With `playerId`: that player's days, newest last, as their games list reads them. */
+      history: z.array(PlayerHistoryDayAnswer).optional(),
+      everPlayed: z.boolean(),
+      hasCompetitions: z.boolean(),
+      /** What can be picked in the period, whatever is picked. */
+      options: z.object({
+        sessions: z.array(z.object({ sessionId: SessionId, startsAt: Instant })),
+        competitions: z.array(z.object({ competitionId: CompetitionId, name: z.string() })),
+        weekdays: z.array(z.number().int().min(0).max(6)),
+      }),
+    }),
+  }),
+  groupForm: query({
+    forPages: true,
+    /* The finished days and their logs are the history's; who is a member, the core's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 2,
+    days: true,
+    description:
+      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, the organizers' last change to their numbers, and which days they were at.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: GroupId,
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          record: z
+            .object({
+              games: z.number().int(),
+              won: z.number().int(),
+              drawn: z.number().int(),
+              lost: z.number().int(),
+              goals: z.number().int(),
+              assists: z.number().int(),
+              sessions: z.number().int(),
+              sessionIds: z.array(SessionId),
+            })
+            .optional(),
+          /** The trimmed mean of the reviewers' scores and how many they are; absent under three. */
+          peer: z.object({ mean: z.number(), count: z.number().int() }).optional(),
+          /** Show-up rate in percent, for members with history. */
+          reliability: z.number().optional(),
+          overallChange: z
+            .object({ from: SkillScore, to: SkillScore, delta: z.number().int(), at: Instant })
+            .optional(),
+          /** Each number known on both sides of the last change, by key. */
+          attributeDiff: z
+            .array(
+              z.object({
+                key: z.string(),
+                from: SkillScore,
+                to: SkillScore,
+                delta: z.number().int(),
+              }),
+            )
+            .optional(),
+          /**
+           * The finished days they were at, in id order: answered in and not
+           * marked absent, or on the pitch in a finished game of the day
+           * (`presentBySession`). Absent: none. Revision 2, additive.
+           */
+          present: z.array(SessionId).optional(),
+        }),
+      ),
+    }),
+  }),
+
+  groupBonds: query({
+    forPages: true,
+    /* Who is in, who brought whom, vouches and ties are the core's; games and days together, the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 3,
+    days: true,
+    description:
+      "Every pair of a group's players with anything between them, over its finished days: games on the same side, days both came to, whether one brought the other in, whether one vouched for the other, and to organizers who may see ties, what was declared about the pair. Also which days were counted, so a screen counts the others (a day being played) itself.",
+    input: z.object({ groupId: GroupId }),
+    output: z.object({
+      groupId: GroupId,
+      pairs: z.array(
+        z.object({
+          /** The pair in id order. */
+          a: PlayerId,
+          b: PlayerId,
+          teammateMatches: z.number().int(),
+          sessionsTogether: z.number().int(),
+          invited: z.boolean(),
+          vouched: z.boolean(),
+          /** What an organizer declared; only to readers with `ties.view`. */
+          tie: z.enum(['together', 'apart']).optional(),
+        }),
+      ),
+      /** The finished days counted, in id order: any other day of the group is not in these numbers. */
+      sessionIds: z.array(SessionId),
+    }),
+  }),
+
+  comingGames: query({
+    /* Who is on which side, and the championships themselves, are each group's core; their games, its cups head. */
+    reads: (_input, reader) =>
+      reader.groups.flatMap((group) => [subjectKey('core', group), cupsHead(group)]),
+    /* A group left, or played in from outside, has no coming game of theirs to show. */
+    unopened: () => 'skip',
+    revision: 1,
+    description:
+      "The asker's championship games still to play, in every group they are in: each dated game on the schedule of a running championship where a side they are on plays, with the championship, the group, when it is planned and its two sides (team ids; their names are the championship's). No clock: which are coming up is the device's to say. A championship of no group is not here.",
+    input: z.object({}),
+    output: z.object({
+      games: z.array(
+        z.object({
+          matchId: MatchId,
+          competitionId: CompetitionId,
+          groupId: GroupId,
+          scheduledAt: Instant,
+          homeTeamId: TeamId,
+          awayTeamId: TeamId,
+        }),
+      ),
+    }),
+  }),
+
+  myGroups: query({
+    forPages: true,
+    /* Who they are and where they play is their own; each group's face and open days, its core; their balance, its history. */
+    reads: (_input, reader) => [
+      subjectKey('me', reader.person),
+      ...reader.groups.flatMap((group) => [
+        subjectKey('core', group),
+        subjectKey('history', group),
+      ]),
+    ],
+    /* 3: each group's clock (C25.16). */
+    revision: 3,
+    description:
+      "The asker's groups, in the order they joined: each one's face and clock, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
+    input: z.object({}),
+    output: z.object({
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          shortName: z.string().optional(),
+          icon: GroupIcon.optional(),
+          avatar: MediaFileId.optional(),
+          colour: GroupColour.optional(),
+          /** The group's clock (`groupTimeZone`): its days are shown on it. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
+          role: MemberRole,
+          /**
+           * Every session still to play or being played, earliest first: which is
+           * "next" is the device's to say by its clock (a day stays next a while after
+           * kick-off), so the answer never goes stale while nothing moves.
+           */
+          open: z.array(
+            z.object({
+              sessionId: SessionId,
+              startsAt: Instant,
+              status: z.enum(['scheduled', 'live']),
+            }),
+          ),
+          myBalance: z.number().int(),
+          /** How many payment claims wait for the asker to confirm or refuse: only to who decides them. */
+          toConfirm: z.number().int().optional(),
+        }),
+      ),
+    }),
+  }),
+
+  groupFacts: query({
+    forPages: true,
+    /* Finished days are the history's; championships and their games and rulings, the cups head; who may ask, the core. */
+    /* A later page holds days alone: the cups head is the first page's. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      ...(input.before === undefined ? [cupsHead(input.groupId)] : []),
+    ],
+    revision: 3,
+    days: true,
+    description:
+      "What a group's home and lists say about its latest finished days (who played, games, goals, scorers, the best player voted) and every championship it hosts (games, results so far, dates, goals, champion). No clock: what is today, still to come and the order shown are the device's; a day still open is read from its own subject. Paged like a history page: pass 'next' as 'before' for older days; null: no more. A later page holds no championships. A cursor this query did not give is refused as invalid.",
+    input: z.object({
+      groupId: GroupId,
+      /** The latest finished days, newest first. */
+      limit: z.number().int().min(1).max(100).default(8),
+      /** A page's `next`: the days older than its last. */
+      before: z.string().min(1).max(200).optional(),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      /** Where the next page starts, as `before`; null: these are the oldest days. */
+      next: z.string().nullable(),
+      days: z.array(
+        z.object({
+          session: Session,
+          /** Confirmed and not marked absent: who played. */
+          players: z.array(PlayerId),
+          confirmed: z.number().int(),
+          matches: z.number().int(),
+          goals: z.number().int(),
+          scorers: z.array(
+            z.object({ playerId: PlayerId, goals: z.number().int(), assists: z.number().int() }),
+          ),
+          detail: z.enum(['none', 'total', 'scorers', 'matches', 'full']),
+          /** The clear winner of the day's closed best-player poll. */
+          mvp: PlayerId.optional(),
+        }),
+      ),
+      championships: z.array(
+        z.object({
+          competitionId: CompetitionId,
+          games: z.number().int(),
+          played: z.number().int(),
+          live: z.boolean(),
+          span: z.object({ from: z.string(), to: z.string() }).optional(),
+          last: z.string().optional(),
+          /** Every dated game on the schedule, earliest first: the device picks the next. */
+          scheduled: z.array(z.string()),
+          /**
+           * When each game still owed a result was planned (on the schedule or
+           * under way, not postponed), earliest first: the device tells which
+           * are late. Absent from an API before revision 3.
+           */
+          awaiting: z.array(z.string()).optional(),
+          goals: z.number().int().optional(),
+          champion: TeamId.optional(),
+        }),
+      ),
+    }),
+  }),
+
   groupMoney: query({
+    /* Players and their names are the core's; the ledger is the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    /* 4: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 4,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
-    input: z.object({ groupId: GroupId }),
+    input: z.object({
+      groupId: GroupId,
+      /** A pelada, championship or rateio, a period, a person or a category: the caixa's own views. */
+      view: LedgerView.optional(),
+      /** The time zone a view's days and a recorded entry's day are read in. Absent: the group's own (`groupTimeZone`). */
+      zone: QueryZone.optional(),
+      /**
+       * The asker's month (YYYY-MM): then `monthSpent` is that month's
+       * spending, and `monthly` (and the older `monthlyDue`) its fee's state.
+       */
+      month: BillingPeriod.optional(),
+    }),
     output: z.object({
       groupId: z.string(),
       sees: moneyVisibility,
+      /**
+       * Only with `month`, to who manages the caixa: whether the group charges a
+       * monthly fee, someone pays monthly and that month is not charged yet.
+       */
+      monthlyDue: z.boolean().optional(),
+      /**
+       * Only with `month`, to who manages the caixa of a group with a monthly
+       * fee: that month's fee and the next's, charged (`done`) or not (`due`).
+       */
+      monthly: z
+        .array(z.object({ period: BillingPeriod, state: z.enum(['due', 'done']) }))
+        .optional(),
+      /**
+       * Only with `month`: what the caixa itself paid that month, and every
+       * expense of the month by category, of what the asker may see.
+       */
+      monthSpent: z
+        .object({
+          total: z.number().int(),
+          byCategory: z.array(z.object({ category: ExpenseCategory, amount: z.number().int() })),
+        })
+        .optional(),
+      /**
+       * Each pelada, championship and rateio with spending or money owed: what
+       * was spent there of what the asker may see, and, only to who sees
+       * everyone's money, what players still miss there.
+       */
+      places: z
+        .array(
+          z.object({
+            kind: z.enum(['session', 'competition', 'pool']),
+            id: z.string(),
+            spent: z.number().int(),
+            pending: z.number().int().optional(),
+          }),
+        )
+        .optional(),
+      /**
+       * Only with `view`: what counts in it, as the asker may see it. Balances
+       * and debts are everyone's to who sees everything, else only the asker's.
+       * With a `person`, their position in the whole caixa and the debts that
+       * involve them, as the caixa shows a person.
+       */
+      inView: z
+        .object({
+          /** The entries the asker sees in the view. */
+          entries: z.number().int(),
+          spent: z.number().int(),
+          positions: z.array(z.object({ party: z.string(), amount: z.number().int() })),
+          balances: z.array(z.object({ playerId: PlayerId, balance: z.number().int() })),
+          pairwiseDebts: z.array(
+            z.object({ from: z.string(), to: z.string(), amount: z.number().int() }),
+          ),
+          /**
+           * The fees the asker sees in the view: how many, how many are marked
+           * paid anywhere in the caixa, and what they come to.
+           */
+          fees: z
+            .object({ count: z.number().int(), paid: z.number().int(), amount: z.number().int() })
+            .optional(),
+          /**
+           * Of what the asker sees spent in the view, what the players carry
+           * themselves (never the pot's part) and how many people carry it.
+           */
+          shared: z.object({ amount: z.number().int(), people: z.number().int() }).optional(),
+        })
+        .optional(),
       myBalance: z.number().int(),
       /** The group's cash: what was paid in, what it spent, what it should hold. */
       pot: z
@@ -505,6 +992,12 @@ export const queries = {
       debtors: z.number().int().optional(),
       /** Who owes (positive) or is owed (negative), largest debt first. */
       balances: z.array(person.extend({ balance: z.number().int() })).optional(),
+      /**
+       * The payment claims still open for the asker: every pending one they may
+       * see (their own, or all of them for who manages the caixa), oldest first,
+       * then their own latest refusals, newest first (`openClaims`).
+       */
+      claims: z.array(PaymentClaim).optional(),
       /** Charges not marked paid: the caller's own, or everyone's for who sees everything. */
       unpaidCharges: z.array(
         person.extend({
@@ -514,8 +1007,118 @@ export const queries = {
           /** The month a monthly fee is for, as YYYY-MM. */
           period: z.string().optional(),
           sessionId: z.string().optional(),
+          competitionId: z.string().optional(),
         }),
       ),
+    }),
+  }),
+
+  playerReviews: query({
+    forPages: true,
+    /* The reviews are the history's; who is in the group and who is a minor, the core's. */
+    /* A review's day or game, which `abouts` names, is the history's; a championship game, `cups:<group>`. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 2,
+    days: true,
+    ages: true,
+    description:
+      "What the asker may read of one player's reviews in a group: the consensus, per group and per detail, and its trend, from three reviewers for anyone but the organizers; each voice apart only for the organizers; and the asker's own reviews of that player. Never another person's review. `abouts`: what names each day or game those reviews are about (the asker's own; the organizers', every review of the player).",
+    input: z.object({ groupId: GroupId, playerId: PlayerId }),
+    output: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** `everything`: the organizers; `consensus`: the numbers; `tooFew`: under three reviewers; `none`: a minor's, to anyone but the organizers. */
+      access: z.enum(['everything', 'consensus', 'tooFew', 'none']),
+      /** How many reviewers count now; absent for `none`. */
+      reviewers: z.number().int().optional(),
+      overall: consensus.optional(),
+      /** The organizers' alone: each voice apart and the latest review's date. */
+      voices: z
+        .object({ organizer: consensus.optional(), player: consensus.optional() })
+        .optional(),
+      lastAt: Instant.optional(),
+      groups: z.array(z.object({ group: AttributeGroup, consensus })),
+      details: z.array(z.object({ group: AttributeGroup, name: z.string(), consensus })),
+      /** Some group or detail was rated, but by too few to show. */
+      attributesHeld: z.boolean(),
+      trend: z.array(z.object({ at: Instant, value: SkillScore, reviewers: z.number().int() })),
+      /** The asker's own reviews of the player, withdrawn ones included, newest first. */
+      mine: z.array(Review),
+      /**
+       * The facts that name each day or game the reviews the asker may read
+       * are about: their own, and for the organizers every review of the
+       * player. Absent from an API before revision 2.
+       */
+      abouts: z.array(z.object({ about: ReviewAbout, names: AboutNames })).optional(),
+    }),
+  }),
+
+  reviewOptions: query({
+    forPages: true,
+    /* Finished days and the reviews' rule are the history's; who plays, the core's; championship games, `cups:<group>`. */
+    reads: (input) => [
+      subjectKey('core', input.groupId),
+      subjectKey('history', input.groupId),
+      cupsHead(input.groupId),
+    ],
+    revision: 2,
+    days: true,
+    ages: true,
+    description:
+      'Whether the asker may review one player of a group, and about what: an overall impression, a recent pelada both were at, a game of the pelada in hand, a championship and its days. A refusal says why (`self`, `neverPlayedTogether`, ...).',
+    input: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** What the review was opened about: offered first. */
+      prefill: ReviewAbout.optional(),
+      /** What is in hand: its games or days are offered too. */
+      anchor: ReviewAbout.optional(),
+    }),
+    output: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** Why an overall impression would be refused; absent when it may be sent. */
+      refusal: reviewRefusalCode.optional(),
+      /** Every link a send would accept, in the order offered; no `about`: an overall impression. */
+      options: z.array(
+        z.object({
+          about: ReviewAbout.optional(),
+          /** What names a day or game offered. Absent from an API before revision 2. */
+          names: AboutNames.optional(),
+        }),
+      ),
+    }),
+  }),
+
+  trustProfile: query({
+    forPages: true,
+    /* Vouches and who the players are, the core's; finished days and the caixa, the history's. */
+    reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
+    revision: 1,
+    days: true,
+    description:
+      'What an entry policy knows of each of up to 40 players of a group: a confirmed phone, a checked identity, a vouch, games played and show-up rate over its finished days, and whether they owe the caixa (only where the caixa shows the asker their balance). A player the group does not hold is left out.',
+    input: z.object({ groupId: GroupId, playerIds: z.array(PlayerId).min(1).max(40) }),
+    output: z.object({
+      groupId: GroupId,
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          phone: z.boolean(),
+          identity: z.boolean(),
+          vouched: z.boolean(),
+          games: z.number().int(),
+          /** Show-up rate in percent; absent without history. */
+          reliability: z.number().int().optional(),
+          hasDebt: z.boolean().optional(),
+        }),
+      ),
+      /** The finished days the games and show-ups count: a device counts the others itself. */
+      sessionIds: z.array(SessionId),
     }),
   }),
 
@@ -592,6 +1195,30 @@ export const queries = {
     }),
   }),
 
+  startFromCandidates: query({
+    forPages: true,
+    /* Each group's Players and who runs it are its core; only the reader's groups can be organized by them. */
+    reads: (_input, reader) => reader.groups.map((group) => subjectKey('core', group)),
+    revision: 1,
+    /* A minor's photo is not shown: the answer turns with a birthday. */
+    ages: true,
+    description:
+      "Players of the asker's other groups to start a new Player of this group from (then addPlayers with `from`): by a name, the Players of each group other than this one where the asker may edit the roster. Each is the name and photo that group shows and the group it is in; nothing of their history, money or ratings, which only addPlayers copies, and only what is ticked. Organizers of this group only; text of at least two letters.",
+    input: z.object({ groupId: GroupId, text: z.string().trim().min(2).max(80) }),
+    output: z.object({
+      players: z.array(
+        z.object({
+          playerId: PlayerId,
+          groupId: GroupId,
+          firstName: PersonName,
+          lastName: PersonName.optional(),
+          nickname: z.string().optional(),
+          photo: PhotoId.optional(),
+        }),
+      ),
+    }),
+  }),
+
   networkCards: query({
     description:
       'What may be learned of a player before playing with them, told only to the player, to members of a group in common, to whoever runs the calls of a group the player answered, and to whoever runs calls anywhere once the player posted that they are free (read rules, `readsNetworkCard`): position, other positions, foot, whether their phone and identity are verified, how many groups vouch for them, days played, groups played with, show-up rate in percent (null with no history) and days played when hired. Ask by player ids (at most 100); a minor, an unknown id and a player the asker may not read are left out alike. No contact, ratings or money.',
@@ -621,6 +1248,42 @@ export const queries = {
     }),
   }),
 
+  freePlayers: query({
+    description:
+      "One page of the players who posted that they are free to play, for whoever runs the calls of a group (they invite them to a call): each open post (role, weekdays, periods, area, note, when posted and until when) with what recognises its player (names and photo), newest first (by when posted, then by id). Never the asker's own post (it is theirs in `me`), a minor's, a withdrawn or lapsed one, and never contact. Anyone who runs no calls gets an empty page. Pass 'nextCursor' as 'cursor' for the next page; null: no more. A cursor this query did not give is refused as invalid. With 'playerIds' (at most 100), it answers those players' open posts alone, no cursor with it: what a panel opened by its address reads. 'role' keeps the posts that fit it (one free for either fits both). 'outside' leaves out the players of that group, for whoever runs its calls (a group's own hiring); anyone else is refused as forbidden. 'total' is how many posts the whole list holds under the same filters, the same on every page.",
+    input: z.object({
+      /** Opaque: as the last answer gave it. */
+      cursor: z.string().min(1).max(200).optional(),
+      playerIds: z
+        .array(PlayerId)
+        .min(1)
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length, 'An id is listed once')
+        .optional(),
+      role: CallRole.optional(),
+      outside: GroupId.optional(),
+      limit,
+    }),
+    output: z.object({
+      posts: z.array(
+        z.object({
+          post: PlayerAvailability,
+          player: z.object({
+            playerId: PlayerId,
+            firstName: PersonName,
+            lastName: PersonName.optional(),
+            nickname: z.string().optional(),
+            photo: PhotoId.optional(),
+          }),
+        }),
+      ),
+      /** Every post the list holds, not the page: what a count shows. */
+      total: z.number().int().nonnegative(),
+      nextCursor: z.string().nullable(),
+    }),
+    forPages: true,
+  }),
+
   callSessions: query({
     description:
       "The pelada behind each open call for a player or a goalkeeper (as the open call names it, by sessionId), for someone outside its group deciding whether to answer: when it starts, whether it is still scheduled, where (venueId, courtId) and how it is played (players per team, minutes per match, how many may come), how many are confirmed, and the group's record (peladas finished, people hired for them). Ask by call ids (at most 100); a call for a championship, one whose pelada is gone, and one the asker may not read (not of their group, not naming them, not offered them by the feed: `readsCall`) are left out alike. Never who plays, nor money beyond the call itself.",
@@ -637,6 +1300,8 @@ export const queries = {
           callId: OpenCallId,
           sessionId: SessionId,
           groupId: GroupId,
+          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           startsAt: Instant,
           status: Session.shape.status,
           venueId: VenueId,
@@ -660,7 +1325,7 @@ export const queries = {
 
   venueAgenda: query({
     description:
-      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
+      "What takes a venue's courts and who plays there, for anyone signed in looking at its page: every pelada set there (time, court, status; its name only to its group's members and the venue's managers), the championships that use it (name, address, status; a group's one not yet published only to its group's members and the venue's managers) with each game's span, the groups that appear in its agenda (name and look) and, to their members and the venue's managers only, the groups with usual days there and those usual times (empty to anyone else), and whether anything still uses it. Never who plays, money or contacts; bookings themselves are in the bookings list.",
     input: z.object({ venueId: VenueId }),
     output: z.object({
       sessions: z.array(
@@ -731,6 +1396,8 @@ export const queries = {
           callId: OpenCallId,
           competitionId: CompetitionId,
           groupId: GroupId.optional(),
+          /** The clock of its group (`groupTimeZone`): the page across groups shows its times there. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
           name: z.string(),
           status: Competition.shape.status,
           format: GameFormat,
@@ -782,7 +1449,7 @@ export const queries = {
 
   invite: query({
     description:
-      "What an invite link shows the person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and the display names of the adults confirmed, in roster order. A minor is counted, never named. Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state alone. For someone signed in, by invite id.",
+      "What an invite link shows the signed-in person holding it: whether it exists and is open, expired (or revoked) or used up, and only while it is open, the group's name, what it asks of who joins, and the pelada it leads to (its own, or the group's next one for a link to the group): when, where, how many places, how many are confirmed and who is going, in roster order, each as the minimal card (names and the shown photo, no id). Given the player this browser joined as, also their own place, with no name, if that player is the asker and joined through an invite of the same organizer. A closed invite answers its state, and to someone who takes part in its pelada (a member of its group, or answered for it) which pelada it is, to read there: access comes from taking part, not from the link. For someone signed in, by invite id.",
     input: z.object({
       inviteId: InviteId,
       /**
@@ -794,8 +1461,16 @@ export const queries = {
     output: z.discriminatedUnion('state', [
       /** No invite has this id. */
       z.object({ state: z.literal('missing') }),
-      z.object({ state: z.literal('expired') }),
-      z.object({ state: z.literal('exhausted') }),
+      z.object({
+        state: z.literal('expired'),
+        /** The pelada the link led to, only to someone who takes part in it: read it there. */
+        sessionId: SessionId.optional(),
+      }),
+      z.object({
+        state: z.literal('exhausted'),
+        /** As for `expired`. */
+        sessionId: SessionId.optional(),
+      }),
       z.object({
         state: z.literal('open'),
         groupId: GroupId,
@@ -813,8 +1488,23 @@ export const queries = {
             confirmed: z.number().int(),
             /** How many wait for a place: a count. */
             waitlisted: z.number().int(),
-            /** Display names only, no ids: the adults among the confirmed. */
+            /** Display names only, no ids, in roster order: the previous release's form of `goingCards`. */
             going: z.array(z.string()),
+            /**
+             * Who is going, in roster order, each as the minimal card (read
+             * rule 4): names and the shown photo, no id, so nothing links to a
+             * profile. Absent from an API before C24.3.
+             */
+            goingCards: z
+              .array(
+                z.object({
+                  firstName: PersonName,
+                  lastName: PersonName.optional(),
+                  nickname: z.string().optional(),
+                  photo: PhotoId.optional(),
+                }),
+              )
+              .optional(),
             /**
              * The place of the player asked about, with no name. Absent when
              * they are not someone who joined through an invite of this
@@ -839,7 +1529,7 @@ export const queries = {
 
   keeperJob: query({
     description:
-      "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), and the agreed fee. Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
+      "For a goalkeeper hired through a pelada's call, by call id: the group's organizers by display name, each with the ways to reach them that their own contact settings show this goalkeeper (by the same rule as everywhere: while the booking is for a pelada scheduled or being played, the goalkeeper counts as someone who plays with the group), the agreed fee, and whether the group opens the pelada's tabs to its hired goalkeepers (`day`). Answers `none` to anyone the call did not hire. Never who else plays, ratings or the group's money.",
     input: z.object({ callId: OpenCallId }),
     output: z.discriminatedUnion('state', [
       /** The caller is not hired through this call, or there is no such call. */
@@ -857,6 +1547,8 @@ export const queries = {
          * who to look for.
          */
         organizers: z.array(z.object({ name: z.string(), contact: z.array(ContactLink) })),
+        /** The group opens the pelada's tabs to its hired goalkeepers (`KeeperView` is `day`). */
+        day: z.boolean(),
       }),
     ]),
     forPages: true,
@@ -895,37 +1587,129 @@ export const queries = {
           leftAt: Instant.optional(),
         }),
       ),
-      peladas: z.array(
-        z.object({
-          sessionId: SessionId,
-          groupId: GroupId,
-          startsAt: Instant,
-          name: Session.shape.name,
-          venueId: VenueId,
-          playersPerTeam: Session.shape.playersPerTeam,
-          matchMinutes: Session.shape.matchMinutes,
-          /** Marked there by the presence pass: a day played without a match. */
-          present: z.boolean(),
-          /** Their goals of the day as the statistics count them: the larger of its matches and its total. */
-          dayGoals: count,
-          /** The day's best-player and best-goal polls they won. */
-          crowns: count,
-          bestGoals: count,
-          matches: z.array(servedMatch),
-        }),
-      ),
-      championships: z.array(
-        z.object({
-          competitionId: CompetitionId,
-          groupId: GroupId,
-          name: z.string(),
-          /** What a game's date is read in, as the championship's own pages read it. */
-          timeZone: z.string(),
-          matches: z.array(servedMatch.extend({ stageId: StageId, round: z.number().int() })),
-        }),
-      ),
+      peladas: z.array(careerPelada),
+      championships: z.array(careerChampionship),
     }),
     forPages: true,
+  }),
+
+  /* ---- C22.3 stage B: career, seriesTable, addressFree (kept together) ---- */
+
+  career: query({
+    forPages: true,
+    /*
+     * The finished days are each group's history; who is whose Player, its core.
+     * The asker's own career reads every group they stand in, those they left
+     * included (read rule 2); another person's, only the asker's groups.
+     */
+    reads: (_input, reader) =>
+      reader.groups.flatMap((group) => [
+        subjectKey('core', group),
+        subjectKey('history', group),
+        cupsHead(group),
+      ]),
+    unopened: (input, reader) =>
+      input.playerId === undefined || input.playerId === reader.person ? 'own' : 'skip',
+    /* 3: each group's clock (C25.16). */
+    revision: 3,
+    days: true,
+    description:
+      "A person's career: the days and championship games they played in every group, their numbers over them, the groups with how many days in each (most first), and the years they played. The asker's own by default, whole: their groups, the groups they left (up to the day they left, then only the days they played) and those they played in as a guest. Another person's ('playerId'): only what happened in groups both are in now, and nothing at all of someone who shares none (the same answer as for someone who does not exist). 'from' and 'to' (local days in 'zone') and 'groupId' cut the days and the numbers; the groups and years are always the whole career's. Days are served as `careerOutside` serves them: the score, the team labels and their own lines, never anyone else's.",
+    input: z.object({
+      /** A person or a Player; absent: the asker. */
+      playerId: z.string().min(1).max(100).optional(),
+      groupId: GroupId.optional(),
+      from: LocalDate.optional(),
+      to: LocalDate.optional(),
+      /** What the days are read in: the device's zone. */
+      zone: z.string().min(3).max(60).default('America/Sao_Paulo'),
+    }),
+    output: z.object({
+      groups: z.array(
+        z.object({
+          groupId: GroupId,
+          name: z.string(),
+          icon: GroupIcon.optional(),
+          colour: GroupColour.optional(),
+          /** The group's clock (`groupTimeZone`): its days are shown on it. Absent from an API before it. */
+          timeZone: GroupTimeZone.optional(),
+          /** Days played there, in the whole career. */
+          days: z.number().int(),
+          /** Not in it now: no page of it opens. */
+          outside: z.boolean(),
+          joinedAt: Instant.optional(),
+          leftAt: Instant.optional(),
+        }),
+      ),
+      /** Newest first, in 'zone'. */
+      years: z.array(z.number().int()),
+      everPlayed: z.boolean(),
+      /** Their numbers over the days cut; absent: none played there. */
+      numbers: careerNumbers.optional(),
+      peladas: z.array(careerPelada),
+      championships: z.array(careerChampionship),
+    }),
+  }),
+
+  seriesTable: query({
+    forPages: true,
+    /* The league and its championships are the core's; their games and rulings, each championship's. */
+    reads: (input) => [subjectKey('core', input.groupId), cupsHead(input.groupId)],
+    revision: 1,
+    description:
+      "A league's seasons, newest first: per season each division's championship (top division first), its status, its champion and, once finished and settled, its final order of teams; and, when every division of the latest season is settled, the next season as the league's movement proposes it (who stays, who comes up and who goes down). Team names are the championships' own. Only to members of the league's group; a league of no group is not found.",
+    input: z.object({ seriesId: SeriesId, groupId: GroupId }),
+    output: z.object({
+      seriesId: SeriesId,
+      groupId: GroupId,
+      /** Teams that go up and down between two neighbouring divisions. */
+      movement: z.number().int(),
+      seasons: z.array(
+        z.object({
+          season: z.number().int(),
+          divisions: z.array(
+            z.object({
+              competitionId: CompetitionId,
+              division: z.number().int(),
+              status: z.enum(['running', 'finished']),
+              champion: TeamId.optional(),
+              /** Finished and settled: every team in order. */
+              ranking: z.array(TeamId).optional(),
+            }),
+          ),
+        }),
+      ),
+      /** The next season, once every division of the latest one is settled. */
+      next: z
+        .object({
+          season: z.number().int(),
+          divisions: z.array(
+            z.object({
+              division: z.number().int(),
+              teamIds: z.array(TeamId),
+              promoted: z.array(TeamId),
+              relegated: z.array(TeamId),
+              from: CompetitionId,
+            }),
+          ),
+        })
+        .optional(),
+    }),
+  }),
+
+  addressFree: query({
+    forPages: true,
+    description:
+      "Whether an address may be a championship's or a pelada's own (`/c/{address}`, `/p/{address}`): free, or why not (its shape, a reserved word, the shape of an id, or taken by another championship or pelada, now or before). 'owner' is the championship or pelada choosing it: its own addresses, now and former, are free to it. Never remembered: ask again before saving.",
+    input: z.object({
+      address: z.string().max(200),
+      /** The championship or pelada that would take it. */
+      owner: z.string().min(1).max(100),
+    }),
+    output: z.object({
+      free: z.boolean(),
+      problem: z.enum(['shape', 'reserved', 'idShaped', 'taken']).optional(),
+    }),
   }),
 } as const
 

@@ -1,5 +1,6 @@
 import {
   displayName,
+  groupTimeZone,
   inviteState,
   rotationRulesOf,
   shortNameOf,
@@ -8,6 +9,7 @@ import {
 } from '@repo/domain'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { useInvites, useMemberships, useNow, usePlayers, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
@@ -15,6 +17,7 @@ import { asWeekday } from '@/lib/weekday'
 import { GroupMark } from '../../../../-shared/group-mark'
 import { type Can } from '../../../../-shared/group-tabs'
 import { Faces } from '../../../../-shared/stats/faces'
+import { useZoneName } from '../../../../-shared/time-zones'
 import { entryRuleCount } from './entry-policy'
 import { LedgerFigures } from './ledger-tab'
 import { FirstAction, SummaryCard } from './summary-card'
@@ -44,6 +47,32 @@ export function OverviewTab({
       <SummaryCard tab="caixa">
         <LedgerFigures group={group} standing={standing} />
       </SummaryCard>
+      <Clock group={group} />
+    </div>
+  )
+}
+
+/**
+ * The time zone the group's days are kept in: read here by everyone until the
+ * release that writes it lets an organizer set it here (C25.14, shape 11).
+ */
+function Clock({ group }: { group: Group }) {
+  const intl = useIntl()
+  const nameOf = useZoneName()
+  const zone = groupTimeZone(group)
+  const label = intl.formatMessage({ id: 'about.timeZone' })
+  const help = intl.formatMessage({ id: 'about.timeZone.help' })
+
+  return (
+    <div
+      className="flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-4"
+      data-testid="about-time-zone"
+    >
+      <span className="flex items-center gap-1">
+        <span className="min-w-0 flex-1 truncate font-semibold">{label}</span>
+        <FieldHelp label={label} help={help} />
+      </span>
+      <span className="text-sm">{nameOf(zone)}</span>
     </div>
   )
 }
@@ -62,10 +91,16 @@ function Days({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
   const venues = useVenues()
   const byId = new Map(venues.map((venue) => [venue.id, venue]))
+  /* A face has none: the usual days are the group's (the owner, 2026-12-11). */
+  const slots = group.slots ?? []
 
   return (
     <SummaryCard tab="dias">
-      {group.slots.length === 0 ? (
+      {group.slots === undefined ? (
+        <span className="text-text-muted" data-testid="about-days-members">
+          <FormattedMessage id="about.days.members" />
+        </span>
+      ) : slots.length === 0 ? (
         <>
           <span className="text-text-muted">
             <FormattedMessage id="about.days.none" />
@@ -77,7 +112,7 @@ function Days({ group, editable }: { group: Group; editable: boolean }) {
           ) : null}
         </>
       ) : (
-        group.slots.map((slot) => {
+        slots.map((slot) => {
           const venue = byId.get(slot.venueId)
           return (
             <span key={slot.id} className="truncate">

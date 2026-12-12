@@ -21,6 +21,7 @@ import { Playstyles } from './playstyle'
 import { maxSessionHours } from './session'
 import { TeamSize } from './team-size'
 import { EntryRule } from './trust'
+import { defaultTimeZone, isKnownTimeZone } from './zoned-time'
 
 /**
  * The mark a group picks for itself, from a fixed set so it looks the same on
@@ -113,6 +114,16 @@ export const UsualSlots = z
 export type UsualSlots = z.infer<typeof UsualSlots>
 
 /**
+ * What a goalkeeper hired from outside the group reads of the pelada they were
+ * hired for (owner, 2026-12-10). `job`, the default: their job alone (when,
+ * where, the fee, the organizers' contact). `day`: that pelada's tabs too, its
+ * overview, matches, teams and the day's numbers; never its money, the group's
+ * other peladas or its assessments (architecture.md section 10, "Who reads what").
+ */
+export const KeeperView = z.enum(['job', 'day'])
+export type KeeperView = z.infer<typeof KeeperView>
+
+/**
  * The Group is the root: a set of people who play together. It has no format
  * of its own: that is a fact of the court it plays on, read through
  * `groupPlay` (`play.ts`). A usual day may say how many a side it plays,
@@ -140,17 +151,44 @@ export const Group = z.object({
   rotation: RotationRules.optional(),
   /**
    * When and where the group usually plays, first the main one. A group that
-   * plays twice a week, or at two venues, has two.
+   * plays twice a week, or at two venues, has two. Always stored; absent on a
+   * group's face (`groupAsRead`): usual days are its members' (the owner,
+   * 2026-12-11). Read through `mainSlot` and `usualVenueIds`.
    */
-  slots: UsualSlots,
+  slots: UsualSlots.optional(),
   monthlyFee: Centavos,
   dropInFee: Centavos,
   entryPolicy: EntryRule,
   /** What members may do and see in the caixa. */
   ledger: LedgerSettings.default(defaultLedgerSettings),
+  /** Absent: `job`. Read only through `keeperViewOf`. */
+  keeperView: KeeperView.optional(),
+  /**
+   * The IANA time zone the group's days are kept in: its caixa's days and
+   * months, its schedules, calendars and statistics, and the clock its times
+   * are shown on. Absent: `defaultTimeZone`. Read only through `groupTimeZone`.
+   */
+  timeZone: z.string().min(3).max(60).optional(),
   createdAt: Instant,
 })
 export type Group = z.infer<typeof Group>
+
+/** The zone the group's days are kept in (`Group.timeZone`). */
+export function groupTimeZone(group: Pick<Group, 'timeZone'> | undefined): string {
+  return group?.timeZone ?? defaultTimeZone
+}
+
+/** A time zone a group may be set to: one the runtime knows, so every clock can read it. */
+export const GroupTimeZone = z
+  .string()
+  .min(3)
+  .max(60)
+  .refine(isKnownTimeZone, { message: 'Not a known time zone' })
+
+/** What a goalkeeper hired from outside reads of their pelada (`KeeperView`). */
+export function keeperViewOf(group: Pick<Group, 'keeperView'>): KeeperView {
+  return group.keeperView ?? 'job'
+}
 
 /** The group's name for a tight spot: its short name, or its name when it has none. */
 export function shortNameOf(group: Pick<Group, 'name' | 'shortName'>): string {
@@ -162,14 +200,14 @@ export function slotMinutes(slot: Pick<UsualSlot, 'durationMinutes'>): SlotMinut
   return slot.durationMinutes ?? defaultSlotMinutes
 }
 
-/** The group's main usual day: the first. */
-export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot {
-  return group.slots[0]
+/** The group's main usual day: the first. None on a face, which goes without its usual days. */
+export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot | undefined {
+  return group.slots?.[0]
 }
 
-/** The venues the group usually plays at, main first, each once. */
+/** The venues the group usually plays at, main first, each once; none on a face. */
 export function usualVenueIds(group: Pick<Group, 'slots'>): VenueId[] {
-  return [...new Set(group.slots.map((slot) => slot.venueId))]
+  return [...new Set((group.slots ?? []).map((slot) => slot.venueId))]
 }
 
 /** What an organizer may mark, in the order the screens offer it. */

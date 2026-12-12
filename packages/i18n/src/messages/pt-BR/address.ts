@@ -5,13 +5,15 @@
 export const address = {
   'address.competition.label': 'Link do campeonato',
   'address.competition.help':
-    'O endereço para compartilhar a página pública do campeonato. Escolha um endereço fácil de dizer, como /c/copa-do-bairro. Com um endereço, qualquer pessoa que adivinhar o link encontra a página. Remover o endereço não torna o campeonato privado: o link com o código continua abrindo a página sempre.',
+    'Dar um endereço publica o campeonato: a página pública passa a abrir para qualquer pessoa, mesmo sem conta. Escolha um endereço fácil de dizer, como /c/copa-do-bairro. Sem endereço, o campeonato de um grupo é só do grupo; remover o endereço tira a página do ar para quem é de fora. Um campeonato aberto, sem grupo, é sempre público.',
   'address.competition.title': 'Endereço do campeonato',
   'address.session.label': 'Link da pelada',
   'address.session.help':
     'O endereço para compartilhar esta pelada. Quem é do grupo abre a pelada no app; os outros são levados a entrar. Qualquer pessoa que tiver ou adivinhar o link vê o nome da pelada, e nada mais.',
   'address.session.title': 'Endereço da pelada',
   'address.choose': 'Personalizar',
+  'address.publish': 'Publicar',
+  'address.unpublished': 'Não publicado: só o grupo vê',
   'address.change': 'Alterar',
   'address.copy': 'Copiar link',
   'address.copied': 'Link copiado',
@@ -21,8 +23,10 @@ export const address = {
   'address.field.placeholder': 'seu-endereco',
   'address.save': 'Salvar endereço',
   'address.remove': 'Remover endereço',
-  'address.oldKept':
+  'address.oldKept.session':
     'Ao salvar ou remover, {old} continua levando para cá: links já compartilhados seguem abrindo, e ninguém mais pode usar esse endereço. Você pode voltar a ele quando quiser. {id} continua funcionando sempre.',
+  'address.oldKept.competition':
+    'Ao trocar, {old} continua levando para cá: links já compartilhados seguem abrindo, e ninguém mais pode usar esse endereço. Você pode voltar a ele quando quiser. Ao remover, a página de um campeonato de grupo sai do ar para quem é de fora, por qualquer link.',
   'address.problem.shape':
     'Use de 3 a 40 letras minúsculas, números e hífens, sem hífen no começo, no fim ou repetido.',
   'address.problem.reserved': 'Este endereço é reservado pelo app. Escolha outro.',

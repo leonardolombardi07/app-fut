@@ -1,8 +1,13 @@
 import {
+  groupTimeZone,
+  Moved,
+  heardBy,
+  readerChannels,
   goalTargetOf,
   rotationRulesOf,
   readdressed,
   slugProblem,
+  slugsInUseOf,
   type SlugsInUse,
   AttachmentId,
   Player,
@@ -46,6 +51,10 @@ import {
   maxPhotoBytes,
   mayHavePhoto,
   CommandEnvelope,
+  CommandBatch,
+  SubjectsRequest,
+  type BatchOutcome,
+  type SubjectsAnswer,
   maxAttachmentBytes,
   CompetitionId as CompetitionIdSchema,
   Instant,
@@ -186,7 +195,10 @@ import {
   type PlayerCall,
   type TeamApplication,
   type Action,
-  type ApiError,
+  actionsChecked,
+  commandPermissions,
+  type CommandPermission,
+  ApiError,
   type ApiErrorCode,
   type LedgerAccess,
   type Party,
@@ -259,12 +271,17 @@ import {
   extraTimeOf,
   shootoutState,
   type ShootoutStyle,
+  historyFilterOf,
+  isHistoryResource,
+  pollTakesVotes,
 } from '@repo/domain'
+import { closeDuePolls, hasDuePolls } from './poll-close'
 import { z } from 'zod'
 import { type Db } from './db'
 import { hiddenOf, isHidden, namesHidden } from './deletions'
 import { venueUsed } from './venue-use'
 import { answerQuery, type QueryResponse } from './queries'
+import { answerQueryBySubject, isTaggedQuery, type TaggedQueryResponse } from './query-subjects'
 import {
   actorFrom,
   departuresOf,
@@ -275,6 +292,7 @@ import {
   namedOutside,
   playerIn,
   playersOf,
+  readerOf,
   standingIn,
   type Actor,
 } from './standing'
@@ -296,6 +314,17 @@ import {
 } from './person-player'
 import { shownPosition, withStoredOverall, writtenAttributes } from './stored-overall'
 import { meetOnADay, personFrom, recordOfLinked, repointGroup } from './fold'
+import {
+  answerHistoryPage,
+  answerSubjects,
+  lookupIn,
+  mockSubjectReader,
+  mockSubjectSource,
+  recordingDb,
+  wroteFor,
+  type SubjectLog,
+  type WroteUncut,
+} from './subjects'
 
 /*
  * The mock server's behaviour: reads and commands over the store. Its input
@@ -340,6 +369,8 @@ type Context = {
   simulatedChecks: boolean
   /** The areas open here (`OpenAreas`); a command of a closed one is refused with `unavailable`. */
   open: OpenAreas
+  /** The command being run, whose entry in `commandPermissions` bounds what `allow` may check. */
+  command?: CommandName
 }
 
 /**
@@ -429,11 +460,37 @@ function standingOf(ctx: Context, groupId: GroupId, actor: Actor | undefined): S
 
 /** Refuse unless the actor may perform `action` in the group. Answers with their Player there. */
 function allow(ctx: Context, groupId: GroupId, action: Action): PlayerId {
+  /* The map in `@repo/domain` says what each command checks; a handler that strays from it is a bug, not a refusal. */
+  if (
+    ctx.command !== undefined &&
+    !actionsChecked(commandPermissions[ctx.command]).includes(action)
+  ) {
+    throw new Error(
+      `${ctx.command} checks ${action}, which its entry in commandPermissions does not name`,
+    )
+  }
   const actor = signedIn(ctx)
   if (!can(standingOf(ctx, groupId, actor), action)) {
     refuse('forbidden', `Not allowed: ${action}`)
   }
   return actingIn(ctx, groupId)
+}
+
+/**
+ * Refuse unless the actor holds the command's `source` action in the group of
+ * a Player it copies from (`addPlayers` `from`). A group they do not run is
+ * answered as no such Player, so nothing is learnt by asking.
+ */
+function allowSource(ctx: Context, groupId: GroupId): void {
+  let action: Action = 'roster.edit'
+  if (ctx.command !== undefined) {
+    const permission: CommandPermission = commandPermissions[ctx.command]
+    if (permission.kind !== 'group' || permission.source === undefined) {
+      throw new Error(`${ctx.command} copies from another group, which its entry does not name`)
+    }
+    action = permission.source
+  }
+  if (!can(standingOf(ctx, groupId, signedIn(ctx)), action)) refuse('notFound', 'Player not found')
 }
 
 /** The group whose admins may operate a match: the session's, or the competition's. */
@@ -448,6 +505,18 @@ function allowMatch(ctx: Context, match: Match): PlayerId {
 }
 
 /** Who was at a session: present, or on the pitch in one of its finished matches. */
+/**
+ * Whether the signed-in actor may vote in a day's polls: a member of its
+ * group, or someone whose day it is from outside (`hiredDays`: hired to play
+ * it, a keeper only where the group opens the day), as who may read them
+ * (the owner, 2026-12-11).
+ */
+function votesOnDay(ctx: Context, session: Session): boolean {
+  const actor = signedIn(ctx)
+  if (standingOf(ctx, session.groupId, actor) !== 'outsider') return true
+  return readerOf(ctx.db, actor).days.has(session.id)
+}
+
 function whoWasThere(ctx: Context, sessionId: SessionId): Set<PlayerId> {
   const there = new Set<PlayerId>(
     ctx.db
@@ -576,9 +645,6 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
   })
 }
 
-/** Groups keep their books in Brazil's time until a group has a time zone of its own. */
-const ledgerTimeZone = 'America/Sao_Paulo'
-
 /**
  * Who came and had a place: the waiting list pays nothing, as the screens that
  * ask for the money count only the confirmed.
@@ -639,7 +705,13 @@ function recordCourt(
     category: 'court',
     amount: session.courtCost,
     paidBy: 'pot',
-    date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
+    /* The court is paid on the day the pelada was, on the group's own clock. */
+    date: LocalDate.parse(
+      calendarDay(
+        Date.parse(session.startsAt),
+        groupTimeZone(ctx.db.get('groups', session.groupId)),
+      ),
+    ),
     /* Equal parts as long as nobody's part went to the pot. */
     method: split.pot > 0 ? 'amounts' : 'equal',
     shares: split.shares,
@@ -1678,10 +1750,7 @@ function copiedFrom(
     membershipsOf(ctx.db).find((row) => row.playerId === source.id)?.groupId ??
     refuse('notFound', 'Player not found')
   if (sourceGroup === groupId) refuse('invalid', 'Started from another group')
-  /* The same answer for a group the actor does not run: nothing is learnt by asking. */
-  if (!can(standingOf(ctx, sourceGroup, signedIn(ctx)), 'roster.edit')) {
-    refuse('notFound', 'Player not found')
-  }
+  allowSource(ctx, sourceGroup)
   const take = new Set(from.take)
   const record = Object.fromEntries(
     PersonTrait.options.flatMap((trait) =>
@@ -2490,6 +2559,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('groups', { ...group, entryPolicy: input.policy })
   },
 
+  setKeeperView(ctx, input) {
+    allow(ctx, input.groupId, 'policy.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    ctx.db.put('groups', { ...group, keeperView: input.keeperView })
+  },
+
   setAttributes(ctx, input) {
     const membership = found(membershipById(ctx.db, input.membershipId), 'Member')
     const actor = allow(ctx, membership.groupId, 'ratings.edit')
@@ -2610,11 +2685,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setGroupSlot(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    /* A stored group always has its usual days; only a face goes without. */
+    const usual = group.slots ?? []
     checkPlace(ctx, input.slot.venueId, input.slot.courtId)
-    const known = group.slots.some((slot) => slot.id === input.slot.id)
+    const known = usual.some((slot) => slot.id === input.slot.id)
     const next = known
-      ? group.slots.map((slot) => (slot.id === input.slot.id ? input.slot : slot))
-      : [...group.slots, input.slot]
+      ? usual.map((slot) => (slot.id === input.slot.id ? input.slot : slot))
+      : [...usual, input.slot]
     const slots = UsualSlots.safeParse(next)
     if (!slots.success) refuse('invalid', 'Too many usual days')
     ctx.db.put('groups', { ...group, slots: slots.data })
@@ -2623,11 +2700,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   removeGroupSlot(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const usual = group.slots ?? []
     found(
-      group.slots.find((slot) => slot.id === input.slotId),
+      usual.find((slot) => slot.id === input.slotId),
       'Slot',
     )
-    const slots = UsualSlots.safeParse(group.slots.filter((slot) => slot.id !== input.slotId))
+    const slots = UsualSlots.safeParse(usual.filter((slot) => slot.id !== input.slotId))
     if (!slots.success) refuse('conflict', 'A group keeps at least one usual day')
     ctx.db.put('groups', { ...group, slots: slots.data })
   },
@@ -2635,13 +2713,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setMainSlot(ctx, input) {
     allow(ctx, input.groupId, 'group.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const usual = group.slots ?? []
     const main = found(
-      group.slots.find((slot) => slot.id === input.slotId),
+      usual.find((slot) => slot.id === input.slotId),
       'Slot',
     )
     ctx.db.put('groups', {
       ...group,
-      slots: [main, ...group.slots.filter((slot) => slot.id !== input.slotId)],
+      slots: [main, ...usual.filter((slot) => slot.id !== input.slotId)],
     })
   },
 
@@ -2739,7 +2818,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ) ||
       ctx.db
         .rows('groups')
-        .some((group) => group.slots.some((slot) => slot.courtId === input.courtId))
+        .some((group) => (group.slots ?? []).some((slot) => slot.courtId === input.courtId))
     if (used) refuse('conflict', 'This court is in use')
     const held = ctx.db
       .rows('bookings')
@@ -3386,6 +3465,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ballots: [],
       })
     }
+    /* Finished past its deadline (48 hours after the day ends): its polls close in this same write. */
+    closeDuePolls(ctx.db, ctx.now, { sessionId: session.id })
   },
 
   changeTeams(ctx, input) {
@@ -4473,12 +4554,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   castVote(ctx, input) {
     const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
     if (poll.kind !== 'bestGoal') refuse('invalid', 'This poll takes a ranking')
-    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
+    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
     const voter = actingIn(ctx, session.groupId)
-    if (standingOf(ctx, session.groupId, signedIn(ctx)) === 'outsider') {
-      refuse('forbidden', 'Only the group votes')
-    }
+    if (!votesOnDay(ctx, session))
+      refuse('forbidden', 'Only the group and who was hired for the day vote')
     const others = poll.votes.filter((vote) => vote.voterId !== voter)
     ctx.db.put('polls', {
       ...poll,
@@ -4492,6 +4572,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   submitBallot(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const voter = actingIn(ctx, session.groupId)
+    if (!votesOnDay(ctx, session))
+      refuse('forbidden', 'Only the group and who was hired for the day vote')
     if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
     const existing = ctx.db
       .rows('polls')
@@ -4510,7 +4592,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
             status: 'open' as const,
             ballots: [],
           }
-    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
+    /* Past its deadline it is closed, whether or not the close is written yet. */
+    if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
 
     const there = whoWasThere(ctx, session.id)
 
@@ -4533,6 +4616,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           ? others
           : [...others, { voterId: voter, voice, ranking: input.ranking, at: ctx.now }],
     })
+  },
+
+  closePoll(ctx, input) {
+    const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
+    const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
+    if (poll.status === 'closed') return
+    ctx.db.put('polls', { ...poll, status: 'closed' })
   },
 
   reviewPlayer(ctx, input) {
@@ -4966,7 +5058,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...defaultSettings,
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
-      timeZone: input.timeZone ?? defaultSettings.timeZone,
+      /* A group's championship keeps the group's clock unless it says otherwise. */
+      timeZone:
+        input.timeZone ??
+        (input.groupId === undefined
+          ? defaultSettings.timeZone
+          : groupTimeZone(ctx.db.get('groups', input.groupId))),
       discipline: input.discipline ?? defaultSettings.discipline,
       players: [...new Set(input.players ?? [])],
     })
@@ -5948,15 +6045,7 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
  * (`address.ts`). Deleted ones count too: their addresses and ids may come back with them.
  */
 function slugsInUse(ctx: Context, owner: string): SlugsInUse {
-  const slugs = new Set<string>()
-  const ids = new Set<string>()
-  for (const row of [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')]) {
-    if (row.id === owner) continue
-    ids.add(row.id.toLowerCase())
-    if (row.slug !== undefined) slugs.add(row.slug.toLowerCase())
-    for (const former of row.formerSlugs ?? []) slugs.add(former.toLowerCase())
-  }
-  return { slugs, ids }
+  return slugsInUseOf([...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')], owner)
 }
 
 /** `slug` as `owner`'s address, or a refusal naming what is wrong with it. */
@@ -6427,6 +6516,14 @@ export type ApiResponse =
   | { status: 204 }
   | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
 
+/** An answer of the subject reads: its body, or a refusal. */
+export type BodyResponse<Body> =
+  { status: 200; body: Body } | { status: 400 | 401 | 403 | 404 | 409 | 429; body: ApiError }
+
+function refused<Body>(code: ApiErrorCode, message: string): BodyResponse<Body> {
+  return { status: statusOf[code], body: { error: { code, message } } }
+}
+
 const statusOf: Record<ApiErrorCode, 400 | 401 | 403 | 404 | 409 | 429> = {
   invalid: 400,
   unauthenticated: 401,
@@ -6497,7 +6594,7 @@ function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
     matches: new Map(),
   }
   const handler = handlers[name] as (ctx: Context, input: unknown) => void
-  handler(ctx, data)
+  handler({ ...ctx, command: name }, data)
   const settled = [...new Set([...competitions, ...competitionsTouched(ctx, data)])]
     .map((id) => settleCompetition(ctx, id))
     .some(Boolean)
@@ -6511,10 +6608,28 @@ function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
 export type MockBackend = {
   /** `GET /api/v1/{resource}` */
   list: (resource: string) => ApiResponse
+  /**
+   * Close the polls past their deadline (`closeDuePolls`) in the groups the
+   * reader belongs to, as the server does before answering: the mock's HTTP
+   * layer calls it on each request. Nobody signed in, or a reader in no group,
+   * closes nothing. Returns how many it closed.
+   */
+  closeDuePolls: (actorId: string | null) => number
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
   /** `POST /api/v1/queries/{name}`: a named query, scoped to its caller (`queries.ts`). */
   query: (name: string, input: unknown, actorId: string | null) => QueryResponse
+  /**
+   * The same, for a device that may hold the answer: a query that names its
+   * subjects carries an `ETag`, and `ifNoneMatch` naming it answers `304`
+   * (`query-subjects.ts`). The mock computes the answer from its whole store.
+   */
+  taggedQuery: (
+    name: string,
+    input: unknown,
+    actorId: string | null,
+    ifNoneMatch: string | null,
+  ) => Promise<TaggedQueryResponse>
   /** `PUT /api/v1/files/{id}` */
   upload: (
     file: {
@@ -6565,6 +6680,41 @@ export type MockBackend = {
    * same checks again: what was allowed when it was signed may not be now.
    */
   recordUpload: (declared: UploadDeclaration, actorId: string | null) => ApiResponse
+  /**
+   * `POST /api/v1/subjects` (docs/design/data-loading.md section 4): each
+   * subject whole or since a version. Answers 404 where the backend keeps no
+   * subject log (the API reads its own from Postgres).
+   */
+  subjects: (body: unknown, actorId: string | null) => Promise<BodyResponse<SubjectsAnswer>>
+  /**
+   * The subjects of `GET /api/v1/changes` (section 7, the poll): what moved
+   * after `since` that this reader hears, cut by their channels as the API
+   * cuts it. `everything` when the log was started again after `since`.
+   */
+  movedSince: (
+    since: number,
+    actorId: string | null,
+  ) => { seq: number; epoch: string; moved?: Moved[]; everything?: true } | undefined
+  /**
+   * `POST /api/v1/commands`: the waiting commands in order, each applied or
+   * refused on its own, with what each wrote into which subject.
+   */
+  executeBatch: (
+    body: unknown,
+    actorId: string | null,
+  ) => Promise<BodyResponse<{ outcomes: BatchOutcome[] }>>
+  /** `GET /api/v1/{resource}?subject=history:<group>`: a page of a group's history, newest first. */
+  historyPage: (
+    resource: string,
+    query: {
+      subject: string
+      before: string | null
+      limit: number
+      /** The request's other parameters, where its filters are (`historyFilterOf`). */
+      params: { getAll: (name: string) => string[] }
+    },
+    actorId: string | null,
+  ) => Promise<BodyResponse<{ rows: unknown[]; next: string | null }>>
 }
 
 /** What an upload's checks found: why not, a repeat of the same upload, or the row to write. */
@@ -6612,8 +6762,12 @@ export function createMockBackend(options: {
   simulatedChecks?: boolean
   /** The areas open here. Each is closed unless asked for: the prototype opens what it shows. */
   open?: Partial<OpenAreas>
+  /** Keep subjects and versions in this log, and answer `subjects` and command batches from it. */
+  subjectLog?: SubjectLog
 }): MockBackend {
-  const { db } = options
+  const recorder =
+    options.subjectLog === undefined ? undefined : recordingDb(options.db, options.subjectLog)
+  const db = recorder?.db ?? options.db
   const files = options.files ?? memoryFileStore()
   const simulatedChecks = options.simulatedChecks === true
   const open: OpenAreas = { bookings: options.open?.bookings === true }
@@ -6798,7 +6952,7 @@ export function createMockBackend(options: {
     return 'row' in admitted ? { row: { kind: 'media', row: admitted.row } } : admitted
   }
 
-  return {
+  const backend: MockBackend = {
     async upload(file, actorId) {
       db.sync()
       const admitted = admitAttachment(file, file.bytes.byteLength, actorId)
@@ -6887,6 +7041,36 @@ export function createMockBackend(options: {
       return answerQuery(db, options.now(), name, input, actorId)
     },
 
+    async taggedQuery(name, input, actorId, ifNoneMatch) {
+      db.sync()
+      const log = options.subjectLog
+      const actor = actorFrom(db, actorId)
+      if (log === undefined || actor === undefined || !isTaggedQuery(name, input)) {
+        return answerQuery(db, options.now(), name, input, actorId)
+      }
+      const now = options.now()
+      return await answerQueryBySubject(
+        mockSubjectSource(db, log),
+        mockSubjectReader(db, actor, Instant.parse(now.toISOString())),
+        name,
+        input,
+        ifNoneMatch,
+        now,
+        db,
+      )
+    },
+
+    closeDuePolls(actorId) {
+      if (actorId === null) return 0
+      db.sync()
+      const scope = { groups: readerOf(db, actorId).groups }
+      if (!hasDuePolls(db, at(), scope)) return 0
+      const closed = closeDuePolls(db, at(), scope)
+      db.commit()
+      options.signals?.publish(['polls'])
+      return closed
+    },
+
     execute(name, body, actorId) {
       if (!isCommand(name)) return refusal('notFound', `Unknown command: ${name}`)
       const envelope = CommandEnvelope.safeParse(body)
@@ -6932,5 +7116,113 @@ export function createMockBackend(options: {
       options.signals?.publish([...new Set([...commands[name].touches, ...alsoChanged])])
       return { status: 204 }
     },
+
+    async subjects(body, actorId) {
+      const log = options.subjectLog
+      if (log === undefined) return refused('notFound', 'This backend keeps no subjects')
+      const request = SubjectsRequest.safeParse(body)
+      if (!request.success) {
+        return refused('invalid', request.error.issues.map((issue) => issue.message).join('; '))
+      }
+      db.sync()
+      const actor = actorFrom(db, actorId)
+      if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
+      const answer = await answerSubjects(
+        mockSubjectSource(db, log),
+        mockSubjectReader(db, actor, Instant.parse(options.now().toISOString())),
+        request.data,
+      )
+      return { status: 200, body: answer }
+    },
+
+    movedSince(since, actorId) {
+      const log = options.subjectLog
+      if (log === undefined) return undefined
+      db.sync()
+      const head = log.seq()
+      if (since > head) return { seq: head, epoch: log.epoch, everything: true }
+      const actor = actorFrom(db, actorId)
+      if (actor === undefined) return { seq: head, epoch: log.epoch, moved: [] }
+      const moved = log.movedBetween(since, head).flatMap((one) => {
+        const valid = Moved.safeParse(one)
+        return valid.success ? [valid.data] : []
+      })
+      return {
+        seq: head,
+        epoch: log.epoch,
+        moved: heardBy(moved, readerChannels(readerOf(db, actor)), lookupIn(db)),
+      }
+    },
+
+    async historyPage(resource, query, actorId) {
+      const log = options.subjectLog
+      if (log === undefined) return refused('notFound', 'This backend keeps no subjects')
+      db.sync()
+      const actor = actorFrom(db, actorId)
+      if (actor === undefined) return refused('unauthenticated', 'This needs a signed-in player')
+      const filter = isHistoryResource(resource) ? historyFilterOf(resource, query.params) : {}
+      if (filter === undefined) return refused('invalid', 'Not a filter this history takes')
+      const page = await answerHistoryPage(
+        mockSubjectSource(db, log),
+        mockSubjectReader(db, actor, Instant.parse(options.now().toISOString())),
+        resource,
+        query.subject,
+        query.before,
+        query.limit,
+        filter,
+      )
+      if (page.status === 200) return page
+      return page.status === 400
+        ? refused('invalid', 'Not a page of a history subject')
+        : refused('notFound', 'No such subject')
+    },
+
+    async executeBatch(body, actorId) {
+      const log = options.subjectLog
+      if (recorder === undefined || log === undefined) {
+        return refused('notFound', 'This backend keeps no subjects')
+      }
+      const batch = CommandBatch.safeParse(body)
+      if (!batch.success) {
+        return refused('invalid', batch.error.issues.map((issue) => issue.message).join('; '))
+      }
+      /* In order, each refused on its own as one command would be (section 6). */
+      const outcomes: BatchOutcome[] = []
+      const written = new Map<number, WroteUncut[]>()
+      for (const command of batch.data.commands) {
+        recorder.wrote()
+        const answered = backend.execute(
+          command.name,
+          { commandId: command.commandId, input: command.input },
+          actorId,
+        )
+        if (answered.status === 204) {
+          written.set(outcomes.length, recorder.wrote())
+          outcomes.push({ outcome: 'applied', commandId: command.commandId, wrote: [] })
+        } else {
+          const error = 'body' in answered ? ApiError.safeParse(answered.body) : undefined
+          outcomes.push({
+            outcome: 'refused',
+            commandId: command.commandId,
+            status: answered.status,
+            error: error?.success ? error.data.error : { code: 'invalid', message: 'Refused' },
+          })
+        }
+      }
+      /* Cut for the sender at one moment, after the batch, as the API does. */
+      const actor = actorFrom(db, actorId)
+      if (actor !== undefined && written.size > 0) {
+        const source = mockSubjectSource(db, log)
+        const reader = mockSubjectReader(db, actor, Instant.parse(options.now().toISOString()))
+        for (const [index, outcome] of outcomes.entries()) {
+          const rows = written.get(index)
+          if (outcome.outcome === 'applied' && rows !== undefined) {
+            outcome.wrote = await wroteFor(source, reader, rows)
+          }
+        }
+      }
+      return { status: 200, body: { outcomes } }
+    },
   }
+  return backend
 }

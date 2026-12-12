@@ -1,10 +1,34 @@
-import { PhotoWidth, actorHeader, dryRunParam, fileNameHeader, photoPixels } from '@repo/domain'
+import {
+  PhotoWidth,
+  actorHeader,
+  dryRunParam,
+  fileNameHeader,
+  photoPixels,
+  type SignalsConnection,
+} from '@repo/domain'
+import { readsHeader, readsValue } from '@repo/domain/wire'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
-import { type ApiResponse, type MockBackend, type StoredFile } from './backend'
+import { type ApiResponse, type BodyResponse, type MockBackend, type StoredFile } from './backend'
 
 function toResponse(response: ApiResponse): Response {
   if (response.status === 204) return new HttpResponse(null, { status: 204 })
   return HttpResponse.json(response.body, { status: response.status })
+}
+
+/** A subject read's answer: its body as JSON, whatever its shape. */
+function answerOf(response: BodyResponse<unknown>): Response {
+  return new HttpResponse(JSON.stringify(response.body), {
+    status: response.status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+async function bodyOf(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -27,6 +51,38 @@ export function createHttpHandlers(
   /* A derived square never changes either: made once per photo and width. */
   const derived = new Map<string, Promise<StoredFile>>()
   return [
+    /*
+     * Before any answer, as the API does: the polls past their deadline close
+     * (`closeDuePolls`), so a read counts them closed. Answering nothing, it
+     * passes the request on to the handler of its path.
+     */
+    http.all('*/api/v1/*', ({ request }) => {
+      backend.closeDuePolls(request.headers.get(actorHeader))
+    }),
+    http.post('*/api/v1/subjects', async ({ request }) =>
+      answerOf(await backend.subjects(await bodyOf(request), request.headers.get(actorHeader))),
+    ),
+    /*
+     * No vendor in the prototype: its tabs hear each other through a
+     * `BroadcastChannel` (the web app's `signals.ts`), so it answers as the
+     * API does where none is configured.
+     */
+    http.get('*/api/v1/signals', ({ request }) => {
+      if (request.headers.get(actorHeader) === null) {
+        return HttpResponse.json(
+          { error: { code: 'unauthenticated', message: 'This needs a signed-in player' } },
+          { status: 401 },
+        )
+      }
+      return HttpResponse.json({ vendor: 'none' } satisfies SignalsConnection)
+    }),
+    http.post('*/api/v1/commands', async ({ request }) => {
+      const wait = options.latency?.() ?? 0
+      if (wait > 0) await delay(wait)
+      return answerOf(
+        await backend.executeBatch(await bodyOf(request), request.headers.get(actorHeader)),
+      )
+    }),
     http.post('*/api/v1/commands/:name', async ({ params, request }) => {
       const wait = options.latency?.() ?? 0
       if (wait > 0) await delay(wait)
@@ -56,8 +112,23 @@ export function createHttpHandlers(
       }
       const input =
         typeof body === 'object' && body !== null && 'input' in body ? body.input : undefined
-      const answered = backend.query(String(params.name), input, request.headers.get(actorHeader))
-      return HttpResponse.json(answered.body, { status: answered.status })
+      const answered = await backend.taggedQuery(
+        String(params.name),
+        input,
+        request.headers.get(actorHeader),
+        request.headers.get('if-none-match'),
+      )
+      const headers: Record<string, string> =
+        answered.etag === undefined
+          ? {}
+          : {
+              etag: answered.etag,
+              ...(answered.reads === undefined
+                ? {}
+                : { [readsHeader]: readsValue(answered.reads) }),
+            }
+      if (answered.status === 304) return new HttpResponse(null, { status: 304, headers })
+      return HttpResponse.json(answered.body, { status: answered.status, headers })
     }),
     http.put('*/api/v1/files/:id', async ({ params, request }) => {
       const name = request.headers.get(fileNameHeader)
@@ -194,8 +265,22 @@ export function createHttpHandlers(
         body: { error: { code: 'notFound', message: 'The prototype takes no direct uploads' } },
       }),
     ),
-    http.get('*/api/v1/:resource', ({ params }) => {
-      return toResponse(backend.list(String(params.resource)))
+    http.get('*/api/v1/:resource', async ({ params, request }) => {
+      const query = new URL(request.url).searchParams
+      const subject = query.get('subject')
+      if (subject === null) return toResponse(backend.list(String(params.resource)))
+      return answerOf(
+        await backend.historyPage(
+          String(params.resource),
+          {
+            subject,
+            before: query.get('before'),
+            limit: Number(query.get('limit') ?? '50'),
+            params: query,
+          },
+          request.headers.get(actorHeader),
+        ),
+      )
     }),
   ]
 }

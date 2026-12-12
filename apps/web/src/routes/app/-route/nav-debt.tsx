@@ -1,16 +1,7 @@
-import {
-  balances,
-  defaultLedgerSettings,
-  ledgerAccess,
-  mayDecideClaim,
-  type Centavos,
-  type GroupId,
-  type PlayerId,
-} from '@repo/domain'
-import { useMemo } from 'react'
+import { Centavos, type GroupId } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { useGroup, useLedger, usePaymentClaims, useStanding } from '@/lib/data'
+import { useMyGroups } from '../-shared/my-groups'
 import { useFormat } from '@/lib/format'
 
 /*
@@ -19,22 +10,15 @@ import { useFormat } from '@/lib/format'
  * same projection on its own).
  */
 
-/** Zero when settled or owed money back. */
-function useOwed(groupId: GroupId, playerId: PlayerId): Centavos | 0 {
-  const ledger = useLedger(groupId)
-  return useMemo(() => {
-    const amount = balances(ledger).get(playerId) ?? 0
-    return amount > 0 ? amount : 0
-  }, [ledger, playerId])
+/** Zero when settled or owed money back: the balance the shell's own answer carries. */
+function useOwed(groupId: GroupId): Centavos | 0 {
+  const amount = useMyGroups().find((mine) => mine.group.id === groupId)?.myBalance ?? 0
+  return amount > 0 ? Centavos.parse(amount) : 0
 }
 
-/** How many payments players said they made and wait for this viewer to confirm. */
-function useToConfirm(groupId: GroupId, playerId: PlayerId): number {
-  const group = useGroup(groupId)
-  const { standing } = useStanding(groupId, playerId)
-  const claims = usePaymentClaims(groupId)
-  const decides = mayDecideClaim(ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings))
-  return decides ? claims.filter((claim) => claim.state === 'pending').length : 0
+/** How many payments players said they made and wait for this viewer to confirm: the shell's own answer. */
+function useToConfirm(groupId: GroupId): number {
+  return useMyGroups().find((mine) => mine.group.id === groupId)?.toConfirm ?? 0
 }
 
 /** Rounded up: never less than is owed. */
@@ -56,20 +40,18 @@ function useShortMoney() {
  */
 export function NavDebt({
   groupId,
-  viewerId,
   place,
   railOpen,
 }: {
   groupId: GroupId
-  viewerId: PlayerId
   /** `corner` sits on the icon; `end` closes the row of an open rail. */
   place: 'corner' | 'end'
   railOpen: boolean
 }) {
   const format = useFormat()
   const short = useShortMoney()
-  const owed = useOwed(groupId, viewerId)
-  const toConfirm = useToConfirm(groupId, viewerId)
+  const owed = useOwed(groupId)
+  const toConfirm = useToConfirm(groupId)
   if (owed === 0) {
     return toConfirm === 0 ? null : (
       <NavToConfirm count={toConfirm} place={place} railOpen={railOpen} />

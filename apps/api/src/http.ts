@@ -1,23 +1,46 @@
 import {
   ApiError,
+  type ChangeFeed,
+  CommandBatch,
   Instant,
+  Moved,
+  SubjectsRequest,
   confirmationHeader,
   dryRunParam,
   fileNameHeader,
+  historyFilterOf,
+  isHistoryResource,
+  heardBy,
   isPublicResource,
   publicRows,
+  readerChannels,
   type ApiErrorCode,
+  type BatchOutcome,
   type ResourceName,
   type Row,
+  type SignalChannel,
 } from '@repo/domain'
-import { type ApiResponse, type QueryResponse, type StoredFile } from '@repo/mocks'
+import {
+  isTaggedQuery,
+  lookupIn,
+  type ApiResponse,
+  type QueryResponse,
+  type StoredFile,
+  type WroteUncut,
+} from '@repo/mocks'
 import { z } from 'zod'
-import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@repo/domain/wire'
+import {
+  changeSeqHeader,
+  clientHeader,
+  publicCompetitionHeader,
+  readsHeader,
+  readsValue,
+} from '@repo/domain/wire'
 import { note } from './context'
 import { Behind, ensureNotBehind } from './migrations'
 import { knownOver, limitedAnswer, limitedResponse, overLimit, type LimitKind } from './limit'
 import { observe } from './observe'
-import { callerOf } from './channel'
+import { callerOf, feedCallerOf } from './channel'
 import { FileStoreFailed, s3Place } from './s3'
 import { NotConfigured, database } from './sql'
 import {
@@ -113,8 +136,9 @@ async function limited(
   request: Request,
   actor: string | null,
   kind: LimitKind,
+  weight = 1,
 ): Promise<Response | undefined> {
-  const seconds = await overLimit(request, actor, kind)
+  const seconds = await overLimit(request, actor, kind, weight)
   return seconds === null ? undefined : await limitedAnswer(request, seconds)
 }
 
@@ -145,7 +169,9 @@ async function answer(request: Request): Promise<Response> {
     .replace(/^\/api\/v1\//, '')
     .split('/')
     .map(decodeURIComponent)
-  const { actor, channel } = await callerOf(request)
+  /* The poll asks every second and a half: its session lookup is remembered a while. */
+  const polling = first === 'changes' && second === undefined && request.method === 'GET'
+  const { actor, channel } = polling ? await feedCallerOf(request) : await callerOf(request)
   const origin = request.headers.get(clientHeader)
   /* Only someone without a session is a visitor: a signed-in player reads as themself. */
   const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
@@ -156,6 +182,11 @@ async function answer(request: Request): Promise<Response> {
     channel: channel.kind,
     ...(channel.kind === 'agent' ? { client: channel.client } : {}),
   })
+  /* Before any read or write of the store: the polls past their deadline close (`polls.ts`). */
+  if (first !== 'telemetry') {
+    const { closeDuePollsSoon } = await import('./polls')
+    await closeDuePollsSoon(actor)
+  }
 
   if (first === 'telemetry' && second === undefined && method === 'POST') {
     /* Open to visitors: a public page's errors matter as much. */
@@ -166,6 +197,22 @@ async function answer(request: Request): Promise<Response> {
   if (first === 'changes' && second === undefined && method === 'GET') {
     if (actor === null && visiting === null) return signedOut()
     return await countedRead(request, actor, 'feed', () => feed(url, actor, visiting, origin))
+  }
+
+  if (first === 'subjects' && second === undefined && method === 'POST') {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'subjects', () => subjects(request, actor))
+  }
+
+  if (first === 'signals' && second === undefined && method === 'GET') {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'queries', () => signals(actor))
+  }
+
+  if (first === 'commands' && second === undefined && method === 'POST') {
+    note({ command: 'batch', durable: true })
+    if (actor === null) return signedOut()
+    return await batch(request, actor, origin, channel)
   }
 
   if (first === 'commands' && second !== undefined && method === 'POST') {
@@ -198,16 +245,172 @@ async function feed(
   }
   /* A member hears of writes to their groups, to themself and to shared rows; a visitor, of every one, filtered by name below. */
   let groups: string[] | null = null
+  let channels: SignalChannel[] = []
   if (actor !== null) {
     const { feedScopes, readerOf } = await import('./scope')
-    groups = (await read((_backend, db) => feedScopes(readerOf(db, actor)))).result
+    const found = (
+      await read((_backend, db) => {
+        const reader = readerOf(db, actor)
+        return { scopes: feedScopes(reader), channels: readerChannels(reader) }
+      })
+    ).result
+    groups = found.scopes
+    channels = found.channels
   }
   const changes = await changesSince(since, origin, groups)
-  return json(200, {
+  const feed: ChangeFeed = {
     seq: changes.seq,
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+    ...(await movedFor(since, changes.seq, actor, channels)),
+  }
+  return json(200, feed)
+}
+
+/**
+ * The subjects that moved after `since`, up to the head the answer names,
+ * that this reader hears (section 7): what signals on their channels would
+ * have carried. None on a first ask (it only places the cursor) or for a
+ * visitor (the public channel comes later). `everything` when the
+ * store was replaced or too much moved: the device asks "since" for all it holds.
+ */
+async function movedFor(
+  since: number | undefined,
+  head: number,
+  actor: string | null,
+  channels: readonly SignalChannel[],
+): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
+  if (since === undefined || actor === null) return { moved: [] }
+  if (since > head) return { everything: true }
+  const { movedBetween } = await import('./subjects')
+  const moved = await movedBetween(since, head)
+  if (moved === undefined) return { everything: true }
+  const parsed = moved.flatMap((one) => {
+    const valid = Moved.safeParse(one)
+    return valid.success ? [valid.data] : []
   })
+  if (parsed.length === 0) return { moved: [] }
+  const heard = (await read((_backend, db) => heardBy(parsed, channels, lookupIn(db)))).result
+  return { moved: heard }
+}
+
+async function bodyOf(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    return undefined
+  }
+}
+
+function issues(error: z.ZodError): string {
+  return error.issues.map((issue) => issue.message).join('; ')
+}
+
+/**
+ * `GET /signals` (docs/design/data-loading.md section 7): how this page
+ * listens, under a token for the channels of the groups the reader is in,
+ * their own and the days they were hired for. Never cached: a token is the
+ * reader's, and a membership change must reach the next one.
+ */
+async function signals(actor: string): Promise<Response> {
+  const { readerOf } = await import('./scope')
+  const reader = (await read((_backend, db) => readerOf(db, actor))).result
+  const { connectionFor } = await import('./signals')
+  return json(200, await connectionFor(reader, new Date()))
+}
+
+/** `POST /subjects` (docs/design/data-loading.md section 4): whole, or since a version. */
+async function subjects(request: Request, actor: string): Promise<Response> {
+  const asked = SubjectsRequest.safeParse(await bodyOf(request))
+  if (!asked.success) return refusal(400, 'invalid', issues(asked.error))
+  const { readSubjects } = await import('./subjects')
+  return json(200, await readSubjects(asked.data, actor))
+}
+
+/**
+ * `POST /commands`: the waiting commands of a device, in order, each applied
+ * or refused on its own as `POST /commands/{name}` would (section 6), each
+ * answered with what it wrote, cut for the sender. A failure of the store
+ * stops the batch: the device sends it again and the commands already
+ * applied answer as repeats, with an empty `wrote` ("ask since").
+ */
+async function batch(
+  request: Request,
+  actor: string,
+  origin: string | null,
+  channel: Awaited<ReturnType<typeof callerOf>>['channel'],
+): Promise<Response> {
+  /* One counted before the body is read, so a flood is refused unparsed; the rest once its size is known. */
+  const wait = await limited(request, actor, 'commands')
+  if (wait !== undefined) return wait
+  const sent = CommandBatch.safeParse(await bodyOf(request))
+  if (!sent.success) return refusal(400, 'invalid', issues(sent.error))
+  const { commands } = sent.data
+  if (commands.length > 1) {
+    const rest = await limited(request, actor, 'commands', commands.length - 1)
+    if (rest !== undefined) return rest
+  }
+  const { applyCommand } = await import('./agent')
+  const outcomes: BatchOutcome[] = []
+  const written: WroteUncut[][] = []
+  for (const command of commands) {
+    let wrote: WroteUncut[] = []
+    const answered = await applyCommand(
+      command.name,
+      { commandId: command.commandId, input: command.input },
+      actor,
+      origin,
+      channel,
+      undefined,
+      (entries) => {
+        wrote = entries
+      },
+    )
+    if (answered.status === 200 || answered.status === 204) {
+      outcomes.push({ outcome: 'applied', commandId: command.commandId, wrote: [] })
+      written.push(wrote)
+    } else {
+      outcomes.push({
+        outcome: 'refused',
+        commandId: command.commandId,
+        status: answered.status,
+        error: answered.body.error,
+      })
+      written.push([])
+    }
+  }
+  const { wroteForActor } = await import('./subjects')
+  const cut = await wroteForActor(written, actor)
+  for (const [index, outcome] of outcomes.entries()) {
+    if (outcome.outcome === 'applied') outcome.wrote = cut[index] ?? []
+  }
+  note({ command: `batch:${String(commands.length)}` })
+  return json(200, { outcomes })
+}
+
+/** `GET /{resource}?subject=history:<group>`: a page of a group's history (section 4). */
+async function historyPage(url: URL, resource: string, actor: string): Promise<Response> {
+  const subject = url.searchParams.get('subject') ?? ''
+  const limit = Number(url.searchParams.get('limit') ?? '50')
+  if (!Number.isSafeInteger(limit)) return refusal(400, 'invalid', 'limit is not a number')
+  /* A filter this history does not take is refused: never a page that only looks filtered. */
+  const filter = isHistoryResource(resource) ? historyFilterOf(resource, url.searchParams) : {}
+  if (filter === undefined) return refusal(400, 'invalid', 'Not a filter this history takes')
+  const { readHistoryPage } = await import('./subjects')
+  const page = await readHistoryPage(
+    resource,
+    subject,
+    url.searchParams.get('before'),
+    limit,
+    actor,
+    filter,
+  )
+  if (page.status !== 200) {
+    return page.status === 400
+      ? refusal(400, 'invalid', 'Not a page of a history subject')
+      : refusal(404, 'notFound', 'No such subject')
+  }
+  return json(200, page.body)
 }
 
 /** `POST /commands/{name}`, counted already: applied, or only tried (`dry`). */
@@ -261,6 +464,29 @@ async function rest(
       }
     } catch {
       return refusal(400, 'invalid', 'The input is not JSON')
+    }
+    if (actor !== null && isTaggedQuery(second, input)) {
+      const { NotTyped, readQuery } = await import('./subjects')
+      try {
+        const answered = await readQuery(second, input, actor, request.headers.get('if-none-match'))
+        note({ queryRead: answered.status === 304 ? 'notModified' : 'answered' })
+        const tagged =
+          answered.etag === undefined
+            ? {}
+            : {
+                etag: answered.etag,
+                ...(answered.reads === undefined
+                  ? {}
+                  : { [readsHeader]: readsValue(answered.reads) }),
+              }
+        if (answered.status === 304) {
+          return new Response(null, { status: 304, headers: { ...noStore, ...tagged } })
+        }
+        return toResponse(answered, tagged)
+      } catch (error) {
+        /* The rows engine keeps no versions: answered from the loaded store, untagged, as before. */
+        if (!(error instanceof NotTyped)) throw error
+      }
     }
     const { runQuery } = await import('./agent')
     return toResponse(await runQuery(second, input, actor))
@@ -377,6 +603,11 @@ async function rest(
     if (wait !== undefined) return wait
     const { confirm } = await import('./files')
     return await confirm(request, place, actor, origin)
+  }
+
+  if (second === undefined && method === 'GET' && url.searchParams.has('subject')) {
+    if (actor === null) return signedOut()
+    return await countedRead(request, actor, 'subjects', () => historyPage(url, first, actor))
   }
 
   if (second === undefined && method === 'GET') {

@@ -8,7 +8,14 @@ import {
   type CommandName,
   type CommandPreview,
 } from '@repo/domain'
-import { actorFrom, playerIn, standingIn, type ApiResponse, type QueryResponse } from '@repo/mocks'
+import {
+  actorFrom,
+  playerIn,
+  standingIn,
+  type ApiResponse,
+  type QueryResponse,
+  type WroteUncut,
+} from '@repo/mocks'
 import { type Channel } from './channel'
 import { mayFoundGroup } from './invite'
 import { type AgentScope } from './oauth'
@@ -111,6 +118,8 @@ export async function applyCommand(
   origin: string | null,
   channel: Channel,
   confirmation: string | undefined,
+  /** Told what the command wrote into each subject (`POST /api/v1/commands`). */
+  onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
   const envelope = CommandEnvelope.safeParse(body)
   const commandId = envelope.success ? envelope.data.commandId : ''
@@ -135,12 +144,21 @@ export async function applyCommand(
     !isCommand(name) ||
     !needsConfirmation(name, envelope.success ? envelope.data.input : undefined)
   ) {
-    return await execute(name, body, actor, origin, commandId, channel)
+    return await execute(name, body, actor, origin, commandId, channel, undefined, onWrote)
   }
   const checked = checkConfirmation(confirmation, actor, name, body, Date.now())
   if (!checked.ok) return refused(403, 'forbidden', confirmationAdvice[checked.reason])
   try {
-    return await execute(name, body, actor, origin, commandId, channel, { effect: checked.effect })
+    return await execute(
+      name,
+      body,
+      actor,
+      origin,
+      commandId,
+      channel,
+      { effect: checked.effect },
+      onWrote,
+    )
   } catch (error) {
     if (!(error instanceof EffectChanged)) throw error
     return refused(

@@ -1,22 +1,19 @@
 import {
   balances,
   can,
-  computeBonds,
   computeRating,
   computeRecords,
   currentTallies,
   lastDiffs,
   lastOverallChanges,
   overallOf,
+  peerOf,
   peerScoresOf,
   reliabilityOf,
   rosterOf,
   showUpHistory,
-  trustProfileOf,
-  untrackedGames,
   type Action,
   type Attendance,
-  type Bonds,
   type Centavos,
   type GroupId,
   type Match,
@@ -25,7 +22,6 @@ import {
   type AttributeDiff,
   type OverallChange,
   type Position,
-  type Player,
   type PlayerId,
   type PlayerRecord,
   type ResourceName,
@@ -34,14 +30,12 @@ import {
   type SessionId,
   type SessionTally,
   type Standing,
-  type TrustProfile,
 } from '@repo/domain'
 import { useMemo, useSyncExternalStore } from 'react'
 import { collections } from './collections'
 import { usePickedGroupId } from './current-group'
 import { useReady } from './ready'
-import { useAttendances, useMemberships, useMembershipsOf, useTies, useVouches } from './queries'
-import { sameValue } from './same-value'
+import { useAttendances, useMemberships, useMembershipsOf } from './queries'
 
 /** Group events by match once, so projections do not rescan the whole log. */
 export function groupEventsByMatch(events: readonly MatchEvent[]): Map<MatchId, MatchEvent[]> {
@@ -158,8 +152,8 @@ function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
       computeRating({
         /* No position is read as an all-round outfield player, never as an assumed one. */
         overall: overallOf(membership.attributes, players.get(membership.playerId)?.position),
-        peerScores: peerScoresOf(
-          reviews.filter((review) => review.playerId === membership.playerId),
+        peer: peerOf(
+          peerScoresOf(reviews.filter((review) => review.playerId === membership.playerId)),
         ),
         results: {
           won: record?.won ?? 0,
@@ -304,61 +298,6 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
   return useSyncExternalStore(entry.subscribe, entry.read, entry.read)
 }
 
-/** What bonds were derived from: the shared history by identity, the rest by value. */
-type BondsInput = Parameters<typeof computeBonds>[0] & { history: GroupHistory }
-
-/**
- * The last four bonds derived, whoever asked: every screen of a pelada mounts
- * its own hook (`useSessionDay`), and none should derive the group's whole
- * history again.
- */
-const keptBonds: { input: BondsInput; bonds: Bonds }[] = []
-
-function sameBondsInput(a: BondsInput, b: BondsInput): boolean {
-  return (
-    a.history === b.history &&
-    sameValue(a.ties, b.ties) &&
-    sameValue(a.memberships, b.memberships) &&
-    sameValue(a.vouches, b.vouches)
-  )
-}
-
-function sharedBonds(input: BondsInput): Bonds {
-  const index = keptBonds.findIndex((entry) => sameBondsInput(entry.input, input))
-  const hit = keptBonds[index]
-  if (hit) {
-    keptBonds.splice(index, 1)
-    keptBonds.unshift(hit)
-    return hit.bonds
-  }
-  const bonds = computeBonds(input)
-  keptBonds.unshift({ input, bonds })
-  keptBonds.length = Math.min(keptBonds.length, 4)
-  return bonds
-}
-
-/** What organizers declared is left out for anyone who may not see it. */
-export function useBonds(groupId: GroupId, insights: GroupInsights, seesTies: boolean): Bonds {
-  const ties = useTies(groupId)
-  const memberships = useMemberships(groupId)
-  const vouches = useVouches()
-  const { history } = insights
-  return useMemo(
-    () =>
-      sharedBonds({
-        history,
-        ties: seesTies ? ties : [],
-        memberships,
-        vouches: vouches.filter((vouch) => vouch.groupId === groupId),
-        matches: history.matches,
-        eventsByMatch: history.eventsByMatch,
-        attendances: history.attendances,
-        finishedSessionIds: history.finished,
-      }),
-    [groupId, seesTies, ties, memberships, vouches, history],
-  )
-}
-
 /**
  * The group the app shows: the one picked in this browser when the viewer is
  * still in it; otherwise where they are admin, else their oldest group.
@@ -395,34 +334,4 @@ export function useStanding(groupId: GroupId, playerId: PlayerId) {
 export function useRoster(sessionId: SessionId, capacity: number | undefined): Roster {
   const attendances = useAttendances(sessionId)
   return useMemo(() => rosterOf(capacity, attendances), [capacity, attendances])
-}
-
-/** Takes the group's insights from the caller, so a screen computes them once. */
-export function useTrustProfile(
-  groupId: GroupId,
-  player: Player | undefined,
-  insights: GroupInsights,
-): TrustProfile | undefined {
-  const vouches = useVouches()
-  return useMemo(() => {
-    if (!player) return undefined
-    const reliability = insights.reliability.get(player.id)
-    return {
-      ...trustProfileOf({
-        player,
-        vouched: vouches.some((vouch) => vouch.groupId === groupId && vouch.playerId === player.id),
-        games:
-          (insights.records.get(player.id)?.games ?? 0) +
-          untrackedGames(
-            player.id,
-            insights.history.attendances,
-            insights.history.finished,
-            insights.history.matches,
-          ),
-        history: [],
-        balance: insights.balances.get(player.id) ?? 0,
-      }),
-      reliability: reliability ?? null,
-    }
-  }, [insights, vouches, groupId, player])
 }

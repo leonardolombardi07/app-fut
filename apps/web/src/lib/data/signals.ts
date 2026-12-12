@@ -1,6 +1,8 @@
-import { resourceNames, type ResourceName } from '@repo/domain'
+import { ChangeFeed, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { refresh } from './collections'
+import { heard as heardMoved, heardEverything, liveSocketOpen } from './live'
+import { startLiveSocket } from './live-socket'
 import { prototypeEnabled } from './prototype'
 import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
 import { changesPath } from '@repo/domain/wire'
@@ -30,11 +32,14 @@ export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
 
-const Feed = z.object({ seq: z.number().int(), epoch: z.string().optional(), changed: Signal })
+/** Signals this close together are one refresh, and one ask of the feed. */
+const gatherFor = 60
 
 /** How often the feed is asked: someone signed in may be at a game; a visitor reads a table. */
 const signedInEvery = 1_500
 const visitorEvery = 5_000
+/** While a vendor's socket is open, the poll is only its fallback (data-loading.md section 17). */
+const fallbackEvery = 60_000
 
 /**
  * The seconds a 429 asks to wait (`Retry-After`), between one and five
@@ -45,6 +50,18 @@ function waitAsked(response: Response): number {
   const header = response.headers.get('retry-after')
   const asked = header === null ? Number.NaN : Number(header)
   return Number.isFinite(asked) ? Math.min(300, Math.max(1, asked)) : 60
+}
+
+/** The longest a failing feed waits between two asks (data-loading.md section 7, "backoff on errors"). */
+const longestBackoff = 60_000
+
+/**
+ * After `failures` asks in a row that failed (offline, a 5xx, a broken
+ * answer), how long to wait: doubling from the usual turn, at most a minute.
+ */
+function backoffAfter(failures: number, every: number): number {
+  if (failures <= 0) return 0
+  return Math.min(longestBackoff, every * 2 ** failures)
 }
 
 /**
@@ -60,46 +77,91 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
    * gone, whatever the cursor says, so everything is read again.
    */
   let epoch: string | undefined
-  /** Over the API's budget for the feed (429): no asking before this moment. */
+  /** Over the API's budget for the feed (429), or failing: no asking before this moment. */
   let quietUntil = 0
-  async function ask(): Promise<void> {
+  /** Asks in a row that failed: each one waits longer before the next (`backoffAfter`). */
+  let failures = 0
+  /** When the feed was last asked: with a socket open, the next turn waits for `fallbackEvery`. */
+  let askedAt = 0
+  /** A signal came while the feed was being asked: that answer may predate it, so ask once more. */
+  let askAfter = false
+  const every = signedIn() ? signedInEvery : visitorEvery
+  async function ask(forced = false): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
+    if (asking && forced) askAfter = true
     if (asking || stopped || document.hidden || since === undefined) return
     if (Date.now() < quietUntil) return
+    if (!forced && liveSocketOpen() && Date.now() - askedAt < fallbackEvery) return
+    askedAt = Date.now()
     asking = true
     let again = false
     try {
       const response = await apiFetch(`${changesPath}?since=${String(since)}`)
       if (response.status === 429) quietUntil = Date.now() + waitAsked(response) * 1000
-      const feed = response.ok ? Feed.safeParse(await response.json()) : undefined
+      const feed = response.ok ? ChangeFeed.safeParse(await response.json()) : undefined
+      /* A refusal over the budget waits as it asked; any other failure backs off. */
+      if (feed?.success === true || response.status === 429) failures = 0
+      else failed()
       if (feed?.success === true) {
         /* A list lowered the cursor meanwhile: this answer starts too late to be used. */
         if (moveCursor(since, feed.data.seq)) {
           const heard = feed.data.epoch
           const restored = epoch !== undefined && heard !== undefined && heard !== epoch
           epoch = heard ?? epoch
-          if (restored) onChange(resourceNames)
-          else if (feed.data.changed.length > 0) onChange(feed.data.changed)
+          if (restored) {
+            onChange(resourceNames)
+            heardEverything()
+          } else {
+            if (feed.data.changed.length > 0) onChange(feed.data.changed)
+            /* The store cannot say what moved since this cursor; an API from before subjects says neither. */
+            if (feed.data.everything === true) heardEverything()
+            else if (feed.data.moved !== undefined) heardMoved(feed.data.moved)
+          }
         } else again = true
       }
     } catch {
-      /* Offline or a broken answer: the next turn asks again from the same point. */
+      /* Offline or a broken answer: a later turn asks again from the same point. */
+      failed()
     } finally {
       asking = false
     }
-    if (again) await ask()
+    if (askAfter) {
+      askAfter = false
+      again = true
+    }
+    if (again) await ask(true)
+  }
+  function failed() {
+    failures += 1
+    quietUntil = Math.max(quietUntil, Date.now() + backoffAfter(failures, every))
   }
   function askNow() {
     void ask()
   }
-  const timer = window.setInterval(askNow, signedIn() ? signedInEvery : visitorEvery)
+  function backOnScreen() {
+    /* Back on screen or back online is a reconnect: at once, whatever the backoff said. */
+    if (!document.hidden && failures > 0) quietUntil = 0
+    void ask(true)
+  }
+  /* Signals within `gatherFor` of each other are one ask. */
+  let signalTimer: number | undefined
+  function askOnSignal() {
+    signalTimer ??= window.setTimeout(() => {
+      signalTimer = undefined
+      void ask(true)
+    }, gatherFor)
+  }
+  startLiveSocket(askOnSignal)
+  const timer = window.setInterval(askNow, every)
   /* Back on screen: at once, not at the next turn. */
-  document.addEventListener('visibilitychange', askNow)
+  document.addEventListener('visibilitychange', backOnScreen)
+  window.addEventListener('online', backOnScreen)
   return function unsubscribe() {
     stopped = true
     window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', askNow)
+    document.removeEventListener('visibilitychange', backOnScreen)
+    window.removeEventListener('online', backOnScreen)
   }
 }
 
@@ -107,7 +169,10 @@ function subscribe(onChange: (changed: readonly ResourceName[]) => void): () => 
   if (!prototypeEnabled) return subscribeToFeed(onChange)
   function receive(message: MessageEvent<unknown>) {
     const signal = Signal.safeParse(message.data)
-    if (signal.success) onChange(signal.data)
+    if (!signal.success) return
+    onChange(signal.data)
+    /* Another tab's mock wrote: this tab's subject log does not know what moved. */
+    heardEverything()
   }
   const shared = openChannel()
   shared.addEventListener('message', receive)
@@ -115,9 +180,6 @@ function subscribe(onChange: (changed: readonly ResourceName[]) => void): () => 
     shared.removeEventListener('message', receive)
   }
 }
-
-/** Signals this close together are one refresh. */
-const gatherFor = 60
 
 let listening = false
 
@@ -137,8 +199,12 @@ export function startRealtime(): void {
       timer = undefined
       const names = [...changed]
       changed.clear()
-      /* A failed read keeps what is shown; the next signal or command reads again. */
-      refresh(names).catch(() => undefined)
+      /*
+       * A failed read keeps what is shown; the next signal or command reads
+       * again. Every source here tells the subjects too (`heard`, or
+       * `heardEverything` for another tab's mock): a tagged answer waits for those.
+       */
+      refresh(names, true).catch(() => undefined)
     }, gatherFor)
   })
 }

@@ -9,7 +9,7 @@ import { StageCard } from '@/components/ui/card'
 import {
   markNoticesSeen,
   useCompetitionLog,
-  useMediaOf,
+  useNewestMediaOf,
   useNoticesSeen,
   useNow,
   useViewer,
@@ -203,7 +203,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
   /* The reviews and the caixa are the group's: anyone else reads whose they are, in the same place. */
   const reviews = (
     <Suspense key="reviews" fallback={null}>
-      <ReviewsBlock competitionId={competition.id} groupId={competition.groupId} />
+      <ReviewsBlock championship={championship} />
     </Suspense>
   )
   const ledger = (
@@ -390,7 +390,7 @@ function ChampionshipMedia({ championship }: { championship: Championship }) {
 
 function Highlights({ scope }: { scope: MediaScope }) {
   const intl = useIntl()
-  const media = useMediaOf(scope.groupId, scope.context)
+  const media = useNewestMediaOf(scope.groupId, scope.context)
   const competitionId =
     scope.context.kind === 'competition' ? scope.context.competitionId : undefined
   return (

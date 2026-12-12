@@ -8,6 +8,8 @@ import {
   type ApiError,
   type ResourceName,
   type Row,
+  type SignalChannel,
+  type SubjectKey,
 } from '@repo/domain'
 import type * as Mocks from '@repo/mocks'
 import {
@@ -17,10 +19,11 @@ import {
   type MockBackend,
   type OpenAreas,
   type StoredFile,
+  type WroteUncut,
 } from '@repo/mocks'
 import { type Channel } from './channel'
 import { newEntityId } from './entity-id'
-import { currentRequest, elapsed, note, noteLockWait } from './context'
+import { currentRequest, describeError, elapsed, note, noteLockWait, writeLine } from './context'
 import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 import { type Upgrade } from './upgrades'
@@ -123,16 +126,27 @@ const cache = {
  * Shape 9: the stored overall, `Attributes.overall` (C25.3, "One scale" in
  * docs/architecture.md), wherever attributes are kept: a Player's, a
  * membership's, an attribute change's snapshots. Learned one release; the
- * next raised `writes` to 9 and ships the row upgrade
- * `20261211_stored_overall`, which stores each player's computed overall at
- * their position, so nothing visibly changes.
+ * next raises `writes` to 9 and ships the row upgrade that stores each
+ * player's computed overall at their position, so nothing visibly changes.
+ *
+ * Shape 10: a poll's `closesAt` (C25.15), when it closes by itself, so a day
+ * finished late still gets its 48 hours. Learned one release (a poll without
+ * it keeps the deadline derived from its day); the next raises `writes` to 10
+ * and `finishSession` sets it. No row upgrade: an open poll without it keeps
+ * the derived deadline.
+ *
+ * Shape 11: a group's `timeZone` (C25.14): the zone its days are kept in,
+ * absent read as `defaultTimeZone`. Learned one release; the next raises
+ * `writes` to 11 (past 9 and 10, so it ships with or after their write
+ * halves), lets an organizer set it (`setGroupTimeZone`) and ships the row
+ * upgrade `20261211_group_time_zone` that fills it.
  */
-export const rowShape = { reads: 9, writes: 9 } as const
+export const rowShape = { reads: 11, writes: 9 } as const
 
 /** The typed store cannot answer for now (503): its cache is stuck, or its tables cannot catch up. */
 export class StoreUnavailable extends Error {
   constructor(
-    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp',
+    readonly reason: 'guardTimeout' | 'syncFailing' | 'notCaughtUp' | 'notTyped',
     message: string,
   ) {
     super(message)
@@ -597,7 +611,19 @@ export type Written = {
   effect: Effect | undefined
   /** How far the store had got when this ran. */
   head: number
+  /**
+   * What it wrote into each subject, as a command's answer carries it
+   * (docs/design/data-loading.md section 6). Empty when nothing was written
+   * (a repeated command id: the device asks "since"), and from the rows
+   * engine, which keeps no subjects.
+   */
+  wrote: WroteUncut[]
+  /** Each subject it moved, at its new version, and where its signal goes: published once committed. */
+  signals: PlannedSignal[]
 }
+
+/** A subject's new version and the channels told of it (`signals.ts`). */
+export type PlannedSignal = { subject: SubjectKey; version: number; channels: SignalChannel[] }
 
 /**
  * Run `work` as the only writer, on a private copy, and store what it changed.
@@ -627,6 +653,8 @@ async function rowsWrite(
     repeated: false,
     effect: undefined,
     head: 0,
+    wrote: [],
+    signals: [],
   }
   const response = await exclusive(() =>
     database().transaction(async (tx) => {
@@ -813,8 +841,13 @@ async function write(
   const typed = await typedEngine()
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      if (engine === 'typed') return await typed.typedWrite(origin, options, work)
-      return await rowsWrite(origin, options, work)
+      const written =
+        engine === 'typed'
+          ? await typed.typedWrite(origin, options, work)
+          : await rowsWrite(origin, options, work)
+      /* Committed: tell the subjects' channels, without holding the answer back (`signals.ts`). */
+      if (written.signals.length > 0) await tellCommitted(written.signals, origin)
+      return written
     } catch (error) {
       if (error instanceof UseTyped) engine = 'typed'
       else if (error instanceof typed.EngineSwitched) engine = error.engine
@@ -822,6 +855,16 @@ async function write(
     }
   }
   throw new Error('The store kept changing engines')
+}
+
+/** Publishing a committed write's signals never turns it into a failure: the poll covers a lost one. */
+async function tellCommitted(signals: PlannedSignal[], origin: string | null): Promise<void> {
+  try {
+    const { publishAfterCommit } = await import('./signals')
+    publishAfterCommit(signals, origin)
+  } catch (error) {
+    writeLine({ level: 'warn', event: 'signals.publish', failed: 1, error: describeError(error) })
+  }
 }
 
 /** What asking for a command without applying it answers. */
@@ -883,6 +926,8 @@ export async function execute(
   channel: Channel,
   /** For a confirmed command: the digest of the effect that was confirmed. */
   confirmed?: { effect: string },
+  /** Told what the command wrote into each subject, once it is stored (a batch's answer). */
+  onWrote?: (wrote: WroteUncut[]) => void,
 ): Promise<ApiResponse> {
   const written = await write(
     origin,
@@ -892,6 +937,7 @@ export async function execute(
     },
     (backend) => backend.execute(name, body, actor),
   )
+  onWrote?.(written.wrote)
   return written.response
 }
 
@@ -1079,8 +1125,8 @@ export async function changesSince(
   since: number | undefined,
   origin: string | null,
   /**
-   * The scopes the caller reads (`scope.ts`): a write only to other groups, or
-   * meant for other people (`to:`), is not told. A write of shared rows
+   * The scopes the caller reads (`scope.ts`): a write only to other groups,
+   * meant for other people (`to:`) or to other days (`day:`), is not told. A write of shared rows
    * (people, venues), or one by the rows engine, which records no scopes, is
    * told to everyone. `null`: everything.
    */
@@ -1093,7 +1139,7 @@ export async function changesSince(
        ON c.seq > $1::bigint AND ($2::text IS NULL OR c.origin IS DISTINCT FROM $2::text)
       AND ($3::text[] IS NULL OR c.scopes IS NULL
            OR EXISTS (SELECT 1 FROM unnest(c.scopes) AS s(scope)
-                      WHERE (s.scope NOT LIKE 'g:%' AND s.scope NOT LIKE 'to:%')
+                      WHERE (s.scope NOT LIKE 'g:%' AND s.scope NOT LIKE 'to:%' AND s.scope NOT LIKE 'day:%')
                          OR s.scope = ANY($3::text[])))
      WHERE m.id = 1`,
     [

@@ -2,6 +2,7 @@ import {
   aboutFacts,
   aboutKey,
   isMinorOn,
+  pairKey,
   type AboutFacts,
   presentBySession,
   reviewRefusal,
@@ -11,14 +12,21 @@ import {
   type PlayerId,
   type ReviewAbout,
   type ReviewRefusal,
+  type Attendance,
+  type Match,
+  type MatchEvent,
+  type MatchId,
+  type Session,
+  type SessionId,
   type Standing,
 } from '@repo/domain'
 import { useMemo } from 'react'
 import {
-  type GroupInsights,
   groupEventsByMatch,
+  useGroupBonds,
   useGroupCompetitions,
   useMatchEvents,
+  useAttendancesOfSessions,
   useMatches,
   useMemberships,
   usePlayers,
@@ -30,65 +38,54 @@ import {
 /** `null` when the viewer may review them. */
 export type ReviewRefusalOf = (playerId: PlayerId, about?: ReviewAbout) => ReviewRefusal | null
 
-/** Championship links need `useAboutHistory`. */
-function usePeladaHistory(groupId: GroupId, insights: GroupInsights): AboutHistory {
-  const sessions = useSessions(groupId)
-  const { history } = insights
-  return useMemo(
-    () => ({
-      present: presentBySession({
-        attendances: history.attendances,
-        matches: history.matches,
-        eventsByMatch: history.eventsByMatch,
-      }),
-      sessions,
-      matches: history.matches,
-      eventsByMatch: history.eventsByMatch,
-      competitions: [],
-    }),
-    [history, sessions],
-  )
-}
+const noPresence: AboutHistory['present'] = new Map<SessionId, ReadonlySet<PlayerId>>()
 
-/** Reads the championships' games and logs, so only the review sheet and championship screens ask for it. */
-export function useAboutHistory(groupId: GroupId, insights: GroupInsights): AboutHistory {
-  const peladas = usePeladaHistory(groupId, insights)
-  const competitions = useGroupCompetitions(groupId)
-  const allMatches = useMatches()
-  const games = useMemo(() => {
-    const ids = new Set(competitions.map((competition) => competition.id))
-    return allMatches.filter(
-      (match) => match.context.kind === 'competition' && ids.has(match.context.competitionId),
-    )
-  }, [allMatches, competitions])
-  const gameIds = useMemo(() => games.map((match) => match.id), [games])
-  const events = useMatchEvents(gameIds)
-  return useMemo(() => {
-    const gameEvents = groupEventsByMatch(events)
-    return {
-      ...peladas,
-      matches: [...peladas.matches, ...games],
-      eventsByMatch: new Map([...peladas.eventsByMatch, ...gameEvents]),
-      competitions,
-    }
-  }, [competitions, events, games, peladas])
+/**
+ * One day's own rows, which its screen holds: enough for a review about this
+ * pelada or one of its games, and no other day's.
+ */
+export function dayAbout(
+  session: Pick<Session, 'id' | 'groupId' | 'status' | 'startsAt'>,
+  attendances: readonly Attendance[],
+  play: { matches: readonly Match[]; eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]> },
+): AboutHistory {
+  return {
+    present: presentBySession({ attendances, ...play }),
+    sessions: [session],
+    matches: play.matches,
+    eventsByMatch: play.eventsByMatch,
+    competitions: [],
+  }
 }
 
 /**
- * The rule the API enforces (`reviewRefusal`). A link to a championship needs
- * `history` from `useAboutHistory`; without it only peladas are known.
+ * A championship's own games, which its screens hold: enough for a review
+ * about it, one of its days or one of its games.
  */
-export function useReviewRefusal(
-  groupId: GroupId,
-  insights: GroupInsights,
-  history?: AboutHistory,
-): ReviewRefusalOf {
+export function championshipAbout(championship: {
+  competition: AboutHistory['competitions'][number]
+  matches: readonly Match[]
+  events: ReadonlyMap<MatchId, readonly MatchEvent[]>
+}): AboutHistory {
+  return {
+    present: noPresence,
+    sessions: [],
+    matches: championship.matches,
+    eventsByMatch: championship.events,
+    competitions: [championship.competition],
+  }
+}
+
+/**
+ * The same rule over the history a screen holds. Without the group's whole
+ * history, never played together cannot be told: give every refusal an
+ * `about` the history covers (`dayAbout`, `championshipAbout`).
+ */
+export function useRefusalWith(groupId: GroupId, known: AboutHistory): ReviewRefusalOf {
   const viewer = useViewer()
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const peladas = usePeladaHistory(groupId, insights)
   const today = useToday()
-  const known = history ?? peladas
   return useMemo(() => {
     const standings = new Map<PlayerId, Standing>(
       memberships.map((row) => [row.playerId, row.role]),
@@ -115,21 +112,121 @@ export function useReviewRefusal(
   }, [groupId, known, memberships, players, today, viewer.playerId])
 }
 
-/** Who the viewer may review from a players table's rows, about what the table is of or at all. */
-export function useTableReview(
+const noSessionIds: SessionId[] = []
+
+/**
+ * The rows of one link, and no other: a pelada and its games when the link
+ * is a pelada or one of its games (`dayAbout`), a championship's games when
+ * it is a championship, one of its days or games (`championshipAbout`).
+ * Nothing for no link. Enough for `useRefusalWith` to answer about it.
+ */
+export function useAboutRows(groupId: GroupId, about: ReviewAbout | undefined): AboutHistory {
+  const sessions = useSessions(groupId)
+  const competitions = useGroupCompetitions(groupId)
+  const allMatches = useMatches()
+  const anchor = useMemo(() => {
+    if (about === undefined) return undefined
+    if (about.kind === 'session') return { kind: 'session' as const, id: about.sessionId }
+    if (about.kind === 'match') {
+      const match = allMatches.find((row) => row.id === about.matchId)
+      if (match === undefined) return undefined
+      return match.context.kind === 'session'
+        ? { kind: 'session' as const, id: match.context.sessionId }
+        : { kind: 'competition' as const, id: match.context.competitionId }
+    }
+    return { kind: 'competition' as const, id: about.competitionId }
+  }, [about, allMatches])
+  const session =
+    anchor?.kind === 'session' ? sessions.find((row) => row.id === anchor.id) : undefined
+  const competition =
+    anchor?.kind === 'competition' ? competitions.find((row) => row.id === anchor.id) : undefined
+  const matches = useMemo(
+    () =>
+      allMatches.filter((match) =>
+        session !== undefined
+          ? match.context.kind === 'session' &&
+            match.context.sessionId === session.id &&
+            match.status !== 'discarded'
+          : competition !== undefined &&
+            match.context.kind === 'competition' &&
+            match.context.competitionId === competition.id,
+      ),
+    [allMatches, competition, session],
+  )
+  const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
+  const events = useMatchEvents(matchIds)
+  const sessionIds = useMemo(() => (session === undefined ? noSessionIds : [session.id]), [session])
+  const attendances = useAttendancesOfSessions(sessionIds)
+  return useMemo(() => {
+    const eventsByMatch = groupEventsByMatch(events)
+    if (session !== undefined) {
+      return dayAbout(session, attendances, { matches, eventsByMatch })
+    }
+    if (competition !== undefined) {
+      return championshipAbout({ competition, matches, events: eventsByMatch })
+    }
+    return { present: noPresence, sessions: [], matches: [], eventsByMatch, competitions: [] }
+  }, [attendances, competition, events, matches, session])
+}
+
+/**
+ * Who the viewer may review from a players table of one pelada or
+ * championship: about it, from the rows its screen holds (`dayAbout`,
+ * `championshipAbout`), or else overall, from the served bonds
+ * (`useOverallReview`), so a game of a day not yet over counts only once the
+ * day is, as a send counts it.
+ */
+export function useLinkedReview(
   groupId: GroupId,
-  insights: GroupInsights,
-  about?: ReviewAbout,
-  history?: AboutHistory,
-): { groupId: GroupId; about?: ReviewAbout; mayReview: (playerId: PlayerId) => boolean } {
-  const refusal = useReviewRefusal(groupId, insights, history)
+  about: ReviewAbout,
+  known: AboutHistory,
+): { groupId: GroupId; about: ReviewAbout; mayReview: (playerId: PlayerId) => boolean } {
+  const refusal = useRefusalWith(groupId, known)
+  const overall = useOverallReview(groupId)
   return useMemo(
     () => ({
       groupId,
-      ...(about === undefined ? {} : { about }),
+      about,
       mayReview: (playerId: PlayerId) =>
-        (about !== undefined && refusal(playerId, about) === null) || refusal(playerId) === null,
+        refusal(playerId, about) === null || overall.mayReview(playerId),
     }),
-    [about, groupId, refusal],
+    [about, groupId, overall, refusal],
   )
+}
+
+/**
+ * Who the viewer may give an overall impression to, from a group's served
+ * bonds: the days two people were both at are counted as a send counts them
+ * (`useGroupBonds`, finished days, tonight's once it is over), so a table
+ * with no link reads no history. A link needs `useLinkedReview`.
+ */
+export function useOverallReview(groupId: GroupId): {
+  groupId: GroupId
+  mayReview: (playerId: PlayerId) => boolean
+} {
+  const viewer = useViewer()
+  const players = usePlayers()
+  const memberships = useMemberships(groupId)
+  const today = useToday()
+  /* Days together only: ties are not part of the rule. */
+  const bonds = useGroupBonds(groupId, false)
+  return useMemo(() => {
+    const standings = new Map<PlayerId, Standing>(
+      memberships.map((row) => [row.playerId, row.role]),
+    )
+    const reviewer = { id: viewer.playerId, standing: standings.get(viewer.playerId) ?? 'outsider' }
+    return {
+      groupId,
+      mayReview: (playerId: PlayerId) =>
+        reviewRefusal({
+          reviewer,
+          player: {
+            id: playerId,
+            standing: standings.get(playerId) ?? 'outsider',
+            minor: isMinorOn(players.get(playerId) ?? { ageBand: 'adult' }, today),
+          },
+          sharedSessions: bonds.get(pairKey(viewer.playerId, playerId))?.sessionsTogether ?? 0,
+        }) === null,
+    }
+  }, [bonds, groupId, memberships, players, today, viewer.playerId])
 }

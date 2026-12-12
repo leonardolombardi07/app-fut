@@ -6,12 +6,14 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import {
   answerSession,
+  useAskDayLedger,
+  useViewer,
   setSessionDescription,
   useGroup,
   useInvites,
   useMemberships,
   usePlayers,
-  useMediaOf,
+  useNewestMediaOf,
   useSession,
 } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
@@ -26,6 +28,7 @@ import { DaySummaryCard } from './-shared/day-summary'
 import { DayTableCard } from './-shared/day-table'
 import { KeeperCard } from './-shared/keeper-card'
 import { useSessionMediaScope } from './-shared/media-scope'
+import { type SessionPlay } from './-shared/use-session-play'
 import { useRecording } from './-shared/recording/use-recording'
 import { SessionHub } from './-shared/session-hub'
 import { useTeamPages } from './-shared/team-link'
@@ -54,6 +57,9 @@ function SessionScreen() {
 
 function SessionLoading({ session }: { session: Session }) {
   const group = useGroup(session.groupId)
+  const viewer = useViewer()
+  /* The day's money travels beside the day's other reads, not after them. */
+  useAskDayLedger(session.groupId, session.id, viewer.playerId)
   return (
     <Suspense fallback={<SessionSkeleton session={session} group={group} />}>
       <SessionDetail session={session} />
@@ -66,15 +72,13 @@ function SessionDetail({ session }: { session: Session }) {
   const intl = useIntl()
   const group = useGroup(groupId)
   const day = useSessionDay(session)
-  const { viewer, can, standing, roster, insights, play, squad } = day
+  const { viewer, can, standing, roster, form, play, squad } = day
   const access = useSessionAccess(session)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const invites = useInvites(groupId)
   const teamPages = useTeamPages(session)
   const recording = useRecording(day)
-  const mediaScope = useSessionMediaScope(session, play)
-  const media = useMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
   const openParticipants = useOpenParticipants(sessionId)
   const tableRows = useMemo(() => {
@@ -113,13 +117,7 @@ function SessionDetail({ session }: { session: Session }) {
    */
   const coming = ahead ? (
     <Card key="coming" className="flex flex-col gap-3" data-testid="session-hero">
-      <AnswerPanel
-        session={session}
-        group={group}
-        roster={roster}
-        viewerId={viewer.playerId}
-        insights={insights}
-      />
+      <AnswerPanel session={session} group={group} roster={roster} viewerId={viewer.playerId} />
       <PresenceButton
         roster={roster}
         players={players}
@@ -202,7 +200,7 @@ function SessionDetail({ session }: { session: Session }) {
   /* Right after the day is when people remember how everyone played. */
   const reviews =
     member && session.status === 'finished' ? (
-      <SessionReviewsCard key="reviews" session={session} insights={insights} />
+      <SessionReviewsCard key="reviews" session={session} play={play} />
     ) : null
   /* Organizers see it empty too, as the place to write it; a called-off day takes no more words. */
   const writesAbout = manages
@@ -262,15 +260,7 @@ function SessionDetail({ session }: { session: Session }) {
         </div>
       </div>
 
-      {seesDay ? (
-        <MediaHighlights
-          scope={mediaScope}
-          media={media}
-          title={intl.formatMessage({ id: 'media.rail.title' })}
-          all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId } }}
-          offerWhenEmpty={!ahead}
-        />
-      ) : null}
+      {member ? <DayMedia session={session} play={play} offerWhenEmpty={!ahead} /> : null}
 
       {member ? (
         <Section
@@ -284,9 +274,9 @@ function SessionDetail({ session }: { session: Session }) {
           ) : (
             <AttributeTable
               rows={tableRows}
-              ratings={insights.ratings}
-              changes={insights.overallChanges}
-              diffs={insights.attributeDiffs}
+              ratings={form.ratings}
+              changes={form.overallChanges}
+              diffs={form.attributeDiffs}
               editable={can('ratings.edit')}
               caption={intl.formatMessage({ id: 'players.title' })}
             />
@@ -305,5 +295,32 @@ function SessionDetail({ session }: { session: Session }) {
         }}
       />
     </SessionHub>
+  )
+}
+
+/**
+ * The day's newest photos and videos: the group's history, so members alone
+ * read it; a player hired for the day, or a visitor, never asks for it.
+ */
+function DayMedia({
+  session,
+  play,
+  offerWhenEmpty,
+}: {
+  session: Session
+  play: SessionPlay
+  offerWhenEmpty: boolean
+}) {
+  const intl = useIntl()
+  const scope = useSessionMediaScope(session, play)
+  const media = useNewestMediaOf(session.groupId, scope.context)
+  return (
+    <MediaHighlights
+      scope={scope}
+      media={media}
+      title={intl.formatMessage({ id: 'media.rail.title' })}
+      all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId: session.id } }}
+      offerWhenEmpty={offerWhenEmpty}
+    />
   )
 }

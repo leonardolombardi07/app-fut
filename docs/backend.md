@@ -158,7 +158,8 @@ moves to containers when the worker (queue, scheduled jobs) is built, which Verc
 | `caller.ts` | the caller's address, believed from the web app with `FORWARD_SECRET` | same, with the container's proxy |
 | `sendEmail` in `email.ts` | Resend over HTTP; the log in a development build | same |
 | `declaredProviders()` in `auth.ts` | Google, one OpenID Connect provider from the environment | one entry per provider |
-| `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
+| `subscribe` in `lib/data/signals.ts` | polling the change feed | the vendor's signals, the poll as fallback (stage D2) |
+| the `signals` port in `apps/api/src/signals.ts` | publishes after commit through `SIGNALS` (`appsync`, `fake`, none); signs the channel tokens | the vendor the trial chooses ("Signals") |
 | `@repo/domain/wire` | cookie and header names shared by the browser, the web app's server and the API | same |
 | `migrate.mjs` + `apps/api/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
 | `upgrades.ts` | the only way stored rows are reshaped | same |
@@ -481,7 +482,9 @@ person) and `createVenue` and `requestBooking` (a venue).
   - **Rule 3, what is published**: an open championship or league (scope `k:` or `s:`); the venue
     directory (`venues`, `venueChanges`, `clubs`, `venueMedia`, a venue's pictures) and `bookings`,
     which the agenda reads; a person's post that they are free to play, to whoever manages calls
-    somewhere. A visitor reads what `publicRows` gives one public championship; someone signed in
+    somewhere, also by query (`freePlayers`: the open posts, never the reader's own, a minor's or
+    a contact; an empty page to anyone who runs no calls; `outside` a group only for whoever runs its
+    calls). A visitor reads what `publicRows` gives one public championship; someone signed in
     on that page reads it on top of their own rows.
   - **Rule 4, cards and profiles**: a Player or Person is listed when it is the reader, a member of
     a group they are in, or named by a row they read. In full (`othersView`: no code, no
@@ -512,6 +515,160 @@ person) and `createVenue` and `requestBooking` (a venue).
     non-member on a public championship hears nothing live, and answers about other groups refresh
     on focus or every 30 seconds. An open tab of the previous web build reads only what the rules
     give it.
+
+### Reading by subject (stage B, C22.3)
+
+The reads the web app moves to in stages D and E (`docs/design/data-loading.md`, sections 3, 4
+and 14), built and answering, used by no screen yet.
+
+- **From Postgres, never from the instance's copy.** `POST /api/v1/subjects`, a page of history
+  (`GET /api/v1/{resource}?subject=history:<group>`) and the cut of a command batch's `wrote`
+  each run in one `REPEATABLE READ, READ ONLY` transaction (set with `BEGIN`). A round trip to
+  the database costs more than any of these queries, so each step is one statement for every
+  subject asked (their rows in one `UNION ALL` of indexed queries, their logs in one, the rows
+  a "since" names in one): a request costs about ten statements whatever it asks. They answer
+  only on the typed engine (`503` otherwise).
+- **Named queries read by subject** where the registry names the subjects a query reads
+  (`reads`, data-loading.md section 15): answered from those subjects' rows in one snapshot,
+  never from the instance's copy, with an `ETag`; a request whose `If-None-Match` holds it is
+  answered `304` before any row is read. Both answers name the subjects and heads they were
+  read from in `x-reads` (comma-separated; `*` past 2 KB), so a page asks again only when one
+  of them moves (C22.6); the web's server passes it on like any header. On the rows engine they are answered as before,
+  untagged. Each query moves when its own pull request does: `groupMoney` first, then
+  `groupForm`, `groupBonds`, `groupFacts` and `myGroups` (whose subjects are the reader's groups: `reads` takes the reader), then `playerReviews`, `reviewOptions` (which reads `cups:<group>` for the championships' games) and `trustProfile` (the review and trust reads: the consensus is worked out on the server and leaves it only as section 10 allows, so a member's subjects never carry another person's review), then `career` and `seriesTable` (a query naming a group the reader left keeps it for their own rows: `unopened`). Asked again about 90 ms at a 5 ms round trip (250 ms at 20), a `304` about 55 ms
+  (175 ms), the same at ten times the data (2026-12-11, PGlite with the round trip modelled).
+- **A write adds no round trip after the head.** The change row, the heads and the log go in
+  one statement, so what holds every other write of the store is as long as before stage B.
+- **A page of history can be narrowed** (C22.5) by `player=`, `session=`, `competition=`,
+  `match=`, `reviewer=`, `pool=` or `category=` (an expense's), each only on the resources that take it
+  (`historyFilterPaths` in `@repo/domain` `subjects.ts`), and the ledger also by a day range,
+  `from=` and `to=` (calendar days, inclusive) read in `zone=` (São Paulo when absent). The ledger
+  is cut as the caixa cuts it: an entry is a player's when it is their fee, their payment or their
+  share; a payment that settles a fee counts in the fee's pelada or championship; a rateio holds
+  its spending and payments, never a fee; an expense counts on its own date, anything else on the
+  day it was recorded; a reversal goes with the entry it takes back. Several filters must all
+  match. A filter the resource does not take, or one given twice, is refused
+  `400`: a screen never gets a page that only looks filtered. The cut is the same as unfiltered:
+  a filter narrows what the reader may see, never widens it. The web app reads pages through
+  `useHistoryPages` (`@/lib/data`), asked again when its resource is told changed. The change
+  feed's poll remembers its session lookup for 30 seconds per cookie on each instance
+  (`feedActorOf`): it carries only resource names, and every other request looks the session up.
+- **The same code decides in the mock and the API.** Which rows a subject holds, who may open
+  it, which rows and fields travel, the `access` digest and what is named live in `@repo/mocks`
+  `subjects.ts` over a source (the mock's memory, or the SQL snapshot in `apps/api` `subjects.ts`);
+  the contract tests in the money and trust suite hold them. Who someone is and a group's face
+  travel by the four read rules (`@repo/domain` `read-rules.ts`: `playerAsRead`, `personAsRead`,
+  `groupAsRead`), from the same facts the lists use; a subject's own gates (who opens it, which
+  of its resources a role reads, the caixa's visibility) come on top. The API's half is only the queries,
+  which follow the placement rules of `@repo/domain` `subjects.ts`.
+- **Every typed write keeps the versions** in its own transaction, after it takes the head:
+  `subject_heads` (each subject's version) and `subject_changes` (what each write did to each
+  subject, for "since"), worked out from the rows written, never from the command's name. Venues
+  and the rest of the directory are logged under one subject every "since" reads.
+- **The log knows when it missed a write.** `store_meta.subjects_seq` is the last write that
+  kept it, moved in the statement that takes the head. Anything else that moves the head (the
+  previous build during a release or after a rollback, the rows engine) leaves it behind, and
+  the next write and every read meanwhile raise the floor (`subjects_floor`) to the head: a
+  device holding less reads its subjects whole. Bulk rewrites of the typed tables (the sync, the
+  move) raise it too. A version is never reported below the floor.
+- **The day's and the championship's rows that know only their parent** (a match event, a media
+  note) are read through it, so whatever build wrote them is found; no column was added for
+  subjects, and the migration has no backfill.
+- **A command batch** (`POST /api/v1/commands`) runs each command as `POST /commands/{name}`
+  would, in order, each refused on its own, and answers what each wrote, cut for the sender at
+  one moment after the batch. A store failure stops the batch; sent again, the commands already
+  applied answer as repeats with an empty `wrote` ("ask since"). It counts as one command per
+  entry against the `commands` budget.
+- **The log keeps 30 days.** `POST /api/admin/subjects/prune` (`backend.mjs prune`) drops what
+  is older in batches and raises the floor to it; `subjects-prune.yml` calls it daily once the
+  owner turns it on (`SUBJECTS_PRUNE`, `docs/operations.md`).
+- **Still owed by C22.3**: the named queries with `ETag`s, after the four projections move into
+  `@repo/domain`; the rating's new input; agents and the admin on the same reads; and the
+  baseline of section 12 of the plan, measured before stage B ends.
+
+### Signals (stage C, C22.4)
+
+The `signals` port (`src/signals.ts`; plan: `docs/design/data-loading.md` section 7). Built and
+proven locally on 2026-12-11; no vendor is configured anywhere yet, so production publishes
+nothing and its pages keep polling.
+
+- **What travels**: `{ subject, version, origin }` per subject a committed write moved, nothing
+  else (no rows, no resource names). `origin` is the page that wrote (`x-client-id`).
+- **Channels**: one per group (its core, history, days and championships), one per person (their
+  `me:` subject) and one per day. The day's own is for a player hired from outside
+  (`Reader.days`), who may not hear the group's; a day's signal goes to both. A championship no
+  group hosts and the directory have none (the poll covers them; a published championship's
+  public channel comes with D2). A head that is a version alone, `cups:<group>`, is signalled
+  on its group's channel too, so a named answer that counts it is asked again. `channelsOfSubject` in `@repo/domain` decides, read in the
+  write while its rows are at hand. A channel's name at the vendor is a digest of it
+  (`/signals/g/<40 hex>`): vendor-safe for any id, and it does not show the id.
+- **Published after commit**, from `write` in `store.ts` once the transaction returned: one
+  publish per channel (five signals at most each), after the answer (`keepWorking`, Vercel's
+  `waitUntil`), never awaited by the request, never failing it. A dry run, a refusal and a
+  repeated command id publish nothing. A write that would need more than 40 publishes (an
+  operator's change, a row upgrade, a replay) publishes none and says so (`skipped`): the poll
+  covers it. An `origin` that is not a plain short id is sent as `null`. Each publish writes a line `signals.publish` (vendor,
+  channels, publishes, failed, `durationMs`, the request's id); a failure is a `warn` and costs
+  one turn of the poll.
+- **Tokens: the API is the issuer.** `GET /api/v1/signals` answers how the page listens
+  (`SignalsConnection`): the vendor's address, the channels with their names, and a JWT (ES256,
+  15 minutes, `aud` `app-fut-signals`, `channels` = exactly those names) signed with
+  `SIGNALS_KEY`. The page asks again before `expiresAt` and after its own subject moves (a
+  membership may have changed). The vendor checks the token against
+  `<issuer>/.well-known/openid-configuration` and `<issuer>/jwks`, which the API serves under
+  `/api/signals` (public keys only, cached five minutes); the issuer is `AUTH_URL` +
+  `/api/signals`. No vendor key ever signs a token, so the vendor can be swapped. A key is
+  rotated by setting the old public JWK as `SIGNALS_KEY_PREVIOUS` for a day.
+- **The poll tells the same** (C22.6): `GET /api/v1/changes?since=` answers, beside the
+  resource names, `moved`: each subject and head whose version moved after `since` up to the
+  `seq` it answers, at its version now, cut by the reader's channels (`readerChannels`,
+  `heardBy`: the token's own rule). Read from `subject_heads` by version (index
+  `subject_heads_by_version`, its own migration). A first ask and a visitor get none; a cursor
+  ahead of the store, or more than 1,000 moved, answer `everything` instead: the device asks
+  "since" for all it holds. The mock answers the same (`movedSince`).
+- **Publishing** with AppSync uses the namespace's API key, which only the API holds; pages may
+  subscribe only (`signals/appsync-events.yaml`: OpenID Connect for connecting and subscribing,
+  the key for publishing, and an `onSubscribe` handler that allows exactly the channels the
+  token names).
+- **Adapters**: `appsync` (needs `SIGNALS_APPSYNC_HTTP`, `_REALTIME`, `_API_KEY`, `SIGNALS_KEY`
+  and an issuer, else it is off), `fake` (in this process: local runs and proofs, refused when
+  `VERCEL_ENV=production`), none. The prototype answers `{ vendor: 'none' }`: its tabs hear each
+  other through a `BroadcastChannel`.
+- **Proven locally** (2026-12-11, the real API in process on PGlite, typed engine,
+  `SIGNALS=fake`): discovery and keys answer; signed out is refused; the token verifies with the
+  published key and a token with a channel added does not; for each of the seed's 84 players a
+  group's channel is in the token exactly where that group's core opens to them, every day that
+  opens is heard, and one person channel; the newcomer hears only their own; a reader hired for
+  a day (made by hand: the seed hires nobody from outside) gets that day's channel and no group's;
+  a write to `me:` is heard on the person channel the token names; a day's answer is told on the group and the day channel with the
+  page as origin and the version a subjects read answers; a tie only on the group's; a repeat and
+  a refusal tell nothing; an unreachable vendor leaves the write standing (204) and writes a
+  `warn` line.
+- **The trial** (AppSync Events, the owner's to run, steps in `docs/operations.md`, "Signals
+  trial"): `scripts/signals-trial.mjs claims` is its first check (do our token's claims reach the
+  `onSubscribe` handler; AWS documents claims for Cognito but not for OpenID Connect). If it
+  fails: a Lambda authorizer, or Azure Web PubSub (the runner-up). Then `latency`, `expiry` (what
+  an open connection does when its token ends: AppSync documents a 24-hour connection and no
+  more), and `phone` (`signals/trial-phone.html`, a phone on 4G: the stage's "done when").
+  **Run on 2026-12-11 and passed, then deleted** (figures in `docs/design/data-loading.md`
+  section 7): the stack deploys in `sa-east-1`; our claims reach `onSubscribe` (the named channel
+  allowed, any other and the wildcard refused, a page's token cannot publish, a forged one cannot
+  connect); publish to arrival about 200 ms; a phone on 4G under one second (about 195 ms median,
+  360 ms p95, clock-corrected). Two things for the client (D2): **a token's end does not close
+  an open connection** (checked only at connect and subscribe), so a page reconnects with each
+  new token and a removed member hears a group's versions until then; and a phone's browser
+  drops the socket in the background (1006), so the page reconnects when it returns and asks
+  "since". The bill (whether keep-alives and handler runs count) is read a day later.
+- **The web's socket** (`lib/data/live-socket.ts`, 2026-12-11): signed in, the page asks
+  `GET /api/v1/signals`; with `appsync` it connects with the token, subscribes to exactly the
+  channels it names, and on each signal not its own (`origin`) calls `heard` and asks the change
+  feed at once (signals within 60 ms are one ask), so today's lists catch up too. Every new token
+  is a new connection, a minute before the old one ends and when the person's own `me:` subject
+  moves; a refused subscribe or a missed keep-alive reconnects with backoff (doubling, at most a
+  minute); a socket closed while the page is hidden waits for it to come back, then reconnects and
+  asks the feed. While it is open the poll is the 60 s fallback. `none` and `fake` open nothing.
+  Not tried against a real Event API (no AWS resources since the trial).
+- **Not yet**: publishing from an outbox worker (none exists), the public championship channel, and Expo.
 
 ### Moving the data, and going back
 
@@ -880,6 +1037,7 @@ a card in a few seconds, and every phone watching hears of it.
 | --- | --- | --- | --- | --- |
 | `commands` | `POST /commands/*` | 180 | 60 | Commands go one at a time per tab. Busiest minute measured from the screens: marking 30 arrivals (`markPresence`, optimistic) and moving players between teams, about 60. Three times that. Nobody signed out may write, so the address budget is never reached today. |
 | `lists` | `GET /{resource}` | 600 | 2400 | A load reads up to 39 lists (every resource). A confirmed match command reads back up to 4 (`matchEvents`, `matches`, `competitions`, `competitionLog`): a scorer at 30 commands a minute reads 120. Each other tab or device of the same account hears each change on its 1.5 s poll and reads the same 4: up to 160 a minute each. Phone, tablet and a scoreboard: 120 + 2 x 160 + a reload (39) = about 480. A visitor reads only the 7 public lists; 50 spectators behind one carrier NAT or a field's Wi-Fi, 10 changes a minute, 3 lists each, plus a load each: about 1850. |
+| `subjects` | `POST /subjects`, history pages | 300 | 1200 | Stage B's reads, used by no screen yet. Opening the app is one request; each change heard on the poll is one "since" for the subjects on screen (40 a minute a tab, about 120 for three devices), plus history pages as a list scrolls. Spectators behind one address read as the `feed` does. |
 | `feed` | `GET /changes` | 300 | 1200 | A signed-in tab asks every 1.5 s (40 a minute), only while visible: four tabs, 160. A visitor's tab every 5 s (12): 50 behind one address, 600. |
 | `uploads` | `PUT /files`, `/photos`, `/media` | 30 | 10 | A batch of photos picked at once. Signed-out uploads are refused anyway. |
 | `queries` | named queries, dry runs | 600 | 300 | A mounted named query is asked again whenever a list it is answered from changes (`answeredFrom` in `named-queries.ts`): on a match day `attendances`, `sessions` and `matches` change and up to 3 mounted queries a screen depend on them. 40 feed batches a minute x 3 queries x 3 devices = 360, plus about ten a screen opened. A dry run is an agent's or a script's. The old address budget, 30, was too low for spectators sharing one address. |
@@ -1272,6 +1430,11 @@ its own app (built before 7).
 | `RATE_LIMIT_COMMANDS`, `RATE_LIMIT_LISTS`, `RATE_LIMIT_FEED`, `RATE_LIMIT_UPLOADS`, `RATE_LIMIT_QUERIES`, `RATE_LIMIT_PAGES`, `RATE_LIMIT_MCP`, `RATE_LIMIT_CLAIMS` | API | One kind's budget a minute, `<per account>,<per address>` (`300,1200`). Unset or malformed = the default in "Rate limits". |
 | `FILES_S3_BUCKET`, `FILES_S3_REGION`, `FILES_S3_ACCESS_KEY_ID`, `FILES_S3_SECRET_ACCESS_KEY`, `FILES_S3_SESSION_TOKEN` | API | The file store ("Files"). Bucket and both keys set = uploads go straight to S3 and files are read from there; any unset = bytes in Postgres. Region unset = `sa-east-1`. The secret key is a secret. |
 | `FILES_S3_ENDPOINT` | API | Another address for the file store, path-style: the stand-in (`scripts/s3-stand-in.mjs`). Ignored when `VERCEL_ENV=production`. |
+| `SIGNALS` | API | Which signals vendor the API publishes to and makes tokens for ("Signals"): `appsync`, `fake` (this process only; refused in production), unset = none (pages poll). Read per use. |
+| `SIGNALS_KEY` | API | The private EC P-256 JWK tokens are signed with (`scripts/signals-key.mjs`). A secret. Unset = `appsync` is off; `fake` uses a key of its own process. |
+| `SIGNALS_KEY_PREVIOUS` | API | The previous key's public JWK, published beside the current one for a day after a rotation. |
+| `SIGNALS_ISSUER` | API | The tokens' issuer. Unset = `AUTH_URL` + `/api/signals`, which the API serves. Set only for the trial. |
+| `SIGNALS_APPSYNC_HTTP`, `SIGNALS_APPSYNC_REALTIME`, `SIGNALS_APPSYNC_API_KEY`, `SIGNALS_APPSYNC_NAMESPACE` | API | The Event API's two domains (the template's outputs), its publishing key (a secret) and the namespace (unset = `signals`). |
 | `STORE_GUARD_TIMEOUT_MS` | API | How long a request waits for an instance's cache before answering 503 `unavailable` (`store.guardTimeout`). Unset = 15000. Time spent waiting for long work (a cold load, a sync, a move) does not count. |
 | `SEED_ALLOWED` | API | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `OPEN_BOOKINGS` | API | `1` opens court bookings (C24.11): `requestBooking`, and `decideBooking` confirming one. Unset = refused with the code `unavailable` (nothing written; an agent is told the area is not open). Cancelling or declining a booking is always allowed, so a stored booking never keeps a venue from being deleted. One variable per unfinished area the API closes, in step with the web build's `VITE_SHOW_BOOKINGS`: open both or neither. The prototype opens it exactly when it shows bookings. Read per write. |
@@ -1392,8 +1555,10 @@ for minors was confirmed, and holds for whoever `isMinorOn` names: nobody while 
 ## Running it locally
 
 `pnpm local` (`scripts/local.ps1`) does all of it: it builds the development API, migrates a
-PGlite folder (`apps/api/.data`), starts the API on 3301, seeds the sample data the first time
-and prints the organizer's claim link, opens a small window that shows the sign-in links the
+PGlite folder (`apps/api/.data`), starts the API on 3301, sets the store up as production's was
+(an empty store starts on the typed tables, which subject and history reads need; a folder
+seeded on `rows` before 2026-12-12 gets there with `-Reset` or `backend.mjs move`), seeds the
+sample data the first time and prints the organizer's claim link, opens a small window that shows the sign-in links the
 API "emails", and starts the web app on http://localhost:3300 with `API_URL` and
 `VITE_PROTOTYPE=0` (so the unfinished areas are hidden; set `VITE_SHOW_*` in the shell first to see one). `-Reset` throws the local data away
 first, `-As <playerId>` prints a link that makes you that player. Ctrl+C stops everything.

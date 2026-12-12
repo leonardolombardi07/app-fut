@@ -1,3 +1,12 @@
+import {
+  CompetitionId,
+  GroupId,
+  VenueId,
+  groupTimeZone,
+  presetFor,
+  trialCompetition,
+  type Competition,
+} from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { harness, ids, people, type Harness, type Person } from './fixture'
 
@@ -107,6 +116,111 @@ describe('an open call asked for by id', () => {
     expect(answered(world, 'otherAdmin')).toEqual([])
     expect(answered(world, 'outsider')).toEqual([call.callId])
     expect(answered(world, 'member')).toEqual([call.callId])
+  })
+
+  it("gives an outsider deciding only the call's own facts and the group's totals, never its record", () => {
+    const world = harness()
+    world.ok('openCall', call, 'admin')
+    world.ok('applyToCall', { callId: call.callId }, 'outsider')
+    const response = world.query('callSessions', { callIds: [call.callId] }, 'otherAdmin')
+    expect(response).toMatchObject({ status: 200 })
+    const told: unknown =
+      'body' in response && 'result' in response.body ? response.body.result : undefined
+    const sessions: unknown =
+      typeof told === 'object' && told !== null ? Reflect.get(told, 'sessions') : undefined
+    const listed: readonly unknown[] = Array.isArray(sessions) ? sessions : []
+    const row = listed[0]
+    /* The two totals that help decide (the owner, 2026-12-11): days played and people hired. */
+    /* `capacity` only where the day has a limit. */
+    const limited = world.db.get('sessions', ids.ahead)?.capacity !== undefined
+    expect(Object.keys(typeof row === 'object' && row !== null ? row : {}).sort()).toEqual(
+      [
+        'askerIn',
+        'callId',
+        'capacity',
+        'confirmed',
+        'groupDays',
+        'groupHired',
+        'groupId',
+        'matchMinutes',
+        'playersPerTeam',
+        'sessionId',
+        'startsAt',
+        'status',
+        'timeZone',
+        'venueId',
+      ].filter((key) => key !== 'capacity' || limited),
+    )
+    const totals = typeof row === 'object' && row !== null ? row : {}
+    expect(typeof Reflect.get(totals, 'groupDays')).toBe('number')
+    expect(typeof Reflect.get(totals, 'groupHired')).toBe('number')
+    /* The group's clock, so a page across groups shows the day as the group does (C25.16): no secret. */
+    expect(Reflect.get(totals, 'timeZone')).toBe(groupTimeZone(world.db.get('groups', group)))
+  })
+})
+
+/** A championship of `ids.group`, at `ids.venue`, created and not yet published. */
+function groupChampionship(world: Harness): Competition {
+  const fit = presetFor('league', 4, {
+    league: 'Liga',
+    groups: 'Grupos',
+    knockout: 'Mata',
+    playoff: 'Play',
+    final: 'Final',
+    swiss: 'Suico',
+    doubleElimination: 'Dupla',
+  })
+  if (!fit.fits) throw new Error('A league of four fits')
+  const competition: Competition = {
+    ...trialCompetition(fit.stages, 4),
+    id: CompetitionId.parse('copa-g'),
+    name: 'Copa do grupo',
+    groupId: GroupId.parse(group),
+    venueId: VenueId.parse(ids.venue),
+  }
+  world.db.put('competitions', competition)
+  world.db.commit()
+  return competition
+}
+
+describe("a group's championship page", () => {
+  function status(world: Harness, address: string, as: Person | null): number {
+    return world.query('championship', { competition: address }, as).status
+  }
+
+  it('is public only once its organizer publishes it, and shut again when the address goes', () => {
+    const world = harness()
+    const { id } = groupChampionship(world)
+    expect(status(world, id, 'admin')).toBe(200)
+    expect(status(world, id, 'member')).toBe(200)
+    for (const as of ['outsider', 'otherAdmin', null] as const) {
+      expect(status(world, id, as), String(as)).toBe(404)
+    }
+    world.ok('setCompetitionAddress', { competitionId: id, slug: 'copa-do-grupo' }, 'admin')
+    for (const as of ['outsider', 'otherAdmin', null] as const) {
+      expect(status(world, id, as), String(as)).toBe(200)
+      expect(status(world, 'copa-do-grupo', as), String(as)).toBe(200)
+    }
+    world.ok('setCompetitionAddress', { competitionId: id, slug: null }, 'admin')
+    for (const as of ['outsider', null] as const) {
+      expect(status(world, id, as), String(as)).toBe(404)
+      expect(status(world, 'copa-do-grupo', as), String(as)).toBe(404)
+    }
+    expect(status(world, 'copa-do-grupo', 'member')).toBe(200)
+  })
+
+  it("is named on a venue's agenda only to its group until published", () => {
+    const world = harness()
+    const { id } = groupChampionship(world)
+    function names(as: Person): boolean {
+      return JSON.stringify(world.query('venueAgenda', { venueId: ids.venue }, as)).includes(
+        'Copa do grupo',
+      )
+    }
+    expect(names('member')).toBe(true)
+    expect(names('outsider')).toBe(false)
+    world.ok('setCompetitionAddress', { competitionId: id, slug: 'copa-do-grupo' }, 'admin')
+    expect(names('outsider')).toBe(true)
   })
 })
 

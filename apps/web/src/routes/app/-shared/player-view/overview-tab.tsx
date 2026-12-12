@@ -19,7 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
-  type GroupInsights,
+  type GroupForm,
   prototypeEnabled,
   useNow,
   useStanding,
@@ -246,13 +246,13 @@ export function OverviewTab({
 }: {
   player: Player
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
 }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
   const playerId = player.id
-  const trust = useTrustProfile(groupId, player, insights)
+  const trust = useTrustProfile(groupId, player.id)
   const viewerStanding = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, playerId)
 
@@ -273,7 +273,7 @@ export function OverviewTab({
           </Section>
         ) : null}
 
-        <QuickReviewCard player={player} groupId={groupId} insights={insights} />
+        <QuickReviewCard player={player} groupId={groupId} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {isAdmin && membership ? (

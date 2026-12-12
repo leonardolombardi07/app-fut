@@ -1,23 +1,98 @@
-import { playerHistory, type GroupStatsInput, type PlayerStats } from '@repo/domain'
-import { useMemo, type ReactNode } from 'react'
+import {
+  playerHistory,
+  type GroupId,
+  type GroupStatsInput,
+  type PlayerHistoryDay,
+  type PlayerStats,
+} from '@repo/domain'
+import { Suspense, useMemo, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { Segmented } from '@/components/ui/segmented'
 import { MatchHistory, RecentMatches } from './match-history'
 import { YouView } from './you-view'
+import { Block } from '../screen-skeleton'
+import { type Period } from './period'
+import { type Sources } from './scope'
+import { useStats } from './use-stats'
 
-/** Both views read the screen's own input, so the games are the ones the summary counted. */
+/**
+ * Where one player's games come from: a pelada's or a championship's own
+ * input, counted here, or the group's statistics as the server answers them
+ * for the same period and picks.
+ */
+export type YouDays =
+  | { kind: 'input'; input: GroupStatsInput }
+  | { kind: 'served'; groupId: GroupId; period: Period; sources: Sources }
+
+function LocalDays({
+  input,
+  row,
+  children,
+}: {
+  input: GroupStatsInput
+  row: PlayerStats
+  children: (days: readonly PlayerHistoryDay[]) => ReactNode
+}) {
+  const days = useMemo(() => playerHistory(input, row), [input, row])
+  return children(days)
+}
+
+const noDays: readonly PlayerHistoryDay[] = []
+
+function ServedDays({
+  of,
+  row,
+  children,
+}: {
+  of: Extract<YouDays, { kind: 'served' }>
+  row: PlayerStats
+  children: (days: readonly PlayerHistoryDay[]) => ReactNode
+}) {
+  const { history } = useStats(of.groupId, of.period, of.sources, 'players', row.playerId)
+  return children(history ?? noDays)
+}
+
+/** Their games, wherever they come from; another player's wait for their own, never show the last one's. */
+function WithDays({
+  of,
+  row,
+  skeleton,
+  children,
+}: {
+  of: YouDays
+  row: PlayerStats
+  skeleton: string
+  children: (days: readonly PlayerHistoryDay[]) => ReactNode
+}) {
+  if (of.kind === 'input') {
+    return (
+      <LocalDays input={of.input} row={row}>
+        {children}
+      </LocalDays>
+    )
+  }
+  return (
+    <Suspense fallback={<Block className={skeleton} />}>
+      <ServedDays key={row.playerId} of={of} row={row}>
+        {children}
+      </ServedDays>
+    </Suspense>
+  )
+}
+
+/** Both views read what the screen counted, so the games are the ones the summary counted. */
 export function You({
   view,
   onViewChange,
-  input,
+  days,
   row,
   picker,
   children,
 }: {
   view: YouView
   onViewChange: (view: YouView) => void
-  /** What the screen's statistics were computed from, filters applied. */
-  input: GroupStatsInput
+  /** Where their games come from, filters applied. */
+  days: YouDays
   /** Absent when they did not play in the period. */
   row: PlayerStats | undefined
   picker: ReactNode
@@ -25,7 +100,6 @@ export function You({
   children: (recent: ReactNode) => ReactNode
 }) {
   const intl = useIntl()
-  const days = useMemo(() => playerHistory(input, row), [input, row])
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -48,19 +122,25 @@ export function You({
         )}
       </div>
       {view === 'jogos' && row !== undefined ? (
-        <MatchHistory days={days} />
+        <WithDays of={days} row={row} skeleton="h-96">
+          {(list) => <MatchHistory days={list} />}
+        </WithDays>
       ) : (
         children(
           row === undefined ? null : (
             /* Beside the numbers where there is room; a phone has the switch above. */
             <div className="hidden @4xl:block @4xl:w-80 @4xl:shrink-0 @6xl:w-96">
-              <RecentMatches
-                days={days}
-                fill
-                onSeeAll={() => {
-                  onViewChange('jogos')
-                }}
-              />
+              <WithDays of={days} row={row} skeleton="h-80">
+                {(list) => (
+                  <RecentMatches
+                    days={list}
+                    fill
+                    onSeeAll={() => {
+                      onViewChange('jogos')
+                    }}
+                  />
+                )}
+              </WithDays>
             </div>
           ),
         )

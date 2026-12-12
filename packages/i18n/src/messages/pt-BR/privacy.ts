@@ -25,7 +25,7 @@ export const privacy = {
 
   'privacy.who.title': 'Quem é o responsável',
   'privacy.who.body':
-    'O responsável pelo tratamento dos seus dados (o controlador, nos termos da LGPD) e o canal para assuntos de privacidade são:',
+    'Para falar com o responsável pelo tratamento dos seus dados (o controlador, nos termos da LGPD) e sobre qualquer assunto de privacidade, escreva para:',
   'privacy.who.groups':
     'Cada grupo é organizado pelos seus próprios organizadores, que decidem quem participa e o que registram. Para dúvidas sobre o que foi registrado num grupo, você também pode falar com eles.',
 

@@ -1,4 +1,47 @@
 import {
+  aboutNamesOf,
+  aboutKey,
+  type AboutNames,
+  type Review,
+  type ReviewAbout,
+  chargedPeriods,
+  calendarDay,
+  ledgerEntriesIn,
+  ledgerSeenBy,
+  debtsAsRead,
+  monthlyStates,
+  monthSpending,
+  moneyPlaces,
+  viewTotals,
+  claimsToConfirm,
+  mayDecideClaim,
+  openClaims,
+  pairwiseDebts,
+  positions,
+  type LedgerAccess,
+  type LedgerEntry,
+  type LedgerView,
+  groupBondsOf,
+  groupFactsOf,
+  HistoryCursor,
+  groupFormOf,
+  careerOutsideInput,
+  occasionKey,
+  type PlayerStats,
+  finalRanking,
+  leagueSeasons,
+  nextSeason,
+  normalSlug,
+  slugProblem,
+  slugsInUseOf,
+  groupStatsAnswer,
+  groupStatsView,
+  playersAnswer,
+  groupTrustOf,
+  trustDaysOf,
+  playerReviewsOf,
+  presentBySession,
+  reviewOptionsOf,
   agreedPrice,
   balances,
   contactLookups,
@@ -10,7 +53,9 @@ import {
   competitionTeamOrdinal,
   currentTallies,
   displayName,
+  groupTimeZone,
   inviteState,
+  AvailabilityId,
   Instant,
   OpenCallId,
   invitesAsker,
@@ -19,9 +64,14 @@ import {
   spotsLeft,
   effectiveEntries,
   findPeople,
+  startFromCandidates,
   groupStats,
+  availabilityOpen,
+  fitsRole,
   isMinorOn,
   isPublicResource,
+  isPublished,
+  keeperViewOf,
   networkCardOf,
   ledgerAccess,
   managesVenue,
@@ -39,6 +89,7 @@ import {
   rowAt,
   scoreOf,
   sessionTeamOrdinal,
+  shownPhoto,
   sideLabel,
   sideStart,
   slotsOf,
@@ -67,7 +118,7 @@ import {
   type PlayerMatch,
   type ServedMatch,
   type Player,
-  type PlayerId,
+  PlayerId,
   type QueryData,
   type QueryName,
   type QueryResult,
@@ -247,6 +298,52 @@ function personOf(players: ReadonlyMap<string, Player>, playerId: string): Perso
  * The group, for someone in it. One answer for "does not exist" and "not
  * yours": a query never confirms a group to someone outside it.
  */
+/** `groupMoney`'s `view`: the caixa's cut (`ledgerEntriesIn`), as the asker may see it. */
+function moneyInView(
+  ledger: readonly LedgerEntry[],
+  view: LedgerView,
+  zone: string,
+  me: PlayerId,
+  access: LedgerAccess,
+) {
+  function dayOf(instant: string): string {
+    return calendarDay(Date.parse(instant), zone)
+  }
+  const inView = ledgerEntriesIn(ledger, view, dayOf)
+  const seen = inView.filter(ledgerSeenBy(me, access))
+  const everything = access.sees === 'everything'
+  const person = view.person
+  /* A person's view is their place in the whole caixa, as the caixa shows a person. */
+  const whole = person === undefined ? inView : effectiveEntries(ledger)
+  const owed = balances(whole)
+  function shown(party: string): boolean {
+    return everything || party === me
+  }
+  const debts = debtsAsRead(
+    me,
+    everything,
+    pairwiseDebts(whole).filter(
+      (debt) => person === undefined || debt.from === person || debt.to === person,
+    ),
+  )
+  const totals = viewTotals(seen, new Map(), paidCharges(ledger))
+  return {
+    entries: seen.length,
+    spent: totals.spent,
+    fees: { count: totals.charges.length, paid: totals.feesPaid, amount: totals.charged },
+    shared: { amount: totals.shared, people: totals.sharers },
+    positions: [...positions(inView)]
+      .filter(([party]) => shown(party))
+      .map(([party, amount]) => ({ party, amount }))
+      .sort((a, b) => (a.party < b.party ? -1 : a.party > b.party ? 1 : 0)),
+    balances: [...owed]
+      .filter(([playerId]) => (person === undefined || playerId === person) && shown(playerId))
+      .map(([playerId, balance]) => ({ playerId, balance }))
+      .sort((a, b) => (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0)),
+    pairwiseDebts: debts.map((debt) => ({ from: debt.from, to: debt.to, amount: debt.amount })),
+  }
+}
+
 function groupFor(ctx: Context, groupId: string): { group: Group; standing: Standing } {
   const actor = signedIn(ctx)
   const group = ctx.rows('groups').find((row) => row.id === groupId)
@@ -255,6 +352,47 @@ function groupFor(ctx: Context, groupId: string): { group: Group; standing: Stan
     return refuse('notFound', 'No such group among the groups you are in')
   }
   return { group, standing }
+}
+
+/** Whether a Player is in the group now: the core holds only them. */
+function inGroup(ctx: Context, groupId: GroupId, player: Player): boolean {
+  return standingIn(ctx.db, groupId, player.id) !== 'outsider'
+}
+
+/** The player a review query is about: one in the group, else "not found". */
+function reviewedIn(ctx: Context, groupId: GroupId, playerId: string): Player {
+  const player = playersById(ctx).get(playerId)
+  if (player === undefined || !inGroup(ctx, groupId, player)) {
+    return refuse('notFound', 'No such player in this group')
+  }
+  return player
+}
+
+/** What names each day or game these reviews are about, once each. */
+function reviewAboutNames(
+  ctx: Context,
+  groupId: GroupId,
+  reviews: readonly Pick<Review, 'about'>[],
+): { about: ReviewAbout; names: AboutNames }[] {
+  const sessions = ctx.rows('sessions').filter((row) => row.groupId === groupId)
+  const sessionIds = new Set<string>(sessions.map((row) => row.id))
+  const competitionIds = new Set<string>(
+    ctx.rows('competitions').flatMap((row) => (row.groupId === groupId ? [row.id] : [])),
+  )
+  const matches = ctx
+    .rows('matches')
+    .filter((row) =>
+      row.context.kind === 'session'
+        ? sessionIds.has(row.context.sessionId)
+        : competitionIds.has(row.context.competitionId),
+    )
+  const seen = new Set<string>()
+  return reviews.flatMap(({ about }) => {
+    if (about === undefined || seen.has(aboutKey(about))) return []
+    seen.add(aboutKey(about))
+    const names = aboutNamesOf(about, { sessions, matches })
+    return names === undefined ? [] : [{ about, names }]
+  })
 }
 
 function myGroupIds(ctx: Context): Set<GroupId> {
@@ -443,6 +581,34 @@ function cursorOf(cursor: string): { openedAt: string; id: string } {
     return refuse('invalid', 'cursor: not one this query gave')
   }
   return { openedAt: openedAt.data, id: id.data }
+}
+
+/** A page of free players' cursor: the last post's `postedAt` and id. Anything else is refused as invalid. */
+function postCursorOf(cursor: string): { postedAt: string; id: string } {
+  const cut = cursor.indexOf('~')
+  const postedAt = Instant.safeParse(cursor.slice(0, cut))
+  const id = AvailabilityId.safeParse(cursor.slice(cut + 1))
+  if (cut <= 0 || !postedAt.success || !id.success) {
+    return refuse('invalid', 'cursor: not one this query gave')
+  }
+  return { postedAt: postedAt.data, id: id.data }
+}
+
+/**
+ * A page of days' cursor: a history page's (`HistoryCursor`, the last day's
+ * start and id). Anything else is refused as invalid.
+ */
+function daysCursorOf(before: string | undefined): { at: string; key: string } | undefined {
+  if (before === undefined) return undefined
+  let json: unknown
+  try {
+    json = JSON.parse(before)
+  } catch {
+    return refuse('invalid', 'before: not one this query gave')
+  }
+  const parsed = HistoryCursor.safeParse(json)
+  if (!parsed.success) return refuse('invalid', 'before: not one this query gave')
+  return parsed.data
 }
 
 /** The actor's own row: their Person when they have one, else today's Player (C24.14). */
@@ -861,6 +1027,227 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     }
   },
 
+  groupStats(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const { detail, from, to, zone, weekdays, sessionIds, competitionIds } = input
+    const period = {
+      from,
+      to,
+      zone: zone ?? groupTimeZone(group),
+      weekdays,
+      sessionIds,
+      competitionIds,
+    }
+    const view = groupStatsView(
+      group.id,
+      {
+        sessions: ctx.rows('sessions'),
+        competitions: ctx.rows('competitions'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        attendances: ctx.rows('attendances'),
+        polls: ctx.rows('polls'),
+      },
+      period,
+      detail,
+      input.playerId,
+    )
+    return {
+      groupId: group.id,
+      stats: groupStatsAnswer(view.stats),
+      ...(view.history === undefined
+        ? {}
+        : { history: view.history.map((day) => ({ ...day, matches: [...day.matches] })) }),
+      ...(view.allTime === undefined ? {} : { allTime: playersAnswer(view.allTime) }),
+      years: [...view.years],
+      everPlayed: view.everPlayed,
+      hasCompetitions: view.hasCompetitions,
+      options: {
+        sessions: [...view.options.sessions],
+        competitions: [...view.options.competitions],
+        weekdays: [...view.options.weekdays],
+      },
+    }
+  },
+  groupForm(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const form = groupFormOf(group.id, {
+      sessions: ctx.rows('sessions'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      tallies: ctx.rows('tallies'),
+      attendances: ctx.rows('attendances'),
+      members: ctx.rows('memberships').filter((row) => row.groupId === group.id),
+      players: ctx.rows('players'),
+      reviews: ctx.rows('reviews'),
+      attributeChanges: ctx.rows('attributeChanges'),
+    })
+    return {
+      groupId: group.id,
+      players: form.map((entry) => ({
+        playerId: entry.playerId,
+        ...(entry.record === undefined
+          ? {}
+          : { record: { ...entry.record, sessionIds: [...entry.record.sessionIds].sort() } }),
+        ...(entry.peer === null ? {} : { peer: entry.peer }),
+        ...(entry.reliability === null ? {} : { reliability: entry.reliability }),
+        ...(entry.present.length === 0 ? {} : { present: entry.present }),
+        ...(entry.overallChange === null ? {} : { overallChange: entry.overallChange }),
+        ...(entry.attributeDiff === null
+          ? {}
+          : {
+              attributeDiff: [...entry.attributeDiff]
+                .map(([key, diff]) => ({ key, ...diff }))
+                .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+            }),
+      })),
+    }
+  },
+
+  groupFacts(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const before = daysCursorOf(input.before)
+    const facts = groupFactsOf(
+      group.id,
+      { limit: input.limit, before },
+      {
+        sessions: ctx.rows('sessions'),
+        attendances: ctx.rows('attendances'),
+        matches: ctx.rows('matches'),
+        matchEvents: ctx.rows('matchEvents'),
+        tallies: ctx.rows('tallies'),
+        polls: ctx.rows('polls'),
+        competitions: ctx.rows('competitions'),
+        rulings: ctx.rows('rulings'),
+      },
+    )
+    const last = facts.days.at(-1)
+    return {
+      groupId: group.id,
+      next:
+        facts.more && last !== undefined
+          ? JSON.stringify({ at: last.session.startsAt, key: last.session.id })
+          : null,
+      days: facts.days.map(({ mvp, ...day }) => (mvp === undefined ? day : { ...day, mvp })),
+      championships: facts.championships.map(({ span, last, goals, champion, ...rest }) => ({
+        ...rest,
+        ...(span === undefined ? {} : { span }),
+        ...(last === undefined ? {} : { last }),
+        ...(goals === undefined ? {} : { goals }),
+        ...(champion === undefined ? {} : { champion }),
+      })),
+    }
+  },
+
+  groupBonds(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const { pairs, sessionIds } = groupBondsOf(group.id, {
+      sessions: ctx.rows('sessions'),
+      matches: ctx.rows('matches'),
+      matchEvents: ctx.rows('matchEvents'),
+      attendances: ctx.rows('attendances'),
+      memberships: ctx.rows('memberships'),
+      vouches: ctx.rows('vouches'),
+      /* Organizers' word about a pair goes to whom may see ties, nobody else (architecture.md). */
+      ties: can(standing, 'ties.view') ? ctx.rows('ties') : [],
+    })
+    return {
+      groupId: group.id,
+      pairs: pairs.map(({ tie, ...pair }) => (tie === undefined ? pair : { ...pair, tie })),
+      sessionIds,
+    }
+  },
+
+  comingGames(ctx) {
+    const groups = myGroupIds(ctx)
+    const mine = ctx.mine()
+    /* The side each of the asker's Players is on, in each running championship of their groups. */
+    const sides = new Map<string, { groupId: GroupId; teamIds: Set<string> }>()
+    for (const competition of ctx.rows('competitions')) {
+      if (competition.status !== 'running') continue
+      if (competition.groupId === undefined || !groups.has(competition.groupId)) continue
+      const teamIds = new Set(
+        competition.teams
+          .filter((team) => teamRoster(team).some((playerId) => mine.has(playerId)))
+          .map((team) => team.id),
+      )
+      if (teamIds.size > 0) sides.set(competition.id, { groupId: competition.groupId, teamIds })
+    }
+    const games = ctx.rows('matches').flatMap((match) => {
+      if (match.context.kind !== 'competition') return []
+      const side = sides.get(match.context.competitionId)
+      if (side === undefined) return []
+      if (match.status !== 'scheduled' || match.scheduledAt === undefined) return []
+      if (!side.teamIds.has(match.homeTeamId) && !side.teamIds.has(match.awayTeamId)) return []
+      return [
+        {
+          matchId: match.id,
+          competitionId: match.context.competitionId,
+          groupId: side.groupId,
+          scheduledAt: match.scheduledAt,
+          homeTeamId: match.homeTeamId,
+          awayTeamId: match.awayTeamId,
+        },
+      ]
+    })
+    return {
+      games: games.sort(
+        (a, b) => a.scheduledAt.localeCompare(b.scheduledAt) || a.matchId.localeCompare(b.matchId),
+      ),
+    }
+  },
+
+  myGroups(ctx) {
+    signedIn(ctx)
+    const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+    const mine = ctx
+      .rows('memberships')
+      .filter((row) => names(ctx, row.playerId) && groups.has(row.groupId))
+      .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.groupId.localeCompare(b.groupId))
+    const seen = new Set<string>()
+    return {
+      groups: mine.flatMap((membership) => {
+        const group = groups.get(membership.groupId)
+        if (group === undefined || seen.has(group.id)) return []
+        seen.add(group.id)
+        const open = ctx
+          .rows('sessions')
+          .flatMap((session) =>
+            session.groupId === group.id &&
+            (session.status === 'scheduled' || session.status === 'live')
+              ? [{ sessionId: session.id, startsAt: session.startsAt, status: session.status }]
+              : [],
+          )
+          .sort(
+            (a, b) =>
+              a.startsAt.localeCompare(b.startsAt) || a.sessionId.localeCompare(b.sessionId),
+          )
+        const ledger = ctx.rows('ledger').filter((entry) => entry.groupId === group.id)
+        const access = ledgerAccess(standingIn(ctx.db, group.id, membership.playerId), group.ledger)
+        const toConfirm = claimsToConfirm(
+          ctx.rows('paymentClaims').filter((claim) => claim.groupId === group.id),
+          access,
+        )
+        return [
+          {
+            groupId: group.id,
+            name: group.name,
+            ...(group.shortName === undefined ? {} : { shortName: group.shortName }),
+            ...(group.icon === undefined ? {} : { icon: group.icon }),
+            ...(group.avatar === undefined ? {} : { avatar: group.avatar }),
+            ...(group.colour === undefined ? {} : { colour: group.colour }),
+            timeZone: groupTimeZone(group),
+            role: membership.role,
+            open,
+            myBalance: balances(ledger).get(membership.playerId) ?? 0,
+            ...(mayDecideClaim(access) ? { toConfirm } : {}),
+          },
+        ]
+      }),
+    }
+  },
+
   groupMoney(ctx, input) {
     const { group, standing } = groupFor(ctx, input.groupId)
     const actor = signedIn(ctx)
@@ -883,14 +1270,44 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               reason: entry.reason,
               ...(entry.period === undefined ? {} : { period: entry.period }),
               ...(entry.sessionId === undefined ? {} : { sessionId: entry.sessionId }),
+              ...(entry.competitionId === undefined ? {} : { competitionId: entry.competitionId }),
             },
           ]
         : [],
     )
+    const me = playerIn(ctx.db, group.id, actor)
+    const seen = ledgerSeenBy(me, access)
+    /* The asker's zone, else the group's own (C25.14). */
+    const zone = input.zone ?? groupTimeZone(group)
+    function dayOf(instant: string): string {
+      return calendarDay(Date.parse(instant), zone)
+    }
     return {
       groupId: group.id,
       sees: access.sees,
-      myBalance: owed.get(playerIn(ctx.db, group.id, actor)) ?? 0,
+      ...(input.month === undefined || !access.manage
+        ? {}
+        : {
+            monthlyDue:
+              group.monthlyFee > 0 &&
+              ctx
+                .rows('memberships')
+                .some((row) => row.groupId === group.id && billingOf(row) === 'monthly') &&
+              !chargedPeriods(entries).has(input.month),
+          }),
+      ...(input.month === undefined || !access.manage || group.monthlyFee <= 0
+        ? {}
+        : { monthly: monthlyStates(entries, input.month) }),
+      ...(input.month === undefined
+        ? {}
+        : { monthSpent: monthSpending(entries, seen, input.month, dayOf) }),
+      places: moneyPlaces(entries, seen, everything),
+      ...(input.view === undefined
+        ? {}
+        : {
+            inView: moneyInView(entries, input.view, zone, me, access),
+          }),
+      myBalance: owed.get(me) ?? 0,
       ...(everything || access.sees === 'spending'
         ? { pot: { cash: summary.cash, received: summary.received, spent: summary.spent } }
         : {}),
@@ -903,7 +1320,142 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name)),
           }
         : {}),
+      claims: openClaims(
+        ctx.rows('paymentClaims').filter((claim) => claim.groupId === group.id),
+        access,
+        me,
+      ),
       unpaidCharges: unpaid,
+    }
+  },
+
+  playerReviews(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const player = reviewedIn(ctx, group.id, input.playerId)
+    const reviews = ctx
+      .rows('reviews')
+      .filter((row) => row.groupId === group.id && row.playerId === player.id)
+    const view = playerReviewsOf({
+      reviews,
+      viewer: { standing, isSelf: (id) => names(ctx, id) },
+      player,
+      at: ctx.now,
+    })
+    return {
+      groupId: group.id,
+      playerId: player.id,
+      access: view.access,
+      ...(view.reviewers === null ? {} : { reviewers: view.reviewers }),
+      ...(view.overall === null ? {} : { overall: view.overall }),
+      ...(view.voices === null
+        ? {}
+        : {
+            voices: {
+              ...(view.voices.organizer === null ? {} : { organizer: view.voices.organizer }),
+              ...(view.voices.player === null ? {} : { player: view.voices.player }),
+            },
+          }),
+      ...(view.lastAt === null ? {} : { lastAt: view.lastAt }),
+      groups: view.groups,
+      details: view.details,
+      attributesHeld: view.attributesHeld,
+      trend: view.trend,
+      mine: view.mine,
+      abouts: reviewAboutNames(ctx, group.id, view.access === 'everything' ? reviews : view.mine),
+    }
+  },
+
+  reviewOptions(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const actor = signedIn(ctx)
+    const player = reviewedIn(ctx, group.id, input.playerId)
+    const sessions = ctx.rows('sessions').filter((row) => row.groupId === group.id)
+    const sessionIds = new Set<string>(sessions.map((row) => row.id))
+    const competitions = ctx.rows('competitions').filter((row) => row.groupId === group.id)
+    const competitionIds = new Set<string>(competitions.map((row) => row.id))
+    const matches = ctx
+      .rows('matches')
+      .filter((row) =>
+        row.context.kind === 'session'
+          ? sessionIds.has(row.context.sessionId)
+          : competitionIds.has(row.context.competitionId),
+      )
+    const eventsByMatch = eventsOf(ctx, new Set<string>(matches.map((row) => row.id)))
+    const finished = new Set<string>(
+      sessions.flatMap((row) => (row.status === 'finished' ? [row.id] : [])),
+    )
+    const options = reviewOptionsOf({
+      groupId: group.id,
+      reviewer: { id: playerIn(ctx.db, group.id, actor), standing },
+      player: {
+        id: player.id,
+        standing: standingIn(ctx.db, group.id, player.id),
+        minor: isMinorOn(player, ctx.now),
+      },
+      history: {
+        /* Who was where counts finished peladas only, as a send does. */
+        present: presentBySession({
+          attendances: ctx.rows('attendances').filter((row) => finished.has(row.sessionId)),
+          matches: matches.filter(
+            (row) => row.context.kind === 'session' && finished.has(row.context.sessionId),
+          ),
+          eventsByMatch,
+        }),
+        sessions,
+        matches,
+        eventsByMatch,
+        competitions,
+      },
+      ...(input.prefill === undefined ? {} : { prefill: input.prefill }),
+      ...(input.anchor === undefined ? {} : { anchor: input.anchor }),
+    })
+    return {
+      groupId: group.id,
+      playerId: player.id,
+      ...(options.refusal === null ? {} : { refusal: options.refusal }),
+      options: options.options.map((about) => {
+        if (about === undefined) return {}
+        const names = aboutNamesOf(about, { sessions, matches })
+        return names === undefined ? { about } : { about, names }
+      }),
+    }
+  },
+
+  trustProfile(ctx, input) {
+    const { group, standing } = groupFor(ctx, input.groupId)
+    const access = ledgerAccess(standing, group.ledger)
+    const held = playersById(ctx)
+    const asked = [...new Set(input.playerIds)].flatMap((id) => {
+      const player = held.get(id)
+      return player === undefined || !inGroup(ctx, group.id, player) ? [] : [player]
+    })
+    const sessionIds = new Set<string>(
+      ctx.rows('sessions').flatMap((row) => (row.groupId === group.id ? [row.id] : [])),
+    )
+    return {
+      groupId: group.id,
+      players: groupTrustOf(
+        group.id,
+        asked,
+        {
+          sessions: ctx.rows('sessions'),
+          matches: ctx
+            .rows('matches')
+            .filter(
+              (row) => row.context.kind === 'session' && sessionIds.has(row.context.sessionId),
+            ),
+          matchEvents: ctx.rows('matchEvents'),
+          tallies: ctx.rows('tallies'),
+          attendances: ctx.rows('attendances'),
+          vouches: ctx.rows('vouches'),
+          ledger: ctx.rows('ledger'),
+        },
+        (id) => access.sees === 'everything' || (access.sees !== 'none' && names(ctx, id)),
+      ).map(({ reliability, ...profile }) => ({
+        ...profile,
+        ...(reliability === null ? {} : { reliability }),
+      })),
+      sessionIds: trustDaysOf(group.id, ctx.rows('sessions')),
     }
   },
 
@@ -1039,6 +1591,33 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     return { people }
   },
 
+  startFromCandidates(ctx, input) {
+    const actor = signedIn(ctx)
+    const { group, standing } = groupFor(ctx, input.groupId)
+    if (!can(standing, 'roster.edit')) refuse('forbidden', 'Only organizers add players')
+    /* Where they run the roster: the same check `addPlayers` makes of the group copied from. */
+    const organizes = new Set(
+      ctx
+        .rows('groups')
+        .filter((row) => can(standingIn(ctx.db, row.id, actor), 'roster.edit'))
+        .map((row) => row.id),
+    )
+    const groupOf = new Map<PlayerId, GroupId>()
+    for (const row of ctx.rows('memberships')) {
+      if (!groupOf.has(row.playerId)) groupOf.set(row.playerId, row.groupId)
+    }
+    return {
+      players: startFromCandidates({
+        query: input.text,
+        groupId: group.id,
+        organizes,
+        players: ctx.rows('players'),
+        groupOf,
+        at: ctx.now,
+      }),
+    }
+  },
+
   networkCards(ctx, input) {
     signedIn(ctx)
     const reader = ctx.reader()
@@ -1100,6 +1679,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const sessions = new Map(allSessions.map((session) => [session.id, session]))
     const calls = ctx.rows('openCalls')
     const attendances = ctx.rows('attendances')
+    const zones = groupZones(ctx)
     /* The same record `OfferFacts` shows a member: finished peladas, and who was hired for them. */
     const records = new Map<GroupId, { groupDays: number; groupHired: number }>()
     /* Once per group in the request, however many of its calls are asked for. */
@@ -1136,6 +1716,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           callId: call.id,
           sessionId: session.id,
           groupId: session.groupId,
+          timeZone: zones(session.groupId),
           startsAt: session.startsAt,
           status: session.status,
           venueId: session.venueId,
@@ -1217,10 +1798,15 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           end: slot.end,
         })),
     )
-    /* A championship that only a booking names is told as the booking's own words are. */
+    /*
+     * A championship that only a booking names is told as the booking's own
+     * words are; a group's not yet published (rule 3) only to its group and
+     * the venue's managers: its games still take their courts, unnamed.
+     */
     const competitions = ctx
       .rows('competitions')
       .filter((row) => usedIds.has(row.id) || (bookedCompetitions.has(row.id) && told(row.groupId)))
+      .filter((row) => isPublished(row) || told(row.groupId))
       .map((row) => ({
         competitionId: row.id,
         ...(row.groupId === undefined ? {} : { groupId: row.groupId }),
@@ -1243,7 +1829,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         name: row.name,
         ...(row.icon === undefined ? {} : { icon: row.icon }),
         ...(row.colour === undefined ? {} : { colour: row.colour }),
-        slots: told(row.id) ? row.slots.filter((slot) => slot.venueId === venue.id) : [],
+        slots: told(row.id) ? (row.slots ?? []).filter((slot) => slot.venueId === venue.id) : [],
       }))
     return {
       sessions,
@@ -1261,6 +1847,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const wanted = new Set<string>(input.callIds)
     const competitions = new Map(ctx.rows('competitions').map((row) => [row.id, row]))
     const matches = ctx.rows('matches')
+    const zones = groupZones(ctx)
     /* Field by field: team names and counts, never who plays for them. */
     const answered = ctx.rows('openCalls').flatMap((call) => {
       /* A call nobody lets the asker read is left out as a gone one is. */
@@ -1295,7 +1882,9 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         {
           callId: call.id,
           competitionId: competition.id,
-          ...(competition.groupId === undefined ? {} : { groupId: competition.groupId }),
+          ...(competition.groupId === undefined
+            ? {}
+            : { groupId: competition.groupId, timeZone: zones(competition.groupId) }),
           name: competition.name,
           status: competition.status,
           format: competition.format,
@@ -1320,6 +1909,89 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { competitions: answered }
+  },
+
+  freePlayers(ctx, input) {
+    const actor = signedIn(ctx)
+    if (input.playerIds !== undefined && input.cursor !== undefined) {
+      refuse('invalid', 'playerIds: asked alone, without a cursor')
+    }
+    const after = input.cursor === undefined ? undefined : postCursorOf(input.cursor)
+    const reader = ctx.reader()
+    /* Only whoever runs a group's calls has someone to invite: the rest get an empty page. */
+    if (!reader.calls) return { posts: [], total: 0, nextCursor: null }
+    /* Leaving a group's own players out says who they are: only for whoever runs its calls. */
+    if (
+      input.outside !== undefined &&
+      !can(standingIn(ctx.db, input.outside, actor), 'call.manage')
+    ) {
+      refuse('forbidden', "outside: only whoever runs that group's calls")
+    }
+    const outside = input.outside
+    const inGroup = new Set<string>(
+      outside === undefined
+        ? []
+        : ctx
+            .rows('memberships')
+            .filter((row) => row.groupId === outside)
+            .map((row) => row.playerId),
+    )
+    const role = input.role
+    const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
+    const wanted = input.playerIds === undefined ? undefined : new Set<string>(input.playerIds)
+    const all = ctx.rows('availabilities')
+    /* Posts are withdrawn, never deleted, and keep their `postedAt`: a cursor naming none was not given here. */
+    if (
+      after !== undefined &&
+      !all.some((row) => row.id === after.id && row.postedAt === after.postedAt)
+    ) {
+      refuse('invalid', 'cursor: not one this query gave')
+    }
+    const open = all
+      .flatMap((post) => {
+        if (!availabilityOpen(post, ctx.now)) return []
+        /* The asker's own post is theirs in `me`, not someone to invite. */
+        if (names(ctx, post.playerId)) return []
+        if (wanted !== undefined && !wanted.has(post.playerId)) return []
+        if (role !== undefined && !fitsRole(post.role, role)) return []
+        if (inGroup.has(post.playerId)) return []
+        const player = players.get(post.playerId)
+        /* Never a minor, who never plays across groups. */
+        if (player === undefined || isMinorOn(player, ctx.now)) return []
+        return [{ post, player }]
+      })
+      /* Newest first; the id settles posts made at the same instant, so the cursor is stable. */
+      .sort((a, b) =>
+        a.post.postedAt === b.post.postedAt
+          ? b.post.id.localeCompare(a.post.id)
+          : b.post.postedAt.localeCompare(a.post.postedAt),
+      )
+    const from =
+      after === undefined
+        ? open
+        : open.filter(
+            ({ post }) =>
+              post.postedAt < after.postedAt ||
+              (post.postedAt === after.postedAt && post.id.localeCompare(after.id) < 0),
+          )
+    const page = wanted === undefined ? from.slice(0, input.limit) : from
+    const last = page.at(-1)
+    const more = wanted === undefined && from.length > page.length
+    return {
+      /* Field by field: names and photo recognise them; contact, birth date and the rest stay home. */
+      posts: page.map(({ post, player }) => ({
+        post,
+        player: {
+          playerId: player.id,
+          firstName: player.firstName,
+          ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+          ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+          ...(player.photo === undefined ? {} : { photo: player.photo }),
+        },
+      })),
+      total: open.length,
+      nextCursor: more && last !== undefined ? `${last.post.postedAt}~${last.post.id}` : null,
+    }
   },
 
   discoverFeed(ctx, input) {
@@ -1415,6 +2087,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             ...ownAnswer(call),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(session.venueId),
           session: {
             sessionId: session.id,
@@ -1444,6 +2117,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
               : { mine: { status: own.status, at: own.at, teamName: own.teamName } }),
           },
           groupName: group.name,
+          timeZone: groupTimeZone(group),
           ...venueOf(competition.venueId),
           competition: {
             ...about,
@@ -1464,6 +2138,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
           ...ownAnswer(call),
         },
         groupName: group.name,
+        timeZone: groupTimeZone(group),
         ...venueOf(competition.venueId),
         competition: {
           ...about,
@@ -1542,14 +2217,10 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   },
 
   invite(ctx, input) {
-    signedIn(ctx)
+    const actor = signedIn(ctx)
     const invite = ctx.rows('invites').find((row) => row.id === input.inviteId)
     if (!invite) return { state: 'missing' as const }
     const state = inviteState(invite, Instant.parse(ctx.now))
-    /* A closed link says so and nothing else: not whose it was, nor who went. */
-    if (state !== 'open') return { state }
-    const group = ctx.rows('groups').find((row) => row.id === invite.groupId)
-    if (!group) return { state: 'missing' as const }
     const session =
       invite.sessionId === undefined
         ? ctx
@@ -1562,6 +2233,23 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
             )
             .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
         : ctx.rows('sessions').find((row) => row.id === invite.sessionId)
+    if (state !== 'open') {
+      /*
+       * A closed link says so and nothing else: not whose it was, nor who
+       * went. Someone who takes part in its pelada (a member of the group, or
+       * who answered for that day) is told which pelada it is: they read it
+       * there by rules 1 and 2, so closing the link takes nothing from them.
+       */
+      const takesPart =
+        session?.groupId === invite.groupId &&
+        (standingIn(ctx.db, session.groupId, actor) !== 'outsider' ||
+          ctx
+            .rows('attendances')
+            .some((row) => row.sessionId === session.id && ctx.mine().has(row.playerId)))
+      return takesPart ? { state, sessionId: session.id } : { state }
+    }
+    const group = ctx.rows('groups').find((row) => row.id === invite.groupId)
+    if (!group) return { state: 'missing' as const }
     const base = {
       state,
       groupId: group.id,
@@ -1574,10 +2262,24 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ctx.rows('attendances').filter((row) => row.sessionId === session.id),
     )
     const players = new Map(ctx.rows('players').map((row) => [row.id, row]))
-    /* Names, never ids; a minor is in the count and nowhere else. */
-    const going = roster.confirmed.flatMap((attendance) => {
+    /*
+     * Who is going, as the minimal card (rule 4: anyone signed in reads it):
+     * names and the shown photo, never an id. The players read here are
+     * shown (`shownView`): a linked one wears its Person's names and photo.
+     */
+    const goingPlayers = roster.confirmed.flatMap((attendance) => {
       const player = players.get(attendance.playerId)
-      return player !== undefined && !isMinorOn(player, ctx.now) ? [displayName(player)] : []
+      return player === undefined ? [] : [player]
+    })
+    const going = goingPlayers.map((player) => displayName(player))
+    const goingCards = goingPlayers.map((player) => {
+      const photo = shownPhoto(player, ctx.now)
+      return {
+        firstName: player.firstName,
+        ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+        ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+        ...(photo === undefined ? {} : { photo }),
+      }
     })
     /*
      * Their own place, for the player this browser joined as. Nothing ties a
@@ -1624,6 +2326,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
         confirmed: roster.confirmed.length,
         waitlisted: roster.waitlist.length,
         going,
+        goingCards,
         ...(you === undefined ? {} : { you }),
       },
     }
@@ -1670,6 +2373,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       sessionId: call.sessionId,
       fee: agreedPrice(call, application) ?? null,
       organizers,
+      day: keeperViewOf(ctx.db.get('groups', call.groupId) ?? {}) === 'day',
     }
   },
 
@@ -1775,203 +2479,434 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
   careerOutside(ctx) {
     const actor = signedIn(ctx)
     const mine = myGroupIds(ctx)
-    const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
-    function outside(groupId: GroupId | undefined): groupId is GroupId {
-      return groupId !== undefined && !mine.has(groupId) && groups.has(groupId)
-    }
+    return servedCareer(ctx, { actor, selves: ctx.mine() }, (groupId) =>
+      mine.has(groupId) ? undefined : 'outside',
+    )
+  },
 
-    /*
-     * The groups they left. Left more than once (removed, added again, removed
-     * again): one stretch, from the first day they joined to the end of the
-     * latest. A group they are in again is theirs to read whole: not here.
-     */
-    type Stretch = { joinedAt: Instant; lastJoined: Instant; leftAt: Instant | undefined }
-    const left = new Map<GroupId, Stretch>()
-    for (const row of departuresOf(ctx.db, actor)) {
-      if (!outside(row.groupId)) continue
-      const known = left.get(row.groupId)
-      const latest = known === undefined || row.joinedAt >= known.lastJoined
-      left.set(row.groupId, {
-        joinedAt:
-          known === undefined || row.joinedAt < known.joinedAt ? row.joinedAt : known.joinedAt,
-        lastJoined: latest ? row.joinedAt : known.lastJoined,
-        leftAt: latest ? row.leftAt : known.leftAt,
-      })
-    }
+  /* ---- C22.3 stage B: career, seriesTable, addressFree (kept together) ---- */
 
-    const sessions = ctx
-      .rows('sessions')
-      .filter((row) => row.status === 'finished' && outside(row.groupId))
-    const sessionById = new Map(sessions.map((row) => [row.id, row]))
-    const answered = ctx.rows('attendances').filter((row) => names(ctx, row.playerId))
-    const answeredIds = new Set<string>(answered.map((row) => row.sessionId))
-    /* A departure with no `leftAt` ends on their last answered day there (`ArchivedMembership`). */
-    const lastAnswered = new Map<GroupId, Instant>()
-    for (const row of answered) {
-      const session = sessionById.get(row.sessionId)
-      if (!session) continue
-      const last = lastAnswered.get(session.groupId)
-      if (last === undefined || session.startsAt > last) {
-        lastAnswered.set(session.groupId, session.startsAt)
-      }
-    }
-    function before(groupId: GroupId, at: string | undefined): boolean {
-      const stretch = left.get(groupId)
-      const end = stretch?.leftAt ?? lastAnswered.get(groupId)
-      return stretch !== undefined && end !== undefined && at !== undefined && at <= end
-    }
-
-    const finished = ctx.rows('matches').filter((row) => row.status === 'finished')
-    /* Matches a lineup names them in: theirs, whenever and wherever. */
-    const named = new Set<string>(
-      finished
-        .filter((match) => {
-          const worn = match.context.sides
-          return (
-            worn !== undefined &&
-            [...squadOf(worn.home.lineup), ...squadOf(worn.away.lineup)].some((id) =>
-              names(ctx, id),
-            )
+  career(ctx, input) {
+    const actor = signedIn(ctx)
+    const own = input.playerId === undefined || input.playerId === actor
+    /* Another person: only through the groups both are in now; nobody known is nobody's. */
+    const target = own ? actor : actorFrom(ctx.db, input.playerId)
+    const selves: ReadonlySet<string> = own
+      ? ctx.mine()
+      : target === undefined
+        ? new Set<string>()
+        : playersOf(ctx.db, target)
+    const mine = myGroupIds(ctx)
+    const theirs = new Set<GroupId>(
+      ctx
+        .rows('memberships')
+        .filter((row) => selves.has(row.playerId))
+        .map((row) => row.groupId),
+    )
+    const served =
+      target === undefined
+        ? { groups: [], peladas: [], championships: [] }
+        : servedCareer(ctx, { actor: target, selves }, (groupId) =>
+            own
+              ? mine.has(groupId)
+                ? 'whole'
+                : 'outside'
+              : mine.has(groupId) && theirs.has(groupId)
+                ? 'whole'
+                : undefined,
           )
-        })
-        .map((match) => match.id),
-    )
-    const namedSessions = new Set<string>()
-    const namedCompetitions = new Set<string>()
-    for (const match of finished) {
-      if (!named.has(match.id)) continue
-      if (match.context.kind === 'session') namedSessions.add(match.context.sessionId)
-      else namedCompetitions.add(match.context.competitionId)
+    const who = PlayerId.parse(own ? actor : (input.playerId ?? actor))
+    const zone = input.zone
+    function dayOf(at: string): string {
+      return calendarDay(Date.parse(at), zone)
     }
-    const ownSessions = sessions.filter(
-      (row) =>
-        answeredIds.has(row.id) || namedSessions.has(row.id) || before(row.groupId, row.startsAt),
+    function inCut(groupId: GroupId, at: string | undefined): boolean {
+      if (input.groupId !== undefined && groupId !== input.groupId) return false
+      if (input.from === undefined && input.to === undefined) return true
+      if (at === undefined) return false
+      const day = dayOf(at)
+      return (
+        (input.from === undefined || day >= input.from) &&
+        (input.to === undefined || day <= input.to)
+      )
+    }
+
+    /* The whole career: which groups, how many days in each, which years. */
+    const wholeInput = careerOutsideInput(served, who)
+    const wholeStats = groupStats({ ...wholeInput, detail: 'players' })
+    const wholeRow = wholeStats.players.get(who)
+    const competitionGroup = new Map<string, GroupId>(
+      served.championships.map((entry) => [entry.competitionId, entry.groupId]),
     )
-    const ownCompetitions = ctx
+    const daysIn = new Map<GroupId, number>()
+    const years = new Set<number>()
+    for (const day of wholeStats.days) {
+      if (wholeRow?.occasions.has(occasionKey(day.occasion)) !== true) continue
+      if (day.startsAt !== null) years.add(Number(dayOf(day.startsAt).slice(0, 4)))
+      const groupId =
+        day.occasion.kind === 'session'
+          ? day.session?.groupId
+          : competitionGroup.get(day.occasion.competitionId)
+      if (groupId !== undefined) daysIn.set(groupId, (daysIn.get(groupId) ?? 0) + 1)
+    }
+    const zones = groupZones(ctx)
+    const groups = served.groups
+      .filter((label) => daysIn.has(label.groupId))
+      .map((label) => ({
+        groupId: label.groupId,
+        name: label.name,
+        ...(label.icon === undefined ? {} : { icon: label.icon }),
+        ...(label.colour === undefined ? {} : { colour: label.colour }),
+        timeZone: zones(label.groupId),
+        days: daysIn.get(label.groupId) ?? 0,
+        outside: !mine.has(label.groupId),
+        ...(label.joinedAt === undefined ? {} : { joinedAt: label.joinedAt }),
+        ...(label.leftAt === undefined ? {} : { leftAt: label.leftAt }),
+      }))
+      .sort(
+        (a, b) => b.days - a.days || (a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0),
+      )
+
+    /* The days cut, and their numbers. */
+    const peladas = served.peladas.filter((day) => inCut(day.groupId, day.startsAt))
+    const championships = served.championships.flatMap((entry) => {
+      const matches = entry.matches.filter((match) =>
+        inCut(entry.groupId, match.startedAt ?? match.scheduledAt ?? match.endedAt),
+      )
+      return matches.length === 0 ? [] : [{ ...entry, matches }]
+    })
+    const cut = { groups: served.groups, peladas, championships }
+    const row = groupStats({ ...careerOutsideInput(cut, who), detail: 'players' }).players.get(who)
+    return {
+      groups,
+      years: [...years].sort((a, b) => b - a),
+      everPlayed: wholeRow !== undefined,
+      ...(row === undefined ? {} : { numbers: numbersOf(row) }),
+      peladas,
+      championships,
+    }
+  },
+
+  seriesTable(ctx, input) {
+    const { group } = groupFor(ctx, input.groupId)
+    const series = ctx
+      .rows('series')
+      .find((row) => row.id === input.seriesId && row.groupId === group.id)
+    if (series === undefined) return refuse('notFound', 'No such league in this group')
+    const competitions = ctx
       .rows('competitions')
-      .filter(
-        (row) =>
-          outside(row.groupId) &&
+      .filter((row) => row.series?.seriesId === series.id && row.groupId === group.id)
+    const ids = new Set<string>(competitions.map((row) => row.id))
+    const matches = ctx
+      .rows('matches')
+      .filter((row) => row.context.kind === 'competition' && ids.has(row.context.competitionId))
+    const rulings = ctx.rows('rulings').filter((row) => ids.has(row.competitionId))
+    const seasons = leagueSeasons(
+      series.id,
+      competitions,
+      matches,
+      eventsOf(ctx, new Set<string>(matches.map((row) => row.id))),
+      rulings,
+    )
+    const latest = seasons[0]
+    const proposal = latest === undefined ? undefined : nextSeason(series, latest.divisions)
+    return {
+      seriesId: series.id,
+      groupId: group.id,
+      movement: series.movement,
+      seasons: seasons.map(({ season, divisions }) => ({
+        season,
+        divisions: divisions.map(({ competition, view }) => {
+          const ranking = competition.status === 'finished' ? finalRanking(view) : undefined
+          return {
+            competitionId: competition.id,
+            division: competition.series?.division ?? 1,
+            status: competition.status,
+            ...(view.champion === undefined ? {} : { champion: view.champion }),
+            ...(ranking === undefined ? {} : { ranking }),
+          }
+        }),
+      })),
+      ...(latest === undefined || proposal === undefined
+        ? {}
+        : { next: { season: latest.season + 1, divisions: proposal } }),
+    }
+  },
+
+  addressFree(ctx, input) {
+    signedIn(ctx)
+    /* Deleted rows count too, as the handler counts them: their addresses may come back with them. */
+    const inUse = slugsInUseOf(
+      [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')],
+      input.owner,
+    )
+    const problem = slugProblem(normalSlug(input.address), inUse)
+    return problem === undefined ? { free: true } : { free: false, problem }
+  },
+}
+
+/** A player's row of the statistics as a career's numbers: its counts, nothing of its days. */
+function numbersOf(row: PlayerStats): QueryResult<'career'>['numbers'] {
+  return {
+    days: row.days,
+    games: row.games,
+    won: row.won,
+    drawn: row.drawn,
+    lost: row.lost,
+    points: row.points,
+    goals: row.goals,
+    goalsInGames: row.goalsInGames,
+    assists: row.assists,
+    goalsFor: row.goalsFor,
+    goalsAgainst: row.goalsAgainst,
+    cleanGames: row.cleanGames,
+    keeperGames: row.keeperGames,
+    cleanSheets: row.cleanSheets,
+    conceded: row.conceded,
+    yellow: row.yellow,
+    red: row.red,
+    crowns: row.crowns,
+    bestGoals: row.bestGoals,
+    bestRun: row.bestRun,
+    currentRun: row.currentRun,
+    hatTricks: row.hatTricks,
+    sessions: row.sessions,
+    competitions: row.competitions,
+    minutes: row.minutes,
+    timedGames: row.timedGames,
+    goalsTimed: row.goalsTimed,
+    assistsTimed: row.assistsTimed,
+    goalsAgainstTimed: row.goalsAgainstTimed,
+  }
+}
+
+type ServedCareer = QueryResult<'careerOutside'>
+
+/**
+ * A person's days as `careerOutside` serves them, for the groups `reach`
+ * names: theirs now read whole, the others by `careerOutside`'s rule (up to
+ * the day they left, then the days they played). Only their own lines, per
+ * Player of theirs; never anyone else's id.
+ */
+function servedCareer(
+  ctx: Context,
+  /** Whose career: every Player of theirs, and how departures are found. */
+  of: { actor: Actor; selves: ReadonlySet<string> },
+  /** How each group is read: whole (theirs now), outside (left, or played as a guest), or not at all. */
+  reach: (groupId: GroupId) => 'whole' | 'outside' | undefined,
+): ServedCareer {
+  const actor = of.actor
+  function names(_ctx: Context, playerId: string): boolean {
+    return of.selves.has(playerId)
+  }
+  const groups = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+  function outside(groupId: GroupId | undefined): groupId is GroupId {
+    return groupId !== undefined && groups.has(groupId) && reach(groupId) === 'outside'
+  }
+  function whole(groupId: GroupId | undefined): boolean {
+    return groupId !== undefined && groups.has(groupId) && reach(groupId) === 'whole'
+  }
+
+  /*
+   * The groups they left. Left more than once (removed, added again, removed
+   * again): one stretch, from the first day they joined to the end of the
+   * latest. A group they are in again is theirs to read whole: not here.
+   */
+  type Stretch = { joinedAt: Instant; lastJoined: Instant; leftAt: Instant | undefined }
+  const left = new Map<GroupId, Stretch>()
+  for (const row of departuresOf(ctx.db, actor)) {
+    if (!outside(row.groupId)) continue
+    const known = left.get(row.groupId)
+    const latest = known === undefined || row.joinedAt >= known.lastJoined
+    left.set(row.groupId, {
+      joinedAt:
+        known === undefined || row.joinedAt < known.joinedAt ? row.joinedAt : known.joinedAt,
+      lastJoined: latest ? row.joinedAt : known.lastJoined,
+      leftAt: latest ? row.leftAt : known.leftAt,
+    })
+  }
+
+  const sessions = ctx
+    .rows('sessions')
+    .filter((row) => row.status === 'finished' && (outside(row.groupId) || whole(row.groupId)))
+  const sessionById = new Map(sessions.map((row) => [row.id, row]))
+  const answered = ctx.rows('attendances').filter((row) => names(ctx, row.playerId))
+  const answeredIds = new Set<string>(answered.map((row) => row.sessionId))
+  /* A departure with no `leftAt` ends on their last answered day there (`ArchivedMembership`). */
+  const lastAnswered = new Map<GroupId, Instant>()
+  for (const row of answered) {
+    const session = sessionById.get(row.sessionId)
+    if (!session) continue
+    const last = lastAnswered.get(session.groupId)
+    if (last === undefined || session.startsAt > last) {
+      lastAnswered.set(session.groupId, session.startsAt)
+    }
+  }
+  function before(groupId: GroupId, at: string | undefined): boolean {
+    const stretch = left.get(groupId)
+    const end = stretch?.leftAt ?? lastAnswered.get(groupId)
+    return stretch !== undefined && end !== undefined && at !== undefined && at <= end
+  }
+
+  const finished = ctx.rows('matches').filter((row) => row.status === 'finished')
+  /* Matches a lineup names them in: theirs, whenever and wherever. */
+  const named = new Set<string>(
+    finished
+      .filter((match) => {
+        const worn = match.context.sides
+        return (
+          worn !== undefined &&
+          [...squadOf(worn.home.lineup), ...squadOf(worn.away.lineup)].some((id) => names(ctx, id))
+        )
+      })
+      .map((match) => match.id),
+  )
+  const namedSessions = new Set<string>()
+  const namedCompetitions = new Set<string>()
+  for (const match of finished) {
+    if (!named.has(match.id)) continue
+    if (match.context.kind === 'session') namedSessions.add(match.context.sessionId)
+    else namedCompetitions.add(match.context.competitionId)
+  }
+  /* A group of theirs is read whole: the statistics keep the days they played. */
+  const ownSessions = sessions.filter(
+    (row) =>
+      whole(row.groupId) ||
+      answeredIds.has(row.id) ||
+      namedSessions.has(row.id) ||
+      before(row.groupId, row.startsAt),
+  )
+  const ownCompetitions = ctx
+    .rows('competitions')
+    .filter(
+      (row) =>
+        whole(row.groupId) ||
+        (outside(row.groupId) &&
           (namedCompetitions.has(row.id) ||
             left.has(row.groupId) ||
-            row.teams.some((team) => teamRoster(team).some((id) => names(ctx, id)))),
+            row.teams.some((team) => teamRoster(team).some((id) => names(ctx, id))))),
+    )
+  const sessionIds = new Set<string>(ownSessions.map((row) => row.id))
+  const competitionGroup = new Map<string, GroupId | undefined>(
+    ownCompetitions.map((row) => [row.id, row.groupId]),
+  )
+  const matches = finished.filter((match) => {
+    if (match.context.kind === 'session') return sessionIds.has(match.context.sessionId)
+    if (!competitionGroup.has(match.context.competitionId)) return false
+    const groupId = competitionGroup.get(match.context.competitionId)
+    const at = match.startedAt ?? match.scheduledAt ?? match.endedAt
+    return named.has(match.id) || whole(groupId) || (groupId !== undefined && before(groupId, at))
+  })
+  const attendances = ctx.rows('attendances').filter((row) => sessionIds.has(row.sessionId))
+  const polls = ctx.rows('polls').filter((row) => sessionIds.has(row.sessionId))
+  const input = {
+    sessions: ownSessions,
+    competitions: ownCompetitions,
+    matches,
+    eventsByMatch: eventsOf(ctx, new Set<string>(matches.map((row) => row.id))),
+    tallies: currentTallies(ctx.rows('tallies').filter((row) => sessionIds.has(row.sessionId))),
+    attendances,
+    polls,
+    detail: 'players' as const,
+  }
+  /* Each group outside names them by its own Player of theirs: one history per Player, joined. */
+  const stats = groupStats(input).players
+  const days = [...of.selves].flatMap((id) => playerHistory(input, stats.get(id as PlayerId)))
+
+  /* Presence as the statistics read it: once the pass is done, an "in" not marked absent. */
+  const passDone = new Set<string>(
+    attendances.filter((row) => row.present !== null).map((row) => row.sessionId),
+  )
+  const present = new Set<string>(
+    attendances
+      .filter(
+        (row) =>
+          names(ctx, row.playerId) &&
+          passDone.has(row.sessionId) &&
+          row.answer === 'in' &&
+          row.present !== false,
       )
-    const sessionIds = new Set<string>(ownSessions.map((row) => row.id))
-    const competitionGroup = new Map<string, GroupId | undefined>(
-      ownCompetitions.map((row) => [row.id, row.groupId]),
-    )
-    const matches = finished.filter((match) => {
-      if (match.context.kind === 'session') return sessionIds.has(match.context.sessionId)
-      if (!competitionGroup.has(match.context.competitionId)) return false
-      const groupId = competitionGroup.get(match.context.competitionId)
-      const at = match.startedAt ?? match.scheduledAt ?? match.endedAt
-      return named.has(match.id) || (groupId !== undefined && before(groupId, at))
-    })
-    const attendances = ctx.rows('attendances').filter((row) => sessionIds.has(row.sessionId))
-    const polls = ctx.rows('polls').filter((row) => sessionIds.has(row.sessionId))
-    const input = {
-      sessions: ownSessions,
-      competitions: ownCompetitions,
-      matches,
-      eventsByMatch: eventsOf(ctx, new Set<string>(matches.map((row) => row.id))),
-      tallies: currentTallies(ctx.rows('tallies').filter((row) => sessionIds.has(row.sessionId))),
-      attendances,
-      polls,
-      detail: 'players' as const,
-    }
-    /* Each group outside names them by its own Player of theirs: one history per Player, joined. */
-    const stats = groupStats(input).players
-    const days = [...playersOf(ctx.db, actor)].flatMap((id) => playerHistory(input, stats.get(id)))
+      .map((row) => row.sessionId),
+  )
+  function won(sessionId: string, kind: 'bestPlayer' | 'bestGoal'): number {
+    return polls.filter((poll) => {
+      const winner = pollWinner(poll)
+      return (
+        poll.sessionId === sessionId && poll.kind === kind && winner !== null && names(ctx, winner)
+      )
+    }).length
+  }
 
-    /* Presence as the statistics read it: once the pass is done, an "in" not marked absent. */
-    const passDone = new Set<string>(
-      attendances.filter((row) => row.present !== null).map((row) => row.sessionId),
-    )
-    const present = new Set<string>(
-      attendances
-        .filter(
-          (row) =>
-            names(ctx, row.playerId) &&
-            passDone.has(row.sessionId) &&
-            row.answer === 'in' &&
-            row.present !== false,
-        )
-        .map((row) => row.sessionId),
-    )
-    function won(sessionId: string, kind: 'bestPlayer' | 'bestGoal'): number {
-      return polls.filter((poll) => {
-        const winner = pollWinner(poll)
-        return (
-          poll.sessionId === sessionId &&
-          poll.kind === kind &&
-          winner !== null &&
-          names(ctx, winner)
-        )
-      }).length
+  const peladas: ServedCareer['peladas'] = []
+  const championships = new Map<string, ServedCareer['championships'][number]>()
+  for (const day of days) {
+    const served = servedOf(day.matches)
+    if (day.session) {
+      const session = day.session
+      peladas.push({
+        sessionId: session.id,
+        groupId: session.groupId,
+        startsAt: session.startsAt,
+        ...(session.name === undefined ? {} : { name: session.name }),
+        venueId: session.venueId,
+        playersPerTeam: session.playersPerTeam,
+        matchMinutes: session.matchMinutes,
+        present: present.has(session.id),
+        dayGoals: day.totals.goals,
+        crowns: won(session.id, 'bestPlayer'),
+        bestGoals: won(session.id, 'bestGoal'),
+        matches: served,
+        dayMatches: day.dayMatches,
+      })
+      continue
     }
-
-    const peladas: QueryResult<'careerOutside'>['peladas'] = []
-    const championships = new Map<string, QueryResult<'careerOutside'>['championships'][number]>()
-    for (const day of days) {
-      const served = servedOf(day.matches)
-      if (day.session) {
-        const session = day.session
-        peladas.push({
-          sessionId: session.id,
-          groupId: session.groupId,
-          startsAt: session.startsAt,
-          ...(session.name === undefined ? {} : { name: session.name }),
-          venueId: session.venueId,
-          playersPerTeam: session.playersPerTeam,
-          matchMinutes: session.matchMinutes,
-          present: present.has(session.id),
-          dayGoals: day.totals.goals,
-          crowns: won(session.id, 'bestPlayer'),
-          bestGoals: won(session.id, 'bestGoal'),
-          matches: served,
-        })
-        continue
-      }
-      const competition = day.competition
-      if (competition?.groupId === undefined) continue
-      const entry = championships.get(competition.id) ?? {
-        competitionId: competition.id,
-        groupId: competition.groupId,
-        name: competition.name,
-        timeZone: competition.timeZone,
-        matches: [],
-      }
-      championships.set(competition.id, entry)
-      for (const match of served) {
-        const context = day.matches.find((line) => line.match.id === match.matchId)?.match.context
-        if (context?.kind !== 'competition') continue
-        entry.matches.push({ ...match, stageId: context.stageId, round: context.round })
-      }
+    const competition = day.competition
+    if (competition?.groupId === undefined) continue
+    const entry = championships.get(competition.id) ?? {
+      competitionId: competition.id,
+      groupId: competition.groupId,
+      name: competition.name,
+      timeZone: competition.timeZone,
+      matches: [],
+      days: [],
     }
+    championships.set(competition.id, entry)
+    if (day.occasion.kind === 'competition') {
+      entry.days?.push({
+        day: day.occasion.day,
+        startsAt: day.startsAt === null ? null : Instant.parse(day.startsAt),
+        dayMatches: day.dayMatches,
+      })
+    }
+    for (const match of served) {
+      const context = day.matches.find((line) => line.match.id === match.matchId)?.match.context
+      if (context?.kind !== 'competition') continue
+      entry.matches.push({ ...match, stageId: context.stageId, round: context.round })
+    }
+  }
 
-    /* Name and look only: no picture, which is the group's file. */
-    const shown = new Set<GroupId>([
-      ...left.keys(),
-      ...peladas.map((day) => day.groupId),
-      ...[...championships.values()].map((entry) => entry.groupId),
-    ])
-    const labels = [...shown].flatMap((groupId) => {
-      const group = groups.get(groupId)
-      if (!group) return []
-      const stretch = left.get(groupId)
-      return [
-        {
-          groupId: group.id,
-          name: group.name,
-          ...(group.icon === undefined ? {} : { icon: group.icon }),
-          ...(group.colour === undefined ? {} : { colour: group.colour }),
-          ...(stretch === undefined ? {} : { joinedAt: stretch.joinedAt }),
-          ...(stretch?.leftAt === undefined ? {} : { leftAt: stretch.leftAt }),
-        },
-      ]
-    })
-    return { groups: labels, peladas, championships: [...championships.values()] }
-  },
+  /* Name and look only: no picture, which is the group's file. */
+  const shown = new Set<GroupId>([
+    ...left.keys(),
+    ...peladas.map((day) => day.groupId),
+    ...[...championships.values()].map((entry) => entry.groupId),
+  ])
+  const labels = [...shown].flatMap((groupId) => {
+    const group = groups.get(groupId)
+    if (!group) return []
+    const stretch = left.get(groupId)
+    return [
+      {
+        groupId: group.id,
+        name: group.name,
+        ...(group.icon === undefined ? {} : { icon: group.icon }),
+        ...(group.colour === undefined ? {} : { colour: group.colour }),
+        ...(stretch === undefined ? {} : { joinedAt: stretch.joinedAt }),
+        ...(stretch?.leftAt === undefined ? {} : { leftAt: stretch.leftAt }),
+      },
+    ]
+  })
+  return { groups: labels, peladas, championships: [...championships.values()] }
 }
 
 /**
@@ -2114,4 +3049,14 @@ export function answerQuery(
     if (error instanceof Refused) return refusal(error.code, error.message)
     throw error
   }
+}
+
+/**
+ * Each group's clock (`groupTimeZone`), for answers read across groups: a
+ * page that shows another group's pelada or game shows it on that group's
+ * clock (C25.16). The zone is no secret of the group's.
+ */
+function groupZones(ctx: Context): (groupId: GroupId) => string {
+  const byId = new Map(ctx.rows('groups').map((group) => [group.id, group]))
+  return (groupId) => groupTimeZone(byId.get(groupId))
 }

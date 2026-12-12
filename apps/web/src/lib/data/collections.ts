@@ -539,13 +539,17 @@ export function collections(): Collections {
   return all
 }
 
-export async function refresh(names: readonly ResourceName[]): Promise<void> {
+/**
+ * Read these lists again. `bySubject`: they were told by the change feed,
+ * which tells the subjects too (`askAgain`).
+ */
+export async function refresh(names: readonly ResourceName[], bySubject = false): Promise<void> {
   const all = collections()
   /* Memberships are read from the Players: what changed one changed them (P3). */
   const read = new Set(names.map((name) => (name === 'memberships' ? 'players' : name)))
   await Promise.all([...read].map((name) => all[name].utils.refetch()))
   /* What a named query answered from these lists is asked again too. */
-  askAgain(names)
+  askAgain(names, bySubject)
 }
 
 export async function preloadAll(): Promise<void> {

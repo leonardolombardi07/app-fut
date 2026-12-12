@@ -1,18 +1,25 @@
 import { createHash } from 'node:crypto'
 import {
+  channelsOfSubject,
   LedgerEntry,
   positions,
   resourceNames,
   rowKey,
   type ResourceName,
   type Row,
+  type SignalChannel,
+  type SubjectKey,
+  type SubjectLookup,
 } from '@repo/domain'
 import {
+  subjectWrites,
+  wroteOf,
   type ApiResponse,
   type Db,
   type Deletion,
   type DeletionKind,
   type MockBackend,
+  type WrittenRow,
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
@@ -45,6 +52,8 @@ import {
   deletionTables,
   processedTable,
   removedTable,
+  subjectChangesTable,
+  subjectHeadsTable,
   tables,
   type TableSpec,
 } from './typed-tables'
@@ -348,6 +357,29 @@ export function scopeOfRow(resource: ResourceName, row: unknown, lookup: Lookup)
   }
   /* attendances, teams, nextMatches, tallies, polls */
   return groupOf(lookup, 'sessions', field(row, 'sessionId'))
+}
+
+/** A day's own rows besides the session itself: they say their session. */
+const dayChildren = new Set<string>(['attendances', 'teams', 'nextMatches', 'tallies', 'polls'])
+
+/**
+ * The pelada day a day's own row belongs to (the session itself, its matches
+ * and their events, its teams, answers, next match and tally), else
+ * undefined: what someone hired from outside to play it reads, its polls
+ * included
+ * (`hiredDays` in `@repo/domain`).
+ */
+export function sessionOfRow(resource: string, row: unknown, lookup: Lookup): string | undefined {
+  if (resource === 'sessions') return field(row, 'id')
+  if (dayChildren.has(resource)) return field(row, 'sessionId')
+  if (resource === 'matches') return nested(row, 'context', 'sessionId')
+  if (resource === 'matchEvents') {
+    const match = field(row, 'matchId')
+    return match === undefined
+      ? undefined
+      : nested(lookup('matches', match), 'context', 'sessionId')
+  }
+  return undefined
 }
 
 const competitionChildren = new Set<ResourceName>([
@@ -698,6 +730,12 @@ type RowWrite = {
   deletion?: { by: string; at: string } | null
 }
 
+/** What a write does to the subjects, and the rows as written, for `wrote`. */
+type SubjectPlan = ReturnType<typeof subjectWrites> & {
+  after: Map<string, unknown>
+  channels: Map<SubjectKey, SignalChannel[]>
+}
+
 type Plan = {
   writes: RowWrite[]
   processed: string[]
@@ -708,6 +746,22 @@ type Plan = {
   /** Who the change feed tells: the scopes, and readers outside them (`audienceOf`). */
   audience: string[]
   changed: ResourceName[]
+  subjects: SubjectPlan
+}
+
+/** A lookup for placing rows into subjects, over what a write sees. */
+function subjectLookup(get: (resource: ResourceName, key: string) => unknown): SubjectLookup {
+  return {
+    get: ((name: ResourceName, key: string) => get(name, key)) as SubjectLookup['get'],
+    playersOfPerson(personId) {
+      const found: Row<'players'>[] = []
+      for (const entry of cache.rows.get('players')?.values() ?? []) {
+        const row = get('players', field(entry.row, 'id') ?? '') as Row<'players'> | undefined
+        if (row?.personId === personId) found.push(row)
+      }
+      return found
+    },
+  }
 }
 
 /**
@@ -722,15 +776,17 @@ type Plan = {
  * removal is no longer in the group the row belongs to. Tombstones count too.
  * The feed tells these, or their screens would keep what is gone. A person is
  * named `to:<player>`, told to that reader only (`feedScopes`), not `p:`,
- * which is a row's scope and told to everyone.
+ * which is a row's scope and told to everyone. A day's own row is also told
+ * as `day:<session>`, to a goalkeeper from outside it is opened to.
  */
-function audienceOf(resource: string, row: unknown): string[] {
+function audienceOf(resource: string, row: unknown, lookup: Lookup): string[] {
   if (resource === 'groups' || resource === 'openCalls') return ['*']
   if (resource === 'groupInvitations' || resource === 'memberships') {
     const person = field(row, 'playerId')
     return person === undefined ? [] : [`to:${person}`]
   }
-  return []
+  const day = sessionOfRow(resource, row, lookup)
+  return day === undefined ? [] : [`day:${day}`]
 }
 
 function lookupThrough(overlay: Overlay): Lookup {
@@ -746,7 +802,7 @@ function changesOf(overlay: Overlay): Plan {
   for (const [resource, puts] of overlay.puts) {
     for (const [key, put] of puts) {
       const entry = cache.rows.get(resource)?.get(key)
-      for (const reader of audienceOf(resource, 'row' in put ? put.row : entry?.row))
+      for (const reader of audienceOf(resource, 'row' in put ? put.row : entry?.row, lookup))
         audience.add(reader)
       if ('gone' in put) {
         if (entry?.row === undefined) continue
@@ -790,7 +846,7 @@ function changesOf(overlay: Overlay): Plan {
     const resource = deletionTables[kind as DeletionKind]
     const entry = cache.rows.get(resource)?.get(id)
     const before = entry?.deletion
-    for (const reader of audienceOf(resource, entry?.row)) audience.add(reader)
+    for (const reader of audienceOf(resource, entry?.row, lookup)) audience.add(reader)
     if (
       (before === undefined && deletion === null) ||
       (before !== undefined && deletion !== null && canonical(before) === canonical(deletion))
@@ -838,6 +894,7 @@ function changesOf(overlay: Overlay): Plan {
   ]
   return {
     writes: sorted,
+    subjects: subjectPlanOf(sorted, lookup),
     processed,
     mirror,
     keys,
@@ -848,6 +905,100 @@ function changesOf(overlay: Overlay): Plan {
     changed,
   }
 }
+
+/**
+ * Each row a write changes, as it was and as it is for a reader (a row under
+ * its own tombstone is not there), placed into subjects
+ * (`subjectWrites`, shared with the mock).
+ */
+function subjectPlanOf(
+  writes: readonly RowWrite[],
+  lookup: (resource: ResourceName, key: string) => unknown,
+): SubjectPlan {
+  const written: WrittenRow[] = []
+  const after = new Map<string, unknown>()
+  for (const write of writes) {
+    if (!isResource(write.resource)) continue
+    const entry = cache.rows.get(write.resource)?.get(write.key)
+    const before = entry?.deletion === undefined ? entry?.row : undefined
+    const deleted =
+      write.deletion === undefined ? entry?.deletion !== undefined : write.deletion !== null
+    const now = deleted || write.gone ? undefined : (write.body ?? entry?.row)
+    if (canonical(before) === canonical(now)) continue
+    written.push({ resource: write.resource, key: write.key, before, after: now })
+    after.set(`${write.resource}\u0000${write.key}`, now)
+  }
+  const placing = subjectLookup(lookup)
+  const placed = subjectWrites(written, placing)
+  /* Where each moved subject's signal goes, read while the write's rows are at hand. */
+  const channels = new Map<SubjectKey, SignalChannel[]>(
+    placed.moved.map((subject) => [subject, channelsOfSubject(subject, placing)]),
+  )
+  return { ...placed, after, channels }
+}
+
+/**
+ * Move the versions of the subjects a write touched and log what it did to
+ * each (docs/design/data-loading.md section 4), in the write's transaction
+ * after it took the head, so versions commit in order. Answers what each
+ * subject's version was before, for `wrote`.
+ */
+/**
+ * The write's change-feed entry and its subject log, in one statement: both
+ * come after the head, which every write in the store waits behind until the
+ * commit, so each statement here is a round trip added to that wait.
+ * Answers each moved subject's version before this write.
+ */
+async function recordChanges(
+  tx: Queryable,
+  seq: number,
+  change: { origin: string | null; resources: string; keys: string; audience: string },
+  plan: SubjectPlan,
+): Promise<Map<string, number>> {
+  const before = new Map<string, number>()
+  const log = [
+    ...plan.entries.map((entry) => ({
+      s: entry.subject,
+      r: entry.resource,
+      k: entry.key,
+      g: entry.gone,
+    })),
+    ...plan.directory.map((entry) => ({
+      s: directorySubject,
+      r: entry.resource,
+      k: entry.key,
+      g: entry.gone,
+    })),
+  ]
+  const old = await tx.query(
+    `WITH changes AS (
+            INSERT INTO store_changes (seq, origin, resources, keys, scopes)
+            VALUES ($2::bigint, $4, $5, $6, $7::text[])),
+          old AS (SELECT subject, version FROM ${subjectHeadsTable} WHERE subject = ANY($1::text[])),
+          heads AS (
+            INSERT INTO ${subjectHeadsTable} (subject, version) SELECT unnest($1::text[]), $2::bigint
+            ON CONFLICT (subject) DO UPDATE SET version = EXCLUDED.version),
+          log AS (
+            INSERT INTO ${subjectChangesTable} (subject, seq, resource, key, gone)
+            SELECT x.s, $2::bigint, x.r, x.k, x.g
+            FROM json_to_recordset(($3::text)::json) AS x(s text, r text, k text, g boolean))
+     SELECT subject, version FROM old`,
+    [
+      pgArray(plan.moved),
+      seq,
+      JSON.stringify(log),
+      change.origin,
+      change.resources,
+      change.keys,
+      change.audience,
+    ],
+  )
+  for (const row of old) before.set(text(row, 'subject'), whole(row, 'version'))
+  return before
+}
+
+/** Where the directory's changes are logged: told to every "since" read. */
+export const directorySubject = 'directory'
 
 /* ------------------------------- Effects --------------------------------- */
 
@@ -1084,6 +1235,8 @@ export async function typedWrite(
       repeated: false,
       effect: undefined,
       head: 0,
+      wrote: [],
+      signals: [],
     }
     try {
       await afterLongWork()
@@ -1183,8 +1336,17 @@ export async function typedWrite(
         /* The tail: the head last, so two scopes wait on each other only from here to the commit. */
         const tail = performance.now()
         const [moved] = await tx.query(
-          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer)
-           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq`,
+          /*
+           * The subject log is whole up to `subjects_seq`. Anything that moved
+           * the head without logging (the previous build during a release or
+           * after a rollback, the rows engine) leaves it behind: everything up
+           * to here is then read whole, by raising the floor to it.
+           */
+          `UPDATE store_meta SET seq = seq + 1, typed_seq = seq + 1, shape = GREATEST(shape, $1::integer),
+             subjects_floor = CASE WHEN subjects_seq = seq THEN subjects_floor
+                                   ELSE GREATEST(subjects_floor, seq) END,
+             subjects_seq = seq + 1
+           WHERE id = 1 AND typed_seq = seq AND engine = 'typed' RETURNING seq, subjects_floor`,
           [rowShape.writes],
         )
         waited = { ...waited, head: waited.head + (performance.now() - tail) }
@@ -1200,17 +1362,34 @@ export async function typedWrite(
            DO UPDATE SET data = EXCLUDED.data, gone = EXCLUDED.gone, seq = EXCLUDED.seq`,
           [JSON.stringify(plan.mirror), seq],
         )
-        await tx.query(
-          `INSERT INTO store_changes (seq, origin, resources, keys, scopes)
-           VALUES ($1::bigint, $2, $3, $4, $5::text[])`,
-          [
-            seq,
+        const heads = await recordChanges(
+          tx,
+          seq,
+          {
             origin,
-            JSON.stringify([...changed]),
-            JSON.stringify(plan.keys),
-            pgArray(plan.audience),
-          ],
+            resources: JSON.stringify([...changed]),
+            keys: JSON.stringify(plan.keys),
+            audience: pgArray(plan.audience),
+          },
+          plan.subjects,
         )
+        /* A subject's version is never below the floor: as a read reports it. */
+        const floor = whole(moved, 'subjects_floor')
+        const from = new Map(
+          plan.subjects.moved.map((subject) => [subject, Math.max(heads.get(subject) ?? 0, floor)]),
+        )
+        written.wrote = wroteOf(
+          plan.subjects.entries,
+          plan.subjects.moved,
+          from,
+          seq,
+          (resource, key) => plan.subjects.after.get(`${resource}\u0000${key}`),
+        )
+        written.signals = written.wrote.map((entry) => ({
+          subject: entry.subject,
+          version: entry.version,
+          channels: plan.subjects.channels.get(entry.subject) ?? [],
+        }))
         if (arrival) {
           await tx.query(
             `INSERT INTO store_commands
@@ -1533,7 +1712,7 @@ async function syncOnce(): Promise<{ from: number; to: number; rows: number }> {
             })),
           )
           await tx.query(
-            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1',
+            'UPDATE store_meta SET typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1',
           )
           dropCache()
           note({ engine: 'typed', syncedRows: rows })
@@ -1704,7 +1883,7 @@ export async function moveToTyped(): Promise<MoveResult> {
             }
             const seq = whole(meta, 'seq')
             await tx.query(
-              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1 WHERE id = 1`,
+              `UPDATE store_meta SET engine = 'typed', typed_seq = seq, typed_generation = typed_generation + 1, subjects_floor = seq WHERE id = 1`,
             )
             dropCache()
             return { moved: true, seq, rows, digest: after.digest, counts: after.counts }

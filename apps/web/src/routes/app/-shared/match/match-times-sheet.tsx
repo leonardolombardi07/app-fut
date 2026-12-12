@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { setMatchTimes, swapMatchSides } from '@/lib/data'
-import { fromLocal, localDay, localTime } from '@/lib/local-time'
+import { fromWallClock, useClockZone, wallClockIn } from '@/lib/local-time'
 import { sideName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
@@ -17,10 +17,10 @@ type Draft = { scheduledAt: Moment; scheduledEndAt: Moment; startedAt: Moment; e
 
 type Field = keyof Draft
 
-function momentOf(instant: string | null): Moment {
+function momentOf(instant: string | null, timeZone: string): Moment {
   if (instant === null) return { day: '', time: '' }
-  const date = new Date(instant)
-  return { day: localDay(date), time: localTime(date) }
+  const { day, time } = wallClockIn(instant, timeZone)
+  return { day, time }
 }
 
 /**
@@ -28,11 +28,11 @@ function momentOf(instant: string | null): Moment {
  * time alone is on the fallback day: a match starts and ends on the day it is
  * played.
  */
-function read(moment: Moment, fallbackDay: string): Instant | null | undefined {
+function read(moment: Moment, fallbackDay: string, timeZone: string): Instant | null | undefined {
   if (moment.day === '' && moment.time === '') return null
   if (moment.time === '') return undefined
   const day = moment.day === '' ? fallbackDay : moment.day
-  return day === '' ? undefined : fromLocal(day, moment.time)
+  return day === '' ? undefined : fromWallClock(day, moment.time, timeZone)
 }
 
 /**
@@ -84,13 +84,14 @@ function TimesForm({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const timeZone = useClockZone()
   const formId = useId()
   const stored = matchTimesOf(match)
   const [draft, setDraft] = useState<Draft>(() => ({
-    scheduledAt: momentOf(stored.scheduledAt),
-    scheduledEndAt: momentOf(stored.scheduledEndAt),
-    startedAt: momentOf(stored.startedAt),
-    endedAt: momentOf(stored.endedAt),
+    scheduledAt: momentOf(stored.scheduledAt, timeZone),
+    scheduledEndAt: momentOf(stored.scheduledEndAt, timeZone),
+    startedAt: momentOf(stored.startedAt, timeZone),
+    endedAt: momentOf(stored.endedAt, timeZone),
   }))
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -99,13 +100,13 @@ function TimesForm({
   const startEditable = match.status === 'live' || match.status === 'finished'
   const endEditable = match.status === 'finished'
 
-  const baseDay = day === undefined ? '' : localDay(new Date(day))
+  const baseDay = day === undefined ? '' : wallClockIn(day, timeZone).day
   const planDay = draft.scheduledAt.day === '' ? baseDay : draft.scheduledAt.day
   const playDay = draft.startedAt.day === '' ? planDay : draft.startedAt.day
-  const scheduledAt = read(draft.scheduledAt, baseDay)
-  const scheduledEndAt = read(draft.scheduledEndAt, planDay)
-  const startedAt = read(draft.startedAt, planDay)
-  const endedAt = read(draft.endedAt, playDay)
+  const scheduledAt = read(draft.scheduledAt, baseDay, timeZone)
+  const scheduledEndAt = read(draft.scheduledEndAt, planDay, timeZone)
+  const startedAt = read(draft.startedAt, planDay, timeZone)
+  const endedAt = read(draft.endedAt, playDay, timeZone)
   const times =
     scheduledAt === undefined ||
     scheduledEndAt === undefined ||

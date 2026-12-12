@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
-import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
+import { useAskDayLedger, useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark } from '../../../-shared/group-mark'
 import { useFormat } from '@/lib/format'
@@ -28,6 +28,7 @@ import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
 import { HubBar, chipIconClass, hubIconClass } from '../../../-shared/hub-bar'
 import { foldAttribute, hubMoreUntil, hubShownFrom, hubTool } from '../../../-shared/hub-fold'
 import { HubLevel } from '../../../-shared/hub-level'
+import { NotFound } from '../../../-shared/not-found'
 import { HubTitle } from '../../../-shared/hub-title'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
@@ -98,11 +99,15 @@ const tabs = [
 /**
  * The day's numbers are about what everyone on the pitch did, so whoever
  * played sees them under Jogadores (without the group's attribute table);
- * the caixa is the group's money, for its people only.
+ * the caixa is the group's money, for its people only. Someone hired from
+ * outside sees what the read rules open to them: the day's own rows, not its
+ * polls or media.
  */
 const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
   member: ['overview', 'matches', 'teams', 'players', 'recap', 'media', 'ledger'],
-  participant: ['overview', 'matches', 'teams', 'players', 'recap', 'media'],
+  keeper: ['overview', 'matches', 'teams', 'players', 'recap'],
+  hired: [],
+  participant: ['overview', 'matches', 'teams', 'players', 'recap'],
   visitor: ['overview', 'recap'],
 }
 
@@ -148,6 +153,8 @@ export function SessionHub({
   const venues = useVenues()
   const group = useGroup(session.groupId)
   const { can } = useStanding(session.groupId, viewer.playerId)
+  /* Every area of the day may ask for its money (the badge, deleting it): one question, asked early. */
+  useAskDayLedger(session.groupId, session.id, viewer.playerId)
   const [settings, setSettings] = useState<{ open: boolean; section: SettingsSection }>({
     open: false,
     section: 'general',
@@ -187,6 +194,9 @@ export function SessionHub({
         />
       </span>
     )
+
+  /* The job is all the group opened to them: it lives on the keeper page, outside the hub. */
+  if (access === 'hired') return <NotFound />
 
   return (
     <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>

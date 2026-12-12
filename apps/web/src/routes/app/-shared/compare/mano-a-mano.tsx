@@ -3,12 +3,12 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import {
-  useBonds,
+  useGroupBonds,
   useGroup,
   usePlayers,
   useStanding,
   useViewer,
-  type GroupInsights,
+  type GroupForm,
 } from '@/lib/data'
 import { absoluteUrl } from '@/lib/share'
 import { PlayerAvatar } from '../player-avatar'
@@ -72,17 +72,15 @@ export function ContenderPicker({
  */
 export function WithBonds({
   groupId,
-  insights,
   children,
 }: {
   groupId: GroupId
-  insights: GroupInsights
   children: (bonds: Bonds | undefined) => ReactNode
 }) {
   const viewer = useViewer()
   const { can } = useStanding(groupId, viewer.playerId)
   const seesTies = can('ties.view')
-  const bonds = useBonds(groupId, insights, seesTies)
+  const bonds = useGroupBonds(groupId, seesTies)
   return children(seesTies ? bonds : undefined)
 }
 
@@ -106,7 +104,7 @@ export function ManoAMano({
   onFocusChange,
 }: {
   groupId: GroupId
-  insights: GroupInsights
+  insights: GroupForm
   a: PlayerId | undefined
   b: PlayerId | undefined
   onChange: (side: 'a' | 'b', playerId: PlayerId | undefined) => void
@@ -128,8 +126,8 @@ export function ManoAMano({
   const players = usePlayers()
   const contenders = useContenders(groupId, insights, sessionId)
   const seesTies = can('ties.view')
-  const bonds = useBonds(groupId, insights, seesTies)
-  const { stats } = useStats(groupId, insights, allTime, allSources)
+  const bonds = useGroupBonds(groupId, seesTies)
+  const { stats } = useStats(groupId, allTime, allSources)
   const minGames = useMemo(() => gamesRange(automaticGames, stats).min, [stats])
   const periodLabel = intl.formatMessage({ id: 'stats.period.all' })
   /* Shared from here, it leads to the statistics' tab, which anyone who played can open. */

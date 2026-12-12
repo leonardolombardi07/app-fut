@@ -114,7 +114,7 @@ project `app-fut-api` (Production) and in GitHub (Actions secret `ADMIN_TOKEN`),
 | Database | Neon, project `raspy-fog-38365807`, branch `production` (Free plan: 6 hours of history) |
 | Hosting | Vercel, projects `app-fut` (web) and `app-fut-api` (API) |
 | Google sign-in | console.cloud.google.com, project "App Fut", client "Joga Bonito web" (status "Testing") |
-| Releases | Every push to `main` runs the "Release" workflow on GitHub |
+| Releases | The owner runs the "Release" workflow on `main` by hand on GitHub |
 | What is still open | `docs/roadmap.md`, "Open items" |
 | Who may sign up and create groups | `SIGN_UP=invite` and `FOUNDERS` on `app-fut-api` ("Sign-in", step 8, below) |
 
@@ -170,6 +170,7 @@ client reports (last request id)  <- x-request-id, server-timing, x-web-commit
 | Every applied command, with its input, actor, request id and time until stored | `store_commands` | Forever (it is the audit trail; `export` takes it out) |
 | Every refused command or upload (4xx), every server failure (5xx), every sign-in step (asked, succeeded, failed) and account change | `store_events` | 30 days |
 | Browser errors and each page's web vitals | `store_events` (`client.error`, `client.vitals`) | 30 days |
+| What each write did to each subject, for the devices' "since" reads | `subject_changes` | 30 days: `subjects-prune.yml` calls `backend.mjs prune` daily; a device away longer reads whole |
 
 Reads that succeed, and reads refused for want of a session (the change feed polls every 1.5 s),
 are only on stdout: durable storage is for what someone may come asking about. Old events are
@@ -345,7 +346,12 @@ What it cannot do, honestly:
 
 ## Deploying
 
-Every push to `main` is a production release by `.github/workflows/release.yml`, one at a time,
+A production release is `.github/workflows/release.yml`, started by hand: "Run workflow" on
+`main` in GitHub's Actions tab (the owner, 2026-12-11; a run from another branch does nothing).
+A push to `main` releases nothing by itself, so unattended sessions, some in the cloud, cannot
+release by mistake; branch protection would be the other guard, and it is not on GitHub's free
+plan for a private repository. The release that first carries this trigger is still started by
+its push. Releases run one at a time,
 never cancelled (Vercel's own deploy of `main` is off, `apps/web/vercel.json`). The API goes
 first and the web app after it. Before anything is installed, every secret and variable it uses
 must be set (the list is in "Switch-over and what is set up where"): one that is not fails the
@@ -732,6 +738,57 @@ field names); server errors at `observe` in `apps/api/src/observe.ts` (Sentry is
 `/api/health` (`uptime.yml` today, Sentry's monitor as the alternative: "Uptime"). Session replay masks every input, and never runs on screens with money or minors
 without review.
 
+## Signals trial
+
+The one-day trial of AWS AppSync Events (`docs/backend.md`, "Signals"; the checklist is
+`docs/design/data-loading.md` section 7). **The owner's to run**: it signs in to AWS, makes
+resources and costs cents. Nothing here touches production, its database or Vercel. Everything
+lives in `sa-east-1` and is deleted at the end. Run from the repository's root, in one Windows
+PowerShell window (the variables live only there).
+
+1. Sign in, and name the bucket after the account:
+   - `aws login`
+   - `$account = aws sts get-caller-identity --query Account --output text; $bucket = "app-fut-signals-trial-$account"; $issuer = "https://$bucket.s3.sa-east-1.amazonaws.com/signals"`
+2. Make the trial's key and issuer files (the private key stays in your home folder, never in the
+   repository or a chat):
+   `node apps/api/scripts/signals-key.mjs $HOME\app-fut-signals-trial.jwk $issuer $HOME\app-fut-signals-trial-issuer`
+3. A bucket that serves those public files and the phone page (the trial's issuer must be HTTPS;
+   in production the API itself serves them under `/api/signals`):
+   - `aws s3api create-bucket --bucket $bucket --region sa-east-1 --create-bucket-configuration LocationConstraint=sa-east-1`
+   - `aws s3api put-public-access-block --bucket $bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false`
+   - `(Get-Content apps/api/signals/trial-bucket-policy.json) -replace 'ACCOUNT', $account | Set-Content $HOME\app-fut-signals-trial-policy.json -Encoding ascii`
+   - `aws s3api put-bucket-policy --bucket $bucket --policy file://$HOME\app-fut-signals-trial-policy.json`
+   - `aws s3 cp $HOME\app-fut-signals-trial-issuer s3://$bucket/signals/ --recursive --content-type application/json`
+   - `aws s3 cp apps/api/signals/trial-phone.html s3://$bucket/trial-phone.html --content-type text/html`
+   - Check: `curl.exe -s "$issuer/.well-known/openid-configuration"` shows the issuer.
+4. The Event API, its namespace and its publishing key, ending in a week:
+   `aws cloudformation deploy --region sa-east-1 --stack-name app-fut-signals-trial --template-file apps/api/signals/appsync-events.yaml --parameter-overrides Issuer=$issuer ApiKeyExpires=$([DateTimeOffset]::UtcNow.AddDays(7).ToUnixTimeSeconds())`
+   If it fails, `aws cloudformation describe-stack-events --region sa-east-1 --stack-name app-fut-signals-trial` says why: that answers the checklist's "can it be made in Sao Paulo".
+5. The variables (the key is read into this window and never printed):
+   - `$out = aws cloudformation describe-stacks --region sa-east-1 --stack-name app-fut-signals-trial --query 'Stacks[0].Outputs' | ConvertFrom-Json`
+   - `$env:SIGNALS_APPSYNC_HTTP = ($out | Where-Object OutputKey -eq Http).OutputValue; $env:SIGNALS_APPSYNC_REALTIME = ($out | Where-Object OutputKey -eq Realtime).OutputValue`
+   - `$apiId = aws appsync list-apis --region sa-east-1 --query "apis[?name=='app-fut-signals'].apiId" --output text`
+   - `$env:SIGNALS_APPSYNC_API_KEY = aws appsync list-api-keys --region sa-east-1 --api-id $apiId --query 'apiKeys[0].id' --output text`
+   - `$env:SIGNALS_ISSUER = $issuer; $env:SIGNALS_TRIAL_KEY_FILE = "$HOME\app-fut-signals-trial.jwk"; $env:SIGNALS_TRIAL_PAGE = "https://$bucket.s3.sa-east-1.amazonaws.com/trial-phone.html"`
+6. The checks, in order (each prints its result; none prints a key):
+   - `node apps/api/scripts/signals-trial.mjs claims`: **the first check**. If it says FIRST CHECK
+     FAILS (or CANNOT RUN), stop here and say so: the next step is a Lambda authorizer or Azure
+     Web PubSub.
+   - `node apps/api/scripts/signals-trial.mjs latency`: from this computer, publish to arrival.
+   - `node apps/api/scripts/signals-trial.mjs expiry`: four minutes, a token ending at two.
+   - `node apps/api/scripts/signals-trial.mjs phone`: open the link it prints on a phone on 4G,
+     Wi-Fi off, and read the median and p95 after three minutes. Also put the browser in the
+     background for a minute, then back. **Done when**: the median is under one second.
+   - The bill a day later (Billing, filter AppSync): whether keep-alives and handler runs count.
+7. Paste the printed results (they hold no secret) to the session that wrote the trial.
+8. Delete it all: `aws cloudformation delete-stack --region sa-east-1 --stack-name app-fut-signals-trial`,
+   `aws s3 rb s3://$bucket --force`, and the files `app-fut-signals-trial*` in your home folder.
+
+Production, later and on the owner's word: a key of its own (`signals-key.mjs`, its content in
+Vercel's `SIGNALS_KEY` for the API project), a stack with `Issuer=https://app-fut-beta.vercel.app/api/signals`
+(once a release carrying `/api/signals` is out), and the variables of `docs/backend.md`,
+"Configuration". Until `SIGNALS` is set, nothing is published.
+
 ## Limits worth knowing
 
 - A refused command's message is the contract's English text from the handlers; the person saw
@@ -875,7 +932,11 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    `app-fut-api`: GET every 60 s, timeout 10 s, down after 3 failures, response capture off (the
    one monitor the free plan includes). `uptime.yml` stays as the check that does not depend on
    Sentry.
-4. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
+4. **The subject log's daily prune** (`subjects-prune.yml`) uses the export's `API_PRODUCTION_URL`
+   and the release's `ADMIN_TOKEN` secret, and does nothing until the owner sets the repository
+   variable `SUBJECTS_PRUNE` to `on`, after the subjects migration is in production. Missed
+   days cost nothing but a larger next run; `backend.mjs prune` does the same by hand.
+5. **Sentry** ("Errors to Sentry"): the web project's Production `VITE_SENTRY_DSN` (the
    `app-fut-web` DSN; then a new build) and the API project's Production `SENTRY_DSN` (the
    `app-fut-api` DSN). Preview only if previews should report too (they say `preview`). In each
    Sentry project, Settings, Security and Privacy: "Prevent Storing of IP Addresses" on, and
@@ -890,7 +951,7 @@ Not done yet (`docs/roadmap.md`, "Safety net"):
    (`app-fut-web`); all three set by the owner on 2026-12-11 (the organization is in the US
    region; an organization token carries its own address, so no `SENTRY_URL` is set). Without
    them a release skips its maps with a notice. Not for previews.
-5. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
+6. **Files in S3** (C23.4; `docs/backend.md`, "Files"). Until this is done, uploads over 4.5 MB
    (videos, large receipts) fail in production as before.
    1. Done 2026-12-11: bucket `app-fut-files` in `sa-east-1`, created with the settings and
       CLI commands in "Bucket settings" and read back. The CORS rule's origins are

@@ -11,7 +11,6 @@ import {
   type GroupId,
   type NetworkFacts,
   type OpenCall,
-  type Player,
   type PlayerAvailability,
   type PlayerId,
   type Standing,
@@ -32,20 +31,26 @@ import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { CompareIcon } from '../../-shared/compare-icon'
 import { ApplicantActions, InviteButton } from '../../-shared/hiring/applicant-actions'
+import { type CandidateFace } from '../../-shared/hiring/candidate-table'
 import { OpenCallSheet } from '../../-shared/hiring/open-call-sheet'
 import { shownPolicy } from '../../-shared/shown-policy'
 import { type ManagedCall } from './player-details'
 import { PostWhen } from './player-details'
-import { ago, callWhere } from './words'
+import { CallWhere } from './call-where'
+import { ago } from './words'
 import { labelsOf, type Subject } from './world'
 
 export type InboxCall = ManagedCall & { subject: Subject }
 
 type Props = {
   calls: readonly InboxCall[]
+  /** Who posted that they are free, as far as the pages loaded (`freePlayers`). */
   posts: readonly PlayerAvailability[]
+  /** More posts to load, and how that goes. */
+  /** `total`: everyone free, as the server counts them, however many pages are in. */
+  free: { total: number; hasMore: boolean; loading: boolean; failed: boolean; more: () => void }
   cards: ReadonlyMap<PlayerId, NetworkFacts>
-  players: ReadonlyMap<PlayerId, Player>
+  players: ReadonlyMap<PlayerId, CandidateFace>
   standingOf: (groupId: GroupId, playerId: PlayerId) => Standing
   /** The group new calls are opened for. */
   groupId: GroupId | undefined
@@ -107,7 +112,7 @@ export function Inbox(props: Props) {
             id="inbox-free"
             className="text-sm font-semibold tracking-wide text-text-muted uppercase"
           >
-            <FormattedMessage id="discover.free" values={{ count: props.posts.length }} />
+            <FormattedMessage id="discover.free" values={{ count: props.free.total }} />
           </h2>
           {props.posts.length === 0 ? (
             <p className="text-sm text-text-muted">
@@ -120,6 +125,7 @@ export function Inbox(props: Props) {
               ))}
             </ul>
           )}
+          <FreeMore {...props.free} />
         </section>
       </div>
 
@@ -136,6 +142,38 @@ export function Inbox(props: Props) {
   )
 }
 
+/** The next page of who is free: asked for, loading, or failed with a retry. */
+function FreeMore({ hasMore, loading, failed, more }: Omit<Props['free'], 'total'>) {
+  if (failed) {
+    return (
+      <div
+        className="flex flex-wrap items-center gap-3"
+        role="alert"
+        data-testid="free-more-failed"
+      >
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="discover.free.more.failed" />
+        </p>
+        <Button variant="secondary" size="sm" data-testid="free-more-retry" onClick={more}>
+          <FormattedMessage id="discover.more.retry" />
+        </Button>
+      </div>
+    )
+  }
+  if (loading) {
+    return (
+      <p className="text-sm text-text-muted" role="status">
+        <FormattedMessage id="discover.free.more.loading" />
+      </p>
+    )
+  }
+  return hasMore ? (
+    <Button variant="secondary" data-testid="free-more" onClick={more}>
+      <FormattedMessage id="discover.free.more" />
+    </Button>
+  ) : null
+}
+
 /** Who is waiting on the organizer first, then who was asked, then the answered. */
 const waitingOrder = { group: 0, player: 1, none: 2 } as const
 
@@ -150,7 +188,6 @@ function byWaiting(a: { status: string; at: string }, b: { status: string; at: s
 
 function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
   const intl = useIntl()
-  const format = useFormat()
   const { call, subject, title } = item
   const left = spotsLeft(call)
   const rows = [...call.applications].sort(byWaiting)
@@ -169,7 +206,7 @@ function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
             {title}
           </button>
           <p className="text-sm text-text-muted first-letter:uppercase">
-            {callWhere(intl, format, labelsOf(subject))}
+            <CallWhere labels={labelsOf(subject)} />
           </p>
         </div>
         <Badge tone={left > 0 ? 'positive' : 'neutral'}>
@@ -338,7 +375,7 @@ function PersonRow({
   when,
   children,
 }: {
-  player: Player
+  player: CandidateFace
   card: NetworkFacts
   selected: boolean
   onOpen: (playerId: PlayerId) => void

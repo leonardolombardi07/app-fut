@@ -116,7 +116,7 @@ export function BottomNav({
   const rail = useRail()
   const pathname = useLocation({ select: (location) => location.pathname })
   const player = usePlayer(viewerId)
-  const mine = useMyGroups(viewerId)
+  const mine = useMyGroups()
   const [switching, setSwitching] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const group = mine.find((each) => each.group.id === groupId)?.group
@@ -192,9 +192,7 @@ export function BottomNav({
           path: `${home}/caixa`,
           content: () => <LedgerMenu groupId={shown.id} viewerId={viewerId} />,
         },
-        badge: (place) => (
-          <NavDebt groupId={shown.id} viewerId={viewerId} place={place} railOpen={rail.open} />
-        ),
+        badge: (place) => <NavDebt groupId={shown.id} place={place} railOpen={rail.open} />,
       },
       roster: {
         place: 'both',
@@ -529,7 +527,6 @@ export function BottomNav({
       {own.slice(1).map((item) => renderItem(item))}
       {group === undefined ? null : renderMore(group)}
       <GroupSwitcherSheet
-        viewerId={viewerId}
         currentId={group?.id}
         initials={mineInitials}
         open={switching}

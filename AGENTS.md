@@ -2,15 +2,15 @@
 
 Read `docs/architecture.md` before any technical work: it is the source of truth and wins over the product spec on technical matters. Open items are in `docs/roadmap.md`; update it in the same commit as the work. The brand's visual reference is `docs/design-reference/landing-page.html`.
 
-## A push to `main` is a production release
+## `main` is what production runs
 
-`https://app-fut-beta.vercel.app` is the real app on real people's data, and every push to `main` runs `.github/workflows/release.yml` (`docs/operations.md`, "Deploying"). Push `main` only on the owner's word, saying first that it is a release and what it carries. Look at screens with `pnpm dev` or on a pull request's preview.
+`https://app-fut-beta.vercel.app` is the real app on real people's data. A release is `.github/workflows/release.yml`, which the owner starts by hand ("Run workflow" on `main`, `docs/operations.md`, "Deploying"); a push to `main` releases nothing by itself once that trigger is on `main` (until then a push still releases). Push or merge `main` only on the owner's word, saying first what it carries; never start the release workflow yourself. Look at screens with `pnpm dev` or on a pull request's preview.
 
 ## Tests: money and trust only
 
-**One suite exists: money and trust** (decided 2026-12-09, C23.9). It lives in `packages/domain/money-trust/` (the rules and projections: centavos, the ledger, the court split, permissions, the entry policy, invites, contact and `isMinorOn`) and `packages/mocks/money-trust/` (the real command handlers on a small fixture with a fixed clock, production's `simulatedChecks` off: who may move money or claim trust, what rows are written, that money rows are never edited, that a refusal writes nothing, a resent command id). Run it with `pnpm test:money-trust` (seconds, no browser, no database); `pnpm check`, CI and a release run it too. Its files are `*.spec.ts`, linted and type-checked like code. `it.fails` marks a known bug: it stays until the bug is fixed, then becomes `it`.
+**One suite exists: money and trust** (decided 2026-12-09, C23.9). It lives in `packages/domain/money-trust/` (the rules and projections: centavos, the ledger, the court split, permissions, the entry policy, invites, contact and `isMinorOn`) and `packages/mocks/money-trust/` (the real command handlers on a small fixture with a fixed clock, production's `simulatedChecks` off: who may move money or claim trust, what rows are written, that money rows are never edited, that a refusal writes nothing, a resent command id; and, the one exception confirmed 2026-12-09, who may read what by subject: what a subject, "since", a command's `wrote` and a history page let each reader see, `subjects.spec.ts`). Run it with `pnpm test:money-trust` (seconds, no browser, no database); `pnpm check`, CI and a release run it too. Its files are `*.spec.ts`, linted and type-checked like code. `it.fails` marks a known bug: it stays until the bug is fixed, then becomes `it`.
 
-**A change to a rule or command that moves, accounts or checks money or trust updates this suite in the same change**: payments, charges, expenses, reversals, fees, the court split, balances and the caixa's totals; identity verification and the `simulated` refusals, a payer's own Pix, claiming a profile, invite links, the entry policy, ties, contact and the minors' rules.
+**A change to a rule or command that moves, accounts or checks money or trust updates this suite in the same change**: payments, charges, expenses, reversals, fees, the court split, balances and the caixa's totals; identity verification and the `simulated` refusals, a payer's own Pix, claiming a profile, invite links, the entry policy, ties, contact and the minors' rules; and who may read what by subject (`@repo/mocks` `subjects.ts`, which the API runs too).
 
 **Everything else is as it was: do not run other tests and do not write new ones** (not `pnpm test`, other Vitest files or browser tests). Finish a change with `pnpm check` and by looking at it in the running app at the widths below. The other unit tests (`packages/*/src/*.test.ts`) are parked, out of lint and type-check: do not update them. The Playwright suite is removed (git history up to `1ef24ab`, branch `parked/e2e-browser-test-edits`): do not restore it unless asked. What tests guarded is kept by hand: catalog entries, `screens.ts`, a fresh `tokens.css`, optimistic commands that never refetch.
 
@@ -18,7 +18,7 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 
 - `pnpm dev` - the web app on mock data, http://localhost:3000 (screen index at `/dev`, component catalog at `/catalog`)
 - `pnpm local` - the web app on the real API on this machine (ports 3300 and 3301; `scripts/local.ps1`, `docs/backend.md` "Running it locally")
-- `pnpm check` - lint, build, type-check and the money and trust tests; must pass before a change is done
+- `pnpm check` - lint (per package, cached by turbo), build, type-check, the money and trust tests, and that `routeTree.gen.ts` in git matches what the build generates; must pass before a change is done
 - `pnpm test:money-trust` - the money and trust tests alone
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - the typed client and `openapi.json`, after changing the contract

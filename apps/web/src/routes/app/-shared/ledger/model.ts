@@ -1,5 +1,5 @@
 import {
-  involves,
+  ledgerSeenBy,
   mayAmend,
   type ChargeEntry,
   type ChargeReason,
@@ -82,6 +82,15 @@ export type FeedItem =
   | ChargeBatch
   | PaymentBatch
 
+/**
+ * A fee still to pay, as the lists show it and marking it paid needs it: a
+ * charge from the ledger, or one the caixa's answer names (`unpaidCharges`).
+ */
+export type Fee = Pick<
+  ChargeEntry,
+  'id' | 'groupId' | 'playerId' | 'amount' | 'reason' | 'period' | 'sessionId' | 'competitionId'
+>
+
 /** The day an instant falls on, in the app's time zone. */
 export type DayOf = (instant: string) => string
 
@@ -91,12 +100,9 @@ function batchKey(entry: ChargeEntry): string {
   return `single:${entry.id}`
 }
 
+/** What one person may see of the caixa: the domain's rule (`ledgerSeenBy`). */
 export function visibleTo(viewer: PlayerId, access: LedgerAccess): (entry: LedgerEntry) => boolean {
-  const all = access.sees === 'everything'
-  return function visible(entry) {
-    if (all || involves(entry, viewer)) return true
-    return access.sees === 'spending' && entry.kind === 'expense' && involves(entry, 'pot')
-  }
+  return ledgerSeenBy(viewer, access)
 }
 
 /**

@@ -10,7 +10,10 @@ import {
   photoPixels,
   requestIdHeader,
   resources,
+  subjectKey,
   type ApiErrorCode,
+  type HistoryFilter,
+  type HistoryResource,
   type AttachmentId,
   type MediaFileId,
   type PhotoId,
@@ -25,6 +28,7 @@ import {
   type ResourceName,
   type Row,
 } from '@repo/domain'
+import { readsHeader, readsOf } from '@repo/domain/wire'
 import { z } from 'zod'
 
 /** A request the API refused, or a response that broke the contract. */
@@ -96,8 +100,23 @@ export type CommandOptions = {
   commandId?: string
 }
 
+/** A page of a group's history: newest first, and where the next one starts (`null`: none). */
+export type HistoryPage<Name extends HistoryResource> = { rows: Row<Name>[]; next: string | null }
+
 export type ApiClient = {
   list: <Name extends ResourceName>(resource: Name) => Promise<Row<Name>[]>
+  /**
+   * A page of a group's history (`GET /{resource}?subject=history:<group>`),
+   * cut as the history subject is for the caller; `before` is the `next` of
+   * the page before, absent for the first; `filter` narrows it to what one
+   * player, day, championship, match or reviewer is in.
+   */
+  historyPage: <Name extends HistoryResource>(
+    resource: Name,
+    groupId: string,
+    before?: string,
+    filter?: HistoryFilter,
+  ) => Promise<HistoryPage<Name>>
   command: <Name extends CommandName>(
     name: Name,
     input: CommandInput<Name>,
@@ -245,6 +264,26 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       return body.data.rows
     },
 
+    async historyPage(resource, groupId, before, filter = {}) {
+      const query = new URLSearchParams({ subject: subjectKey('history', groupId) })
+      if (before !== undefined) query.set('before', before)
+      for (const [key, value] of Object.entries(filter)) query.set(key, value)
+      /* Read as the reader: the cut is theirs, and the prototype knows them only by this header. */
+      const actor = options.actor()
+      const response = await send(`${apiPaths.resource(resource)}?${query.toString()}`, {
+        method: 'GET',
+        ...(actor === undefined ? {} : { headers: { [actorHeader]: actor } }),
+      })
+      if (!response.ok) throw await failure(response)
+      const body = z
+        .object({ rows: z.array(resources[resource]), next: z.string().nullable() })
+        .safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `A page of ${resource} does not match the contract`)
+      }
+      return body.data
+    },
+
     async command(name, input, overrides) {
       const actor = overrides?.actor === undefined ? options.actor() : overrides.actor
       const response = await send(apiPaths.command(name), {
@@ -332,7 +371,26 @@ export type QueryClient = {
   ) => Promise<CommandPreview>
   /** A named query, answered as the actor may see it. */
   query: <Name extends QueryName>(name: Name, input: QueryInput<Name>) => Promise<QueryResult<Name>>
+  /**
+   * The same, for a device that keeps answers: it sends the `ETag` it holds
+   * and is told `held` when that answer is still current, and each answer
+   * says what it was read from (`readsHeader`), so the device knows when to
+   * ask again (docs/design/data-loading.md section 17).
+   */
+  queryTagged: <Name extends QueryName>(
+    name: Name,
+    input: QueryInput<Name>,
+    holds?: string,
+  ) => Promise<TaggedAnswer<QueryResult<Name>>>
 }
+
+/** What a tagged answer was read from: its subjects, anything (`*`), or unknown (untagged). */
+export type AnswerReads = readonly string[] | 'everything' | undefined
+
+/** A named answer and its tag, or "the answer you hold is current". */
+export type TaggedAnswer<Result> =
+  | { kind: 'answer'; result: Result; etag: string | undefined; reads: AnswerReads }
+  | { kind: 'held'; etag: string; reads: AnswerReads }
 
 export function createQueryClient(options: ApiClientOptions): QueryClient {
   const send = sender(options)
@@ -359,21 +417,42 @@ export function createQueryClient(options: ApiClientOptions): QueryClient {
     },
 
     async query(name, input) {
-      const actor = options.actor()
-      const response = await send(apiPaths.query(name), {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(actor === undefined ? {} : { [actorHeader]: actor }),
-        },
-        body: JSON.stringify({ input }),
-      })
-      if (!response.ok) throw await failure(response)
-      const body = z.object({ result: queryOutput(name) }).safeParse(await response.json())
-      if (!body.success) {
-        throw new ApiRequestError('contract', `The answer to ${name} does not match the contract`)
+      const answered = await queryTagged(name, input)
+      /* Nothing was held, so nothing can be told current. */
+      if (answered.kind === 'held') {
+        throw new ApiRequestError('contract', `The answer to ${name} came without a body`)
       }
-      return body.data.result
+      return answered.result
     },
+
+    queryTagged,
+  }
+
+  async function queryTagged<Name extends QueryName>(
+    name: Name,
+    input: QueryInput<Name>,
+    holds?: string,
+  ): Promise<TaggedAnswer<QueryResult<Name>>> {
+    const actor = options.actor()
+    const response = await send(apiPaths.query(name), {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        ...(holds === undefined ? {} : { 'if-none-match': holds }),
+      },
+      body: JSON.stringify({ input }),
+    })
+    const etag = response.headers.get('etag') ?? undefined
+    const reads = readsOf(response.headers.get(readsHeader))
+    if (response.status === 304 && holds !== undefined) {
+      return { kind: 'held', etag: etag ?? holds, reads }
+    }
+    if (!response.ok) throw await failure(response)
+    const body = z.object({ result: queryOutput(name) }).safeParse(await response.json())
+    if (!body.success) {
+      throw new ApiRequestError('contract', `The answer to ${name} does not match the contract`)
+    }
+    return { kind: 'answer', result: body.data.result, etag, reads }
   }
 }

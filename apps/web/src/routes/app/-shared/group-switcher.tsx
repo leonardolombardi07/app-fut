@@ -1,5 +1,5 @@
 import { type ComponentProps } from 'react'
-import { type GroupId, type PlayerId } from '@repo/domain'
+import { type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
@@ -7,10 +7,10 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { DiscoverIcon, NewGroupIcon } from './destination-icons'
 import { GroupMark } from './group-mark'
+import { ItemClock } from './item-clock'
 import { useMyGroups, useNextSessions, type MyGroup } from './my-groups'
 
 const rowClass =
@@ -99,20 +99,17 @@ export function GroupsCard({
 
 /** Each with its next pelada in view, so picking one rarely needs a look inside first. */
 export function GroupList({
-  viewerId,
   currentId,
   onPick,
   columns = false,
 }: {
-  viewerId: PlayerId
   currentId?: GroupId | undefined
   onPick?: () => void
   /** As many columns as fit, for a screen; a sheet keeps one. */
   columns?: boolean
 }) {
   const intl = useIntl()
-  const format = useFormat()
-  const mine = useMyGroups(viewerId)
+  const mine = useMyGroups()
   const next = useNextSessions()
   return (
     <ul
@@ -122,15 +119,30 @@ export function GroupList({
       {mine.map(({ group, role }) => {
         const current = group.id === currentId
         const session = next.get(group.id)
+        /* Each group's next day on its own clock, named when the reader could take it for their own. */
         const coming =
-          session === undefined
-            ? intl.formatMessage({ id: 'groups.next.none' })
-            : session.status === 'live'
-              ? intl.formatMessage({ id: 'session.status.live' })
-              : intl.formatMessage(
-                  { id: 'groups.next' },
-                  { day: format.shortDay(session.startsAt), time: format.time(session.startsAt) },
-                )
+          session === undefined ? (
+            intl.formatMessage({ id: 'groups.next.none' })
+          ) : session.status === 'live' ? (
+            intl.formatMessage({ id: 'session.status.live' })
+          ) : (
+            <ItemClock timeZone={group.timeZone}>
+              {({ format, note }) =>
+                [
+                  intl.formatMessage(
+                    { id: 'groups.next' },
+                    {
+                      day: format.shortDay(session.startsAt),
+                      time: format.time(session.startsAt),
+                    },
+                  ),
+                  note(session.startsAt),
+                ]
+                  .filter((part) => part !== undefined)
+                  .join(dot)
+              }
+            </ItemClock>
+          )
         return (
           <li key={group.id} className="flex">
             <Link
@@ -144,8 +156,11 @@ export function GroupList({
               <GroupMark group={group} zoomable={false} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{group.name}</span>
-                <span className="block truncate text-sm text-text-muted">
-                  {[intl.formatMessage({ id: `member.role.${role}` }), coming].join(dot)}
+                {/* Two lines at most: a phone keeps the next day and its clock in sight. */}
+                <span className="line-clamp-2 text-sm text-text-muted">
+                  {intl.formatMessage({ id: `member.role.${role}` })}
+                  {dot}
+                  {coming}
                 </span>
               </span>
               {current ? (
@@ -176,20 +191,18 @@ export function GroupSwitcherSheet(props: ComponentProps<typeof GroupSwitcherShe
  * phone's "Mais", without the group's screens.
  */
 function GroupSwitcherSheetContent({
-  viewerId,
   currentId,
   initials,
   open,
   onOpenChange,
 }: {
-  viewerId: PlayerId
   currentId: GroupId | undefined
   initials: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const intl = useIntl()
-  const mine = useMyGroups(viewerId)
+  const mine = useMyGroups()
   function close() {
     onOpenChange(false)
   }
