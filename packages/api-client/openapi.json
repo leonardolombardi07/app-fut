@@ -80096,7 +80096,7 @@
         "tags": [
           "queries"
         ],
-        "description": "The people of a group with their playerId and membershipId, role and position, optionally only those whose name contains 'search'. Use it to turn a name into the ids a command needs (answerSession, addCharge, updateMember).",
+        "description": "The people of a group with their playerId and membershipId, role and position, optionally only those whose name contains 'search'. Use it to turn a name into the ids a command needs (answerSession, addCharge, updatePlayer).",
         "requestBody": {
           "required": true,
           "content": {

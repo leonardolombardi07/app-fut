@@ -1238,6 +1238,7 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
 /** The mock's reader: the actor's Players. */
 export function mockSubjectReader(db: Db, person: string, at: Instant): SubjectReader {
   const players = db.rows('players').filter((row) => row.id === person || row.personId === person)
+  const selves = new Set<string>([person, ...players.map((row) => row.id)])
   return subjectReader(
     person,
     players,
