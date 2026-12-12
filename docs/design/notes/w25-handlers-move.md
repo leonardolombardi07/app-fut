@@ -223,7 +223,7 @@ Notes on the order:
 
 ### What else reads the cache (2026-12-12)
 
-Step 7 switches only `execute`, and the web's switch (data-loading.md section 17, piece 9) stops the lists and `preloadAll` but not the requests below, so a cold instance would still load the whole store for them. The performance review (docs/reviews/2026-12-12-performance.md, finding 1) found this was missing from the plan. The inventory runs from the cache out: `typedRead`, `typedWrite` and `syncTyped` in `typed-store.ts`, reached through `read` and `write` in `store.ts`.
+This is the one list of the cache's readers: the performance review's table ("For C22.8: what still reads the whole-store cache") was merged into it on 2026-12-12, with its line references. Step 7 switches only `execute`, and the web's switch (data-loading.md section 17, piece 9) stops the lists and `preloadAll` but not the requests below, so a cold instance would still load the whole store for them. The performance review (docs/reviews/2026-12-12-performance.md, finding 1) found this was missing from the plan. The inventory runs from the cache out: `typedRead`, `typedWrite` and `syncTyped` in `typed-store.ts`, reached through `read` and `write` in `store.ts`.
 
 | Request | Where | Reads instead | Covered by piece 9 |
 |---|---|---|---|
@@ -232,12 +232,12 @@ Step 7 switches only `execute`, and the web's switch (data-loading.md section 17
 | Closing polls past their deadline | `polls.ts` `closeDuePollsSoon` (`operate`) | A scoped write over the reader's groups. `anyDue` is SQL already | No |
 | The lists, member and visitor | `http.ts` `list` | Nothing: removed at stage E | The web stops asking; agents and old pages keep them until stage E |
 | 25 plain named queries (`whoAmI`, `groupOverview`, `sessionDay`, `match`, `championship`, `playerProfile`, `search`, `invite`, `sessionAt`, `joinPreview`, `linkOffer`, `myCalls`, `keeperJob` and others), and every query asked signed out | `http.ts` (`runQuery`), `agent.ts` `runQuery`, MCP | By subject, as the 13 tagged ones are, or their own SQL; the public pages first, since a cold visitor pays for them | In part: screens move to named answers, but these answers still come from the cache |
-| Reading a file | `http.ts` (`mayReadFile` over `readerOf`), `files.ts` `redirectToStored` | The SQL reader, and the file's row with the rows it names (as `sql-probes.ts` reads); a key read | No |
-| Dry runs | `store.ts` `preview`, `agent.ts` `dryRun` and `moneyFor` (`?dry=1`, MCP `preview_command`) | The scoped runner, planning without storing, as the shadow (step 6) does | No |
-| Uploads and photo copies | `files.ts` `admitted`, `copyThrough`; `store.ts` `upload` (7 callers) | Declared scopes through the loader (step 9 named it) | No |
+| Reading a file | `http.ts` (`mayReadFile` over `readerOf`), `files.ts` `redirectToStored` (the row exists, `files.ts:278` in the review) | The SQL reader, and the file's row with the rows it names (as `sql-probes.ts` reads); a key read | No |
+| Dry runs | `store.ts` `preview`, `agent.ts` `dryRun` and `moneyFor` (`?dry=1`, `agent.ts:80`), MCP `preview_command` (`mcp.ts:390`) | The scoped runner, planning without storing, as the shadow (step 6) does | No |
+| Uploads and photo copies | `files.ts` `admitted`, `copyThrough` (`admitUpload` and `admitPhotoCopy`, `files.ts:110` and `:310` in the review); `store.ts` `upload` (7 callers) | Declared scopes through the loader (step 9 named it) | No |
 | Other writes outside `execute` | `store.ts` `operate` (admin seed and people, `account.ts` linking), `runUpgrades`, `replay` (admin) | Scoped writes with a declared scope; upgrades in their own SQL | No |
-| Account and trust checks | `account.ts` (`accountOfPlayer`, `claimableNow`, `claimLinkFor`, `claimPreview`, `linkOfferOf`, `useClaim`); the minors' checks in `channel.ts` and `oauth-http.ts` | A Player or Person by key; the group's members and money through its scope for the claim link and the offer | No |
-| Operator reads | `admin.ts` (seed count, people, links), `simulated.ts` (count, reverse) | Their own SQL | No |
+| Account and trust checks | `account.ts` (`accountOfPlayer`, `claimableNow`, `claimLinkFor`, `claimPreview`, `linkOfferOf`, `useClaim`; lines 179-329 in the review); the minors' checks in `channel.ts` (`:108`) and `oauth-http.ts` (`:292`) | A Player or Person by key; the group's members and money through its scope for the claim link and the offer | No |
+| Operator reads | `admin.ts` (seed count, people, links; lines 287-403), `simulated.ts` (count, reverse; lines 88-123) | Their own SQL | No |
 | The rows engine's sync | `health.ts`, `typed-store.ts` `syncTyped` | Nothing: goes at release N+2 | - |
 
 Steps to add before 9. Each is small and independent of piece 9 unless marked otherwise:
@@ -257,13 +257,23 @@ Steps to add before 9. Each is small and independent of piece 9 unless marked ot
 
   - *Cost and fix.* At 0 ms a round trip the SQL poll spends about 20 ms more at 100 groups: the reader's statement scans `players` by `personId` and `open_calls` by accepted application, and neither has an index. The subject reads already pay the same scan. Two expression indexes would remove it, but they are a migration, so they wait for the owner's word.
 - **9b. One statement for what changed and what moved.** `changesSince` and `movedBetween` become one statement (review finding 6). With 9a, a warm poll is then 2 statements, plus 1 when a day or a cup moved.
-- **9c. Closing polls as a scoped write.** This needs step 7.
+  - *Built 2026-12-12* as `changesAndMoved` in `store.ts`, used by the poll when it reads from SQL; the cache path keeps the two reads. `movedFor` keeps its rules (nothing without a cursor or channels, `everything` past the head or past `movedLimit`).
+  - *Proof.* The 9a listening proof again, over every captured world: 32,804 `/changes` answers from SQL against the cache, 0 differences.
+  - *Measured* at 100 groups, from SQL, at 0 / 5 / 20 ms a round trip: warm poll 28 / 43 / 86 ms and 2 statements (it was 24 / 69 / 101 ms and 3); first poll 133 / 171 / 179 ms, 2 statements.
+- **9c. Closing polls as a scoped write.** It does not need step 7: it is no contract command, so it does not go through `execute`.
+  - *Built 2026-12-12* as `closeDue(actor, at, 'scoped')` in `polls.ts`, beside the operator write (still the default). In one transaction it reads the reader's groups (`listenerIn`), takes those groups' locks under the shared global lock, reads only their open polls and those polls' days, and runs the same `closeDuePolls` over them. The plan is stored by `storePlan`, as any scoped write is, and a plan outside the held scopes runs again. The rows engine always operates.
+  - *Suite.* `subjects.spec.ts` proves, for every persona before and at the deadline, that `closeDuePolls` over what the scoped close reads (`closeReads`) picks exactly the polls it picks over the whole store. No rule changed.
+  - *Proof (PGlite).* Every captured world was replayed into one store and copied byte for byte. 60 days later, each actor in turn closed their groups' polls by the operator write on one copy and by the scoped write on the other: 185 worlds, 1,773 actors, 40 polls closed, the same count, the same tables (`typedDigest`) and the same change feed and subject heads after every close, 0 differences.
+  - *Measured* on a fresh process at 100 groups, the first close at 0 / 5 / 20 ms a round trip: 3,518 / 4,446 / 5,028 ms and 54 statements by the operator write; 289 / 354 / 632 ms and 10 statements scoped.
 - **9d. Named queries without the cache**, the public ones first: `championshipPage`, `invite`, `sessionAt`, `joinPreview`, `linkOffer`. It overlaps piece 9 and C22.5, so it is agreed with them.
 - **9e. Files in SQL.**
 - **9f. Writes outside `execute` through the scoped runner**: dry runs, uploads, `operate`, the admin replay. This needs step 7. Upgrades use their own SQL.
 - **9g. Account and trust checks, and operator reads, in SQL.** The claim checks and the minors' checks are trust, so each comes with a PGlite proof against the cache.
 - **The review's other two fixes:**
   - *Load the cache in one `UNION ALL` statement.* This cuts the 46 statements a cold instance spends on whatever still reads the cache until step 9. It is small and changes no answer.
+    - *Built 2026-12-12* as `readWhole(db, 'one')` in `typed-store.ts`, beside `'each'`, which `loadAll` still uses (`wholeLoad`).
+    - *Proof.* Both ways read the same rows and ids in all 185 replayed worlds (6,371 rows, 598 ids) and in both stores below.
+    - *Measured* on a fresh process, at 0 / 5 / 20 ms a round trip. On the seed (1,322 rows): 562 / 881 / 1,428 ms and 42 statements become 393 / 404 / 299 ms and 1. At 100 groups (78,022 rows): 1,762 / 2,978 / 2,869 ms become 1,571 / 1,674 / 2,285 ms. Past the round trips, the time is the rows themselves.
   - *Prune `processed_commands`.* This deletes rows in the real database, and it decides how long a command id is remembered: a resent id older than that would run again. It is a new trust rule, so it waits for the owner's word.
 
 Step 9's "done when" then holds once 9a to 9g are switched on, stage E has removed the lists, and release N+2 has removed the rows engine.

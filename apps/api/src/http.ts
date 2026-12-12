@@ -52,6 +52,7 @@ import {
   Importing,
   Outdated,
   StoreUnavailable,
+  changesAndMoved,
   changesSince,
   isResource,
   read,
@@ -342,12 +343,22 @@ export async function feed(
     const shown = await publicChannelOf(address, from)
     if (shown !== undefined) channels = [...channels, shown]
   }
-  const changes = await changesSince(since, origin, groups)
+  /* From SQL, what changed and what moved come in one statement (step 9b). */
+  const { movedLimit } = await import('./subjects')
+  const changes =
+    from === 'sql'
+      ? await changesAndMoved(
+          since,
+          origin,
+          groups,
+          since !== undefined && channels.length > 0 ? movedLimit : null,
+        )
+      : { ...(await changesSince(since, origin, groups)), moved: null }
   const feed: ChangeFeed = {
     seq: changes.seq,
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
-    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url), from)),
+    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url), from, changes.moved)),
   }
   return json(200, feed)
 }
@@ -366,11 +377,13 @@ async function movedFor(
   channels: readonly SignalChannel[],
   feed: number,
   from: ListenFrom,
+  /** What moved, already read with the changes; null: read it here. */
+  preread: { subject: string; version: number }[] | undefined | null,
 ): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
   if (since === undefined || channels.length === 0) return { moved: [] }
   if (since > head) return { everything: true }
   const { movedBetween } = await import('./subjects')
-  const moved = await movedBetween(since, head)
+  const moved = preread === null ? await movedBetween(since, head) : preread
   if (moved === undefined) return { everything: true }
   const parsed = moved.flatMap((one) => {
     const valid = Moved.safeParse(one)

@@ -220,7 +220,8 @@ async function checkHead(
   return { ...checkMeta(start.meta), start }
 }
 
-function checkMeta(meta: Row): { seq: number; epoch: string } {
+/** The head as the typed engine checks it, from `store_meta`'s row (`seq, epoch, shape, importing, engine, typed_seq`). */
+export function checkMeta(meta: Row): { seq: number; epoch: string } {
   if (text(meta, 'engine') !== 'typed') throw new EngineSwitched('rows')
   const seq = whole(meta, 'seq')
   if (whole(meta, 'typed_seq') < seq) throw new Behind()

@@ -41,6 +41,9 @@ import {
 import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { createSeed } from '../src/seed'
 import { visibleRows } from '../src/deletions'
+import { closeReads, duePollIds } from '../src/poll-close'
+import { rowsDb } from '../src/rows-db'
+import { readerOf } from '../src/standing'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -2994,6 +2997,32 @@ describe('a day poll closes by itself (C25.15)', () => {
     expect(world.backend.closeDuePolls(people.admin)).toBe(0)
     expect(world.backend.closeDuePolls(people.member)).toBe(0)
     expect(world.snapshot()).toBe(closed)
+  })
+
+  it('closes over what a scoped close reads exactly what it closes over the whole store', () => {
+    /* The API reads only the open polls of the reader's groups and their days (`closeReads`). */
+    const world = voted()
+    for (const at of [justBefore, deadline]) {
+      world.at(at)
+      const instant = Instant.parse(at)
+      for (const as of Object.keys(people) as Person[]) {
+        const scope = { groups: readerOf(world.db, people[as]).groups }
+        const read = closeReads(world.db, scope.groups)
+        const part = rowsDb(
+          [
+            ...read.polls.map((row) => ({ resource: 'polls' as const, row })),
+            ...read.sessions.map((row) => ({ resource: 'sessions' as const, row })),
+          ],
+          [],
+        )
+        expect(duePollIds(part, instant, scope), `${as} at ${at}`).toEqual(
+          duePollIds(world.db, instant, scope),
+        )
+      }
+    }
+    expect(duePollIds(world.db, Instant.parse(deadline), { groups: new Set([ids.group]) })).toEqual(
+      ['poll-z'],
+    )
   })
 
   it("closes a poll with a stored deadline at it, not at the day's", () => {
