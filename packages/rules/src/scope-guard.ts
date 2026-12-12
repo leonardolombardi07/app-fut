@@ -157,77 +157,71 @@ function membershipRow(raw: Raw, key: string): object | undefined {
 export function placeOfRow(raw: Raw, resource: ResourceName, key: string): Place {
   const row: object | undefined =
     resource === 'memberships' ? membershipRow(raw, key) : raw.get(resource, key)
-  switch (resource) {
-    case 'groups':
-      return { group: key }
-    case 'sessions':
-      return { session: key, group: row === undefined ? undefined : field(row, 'groupId') }
-    case 'competitions':
-      return { competition: key, group: row === undefined ? undefined : field(row, 'groupId') }
-    case 'venues':
-      return { venue: key }
-    case 'clubs':
-      return { club: key }
-    case 'people':
-      return { person: key }
-    default:
-      break
+  if (resource === 'groups') return { group: key }
+  if (resource === 'sessions' || resource === 'competitions') {
+    const group = row === undefined ? undefined : field(row, 'groupId')
+    return resource === 'sessions' ? { session: key, group } : { competition: key, group }
   }
+  if (resource === 'venues') return { venue: key }
+  if (resource === 'clubs') return { club: key }
+  if (resource === 'people') return { person: key }
   if (row === undefined) return {}
   return placeOf(raw, resource, row)
 }
 
 /** The place of a row in hand. */
 function placeOf(raw: Raw, resource: ResourceName, row: object): Place {
-  switch (resource) {
-    case 'sessions':
-      return { session: field(row, 'id'), group: field(row, 'groupId') }
-    case 'competitions':
-      return { competition: field(row, 'id'), group: field(row, 'groupId') }
-    case 'memberships':
-      return { group: field(row, 'groupId'), person: field(row, 'playerId') }
-    case 'players': {
-      const groupId = field(row, 'groupId')
-      return groupId === undefined
-        ? { person: field(row, 'id') }
-        : { group: groupId, person: field(row, 'personId') }
-    }
-    case 'matches':
-    case 'teamDrafts':
-      return 'context' in row ? contextPlace(raw, row.context) : {}
-    case 'media': {
-      const place = 'context' in row ? contextPlace(raw, row.context) : {}
-      return { ...place, group: field(row, 'groupId') ?? place.group }
-    }
-    case 'mediaNotes': {
-      const mediaId = field(row, 'mediaId')
-      return mediaId === undefined ? {} : placeOfRow(raw, 'media', mediaId)
-    }
-    case 'matchEvents': {
-      const matchId = field(row, 'matchId')
-      return matchId === undefined ? {} : placeOfRow(raw, 'matches', matchId)
-    }
-    case 'mediaFiles':
-      return 'owner' in row && typeof row.owner === 'object' && row.owner !== null
-        ? { group: field(row.owner, 'groupId'), venue: field(row.owner, 'venueId') }
-        : {}
-    case 'openCalls': {
-      const sessionId = field(row, 'sessionId')
-      const competitionId = field(row, 'competitionId')
-      const inner =
-        sessionId !== undefined
-          ? placeOfRow(raw, 'sessions', sessionId)
-          : competitionId !== undefined
-            ? placeOfRow(raw, 'competitions', competitionId)
-            : {}
-      return { ...inner, group: field(row, 'groupId') ?? inner.group }
-    }
-    case 'availabilities':
-      return { person: field(row, 'playerId') }
-    case 'photos':
-      return { person: field(row, 'personId') ?? field(row, 'playerId') }
-    default:
-      break
+  if (resource === 'sessions') {
+    return { session: field(row, 'id'), group: field(row, 'groupId') }
+  }
+  if (resource === 'competitions') {
+    return { competition: field(row, 'id'), group: field(row, 'groupId') }
+  }
+  if (resource === 'memberships') {
+    return { group: field(row, 'groupId'), person: field(row, 'playerId') }
+  }
+  if (resource === 'players') {
+    const groupId = field(row, 'groupId')
+    return groupId === undefined
+      ? { person: field(row, 'id') }
+      : { group: groupId, person: field(row, 'personId') }
+  }
+  if (resource === 'matches' || resource === 'teamDrafts') {
+    return 'context' in row ? contextPlace(raw, row.context) : {}
+  }
+  if (resource === 'media') {
+    const place = 'context' in row ? contextPlace(raw, row.context) : {}
+    return { ...place, group: field(row, 'groupId') ?? place.group }
+  }
+  if (resource === 'mediaNotes') {
+    const mediaId = field(row, 'mediaId')
+    return mediaId === undefined ? {} : placeOfRow(raw, 'media', mediaId)
+  }
+  if (resource === 'matchEvents') {
+    const matchId = field(row, 'matchId')
+    return matchId === undefined ? {} : placeOfRow(raw, 'matches', matchId)
+  }
+  if (resource === 'mediaFiles') {
+    return 'owner' in row && typeof row.owner === 'object' && row.owner !== null
+      ? { group: field(row.owner, 'groupId'), venue: field(row.owner, 'venueId') }
+      : {}
+  }
+  if (resource === 'openCalls') {
+    const sessionId = field(row, 'sessionId')
+    const competitionId = field(row, 'competitionId')
+    const inner =
+      sessionId !== undefined
+        ? placeOfRow(raw, 'sessions', sessionId)
+        : competitionId !== undefined
+          ? placeOfRow(raw, 'competitions', competitionId)
+          : {}
+    return { ...inner, group: field(row, 'groupId') ?? inner.group }
+  }
+  if (resource === 'availabilities') {
+    return { person: field(row, 'playerId') }
+  }
+  if (resource === 'photos') {
+    return { person: field(row, 'personId') ?? field(row, 'playerId') }
   }
   const sessionId = field(row, 'sessionId')
   if (sessionId !== undefined) {
