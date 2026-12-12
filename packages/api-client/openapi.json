@@ -16276,6 +16276,220 @@
         }
       }
     },
+    "/api/v1/playerLinks": {
+      "get": {
+        "operationId": "list_playerLinks",
+        "tags": [
+          "resources"
+        ],
+        "responses": {
+          "200": {
+            "description": "All playerLinks the actor may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "linked"
+                              },
+                              "personId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "via": {
+                                "type": "string",
+                                "enum": [
+                                  "invitation",
+                                  "claim"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "at",
+                              "kind",
+                              "personId",
+                              "via"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "unlinked"
+                              },
+                              "personId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "by": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "at",
+                              "kind",
+                              "personId"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "groupId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "const": "joined"
+                              },
+                              "merged": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "mergedName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 81
+                              },
+                              "personId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "by": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "groupId",
+                              "playerId",
+                              "at",
+                              "kind",
+                              "merged",
+                              "mergedName"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/createGroup": {
       "post": {
         "operationId": "createGroup",
@@ -20120,7 +20334,7 @@
         "tags": [
           "commands"
         ],
-        "description": "The signed-in person takes a group's player record as theirs, accepting the group's offer: a pending invitation naming it (inviteToGroup's linkPlayerId; a claim link is claimProfile). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without such an invitation or for a player already linked. When the person already has a player in that group the two are joined, refused if both appear on one day. Changes: players, people, groupInvitations.",
+        "description": "The signed-in person takes a group's player record as theirs, accepting the group's offer: a pending invitation naming it (inviteToGroup's linkPlayerId; a claim link is claimProfile). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without such an invitation or for a player already linked. When the person already has a player in that group the two are joined, refused if both appear on one day. Writes a line to the group's log of links (playerLinks), and one for the join. Changes: players, people, groupInvitations, playerLinks.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -20427,7 +20641,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded. Never the account's own profile from before (the player with the person's id), and never the group's last organizer. Changes: players.",
+        "description": "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded. Never the account's own profile from before (the player with the person's id), and never the group's last organizer. Writes a line to the group's log of links (playerLinks) naming the organizer who did it, which the person reads too. Changes: players, playerLinks.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -20710,7 +20924,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, players.",
+        "description": "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Writes a line to the group's log of links (playerLinks) naming the merged player and who joined them; tells no one else. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, players.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -57027,7 +57241,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group's player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked. Changes: players.",
+        "description": "Marks a player profile as claimed (an account, identity not verified), how a guest who joined by link gets an account. A group's player starts a person with its id, who it says they are and how it plays, and is linked to it; the group keeps the names it recorded. Works without signing in; a signed-in caller may only claim their own profile. Does nothing if already claimed or linked. Changes: players, people, playerLinks.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -76462,7 +76676,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, bookings.",
+        "description": "Deletes a whole group: members, sessions, championships, ledger (caixa) and media leave every screen, as a tombstone restoreGroup can undo. Courts it booked are given back. Organizers only. Players keep their profiles. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, bookings.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": true,
@@ -76746,7 +76960,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides.",
+        "description": "Brings back a group deleted with deleteGroup, with its members, sessions, championships and ledger (caixa) as they were. Organizers of the group only. Courts given back stay given back. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -78800,7 +79014,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Only the person invited. Refused if the invitation is no longer pending. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, players, people.",
+        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Before answering, the person reads what comes with the player offered through linkOffer. A link writes a line to the group's log of links (playerLinks). Only the person invited. Refused if the invitation is no longer pending. Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, players, people.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -98776,6 +98990,565 @@
         }
       }
     },
+    "/api/v1/queries/linkOffer": {
+      "post": {
+        "operationId": "query_linkOffer",
+        "tags": [
+          "queries"
+        ],
+        "description": "What a person reads of a Player a group offers them, before taking it (owner's decision 4, 2026-12-12): the group, the name the group knows the Player by, how many days it played there and its balance in the group's caixa (positive: it owes). Nothing else of its rows, which open to the person only once linked. Only the person a pending invitation offering a Player asks (inviteToGroup with linkPlayerId); anyone else, an invitation offering no Player and a closed one are answered as not found.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "invitationId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "invitationId"
+                    ]
+                  }
+                },
+                "required": [
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer, as the caller may see it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "groupId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "groupName": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "balance": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "groupId",
+                        "groupName",
+                        "name",
+                        "days",
+                        "balance"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queries/joinPreview": {
+      "post": {
+        "operationId": "query_joinPreview",
+        "tags": [
+          "queries"
+        ],
+        "description": "Two unlinked Players of one group before they are joined (then mergePlayers): for each, how many days it played there and, to who reads the whole caixa, its balance (positive: it owes); and the first day both were there, if any, which refuses the join. Organizers of the group (roster.edit) only; a Player of another group is not found.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "groupId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "keep": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "merge": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "groupId",
+                      "keep",
+                      "merge"
+                    ]
+                  }
+                },
+                "required": [
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer, as the caller may see it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "players": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "playerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "days": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "balance": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "playerId",
+                              "days"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "metOn": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "session"
+                                },
+                                "sessionId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "sessionId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "competition"
+                                },
+                                "competitionId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "competitionId"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "players"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/queries/networkCards": {
       "post": {
         "operationId": "query_networkCards",
@@ -106644,6 +107417,221 @@
             }
           },
           "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/photos/%7Bid%7D/copy": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "copyPhoto",
+        "tags": [
+          "photos"
+        ],
+        "description": "Copies another group's picture of a Player (from) as a new photo with this id of the Player about to be started from it (playerId; then addPlayers with from and this photo). The bytes are copied, so removing either picture leaves the other. Only who may edit the roster of the group copied from, and never a minor's photo. Idempotent on the id.",
+        "parameters": [
+          {
+            "name": "playerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Copied, or already copied under the same id"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
             "description": "The request was refused",
             "content": {
               "application/json": {

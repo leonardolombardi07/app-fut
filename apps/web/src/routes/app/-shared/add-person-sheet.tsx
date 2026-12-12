@@ -63,6 +63,8 @@ import { BillingField } from './billing-field'
 import { LookAlikes } from './add-person/look-alikes'
 import { type Professional } from './add-person/professionals/pro-picker'
 import { StartFrom, type Source } from './add-person/start-from'
+import { StartFromOther, type FromOther } from './add-person/start-from-other'
+import { useMyGroups } from './my-groups'
 import { PersonSummary, type PersonStepId } from './add-person/summary'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
@@ -236,6 +238,14 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const [attributes, setAttributes] = useState<Attributes>({})
   const [playstyles, setPlaystyles] = useState<AnyPlaystyle[]>([])
   const [sourceId, setSourceId] = useState<Membership['id']>()
+  /* A Player of another group the organizer runs, and what comes from it (owner's decision 6). */
+  const [fromOther, setFromOther] = useState<FromOther>()
+  const myGroups = useMyGroups()
+  const otherGroupNames = new Map(
+    myGroups
+      .filter((mine) => mine.group.id !== groupId && mine.role === 'admin')
+      .map((mine) => [mine.group.id, mine.group.name] as const),
+  )
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
   const [added, setAdded] = useState<string>()
@@ -404,6 +414,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     setAttributes({})
     setPlaystyles([])
     setSourceId(undefined)
+    setFromOther(undefined)
     setShowError(false)
     setClearedAlikes(undefined)
     setWarnedAlikes(undefined)
@@ -433,13 +444,20 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       role,
       ...(billing === 'unset' ? {} : { billing }),
       ...(rates ? { attributes, playstyles } : {}),
+      ...(fromOther === undefined
+        ? {}
+        : { from: { playerId: fromOther.candidate.playerId, take: fromOther.take } }),
     }
     setSaving(then)
     form.setSummaryOpen(false)
     const playerId = await addPlayer({
       groupId,
       person,
-      ...(photo === undefined ? {} : { photo: photo.blob }),
+      ...(photo === undefined
+        ? fromOther?.photo === true
+          ? { copyPhotoOf: fromOther.candidate.playerId }
+          : {}
+        : { photo: photo.blob }),
     })
     setSaving(undefined)
     if (playerId === undefined) return
@@ -541,6 +559,27 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
       </div>
     )
 
+  /* Only for who runs another group: the Players of those groups, never this one's. */
+  const startFromOther =
+    otherGroupNames.size === 0 ? null : (
+      <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
+        <StartFromOther
+          groupId={groupId}
+          groupNames={otherGroupNames}
+          rates={rates}
+          value={fromOther}
+          onChange={(next) => {
+            setFromOther(next)
+            if (next === undefined) return
+            /* The names show in the form, as they will be copied: edited after, the copy wins. */
+            setFirstName(next.candidate.firstName)
+            setLastName(next.candidate.lastName ?? '')
+            setNickname(next.candidate.nickname ?? '')
+          }}
+        />
+      </div>
+    )
+
   const bodies: Record<PersonStepId, ReactNode> = {
     existing: (
       <div className="flex flex-col gap-4">
@@ -561,6 +600,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     basic: (
       <div className="flex flex-col gap-5">
         {added === undefined ? null : status}
+        {startFromOther}
         <PhotoField
           initials={shownInitials}
           value={photo}

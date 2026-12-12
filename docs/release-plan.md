@@ -603,6 +603,35 @@ A rollback never touches the database.
 - **Rehearsed** (2026-12-12): release 17 with the learn half (`9c2c5808`, shape 11 / 10, over B) then this release (`89872cf9`): 4 of 4 groups filled, health current, rollback writable.
 - **Wait:** 24 hours.
 
+### C24.15 screens: linking, undoing and joining Players, and the log of links
+
+- **What it carries:**
+  - the owner's four answers of 2026-12-12 to `docs/design/notes/w25-link-players.md`;
+  - a new append-only table, `player_links`: one line per link, undoing and join, read by the group's organizers and by the person a line names;
+  - two named queries: the offer's summary, for the invitee alone, and the join's preview, for organizers;
+  - the photo copy (`POST /api/v1/photos/{id}/copy`);
+  - the screens.
+- **Built from:** `claude/w25-link-players-screens`, merged with `staging` when its turn comes.
+- **Shape:** unchanged. The table is new and only this release's code reads or writes it.
+- **Migrations:**
+  - `player_links`: the table, deferred keys to `groups`, `players` and `people`, added `NOT VALID`, and the append-only triggers.
+  - `player_links_indexes`: two indexes, built concurrently.
+  - Both only add. They were proven on a throwaway PGlite on 2026-12-12, never on a real database.
+- **Row upgrade:** none. Links made before this release have no line: the log starts at the release.
+- **Order:**
+  - after release 9 (P2), whose commands it writes beside;
+  - independent of the shape releases; it can ride with any release from 16 on;
+  - the migration goes before the code, as every migration does. The release before it ignores the table, so it stays a rollback target.
+- **Read-only checks before:** none beyond the baseline.
+- **Verify after:**
+  - `SELECT count(*) FROM player_links` answers (0 right after the release);
+  - an organizer's link, undoing or join on staging writes one line, and `UPDATE player_links` is refused;
+  - the owner opens an invitation that offers a profile on Você and sees the group, the name, the days and the balance.
+- **Roll back:**
+  - to the release before; the table stays, unread;
+  - drop it only with a later migration, if the log is ever abandoned.
+- **Wait:** 24 hours.
+
 ## For the owner to decide
 
 1. **Six releases instead of two for local `main`.** The two-release plan needs the four part twos reverted, which conflicts in nine files. Cutting at the existing merges needs no new code, keeps C23.6 alone as the roadmap first said, and puts each part two after its part one. Releases 1 and 2, and 4 and 5, could be joined if fewer pushes matter more.

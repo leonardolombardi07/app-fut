@@ -18,6 +18,7 @@ import {
   type MediaFileId,
   type PhotoId,
   type PhotoWidth,
+  type PlayerId,
   type CommandInput,
   type DirectUpload,
   type UploadDeclaration,
@@ -153,6 +154,13 @@ export type ApiClient = {
     bytes: Blob | ArrayBuffer,
     signal?: AbortSignal,
   ) => Promise<void>
+  /**
+   * A copy of the picture `from` shows, as a new photo `id` of the Player
+   * `playerId` about to be added (then `addPlayers` with `photo: id`): new
+   * bytes, sharing nothing with the original. Idempotent on `id`. Counted as
+   * an upload.
+   */
+  copyPhoto: (input: { id: PhotoId; playerId: PlayerId; from: PlayerId }) => Promise<void>
   /** Where a file's bytes are read, for an `<img>` or a link. */
   fileUrl: (id: AttachmentId) => string
   /** Where a photo is read, for an `<img>`: whole, or as the smaller square `width` pixels a side. */
@@ -342,6 +350,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         },
         body: bytes,
         ...(signal === undefined ? {} : { signal }),
+      })
+      if (!response.ok) throw await failure(response)
+    },
+
+    async copyPhoto({ id, playerId, from }) {
+      const actor = options.actor()
+      const query = new URLSearchParams({ playerId, from })
+      const response = await send(`${apiPaths.photoCopy(id)}?${query.toString()}`, {
+        method: 'POST',
+        ...(actor === undefined ? {} : { headers: { [actorHeader]: actor } }),
       })
       if (!response.ok) throw await failure(response)
     },

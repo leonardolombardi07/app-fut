@@ -82,19 +82,19 @@ export const commandDocs = {
   },
   linkPlayer: {
     description:
-      "The signed-in person takes a group's player record as theirs, accepting the group's offer: a pending invitation naming it (inviteToGroup's linkPlayerId; a claim link is claimProfile). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without such an invitation or for a player already linked. When the person already has a player in that group the two are joined, refused if both appear on one day.",
+      "The signed-in person takes a group's player record as theirs, accepting the group's offer: a pending invitation naming it (inviteToGroup's linkPlayerId; a claim link is claimProfile). The person's empty fields among take are filled from the record; history and money stay the player's. Refused without such an invitation or for a player already linked. When the person already has a player in that group the two are joined, refused if both appear on one day. Writes a line to the group's log of links (playerLinks), and one for the join.",
     trust: true,
     undoneBy: 'unlinkPlayer',
   },
   unlinkPlayer: {
     description:
-      "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded. Never the account's own profile from before (the player with the person's id), and never the group's last organizer.",
+      "Ends a link between a group's player and a person: by the person at any time, or by an organizer of the group (roster.edit) within 30 days of the link. The player keeps its history, money and the name the group recorded. Never the account's own profile from before (the player with the person's id), and never the group's last organizer. Writes a line to the group's log of links (playerLinks) naming the organizer who did it, which the person reads too.",
     trust: true,
     destructive: true,
   },
   mergePlayers: {
     description:
-      "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two).",
+      "Joins two players of one group into one: every row of the group naming merge then names keep, and merge is gone. Organizers only (roster.edit). Refused when the two appear on one day (one pelada, one match, one poll), and when either is linked to a person (offer them the other player with inviteToGroup's linkPlayerId instead: accepting joins the two). Writes a line to the group's log of links (playerLinks) naming the merged player and who joined them; tells no one else.",
     trust: true,
     destructive: true,
   },
@@ -864,7 +864,7 @@ export const commandDocs = {
   },
   answerGroupInvitation: {
     description:
-      'Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Only the person invited. Refused if the invitation is no longer pending.',
+      "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Before answering, the person reads what comes with the player offered through linkOffer. A link writes a line to the group's log of links (playerLinks). Only the person invited. Refused if the invitation is no longer pending.",
     trust: true,
   },
   withdrawGroupInvitation: {

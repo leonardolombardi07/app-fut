@@ -1,4 +1,4 @@
-import { requestIdHeader } from '@repo/domain'
+import { LinkOfferSummary, requestIdHeader } from '@repo/domain'
 import { z } from 'zod'
 
 /*
@@ -118,6 +118,12 @@ const ClaimPreview = z.discriminatedUnion('state', [
     firstName: z.string(),
     lastName: z.string().nullable(),
     nickname: z.string().nullable(),
+    /*
+     * What comes with the profile in its group, served by the API (owner's
+     * decision 4, 2026-12-12): the group, its name for them, the days and the
+     * balance. Absent from an API from before it.
+     */
+    offer: LinkOfferSummary.nullable().optional(),
   }),
 ])
 export type ClaimPreview = z.infer<typeof ClaimPreview>
