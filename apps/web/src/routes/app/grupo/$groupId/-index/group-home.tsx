@@ -4,7 +4,6 @@ import {
   lineOf,
   rosterOf,
   type Group,
-  type Match,
   type Competition,
   type GroupId,
   type PlayerId,
@@ -103,8 +102,6 @@ function useIdle(): boolean {
 const pulseSkeleton = <Block className="h-56" />
 
 const abilitiesSkeleton = <Block className="h-80" />
-
-const noMatches: readonly Match[] = []
 
 const recentSkeleton = (
   <div className="@container/pair">
@@ -247,7 +244,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     }
   }, [source])
   const leadItems = useMemo(() => (lead === undefined ? [] : [lead]), [lead])
-  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.matches : noMatches)
+  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.served : undefined)
 
   /* The pelada the home leads with is the likeliest press: its screen is fetched once this one is drawn. */
   const router = useRouter()
