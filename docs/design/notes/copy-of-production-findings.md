@@ -13,9 +13,14 @@ Screens and behaviours only: no names, addresses or ids of real people.
   source map (`sourceMappingURL`).
 - **Expected**: every browser script built with hidden maps (`apps/web/vite/source-maps.ts`), so no
   served script names a map.
-- **Likely cause**: the plugin sets `sourcemap: 'hidden'` for the `client` environment only; a Web
-  Worker is bundled on its own and keeps the visible comment. The plugin moves the `.map` file away,
-  but the comment stays in the served worker.
+- **Cause** (found by the coordinator): not Vite's worker build. The dependency
+  `@tanstack/browser-db-sqlite-persistence` ships `opfs-worker.js` already built, with the comment,
+  and Vite copies it byte for byte. The first reading here (the worker bundled without hidden maps)
+  was wrong.
+- **Fix** (candidate 2a4045e5): the build removes the comment from every copied script or style and
+  keeps its map for Sentry. `copy.yml` gained a `gate` job that builds the API, via and the web and
+  runs the mail fence and the prototype scan before any Neon branch is cut; `release.yml` builds and
+  scans the web before anything is migrated, and checks the day's deployment room before closing.
 - **Why it matters beyond the copy**: `release.yml` runs the same scan after "Migrate production"
   and "Promote the API". The release would stop there with the store closed.
 - **Before it**: everything passed, including both hops on the copy with the invariants kept, the
@@ -23,5 +28,5 @@ Screens and behaviours only: no names, addresses or ids of real people.
 - **Left behind**: nothing. The failure step removed the API copy's deployments; the web was never
   deployed and no address was set. The label's removal ran the teardown, which deleted the Neon
   branch (0 deployments left to remove, no alias).
-- **Status**: sent to the coordinator for a fix and a new pin. The owner's tour of the app waits for
-  a copy that passes.
+- **Status**: fixed and re-pinned at 2a4045e5. The owner's tour of the app waits for a copy that
+  passes on it.
