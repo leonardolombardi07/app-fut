@@ -206,6 +206,7 @@ export const commandPermissions = {
   splitCourt: { kind: 'group', action: 'ledger.edit' },
   castVote: { kind: 'rule', rule: 'vote' },
   submitBallot: { kind: 'rule', rule: 'vote' },
+  closePoll: { kind: 'group', action: 'session.manage' },
   reviewPlayer: { kind: 'rule', rule: 'review' },
   withdrawReview: { kind: 'person' },
   vouchFor: { kind: 'rule', rule: 'vouch' },
