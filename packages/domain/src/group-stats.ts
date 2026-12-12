@@ -1,7 +1,7 @@
 import { goalsCount } from './championship'
 import { statOutcomeOf } from './decider'
 import { pollWinner, type Poll } from './community'
-import { type Competition } from './competition'
+import { competitionTimeZone, type Competition } from './competition'
 import { type CompetitionId, type MatchId, type PlayerId, type SessionId } from './ids'
 import {
   creditedGoals,
@@ -160,6 +160,11 @@ export type DayStats = {
   startsAt: string | null
   /** The pelada itself, on a pelada's day. */
   session: Session | undefined
+  /**
+   * A championship's day: the clock it is on (`competitionTimeZone`), which
+   * its date was read in. A pelada's is its group's, which a day does not know.
+   */
+  timeZone: string | undefined
   /** Matches with a result; `null` on a day logged without them. */
   matches: number | null
   /** `null` when nothing was written down about the day. */
@@ -437,6 +442,8 @@ export type OccasionMatches = {
   /** The pelada's start, or the day's first game; `null` for undated games. */
   startsAt: string | null
   session: Session | undefined
+  /** A championship's day: its clock (`DayStats.timeZone`). */
+  timeZone: string | undefined
   /** In played order: kick-off, else the end, else the id. */
   matches: readonly Match[]
 }
@@ -457,7 +464,14 @@ export function occasionsOf(
   for (const session of input.sessions) {
     const occasion: Occasion = { kind: 'session', sessionId: session.id }
     const key = occasionKey(occasion)
-    buckets.set(key, { key, occasion, startsAt: session.startsAt, session, matches: [] })
+    buckets.set(key, {
+      key,
+      occasion,
+      startsAt: session.startsAt,
+      session,
+      timeZone: undefined,
+      matches: [],
+    })
   }
   for (const match of input.matches) {
     if (match.status !== 'finished') continue
@@ -480,7 +494,14 @@ export function occasionsOf(
     const key = occasionKey(occasion)
     let bucket = buckets.get(key)
     if (!bucket) {
-      bucket = { key, occasion, startsAt: at ?? null, session: undefined, matches: [] }
+      bucket = {
+        key,
+        occasion,
+        startsAt: at ?? null,
+        session: undefined,
+        timeZone: competitionTimeZone(competition),
+        matches: [],
+      }
       buckets.set(key, bucket)
     } else if (at !== undefined && (bucket.startsAt === null || at < bucket.startsAt)) {
       bucket.startsAt = at
@@ -804,6 +825,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       occasion,
       startsAt: bucket.startsAt,
       session,
+      timeZone: bucket.timeZone,
       matches: summary.matches > 0 ? summary.matches : null,
       goals: summary.detail === 'none' ? null : summary.goals,
       assists: summary.matches > 0 ? (dayAssists.get(key) ?? 0) : null,

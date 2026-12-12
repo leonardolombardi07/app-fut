@@ -12,13 +12,14 @@ Read `docs/architecture.md` before any technical work: it is the source of truth
 
 **A change to a rule or command that moves, accounts or checks money or trust updates this suite in the same change**: payments, charges, expenses, reversals, fees, the court split, balances and the caixa's totals; identity verification and the `simulated` refusals, a payer's own Pix, claiming a profile, invite links, the entry policy, ties, contact and the minors' rules; and who may read what by subject (`@repo/mocks` `subjects.ts`, which the API runs too).
 
-**Everything else is as it was: do not run other tests and do not write new ones** (not `pnpm test`, other Vitest files or browser tests). Finish a change with `pnpm check` and by looking at it in the running app at the widths below. The other unit tests (`packages/*/src/*.test.ts`) are parked, out of lint and type-check: do not update them. The Playwright suite is removed (git history up to `1ef24ab`, branch `parked/e2e-browser-test-edits`): do not restore it unless asked. What tests guarded is kept by hand: catalog entries, `screens.ts`, a fresh `tokens.css`, optimistic commands that never refetch.
+**Everything else is as it was: do not run other tests and do not write new ones** (not `pnpm test`, other Vitest files or browser tests). Finish a change with `pnpm check:branch` on its branch (the full `pnpm check` on `staging` is the gate before a push) and by looking at it in the running app at the widths below. The other unit tests (`packages/*/src/*.test.ts`) are parked, out of lint and type-check: do not update them. The Playwright suite is removed (git history up to `1ef24ab`, branch `parked/e2e-browser-test-edits`): do not restore it unless asked. What tests guarded is kept by hand: catalog entries, `screens.ts`, a fresh `tokens.css`, optimistic commands that never refetch.
 
 ## Commands
 
 - `pnpm dev` - the web app on mock data, http://localhost:3000 (screen index at `/dev`, component catalog at `/catalog`)
 - `pnpm local` - the web app on the real API on this machine (ports 3300 and 3301; `scripts/local.ps1`, `docs/backend.md` "Running it locally")
-- `pnpm check` - lint (per package, cached by turbo), build, type-check, the money and trust tests, and that `routeTree.gen.ts` in git matches what the build generates; must pass before a change is done
+- `pnpm check` - lint (per package, cached by turbo), build, type-check, the money and trust tests, and that `routeTree.gen.ts` in git matches what the build generates; the gate the coordinator runs on `staging` before a push
+- `pnpm check:branch` - the light check a session runs on its own branch: the same steps as `pnpm check`, for the packages changed since the merge base with `staging` and every package that depends on them, and it names what it skipped. A root file it cannot reason about (the lockfile, `package.json`, `turbo.json`, `eslint.config.js`, `.gitignore`) sends it to the full `pnpm check`. `--plan` says what it would run and the `HEAVY_PEAK_MB` to ask the heavy lock for, without running it. Time and memory: `docs/operations.md`, "Checks"
 - `pnpm test:money-trust` - the money and trust tests alone
 - `pnpm format` - Prettier (it skips markdown)
 - `pnpm --filter @repo/api-client generate` - the typed client and `openapi.json`, after changing the contract

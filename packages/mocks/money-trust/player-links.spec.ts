@@ -72,7 +72,7 @@ function said(line: PlayerLink | undefined) {
 
 describe('the log of links (decisions 7 and 8)', () => {
   it('writes one line for each link, unlink and join, and none for a refusal', () => {
-    const world = harness({ folded: true })
+    const world = harness()
     walkIn(world, 'abcd1001', 'p-record')
     offerToOtherAdmin(world, 'inv-1', 'p-record')
     world.ok('linkPlayer', { playerId: 'p-record' }, 'otherAdmin')
@@ -112,7 +112,7 @@ describe('the log of links (decisions 7 and 8)', () => {
   })
 
   it('keeps who went in a join, by an organizer or by the person accepting', () => {
-    const world = harness({ folded: true })
+    const world = harness()
     walkIn(world, 'abcd1002', 'p-twice')
     const ledger = JSON.stringify(world.ledger())
     world.refused(
@@ -170,7 +170,7 @@ describe('the log of links (decisions 7 and 8)', () => {
   })
 
   it('is never joined by an organizer alone when either Player is linked (decision 5)', () => {
-    const world = harness({ folded: true })
+    const world = harness()
     walkIn(world, 'abcd1004', 'p-record')
     offerToOtherAdmin(world, 'inv-4', 'p-record')
     world.ok('linkPlayer', { playerId: 'p-record' }, 'otherAdmin')
@@ -183,7 +183,7 @@ describe('the log of links (decisions 7 and 8)', () => {
   })
 
   it('is read by the organizers and by the person a line names, nobody else', async () => {
-    const world = harness({ folded: true, subjects: true })
+    const world = harness({ subjects: true })
     walkIn(world, 'abcd1005', 'p-record')
     offerToOtherAdmin(world, 'inv-5', 'p-record')
     world.ok('linkPlayer', { playerId: 'p-record' }, 'otherAdmin')
@@ -230,7 +230,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
   }
 
   it('is the group, the name it uses, the days and the balance: nothing else', () => {
-    const world = harness({ folded: true })
+    const world = harness()
     world.ok('addCharge', charge('fee-guest', group, people.guest, 2500), 'admin')
     /* A day the guest played: a goal in the day's tally, the day over. */
     world.ok(
@@ -279,7 +279,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
   })
 
   it('is answered only to the person asked, while the offer waits', () => {
-    const world = harness({ folded: true })
+    const world = harness()
     offerToOtherAdmin(world, 'inv-7', people.guest)
     for (const as of ['admin', 'member', 'guest', 'outsider'] as const) {
       expect(offerSummary(world, as, 'inv-7'), as).toEqual({ refused: 'notFound' })
@@ -307,7 +307,7 @@ describe('what a person reads before taking a Player (decision 4)', () => {
 
 describe('the join, before it is confirmed (decision 7)', () => {
   it('shows each side and a day both were there, to organizers only', () => {
-    const world = harness({ folded: true })
+    const world = harness()
     walkIn(world, 'abcd1008', 'p-same-day', ids.live)
     world.ok('addCharge', charge('fee-same-day', group, 'p-same-day', 1500), 'admin')
     const input = { groupId: group, keep: people.guest, merge: 'p-same-day' }
@@ -337,12 +337,8 @@ describe("copying a photo when starting from another group's Player (decision 6)
 
   /** The member, an organizer of the other group, made an organizer here too; the guest pictured. */
   async function pictured(): Promise<Harness> {
-    const world = harness({ folded: true })
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.member}-${group}`, role: 'admin' },
-      'admin',
-    )
+    const world = harness({ shared: true })
+    world.ok('updatePlayer', { playerId: people.member, role: 'admin' }, 'admin')
     const uploaded = await world.backend.uploadPhoto(
       { id: 'ph-guest', playerId: people.guest, contentType: 'image/jpeg', bytes },
       people.admin,

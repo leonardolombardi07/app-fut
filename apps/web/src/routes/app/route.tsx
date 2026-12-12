@@ -115,7 +115,7 @@ function Shell() {
           {/* Who the viewer is, on a pelada or championship and in its side panel, follows its group. */}
           <PageGroup value={pageGroup}>
             {/* So do the clock its times are shown on and the days they fall on. */}
-            <PageClock groupId={params.groupId ?? behind}>
+            <PageClock groupId={params.groupId ?? behind} competitionId={params.competitionId}>
               <PeekHost groupId={groupId} full={immersive}>
                 {/* What scrolls from tablet width up; the router restores and resets it by this id. */}
                 <div

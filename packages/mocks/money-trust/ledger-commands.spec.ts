@@ -365,11 +365,7 @@ describe('fees', () => {
   it('charges the day fee to drop-ins who had a place, never the waiting list, once', () => {
     const world = harness()
     /* The seventh to answer waits for a place: marked drop-in, still not charged. */
-    world.ok(
-      'updateMember',
-      { membershipId: `m-${people.teen}-${group}`, billing: 'dropIn' },
-      'admin',
-    )
+    world.ok('updatePlayer', { playerId: people.teen, billing: 'dropIn' }, 'admin')
     const charged = appendsOnly(world, () => {
       world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')
       world.ok('chargeDropIns', { sessionId: ids.live }, 'admin')
@@ -485,12 +481,48 @@ describe('reading the caixa', () => {
  */
 describe("a group's time zone", () => {
   const auckland = 'Pacific/Auckland'
-  /* Kept on the row as the release that writes it will keep it (shape 11). */
-  function setAuckland(world: Harness): void {
-    const row = world.db.get('groups', group)
-    if (row === undefined) throw new Error('No group')
-    world.db.put('groups', { ...row, timeZone: auckland })
-  }
+
+  it('is set by an organizer alone, to a zone that exists, and a refusal writes nothing', () => {
+    const world = harness()
+    world.refused('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'member', 'forbidden')
+    world.refused(
+      'setGroupTimeZone',
+      { groupId: group, timeZone: auckland },
+      'outsider',
+      'forbidden',
+    )
+    world.refused(
+      'setGroupTimeZone',
+      { groupId: group, timeZone: 'Mars/Olympus' },
+      'admin',
+      'invalid',
+    )
+    expect(world.db.get('groups', group)?.timeZone).toBeUndefined()
+    world.ok('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'admin')
+    expect(world.db.get('groups', group)?.timeZone).toBe(auckland)
+  })
+
+  it('keeps a scheduled day at the time it was set for, and a live one at its instant', () => {
+    const world = harness()
+    /* 19:00 in Sao Paulo (UTC-3); Manaus is UTC-4. */
+    world.ok('setGroupTimeZone', { groupId: group, timeZone: 'America/Manaus' }, 'admin')
+    expect(world.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T23:00:00.000Z')
+    expect(world.db.get('sessions', ids.live)?.startsAt).toBe('2026-12-10T22:00:00.000Z')
+    /* Another group's day is not this group's to move. */
+    expect(world.db.get('sessions', ids.otherLive)?.startsAt).toBe('2026-12-10T22:00:00.000Z')
+    /* The same zone again moves nothing. */
+    world.ok('setGroupTimeZone', { groupId: group, timeZone: 'America/Manaus' }, 'admin')
+    expect(world.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T23:00:00.000Z')
+    /* A refusal moves nothing either. */
+    const refused = harness()
+    refused.refused(
+      'setGroupTimeZone',
+      { groupId: group, timeZone: 'America/Manaus' },
+      'member',
+      'forbidden',
+    )
+    expect(refused.db.get('sessions', ids.ahead)?.startsAt).toBe('2026-12-17T22:00:00.000Z')
+  })
 
   it("dates the court on the pelada's day on the group's clock", () => {
     const southern = harness()
@@ -504,7 +536,7 @@ describe("a group's time zone", () => {
     })
 
     const far = harness()
-    setAuckland(far)
+    far.ok('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'admin')
     far.ok('finishSession', { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' }, 'admin')
     expect(far.ledger().find((entry) => entry.id === 'court')).toMatchObject({
       date: '2026-12-11',
@@ -513,7 +545,7 @@ describe("a group's time zone", () => {
 
   it("cuts the caixa's days on the group's clock unless the asker names one", () => {
     const world = harness()
-    setAuckland(world)
+    world.ok('setGroupTimeZone', { groupId: group, timeZone: auckland }, 'admin')
     world.ok(
       'finishSession',
       { sessionId: ids.live, pollId: 'poll', courtEntryId: 'court' },

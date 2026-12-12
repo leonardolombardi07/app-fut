@@ -249,6 +249,8 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
   const [added, setAdded] = useState<string>()
+  /* Who this sheet added: never a look-alike of the names it still holds, while it closes or after. */
+  const [addedIds, setAddedIds] = useState<readonly PlayerId[]>([])
   /* Invited is not in the group yet, and that is said. */
   const [invited, setInvited] = useState<string>()
   const [query, setQuery] = useState('')
@@ -324,9 +326,9 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     () =>
       lookAlikes(
         { firstName: first, lastName: last, nickname: called },
-        members.map((member) => member.player),
+        members.map((member) => member.player).filter((player) => !addedIds.includes(player.id)),
       ).slice(0, lookAlikeLimit),
-    [members, first, last, called],
+    [members, addedIds, first, last, called],
   )
   const alikesKey = alikes.map((alike) => alike.person.id).join(' ')
   const alikesPending = alikes.length > 0 && clearedAlikes !== alikesKey
@@ -470,6 +472,7 @@ function AddPersonFlow({ groupId, open, onOpenChange, onAdded, onEach, initialNa
     })
     setSaving(undefined)
     if (playerId === undefined) return
+    setAddedIds((ids) => [...ids, playerId])
     onEach?.(playerId)
     if (then === 'close') {
       onOpenChange(false)

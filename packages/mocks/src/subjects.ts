@@ -79,13 +79,13 @@ export type SubjectReader = {
 }
 
 /**
- * The reader from their Players (those linked to them, and a row of the old
- * shape whose id is theirs) and the memberships of the old shape naming them.
+ * The reader from their Players (those linked to them, and one whose id is
+ * theirs): each one's standing in its group. From P3b no membership row is
+ * read (docs/design/person-player.md, section 6.3).
  */
 export function subjectReader(
   person: string,
   players: readonly Row<'players'>[],
-  memberships: readonly Row<'memberships'>[],
   /** For the read rules: the standing members of the reader's groups, and their Players' links to a Person. */
   groups: {
     members: readonly MemberFact[]
@@ -104,11 +104,6 @@ export function subjectReader(
       player.groupId,
       player.standing.kind === 'member' ? player.standing.role : player.standing.kind,
     )
-  }
-  for (const membership of memberships) {
-    if (selves.has(membership.playerId) && !standing.has(membership.groupId)) {
-      standing.set(membership.groupId, membership.role)
-    }
   }
   const rules = readerFrom({
     actor: person,
@@ -1284,14 +1279,13 @@ export function mockSubjectSource(db: Db, log: SubjectLog): SubjectSource {
   }
 }
 
-/** The mock's reader: the actor's Players and the memberships of the old shape. */
+/** The mock's reader: the actor's Players. */
 export function mockSubjectReader(db: Db, person: string, at: Instant): SubjectReader {
   const players = db.rows('players').filter((row) => row.id === person || row.personId === person)
   const selves = new Set<string>([person, ...players.map((row) => row.id)])
   return subjectReader(
     person,
     players,
-    db.rows('memberships').filter((row) => selves.has(row.playerId)),
     {
       members: visibleMembershipsOf(db),
       links: db.rows('players'),

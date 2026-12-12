@@ -1,6 +1,7 @@
 import { visibleContact, type ContactLink } from './contact'
 import { type GroupId, type Instant, type PlayerId, type SessionId } from './ids'
 import { isMinorOn } from './minor'
+import { type AccountFacts } from './person'
 import { otherPositionsOf, type Foot, type Player, type Position } from './player'
 import { type Attendance, type Session } from './session'
 import { reliabilityOf, type TrustProfile, type Vouch } from './trust'
@@ -51,8 +52,12 @@ type NetworkData = {
  */
 export function networkCardOf(
   player: Player,
+  /** Their Person's (`accountFactsOf`), never the Player's own `account`. */
+  account: AccountFacts,
   data: NetworkData,
   at: Instant,
+  /** Whose rows are theirs: a Person's every linked Player (`networkSubjectOf`). Default: the one id. */
+  ids: ReadonlySet<string> = new Set([player.id]),
 ): NetworkCard | undefined {
   if (isMinorOn(player, at)) return undefined
   const finished = new Map<SessionId, GroupId>()
@@ -60,20 +65,20 @@ export function networkCardOf(
     if (session.status === 'finished') finished.set(session.id, session.groupId)
   }
   const said = data.attendances.filter(
-    (row) => row.playerId === player.id && row.answer === 'in' && finished.has(row.sessionId),
+    (row) => ids.has(row.playerId) && row.answer === 'in' && finished.has(row.sessionId),
   )
   const played = said.filter((row) => row.present !== false)
   const groups = new Set(played.flatMap((row) => finished.get(row.sessionId) ?? []))
   const vouchers = new Set(
-    data.vouches.filter((vouch) => vouch.playerId === player.id).map((vouch) => vouch.groupId),
+    data.vouches.filter((vouch) => ids.has(vouch.playerId)).map((vouch) => vouch.groupId),
   )
   return {
     playerId: player.id,
     position: player.position,
     otherPositions: otherPositionsOf(player),
     foot: player.foot,
-    phone: player.account.kind === 'claimed',
-    identity: player.account.kind === 'claimed' && player.account.identityVerified,
+    phone: account.claimed,
+    identity: account.claimed && account.identityVerified,
     vouches: vouchers.size,
     days: played.length,
     groups: groups.size,

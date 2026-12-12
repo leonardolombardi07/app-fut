@@ -49,8 +49,9 @@ export function reachOf(input: {
  * its organizers rate them, so it is theirs to accept. Anything but a known
  * guest is asked, never added.
  */
-export function joinWayOf(player: Pick<Player, 'account'>): 'now' | 'invitation' {
-  return player.account.kind === 'guest' ? 'now' : 'invitation'
+export function joinWayOf(player: Pick<Player, 'personId'>): 'now' | 'invitation' {
+  /* A Person stands behind anyone with an account (P3c); a Player with none is a guest. */
+  return player.personId === undefined ? 'now' : 'invitation'
 }
 
 /**
@@ -84,8 +85,7 @@ function personCardOf(
     ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
     ...(photo === undefined ? {} : { photo }),
     ageBand: 'adult',
-    /* A withheld row is never stored, so never found. */
-    account: player.account.kind === 'guest' ? 'guest' : 'claimed',
+    account: player.personId === undefined ? 'guest' : 'claimed',
     reach,
     groupsInCommon,
   }
@@ -176,7 +176,7 @@ export function findPeople(input: {
   for (const player of input.players) {
     if (player.id === input.viewerId) continue
     /* A guest is one group's record, never shared (Person and Player, decision 6): only people with an account are found. */
-    if (player.account.kind !== 'claimed') continue
+    if (player.personId === undefined) continue
     const playerGroups = groupsOf.get(player.id) ?? none
     if (playerGroups.has(input.groupId)) continue
     const reach = reachOf({ viewerGroups, playerGroups, player, code, at: input.at })

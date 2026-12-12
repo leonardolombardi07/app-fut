@@ -1,5 +1,6 @@
 import {
   displayName,
+  isGuest,
   isMinorOn,
   peopleQueryMin,
   type GroupId,
@@ -182,7 +183,7 @@ function OfferBody({
         )}
       </section>
       {/* Real API only: the prototype has no accounts to claim with. */}
-      {!prototypeEnabled && player.account.kind === 'guest' && !isMinorOn(player, today) ? (
+      {!prototypeEnabled && isGuest(player) && !isMinorOn(player, today) ? (
         <section className="flex flex-col gap-2" data-testid="link-offer-claim">
           <h3 className="font-semibold">
             <FormattedMessage id="link.offer.noAccount" />

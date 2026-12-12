@@ -361,6 +361,8 @@ export const GroupStatsAnswer = z.object({
       occasion: Occasion,
       startsAt: z.string().nullable(),
       session: Session.optional(),
+      /** A championship's day: its own clock (`competitionTimeZone`). Absent from an API before it. */
+      timeZone: z.string().optional(),
       matches: nullableCount,
       goals: nullableCount,
       assists: nullableCount,
@@ -488,7 +490,7 @@ function recordsFrom(records: GroupStatsAnswer['records']): GroupStats['records'
 export function groupStatsFrom(answer: GroupStatsAnswer): GroupStats {
   return {
     ...answer,
-    days: answer.days.map((day) => ({ ...day, session: day.session })),
+    days: answer.days.map((day) => ({ ...day, session: day.session, timeZone: day.timeZone })),
     players: playersFrom(answer.players),
     rivalries: answer.rivalries,
     records: recordsFrom(answer.records),

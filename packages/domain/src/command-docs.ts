@@ -41,33 +41,22 @@ export const commandDocs = {
   },
   addPlayers: {
     description:
-      'Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updateMember takes it, else not set: no fee is charged until an organizer marks it). Someone with an account is invited instead (inviteToGroup). An entry may start from a player of another group the caller also organizes (from: the parts ticked are copied; never history, money, reviews or ties). Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId.',
-    money: true,
-    trust: true,
-  },
-  updateMember: {
-    description:
-      "Changes a member's role or billing in a group (monthly, hired goalkeeper, or unset for not set; dropIn is stored as not set until the next release), and their nickname or position. Organizers only. Refused when it would demote the group's last organizer.",
+      'Adds one or more people to a group as new guest-account players with memberships (role member unless given; billing as given, as updatePlayer takes it, else not set: no fee is charged until an organizer marks it). Someone with an account is invited instead (inviteToGroup). An entry may start from a player of another group the caller also organizes (from: the parts ticked are copied; never history, money, reviews or ties). Organizers only; starting attributes or playstyles also need ratings.edit. Refused when the main position is also among the other positions. New ids: playerId, membershipId.',
     money: true,
     trust: true,
   },
   removeMember: {
     description:
-      "Removes a member from a group: the membership is archived, the player and their history stay. Organizers only. Refused for the group's last organizer. Use restoreMember to put it back.",
+      "Removes a member from a group: their player there is marked as having left, with its history. Organizers only. Refused for the group's last organizer. Use restoreMember to put it back.",
     trust: true,
     destructive: true,
     undoneBy: 'restoreMember',
   },
   restoreMember: {
     description:
-      'Puts back a membership removed with removeMember, exactly as it was (role, billing, ratings). Organizers only. Refused if the person is already in the group again.',
+      'Puts back a member removed with removeMember, exactly as it was (role, billing, ratings). Organizers only. Refused if the person is already in the group again.',
     trust: true,
     undoneBy: 'removeMember',
-  },
-  updatePlayerDetails: {
-    description:
-      "Edits a player's profile: main position, name, nickname, birth date, country, foot, skills, club, height, weight, other positions, photo. Only fields sent change; null clears. The main position is the same one updateMember sets; a main position taken from the other positions leaves that list, and other positions sent with the main one among them are refused. The player themself or an organizer of a group they are in. Refuses a photo, height or weight for a minor. Kept for the previous web app: the person editing themself is updatePerson, an organizer editing a group's player is updatePlayer.",
-    trust: true,
   },
   updatePerson: {
     description:
@@ -113,6 +102,11 @@ export const commandDocs = {
     description:
       "Sets what a goalkeeper hired from outside the group reads of the pelada they were hired for: 'job', the default, their job alone (when, where, the fee, the organizers' contact); 'day', that pelada's tabs too (its overview, matches, teams, the day's numbers and its polls, where they vote too), never its money or media, nor the group's other peladas. Applies at once to every hire, past and to come. Organizers only.",
     trust: true,
+  },
+  setGroupTimeZone: {
+    description:
+      "Sets the time zone the group's days are kept in (an IANA name such as 'America/Manaus'; absent, America/Sao_Paulo): the day and month of its caixa's entries, its schedules, calendars and statistics, and the clock its times are shown on. A scheduled day keeps the day and time it was set for, now on the new clock; days begun or past and entries keep their instants and expenses their own dates, so a payment or charge may move to another day or month. Organizers only.",
+    money: true,
   },
   setAttributes: {
     description:
@@ -849,16 +843,9 @@ export const commandDocs = {
       "Sets what a session's (pelada) court costs, in centavos, shared by those present; zero means no cost. Organizers only. Refused once the session is cancelled or its court expense stands in the ledger (caixa); then reverse that entry instead.",
     money: true,
   },
-  addExistingPlayer: {
-    description:
-      "Gone: a guest is one group's record and is never shared. Always answers not found. To start a player from one of another group the caller also organizes, use addPlayers with from.",
-    money: true,
-    trust: true,
-    undoneBy: 'removeMember',
-  },
   inviteToGroup: {
     description:
-      'Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (use addExistingPlayer), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId.',
+      'Asks someone who has an account to join a group, as a member unless a role is given; they join only by accepting. Organizers only. Refused for someone without an account (added with addPlayers), anyone unreachable, while an invitation waits, or soon after they declined. New ids: invitationId, membershipId.',
     trust: true,
     undoneBy: 'withdrawGroupInvitation',
   },
@@ -870,12 +857,6 @@ export const commandDocs = {
   withdrawGroupInvitation: {
     description:
       'Withdraws a pending invitation to join a group. Organizers only. Refused once it was answered or withdrawn.',
-    trust: true,
-    destructive: true,
-  },
-  setPlayerCode: {
-    description:
-      "Sets the actor's own person code, which lets an organizer find and add them, or null to have none; a new code ends the old one. Only the player themself, an adult with an account. Refused if the code is taken.",
     trust: true,
     destructive: true,
   },

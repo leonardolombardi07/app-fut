@@ -539,10 +539,10 @@ function sqlSource(
 }
 
 /**
- * The reader from Postgres: their Person (or the player of the old shape
- * they are), the Players linked to them and the memberships of the old shape;
- * and for the read rules, the standing members of their live groups, in both
- * shapes (as `visibleMembershipsOf`), with those Players' links to a Person.
+ * The reader from Postgres: their Person, the Players linked to them (or
+ * whose id is theirs); and for the read rules, the standing members of their
+ * live groups (as `visibleMembershipsOf`), with those Players' links to a
+ * Person. From P3b no membership row is read.
  */
 async function readerFrom(
   tx: Queryable,
@@ -550,48 +550,28 @@ async function readerFrom(
   hidden: Hidden,
   at: Instant,
 ): Promise<SubjectReader> {
-  /* One statement: their Players and memberships, then their groups' members. */
+  /* One statement: their Players, then their groups' members (P3b: Players only). */
   const found = tagged(
     await tx.query(
       `WITH mine AS (
          SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
-       selves AS (SELECT $1 AS id UNION SELECT body #>> '{id}' FROM mine),
-       owned AS (
-         SELECT body FROM memberships WHERE NOT gone AND player_id IN (SELECT id FROM selves)),
-       theirs AS (
-         SELECT body #>> '{groupId}' AS g FROM mine UNION SELECT body #>> '{groupId}' FROM owned)
+       theirs AS (SELECT body #>> '{groupId}' AS g FROM mine)
        SELECT 'mine' AS r, body FROM mine
-       UNION ALL SELECT 'owned', body FROM owned
        UNION ALL SELECT 'players', body FROM players
-         WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))
-       UNION ALL SELECT 'memberships', body FROM memberships
          WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))`,
       [actor],
     ),
   )
   const players = (found.get(':mine') ?? []) as Row<'players'>[]
-  const memberships = (found.get(':owned') ?? []) as Row<'memberships'>[]
   /* A deleted group's members are nobody's group-mates any more. */
   const groupPlayers = ((found.get(':players') ?? []) as Row<'players'>[]).filter(
     (row) => row.groupId === undefined || !hidden.groups.has(row.groupId),
   )
-  const groupMemberships = ((found.get(':memberships') ?? []) as Row<'memberships'>[]).filter(
-    (row) => !hidden.groups.has(row.groupId),
-  )
-  /* A membership row wins over the one a Player of P2's shape holds as its standing, as in `membershipsOf`. */
-  const held = new Set(groupMemberships.map((row) => `${row.groupId} ${row.playerId}`))
-  const members: MemberFact[] = [...groupMemberships]
-  for (const player of groupPlayers) {
-    const membership = membershipOfPlayer(player)
-    if (membership !== undefined && !held.has(`${membership.groupId} ${membership.playerId}`)) {
-      members.push(membership)
-    }
-  }
+  const members: MemberFact[] = groupPlayers.flatMap((player) => membershipOfPlayer(player) ?? [])
   const selves = new Set<string>([actor, ...players.map((row) => row.id)])
   return subjectReader(
     actor,
     players,
-    memberships,
     { members, links: groupPlayers, days: await hiredDaysOf(tx, selves, hidden) },
     at,
   )

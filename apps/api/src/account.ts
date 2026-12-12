@@ -46,9 +46,11 @@ import { NotConfigured, database, text, textOrNull, type Queryable, type Row } f
 import { execute, operate, read } from './store'
 
 /*
- * From an account to a player. An account (`auth_user`) proves an email
- * address; everything in the app is done by a `Player`. The two meet in one
- * column, `auth_user.player_id`, written only here, in three ways:
+ * From an account to a Person. An account (`auth_user`) proves an email
+ * address; everything in the app is done by a Person, through their Player
+ * in each group. The two meet in one column, `auth_user.person_id`, written
+ * only here (never `player_id`, the old shape's, since P3c; P3d drops it:
+ * docs/design/person-player.md, section 6.3), in three ways:
  *
  * - **Someone new** says their name and gets a player of their own.
  * - **Someone an organizer already added** opens a claim link while signed
@@ -179,15 +181,16 @@ export async function accountOfPlayer(playerId: string): Promise<boolean> {
     return id.success ? (db.get('players', id.data)?.personId ?? null) : null
   })
   const rows = await database().query(
-    'SELECT 1 FROM auth_user WHERE player_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)',
+    /* A claimed player's Person took its id (`claimProfile`, the fold): either names it. */
+    'SELECT 1 FROM auth_user WHERE person_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)',
     [playerId, personId],
   )
   return rows.length > 0
 }
 
-/** Whether an account already acts as someone: a player of its own, or (from P2) a Person. */
-function hasPlayer(account: Pick<Account, 'playerId' | 'personId'>): boolean {
-  return account.playerId !== null || account.personId !== null
+/** Whether an account already acts as someone: its Person. */
+function hasPlayer(account: Pick<Account, 'personId'>): boolean {
+  return account.personId !== null
 }
 
 /**
@@ -210,11 +213,12 @@ function unclaimable(player: Player, claim: Pick<Claim, 'kind' | 'madeBy'>): Ref
   /* A minor (`isMinorOn`, nobody while age is ignored) does not sign in: guardian links are not built. */
   if (isMinorOn(player, Instant.parse(new Date().toISOString()))) return 'minor'
   /*
-   * An organizer hands out only a guest's profile. The operator may also
-   * hand out one marked claimed that has no account yet (the sample data's,
-   * one moved by hand): whether an account has it is checked in the database.
+   * An organizer hands out only a guest's profile: no Person behind it. The
+   * operator may also hand out one a Person stands behind that no account has
+   * yet (the sample data's, one moved by hand): whether an account has it is
+   * checked in the database.
    */
-  if (claim.kind === 'claim' && claim.madeBy !== 'operator' && player.account.kind !== 'guest') {
+  if (claim.kind === 'claim' && claim.madeBy !== 'operator' && player.personId !== undefined) {
     return 'taken'
   }
   return null
@@ -280,9 +284,10 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
     const id = PlayerId.safeParse(claim.playerId)
     return id.success ? db.get('players', id.data) : undefined
   })
+  /* Theirs: the player their Person took the id of, or one linked to their Person. */
   if (
-    account.playerId === claim.playerId ||
-    (account.personId !== null && player?.personId === account.personId)
+    account.personId !== null &&
+    (account.personId === claim.playerId || player?.personId === account.personId)
   ) {
     return json(200, { state: 'yours' })
   }
@@ -295,9 +300,7 @@ async function claimPreview(account: Account, secret: string): Promise<Response>
    * serves it (owner's decision 4, 2026-12-12): the group, the name it uses,
    * the days and the balance. None for a profile in no group.
    */
-  const { result: offer } = await read((_backend, db) =>
-    linkOfferOf(db, new Date(), player.id),
-  )
+  const { result: offer } = await read((_backend, db) => linkOfferOf(db, new Date(), player.id))
   return json(200, {
     state: 'open',
     firstName: player.firstName,
@@ -340,13 +343,12 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
     )
     if (used === null) throw new Refused('badLink')
     /* Read again, locked: two links opened at once must not both pass. */
-    const [mine] = await tx.query(
-      'SELECT player_id, person_id FROM auth_user WHERE id = $1 FOR UPDATE',
-      [account.userId],
-    )
+    const [mine] = await tx.query('SELECT person_id FROM auth_user WHERE id = $1 FOR UPDATE', [
+      account.userId,
+    ])
     if (!mine) throw new Refused('signedOut')
     /* Thrown, so the link is not spent on an account that cannot take it. */
-    if (textOrNull(mine, 'player_id') !== null || textOrNull(mine, 'person_id') !== null) {
+    if (textOrNull(mine, 'person_id') !== null) {
       throw new Refused('hasPlayer')
     }
     if (used.kind === 'rebind') {
@@ -356,8 +358,8 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
        * account that had either loses both, and the new one is given both.
        */
       const before = await tx.query(
-        `UPDATE auth_user SET player_id = NULL, person_id = NULL
-         WHERE player_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)
+        `UPDATE auth_user SET person_id = NULL
+         WHERE person_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)
          RETURNING id`,
         [used.playerId, personId],
       )
@@ -369,15 +371,14 @@ async function useClaim(account: Account, secret: string, request: Request): Pro
       }
     } else {
       const taken = await tx.query(
-        'SELECT 1 FROM auth_user WHERE player_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)',
+        'SELECT 1 FROM auth_user WHERE person_id = $1 OR ($2::text IS NOT NULL AND person_id = $2)',
         [used.playerId, personId],
       )
       if (taken.length > 0) throw new Refused('taken')
     }
     /* A claim starts a Person with the Player's id (`claimProfile`), unless one is linked already. */
-    await tx.query('UPDATE auth_user SET player_id = $2, person_id = $3 WHERE id = $1', [
+    await tx.query('UPDATE auth_user SET person_id = $2 WHERE id = $1', [
       account.userId,
-      used.playerId,
       personId ?? used.playerId,
     ])
     return used
@@ -424,8 +425,7 @@ const NewProfile = z.object({
  * Someone new says their name and birth date: a Person of their own (P2), with
  * the date kept and the age band it records (`signUpAgeOf`). They have a
  * Player only in a group they come into. Any age signs up: age is ignored
- * (C24.2). The account keeps the id as its player too, as every account of
- * today does: a Person's id is its account's actor.
+ * (C24.2). The Person's id is its account's actor (`auth_user.person_id`).
  */
 async function createProfile(account: Account, body: unknown, request: Request): Promise<Response> {
   if (hasPlayer(account)) throw new Refused('hasPlayer')
@@ -445,9 +445,8 @@ async function createProfile(account: Account, body: unknown, request: Request):
   const player = { id: person.id }
   /* The account first: two requests at once leave one player, not two. */
   const bound = await database().query(
-    /* Both columns: `player_id` for the release before, `person_id` for P3b, which reads it alone. */
-    `UPDATE auth_user SET player_id = $2, person_id = $2
-     WHERE id = $1 AND player_id IS NULL AND person_id IS NULL RETURNING id`,
+    `UPDATE auth_user SET person_id = $2
+     WHERE id = $1 AND person_id IS NULL RETURNING id`,
     [account.userId, player.id],
   )
   if (bound.length === 0) throw new Refused('hasPlayer')
@@ -459,7 +458,7 @@ async function createProfile(account: Account, body: unknown, request: Request):
   } catch (error) {
     /* No player was stored: the account goes back to having none. */
     await database().query(
-      'UPDATE auth_user SET player_id = NULL, person_id = NULL WHERE id = $1 AND player_id = $2',
+      'UPDATE auth_user SET person_id = NULL WHERE id = $1 AND person_id = $2',
       [account.userId, player.id],
     )
     throw error
@@ -737,7 +736,7 @@ async function answer(request: Request): Promise<Response> {
           : {
               /* The account's own id: what an error report from this browser names it by (`lib/telemetry/sentry.ts`). */
               id: signedIn.userId,
-              playerId: signedIn.playerId ?? signedIn.actor,
+              playerId: signedIn.actor,
               name: signedIn.name.slice(0, 80),
               /* Which account this browser is in, so a planted sign-in is seen and left. */
               email: signedIn.email,
@@ -866,11 +865,8 @@ export function handleLanding(request: Request): Promise<Response> {
       headers.set('location', asked?.startsWith(claimPath) === true ? asked : '/entrar/perfil')
       return new Response(null, { status: 302, headers })
     }
-    /* The page knows people by a player id: the account's own while it has one (P1). */
-    headers.append(
-      'set-cookie',
-      viewerCookieText(account.playerId ?? account.actor, isSecure(request)),
-    )
+    /* The page knows people by their Person's id, which a claimed player's was. */
+    headers.append('set-cookie', viewerCookieText(account.actor, isSecure(request)))
     /* Used once: the next sign-in goes to the app. */
     headers.append('set-cookie', returnCookieGone)
     headers.set('location', asked ?? '/app')

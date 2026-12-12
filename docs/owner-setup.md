@@ -20,7 +20,7 @@ Release numbers are those of `docs/release-plan.md`, "The releases, in order".
 | 6 | Sentry | done 2026-12-10 and 11 | releases 4 and 6 | Verify after each |
 | 7 | Uptime | Sentry monitor done 2026-12-11; `uptime.yml` waits for release 5 | release 5 | Verify after release 5 |
 | 8 | Neon history retention | Free plan, 6 hours | before release 7 | Decide: stay or pay |
-| 9 | Neon branch for the dress rehearsal | not made; its tooling is not built | before release 1 | Give the word, then make it |
+| 9 | Neon branch for the dress rehearsal | not made; the tool (`rehearse.ps1 -Copy`) is built, never run on Neon | before release 1 | Give the word, make the branch, run it |
 | 10 | Vercel environment variables | all release-day ones set | release 1 | Read them back by name |
 | 11 | GitHub `SUBJECTS_PRUNE` | unset | after release 15 | Set to `on` |
 | 12 | Google OAuth client, published | in "Testing" | before inviting more people (C21.15) | Fill the consent screen, publish |
@@ -209,28 +209,105 @@ browser's stacks are readable through source maps (C24.18).
 
 ## 9. Neon: the dress-rehearsal branch
 
-**What it is for:** decision 1, a rehearsal on a real copy of production before release day.
-`scripts/rehearse.ps1` today rehearses only on local PGlite copies of production's shape.
+**What it is for:** decision 1. The whole release chain is rehearsed on a real copy of production
+before release day: every migration, row upgrade, health check, rollback check and the plan's
+read-only SQL. The tool is `.\scripts\rehearse.ps1 -Copy`. It is the same chain as the local
+PGlite rehearsal, run against a Neon branch you make by hand.
 
-- **Needed by:** before release 1.
+- **Needed by:** before release 1. Run it as late as possible, so the copy is production as it
+  will be released.
 - **State:**
-  - Approved as a plan. It needs the owner's word and the owner's hand.
-  - **Not built:** no script runs the release chain against a Neon branch, so the variable it
-    would read and its exact steps cannot be given yet.
-  - `release.yml` already makes its own one-day `rehearsal/main-<run>` branch for each release
-    that carries migrations. That one is automatic and separate from this.
-- **What you will do, once the tooling exists:**
-  1. Neon console, Branches, New branch. Parent: `production`, from the current point in time.
-     Name it `rehearsal/dress-<date>`.
-  2. Copy its unpooled connection string into your own terminal only, never into a chat or a
-     file in the repository.
-  3. Run the rehearsal command its session documents.
-  4. Delete the branch when done.
-- **Cost:** branches are included in the Free plan up to its branch limit. Compute time while
-  the rehearsal runs counts against the plan's monthly compute hours. Delete the branch to stop
-  both.
-- **How you know it worked:** the rehearsal prints the same "health current" and counts per
-  release as `docs/design/notes/w25-release-rehearsal.md`, on real rows.
+  - Approved as a plan; it needs your word and your hand.
+  - The tool is built. On this machine, through a local Postgres-protocol server standing in for
+    Neon, it stopped before any write on a copy without production's counts, and ran production
+    through release 16 with every check passing
+    (`docs/design/notes/w25-release-rehearsal.md`, "The dress rehearsal"). It has never run
+    against Neon: see "What only your run proves" below.
+  - `release.yml` also makes its own one-day `rehearsal/main-<run>` branch for each release that
+    carries migrations. That one is automatic and separate from this.
+- **Before you start:**
+  - The step table at the top of `scripts/rehearse.ps1` must name the commits release day will
+    ship. Today it names the 2026-12-12 rehearsal's commits. Ask the coordinating session to
+    refresh it against `docs/release-plan.md`.
+  - **Record production's endpoint, once, ahead of the run.** Neon console, the project,
+    Branches, `production`: its compute's endpoint id is the first part of its host, `ep-...`;
+    drop any `-pooler` at its end. Have a session write it in `productionEndpoint` in
+    `scripts/rehearse/production.json`, in a commit of its own. It is a host name, not a secret.
+    The tool refuses to run while it is empty, and refuses a copy on that endpoint. Reading it
+    on another day than the copy's keeps one misread of the console from passing both checks.
+  - Production's counts must be current. In Neon's SQL editor, on `production`, run the
+    baseline and the `production` query of `scripts/rehearse/report.mjs`. They only read. If any
+    number differs from `counts` in `scripts/rehearse/production.json`, have a session update
+    that file and the plan in one commit. The tool stops on any difference.
+  - The run installs and builds about twenty times, so pause other heavy work on this machine.
+- **Steps:**
+  1. Check that `productionEndpoint` in `scripts/rehearse/production.json` is production's (see
+     above).
+  2. Neon console, Branches, New branch:
+     - parent `production`, its current data (head);
+     - name `rehearsal/dress-<date>`, lowercase;
+     - with a compute.
+
+     Note the new compute's endpoint id (`ep-...`). It must differ from the recorded one.
+  3. **Reset the role's password on the new branch:** the branch, Roles, the role in the
+     connection string, Reset password. A child of an unprotected branch, which is every
+     branch on the Free plan, keeps its parent's passwords. Without this reset the copy's
+     connection string would carry production's password. The reset changes only this branch.
+  4. Connect, choose the new branch, turn "Connection pooling" **off**, and copy the connection
+     string. Paste it nowhere but the masked prompt of the next step.
+  5. Open a **new** PowerShell window at the root of a checkout of `staging`. A new window
+     holds no production variable. Run this line; it prompts for the address without showing it
+     and keeps it out of the shell's history:
+
+     ```powershell
+     $s = Read-Host 'Branch address' -AsSecureString; $env:REHEARSAL_DATABASE_URL = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)); Remove-Variable s
+     ```
+
+  6. Run the chain, with the copy's endpoint id from step 2:
+
+     ```powershell
+     .\scripts\rehearse.ps1 -Copy -Branch rehearsal/dress-<date> -Endpoint ep-<the copy>
+     ```
+
+     Type the branch name when it asks. Add `-Look` to open the app (http://127.0.0.1:3400) on the
+     copy after each release.
+  7. Read the end: "Every check passed", or the failed checks. Each step's lines are in
+     `$HOME\app-fut-dress-rehearsal\logs\<step>.txt`. The address is masked in every line and
+     log.
+     The script leaves the window as it found it, so a retry in the same window works. But a
+     branch that has already been written to is spent: for a new attempt after a failure past
+     the count check, make a new branch, reset its password, and set the variable again.
+  8. Close the window; the variable goes with it. Delete the branch in Neon. Delete
+     `$HOME\app-fut-dress-rehearsal`: its logs and the export taken before release 3 hold the
+     copy's personal data.
+- **What the tool refuses, before it writes anything:**
+  - no `REHEARSAL_DATABASE_URL`;
+  - an address that is not a `*.neon.tech` host (or this machine);
+  - a pooled address (`-pooler`);
+  - no production endpoint recorded in `production.json`;
+  - an endpoint that is not the one `-Endpoint` names, or is the recorded production one;
+  - a host already named by `DATABASE_URL`, `DATABASE_URL_UNPOOLED` or `PGHOST` in the window;
+  - a branch name that is not `rehearsal/...`;
+  - a confirmation that does not match the branch name;
+  - starting anywhere but at production's own release, or with `-Seed`, `-Engine rows` or
+    `-Serve`;
+  - a copy whose counts, engine, shape, migrations or row upgrades differ from
+    `production.json`, or that lacks a migration production's build has applied.
+
+  The address is read only from the variable. It is never a parameter, never written to a file
+  and never printed.
+- **What only your run proves:**
+  - Neon's TLS and its connection string as the `postgres` package reads them (`sslmode`, with
+    `channel_binding` removed);
+  - a compute waking up mid-run;
+  - Neon's Postgres version;
+  - real volumes and how long each migration and upgrade takes;
+  - that the endpoint check matches how Neon names hosts.
+- **Cost:** a branch is included in the Free plan up to its branch limit. Its compute time while
+  the chain runs counts against the plan's monthly compute hours. Delete the branch to stop both.
+- **How you know it worked:** "Every check passed". Each release's "after" lines show its
+  upgrades applied, `health` current, and the rollback API healthy, as in
+  `docs/design/notes/w25-release-rehearsal.md`, now on production's rows.
 
 ## 10. Vercel: environment variables
 

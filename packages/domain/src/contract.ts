@@ -42,8 +42,8 @@ import {
   inviteCodeSpares,
   InviteRequirement,
   KeeperView,
+  GroupTimeZone,
   MemberRole,
-  Membership,
   UsualSlot,
   UsualSlots,
 } from './group'
@@ -236,7 +236,6 @@ export const resources = {
   bookings: Booking,
   venueMedia: VenueMedia,
   groups: Group,
-  memberships: Membership,
   attributeChanges: AttributeChange,
   invites: Invite,
   sessions: Session,
@@ -283,6 +282,7 @@ export const resources = {
 
 export type ResourceName = keyof typeof resources
 export const resourceNames = Object.keys(resources) as ResourceName[]
+
 export type Row<Name extends ResourceName> = z.output<(typeof resources)[Name]>
 
 /** The key of a row. Every resource has an `id` except the ones keyed by a pair. */
@@ -373,7 +373,6 @@ function command<Input extends z.ZodType>(spec: CommandSpec<Input>): CommandSpec
 /** What leaves the screens with a group: every resource whose rows belong to one. */
 const groupScoped = [
   'groups',
-  'memberships',
   'attributeChanges',
   'invites',
   'sessions',
@@ -406,11 +405,10 @@ const groupScoped = [
   'playerLinks',
 ] as const satisfies readonly ResourceName[]
 
-/** What someone is and how they play, as `updatePlayerDetails`, `updatePerson` and `updatePlayer` take it. `null` clears. */
+/** What someone is and how they play, as `updatePerson` and `updatePlayer` take it. `null` clears. */
 const personFields = {
   /**
-   * The main position, the same one `updateMember` sets: one value, on the
-   * player. `null` clears it. Never one of `otherPositions` (as sent, or as
+   * The main position: one value, on the player. `null` clears it. Never one of `otherPositions` (as sent, or as
    * kept when not sent); a former other position taken as the main one
    * leaves that list.
    */
@@ -449,7 +447,7 @@ export const commands = {
       monthlyFee: Centavos,
       slots: UsualSlots,
     }),
-    touches: ['groups', 'memberships', 'players'],
+    touches: ['groups', 'players'],
   }),
   addPlayers: command({
     input: z.object({
@@ -482,7 +480,7 @@ export const commands = {
             attributes: Attributes.optional(),
             /** Playstyles to start from. Needs `ratings.edit` as well, like attributes. */
             playstyles: Playstyles.optional(),
-            /** How they pay, as `updateMember` takes it. Absent: not set. */
+            /** How they pay, as `updatePlayer` takes it. Absent: not set. */
             billing: Billing.optional(),
             /**
              * Started from a Player of another group the actor also organizes
@@ -500,38 +498,15 @@ export const commands = {
         )
         .min(1),
     }),
-    touches: ['players', 'memberships'],
-  }),
-  updateMember: command({
-    input: z.object({
-      membershipId: MembershipId,
-      role: MemberRole.optional(),
-      billing: Billing.optional(),
-      /** `null` clears it: a player may have no position. */
-      position: Position.nullable().optional(),
-      nickname: z.string().trim().min(1).nullable().optional(),
-    }),
-    touches: ['memberships', 'players'],
+    touches: ['players'],
   }),
   removeMember: command({
     input: z.object({ membershipId: MembershipId }),
-    touches: ['memberships'],
+    touches: ['players'],
   }),
   /** The opposite of `removeMember`: the membership comes back exactly as it was. */
   restoreMember: command({
     input: z.object({ membershipId: MembershipId }),
-    touches: ['memberships'],
-  }),
-  /**
-   * By the player, or by an organizer of a group they are in. `null` clears.
-   * From P2 it is read as `updatePerson` when the actor is that Person, and as
-   * `updatePlayer` when an organizer edits a group's Player.
-   */
-  updatePlayerDetails: command({
-    input: z.object({
-      playerId: PlayerId,
-      ...personFields,
-    }),
     touches: ['players'],
   }),
   /*
@@ -558,7 +533,7 @@ export const commands = {
       billing: Billing.optional(),
       ...personFields,
     }),
-    touches: ['players', 'memberships'],
+    touches: ['players'],
   }),
   /**
    * By the person, accepting a group's offer of one of its Players: an
@@ -593,7 +568,12 @@ export const commands = {
     input: z.object({ groupId: GroupId, keep: PlayerId, merge: PlayerId }),
     touches: [...groupScoped, 'players'],
   }),
-  /** The person's own code (`setPlayerCode`'s, on the Person). */
+  /**
+   * The person's own code, to hand to an organizer. A new one ends the old;
+   * `null` leaves them with none. Adults with an account only. The caller
+   * brings the code as it brings ids in this contract; the real API should
+   * mint it itself and refuse one that is taken.
+   */
   setPersonCode: command({
     input: z.object({ code: PlayerCode.nullable() }),
     touches: ['people'],
@@ -611,6 +591,16 @@ export const commands = {
     input: z.object({ groupId: GroupId, keeperView: KeeperView }),
     touches: ['groups'],
   }),
+  /**
+   * The time zone the group's days are kept in (`Group.timeZone`): its caixa's
+   * days and months, schedules, calendars and statistics, and the clock its
+   * times are shown on. An IANA name the runtime knows. A day still scheduled
+   * keeps the day and time it was set for, now on the new clock.
+   */
+  setGroupTimeZone: command({
+    input: z.object({ groupId: GroupId, timeZone: GroupTimeZone }),
+    touches: ['groups', 'sessions'],
+  }),
   /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
   setAttributes: command({
     input: z.object({
@@ -618,7 +608,7 @@ export const commands = {
       changeId: AttributeChangeId,
       attributes: Attributes,
     }),
-    touches: ['memberships', 'attributeChanges'],
+    touches: ['players', 'attributeChanges'],
   }),
   /**
    * A table's save: everyone's edited attributes at once, all or none. Each
@@ -645,12 +635,12 @@ export const commands = {
           'One entry per member',
         ),
     }),
-    touches: ['memberships', 'attributeChanges'],
+    touches: ['players', 'attributeChanges'],
   }),
   /** The organizers' word on what a player is known for in the group. Replaces the list. */
   setPlaystyles: command({
     input: z.object({ membershipId: MembershipId, playstyles: Playstyles }),
-    touches: ['memberships'],
+    touches: ['players'],
   }),
   setTie: command({
     input: z.object({
@@ -911,7 +901,7 @@ export const commands = {
       /** The link asked for a phone and the code step was passed. */
       phoneConfirmed: z.boolean(),
     }),
-    touches: ['players', 'memberships', 'invites', 'attendances'],
+    touches: ['players', 'invites', 'attendances'],
     anonymous: true,
   }),
 
@@ -1758,7 +1748,7 @@ export const commands = {
        */
       price: Centavos.optional(),
     }),
-    touches: ['openCalls', 'attendances', 'memberships', 'competitions', 'matches'],
+    touches: ['openCalls', 'attendances', 'players', 'competitions', 'matches'],
   }),
   /** The organizer asks someone who said they are free. Only players who posted can be asked. */
   inviteToCall: command({
@@ -1778,7 +1768,7 @@ export const commands = {
        */
       asks: amount.optional(),
     }),
-    touches: ['openCalls', 'attendances', 'memberships', 'competitions'],
+    touches: ['openCalls', 'attendances', 'players', 'competitions'],
   }),
   /**
    * Take back a request (the player), an invitation (the organizers), or a
@@ -2363,33 +2353,6 @@ export const commands = {
 
   /* People already in the app (people.ts; architecture.md section 6) */
   /**
-   * Bring into a group a profile nobody claimed: there is nobody to ask, so
-   * the membership starts at once, with the group's own view of them empty
-   * (no attributes, no playstyles, billing not set). Refused for someone
-   * with an account (`inviteToGroup`), for a minor, and for anyone the actor
-   * may not reach (`reachOf`).
-   */
-  /**
-   * Gone with Person and Player (docs/design/person-player.md, decision 6): a
-   * guest is a group's record, never shared. From P2 it answers `notFound`
-   * always, as it answered for someone out of reach; P3 removes it. Start a
-   * Player from another group's with `addPlayers` (`from`).
-   */
-  addExistingPlayer: command({
-    input: z.object({
-      groupId: GroupId,
-      playerId: PlayerId,
-      membershipId: MembershipId,
-      /** Absent: a member. A guest is only someone marked as one. */
-      role: MemberRole.optional(),
-      /** The code they were found by, when that is how. */
-      code: PlayerCode.optional(),
-      /** How they pay, as `updateMember` takes it. Absent: not set. */
-      billing: Billing.optional(),
-    }),
-    touches: ['memberships'],
-  }),
-  /**
    * Ask someone who has an account to join a group. Nothing of theirs opens
    * to the group until they accept. Refused for a minor, for anyone the actor
    * may not reach, while an earlier invitation waits, and for
@@ -2430,17 +2393,6 @@ export const commands = {
   withdrawGroupInvitation: command({
     input: z.object({ invitationId: GroupInvitationId }),
     touches: ['groupInvitations'],
-  }),
-  /**
-   * The actor's own code, to hand to an organizer. A new one ends the old;
-   * `null` leaves them with none. Adults with an account only. The caller
-   * brings the code as it brings ids in this contract; the real API should
-   * mint it itself and refuse one that is taken.
-   */
-  setPlayerCode: command({
-    input: z.object({ code: PlayerCode.nullable() }),
-    /* From P2 the code is the Person's: read as `setPersonCode`. */
-    touches: ['players', 'people'],
   }),
 
   /* Beyond normal time (architecture.md section 11, "A level game: extra time, shoot-outs, golden goal"): none of it is play. */
