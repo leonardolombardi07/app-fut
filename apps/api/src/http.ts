@@ -246,9 +246,46 @@ function feedVersionOf(url: URL): number {
   return Number.isSafeInteger(asked) && asked > 0 ? asked : 1
 }
 
+/**
+ * Where the poll and `/signals` learn who listens: the whole-store cache, or
+ * SQL alone (`listenerOf` in `subjects.ts`, step 9a of
+ * w25-handlers-move.md), so a cold instance answers without loading the
+ * store. The routes still read the cache; the rows engine always does.
+ */
+export type ListenFrom = 'cache' | 'sql'
+
+/** What `work` answers in SQL, or undefined on the rows engine: then the cache answers. */
+async function typedOnly<Result>(work: () => Promise<Result>): Promise<Result | undefined> {
+  const { NotTyped } = await import('./subjects')
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof NotTyped) return undefined
+    throw error
+  }
+}
+
 /** The public channel of the championship an address names, while it is published. */
-async function publicChannelOf(address: string): Promise<SignalChannel | undefined> {
-  const { visibleRows } = await import('@repo/mocks')
+async function publicChannelOf(
+  address: string,
+  from: ListenFrom,
+): Promise<SignalChannel | undefined> {
+  const { rowsDb, visibleRows } = await import('@repo/mocks')
+  const candidates =
+    from === 'sql'
+      ? await typedOnly(async () => (await import('./subjects')).competitionsAt(address))
+      : undefined
+  if (candidates !== undefined) {
+    /* The same pick as over every visible row: the candidates are every row it could pick. */
+    const db = rowsDb(
+      candidates.map((row) => ({ resource: 'competitions', row })),
+      [],
+    )
+    function picked<Name extends ResourceName>(name: Name): Row<Name>[] {
+      return visibleRows(db, name)
+    }
+    return publicChannelAt(picked, address)
+  }
   return (
     await read((_backend, db) => {
       function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
@@ -259,12 +296,32 @@ async function publicChannelOf(address: string): Promise<SignalChannel | undefin
   ).result
 }
 
+/** Who listens, as the poll cuts by them: their feed scopes and their channels. */
+async function listenerOf(
+  actor: string,
+  from: ListenFrom,
+): Promise<{ scopes: string[]; channels: SignalChannel[] }> {
+  const { feedScopes, readerOf } = await import('./scope')
+  const reader =
+    from === 'sql'
+      ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
+      : undefined
+  if (reader !== undefined) return { scopes: feedScopes(reader), channels: readerChannels(reader) }
+  return (
+    await read((_backend, db) => {
+      const found = readerOf(db, actor)
+      return { scopes: feedScopes(found), channels: readerChannels(found) }
+    })
+  ).result
+}
+
 /** `GET /changes`: what changed after `since` (`signals.ts` in the web app polls it). */
-async function feed(
+export async function feed(
   url: URL,
   actor: string | null,
   visiting: string | null,
   origin: string | null,
+  from: ListenFrom = 'cache',
 ): Promise<Response> {
   const asked = url.searchParams.get('since')
   const since = asked === null ? undefined : Number(asked)
@@ -275,20 +332,14 @@ async function feed(
   let groups: string[] | null = null
   let channels: SignalChannel[] = []
   if (actor !== null) {
-    const { feedScopes, readerOf } = await import('./scope')
-    const found = (
-      await read((_backend, db) => {
-        const reader = readerOf(db, actor)
-        return { scopes: feedScopes(reader), channels: readerChannels(reader) }
-      })
-    ).result
+    const found = await listenerOf(actor, from)
     groups = found.scopes
     channels = found.channels
   }
   /* The page's championship: its public head is told to whoever is on its page. */
   const address = url.searchParams.get(publicChannelParam)
   if (address !== null) {
-    const shown = await publicChannelOf(address)
+    const shown = await publicChannelOf(address, from)
     if (shown !== undefined) channels = [...channels, shown]
   }
   const changes = await changesSince(since, origin, groups)
@@ -296,7 +347,7 @@ async function feed(
     seq: changes.seq,
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
-    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url))),
+    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url), from)),
   }
   return json(200, feed)
 }
@@ -314,6 +365,7 @@ async function movedFor(
   head: number,
   channels: readonly SignalChannel[],
   feed: number,
+  from: ListenFrom,
 ): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
   if (since === undefined || channels.length === 0) return { moved: [] }
   if (since > head) return { everything: true }
@@ -325,6 +377,10 @@ async function movedFor(
     return valid.success && knownToFeed(valid.data.subject, feed) ? [valid.data] : []
   })
   if (parsed.length === 0) return { moved: [] }
+  if (from === 'sql') {
+    const { movedLookup } = await import('./subjects')
+    return { moved: heardBy(parsed, channels, await movedLookup(parsed)) }
+  }
   const heard = (await read((_backend, db) => heardBy(parsed, channels, lookupIn(db)))).result
   return { moved: heard }
 }
@@ -347,12 +403,31 @@ function issues(error: z.ZodError): string {
  * their own and the days they were hired for. Never cached: a token is the
  * reader's, and a membership change must reach the next one.
  */
-async function signals(actor: string | null, address: string | null): Promise<Response> {
-  const { readerOf } = await import('./scope')
-  const reader = actor === null ? null : (await read((_backend, db) => readerOf(db, actor))).result
-  const shown = address === null ? undefined : await publicChannelOf(address)
-  const { connectionFor } = await import('./signals')
+export async function signals(
+  actor: string | null,
+  address: string | null,
+  from: ListenFrom = 'cache',
+): Promise<Response> {
+  const { adapter, connectionFor } = await import('./signals')
+  /* No vendor: the answer is `none` whoever asks, so nothing is read for it. */
+  if (adapter() === undefined) return json(200, { vendor: 'none' })
+  const reader = actor === null ? null : await readerFor(actor, from)
+  const shown = address === null ? undefined : await publicChannelOf(address, from)
   return json(200, await connectionFor(reader, shown, new Date()))
+}
+
+/** The reader a token names: their groups, their own channel and their hired days. */
+async function readerFor(
+  actor: string,
+  from: ListenFrom,
+): Promise<{ actor: string; groups: Iterable<string>; days: Iterable<string> }> {
+  const reader =
+    from === 'sql'
+      ? await typedOnly(async () => (await import('./subjects')).listenerOf(actor))
+      : undefined
+  if (reader !== undefined) return reader
+  const { readerOf } = await import('./scope')
+  return (await read((_backend, db) => readerOf(db, actor))).result
 }
 
 /** `POST /subjects` (docs/design/data-loading.md section 4): whole, or since a version. */

@@ -10,15 +10,18 @@ import {
   historyOrder,
   hiredDays,
   membershipOfPlayer,
+  normalSlug,
   rowKey,
   type HistoryFilter,
   type HistoryResource,
   subjectContent,
+  subjectOf,
   type MemberFact,
   type ResourceName,
   type Row,
   type SubjectKey,
   type SubjectKind,
+  type SubjectLookup,
   type SubjectsAnswer,
   type SubjectsRequest,
   type Wrote,
@@ -539,10 +542,32 @@ function sqlSource(
 }
 
 /**
- * The reader from Postgres: their Person, the Players linked to them (or
- * whose id is theirs); and for the read rules, the standing members of their
- * live groups (as `visibleMembershipsOf`), with those Players' links to a
- * Person. From P3b no membership row is read.
+ * What a reader is made of, for one statement: their Players (linked to them
+ * or with their id), their groups' Players, and the open calls that accepted
+ * one of their selves, with those calls' groups (`hiredDays`).
+ */
+const readerRows = `mine AS (
+    SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
+  theirs AS (SELECT body #>> '{groupId}' AS g FROM mine),
+  selves AS (SELECT $1::text AS id UNION SELECT body #>> '{id}' FROM mine),
+  hired AS (
+    SELECT body FROM open_calls WHERE NOT gone AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements(body -> 'applications') AS answer
+      WHERE answer ->> 'status' = 'accepted' AND answer ->> 'playerId' IN (SELECT id FROM selves)))`
+
+const readerParts = `SELECT 'mine' AS r, body FROM mine
+  UNION ALL SELECT 'players', body FROM players
+    WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))
+  UNION ALL SELECT 'calls', body FROM hired
+  UNION ALL SELECT 'groups', body FROM groups
+    WHERE NOT gone AND key = ANY(ARRAY(SELECT body #>> '{groupId}' FROM hired))`
+
+/**
+ * The reader from Postgres, in one statement: their Person, the Players
+ * linked to them (or whose id is theirs); and for the read rules, the
+ * standing members of their live groups (as `visibleMembershipsOf`), with
+ * those Players' links to a Person, and the days they were hired for. From
+ * P3b no membership row is read.
  */
 async function readerFrom(
   tx: Queryable,
@@ -550,18 +575,21 @@ async function readerFrom(
   hidden: Hidden,
   at: Instant,
 ): Promise<SubjectReader> {
-  /* One statement: their Players, then their groups' members (P3b: Players only). */
-  const found = tagged(
-    await tx.query(
-      `WITH mine AS (
-         SELECT body FROM players WHERE NOT gone AND ((body #>> '{personId}') = $1 OR key = $1)),
-       theirs AS (SELECT body #>> '{groupId}' AS g FROM mine)
-       SELECT 'mine' AS r, body FROM mine
-       UNION ALL SELECT 'players', body FROM players
-         WHERE NOT gone AND group_id = ANY(ARRAY(SELECT g FROM theirs WHERE g IS NOT NULL))`,
-      [actor],
-    ),
+  return readerOver(
+    tagged(await tx.query(`WITH ${readerRows} ${readerParts}`, [actor])),
+    actor,
+    hidden,
+    at,
   )
+}
+
+/** A reader from the rows `readerRows` names, tagged by part. */
+function readerOver(
+  found: Map<string, unknown[]>,
+  actor: string,
+  hidden: Hidden,
+  at: Instant,
+): SubjectReader {
   const players = (found.get(':mine') ?? []) as Row<'players'>[]
   /* A deleted group's members are nobody's group-mates any more. */
   const groupPlayers = ((found.get(':players') ?? []) as Row<'players'>[]).filter(
@@ -569,36 +597,11 @@ async function readerFrom(
   )
   const members: MemberFact[] = groupPlayers.flatMap((player) => membershipOfPlayer(player) ?? [])
   const selves = new Set<string>([actor, ...players.map((row) => row.id)])
-  return subjectReader(
-    actor,
-    players,
-    { members, links: groupPlayers, days: await hiredDaysOf(tx, selves, hidden) },
-    at,
-  )
-}
-
-/**
- * The pelada days the reader was hired from outside to play (`hiredDays`, as
- * the lists have it): the calls that accepted one of their selves, and those
- * calls' groups for whether they open the day to a hired keeper.
- */
-async function hiredDaysOf(
-  tx: Queryable,
-  selves: ReadonlySet<string>,
-  hidden: Hidden,
-): Promise<Set<string>> {
-  const found = tagged(
-    await tx.query(
-      `WITH hired AS (
-         SELECT body FROM open_calls WHERE NOT gone AND EXISTS (
-           SELECT 1 FROM jsonb_array_elements(body -> 'applications') AS answer
-           WHERE answer ->> 'status' = 'accepted' AND answer ->> 'playerId' = ANY($1::text[])))
-       SELECT 'calls' AS r, body FROM hired
-       UNION ALL SELECT 'groups', body FROM groups WHERE NOT gone
-         AND key = ANY(ARRAY(SELECT body #>> '{groupId}' FROM hired))`,
-      [textArray(selves)],
-    ),
-  )
+  /*
+   * The pelada days they were hired from outside to play (`hiredDays`, as
+   * the lists have it): the calls that accepted one of their selves, and
+   * those calls' groups for whether they open the day to a hired keeper.
+   */
   const groups = ((found.get(':groups') ?? []) as Row<'groups'>[]).filter(
     (row) => !hidden.groups.has(row.id),
   )
@@ -606,7 +609,8 @@ async function hiredDaysOf(
   const calls = ((found.get(':calls') ?? []) as Row<'openCalls'>[]).filter((row) =>
     live.has(row.groupId),
   )
-  return hiredDays({ selves, calls, groups })
+  const days = hiredDays({ selves, calls, groups })
+  return subjectReader(actor, players, { members, links: groupPlayers, days }, at)
 }
 
 /** The most subjects one poll names; past it the device asks "since" for all it holds. */
@@ -631,6 +635,86 @@ export async function movedBetween(
   )
   if (found.length > movedLimit) return undefined
   return found.map((row) => ({ subject: text(row, 'subject'), version: whole(row, 'version') }))
+}
+
+/* --------------------------- Listening, in SQL ---------------------------- */
+
+/*
+ * What the poll and a socket token need to know about who listens, read in
+ * SQL instead of from the whole-store cache (performance review 2026-12-12,
+ * finding 1; w25-handlers-move.md, step 9a): the same rules over the rows
+ * that bear on the answer, so a cold instance answers without loading the
+ * store. Each throws `NotTyped` on the rows engine, whose callers read the
+ * cache as before.
+ */
+
+/** The reader a poll and a token are cut for: their selves, groups and hired days, as `readerOf` gives them. */
+export async function listenerOf(actor: string): Promise<SubjectReader['rules']> {
+  /* One statement sees one moment: no transaction is needed around it. */
+  const found = tagged(
+    await database().query(
+      `WITH ${readerRows},
+       meta AS (SELECT engine, ${tombstoneColumns} FROM store_meta WHERE id = 1)
+       SELECT 'meta' AS r, to_jsonb(meta) AS body FROM meta
+       UNION ALL ${readerParts}`,
+      [actor],
+    ),
+  )
+  const [meta] = found.get(':meta') ?? []
+  if (typeof meta !== 'object' || meta === null || !('engine' in meta) || meta.engine !== 'typed') {
+    throw new NotTyped()
+  }
+  return readerOver(found, actor, tombstonesOf(meta), nowInstant()).rules
+}
+
+/**
+ * The days and championships the moved subjects name, by key, as the cache
+ * holds them (a removed row is not held; a deleted one is): what
+ * `channelsOfSubject` asks to place a day or a cup on its group.
+ */
+export async function movedLookup(
+  moved: readonly { subject: string }[],
+): Promise<Pick<SubjectLookup, 'get'>> {
+  const days = new Set<string>()
+  const cups = new Set<string>()
+  for (const one of moved) {
+    const parsed = subjectOf(one.subject)
+    if (parsed?.kind === 'day') days.add(parsed.id)
+    if (parsed?.kind === 'cup') cups.add(parsed.id)
+  }
+  const held = new Map<string, unknown>()
+  if (days.size > 0 || cups.size > 0) {
+    const found = await database().query(
+      `SELECT 'sessions' AS r, key, body::text AS body FROM sessions WHERE NOT gone AND key = ANY($1::text[])
+       UNION ALL SELECT 'competitions', key, body::text FROM competitions WHERE NOT gone AND key = ANY($2::text[])`,
+      [textArray(days), textArray(cups)],
+    )
+    for (const row of found)
+      held.set(`${text(row, 'r')}:${text(row, 'key')}`, JSON.parse(text(row, 'body')))
+  }
+  return {
+    get: <Name extends ResourceName>(name: Name, key: string) =>
+      held.get(`${name}:${key}`) as Row<Name> | undefined,
+  }
+}
+
+/**
+ * The championships an address may name (its id, its address, or one it
+ * had), live and not hidden: every row `competitionAt` could pick, so the
+ * same code picks among them as among every visible row.
+ */
+export async function competitionsAt(address: string): Promise<Row<'competitions'>[]> {
+  return await snapshot(async (tx, _meta, hidden) => {
+    const slug = normalSlug(address)
+    const found = await tx.query(
+      `SELECT body::text AS body FROM competitions WHERE NOT gone
+         AND (key = $1 OR slug = $2 OR body -> 'formerSlugs' @> jsonb_build_array($2::text))`,
+      [address, slug],
+    )
+    return found
+      .map((row) => JSON.parse(text(row, 'body')) as Row<'competitions'>)
+      .filter((row) => !isHidden('competitions', row, hidden))
+  })
 }
 
 /** The moment a read is made, for what is shown as of a time. */
