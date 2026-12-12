@@ -1,22 +1,17 @@
 import {
-  billingOf,
   awaiting,
   calendarDay,
-  chargedPeriods,
   isPlayerCall,
   takesPrice,
-  summarize,
   type Group,
   type GroupId,
-  type LedgerAccess,
-  type LedgerEntry,
   type Membership,
   type PlayerId,
+  type QueryResult,
   hasVoted,
   type Poll,
   type Roster,
   type Session,
-  groupTimeZone,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, type LinkProps } from '@tanstack/react-router'
@@ -62,12 +57,11 @@ export function useTodos({
   group,
   viewerId,
   can,
-  access,
   next,
   roster,
   unrecorded,
   memberships,
-  ledger,
+  money,
   lastPoll,
   lastSession,
   keeper,
@@ -76,13 +70,13 @@ export function useTodos({
   group: Group
   viewerId: PlayerId
   can: (action: 'session.manage' | 'call.manage' | 'competition.manage') => boolean
-  access: LedgerAccess
   next: Session | undefined
   roster: Roster | undefined
   /** A pelada that started and was never closed. */
   unrecorded: Session | undefined
   memberships: readonly Membership[]
-  ledger: readonly LedgerEntry[]
+  /** The whole caixa as the server counted it for this reader; none while asked or when it failed. */
+  money: QueryResult<'groupMoney'> | undefined
   /** The best-player poll of the last finished pelada, if still open. */
   lastPoll: Poll | undefined
   lastSession: Session | undefined
@@ -104,36 +98,36 @@ export function useTodos({
     const at = Date.parse(now())
     const groupId = group.id
 
-    /* What the person owes has its own banner at the top of the home; here, what the group is owed. */
-    if (access.sees === 'everything') {
-      const summary = summarize(ledger)
-      if (summary.outstanding > 0) {
-        todos.push({
-          id: 'owed',
-          icon: LedgerIcon,
-          text: intl.formatMessage(
-            { id: 'home.todo.owed' },
-            { amount: format.money(summary.outstanding), count: summary.debtors },
-          ),
-          action: 'home.owed.action',
-          link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
-          tone: 'money',
-        })
-      }
+    /*
+     * What the person owes has its own banner at the top of the home; here,
+     * what the group is owed, sent only to who sees everyone's balances.
+     */
+    if (money?.outstanding !== undefined && money.outstanding > 0) {
+      todos.push({
+        id: 'owed',
+        icon: LedgerIcon,
+        text: intl.formatMessage(
+          { id: 'home.todo.owed' },
+          { amount: format.money(money.outstanding), count: money.debtors ?? 0 },
+        ),
+        action: 'home.owed.action',
+        link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
+        tone: 'money',
+      })
     }
-    if (access.manage && group.monthlyFee > 0) {
-      const month = calendarDay(at, groupTimeZone(group)).slice(0, 7)
-      const someoneMonthly = memberships.some((row) => billingOf(row) === 'monthly')
-      if (someoneMonthly && !chargedPeriods(ledger).has(month)) {
-        todos.push({
-          id: 'monthly',
-          icon: LedgerIcon,
-          text: intl.formatMessage({ id: 'home.todo.monthly' }, { month: monthName(month) }),
-          action: 'home.todo.monthly.action',
-          link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
-          tone: 'money',
-        })
-      }
+    /* Sent only to who manages the caixa: a monthly fee someone pays, not charged yet this month. */
+    if (money?.monthlyDue === true) {
+      const month =
+        money.monthly?.[0]?.period ??
+        calendarDay(at, intl.timeZone ?? 'America/Sao_Paulo').slice(0, 7)
+      todos.push({
+        id: 'monthly',
+        icon: LedgerIcon,
+        text: intl.formatMessage({ id: 'home.todo.monthly' }, { month: monthName(month) }),
+        action: 'home.todo.monthly.action',
+        link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
+        tone: 'money',
+      })
     }
 
     if (can('session.manage') && unrecorded) {
@@ -276,12 +270,11 @@ export function useTodos({
     group,
     viewerId,
     can,
-    access,
     next,
     roster,
     unrecorded,
     memberships,
-    ledger,
+    money,
     lastPoll,
     lastSession,
     keeper,

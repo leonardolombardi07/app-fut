@@ -32,6 +32,7 @@ import { MemberRole } from './player-standing'
 import { BillingPeriod } from './ledger'
 import { LedgerView, QueryZone } from './ledger-view'
 import { ExpenseCategory } from './expense-category'
+import { PaymentClaim } from './payment-claim'
 import { cupsHead, subjectKey, type SubjectKey } from './subjects'
 import { StatsPeriod } from './stats-period'
 import { GroupStatsAnswer, PlayerHistoryDayAnswer, PlayerStatsAnswer } from './group-stats-view'
@@ -670,10 +671,10 @@ export const queries = {
     forPages: true,
     /* The finished days and their logs are the history's; who is a member, the core's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    revision: 1,
+    revision: 2,
     days: true,
     description:
-      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, and the organizers' last change to their numbers.",
+      "How each player of a group stands over its finished days: their record, what reviewers say (from three reviewers), how reliably they come, the organizers' last change to their numbers, and which days they were at.",
     input: z.object({ groupId: GroupId }),
     output: z.object({
       groupId: GroupId,
@@ -710,6 +711,12 @@ export const queries = {
               }),
             )
             .optional(),
+          /**
+           * The finished days they were at, in id order: answered in and not
+           * marked absent, or on the pitch in a finished game of the day
+           * (`presentBySession`). Absent: none. Revision 2, additive.
+           */
+          present: z.array(SessionId).optional(),
         }),
       ),
     }),
@@ -754,7 +761,7 @@ export const queries = {
         subjectKey('history', group),
       ]),
     ],
-    revision: 1,
+    revision: 2,
     description:
       "The asker's groups, in the order they joined: each one's face, their role, its sessions still to play or being played, and what they owe there (positive) or are owed.",
     input: z.object({}),
@@ -781,6 +788,8 @@ export const queries = {
             }),
           ),
           myBalance: z.number().int(),
+          /** How many payment claims wait for the asker to confirm or refuse: only to who decides them. */
+          toConfirm: z.number().int().optional(),
         }),
       ),
     }),
@@ -852,8 +861,8 @@ export const queries = {
   groupMoney: query({
     /* Players and their names are the core's; the ledger is the history's. */
     reads: (input) => [subjectKey('core', input.groupId), subjectKey('history', input.groupId)],
-    /* 3: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
-    revision: 3,
+    /* 4: an absent `zone` is the group's own (C25.14), no longer always Sao Paulo's. */
+    revision: 4,
     description:
       "A group's caixa (ledger) as far as the caller may see it: their own balance and unpaid charges always; the pot's cash and totals when the group shows its spending; everyone's balances and unpaid charges to organizers or when the group shows everything. Amounts are centavos; positive is owed to the group. The ledger only records: no money moves through the app.",
     input: z.object({
@@ -924,6 +933,18 @@ export const queries = {
           pairwiseDebts: z.array(
             z.object({ from: z.string(), to: z.string(), amount: z.number().int() }),
           ),
+          /**
+           * The fees the asker sees in the view: how many, how many are marked
+           * paid anywhere in the caixa, and what they come to.
+           */
+          fees: z
+            .object({ count: z.number().int(), paid: z.number().int(), amount: z.number().int() })
+            .optional(),
+          /**
+           * Of what the asker sees spent in the view, what the players carry
+           * themselves (never the pot's part) and how many people carry it.
+           */
+          shared: z.object({ amount: z.number().int(), people: z.number().int() }).optional(),
         })
         .optional(),
       myBalance: z.number().int(),
@@ -936,6 +957,12 @@ export const queries = {
       debtors: z.number().int().optional(),
       /** Who owes (positive) or is owed (negative), largest debt first. */
       balances: z.array(person.extend({ balance: z.number().int() })).optional(),
+      /**
+       * The payment claims still open for the asker: every pending one they may
+       * see (their own, or all of them for who manages the caixa), oldest first,
+       * then their own latest refusals, newest first (`openClaims`).
+       */
+      claims: z.array(PaymentClaim).optional(),
       /** Charges not marked paid: the caller's own, or everyone's for who sees everything. */
       unpaidCharges: z.array(
         person.extend({

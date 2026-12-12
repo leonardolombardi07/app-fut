@@ -9,7 +9,8 @@
     "./pt-BR/*": "./src/messages/pt-BR/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@repo/config": "workspace:*",

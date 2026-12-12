@@ -544,6 +544,57 @@ describe('named queries by subject', () => {
     expect(scorer?.record?.goals).toBe(2)
   })
 
+  it('tells who was at each finished day, by answer or on the pitch, to every reader alike', async () => {
+    const world = harness({ subjects: true, folded: true })
+    function presentOf(answer: TaggedQueryResponse): Map<string, string[] | undefined> {
+      if (answer.status !== 200 || !('result' in answer.body))
+        throw new Error(String(answer.status))
+      const players = (
+        answer.body.result as { players: { playerId: string; present?: string[] }[] }
+      ).players
+      return new Map(players.map((player) => [player.playerId, player.present]))
+    }
+    /* Tonight is being played: nobody was at a finished day yet. */
+    expect(
+      presentOf(await bySubject(world, 'admin', 'groupForm')).get(people.member),
+    ).toBeUndefined()
+    /* The admin answered in and was marked absent, then played a logged game after all. */
+    world.ok(
+      'recordMatch',
+      {
+        matchId: 'm-present',
+        sessionId: ids.live,
+        home: {
+          id: 't-home-p',
+          lineup: { formation: [1], slots: [people.admin, people.monthly], bench: [] },
+        },
+        away: {
+          id: 't-away-p',
+          lineup: { formation: [1], slots: [people.hired, people.dropIn], bench: [] },
+        },
+        at: world.now().toISOString(),
+        keepAsTeams: false,
+        goals: [],
+      },
+      'admin',
+    )
+    world.ok(
+      'finishSession',
+      { sessionId: ids.live, pollId: 'poll-p', courtEntryId: 'court-p' },
+      'admin',
+    )
+    for (const as of ['admin', 'member', 'dropIn', 'guest'] as const) {
+      const present = presentOf(await bySubject(world, as, 'groupForm'))
+      /* Answered in and came, with no game logged: there, though no record counts them. */
+      expect(present.get(people.member), as).toEqual([ids.live])
+      expect(present.get(people.guest), as).toEqual([ids.live])
+      /* Marked absent, but on the pitch in a finished game of the day: there. */
+      expect(present.get(people.admin), as).toEqual([ids.live])
+      expect(present, as).toEqual(presentOf(await bySubject(world, 'admin', 'groupForm')))
+    }
+    expect((await bySubject(world, 'outsider', 'groupForm')).status).toBe(404)
+  })
+
   it("moves a group's form when a day finishes or is corrected after, never on tonight's taps", async () => {
     const world = harness({ subjects: true, folded: true })
     const before = tagOf(await bySubject(world, 'admin', 'groupForm'))
@@ -1201,9 +1252,39 @@ describe("the caixa's views", () => {
         entries: number
         balances: { playerId: string; balance: number }[]
         pairwiseDebts: { from: string; to: string }[]
+        fees?: { count: number; paid: number; amount: number }
+        shared?: { amount: number; people: number }
       }
     }
   }
+
+  it("counts a view's fees and what its players carry, of what the asker may see", () => {
+    const world = day()
+    world.ok(
+      'recordExpense',
+      {
+        groupId: ids.group,
+        entryId: 'day-food',
+        category: 'food',
+        amount: 3000,
+        paidBy: 'pot',
+        date: '2026-12-10',
+        sessionId: ids.live,
+        split: { method: 'equal', among: [people.member, people.dropIn] },
+      },
+      'admin',
+    )
+    const all = viewOf(world, 'admin', { view: live }).inView
+    /* The reversed fee is gone; the member's is paid, the drop-in's is not. */
+    expect(all?.fees).toEqual({ count: 2, paid: 1, amount: 3000 })
+    expect(all?.shared).toEqual({ amount: 3000, people: 2 })
+    /* The drop-in counts only the fees they may see: their own, unpaid. */
+    expect(viewOf(world, 'dropIn', { view: live }).inView?.fees).toEqual({
+      count: 1,
+      paid: 0,
+      amount: 1500,
+    })
+  })
 
   it('counts in a day what was charged there and the payments that settle it, after reversals', () => {
     const world = day()

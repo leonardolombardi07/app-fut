@@ -10,6 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p money-trust",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:money-trust": "vitest run --dir money-trust"
   },

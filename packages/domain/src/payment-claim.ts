@@ -123,3 +123,35 @@ export function claimedCharges(claims: readonly PaymentClaim[]): Set<LedgerEntry
   }
   return charges
 }
+
+/** How many of their own refused claims a player is sent back: the device shows the recent ones. */
+export const refusalsSent = 10
+
+/**
+ * The claims still open for a reader, as `groupMoney` sends them: every
+ * pending claim they may see (`seesClaim`: their own, or all of them for who
+ * manages the caixa), oldest first, then their own latest refusals, newest
+ * first, so they learn why. No clock: which refusals are recent enough to
+ * show is the device's to say, so the answer never goes stale while nothing
+ * moves.
+ */
+export function openClaims(
+  claims: readonly PaymentClaim[],
+  access: LedgerAccess,
+  viewer: PlayerId,
+): PaymentClaim[] {
+  const seen = claims.filter((claim) => seesClaim(access, viewer, claim))
+  const refused = seen
+    .filter(
+      (claim): claim is Extract<PaymentClaim, { state: 'refused' }> =>
+        claim.state === 'refused' && claim.playerId === viewer,
+    )
+    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt) || (a.id < b.id ? -1 : 1))
+    .slice(0, refusalsSent)
+  return [...pendingClaims(seen), ...refused]
+}
+
+/** How many claims wait for this reader to decide: none for who does not decide them. */
+export function claimsToConfirm(claims: readonly PaymentClaim[], access: LedgerAccess): number {
+  return mayDecideClaim(access) ? claims.filter(isPending).length : 0
+}

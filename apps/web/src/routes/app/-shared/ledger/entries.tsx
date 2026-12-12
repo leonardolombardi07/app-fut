@@ -13,19 +13,13 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { reportCaught } from '@/lib/telemetry'
-import { HistoryMore } from '../../../../-shared/history-more'
-import { EntryMenu } from '../../../../-shared/ledger/entry-menu'
-import { EntrySheet } from '../../../../-shared/ledger/entry-sheet'
-import { Feed } from '../../../../-shared/ledger/feed'
-import { type Filters } from '../../../../-shared/ledger/filters'
-import {
-  feedOf,
-  type DayOf,
-  type EditableEntry,
-  type Fee,
-  type FeedItem,
-} from '../../../../-shared/ledger/model'
-import { type NameOf } from '../../../../-shared/ledger/parties'
+import { HistoryMore } from '../history-more'
+import { EntryMenu } from './entry-menu'
+import { EntrySheet } from './entry-sheet'
+import { Feed } from './feed'
+import { type Filters } from './filters'
+import { feedOf, type DayOf, type EditableEntry, type Fee, type FeedItem } from './model'
+import { type NameOf } from './parties'
 import { useLedgerPages } from './ledger-pages'
 
 type EntriesProps = {
@@ -44,6 +38,11 @@ type EntriesProps = {
   onEdit: (entry: EditableEntry) => void
   /** The summary's few last lines, or the whole list of a view, a page at a time. */
   shown: { kind: 'recent'; lines: number } | { kind: 'all' }
+  /**
+   * What an empty view says: the caixa's filters by default; `none` says
+   * nothing, where something above already stands in its place.
+   */
+  empty?: { title: string; description: string } | 'none' | undefined
 }
 
 /**
@@ -120,6 +119,7 @@ function EntriesList({
   fees,
   onEdit,
   shown,
+  empty,
 }: EntriesProps) {
   const intl = useIntl()
   const pages = useLedgerPages(groupId, filters, zone, dayOf)
@@ -191,12 +191,13 @@ function EntriesList({
       />
     )
   } else if (feed.length === 0 && !pages.hasMore) {
-    list = (
-      <EmptyState
-        title={intl.formatMessage({ id: 'ledger.filter.empty' })}
-        description={intl.formatMessage({ id: 'ledger.empty.description' })}
-      />
-    )
+    list =
+      empty === 'none' ? null : (
+        <EmptyState
+          title={empty?.title ?? intl.formatMessage({ id: 'ledger.filter.empty' })}
+          description={empty?.description ?? intl.formatMessage({ id: 'ledger.empty.description' })}
+        />
+      )
   } else {
     list = (
       <>

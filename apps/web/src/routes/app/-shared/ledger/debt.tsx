@@ -1,10 +1,10 @@
-import { balances, type GroupId, type PlayerId } from '@repo/domain'
+import { type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CircleDollarSign } from 'lucide-react'
-import { useMemo } from 'react'
 import { FormattedMessage } from 'react-intl'
-import { useLedger, useViewer } from '@/lib/data'
+import { useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { useMyGroups } from '../my-groups'
 
 /**
  * Base register: no volt, no playful type. Shows only to the person who owes,
@@ -13,9 +13,8 @@ import { useFormat } from '@/lib/format'
 export function DebtBadge({ groupId, playerId }: { groupId: GroupId; playerId: PlayerId }) {
   const format = useFormat()
   const viewer = useViewer()
-  const ledger = useLedger(groupId)
-  /* Read from the ledger, as the navigation does; kept apart from it so the shell loads none of the profile. */
-  const owed = useMemo(() => balances(ledger).get(playerId) ?? 0, [ledger, playerId])
+  /* The shell's own answer, as the navigation and the home's banner read it, so all three agree. */
+  const owed = useMyGroups().find((mine) => mine.group.id === groupId)?.myBalance ?? 0
   if (playerId !== viewer.playerId || owed <= 0) return null
   return (
     <Link
