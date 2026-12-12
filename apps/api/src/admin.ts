@@ -286,7 +286,9 @@ async function answer(request: Request): Promise<Response> {
     }
     const { result: people } = await read((_backend, db) => db.rows('players').length)
     if (people > 0) return json(409, { error: 'This store already has people: seed an empty one' })
-    const { createSeed, personas } = await import('@repo/mocks')
+    /* Its own entry, so the seed is in the function only behind this path. */
+    const { createSeed } = await import('@repo/mocks/seed')
+    const { personas } = await import('@repo/mocks/ids')
     const seed = createSeed(new Date())
     function fill<Name extends ResourceName>(
       put: (name: Name, row: (typeof seed)[Name][number]) => void,

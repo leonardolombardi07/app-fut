@@ -551,9 +551,14 @@ export function filesIn(db: Queryable): FileStore {
   }
 }
 
-/** Loaded on demand, like everywhere else the prototype's rules are used by value. */
-export async function rules(): Promise<typeof Mocks> {
-  return await import('@repo/mocks')
+/**
+ * Loaded on demand, like everywhere else the prototype's rules are used by
+ * value. Named, never the whole module: a namespace keeps every export of
+ * `@repo/mocks` in the function, the prototype's mock server and seed included.
+ */
+export async function rules(): Promise<Pick<typeof Mocks, 'createMockBackend' | 'wasApplied'>> {
+  const { createMockBackend, wasApplied } = await import('@repo/mocks')
+  return { createMockBackend, wasApplied }
 }
 
 /** One lock for every write: commands are applied one at a time, in the order they arrive. */
