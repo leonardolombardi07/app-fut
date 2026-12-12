@@ -4467,9 +4467,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (poll.kind !== 'bestGoal') refuse('invalid', 'This poll takes a ranking')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
     if (!pollTakesVotes(poll, session, ctx.now)) refuse('conflict', 'This poll is closed')
-    const voter = actingIn(ctx, session.groupId)
+    /* Who may vote before who they are there: someone of another group has no Player in it. */
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
+    const voter = actingIn(ctx, session.groupId)
     const others = poll.votes.filter((vote) => vote.voterId !== voter)
     ctx.db.put('polls', {
       ...poll,
@@ -4482,9 +4483,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   submitBallot(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    const voter = actingIn(ctx, session.groupId)
+    /* Who may vote before who they are there: someone of another group has no Player in it. */
     if (!votesOnDay(ctx, session))
       refuse('forbidden', 'Only the group and who was hired for the day vote')
+    const voter = actingIn(ctx, session.groupId)
     if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
     const existing = ctx.db
       .rows('polls')
