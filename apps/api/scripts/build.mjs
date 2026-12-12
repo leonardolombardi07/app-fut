@@ -64,6 +64,8 @@ await build({
   output: {
     dir: dist,
     format: 'esm',
+    /* Less to read and compile on a cold start; the maps keep stack traces readable. */
+    minify: true,
     sourcemap: true,
     entryFileNames: '[name].mjs',
     chunkFileNames: 'chunks/[name]-[hash].mjs',
