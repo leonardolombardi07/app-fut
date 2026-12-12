@@ -1,12 +1,12 @@
 import {
   currentTallies,
   rosterOf,
-  scoringEvents,
   summarizeDay,
   type Competition,
   type GroupId,
-  type Match,
+  type QueryResult,
   type Session,
+  type SessionId,
   type Venue,
 } from '@repo/domain'
 import { useMemo } from 'react'
@@ -14,11 +14,17 @@ import {
   groupEventsByMatch,
   now,
   useAttendancesOfSessions,
+  useGroupFactsKept,
   useMatchEvents,
+  useMatches,
   useRecentSource,
   useTallies,
   useVenues,
 } from '@/lib/data'
+
+type Served = QueryResult<'groupFacts'>
+type ServedDay = Served['days'][number]
+type ServedChampionship = Served['championships'][number]
 
 /** One rule for the group's home and the rail's cards, so the two never disagree about what is on. */
 export type Phase = 'ongoing' | 'upcoming' | 'history'
@@ -66,45 +72,24 @@ export type RecentCompetition = {
 
 export type RecentItem = RecentSession | RecentCompetition
 
-function dateOf(match: Match): string | undefined {
-  return match.startedAt ?? match.scheduledAt ?? match.endedAt
-}
-
 /**
  * Running with a game played or under way: ongoing. Running with none: still
- * to come. Finished: history.
+ * to come. Finished: history. The games are counted by the server
+ * (`groupFacts`); which one is next is picked here, with the clock. Without
+ * its facts (their question failed) a championship has no games to speak of.
  */
 export function competitionOf(
   competition: Competition,
-  matches: readonly Match[],
+  served: ServedChampionship | undefined,
   at: number,
 ): RecentCompetition {
-  const games = matches.filter(
-    (match) =>
-      match.context.kind === 'competition' &&
-      match.context.competitionId === competition.id &&
-      match.status !== 'discarded' &&
-      match.context.shelved !== true,
-  )
-  const played = games.filter((match) => match.status === 'finished').length
-  const started = games.some((match) => match.status === 'finished' || match.status === 'live')
+  const played = served?.played ?? 0
+  const started = played > 0 || served?.live === true
   const phase: Phase =
     competition.status === 'finished' ? 'history' : started ? 'ongoing' : 'upcoming'
   const today = new Date(at).toISOString()
-  const next = games
-    .flatMap((match) =>
-      match.status === 'scheduled' && match.scheduledAt !== undefined && match.scheduledAt >= today
-        ? [match.scheduledAt]
-        : [],
-    )
-    .sort()[0]
-  const last = games
-    .flatMap((match) => {
-      const date = match.status === 'finished' ? dateOf(match) : undefined
-      return date === undefined ? [] : [date]
-    })
-    .sort()
-    .reverse()[0]
+  const next = served?.scheduled.find((date) => date >= today)
+  const last = served?.last
   return {
     kind: 'competition',
     phase,
@@ -113,7 +98,7 @@ export function competitionOf(
     last,
     competition,
     played,
-    total: games.length,
+    total: served?.games ?? 0,
   }
 }
 
@@ -144,6 +129,12 @@ export function recentSessions(sessions: readonly Session[], at: number): Recent
     .sort(byPhase)
 }
 
+/** What the server counted of the group's days and championships, as far as it was read. */
+export type ServedFacts = {
+  days: ReadonlyMap<SessionId, ServedDay>
+  championships: ReadonlyMap<string, ServedChampionship>
+}
+
 /** `ordered` is every pelada in order, for what the home picks beyond the latest few. */
 export type Recent =
   | { status: 'loading' }
@@ -152,27 +143,49 @@ export type Recent =
       ordered: readonly RecentSession[]
       sessions: readonly RecentSession[]
       competitions: readonly RecentCompetition[]
-      /** For the facts of the rows, so they need no second query of their own. */
-      matches: readonly Match[]
+      /**
+       * For the facts of the rows, so they need no second query of their own;
+       * `undefined` when the question failed, and the rows count what they can here.
+       */
+      served: ServedFacts | undefined
     }
+
+/** Every pelada in the order of the home and the rail, without their facts (`about-menu`). */
+export function useOrderedSessions(groupId: GroupId): readonly RecentSession[] | undefined {
+  const source = useRecentSource(groupId)
+  return useMemo(
+    () => (source.ready ? recentSessions(source.sessions, Date.parse(now())) : undefined),
+    [source],
+  )
+}
 
 export function useRecent(groupId: GroupId): Recent {
   const source = useRecentSource(groupId)
+  const facts = useGroupFactsKept(groupId)
   return useMemo((): Recent => {
-    if (!source.ready) return { status: 'loading' }
+    if (!source.ready || facts.status === 'waiting') return { status: 'loading' }
     const at = Date.parse(now())
     const ordered = recentSessions(source.sessions, at)
+    const served: ServedFacts | undefined =
+      facts.status === 'failed'
+        ? undefined
+        : {
+            days: new Map(facts.days.map((day) => [day.session.id, day])),
+            championships: new Map(
+              facts.championships.map((entry) => [entry.competitionId, entry]),
+            ),
+          }
     return {
       status: 'ready',
       ordered,
       sessions: ordered.slice(0, recentCount),
       competitions: source.competitions
-        .map((competition) => competitionOf(competition, source.matches, at))
+        .map((competition) => competitionOf(competition, served?.championships.get(competition.id), at))
         .sort(byPhase)
         .slice(0, recentCount),
-      matches: source.matches,
+      served,
     }
-  }, [source])
+  }, [source, facts])
 }
 
 /** A fact nobody recorded is absent, never 0. */
@@ -198,80 +211,83 @@ export function keyOf(item: RecentItem): string {
   return item.kind === 'session' ? item.session.id : item.competition.id
 }
 
-/** Narrow queries keyed to the shown peladas and games, never one per row. */
+/**
+ * A finished day and a championship come counted by the server; only the
+ * shown days it has not counted (still to be played, under way, or finished
+ * since it was asked) are counted here, narrowly. Never one query per row.
+ */
 export function useFacts(
   items: readonly RecentItem[],
-  matches: readonly Match[],
+  served: ServedFacts | undefined,
 ): ReadonlyMap<string, Facts> {
   const venues = useVenues()
-  const sessionIds = useMemo(
-    () => items.flatMap((item) => (item.kind === 'session' ? [item.session.id] : [])),
-    [items],
-  )
-  const competitionIds = useMemo(
+  const here = useMemo(
     () =>
-      new Set(items.flatMap((item) => (item.kind === 'competition' ? [item.competition.id] : []))),
-    [items],
+      items.flatMap((item) =>
+        item.kind === 'session' && served?.days.has(item.session.id) !== true
+          ? [item.session.id]
+          : [],
+      ),
+    [items, served],
   )
+  const allMatches = useMatches()
   const shownMatches = useMemo(() => {
-    const sessions = new Set<string>(sessionIds)
-    return matches.filter((match) =>
-      match.context.kind === 'session'
-        ? sessions.has(match.context.sessionId)
-        : competitionIds.has(match.context.competitionId),
+    const sessions = new Set<string>(here)
+    return allMatches.filter(
+      (match) => match.context.kind === 'session' && sessions.has(match.context.sessionId),
     )
-  }, [matches, sessionIds, competitionIds])
+  }, [allMatches, here])
   const matchIds = useMemo(() => shownMatches.map((match) => match.id), [shownMatches])
-  const answers = useAttendancesOfSessions(sessionIds)
-  const tallies = useTallies(sessionIds)
+  const answers = useAttendancesOfSessions(here)
+  const tallies = useTallies(here)
   const events = useMatchEvents(matchIds)
   return useMemo(() => {
     const eventsByMatch = groupEventsByMatch(events)
     const current = currentTallies(tallies)
     const facts = new Map<string, Facts>()
     for (const item of items) {
-      if (item.kind === 'session') {
-        const { session } = item
-        const own = shownMatches.filter(
-          (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
-        )
-        const roster = rosterOf(
-          session.capacity,
-          answers.filter((answer) => answer.sessionId === session.id),
-        )
-        const day = summarizeDay(own, eventsByMatch, current.get(session.id))
-        /* A day still to come has no matches or goals to speak of, not zero of them. */
+      if (item.kind === 'competition') {
+        const { competition } = item
+        facts.set(competition.id, {
+          kind: 'competition',
+          teams: competition.teams.length,
+          goals: served?.championships.get(competition.id)?.goals,
+        })
+        continue
+      }
+      const { session } = item
+      const day = served?.days.get(session.id)
+      /* A day still to come has no matches or goals to speak of, not zero of them. */
+      if (day !== undefined) {
         const logged = item.phase !== 'upcoming' && day.detail !== 'none'
         facts.set(session.id, {
           kind: 'session',
           venue: venues.find((venue) => venue.id === session.venueId),
-          players: roster.confirmed.length,
+          players: day.confirmed,
           capacity: session.capacity,
           matches: logged && day.matches > 0 ? day.matches : undefined,
           goals: logged ? day.goals : undefined,
         })
-      } else {
-        const { competition } = item
-        const counted = shownMatches.filter(
-          (match) =>
-            match.context.kind === 'competition' &&
-            match.context.competitionId === competition.id &&
-            match.context.shelved !== true &&
-            (match.status === 'finished' || match.status === 'live'),
-        )
-        facts.set(competition.id, {
-          kind: 'competition',
-          teams: competition.teams.length,
-          goals:
-            counted.length === 0
-              ? undefined
-              : counted.reduce(
-                  (sum, match) => sum + scoringEvents(eventsByMatch.get(match.id) ?? []).length,
-                  0,
-                ),
-        })
+        continue
       }
+      const own = shownMatches.filter(
+        (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
+      )
+      const roster = rosterOf(
+        session.capacity,
+        answers.filter((answer) => answer.sessionId === session.id),
+      )
+      const summary = summarizeDay(own, eventsByMatch, current.get(session.id))
+      const logged = item.phase !== 'upcoming' && summary.detail !== 'none'
+      facts.set(session.id, {
+        kind: 'session',
+        venue: venues.find((venue) => venue.id === session.venueId),
+        players: roster.confirmed.length,
+        capacity: session.capacity,
+        matches: logged && summary.matches > 0 ? summary.matches : undefined,
+        goals: logged ? summary.goals : undefined,
+      })
     }
     return facts
-  }, [items, shownMatches, answers, tallies, events, venues])
+  }, [items, served, shownMatches, answers, tallies, events, venues])
 }

@@ -1,36 +1,42 @@
-import { type GroupId, type Match } from '@repo/domain'
+import { type GroupId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { Check, UserRound } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { keyOf, useFacts, useRecent, type RecentItem } from '../-shared/recent/recent'
+import {
+  keyOf,
+  useFacts,
+  useRecent,
+  type RecentItem,
+  type ServedFacts,
+} from '../-shared/recent/recent'
 import { RecentRow } from '../-shared/recent/recent-row'
 import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
 /*
- * Loaded on its own: it reads the matches and the hooks behind the home's
- * list, which the shell's first script must not carry. Same source, order and
+ * Loaded on its own: it reads the group's facts and the hooks behind the
+ * home's list, which the shell's first script must not carry. Same source, order and
  * skeleton as the home's list (`useRecent`).
  */
 
 function List({
   items,
-  matches,
+  served,
   empty,
   label,
   actions,
   all,
 }: {
   items: readonly RecentItem[] | undefined
-  matches: readonly Match[]
+  served: ServedFacts | undefined
   empty: MessageKey
   label: string
   actions: ReactNode
   all: ReactNode
 }) {
-  const facts = useFacts(items ?? none, matches)
+  const facts = useFacts(items ?? none, served)
   if (items === undefined) return <RecentSkeleton density="menu" />
   return (
     <div className="flex flex-col">
@@ -55,7 +61,6 @@ function List({
 }
 
 const none: readonly RecentItem[] = []
-const noMatches: readonly Match[] = []
 
 export function SessionsMenu({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
@@ -96,7 +101,7 @@ export function SessionsMenu({ groupId }: { groupId: GroupId }) {
         </>
       }
       items={recent.status === 'ready' ? recent.sessions : undefined}
-      matches={recent.status === 'ready' ? recent.matches : noMatches}
+      served={recent.status === 'ready' ? recent.served : undefined}
       empty="recent.sessions.empty"
       all={
         <Link
@@ -151,7 +156,7 @@ export function CompetitionsMenu({ groupId }: { groupId: GroupId }) {
         </>
       }
       items={recent.status === 'ready' ? recent.competitions : undefined}
-      matches={recent.status === 'ready' ? recent.matches : noMatches}
+      served={recent.status === 'ready' ? recent.served : undefined}
       empty="recent.competitions.empty"
       all={
         <Link
