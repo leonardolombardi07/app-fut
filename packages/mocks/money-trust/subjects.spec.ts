@@ -1618,6 +1618,12 @@ describe('group bonds by subject', () => {
       sessionsTogether: 1,
     })
     expect(pair(seen, people.member, people.guest)?.vouched).toBe(true)
+    /* The days counted are named, so a screen adds only the others (a day being played). */
+    const counted = await bonds(world, 'member')
+    if (counted.status !== 200 || !('result' in counted.body)) throw new Error('no answer')
+    const { sessionIds } = counted.body.result as { sessionIds: string[] }
+    expect(sessionIds).toContain(ids.live)
+    expect(sessionIds).not.toContain(ids.ahead)
   })
 
   it('tells a tie only to whom may see ties: a pair known by its tie alone is not there for the rest', async () => {

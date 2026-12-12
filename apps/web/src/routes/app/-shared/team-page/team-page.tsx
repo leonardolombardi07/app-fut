@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { cn } from '@/lib/cn'
-import { type GroupInsights } from '@/lib/data'
+import { type GroupForm } from '@/lib/data'
 import {
   ChemistryIcon,
   CompareIcon,
@@ -43,7 +43,7 @@ export function TeamPage({
   aba,
   onTab,
   data,
-  insights,
+  form,
   editable,
   commit,
   matches,
@@ -58,7 +58,7 @@ export function TeamPage({
   /** `undefined` for the first tab. */
   onTab: (tab: TeamTab | undefined) => void
   data: TeamPageData
-  insights: GroupInsights
+  form: Pick<GroupForm, 'records'>
   editable: boolean
   /** Resolves `false` when refused. */
   commit: (edit: Edit) => Promise<boolean>
@@ -177,7 +177,7 @@ export function TeamPage({
       {...(compared ? { hiddenTeams } : { focusId: team.id })}
       squad={data.squad}
       bonds={data.bonds}
-      insights={insights}
+      form={form}
       sessionId={data.sessionId}
       onEdit={editable ? store : undefined}
       quickCompare

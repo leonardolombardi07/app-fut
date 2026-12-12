@@ -104,7 +104,7 @@ export function useCompetitionDrafts(
       groupId: data.groupId,
       squad,
       bonds: data.bonds,
-      insights: data.insights,
+      form: data.form,
       playersPerTeam: competition.playersPerTeam,
       stays,
       /* As on the championship's board: a roster keeps whoever left the group. */
