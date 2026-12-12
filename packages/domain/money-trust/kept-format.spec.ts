@@ -23,7 +23,12 @@ describe('the kept format', () => {
   })
 
   it('stays the same for the same subjects', () => {
-    expect(keptFormatOf(1, content)).toBe(keptFormatOf(1, structuredClone(content)))
+    expect(keptFormatOf(1, content)).toBe(
+      keptFormatOf(1, {
+        subjectContent: { ...subjectContent },
+        historyDayContent: [...historyDayContent],
+      }),
+    )
   })
 
   it('changes when a resource moves to another subject', () => {
