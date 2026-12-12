@@ -163,6 +163,8 @@ export function labelsOf(subject: Subject): CallLabels {
   const { competition } = subject
   return {
     ...base,
+    /* A championship's times are on its own clock, not its group's. */
+    timeZone: competition.timeZone,
     about: {
       kind: 'competition',
       name: competition.name,

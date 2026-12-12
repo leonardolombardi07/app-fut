@@ -131,7 +131,7 @@ function LedgerScreen() {
   const { groupId } = Route.useParams()
   const search = Route.useSearch()
   const group = useGroup(groupId)
-  const timeZone = useMoneyZone()
+  const timeZone = useMoneyZone(groupId)
   const view = viewOfFilters(filtersOf(search))
   const wholeInput = useWholeMoneyInput(groupId)
   const whole = useGroupMoney(wholeInput)

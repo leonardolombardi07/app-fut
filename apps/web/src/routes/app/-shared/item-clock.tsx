@@ -18,7 +18,8 @@ type ItemClockValue = {
 
 /**
  * One item of a page across groups (Voce, Descobrir, the group switcher) on
- * its own group's clock (`groupTimeZone`), never on one clock for the page:
+ * its own clock, a pelada's group's (`groupTimeZone`) or a championship's own
+ * (`competitionTimeZone`), never on one clock for the page:
  * a Manaus pelada at 20h reads 20h wherever it is listed (C25.16). Absent: the
  * app's default, as an answer from an API before the zone was served.
  */

@@ -21,6 +21,7 @@ import { TeamSize, squadOf } from './lineup'
 import { Markdown } from './markdown'
 import { MatchReinforcements, tallyPlayers, type Match, type MatchEvent } from './match'
 import { Centavos } from './money'
+import { isKnownTimeZone } from './zoned-time'
 import { VenueUses } from './place'
 import { BoardTeam } from './session'
 
@@ -507,6 +508,15 @@ export function competitionPlayers(
   competition: Pick<Competition, 'players' | 'teams'>,
 ): PlayerId[] {
   return [...new Set([...(competition.players ?? []), ...competition.teams.flatMap(teamRoster)])]
+}
+
+/**
+ * The clock a championship is on (`timeZone`): its dates, team hours,
+ * scheduling and the times its pages show, wherever they show. One the
+ * runtime cannot read is Sao Paulo's, so no clock breaks on it.
+ */
+export function competitionTimeZone(competition: Pick<Competition, 'timeZone'>): string {
+  return isKnownTimeZone(competition.timeZone) ? competition.timeZone : defaultSettings.timeZone
 }
 
 /** The settings as one value, for compare-and-set. */

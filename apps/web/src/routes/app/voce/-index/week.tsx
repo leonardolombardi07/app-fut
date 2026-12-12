@@ -1,4 +1,5 @@
 import {
+  competitionTimeZone,
   groupTimeZone,
   placeOf,
   rosterOf,
@@ -60,7 +61,8 @@ type Item =
       kind: 'game'
       key: string
       at: string
-      timeZone: string | undefined
+      /** Its championship's own clock. */
+      timeZone: string
       group: Group | undefined
       competitionId: CompetitionId
       competition: string
@@ -139,7 +141,7 @@ export function Week({
         kind: 'game',
         key: game.matchId,
         at: game.scheduledAt,
-        timeZone: group ? groupTimeZone(group) : undefined,
+        timeZone: competitionTimeZone(competition),
         group,
         competitionId: competition.id,
         competition: competition.name,
