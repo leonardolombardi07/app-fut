@@ -7,6 +7,7 @@ import {
   type Row,
 } from '@repo/domain'
 import { createCollection, type Collection, type SyncConfig } from '@tanstack/react-db'
+import type { z } from 'zod'
 
 /** Every resource a subject or its named rows may carry. */
 export const subjectResources: readonly ResourceName[] = [
@@ -62,7 +63,13 @@ function createSubjectCollection<Name extends ResourceName>(
     if (controls === undefined) throw new Error(`The ${name} collection has not started`)
     return controls
   }
-  const schema = resources[name]
+  /*
+   * TypeScript cannot resolve `resources[Name]` for a generic `Name` (it sees a
+   * union of every schema), so the schema is widened to its own output, as
+   * `queryOutput` does in `@repo/domain`. `Row<Name>` is that output.
+   */
+  const widened: z.ZodType = resources[name]
+  const schema = widened as z.ZodType<Row<Name>>
   const feed: Feed = {
     begin() {
       live().begin()
@@ -70,7 +77,7 @@ function createSubjectCollection<Name extends ResourceName>(
     parse(raw) {
       const result = schema.safeParse(raw)
       if (!result.success) return undefined
-      const row: Row<Name> = result.data
+      const row = result.data
       const key = rowKey(name, row)
       parsed.set(key, row)
       return key
