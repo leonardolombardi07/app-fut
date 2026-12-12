@@ -1630,9 +1630,7 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
     const invitation = ctx.rows('groupInvitations').find((row) => row.id === input.invitationId)
     /* Only the person asked, while it waits: to anyone else it is not there. */
     const offered =
-      invitation !== undefined &&
-      invitation.status === 'pending' &&
-      asksActor(ctx.db, invitation, actor)
+      invitation?.status === 'pending' && asksActor(ctx.db, invitation, actor)
         ? invitation.linkPlayerId
         : undefined
     const summary = offered === undefined ? undefined : offerSummary(ctx, offered)

@@ -1,4 +1,4 @@
-import { Instant, PlayerId, balances, unlinkNotices, type PlayerLink } from '@repo/domain'
+import { Instant, PlayerId, balances, queries, unlinkNotices, type PlayerLink } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { linkOfferOf } from '../src/queries'
 import { harness, ids, people, subjectEpoch, type Harness, type Person } from './fixture'
@@ -67,8 +67,7 @@ function lines(world: Harness): PlayerLink[] {
 /** A line as the test compares it: without the id and instant the server gives it. */
 function said(line: PlayerLink | undefined) {
   if (line === undefined) return undefined
-  const { id: _id, at: _at, ...rest } = line
-  return rest
+  return Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'id' && key !== 'at'))
 }
 
 describe('the log of links (decisions 7 and 8)', () => {
@@ -273,7 +272,9 @@ describe('what a person reads before taking a Player (decision 4)', () => {
     world.ok('linkPlayer', { playerId: people.guest }, 'otherAdmin')
     const career = world.query('career', {}, 'otherAdmin')
     if (career.status !== 200 || !('result' in career.body)) throw new Error('no career')
-    const days = career.body.result.groups.find((row) => row.groupId === group)?.days ?? 0
+    const days =
+      queries.career.output.parse(career.body.result).groups.find((row) => row.groupId === group)
+        ?.days ?? 0
     expect('days' in summary ? summary.days : -1).toBe(days)
   })
 
@@ -313,10 +314,11 @@ describe('the join, before it is confirmed (decision 7)', () => {
     const answer = world.query('joinPreview', input, 'admin')
     expect(answer.status).toBe(200)
     if (!('result' in answer.body)) throw new Error('refused')
-    const [keep, merge] = answer.body.result.players
+    const preview = queries.joinPreview.output.parse(answer.body.result)
+    const [keep, merge] = preview.players
     expect(keep?.playerId).toBe(people.guest)
     expect(merge).toMatchObject({ playerId: 'p-same-day', balance: 1500 })
-    expect(answer.body.result.metOn).toEqual({ kind: 'session', sessionId: ids.live })
+    expect(preview.metOn).toEqual({ kind: 'session', sessionId: ids.live })
     /* And the join it previews is refused for that day. */
     world.refused('mergePlayers', input, 'admin', 'conflict')
 
@@ -350,7 +352,7 @@ describe("copying a photo when starting from another group's Player (decision 6)
     return world
   }
 
-  function copy(id: string, playerId: string = 'p-new', from: string = people.guest) {
+  function copy(id: string, playerId = 'p-new', from: string = people.guest) {
     return { id, playerId, from }
   }
 
@@ -403,7 +405,10 @@ describe("copying a photo when starting from another group's Player (decision 6)
   it('never copies onto a Player that exists, nor a picture that is not there', async () => {
     const world = await pictured()
     const before = world.snapshot()
-    const none = await world.backend.copyPhoto(copy('ph-none', 'p-new', people.hired), people.member)
+    const none = await world.backend.copyPhoto(
+      copy('ph-none', 'p-new', people.hired),
+      people.member,
+    )
     expect(none.status).toBe(404)
     const existing = await world.backend.copyPhoto(copy('ph-over', people.hired), people.member)
     expect(existing.status).toBe(400)
