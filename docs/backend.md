@@ -483,7 +483,8 @@ person) and `createVenue` and `requestBooking` (a venue).
     directory (`venues`, `venueChanges`, `clubs`, `venueMedia`, a venue's pictures) and `bookings`,
     which the agenda reads; a person's post that they are free to play, to whoever manages calls
     somewhere, also by query (`freePlayers`: the open posts, never the reader's own, a minor's or
-    a contact; an empty page to anyone who runs no calls). A visitor reads what `publicRows` gives one public championship; someone signed in
+    a contact; an empty page to anyone who runs no calls; `outside` a group only for whoever runs its
+    calls). A visitor reads what `publicRows` gives one public championship; someone signed in
     on that page reads it on top of their own rows.
   - **Rule 4, cards and profiles**: a Player or Person is listed when it is the reader, a member of
     a group they are in, or named by a row they read. In full (`othersView`: no code, no

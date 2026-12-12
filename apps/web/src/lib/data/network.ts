@@ -9,6 +9,7 @@ import {
   type PlayerCall,
   type Player,
   type PlayerId,
+  type QueryInput,
   type QueryResult,
   type SessionId,
   type TeamId,
@@ -35,12 +36,6 @@ export function useMembershipsIn(groupIds: readonly GroupId[]) {
   ).data
 }
 
-/** Every post that someone is free: the keeper hiring still reads it whole (`goleiro/-index/hiring.tsx`). */
-export function useAvailabilities() {
-  useReady('availabilities')
-  return useLiveQuery((q) => q.from({ row: collections().availabilities })).data
-}
-
 /** The viewer's own posts that they are free (their `me`): what Descobrir offers to edit. */
 export function useOwnAvailabilities(playerId: PlayerId) {
   useReady('availabilities')
@@ -57,9 +52,12 @@ export type FreePlayer = QueryResult<'freePlayers'>['posts'][number]
  * (`freePlayers`): for whoever runs a group's calls, who invites them. Not
  * the list of every post, which grows with the country.
  */
-export function useFreePlayers() {
-  return useFreePlayerPages({})
+export function useFreePlayers(input: FreePlayersInput = {}) {
+  return useFreePlayerPages(input)
 }
+
+/** What narrows who is free: a role, a group's own players left out, a page size. */
+export type FreePlayersInput = Omit<QueryInput<'freePlayers'>, 'cursor' | 'playerIds'>
 
 /**
  * These players' open posts alone (`freePlayers` by id): someone opened by
