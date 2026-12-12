@@ -27,6 +27,7 @@ jobs:
         with:
           # The row-shape check compares with the branch this merges into.
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -60,20 +61,18 @@ jobs:
           SHAPE_BASE: origin/${{ github.base_ref }}
 
   migrations:
-    # Only for a pull request that adds migration files.
+    # Only for a pull request that adds migration files. The pull request's own
+    # code runs here, so this job holds no secret.
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      pull-requests: write
-    env:
-      # Not secret. Short and unique: a pull request and its run.
-      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-      REHEARSAL: rehearsal/pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
+    outputs:
+      # Read only in `if:` (never in a script): the pull request's code could set it.
+      carries: ${{ steps.new.outputs.files != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Which migrations are new
         id: new
         # The same script runs in the release, against what production runs (release.yml).
@@ -105,9 +104,43 @@ jobs:
               npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
             fi
           done
+
+  rehearsal:
+    # On a copy of production. Only the branch this merges into runs code here
+    # (its migrator and summary); from the pull request it takes the migration
+    # files alone. NEON_API_KEY reaches every branch of the project, production
+    # included, so no code of the pull request may run beside it (C26.2).
+    needs: migrations
+    if: needs.migrations.outputs.carries == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # Not secret. Short and unique: a pull request and its run.
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      REHEARSAL: rehearsal/pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: The pull request's migration files, and nothing else of it
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pull-request
+          sparse-checkout: apps/api/migrations
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Can the rehearsal run
         id: gate
-        if: steps.new.outputs.files != ''
         env:
           # Only to see whether it is set.
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
@@ -130,9 +163,6 @@ jobs:
           url=$(npx --yes neonctl@9.15.0 connection-string "$REHEARSAL" --project-id "$NEON_PROJECT_ID")
           echo "::add-mask::$url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
-      # The pull request's own migrate.mjs and migrate-summary.mjs run here, so this
-      # step holds the copy's address and not NEON_API_KEY, which reaches every
-      # branch of the project (as in preview.yml).
       - name: Rehearse on it
         id: rehearse
         if: steps.gate.outputs.ready == 'true'
@@ -143,12 +173,13 @@ jobs:
           # migrator leaves the text out and keeps the SQLSTATE code.
           MIGRATE_REDACT: '1'
         run: |
-          # Real data, real sizes, real timings: the same migrator production gets.
+          # Real data, real sizes, real timings: the migrator production gets,
+          # on the pull request's folder of migrations.
           # Its lines go to a file and only a summary of them is shown or posted.
           # The migrator does nothing without a database: an empty address would pass.
           if [ -z "$DATABASE_URL_UNPOOLED" ]; then echo "::error::The copy's address is empty."; exit 1; fi
           set +e
-          node apps/api/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
+          node apps/api/scripts/migrate.mjs --folder pull-request/apps/api/migrations > rehearsal.ndjson 2> /dev/null
           code=$?
           set -e
           node apps/api/scripts/migrate-summary.mjs rehearsal.ndjson "$code" > summary.md
@@ -176,7 +207,7 @@ jobs:
         if: always() && steps.gate.outputs.ready == 'true' && hashFiles('comment.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none
+        run: gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md --edit-last --create-if-none
       - name: Delete the rehearsal branch
         if: always() && steps.gate.outputs.ready == 'true'
         env:
