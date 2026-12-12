@@ -164,6 +164,8 @@ function where(
   }
   if (search.kind === 'client') conditions.push(`kind LIKE 'client.%'`)
   else if (search.kind !== undefined) add((at) => `kind = ${at}`, search.kind)
+  /* One per command while the shadow is on: listed only when asked for by name (`backend.mjs shadow` counts them). */
+  else conditions.push(`kind <> 'shadow'`)
   return {
     clause: conditions.length === 0 ? '' : `WHERE ${conditions.join(' AND ')}`,
     params,

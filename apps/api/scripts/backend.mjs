@@ -832,14 +832,14 @@ if (action === 'health') {
     for (const entry of report.commands) {
       const kinds = Object.entries(entry.kinds).map(([kind, n]) => `${kind} ${String(n)}`)
       console.log(
-        `${entry.command.padEnd(32)} seen ${String(entry.seen).padStart(6)}  same ${String(entry.same).padStart(6)}${kinds.length > 0 ? `  ${kinds.join(', ')}` : ''}`,
+        `${entry.command.padEnd(32)} seen ${String(entry.seen).padStart(6)}  applied ${String(entry.ended.applied).padStart(6)}  same ${String(entry.same).padStart(6)}${kinds.length > 0 ? `  ${kinds.join(', ')}` : ''}`,
       )
     }
     console.log(
-      `Money and trust not seen in ${String(report.days)} days: ${report.moneyAndTrustUnseen.length === 0 ? 'none' : report.moneyAndTrustUnseen.join(', ')}`,
+      `Money and trust not applied in ${String(report.days)} days: ${report.moneyAndTrustNotApplied.length === 0 ? 'none' : report.moneyAndTrustNotApplied.join(', ')}`,
     )
     console.log(
-      report.clean ? 'Clean: no difference, every money and trust command seen.' : 'Not clean yet.',
+      report.clean ? 'Clean: no difference that counts, every money and trust command applied.' : 'Not clean yet.',
     )
   }
 } else if (action === 'epoch') {
