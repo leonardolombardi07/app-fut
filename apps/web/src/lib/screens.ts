@@ -589,9 +589,21 @@ export const screenGroups: ScreenGroup[] = [
         public: true,
       },
       {
+        title: 'Public championship page, by its own address',
+        path: `/c/${seedIds.competitionAddress}`,
+        persona: 'guest',
+        public: true,
+      },
+      {
         title: "A pelada's shared address (opens the pelada for a member)",
         path: `/p/${seedIds.nextSession}`,
         persona: 'organizer',
+      },
+      {
+        title: "A pelada's own address, as a stranger sees it (its name alone)",
+        path: `/p/${seedIds.nextSessionAddress}`,
+        persona: 'guest',
+        public: true,
       },
     ],
   },

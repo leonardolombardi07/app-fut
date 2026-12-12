@@ -238,15 +238,31 @@ export async function sessionLanding(address: string): Promise<SessionLanding> {
  * that a stranger is shown nothing of it. Whether its subject is still shown
  * is the API's to say, and what is kept is trusted only for a minute after
  * the API last said so: a crawler fetching a picture again and again, at its
- * own address, an older one or one made up, then costs one query a minute,
+ * own address or one found not to be current, then costs one query a minute,
  * and a championship taken down stops being drawn within that minute.
+ *
+ * An address naming a version other than the kept one may be newer than what
+ * is kept: the page was rendered after a rename that this instance has not
+ * heard of. It is asked about again, at most once a second for the subject: a
+ * request inside that second waits it out, once, and is then answered as the
+ * API says. A version found not to be the current one is remembered with the
+ * entry (16 of them), so asking for it again costs nothing until the entry
+ * lapses.
  */
-type Kept = { file: string; png: Promise<Uint8Array>; confirmedAt: number }
+type Kept = {
+  file: string
+  png: Promise<Uint8Array>
+  confirmedAt: number
+  /** Versions asked for since `confirmedAt` and found not to be the current one. */
+  notCurrent: Set<string>
+}
 const drawn = new Map<string, Kept>()
 const keepDrawn = 64
 const hidden = new Map<string, number>()
 const keepHidden = 1024
 const trustFor = 60_000
+const recheckAfter = 1000
+const keepNotCurrent = 16
 
 /** A picture's address ends in its version: twelve characters of base64url. */
 const fileShape = /^[\w-]{12}\.png$/
@@ -269,23 +285,37 @@ function keep<Value>(map: Map<string, Value>, key: string, value: Value, most: n
   if (map.size > most) map.delete(map.keys().next().value ?? key)
 }
 
-function pictureResponse(bytes: Uint8Array, current: boolean): Response {
+/**
+ * `current`: the version the API last said. `older`: one it was asked about
+ * and is not. `unchecked`: one not asked about yet, within the second's limit
+ * after the last question, so possibly newer than the kept picture.
+ */
+type PictureAnswer = 'current' | 'older' | 'unchecked'
+
+function pictureResponse(bytes: Uint8Array, answer: PictureAnswer): Response {
   /*
    * The address names one version, so the picture never changes under it:
    * whoever holds it keeps it. An older version's address is answered with
    * the current picture (some chat apps follow no redirect for a picture),
-   * briefly, since the page already names the new address.
+   * briefly, since the page already names the new address. An unchecked one
+   * gets the kept picture kept by no one: it may be the newer one's address.
    */
-  const keptFor = current ? cdnKeepsFor : briefly
+  const shortly = `public, max-age=${String(briefly)}`
+  const caching = {
+    current: {
+      browser: 'public, max-age=31536000, immutable',
+      cdn: `public, max-age=${String(cdnKeepsFor)}`,
+    },
+    older: { browser: shortly, cdn: shortly },
+    unchecked: { browser: 'no-store', cdn: 'no-store' },
+  }[answer]
   return new Response(Buffer.from(bytes), {
     status: 200,
     headers: {
       'content-type': 'image/png',
       'content-length': String(bytes.byteLength),
-      'cache-control': current
-        ? 'public, max-age=31536000, immutable'
-        : `public, max-age=${String(briefly)}`,
-      'cdn-cache-control': `public, max-age=${String(keptFor)}`,
+      'cache-control': caching.browser,
+      'cdn-cache-control': caching.cdn,
     },
   })
 }
@@ -309,6 +339,7 @@ async function pictureAt(
   key: string,
   file: string,
   find: () => Promise<Found>,
+  waited = false,
 ): Promise<Response> {
   /* No address of ours looks otherwise: answered without asking the API. */
   if (!fileShape.test(file)) return goneResponse()
@@ -317,7 +348,12 @@ async function pictureAt(
   const hiddenAt = hidden.get(subject)
   if (hiddenAt !== undefined && now - hiddenAt < trustFor) return goneResponse()
   let entry = drawn.get(subject)
-  if (entry === undefined || now - entry.confirmedAt >= trustFor) {
+  const maybeNewer =
+    entry !== undefined &&
+    file !== entry.file &&
+    !entry.notCurrent.has(file) &&
+    now - entry.confirmedAt >= recheckAfter
+  if (entry === undefined || maybeNewer || now - entry.confirmedAt >= trustFor) {
     const found = await find()
     if (found.kind === 'down') return unavailableResponse()
     if (found.kind === 'gone') {
@@ -331,12 +367,23 @@ async function pictureAt(
       entry.confirmedAt = now
     } else {
       const { renderPicture } = await import('./share-image')
-      entry = { file: currentFile, png: renderPicture(found.picture), confirmedAt: now }
+      const png = renderPicture(found.picture)
+      entry = { file: currentFile, png, confirmedAt: now, notCurrent: new Set() }
       keep(drawn, subject, entry, keepDrawn)
     }
+    /* Only what the API was just asked about: a version skipped by the second's limit stays unknown. */
+    if (file !== entry.file && entry.notCurrent.size < keepNotCurrent) entry.notCurrent.add(file)
+  }
+  const answer: PictureAnswer =
+    file === entry.file ? 'current' : entry.notCurrent.has(file) ? 'older' : 'unchecked'
+  if (answer === 'unchecked' && !waited) {
+    /* Most likely the newer one, asked for as a result comes in: wait out the second, once. */
+    const left = recheckAfter - (Date.now() - entry.confirmedAt)
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, left)))
+    return pictureAt(kind, key, file, find, true)
   }
   try {
-    return pictureResponse(await entry.png, file === entry.file)
+    return pictureResponse(await entry.png, answer)
   } catch {
     /* Not kept: the next request draws it again. Satori names what it could not draw in the log. */
     if (drawn.get(subject) === entry) drawn.delete(subject)
@@ -390,7 +437,7 @@ export async function oldCardResponse(file: string): Promise<Response> {
     cardsDrawn.set(name, png)
   }
   try {
-    return pictureResponse(await png, false)
+    return pictureResponse(await png, 'older')
   } catch {
     cardsDrawn.delete(name)
     return unavailableResponse()

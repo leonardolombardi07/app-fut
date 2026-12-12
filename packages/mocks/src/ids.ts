@@ -40,6 +40,8 @@ export const seedIds = {
    */
   emptyGroup: 'group-vazia',
   nextSession: 'session-next',
+  /** The next pelada's own address, `/p/{it}`: a stranger sees its name and picture there. */
+  nextSessionAddress: 'quinta-no-aterro',
   lastSession: 'session-past-1',
   /** A rotation match with minutes, a substitution, an own goal, cards and moments. */
   detailedMatch: 'match-1-2',
@@ -53,6 +55,8 @@ export const seedIds = {
   expiredInvite: 'convite-antigo',
   groupInvite: 'grupo-quinta',
   competition: 'copa-do-aterro',
+  /** The Copa's own address, `/c/{it}`: having one is what publishes it. */
+  competitionAddress: 'copa-aterro',
   knockout: 'mata-mata-do-aterro',
   worldCup: 'mundialito-do-flamengo',
   swiss: 'suico-do-aterro',
