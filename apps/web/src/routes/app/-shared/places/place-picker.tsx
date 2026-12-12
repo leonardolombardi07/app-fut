@@ -1,4 +1,12 @@
-import { type CourtId, type GroupId, type Venue, type VenueId, type VenueUse } from '@repo/domain'
+import {
+  type CourtId,
+  type GroupId,
+  type Venue,
+  type VenueId,
+  type VenueUse,
+  needlesOf,
+  venueMatches,
+} from '@repo/domain'
 import { MapPin, Plus, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -10,7 +18,6 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { useGroup, useGroupDays, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
-import { needlesOf, normalize } from '@/lib/search'
 import { CourtsSelect } from './court-select'
 import { NewVenueSheet } from './new-venue-sheet'
 import { VenuePreviewButton } from './venue-preview-sheet'
@@ -42,14 +49,6 @@ function useGroupVenues(groupId: GroupId): VenueId[] {
 
 function whereOf(venue: Venue): string {
   return [venue.neighborhood, venue.city].filter(Boolean).join(dot)
-}
-
-function matches(venue: Venue, needles: readonly string[]): boolean {
-  if (needles.length === 0) return true
-  const text = normalize(
-    [venue.name, venue.neighborhood, venue.city, venue.address ?? ''].join(' '),
-  )
-  return needles.every((needle) => text.includes(needle))
 }
 
 /** Drawn only while open or closing: closed, it costs the form nothing. */
@@ -114,7 +113,7 @@ function PickerSheet({
 
   const needles = needlesOf(query)
   const offered = venues.filter((venue) => !(exclude ?? []).includes(venue.id))
-  const found = offered.filter((venue) => matches(venue, needles))
+  const found = offered.filter((venue) => venueMatches(venue, needles))
   const ours = known.flatMap((venueId) => found.find((venue) => venue.id === venueId) ?? [])
   const others = found
     .filter((venue) => !known.includes(venue.id))

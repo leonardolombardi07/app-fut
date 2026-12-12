@@ -44765,7 +44765,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Starts an existing scheduled match (status live, real start at). For a championship game it also fixes the sides from the teams, refused unless both teams have people. Organizers of its session or championship. A no-op unless scheduled; to create and start a session match use startSessionMatch. Changes: matches.",
+        "description": "Starts an existing scheduled match (status live, real start at). For a championship game it also fixes the sides from the teams, refused unless both teams have people. Organizers of its session or championship. A no-op if it is live already (two organizers starting it at once); refused (conflict) once finished or discarded. To create and start a session match use startSessionMatch. Changes: matches.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -45054,7 +45054,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Ends a match (status finished, real end at). Organizers of its session or championship. A championship knockout game finishing may schedule the next round or end the championship. Undo with reopenMatch (session matches played live only). Changes: matches, competitions, competitionLog.",
+        "description": "Ends a live match (status finished, real end at). Organizers of its session or championship. A no-op once finished; refused (conflict) for a match that never started: start it with startMatch first, then record its goals, or for a pelada write a played match with recordMatch. A championship knockout game finishing may schedule the next round or end the championship. Undo with reopenMatch (session matches played live only). Changes: matches, competitions, competitionLog.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -45344,7 +45344,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a goal for one side of a match, with optional scorer, assist, penalty, extra time, minute and description. Organizers of its session or championship. Refused for a discarded match; in a championship only its two teams' people may be named. Own goals: recordOwnGoal. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends a goal for one side of a match, with optional scorer, assist, penalty, extra time, minute and description. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only its two teams' people may be named. Own goals: recordOwnGoal. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -45676,7 +45676,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends an own goal: teamId is the team of whoever put it in, and it counts for the other side. Organizers of its session or championship. Refused for a discarded match; in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends an own goal: teamId is the team of whoever put it in, and it counts for the other side. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -46000,7 +46000,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a commentary line to a match (a save, a miss, a foul, a comment) that counts in no score or rating. Organizers of its session or championship. Refused for a discarded match or if it names nobody and says nothing. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends a commentary line to a match (a save, a miss, a foul, a comment) that counts in no score or rating. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first) or if it names nobody and says nothing. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -46822,7 +46822,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Appends a card shown to a player of one side of a match, with optional minute and description. Organizers of its session or championship. Refused for a discarded match; in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
+        "description": "Appends a card shown to a player of one side of a match, with optional minute and description. Organizers of its session or championship. Refused for a discarded match or one that has not started (start it first); in a championship only people of the two teams may be named. New ids: eventId. Changes: matchEvents.",
         "x-money": false,
         "x-trust": false,
         "x-destructive": false,
@@ -77400,7 +77400,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Before answering, the person reads what comes with the player offered through linkOffer. A link writes a line to the group's log of links (playerLinks). Only the person invited. Refused if the invitation is no longer pending. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, players, people.",
+        "description": "Accepts or declines an invitation to join a group; accepting makes the person a member with the invited role, or links the player the invitation offers (joining it with a player they already have there), taking the fields in take where the person has none. Before answering, the person reads what comes with the player offered through linkOffer. A link writes a line to the group's log of links (playerLinks). Only the person invited. Refused if the invitation is no longer pending. Changes: groups, attributeChanges, invites, sessions, attendances, teams, nextMatches, teamDrafts, tallies, ties, matches, matchEvents, ledger, paymentClaims, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, competitionPolls, vouches, openCalls, reviews, overrides, playerLinks, groupInvitations, players, people.",
         "x-money": false,
         "x-trust": true,
         "x-destructive": false,
@@ -104596,6 +104596,602 @@
                       },
                       "required": [
                         "sessions"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "result"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict",
+                            "simulated",
+                            "unavailable",
+                            "limited"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queries/venueDirectory": {
+      "post": {
+        "operationId": "query_venueDirectory",
+        "tags": [
+          "queries"
+        ],
+        "description": "The venue directory, for anyone signed in choosing a place: every venue whose name, neighbourhood, city or address holds each word of 'text', nearest first from 'near' (venues with no pin after, by name) or by name, a page at a time ('cursor' is a page's 'nextCursor'). Each venue whole, as its page shows it. A venue a group, day or championship already uses comes with that instead.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "near": {
+                        "type": "object",
+                        "properties": {
+                          "lat": {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
+                          },
+                          "lng": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lng"
+                        ]
+                      },
+                      "limit": {
+                        "default": 20,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 50
+                      },
+                      "cursor": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer, as the caller may see it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "venues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 60
+                              },
+                              "neighborhood": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "address": {
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 120
+                              },
+                              "placeId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "timeZone": {
+                                "default": "America/Sao_Paulo",
+                                "type": "string",
+                                "minLength": 3,
+                                "maxLength": 60
+                              },
+                              "courts": {
+                                "minItems": 1,
+                                "maxItems": 30,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 40
+                                    },
+                                    "format": {
+                                      "type": "string",
+                                      "enum": [
+                                        "futsal",
+                                        "society",
+                                        "campo"
+                                      ]
+                                    },
+                                    "playersPerTeam": {
+                                      "type": "integer",
+                                      "minimum": 2,
+                                      "maximum": 11
+                                    },
+                                    "surface": {
+                                      "type": "string",
+                                      "enum": [
+                                        "syntheticGrass",
+                                        "naturalGrass",
+                                        "hardwood",
+                                        "concrete"
+                                      ]
+                                    },
+                                    "covered": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "format"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "hours": {
+                                "default": [],
+                                "maxItems": 7,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "weekday": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 6
+                                    },
+                                    "opens": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "closes": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    }
+                                  },
+                                  "required": [
+                                    "weekday",
+                                    "opens",
+                                    "closes"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "amenities": {
+                                "default": [],
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "parking",
+                                    "changingRooms",
+                                    "showers",
+                                    "lighting",
+                                    "bar",
+                                    "barbecue",
+                                    "accessible"
+                                  ]
+                                }
+                              },
+                              "contact": {
+                                "default": {},
+                                "type": "object",
+                                "properties": {
+                                  "phone": {
+                                    "type": "string",
+                                    "pattern": "^\\d{10,15}$"
+                                  },
+                                  "whatsapp": {
+                                    "type": "boolean"
+                                  },
+                                  "instagram": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9._]{1,30}$"
+                                  },
+                                  "website": {
+                                    "type": "string",
+                                    "format": "uri"
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              "claim": {
+                                "default": {
+                                  "kind": "unclaimed"
+                                },
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "unclaimed"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "claimed"
+                                      },
+                                      "clubId": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "claimedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "clubId",
+                                      "claimedAt"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              },
+                              "addedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "location": {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number",
+                                    "minimum": -90,
+                                    "maximum": 90
+                                  },
+                                  "lng": {
+                                    "type": "number",
+                                    "minimum": -180,
+                                    "maximum": 180
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "staff": {
+                                "default": [],
+                                "maxItems": 40,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "minLength": 2,
+                                      "maxLength": 60
+                                    },
+                                    "role": {
+                                      "type": "string",
+                                      "enum": [
+                                        "manager",
+                                        "reception",
+                                        "referee",
+                                        "maintenance",
+                                        "bar",
+                                        "other"
+                                      ]
+                                    },
+                                    "phone": {
+                                      "type": "string",
+                                      "pattern": "^\\d{10,15}$"
+                                    },
+                                    "whatsapp": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "role"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "rates": {
+                                "default": [],
+                                "maxItems": 60,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "courtId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "weekdays": {
+                                      "minItems": 1,
+                                      "maxItems": 7,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6
+                                      }
+                                    },
+                                    "from": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "until": {
+                                      "type": "string",
+                                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                    },
+                                    "hourly": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "weekdays",
+                                    "from",
+                                    "until",
+                                    "hourly"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "neighborhood",
+                              "city",
+                              "timeZone",
+                              "courts",
+                              "hours",
+                              "amenities",
+                              "contact",
+                              "claim",
+                              "staff",
+                              "rates"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "venues",
+                        "nextCursor"
                       ],
                       "additionalProperties": false
                     }

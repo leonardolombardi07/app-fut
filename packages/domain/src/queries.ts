@@ -23,6 +23,7 @@ import { Competition, Ruling } from './competition'
 import { Match, MatchEvent } from './match'
 import { Series } from './series'
 import { Venue } from './venue'
+import { VenueDirectoryAnswer, VenueDirectoryInput } from './venue-directory'
 import { Session, SessionMinutes, TeamColours } from './session'
 import { GameFormat } from './game-format'
 import { Centavos } from './money'
@@ -1383,6 +1384,13 @@ export const queries = {
         }),
       ),
     }),
+  }),
+
+  venueDirectory: query({
+    description:
+      "The venue directory, for anyone signed in choosing a place: every venue whose name, neighbourhood, city or address holds each word of 'text', nearest first from 'near' (venues with no pin after, by name) or by name, a page at a time ('cursor' is a page's 'nextCursor'). Each venue whole, as its page shows it. A venue a group, day or championship already uses comes with that instead.",
+    input: VenueDirectoryInput,
+    output: VenueDirectoryAnswer,
   }),
 
   venueAgenda: query({

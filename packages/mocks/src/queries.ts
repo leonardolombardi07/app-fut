@@ -143,6 +143,7 @@ import {
   CompetitionId,
   SessionId,
   type LinkOfferSummary,
+  venueDirectoryPage,
 } from '@repo/domain'
 import { type Db } from './db'
 import { dayBothWereThere } from './repoint'
@@ -1821,6 +1822,12 @@ const resolvers: { [Name in QueryName]: Resolver<Name> } = {
       ]
     })
     return { sessions: answered }
+  },
+
+  venueDirectory(ctx, input) {
+    signedIn(ctx)
+    /* The directory is everyone's (read rule `directory`): deleted venues are left out with the rest. */
+    return venueDirectoryPage(ctx.rows('venues'), input)
   },
 
   venueAgenda(ctx, input) {

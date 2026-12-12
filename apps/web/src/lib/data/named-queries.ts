@@ -114,6 +114,8 @@ const answeredFrom = {
   comingGames: ['competitions', 'matches', 'players'],
   /* What moves money or decides who may see it: the caixa's settings live on the group. */
   groupMoney: ['ledger', 'paymentClaims', 'pools', 'players', 'groups', 'people'],
+  /* A venue renamed, moved or added shows at the next ask. */
+  venueDirectory: ['venues'],
   venueAgenda: [
     'sessions',
     'competitions',
@@ -561,7 +563,7 @@ export function useGroupMoneyUnwaited(
 }
 
 /** A query answered page by page: it takes a `cursor` and answers the next one. */
-type PagedQuery = 'discoverFeed' | 'freePlayers'
+type PagedQuery = 'discoverFeed' | 'freePlayers' | 'venueDirectory'
 
 /** The first page is asked for without a cursor. */
 const firstPage: string | null = null
@@ -592,6 +594,17 @@ export function useNamedQueryPages(
 ) {
   return usePages(name, input, (cursor, at) =>
     ask(name, cursor === null ? input : { ...input, cursor }, at),
+  )
+}
+
+/**
+ * `useNamedQueryPages` for the venue directory (`venueDirectory`): a place to
+ * choose, by its words or nearest first; the venues a group already uses
+ * come with its subjects instead.
+ */
+export function useVenueDirectoryPages(input: Omit<QueryInput<'venueDirectory'>, 'cursor'>) {
+  return usePages('venueDirectory', input, (cursor, at) =>
+    ask('venueDirectory', cursor === null ? input : { ...input, cursor }, at),
   )
 }
 

@@ -109,7 +109,7 @@ Rules:
 - **A row belongs to a subject by its own fields only** (its group, session, championship or player), so one write moves a known, small set of versions and "since" sees every change.
 - **Rows a subject only names travel beside it, not in it**: the people and photos its rows name, and the venues, bookings and calls a group or a day names (the day's places and the group's usual days compute from venue rows). Each stored row keeps the sequence number of its last write; a snapshot carries the named rows the reader may see, cut by the field rules, and a "since" answer carries those written after `since` or named for the first time by a changed row. A person editing their name therefore moves no day's version, yet every open subject that names them picks the change up at its next read.
 - **Nothing in a subject slides with time.** The core holds the sessions not yet finished; "the latest finished days" on the home and what the shell shows of a person's other groups (name, picture, next session) are named queries (`groupFacts`, `myGroups`).
-- **The directory has no subject**: a venue page, the agenda, Descobrir and the calls are named queries, paged, since nobody holds the country's venues.
+- **The directory has no subject**: a venue page, the agenda, Descobrir and the calls are named queries, paged, since nobody holds the country's venues. Choosing a place asks `venueDirectory` (piece 9): by every word of the name, neighbourhood, city or address, nearest first from a point or by name, a page at a time on a cursor that is the last venue's place in that order; the venues a held subject names travel beside it instead.
 
 Who may open a subject (architecture.md section 10, applied in `scope.ts`):
 

@@ -268,3 +268,87 @@ describe("an invite's own place", () => {
     expect(JSON.stringify(other)).not.toContain('"you"')
   })
 })
+
+describe('the venue directory', () => {
+  /* Two venues an outsider adds, one pinned near the Arena's city and one unpinned. */
+  function withVenues(world: Harness): void {
+    const court = { id: 'court-a', name: 'Quadra A', format: 'society' }
+    world.ok(
+      'createVenue',
+      {
+        venueId: 'venue-pinned',
+        changeId: 'change-pinned',
+        name: 'Campo do Bairro',
+        neighborhood: 'Tijuca',
+        city: 'Rio de Janeiro',
+        courts: [court],
+        location: { lat: -22.92, lng: -43.23 },
+      },
+      'outsider',
+    )
+    world.ok(
+      'createVenue',
+      {
+        venueId: 'venue-plain',
+        changeId: 'change-plain',
+        name: 'Areninha',
+        neighborhood: 'Centro',
+        city: 'Niteroi',
+        courts: [court],
+      },
+      'outsider',
+    )
+  }
+
+  type Page = { body?: { result?: { venues?: { id: string }[]; nextCursor?: string | null } } }
+
+  function venueIds(answer: unknown): string[] {
+    return ((answer as Page).body?.result?.venues ?? []).map((venue) => venue.id)
+  }
+
+  function nextOf(answer: unknown): string | null | undefined {
+    return (answer as Page).body?.result?.nextCursor
+  }
+
+  it('is refused to a visitor and the same to every reader signed in', () => {
+    const world = harness()
+    withVenues(world)
+    expect(world.query('venueDirectory', {}, null)).not.toMatchObject({ status: 200 })
+    const member = world.query('venueDirectory', {}, 'member')
+    expect(member).toMatchObject({ status: 200 })
+    expect(world.query('venueDirectory', {}, 'outsider')).toEqual(member)
+    expect(venueIds(member).sort()).toEqual([ids.venue, 'venue-pinned', 'venue-plain'].sort())
+  })
+
+  it('finds by every word, accents and case aside', () => {
+    const world = harness()
+    withVenues(world)
+    expect(venueIds(world.query('venueDirectory', { text: 'ARENINHA niterói' }, 'member'))).toEqual(
+      ['venue-plain'],
+    )
+    expect(venueIds(world.query('venueDirectory', { text: 'tijuca campo' }, 'member'))).toEqual([
+      'venue-pinned',
+    ])
+  })
+
+  it('orders nearest first, venues with no pin after, and pages without repeats', () => {
+    const world = harness()
+    withVenues(world)
+    const near = { lat: -22.921, lng: -43.231 }
+    const first = world.query('venueDirectory', { near, limit: 1 }, 'member')
+    expect(venueIds(first)).toEqual(['venue-pinned'])
+    const cursor = nextOf(first)
+    expect(cursor).not.toBeNull()
+    const rest = world.query('venueDirectory', { near, limit: 10, cursor }, 'member')
+    /* The Arena has no pin either: both unpinned ones come after, by name. */
+    expect(venueIds(rest)).toEqual([ids.venue, 'venue-plain'])
+    expect(nextOf(rest)).toBeNull()
+  })
+
+  it('leaves a deleted venue out', () => {
+    const world = harness()
+    withVenues(world)
+    world.ok('deleteVenue', { venueId: 'venue-plain' }, 'outsider')
+    expect(venueIds(world.query('venueDirectory', {}, 'member'))).not.toContain('venue-plain')
+  })
+})
