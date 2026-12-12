@@ -12,6 +12,7 @@ import {
 import {
   QueryClient,
   infiniteQueryOptions,
+  type InfiniteData,
   keepPreviousData,
   replaceEqualDeep,
   skipToken,
@@ -243,14 +244,37 @@ function touches(tag: Tag, heard: Heard, moved: ReadonlySet<string>): boolean {
   return tag.reads.some((subject) => moved.has(subject))
 }
 
+/** A move as heard, numbered, for an answer that was on its way when it came. */
+type HeardMove = { at: number; heard: Heard; moved: ReadonlySet<string> }
+
+/** Counts the moves heard; `recentMoves` keeps the last few. */
+let movesHeard = 0
+const recentMoves: HeardMove[] = []
+/* Far more than can come while one answer travels; older ones are long settled. */
+const recentMovesKept = 64
+
 /* A tagged answer is asked again when a subject it was read from moves; untagged ones follow their lists. */
 const stopHearing = onHeard((heard) => {
   const moved = new Set(heard.kind === 'moved' ? heard.moved.map((one) => one.subject) : [])
+  movesHeard += 1
+  recentMoves.push({ at: movesHeard, heard, moved })
+  if (recentMoves.length > recentMovesKept) recentMoves.shift()
   void namedQueryClient.invalidateQueries({
     queryKey: ['named'],
     predicate: (query) => tagsOf(query.state.data).some((tag) => touches(tag, heard, moved)),
   })
 })
+
+/**
+ * Whether a move heard after `since` touches this tag: the answer was on its
+ * way then, holding no tag yet (or an old one), so that move asked nothing of
+ * it, and it may have been read before the write.
+ */
+function movedSince(since: number, tag: Tag): boolean {
+  /* More moves than are kept came meanwhile: some that touch it may be gone. */
+  if (movesHeard - since > recentMoves.length) return true
+  return recentMoves.some((one) => one.at > since && touches(tag, one.heard, one.moved))
+}
 
 /*
  * Without a provider nothing mounts the client, and an unmounted client never
@@ -265,18 +289,32 @@ import.meta.hot?.dispose(() => {
   namedQueryClient.unmount()
 })
 
+/** Where an answer is kept: a query's one answer, or one page of a paged query, by its cursor. */
+type KeptAt = { queryKey: readonly unknown[]; page?: string | null }
+
+/** The answer kept there, if any: a page is found by the cursor it was asked with. */
+function heldAt<Name extends ScreenQuery>(_name: Name, at: KeptAt): QueryResult<Name> | undefined {
+  if (at.page === undefined) return namedQueryClient.getQueryData<QueryResult<Name>>(at.queryKey)
+  const kept = namedQueryClient.getQueryData<InfiniteData<QueryResult<Name>, string | null>>(
+    at.queryKey,
+  )
+  const index = kept?.pageParams.indexOf(at.page) ?? -1
+  return index < 0 ? undefined : kept?.pages[index]
+}
+
 /**
  * The client with every query's schema loads on the first question, not with
- * the screen. `queryKey`, for a query that keeps one answer: the answer held
- * there is offered by its `ETag`, and handed back as it is while current.
+ * the screen. `at`: where the answer is kept. What is held there is offered
+ * by its `ETag` and handed back as it is while current; and a move heard
+ * while the answer travels asks it again once it is kept.
  */
 async function ask<Name extends ScreenQuery>(
   name: Name,
   input: QueryInput<Name>,
-  queryKey?: ReturnType<typeof keyOf>,
+  at?: KeptAt,
 ): Promise<QueryResult<Name>> {
-  const held =
-    queryKey === undefined ? undefined : namedQueryClient.getQueryData<QueryResult<Name>>(queryKey)
+  const since = movesHeard
+  const held = at === undefined ? undefined : heldAt(name, at)
   /* Every query here answers an object, which a tag is kept by. */
   const heldTag = held === undefined ? undefined : tags.get(held)
   /*
@@ -289,13 +327,29 @@ async function ask<Name extends ScreenQuery>(
   if (answered.kind === 'held') {
     /* Only an answer held is ever offered, so one is here; a stray `304` asks again plainly. */
     if (held === undefined) return ask(name, input)
-    if (answered.reads !== undefined) tags.set(held, { etag: answered.etag, reads: answered.reads })
+    if (answered.reads !== undefined) {
+      const tag = { etag: answered.etag, reads: answered.reads }
+      tags.set(held, tag)
+      askAgainIfMoved(at, since, tag)
+    }
     return held
   }
   const { result } = answered
   /* Moved onto what the cache keeps by `shareKeepingTags`; the held answer keeps its own until then. */
-  if (answered.reads !== undefined) tags.set(result, { etag: answered.etag, reads: answered.reads })
+  if (answered.reads !== undefined) {
+    const tag = { etag: answered.etag, reads: answered.reads }
+    tags.set(result, tag)
+    askAgainIfMoved(at, since, tag)
+  }
   return result
+}
+
+/** A move came while this answer travelled: ask again once the cache keeps it (a `304` if it was current). */
+function askAgainIfMoved(at: KeptAt | undefined, since: number, tag: Tag): void {
+  if (at === undefined || !movedSince(since, tag)) return
+  setTimeout(() => {
+    void namedQueryClient.invalidateQueries({ queryKey: at.queryKey, exact: true })
+  }, 0)
 }
 
 /**
@@ -305,7 +359,7 @@ async function ask<Name extends ScreenQuery>(
 export function useAskAhead<Name extends ScreenQuery>(name: Name, input: QueryInput<Name>): void {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input)
-  usePrefetchQuery({ queryKey, queryFn: () => ask(name, input, queryKey) }, namedQueryClient)
+  usePrefetchQuery({ queryKey, queryFn: () => ask(name, input, { queryKey }) }, namedQueryClient)
 }
 
 /**
@@ -322,7 +376,7 @@ export function useNamedQueryWhileTyping<Name extends ScreenQuery>(
   return useQuery(
     {
       queryKey,
-      queryFn: input === undefined ? skipToken : () => ask(name, input, queryKey),
+      queryFn: input === undefined ? skipToken : () => ask(name, input, { queryKey }),
       placeholderData: keepPreviousData,
     },
     namedQueryClient,
@@ -343,7 +397,7 @@ export function useNamedQueries<Name extends ScreenQuery>(
     {
       queries: inputs.map((input) => {
         const queryKey = keyOf(name, viewer, input)
-        return { queryKey, queryFn: () => ask(name, input, queryKey) }
+        return { queryKey, queryFn: () => ask(name, input, { queryKey }) }
       }),
       /* Kept the same while the answers are: what is built from them is not built again. */
       combine: (results) => results.map((result) => result.data),
@@ -375,7 +429,7 @@ function useKept<Name extends ScreenQuery>(
   const query = useQuery(
     {
       queryKey,
-      queryFn: () => ask(name, input, queryKey),
+      queryFn: () => ask(name, input, { queryKey }),
       placeholderData: (previous, previousQuery) => {
         return previous !== undefined && keeps(previousQuery?.queryKey[3]) ? previous : undefined
       },
@@ -387,10 +441,12 @@ function useKept<Name extends ScreenQuery>(
   const id = JSON.stringify(queryKey)
   let first = firstAnswers.get(id)
   if (first === undefined && query.data === undefined && query.isPending) {
-    first = namedQueryClient.query({ queryKey, queryFn: () => ask(name, input, queryKey) }).then(
-      () => undefined,
-      () => undefined,
-    )
+    first = namedQueryClient
+      .query({ queryKey, queryFn: () => ask(name, input, { queryKey }) })
+      .then(
+        () => undefined,
+        () => undefined,
+      )
     firstAnswers.set(id, first)
   }
   /* Once a key has waited, every render of it reads the same promise: React wants the render that
@@ -444,10 +500,11 @@ export function useGroupMoneyUnwaited(
   input: QueryInput<'groupMoney'> | undefined,
 ): QueryResult<'groupMoney'> | undefined {
   const viewer = useViewer().playerId
+  const queryKey = keyOf('groupMoney', viewer, input ?? null)
   return useQuery(
     {
-      queryKey: keyOf('groupMoney', viewer, input ?? null),
-      queryFn: input === undefined ? skipToken : () => ask('groupMoney', input),
+      queryKey,
+      queryFn: input === undefined ? skipToken : () => ask('groupMoney', input, { queryKey }),
       placeholderData: (previous, previousQuery) => {
         const earlier = previousQuery?.queryKey[3]
         return previous !== undefined &&
@@ -494,30 +551,33 @@ export function useNamedQueryPages(
   name: 'discoverFeed',
   input: Omit<QueryInput<'discoverFeed'>, 'cursor'>,
 ) {
-  return usePages(name, input, (cursor) =>
-    ask(name, cursor === null ? input : { ...input, cursor }),
+  return usePages(name, input, (cursor, at) =>
+    ask(name, cursor === null ? input : { ...input, cursor }, at),
   )
 }
 
 /** `useNamedQueryPages` for who is free to play (`freePlayers`). */
 export function useFreePlayerPages(input: Omit<QueryInput<'freePlayers'>, 'cursor'>) {
-  return usePages('freePlayers', input, (cursor) =>
-    ask('freePlayers', cursor === null ? input : { ...input, cursor }),
+  return usePages('freePlayers', input, (cursor, at) =>
+    ask('freePlayers', cursor === null ? input : { ...input, cursor }, at),
   )
 }
 
-/** One paged query's pages: `request` asks the page after `cursor`, the first for `null`. */
+/**
+ * One paged query's pages: `request` asks the page after `cursor`, the first
+ * for `null`, from where the cache keeps it (`at`), so a held page offers its tag.
+ */
 function usePages<Result extends { nextCursor: string | null }>(
   name: PagedQuery,
   input: object,
-  request: (cursor: string | null) => Promise<Result>,
+  request: (cursor: string | null, at: KeptAt) => Promise<Result>,
 ) {
   const viewer = useViewer().playerId
   const queryKey = keyOf(name, viewer, input)
   const query = useSuspenseInfiniteQuery(
     {
       queryKey,
-      queryFn: ({ pageParam }) => request(pageParam),
+      queryFn: ({ pageParam }) => request(pageParam, { queryKey, page: pageParam }),
       initialPageParam: firstPage,
       /* A refused cursor stays refused: start again (below) rather than ask twice. */
       retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
@@ -558,10 +618,14 @@ export const factsPageSize = 20
  */
 function factsPages(viewer: PlayerId, groupId: GroupId) {
   const input = { groupId, limit: factsPageSize }
+  const queryKey = [...keyOf('groupFacts', viewer, input), 'pages'] as const
   return infiniteQueryOptions({
-    queryKey: [...keyOf('groupFacts', viewer, input), 'pages'],
+    queryKey,
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
-      ask('groupFacts', pageParam === null ? input : { ...input, before: pageParam }),
+      ask('groupFacts', pageParam === null ? input : { ...input, before: pageParam }, {
+        queryKey,
+        page: pageParam,
+      }),
     initialPageParam: firstPage,
     retry: (count, error) => retryOnce(count, error) && !refusedAsInvalid(error),
     getNextPageParam: (last: QueryResult<'groupFacts'>) => last.next,
