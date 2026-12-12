@@ -841,6 +841,9 @@ export function createSeed(now: Date): Seed {
 
   sessions.push({
     id: seedIds.nextSession,
+    /* Named and given an address, so its public page and picture can be seen on every seed. */
+    name: 'Quinta no Aterro',
+    slug: seedIds.nextSessionAddress,
     groupId: seedIds.group,
     venueId: 'venue-aterro',
     courtId: 'court-aterro-1',
@@ -1457,6 +1460,8 @@ export function createSeed(now: Date): Seed {
     settledDaysAgo?: number
     /** Points for the winner and the loser of a level game's shoot-out, in every table stage. */
     shootoutPoints?: { win: number; loss: number }
+    /** Its own address: published, its page and picture open to anyone. */
+    slug?: string
     /**
      * A played game told exactly: its log replaces the drawn goals. Applied after
      * the draw, so the shared random stream, and every later championship, stay as they were.
@@ -1478,6 +1483,7 @@ export function createSeed(now: Date): Seed {
     const row = Competition.parse({
       id: input.id,
       name: input.name,
+      ...(input.slug === undefined ? {} : { slug: input.slug }),
       startsAt: `${startsOn}T00:00`,
       endsAt: `${addDays(startsOn, 700)}T23:59`,
       groupId: seedIds.group,
@@ -1648,6 +1654,7 @@ export function createSeed(now: Date): Seed {
   championship({
     id: seedIds.competition,
     name: 'Copa do Aterro',
+    slug: seedIds.competitionAddress,
     preset: 'league',
     /* Some games at the lagoa: a championship at two venues. */
     places: [{ venueId: 'venue-lagoa', courtIds: [] }],

@@ -240,13 +240,27 @@ export async function sessionLanding(address: string): Promise<SessionLanding> {
  * the API last said so: a crawler fetching a picture again and again, at its
  * own address, an older one or one made up, then costs one query a minute,
  * and a championship taken down stops being drawn within that minute.
+ *
+ * An address naming a version other than the kept one may be newer than what
+ * is kept: the page was rendered after a rename that this instance has not
+ * heard of. It is asked about again, at most once a second for the subject,
+ * and a version found not to be the current one is remembered with the entry,
+ * so asking for it again costs nothing until the entry lapses.
  */
-type Kept = { file: string; png: Promise<Uint8Array>; confirmedAt: number }
+type Kept = {
+  file: string
+  png: Promise<Uint8Array>
+  confirmedAt: number
+  /** Versions asked for since `confirmedAt` and found not to be the current one. */
+  notCurrent: Set<string>
+}
 const drawn = new Map<string, Kept>()
 const keepDrawn = 64
 const hidden = new Map<string, number>()
 const keepHidden = 1024
 const trustFor = 60_000
+const recheckAfter = 1000
+const keepNotCurrent = 16
 
 /** A picture's address ends in its version: twelve characters of base64url. */
 const fileShape = /^[\w-]{12}\.png$/
@@ -317,7 +331,12 @@ async function pictureAt(
   const hiddenAt = hidden.get(subject)
   if (hiddenAt !== undefined && now - hiddenAt < trustFor) return goneResponse()
   let entry = drawn.get(subject)
-  if (entry === undefined || now - entry.confirmedAt >= trustFor) {
+  const maybeNewer =
+    entry !== undefined &&
+    file !== entry.file &&
+    !entry.notCurrent.has(file) &&
+    now - entry.confirmedAt >= recheckAfter
+  if (entry === undefined || maybeNewer || now - entry.confirmedAt >= trustFor) {
     const found = await find()
     if (found.kind === 'down') return unavailableResponse()
     if (found.kind === 'gone') {
@@ -329,12 +348,15 @@ async function pictureAt(
     const currentFile = `${versionOf(found.picture)}.png`
     if (entry?.file === currentFile) {
       entry.confirmedAt = now
+      entry.notCurrent.clear()
     } else {
       const { renderPicture } = await import('./share-image')
-      entry = { file: currentFile, png: renderPicture(found.picture), confirmedAt: now }
+      const png = renderPicture(found.picture)
+      entry = { file: currentFile, png, confirmedAt: now, notCurrent: new Set() }
       keep(drawn, subject, entry, keepDrawn)
     }
   }
+  if (file !== entry.file && entry.notCurrent.size < keepNotCurrent) entry.notCurrent.add(file)
   try {
     return pictureResponse(await entry.png, file === entry.file)
   } catch {
