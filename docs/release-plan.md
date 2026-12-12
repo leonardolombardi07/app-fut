@@ -109,8 +109,10 @@ What is open is for the owner, in "For the owner to decide": how long the observ
 | Links | C24.15 screens: linking, undoing and joining Players, the log of links | `staging` after 20b (merged from `claude/w25-link-players-screens`) | unchanged | `player_links`, `player_links_indexes` (concurrent) | none | Yes, both | 24 h |
 | 21 | P3e: the membership tables go | `claude/w25-person-p3e`, merged into `staging` after 20b and the log of links | 12 / 12 | `membership_tables` (drops two tables) | none | Yes, both | - |
 | Ids | Applied command ids read by key, stored whole | `staging` after 21 | unchanged | none | none | Yes, both | same day |
+| Shadow | C22.8 step 6: the scoped runner plans every arrival beside the old one, storing nothing; `SCOPED_SHADOW=1` set in production | `staging` after Ids | unchanged | none | none | Export | a clean week |
+| Switch | C22.8 step 7: `execute` uses the scoped runner | To build after the shadow's clean week | unchanged | none | none | Yes, both | - |
 
-Twenty-five releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
+Twenty-seven releases. Each one is a single push to `main`, which makes two Vercel production deployments (the API, then the web app). The free plan allows about 100 deployments a day. Release day itself is releases 1 to 17b: 19 releases, 38 deployments. Each failed release pushed again costs two more, so about 30 retries fit before the quota stops the day. A release stopped by the quota waits up to 24 hours: the day then stops where it is, on a release that is live and healthy.
 
 Release order is forced by three things:
 
@@ -861,6 +863,22 @@ SELECT count(*)::int AS loose_players,
 - **Migration:** none (proven on PGlite: 40 worlds written by the code before the fix, every applied command resent cold, all acknowledged, no table moved).
 - **Verify after:** a command sent twice from the app answers the second time without a second effect; `SELECT count(*) FROM processed_commands WHERE command_id LIKE '%u001f%'` is 0.
 - **Roll back:** to the release before. Ids stored whole stay; the old code finds them while warm and through the key as before.
+
+### Shadow: the scoped runner plans beside the old one (C22.8 step 6)
+
+- **What it carries:** owner decision 4 of 2026-12-13. Each command that arrives is stored by the old runner as today, and is also planned by the scoped runner inside the same transaction, under the same locks, with the same clock and ids, under a savepoint that is always rolled back (`shadow.ts`). The two are compared: the answer, whether the id was found applied, the rows planned, the money effect, how many ids were taken, and whether the scoped runner would have locked every scope written; a read outside a command's declaration or any other failure of the scoped run is counted too, and never reaches the person. After the command commits, one `store_events` row of kind `shadow` keeps the command's name and what differed, from a fixed set: no actor, no id, no input. Only arrivals are shadowed: no dry run, replay or row upgrade.
+- **Built from:** `staging` after Ids. It needs Ids first: before it, a warm resend is found applied by the old runner and missed by the scoped one, a false `repeated`.
+- **Shape and migration:** unchanged; none.
+- **Switched on by:** `SCOPED_SHADOW=1` in the API's production environment, set by the owner with the release (unset, the build behaves as the one before). Read on each write: unsetting it turns the shadow off with no new release.
+- **Verify after:** `node apps/api/scripts/backend.mjs shadow` lists commands with `seen` growing and `same` equal to `seen`; the API's write times stay within the release before's (the shadow adds its own reads to each write, measured on PGlite in `docs/design/notes/w25-handlers-move.md`).
+- **Watch for a week:** `backend.mjs shadow --days 7` each day. Any difference is a finding for the scoped runner, fixed in a new build, and the week starts again. Money and trust commands not seen by the end are driven by hand on a preview against a copy, never on production.
+- **Roll back:** unset `SCOPED_SHADOW`, or back to the release before.
+
+### Switch: the scoped runner stores (C22.8 step 7)
+
+- **When:** its own release, after a week in which `backend.mjs shadow --days 7` says clean: no difference of any kind, and every money and trust command (the contract's `money` and `trust` flags) seen at least once.
+- **What it carries:** `execute` uses the scoped runner and the guard throws; the old path stays in the build for one release (the version-skew rule). To be built then; this row holds its place.
+- **Roll back:** Instant Rollback of the API: no stored shape changes.
 
 ## For the owner to decide
 

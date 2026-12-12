@@ -13,6 +13,8 @@ export type EventKind =
   /* Sign-in steps and account changes: never an address or a token. */
   | 'signIn'
   | 'account'
+  /* The scoped runner's shadow: a command's name and what differed, nothing else (`shadow.ts`). */
+  | 'shadow'
 
 export type NewEvent = {
   kind: EventKind

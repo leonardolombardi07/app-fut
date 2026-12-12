@@ -84,7 +84,7 @@ export type ScopedGiven = {
 export const scopeCopies = new ScopeCopies()
 
 /** What one run planned, or answered without writing. */
-type Ran =
+export type Ran =
   | { kind: 'answered'; response: ApiResponse; repeated: boolean; passes: number }
   | {
       kind: 'planned'
@@ -421,4 +421,42 @@ export async function scopedWrite(
       throw error
     }
   }
+}
+
+/**
+ * The shadow's run (step 6, `shadow.ts`): plan `arrival` through the scoped
+ * runner inside `tx`, the real write's transaction before it stores, with
+ * the real run's clock and ids, storing nothing. It reads under the locks the
+ * real write holds and through this instance's copies, as the switch will;
+ * `held` is what the scoped runner would have locked itself.
+ */
+export async function shadowPlan(
+  tx: Queryable,
+  arrival: Arrival,
+  at: Date,
+  minted: readonly string[],
+): Promise<{ ran: Ran; held: string[] }> {
+  const body = parsedBody(arrival)
+  const envelope = CommandEnvelope.safeParse(body)
+  const held = await guessScopes(tx, envelope.success ? envelope.data.input : null, scopeCopies)
+  const head = await checkHead(tx, scopeCopies, held, arrival.actor)
+  const command: ScopedCommand = {
+    name: arrival.name,
+    body,
+    actorId: arrival.actor,
+    at,
+    minted,
+    mint: newEntityId,
+    simulatedChecks: simulatedChecks(),
+    open: openAreas(),
+  }
+  const ran = await runAndPlan(
+    tx,
+    command,
+    envelope.success ? envelope.data.commandId : arrival.commandId,
+    undefined,
+    scopeCopies,
+    head.start,
+  )
+  return { ran, held }
 }

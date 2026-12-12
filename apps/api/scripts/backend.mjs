@@ -41,6 +41,9 @@
  *   node scripts/backend.mjs prune                    drop the subject log past 30 days (daily, by
  *                                                     subjects-prune.yml); a device holding less
  *                                                     reads its subjects whole
+ *   node scripts/backend.mjs shadow [--days <n>]      what the scoped runner's shadow saw (C22.8 step 6):
+ *                                                     counts by command, the money and trust commands
+ *                                                     not seen yet, and whether the window is clean
  *   node scripts/backend.mjs replay <file> --after <seq> [--skip <seq,seq>] [--dry]
  *                                                     send again the commands of an export that
  *                                                     came after <seq>, with the ids they got then;
@@ -136,6 +139,7 @@ const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
   health | page | setup | person <first> [last] | people | link <playerId> | seed
   export [--out <file>] | import <file> | upgrades | prune | epoch | store | verify | move [--back]
   files copy|prune [--apply]
+  shadow [--days <n>]
   replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   simulated [--file <export>] | reverse-pix <entryId> --as <playerId> [--apply]
   find <code> | commands [filters] | events [filters]
@@ -820,6 +824,24 @@ if (action === 'health') {
   console.log(
     `${String(pruned.removed)} log rows dropped; "since" reaches back to ${String(pruned.floor)}.`,
   )
+} else if (action === 'shadow') {
+  const days = options.get('days') ?? '7'
+  const report = await call('GET', `shadow?${new URLSearchParams({ days })}`)
+  if (asJson) console.log(JSON.stringify(report, null, 2))
+  else {
+    for (const entry of report.commands) {
+      const kinds = Object.entries(entry.kinds).map(([kind, n]) => `${kind} ${String(n)}`)
+      console.log(
+        `${entry.command.padEnd(32)} seen ${String(entry.seen).padStart(6)}  same ${String(entry.same).padStart(6)}${kinds.length > 0 ? `  ${kinds.join(', ')}` : ''}`,
+      )
+    }
+    console.log(
+      `Money and trust not seen in ${String(report.days)} days: ${report.moneyAndTrustUnseen.length === 0 ? 'none' : report.moneyAndTrustUnseen.join(', ')}`,
+    )
+    console.log(
+      report.clean ? 'Clean: no difference, every money and trust command seen.' : 'Not clean yet.',
+    )
+  }
 } else if (action === 'epoch') {
   const changed = await call('POST', 'epoch')
   console.log(`New epoch ${changed.epoch} at seq ${String(changed.seq)}.`)

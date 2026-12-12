@@ -26,6 +26,7 @@ import {
 import { currentRequest, elapsed, note, noteCacheWait, noteLockWait, writeLine } from './context'
 import { newEntityId } from './entity-id'
 import { scopeWatch } from './scope-watch'
+import type { ShadowOutcome } from './shadow'
 import { database, text, textOrNull, whole, type Queryable, type Row as Record_ } from './sql'
 import {
   EffectChanged,
@@ -211,7 +212,9 @@ export function appliedBase(applied: ReadonlyMap<string, boolean>): Base {
  * never ran one, so no migration makes them whole). A lookup asks both.
  */
 export function storedForms(commandId: string): string[] {
-  return commandId.includes('\u001f') ? [commandId, commandId.replaceAll('\u001f', 'u001f')] : [commandId]
+  return commandId.includes('\u001f')
+    ? [commandId, commandId.replaceAll('\u001f', 'u001f')]
+    : [commandId]
 }
 
 /** The ids in a JSON array of text, as `catchUp` reads them; none for null. */
@@ -231,12 +234,17 @@ export async function lookUpApplied(
   if (asked.length === 0) return
   const found = new Set(
     (
-      await db.query(`SELECT command_id FROM ${processedTable} WHERE command_id = ANY($1::text[])`, [
-        pgArray(asked.flatMap(storedForms)),
-      ])
+      await db.query(
+        `SELECT command_id FROM ${processedTable} WHERE command_id = ANY($1::text[])`,
+        [pgArray(asked.flatMap(storedForms))],
+      )
     ).map((record) => text(record, 'command_id')),
   )
-  for (const id of asked) applied.set(id, storedForms(id).some((form) => found.has(form)))
+  for (const id of asked)
+    applied.set(
+      id,
+      storedForms(id).some((form) => found.has(form)),
+    )
 }
 
 /* One request at a time reads or changes the cache; never held while waiting for a lock or writing. */
@@ -1353,6 +1361,8 @@ export async function typedWrite(
       wrote: [],
       signals: [],
     }
+    /** This attempt's shadow, kept once its write commits. */
+    let shadowed: ShadowOutcome | undefined
     try {
       await afterLongWork()
       const response = await database().transaction(async (tx) => {
@@ -1392,61 +1402,84 @@ export async function typedWrite(
             }
           }
           for (;;) {
-          try {
-          const overlay = new Overlay(appliedBase(applied))
-          const db = overlay.db()
-          const repeated = arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
-          written.repeated = repeated
-          const changed = new Set<ResourceName>()
-          const minted: string[] = []
-          const at = replay?.at ?? new Date()
-          function publish(names: readonly ResourceName[]): void {
-            for (const name of names) changed.add(name)
-          }
-          const backend = createMockBackend({
-            db,
-            now: () => at,
-            newId() {
-              const id = replay?.minted[minted.length] ?? newEntityId()
-              minted.push(id)
-              return id
-            },
-            signals: { publish },
-            files: filesIn(tx),
-            simulatedChecks: simulatedChecks(),
-            open: openAreas(),
-            scopeGuard: scopeWatch,
-          })
-          const response = await work(backend, db, publish)
-          if (response.status !== 204) return { kind: 'answered' as const, response }
-          written.made = minted.length
-          if (replay !== undefined && !repeated && minted.length !== replay.minted.length) {
-            throw new ReplayRefused(
-              'idMismatch',
-              `The command asked for ${String(minted.length)} ids and the log has ${String(replay.minted.length)}: the rules changed since it was applied`,
-            )
-          }
-          const plan = changesOf(overlay)
-          written.effect = effectOf(plan, overlay, minted.length)
-          if (!exclusive) {
-            const outside = plan.scopes.filter((scope) => !held.includes(scope))
-            if (outside.length > 0) throw new Again('scope', outside)
-          }
-          return { kind: 'planned' as const, response, plan, changed, minted, at }
-          } catch (error) {
-            /* An id this write had not read: read it, and plan again from nothing. */
-            if (!(error instanceof IdsNeeded)) throw error
-            await lookUpApplied(tx, applied, [error.commandId])
-          }
+            try {
+              const overlay = new Overlay(appliedBase(applied))
+              const db = overlay.db()
+              const repeated =
+                arrival !== undefined && wasApplied(db, arrival.actor, arrival.commandId)
+              written.repeated = repeated
+              const changed = new Set<ResourceName>()
+              const minted: string[] = []
+              const at = replay?.at ?? new Date()
+              function publish(names: readonly ResourceName[]): void {
+                for (const name of names) changed.add(name)
+              }
+              const backend = createMockBackend({
+                db,
+                now: () => at,
+                newId() {
+                  const id = replay?.minted[minted.length] ?? newEntityId()
+                  minted.push(id)
+                  return id
+                },
+                signals: { publish },
+                files: filesIn(tx),
+                simulatedChecks: simulatedChecks(),
+                open: openAreas(),
+                scopeGuard: scopeWatch,
+              })
+              const response = await work(backend, db, publish)
+              if (response.status !== 204)
+                return { kind: 'answered' as const, response, at, minted }
+              written.made = minted.length
+              if (replay !== undefined && !repeated && minted.length !== replay.minted.length) {
+                throw new ReplayRefused(
+                  'idMismatch',
+                  `The command asked for ${String(minted.length)} ids and the log has ${String(replay.minted.length)}: the rules changed since it was applied`,
+                )
+              }
+              const plan = changesOf(overlay)
+              written.effect = effectOf(plan, overlay, minted.length)
+              if (!exclusive) {
+                const outside = plan.scopes.filter((scope) => !held.includes(scope))
+                if (outside.length > 0) throw new Again('scope', outside)
+              }
+              return { kind: 'planned' as const, response, plan, changed, minted, at }
+            } catch (error) {
+              /* An id this write had not read: read it, and plan again from nothing. */
+              if (!(error instanceof IdsNeeded)) throw error
+              await lookUpApplied(tx, applied, [error.commandId])
+            }
           }
         })
         const { response } = planned
+        /* Step 6: the scoped runner plans the same arrival beside it, storing nothing (`shadow.ts`). */
+        if (
+          arrival !== undefined &&
+          upgrade === undefined &&
+          replay === undefined &&
+          !dryRun &&
+          'at' in planned
+        ) {
+          const shadow = await import('./shadow')
+          if (shadow.shadowOn()) {
+            shadowed = await shadow.runShadow(tx, arrival, {
+              response,
+              repeated: written.repeated,
+              planned: planned.kind === 'planned' ? planned : undefined,
+              effect: planned.kind === 'planned' ? written.effect : undefined,
+              at: planned.at,
+              minted: planned.minted ?? [],
+            })
+          }
+        }
         if (planned.kind === 'answered' || dryRun) return response
         await storePlan(tx, origin, options, planned, written, (ms) => {
           waited = { ...waited, head: waited.head + ms }
         })
         return response
       })
+      if (shadowed !== undefined) await (await import('./shadow')).recordShadow(shadowed)
       note({
         engine: 'typed',
         scopes: exclusive ? ['*'] : held,
