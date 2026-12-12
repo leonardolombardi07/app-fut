@@ -185,7 +185,7 @@ function Scoped({
           routing={routing}
           tab={tab}
           items={items}
-          data={{ stats, input, range, oneDay: false }}
+          data={{ stats, days: { kind: 'input', input }, range, oneDay: false }}
           label={competition.name}
           blank={
             played ? undefined : (

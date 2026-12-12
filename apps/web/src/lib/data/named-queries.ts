@@ -79,6 +79,14 @@ const answeredFrom = {
    */
   groupForm: ['sessions', 'memberships', 'players', 'reviews', 'attributeChanges'],
   /*
+   * The same for the statistics: a pelada joins them when it is finished
+   * (`sessions`). Not `matches`: on a pelada night they change with every
+   * game, and the answer is the group's whole history. A championship game
+   * that ends, or a correction to an old day, shows once the answer is half a
+   * minute old and the screen is shown again or the window comes back.
+   */
+  groupStats: ['sessions', 'competitions'],
+  /*
    * The same: tonight's games and presence are counted on the device
    * (`useGroupBonds`), and the ties an organizer sees are read live there.
    * Who brought whom, vouches, and a day joining the answer once finished.

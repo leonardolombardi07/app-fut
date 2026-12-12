@@ -9,7 +9,6 @@ import {
   type DayGamesFilter,
   type GamesFilter,
   type GroupStats,
-  type GroupStatsInput,
   type PlayerId,
   type TeamSize,
 } from '@repo/domain'
@@ -60,7 +59,7 @@ import { type Sample } from '../stats/sample'
 import { StatsFilters, type PeriodFacet, type SourcesFacet } from '../stats/stats-filters'
 import { StatsTable } from '../stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../stats/use-boards'
-import { You } from '../stats/you'
+import { You, type YouDays } from '../stats/you'
 import { YouPicker, youSubject, youSubjectParam } from '../stats/you-picker'
 import { type YouView, youViewParam } from '../stats/you-view'
 import { PlayersFrame } from './frame'
@@ -87,8 +86,8 @@ export function viewOf(aba: PlayersTab | undefined, vista: View | undefined): Vi
 
 export type NumbersData = {
   stats: GroupStats
-  /** What `stats` was computed from, for one player's games on the Voce tab. */
-  input: GroupStatsInput
+  /** Where one player's games on the Voce tab come from, counted as `stats` was. */
+  days: YouDays
   /** The whole history whatever the period, for a running total: the group's only. */
   allTime?: Pick<GroupStats, 'players'> | undefined
   /** One pelada has none worth one. */
@@ -152,7 +151,7 @@ export function Numbers({
   const drawn = useDeferredValue(search)
   const drawing = drawn !== search || pending
   const { aba, ver, jogador, jogos, ordem, a, b, foco, jogadores, formacao } = search
-  const { stats, input, oneDay, range } = data
+  const { stats, days, oneDay, range } = data
   const member = place.member
   const container = useRef<HTMLDivElement>(null)
   const askedView = viewOf(aba, search.vista)
@@ -589,7 +588,7 @@ export function Numbers({
           onViewChange={(next) => {
             go({ ver: next })
           }}
-          input={input}
+          days={days}
           row={stats.players.get(subject)}
           picker={
             <YouPicker
