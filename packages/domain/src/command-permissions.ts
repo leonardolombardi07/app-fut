@@ -113,6 +113,7 @@ export const commandPermissions = {
   setPersonCode: { kind: 'person' },
   setEntryPolicy: { kind: 'group', action: 'policy.edit' },
   setKeeperView: { kind: 'group', action: 'policy.edit' },
+  setGroupTimeZone: { kind: 'group', action: 'group.edit' },
   setAttributes: { kind: 'group', action: 'ratings.edit' },
   saveAttributes: { kind: 'group', action: 'ratings.edit' },
   setPlaystyles: { kind: 'group', action: 'ratings.edit' },
