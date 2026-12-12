@@ -9399,7 +9399,7 @@
             "name": "zone",
             "in": "query",
             "required": false,
-            "description": "With from or to: the IANA time zone a recorded instant is read in (America/Sao_Paulo when absent).",
+            "description": "With from or to: the IANA time zone a recorded instant is read in (the group's own when absent).",
             "schema": {
               "type": "string"
             }

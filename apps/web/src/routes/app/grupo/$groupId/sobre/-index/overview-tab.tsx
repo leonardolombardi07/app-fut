@@ -17,7 +17,7 @@ import { asWeekday } from '@/lib/weekday'
 import { GroupMark } from '../../../../-shared/group-mark'
 import { type Can } from '../../../../-shared/group-tabs'
 import { Faces } from '../../../../-shared/stats/faces'
-import { zoneName } from '../../../../-shared/time-zones'
+import { useZoneName } from '../../../../-shared/time-zones'
 import { entryRuleCount } from './entry-policy'
 import { LedgerFigures } from './ledger-tab'
 import { FirstAction, SummaryCard } from './summary-card'
@@ -58,6 +58,7 @@ export function OverviewTab({
  */
 function Clock({ group }: { group: Group }) {
   const intl = useIntl()
+  const nameOf = useZoneName()
   const zone = groupTimeZone(group)
   const label = intl.formatMessage({ id: 'about.timeZone' })
   const help = intl.formatMessage({ id: 'about.timeZone.help' })
@@ -71,7 +72,7 @@ function Clock({ group }: { group: Group }) {
         <span className="min-w-0 flex-1 truncate font-semibold">{label}</span>
         <FieldHelp label={label} help={help} />
       </span>
-      <span className="text-sm">{zoneName(zone)}</span>
+      <span className="text-sm">{nameOf(zone)}</span>
     </div>
   )
 }

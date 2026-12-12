@@ -1597,6 +1597,22 @@ describe('a page of history, narrowed', () => {
     expect(idsOf(await page(world, 'admin', 'ledger', 'to=2026-12-05'))).toEqual(['court-early'])
   })
 
+  it("reads a day range with no zone on the group's own clock (C25.14)", async () => {
+    /* 01:00 UTC on the 11th: the evening of the 10th in Sao Paulo, the morning of the 11th in Tokyo. */
+    const world = harness({ subjects: true, folded: true })
+    const group = world.db.get('groups', ids.group)
+    if (group === undefined) throw new Error('No group')
+    /* Kept on the row as the release that writes it will keep it (shape 11). */
+    world.db.put('groups', { ...group, timeZone: 'Asia/Tokyo' })
+    world.at('2026-12-11T01:00:00.000Z')
+    world.ok('registerPayment', payment('pay-night', people.member, 2400), 'admin')
+    const day = 'from=2026-12-11&to=2026-12-11'
+    expect(idsOf(await page(world, 'admin', 'ledger', day))).toEqual(['pay-night'])
+    expect(idsOf(await page(world, 'admin', 'ledger', `${day}&zone=America/Sao_Paulo`))).toEqual([])
+    /* A page with no day range takes no zone at all. */
+    expect(idsOf(await page(world, 'admin', 'ledger', ''))).toContain('pay-night')
+  })
+
   it('refuses a day range that is not one, or on a history it does not cut', async () => {
     const world = harness({ subjects: true, folded: true })
     for (const query of [
