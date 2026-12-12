@@ -24,6 +24,12 @@ export type Toast =
       sequence: number
     }
   | {
+      /** Waiting commands the API refused on replay, each undone (data-loading.md section 6). */
+      kind: 'notSaved'
+      count: number
+      sequence: number
+    }
+  | {
       kind: 'removed'
       label: RemovedLabel
       /** Puts it back: an ordinary command, which reports its own failure. */
@@ -42,6 +48,12 @@ function emit(): void {
 export function showFailure(code: (Toast & { kind: 'failure' })['code'], reference?: string): void {
   sequence += 1
   current = { kind: 'failure', code, reference, sequence }
+  emit()
+}
+
+export function showNotSaved(count: number): void {
+  sequence += 1
+  current = { kind: 'notSaved', count, sequence }
   emit()
 }
 
