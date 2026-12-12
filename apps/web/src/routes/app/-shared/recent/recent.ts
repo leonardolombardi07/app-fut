@@ -180,7 +180,9 @@ export function useRecent(groupId: GroupId): Recent {
       ordered,
       sessions: ordered.slice(0, recentCount),
       competitions: source.competitions
-        .map((competition) => competitionOf(competition, served?.championships.get(competition.id), at))
+        .map((competition) =>
+          competitionOf(competition, served?.championships.get(competition.id), at),
+        )
         .sort(byPhase)
         .slice(0, recentCount),
       served,
