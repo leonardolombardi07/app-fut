@@ -3,6 +3,7 @@ import {
   changeSeqHeader,
   clientHeader,
   cookieValue,
+  publicChannelParam,
   publicCompetitionHeader,
   returnCookieText,
   returnPath,
@@ -24,9 +25,21 @@ export function signedIn(): boolean {
   return cookieValue(document.cookie, viewerCookie) !== undefined
 }
 
-function publicAddress(): string | undefined {
+/** The championship page this page is on (`/c/$address`), if it is one. */
+export function publicAddress(): string | undefined {
   const [, address] = /^\/c\/([^/]+)/.exec(window.location.pathname) ?? []
   return address === undefined ? undefined : decodeURIComponent(address)
+}
+
+/**
+ * `?public=<address>` on a public championship's page: the feed and the
+ * signals add its public channel (E1), signed out or not.
+ */
+export function publicChannelQuery(separator: '?' | '&'): string {
+  const address = publicAddress()
+  return address === undefined
+    ? ''
+    : `${separator}${publicChannelParam}=${encodeURIComponent(address)}`
 }
 
 /*

@@ -12,6 +12,8 @@ import {
   isHistoryResource,
   heardBy,
   isPublicResource,
+  knownToFeed,
+  publicChannelAt,
   publicRows,
   readerChannels,
   type ApiErrorCode,
@@ -32,6 +34,8 @@ import { z } from 'zod'
 import {
   changeSeqHeader,
   clientHeader,
+  feedVersionParam,
+  publicChannelParam,
   publicCompetitionHeader,
   readsHeader,
   readsValue,
@@ -205,8 +209,10 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (first === 'signals' && second === undefined && method === 'GET') {
-    if (actor === null) return signedOut()
-    return await countedRead(request, actor, 'queries', () => signals(actor))
+    /* A visitor listens only on a public page: its channel is anyone's. */
+    const shown = url.searchParams.get(publicChannelParam)
+    if (actor === null && shown === null) return signedOut()
+    return await countedRead(request, actor, 'queries', () => signals(actor, shown))
   }
 
   if (first === 'commands' && second === undefined && method === 'POST') {
@@ -229,6 +235,25 @@ async function answer(request: Request): Promise<Response> {
     return await command(request, second, actor, origin, channel, dry)
   }
   return await rest(request, url, first, second, actor, visiting, origin)
+}
+
+/** Which keys the asking client's feed parses: 1, the first build's, when it does not say. */
+function feedVersionOf(url: URL): number {
+  const asked = Number(url.searchParams.get(feedVersionParam) ?? '1')
+  return Number.isSafeInteger(asked) && asked > 0 ? asked : 1
+}
+
+/** The public channel of the championship an address names, while it is published. */
+async function publicChannelOf(address: string): Promise<SignalChannel | undefined> {
+  const { visibleRows } = await import('@repo/mocks')
+  return (
+    await read((_backend, db) => {
+      function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+        return visibleRows(db, name)
+      }
+      return publicChannelAt(visible, address)
+    })
+  ).result
 }
 
 /** `GET /changes`: what changed after `since` (`signals.ts` in the web app polls it). */
@@ -257,12 +282,18 @@ async function feed(
     groups = found.scopes
     channels = found.channels
   }
+  /* The page's championship: its public head is told to whoever is on its page. */
+  const address = url.searchParams.get(publicChannelParam)
+  if (address !== null) {
+    const shown = await publicChannelOf(address)
+    if (shown !== undefined) channels = [...channels, shown]
+  }
   const changes = await changesSince(since, origin, groups)
   const feed: ChangeFeed = {
     seq: changes.seq,
     epoch: changes.epoch,
     changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
-    ...(await movedFor(since, changes.seq, actor, channels)),
+    ...(await movedFor(since, changes.seq, channels, feedVersionOf(url))),
   }
   return json(200, feed)
 }
@@ -270,24 +301,25 @@ async function feed(
 /**
  * The subjects that moved after `since`, up to the head the answer names,
  * that this reader hears (section 7): what signals on their channels would
- * have carried. None on a first ask (it only places the cursor) or for a
- * visitor (the public channel comes later). `everything` when the
- * store was replaced or too much moved: the device asks "since" for all it holds.
+ * have carried. None on a first ask (it only places the cursor) or to one
+ * with no channel (a visitor who did not name a public page). `everything`
+ * when the store was replaced or too much moved: the device asks "since"
+ * for all it holds.
  */
 async function movedFor(
   since: number | undefined,
   head: number,
-  actor: string | null,
   channels: readonly SignalChannel[],
+  feed: number,
 ): Promise<Pick<ChangeFeed, 'moved' | 'everything'>> {
-  if (since === undefined || actor === null) return { moved: [] }
+  if (since === undefined || channels.length === 0) return { moved: [] }
   if (since > head) return { everything: true }
   const { movedBetween } = await import('./subjects')
   const moved = await movedBetween(since, head)
   if (moved === undefined) return { everything: true }
   const parsed = moved.flatMap((one) => {
     const valid = Moved.safeParse(one)
-    return valid.success ? [valid.data] : []
+    return valid.success && knownToFeed(valid.data.subject, feed) ? [valid.data] : []
   })
   if (parsed.length === 0) return { moved: [] }
   const heard = (await read((_backend, db) => heardBy(parsed, channels, lookupIn(db)))).result
@@ -312,11 +344,13 @@ function issues(error: z.ZodError): string {
  * their own and the days they were hired for. Never cached: a token is the
  * reader's, and a membership change must reach the next one.
  */
-async function signals(actor: string): Promise<Response> {
+async function signals(actor: string | null, address: string | null): Promise<Response> {
   const { readerOf } = await import('./scope')
-  const reader = (await read((_backend, db) => readerOf(db, actor))).result
+  const reader =
+    actor === null ? null : (await read((_backend, db) => readerOf(db, actor))).result
+  const shown = address === null ? undefined : await publicChannelOf(address)
   const { connectionFor } = await import('./signals')
-  return json(200, await connectionFor(reader, new Date()))
+  return json(200, await connectionFor(reader, shown, new Date()))
 }
 
 /** `POST /subjects` (docs/design/data-loading.md section 4): whole, or since a version. */

@@ -1,6 +1,6 @@
 import { apiPaths, Signal, SignalsConnection } from '@repo/domain'
 import { heard, onHeard, setLiveSocket } from './live'
-import { apiFetch, currentClientId, signedIn } from './real-api'
+import { apiFetch, currentClientId, publicAddress, publicChannelQuery, signedIn } from './real-api'
 
 /*
  * The vendor's socket (docs/design/data-loading.md sections 7 and 17): the
@@ -74,8 +74,8 @@ let started = false
  */
 export function startLiveSocket(askFeed: () => void): void {
   if (started || typeof window === 'undefined' || typeof WebSocket === 'undefined') return
-  /* A visitor has no channels, and a refused ask would read as a lost session. */
-  if (!signedIn()) return
+  /* A visitor hears only a public page's channel; anywhere else a refused ask would read as a lost session. */
+  if (!signedIn() && publicAddress() === undefined) return
   started = true
 
   let socket: WebSocket | undefined
@@ -127,7 +127,7 @@ export function startLiveSocket(askFeed: () => void): void {
     const mine = generation
     let answer: SignalsConnection | undefined
     try {
-      const response = await apiFetch(apiPaths.signals)
+      const response = await apiFetch(`${apiPaths.signals}${publicChannelQuery('?')}`)
       /* Signed out meanwhile: `apiFetch` handled it; nothing more to hear. */
       if (response.status === 401 || response.status === 403) {
         stopped = true

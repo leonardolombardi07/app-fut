@@ -2527,6 +2527,9 @@ export const apiPaths = {
    * `GET`: how this page listens for signals (`SignalsConnection`): the
    * vendor, a short-lived token for exactly the reader's channels, and their
    * names. Asked again before the token ends and after a membership change.
+   * With `?public=<address>` (`publicChannelParam`), the published
+   * championship's public channel too, and then anyone may ask, signed out
+   * included.
    */
   signals: '/api/v1/signals',
 } as const

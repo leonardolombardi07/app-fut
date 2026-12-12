@@ -11,9 +11,13 @@ import {
   Poll,
   Ruling,
   SessionId,
+  callsHead,
   channelsOfSubject,
   cupsHead,
   placementOf,
+  publicHead,
+  publicRows,
+  subjectKey,
   planOf,
   presetFor,
   rowKey,
@@ -23,6 +27,7 @@ import {
   queries,
   type QueryName,
   type ResourceName,
+  type Row,
   type SubjectAnswer,
   type SubjectsAnswer,
 } from '@repo/domain'
@@ -30,6 +35,7 @@ import { describe, expect, it } from 'vitest'
 import { answerQueryBySubject, type TaggedQueryResponse } from '../src/query-subjects'
 import { mockSubjectReader, mockSubjectSource, type SubjectLog } from '../src/subjects'
 import { createSeed } from '../src/seed'
+import { visibleRows } from '../src/deletions'
 import { harness, ids, people, start, subjectEpoch, type Harness, type Person } from './fixture'
 
 /*
@@ -2242,6 +2248,241 @@ describe('what the poll tells', () => {
     expect(told(world, since, 'member')).toEqual(
       expect.arrayContaining([ahead, cupsHead(ids.group), 'cup:cup-hired']),
     )
+  })
+})
+
+describe('the public channel and the personal one (E1)', () => {
+  const cup = 'cup-public'
+  const shown = publicHead(cup)
+
+  function told(
+    world: Harness,
+    since: number,
+    as: Person | null,
+    asked: { publicAt?: string; feed?: number } = {},
+  ): string[] {
+    const answered = world.backend.movedSince(since, as === null ? null : people[as], {
+      feed: 2,
+      ...asked,
+    })
+    return answered?.moved?.map((one) => one.subject) ?? []
+  }
+
+  function cupCreated(world: Harness, competitionId: string): void {
+    const fit = presetFor('knockout', 4, stageNames)
+    if (!fit.fits) throw new Error('A knockout of four does not fit')
+    world.ok(
+      'createCompetition',
+      {
+        competitionId,
+        name: 'Copa',
+        format: 'society',
+        groupId: ids.group,
+        startsAt: '2026-06-01T09:00',
+        endsAt: '2026-06-30T18:00',
+        stages: fit.stages,
+        teams: ['a', 'b', 'c', 'd'].map((letter) => ({
+          teamId: `${competitionId}-${letter}`,
+          name: letter,
+        })),
+      },
+      'admin',
+    )
+    /* People on every team, so its games may start. */
+    const created = world.db.get('competitions', competitionId)
+    if (created === undefined) throw new Error('The championship was not created')
+    const squads = [
+      [people.member, people.monthly],
+      [people.hired, people.dropIn],
+      [people.guest, people.teen],
+      [people.admin],
+    ]
+    const filled = created.teams.map((team, index) => {
+      const squad = (squads[index] ?? []).map((id) => PlayerId.parse(id))
+      const slots = team.lineup.slots.map((slot, at) => squad[at] ?? slot)
+      return { ...team, lineup: { ...team.lineup, slots } }
+    })
+    world.ok(
+      'changeCompetitionTeams',
+      { competitionId, changes: teamChanges(created.teams, filled) },
+      'admin',
+    )
+  }
+
+  function firstGame(world: Harness, competitionId: string): { id: string; homeTeamId: string } {
+    const game = world.db
+      .rows('matches')
+      .find(
+        (row) =>
+          row.context.kind === 'competition' && row.context.competitionId === competitionId,
+      )
+    if (game === undefined) throw new Error(`No game in ${competitionId}`)
+    return { id: game.id, homeTeamId: game.homeTeamId }
+  }
+
+  /** What a visitor to the championship's page reads of its own rows, as text to compare. */
+  function page(world: Harness, address: string): string {
+    function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+      return visibleRows(world.db, name)
+    }
+    return JSON.stringify(
+      (['competitions', 'matches', 'matchEvents', 'rulings'] as const).map((resource) =>
+        publicRows(visible, address, resource),
+      ),
+    )
+  }
+
+  function head(world: Harness, key: string): number {
+    const log = world.subjectLog
+    if (log === undefined) throw new Error('This world keeps no subjects')
+    return log.head(key)
+  }
+
+  it("moves a championship's public head exactly when its public page changes", () => {
+    const world = harness({ subjects: true })
+    cupCreated(world, cup)
+    cupCreated(world, 'cup-hidden')
+    const game = firstGame(world, cup)
+    const hidden = firstGame(world, 'cup-hidden')
+    const at = world.now().toISOString()
+    const steps: [string, () => void][] = [
+      ['a game started before publishing', () => world.ok('startMatch', { matchId: game.id, at }, 'admin')],
+      ['publishing', () => world.ok('setCompetitionAddress', { competitionId: cup, slug: 'copa-publica' }, 'admin')],
+      [
+        'a goal',
+        () =>
+          world.ok(
+            'recordGoal',
+            { eventId: 'e-public', matchId: game.id, at, seq: 0, teamId: game.homeTeamId },
+            'admin',
+          ),
+      ],
+      ['an unpublished championship game', () => world.ok('startMatch', { matchId: hidden.id, at }, 'admin')],
+      [
+        "an unpublished championship's goal",
+        () =>
+          world.ok(
+            'recordGoal',
+            { eventId: 'e-hidden', matchId: hidden.id, at, seq: 0, teamId: hidden.homeTeamId },
+            'admin',
+          ),
+      ],
+      [
+        'a day answered',
+        () =>
+          world.ok(
+            'answerSession',
+            { attendanceId: 'a-public', sessionId: ids.ahead, playerId: people.member, answer: 'in' },
+            'member',
+          ),
+      ],
+      ['the game finished', () => world.ok('finishMatch', { matchId: game.id, at }, 'admin')],
+      ['unpublishing', () => world.ok('setCompetitionAddress', { competitionId: cup, slug: null }, 'admin')],
+      [
+        'its description once unpublished',
+        () =>
+          world.ok(
+            'setCompetitionDescription',
+            { competitionId: cup, description: 'Agora sem endereço' },
+            'admin',
+          ),
+      ],
+    ]
+    const moved: string[] = []
+    for (const [what, step] of steps) {
+      /* By its id: the page as it was, published or not, whatever its address. */
+      const before = page(world, cup)
+      const was = head(world, shown)
+      step()
+      expect(head(world, shown) > was, what).toBe(page(world, cup) !== before)
+      if (head(world, shown) > was) moved.push(what)
+    }
+    expect(moved).toEqual(['publishing', 'a goal', 'the game finished', 'unpublishing'])
+  })
+
+  it('tells a visitor on the page its goal, and nothing else', () => {
+    const world = harness({ subjects: true })
+    cupCreated(world, cup)
+    const game = firstGame(world, cup)
+    const at = world.now().toISOString()
+    world.ok('startMatch', { matchId: game.id, at }, 'admin')
+    const unpublished = world.subjectLog?.seq() ?? 0
+    world.ok(
+      'recordGoal',
+      { eventId: 'e-before', matchId: game.id, at, seq: 0, teamId: game.homeTeamId },
+      'admin',
+    )
+    /* Not published: its id answers as an unknown address does. */
+    expect(told(world, unpublished, null, { publicAt: cup })).toEqual([])
+    expect(told(world, unpublished, null, { publicAt: 'no-such-page' })).toEqual([])
+    world.ok('setCompetitionAddress', { competitionId: cup, slug: 'copa-publica' }, 'admin')
+    const since = world.subjectLog?.seq() ?? 0
+    world.ok(
+      'recordGoal',
+      { eventId: 'e-after', matchId: game.id, at, seq: 1, teamId: game.homeTeamId },
+      'admin',
+    )
+    for (const address of ['copa-publica', cup]) {
+      expect(told(world, since, null, { publicAt: address }), address).toEqual([shown])
+    }
+    /* Someone signed in on the page hears it beside their own; off the page, not at all. */
+    expect(told(world, since, 'outsider', { publicAt: 'copa-publica' })).toEqual([shown])
+    expect(told(world, since, 'member', { publicAt: 'copa-publica' })).toContain(shown)
+    expect(told(world, since, 'member')).not.toContain(shown)
+    expect(told(world, since, null)).toEqual([])
+    /* A build from before the public channel never gets a key it cannot read. */
+    expect(told(world, since, null, { publicAt: 'copa-publica', feed: 1 })).toEqual([])
+    /* The public channel carries its head and nothing else. */
+    expect(channelsOfSubject(shown, { get: () => undefined })).toEqual([
+      { kind: 'public', id: cup },
+    ])
+    for (const key of [subjectKey('cup', cup), cupsHead(ids.group)]) {
+      const channels = channelsOfSubject(key, { get: world.db.get })
+      expect(channels.some((channel) => channel.kind === 'public'), key).toBe(false)
+    }
+  })
+
+  it('tells someone of their own application on their own channel, and nobody else', () => {
+    const world = harness({ subjects: true, shared: true })
+    world.ok(
+      'openCall',
+      {
+        kind: 'session',
+        callId: 'call-e1',
+        groupId: ids.group,
+        sessionId: ids.ahead,
+        role: 'outfield',
+        spots: 1,
+        policy: { kind: 'open' },
+      },
+      'admin',
+    )
+    const since = world.subjectLog?.seq() ?? 0
+    world.ok('applyToCall', { callId: 'call-e1' }, 'outsider')
+    const theirs = callsHead(people.outsider)
+    expect(told(world, since, 'outsider')).toEqual([theirs])
+    expect(channelsOfSubject(theirs, { get: () => undefined })).toEqual([
+      { kind: 'person', id: people.outsider },
+    ])
+    for (const as of ['admin', 'member', 'otherAdmin'] as const) {
+      expect(told(world, since, as), as).not.toContain(theirs)
+    }
+    expect(told(world, since, 'outsider', { feed: 1 })).toEqual([])
+    /* Hired: told again. */
+    const hired = world.subjectLog?.seq() ?? 0
+    world.ok(
+      'decideApplication',
+      {
+        callId: 'call-e1',
+        playerId: people.outsider,
+        decision: 'accepted',
+        attendanceId: 'a-e1',
+        membershipId: 'm-e1',
+        teamId: 't-e1',
+      },
+      'admin',
+    )
+    expect(told(world, hired, 'outsider')).toContain(theirs)
   })
 })
 
